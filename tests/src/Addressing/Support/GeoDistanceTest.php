@@ -51,3 +51,25 @@ it('builds driver-specific clamped haversine SQL and matching bindings', functio
 
     expect((float) $stmt->fetchColumn())->toBeLessThan(0.0001);
 });
+
+it('includes all longitudes when a search circle reaches a pole', function (): void {
+    $box = GeoDistance::boundingBox(80.0, 0.0, 1500.0);
+
+    expect($box['max_lat'])->toBe(90.0)
+        ->and($box['min_lng'])->toBe(-180.0)
+        ->and($box['max_lng'])->toBe(180.0);
+});
+
+it('includes high latitude points within the spherical search radius', function (): void {
+    $radius = 1000.0;
+    $latitude = 75.0;
+    $angularRadius = $radius / GeoDistance::EARTH_RADIUS_KM;
+    $edgeLatitude = rad2deg(asin(sin(deg2rad($latitude)) / cos($angularRadius)));
+    $edgeLongitude = rad2deg(asin(sin($angularRadius) / cos(deg2rad($latitude))));
+    $box = GeoDistance::boundingBox($latitude, 0.0, $radius);
+
+    expect(GeoDistance::kilometersBetween($latitude, 0.0, $edgeLatitude, $edgeLongitude))
+        ->toBeLessThan($radius + 0.000001)
+        ->and($box['max_lng'])->toBeGreaterThanOrEqual($edgeLongitude)
+        ->and($box['min_lng'])->toBeLessThanOrEqual(-$edgeLongitude);
+});

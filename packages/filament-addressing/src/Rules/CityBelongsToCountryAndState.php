@@ -8,6 +8,7 @@ use AIArmada\Addressing\Support\ModelResolver;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final class CityBelongsToCountryAndState implements ValidationRule
 {
@@ -16,6 +17,12 @@ final class CityBelongsToCountryAndState implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if ($value === null || $value === '') {
+            return;
+        }
+
+        if (! is_string($value) || ! Str::isUuid($value)) {
+            $fail('The selected city must be a valid identifier.');
+
             return;
         }
 

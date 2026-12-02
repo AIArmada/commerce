@@ -14,7 +14,11 @@ use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Geography\UnitedKingdom\UnitedKingdomGeographyProvider;
+use AIArmada\FilamentAddressing\Rules\AddressAreasBelongToCountry;
+use AIArmada\FilamentAddressing\Rules\CityBelongsToCountryAndState;
+use AIArmada\FilamentAddressing\Rules\StateBelongsToCountry;
 use AIArmada\FilamentAddressing\Schemas\AddressFormSchema;
+use Illuminate\Support\Facades\Validator;
 
 beforeEach(function (): void {
     app(CountryDatasetSeeder::class)->execute();
@@ -357,3 +361,13 @@ function cascadeProfile(): void
     };
     config()->set('addressing.geography.providers', [get_class($profile)]);
 }
+
+it('rejects malformed geographic identifiers before querying UUID columns', function (): void {
+    foreach ([new StateBelongsToCountry('MY'), new CityBelongsToCountryAndState('MY', null), new AddressAreasBelongToCountry('MY')] as $rule) {
+        foreach (['not-a-uuid', 0, false, [['nested']]] as $value) {
+            expect(Validator::make(['selection' => $value], ['selection' => [$rule]])->fails())->toBeTrue();
+        }
+    }
+
+    expect(Validator::make(['selection' => [false]], ['selection' => [new AddressAreasBelongToCountry('MY')]])->fails())->toBeTrue();
+});

@@ -18,7 +18,13 @@ final readonly class SnapshotExchangeRates
     public function execute(ExchangeRateSettings $settings): array
     {
         $history = $settings->history;
-        $history[CarbonImmutable::now()->format('Y-m-d')] = $settings->rates;
+        $date = CarbonImmutable::now()->format('Y-m-d');
+
+        if (array_key_exists($date, $history)) {
+            return $history;
+        }
+
+        $history[$date] = $settings->rates;
         ksort($history);
 
         $settings->history = $history;
