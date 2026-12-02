@@ -8,6 +8,7 @@ use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use InvalidArgumentException;
 use RuntimeException;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Spatie\Permission\PermissionRegistrar;
 
 final readonly class EnsureRoleDefinition
@@ -36,14 +37,22 @@ final readonly class EnsureRoleDefinition
                 throw new RuntimeException('Authorization definition creation was rejected.');
             }
 
-            $role = Role::query()->whereKey($role->getKey())->lockForUpdate()->firstOrFail();
+            $role = Role::query()->where($attributes)->whereKey($role->getKey())->lockForUpdate()->firstOrFail();
 
             $this->ensurePermissions->execute($guard, $uniquePermissions);
 
             $models = Permission::query()
                 ->where('guard_name', $guard)
                 ->whereIn('name', $uniquePermissions)
+                ->orderBy((new Permission)->getKeyName())
+                ->lockForUpdate()
                 ->get();
+
+            $missing = array_values(array_diff($uniquePermissions, $models->pluck('name')->all()));
+
+            if ($missing !== []) {
+                throw PermissionDoesNotExist::create($missing[0], $guard);
+            }
 
             if ($prune) {
                 $role->syncPermissions($models);

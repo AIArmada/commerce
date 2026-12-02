@@ -46,6 +46,8 @@ final readonly class SyncUserPermissions
                     throw new AuthorizationException('Invalid authorization identifier.');
                 }
             }
+
+            $permissionIds = array_values(array_unique(array_map(mb_strtolower(...), $permissionIds)));
         }
 
         $connection = $permissionModel->getConnection();

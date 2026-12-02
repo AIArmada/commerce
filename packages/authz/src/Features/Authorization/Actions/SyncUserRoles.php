@@ -53,6 +53,8 @@ final readonly class SyncUserRoles
                     throw new AuthorizationException('Invalid authorization identifier.');
                 }
             }
+
+            $roleIds = array_values(array_unique(array_map(mb_strtolower(...), $roleIds)));
         }
 
         $connection = $roleModel->getConnection();

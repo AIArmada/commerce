@@ -17,11 +17,15 @@ final readonly class SyncRolePermissions
     public function execute(Role $role, array $permissionNames): void
     {
         $role->getConnection()->transaction(function () use ($role, $permissionNames): void {
+            $role = $role->newQuery()->whereKey($role->getKey())->lockForUpdate()->firstOrFail();
+
             /** @var class-string<Permission> $permissionClass */
             $permissionClass = $this->registrar->getPermissionClass();
             $permissions = $permissionClass::query()
                 ->where('guard_name', $role->guard_name)
                 ->whereIn('name', $permissionNames)
+                ->orderBy((new $permissionClass)->getKeyName())
+                ->lockForUpdate()
                 ->get();
 
             $missing = array_values(array_diff($permissionNames, $permissions->pluck('name')->all()));

@@ -206,3 +206,19 @@ it('rejects assignment of a role belonging to another team', function (): void {
         setPermissionsTeamId($previous);
     }
 });
+
+it('normalizes equivalent uuid selections without duplicating role or permission assignments', function (): void {
+    $user = User::factory()->create();
+    $role = Role::query()->create(['name' => 'uuid-selection-role', 'guard_name' => 'web', 'team_id' => null]);
+    $permission = Permission::create(['name' => 'uuid-selection.permission', 'guard_name' => 'web']);
+    $api = app(RoleAdministrationApi::class);
+    $record = new RecordReference($user->getMorphClass(), (string) $user->getKey());
+
+    $api->syncUserRoles($record, [$role->id, mb_strtoupper($role->id)], 'web', false, 'all', null, true);
+    $api->syncUserPermissions($record, [$permission->id, mb_strtoupper($permission->id)], 'web');
+    $api->syncUserRoles($record, [mb_strtoupper($role->id)], 'web', false, 'all', null, true);
+    $api->syncUserPermissions($record, [mb_strtoupper($permission->id)], 'web');
+
+    expect($user->fresh()->roles()->whereKey($role->id)->count())->toBe(1)
+        ->and($user->fresh()->permissions()->whereKey($permission->id)->count())->toBe(1);
+});
