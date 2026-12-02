@@ -288,7 +288,7 @@ final class OwnerContext
 
         $owner = self::fromTypeAndId($ownerType, $ownerId);
 
-        if ($owner === null) {
+        if ($owner === null || $ownerId === null) {
             return null;
         }
 
@@ -299,7 +299,7 @@ final class OwnerContext
         $fresh = $owner->newQueryWithoutScope(OwnerScope::class)->whereKey($owner->getKey())->first();
 
         if (! $fresh instanceof Model) {
-            throw (new ModelNotFoundException)->setModel($owner::class, $owner->getKey());
+            throw (new ModelNotFoundException)->setModel($owner::class, $ownerId);
         }
 
         return $fresh;

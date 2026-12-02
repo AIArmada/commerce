@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Services\ZoneResolver;
 
 use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Models\TaxZone;
@@ -112,8 +113,10 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
         if (($context['owner'] ?? null) !== null && TaxOwnerScope::includesGlobal()) {
             $column = OwnerScopeConfigFactory::forModelClass(TaxZone::class)->ownerIdColumn;
-            $wrapped = $query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn($column));
-            $query->orderByRaw('case when ' . $wrapped . ' is null then 1 else 0 end');
+            $query->orderBy(new IdentifierExpression(
+                'case when %s is null then 1 else 0 end',
+                [$query->getModel()->qualifyColumn($column)],
+            ));
         }
 
         return $query

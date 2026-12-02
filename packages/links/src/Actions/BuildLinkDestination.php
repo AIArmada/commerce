@@ -12,8 +12,11 @@ final readonly class BuildLinkDestination
     /** @param array<string, mixed> $incomingQuery */
     public function handle(Link $link, array $incomingQuery): string
     {
-        [$destination, $fragment] = array_pad(explode('#', $link->destination_url, 2), 2, null);
-        [$base, $rawQuery] = array_pad(explode('?', $destination, 2), 2, null);
+        $destinationParts = explode('#', $link->destination_url, 2);
+        $fragment = $destinationParts[1] ?? null;
+        $queryParts = explode('?', $destinationParts[0], 2);
+        $base = $queryParts[0];
+        $rawQuery = $queryParts[1] ?? null;
         $segments = $rawQuery === null || $rawQuery === '' ? [] : explode('&', $rawQuery);
         $destinationKeys = [];
 

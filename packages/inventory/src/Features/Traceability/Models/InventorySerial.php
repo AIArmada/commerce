@@ -250,7 +250,7 @@ final class InventorySerial extends Model implements Auditable
 
         $this->refresh();
 
-        if (! $this->status instanceof $targetClass) {
+        if ($this->status->getValue() !== SerialStatus::normalize($newStatus)) {
             throw new RuntimeException('Serial status transition was cancelled.');
         }
 

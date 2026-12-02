@@ -142,7 +142,9 @@ final readonly class SyncMembershipRolesAction
 
     private function subjectTeamId(Model $subject): int | string | null
     {
-        if (! $subject->exists || $subject->getKey() === null || $subject->getKey() === '') {
+        $teamId = $subject->getKey();
+
+        if (! $subject->exists || $teamId === null || $teamId === '') {
             throw new LogicException('A persisted membership subject is required.');
         }
 
@@ -150,9 +152,7 @@ final readonly class SyncMembershipRolesAction
             return null;
         }
 
-        $teamId = $subject->getKey();
-
-        if ((! is_int($teamId) && ! is_string($teamId)) || $teamId === '') {
+        if (! is_int($teamId) && ! is_string($teamId)) {
             throw new LogicException('A membership subject must have a non-empty scalar key for team-scoped roles.');
         }
 

@@ -11,6 +11,7 @@ use AIArmada\Referrals\Exceptions\ReferralInviteNotFoundException;
 use AIArmada\Referrals\Models\ReferralInvite;
 use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\Models\ReferralReward;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
@@ -143,6 +144,7 @@ final class ReferralProgramGuard
         return $query->firstOrFail();
     }
 
+    /** @param class-string<Model> $model */
     private function assertUuid(string $model, string $id): void
     {
         if (! Str::isUuid($id)) {
