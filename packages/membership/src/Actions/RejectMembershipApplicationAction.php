@@ -13,7 +13,6 @@ use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -32,29 +31,26 @@ final class RejectMembershipApplicationAction
 
         $note = $this->normalizeNote($note);
 
-        $rejectedApplication = DB::transaction(function () use ($application, $note, $reviewer): MembershipApplication {
-            $guardedApplication = $this->guard->findApplicationOrFail((string) $application->getKey());
-
-            $lockedApplication = MembershipApplication::query()
-                ->lockForUpdate()
-                ->whereKey($guardedApplication->getKey())
-                ->firstOrFail();
+        $rejectedApplication = (new MembershipApplication)->getConnection()->transaction(function () use ($application, $note, $reviewer): MembershipApplication {
+            $lockedApplication = $this->guard->findApplicationOrFail((string) $application->getKey(), lockForUpdate: true);
 
             if ($lockedApplication->status !== ApplicationStatus::Pending) {
                 throw new RuntimeException('Only pending membership applications can be rejected.');
             }
 
-            $lockedApplication->forceFill([
+            if (! $lockedApplication->forceFill([
                 'status' => ApplicationStatus::Rejected,
                 'reviewer_id' => $reviewer->getKey(),
                 'reviewer_note' => $note,
                 'reviewed_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Membership application rejection was cancelled.');
+            }
 
             return $lockedApplication;
         });
 
-        DB::afterCommit(static function () use ($rejectedApplication): void {
+        $rejectedApplication->getConnection()->afterCommit(static function () use ($rejectedApplication): void {
             MembershipApplicationRejected::dispatch($rejectedApplication);
 
             if (app()->bound(MembershipApplicationNotifier::class)) {

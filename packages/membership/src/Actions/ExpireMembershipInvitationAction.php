@@ -7,7 +7,6 @@ namespace AIArmada\Membership\Actions;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -21,13 +20,8 @@ final readonly class ExpireMembershipInvitationAction
 
     public function handle(MembershipInvitation $invitation): bool
     {
-        return DB::transaction(function () use ($invitation): bool {
-            $guarded = $this->guard->findInvitationOrFail((string) $invitation->getKey());
-
-            $locked = MembershipInvitation::query()
-                ->whereKey($guarded->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+        return (new MembershipInvitation)->getConnection()->transaction(function () use ($invitation): bool {
+            $locked = $this->guard->findInvitationOrFail((string) $invitation->getKey(), lockForUpdate: true);
 
             if ($locked->status !== InvitationStatus::Pending || ! $locked->isExpired()) {
                 return false;

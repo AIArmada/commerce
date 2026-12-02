@@ -59,7 +59,8 @@ final class ApplyForMembershipAction
 
         try {
             $application = $connection->transaction(function () use ($applicantId, $justification, $meta, $subject, $subjectId, $subjectType, &$created): MembershipApplication {
-                $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+                $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+                $this->subjectGuard->validate($lockedSubject);
 
                 $existing = $this->pendingApplicationQuery($subjectType, $subjectId, $applicantId)
                     ->lockForUpdate()

@@ -11,7 +11,6 @@ use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -29,13 +28,8 @@ final class CancelMembershipApplicationAction
             MembershipUserModel::assertPersisted($actor);
         }
 
-        $cancelledApplication = DB::transaction(function () use ($actor, $application): MembershipApplication {
-            $guardedApplication = $this->guard->findApplicationOrFail((string) $application->getKey());
-
-            $lockedApplication = MembershipApplication::query()
-                ->lockForUpdate()
-                ->whereKey($guardedApplication->getKey())
-                ->firstOrFail();
+        $cancelledApplication = (new MembershipApplication)->getConnection()->transaction(function () use ($actor, $application): MembershipApplication {
+            $lockedApplication = $this->guard->findApplicationOrFail((string) $application->getKey(), lockForUpdate: true);
 
             if ($lockedApplication->status !== ApplicationStatus::Pending) {
                 throw new RuntimeException('Only pending membership applications can be cancelled.');
@@ -50,12 +44,14 @@ final class CancelMembershipApplicationAction
                 $attributes['cancelled_by'] = $actor->getKey();
             }
 
-            $lockedApplication->forceFill($attributes)->save();
+            if (! $lockedApplication->forceFill($attributes)->save()) {
+                throw new RuntimeException('Membership application cancellation was cancelled.');
+            }
 
             return $lockedApplication;
         });
 
-        DB::afterCommit(static function () use ($cancelledApplication): void {
+        $cancelledApplication->getConnection()->afterCommit(static function () use ($cancelledApplication): void {
             MembershipApplicationCancelled::dispatch($cancelledApplication);
         });
     }

@@ -105,3 +105,18 @@ it('refuses review attribution to a non-user model', function (): void {
 
     expect($this->application->fresh()->status)->toBe(ApplicationStatus::Pending);
 });
+
+it('does not report success or dispatch events when persistence is vetoed', function (): void {
+    MembershipApplication::saving(static fn (): bool => false);
+
+    try {
+        expect(fn () => RejectMembershipApplicationAction::make()->handle(application: $this->application, reviewer: $this->reviewer))
+            ->toThrow(RuntimeException::class, 'Membership application rejection was cancelled.');
+
+        expect($this->application->fresh()->status)->toBe(ApplicationStatus::Pending);
+        Event::assertNotDispatched(MembershipApplicationRejected::class);
+    } finally {
+        MembershipApplication::flushEventListeners();
+        MembershipApplication::clearBootedModels();
+    }
+});

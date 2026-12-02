@@ -31,14 +31,14 @@ final class MembershipSubjectGuard
         OwnerWriteGuard::findOrFailForOwner($subject::class, $subject->getKey());
     }
 
-    public function findInvitationOrFail(string $id): MembershipInvitation
+    public function findInvitationOrFail(string $id, bool $lockForUpdate = false): MembershipInvitation
     {
-        return $this->findModelOrFail(MembershipInvitation::class, $id);
+        return $this->findModelOrFail(MembershipInvitation::class, $id, $lockForUpdate);
     }
 
-    public function findApplicationOrFail(string $id): MembershipApplication
+    public function findApplicationOrFail(string $id, bool $lockForUpdate = false): MembershipApplication
     {
-        return $this->findModelOrFail(MembershipApplication::class, $id);
+        return $this->findModelOrFail(MembershipApplication::class, $id, $lockForUpdate);
     }
 
     /**
@@ -47,10 +47,16 @@ final class MembershipSubjectGuard
      * @param  class-string<TModel>  $modelClass
      * @return TModel
      */
-    private function findModelOrFail(string $modelClass, string $id): Model
+    private function findModelOrFail(string $modelClass, string $id, bool $lockForUpdate): Model
     {
         if (! method_exists($modelClass, 'ownerScopeConfig')) {
-            return $modelClass::query()->whereKey($id)->firstOrFail();
+            $query = $modelClass::query()->whereKey($id);
+
+            if ($lockForUpdate) {
+                $query->lockForUpdate();
+            }
+
+            return $query->firstOrFail();
         }
 
         /** @var callable(): OwnerScopeConfig $resolveOwnerScopeConfig */
@@ -58,11 +64,17 @@ final class MembershipSubjectGuard
         $config = $resolveOwnerScopeConfig();
 
         if (! $config->enabled) {
-            return $modelClass::query()->whereKey($id)->firstOrFail();
+            $query = $modelClass::query()->whereKey($id);
+
+            if ($lockForUpdate) {
+                $query->lockForUpdate();
+            }
+
+            return $query->firstOrFail();
         }
 
         /** @var TModel $model */
-        $model = OwnerWriteGuard::findOrFailForOwner($modelClass, $id);
+        $model = OwnerWriteGuard::findOrFailForOwner($modelClass, $id, lockForUpdate: $lockForUpdate);
 
         return $model;
     }
