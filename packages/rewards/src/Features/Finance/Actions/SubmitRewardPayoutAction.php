@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Submit an approved payout through the bound payout rail.
@@ -115,11 +116,13 @@ final readonly class SubmitRewardPayoutAction
                     $evidence['submission_token'] = (string) Str::uuid();
                     $evidence['submission_lease_expires_at'] = RewardPayoutLease::expiresAt(CarbonImmutable::now('UTC'))->toIso8601String();
 
-                    $row->forceFill([
+                    if (! $row->forceFill([
                         'status' => RewardPayoutRequestStatus::Submitting,
                         'failure_code' => null,
                         'evidence' => $evidence,
-                    ])->save();
+                    ])->save()) {
+                        throw new RuntimeException('Reward payout persistence was cancelled.');
+                    }
 
                     return $row->refresh();
                 });
@@ -188,22 +191,26 @@ final readonly class SubmitRewardPayoutAction
                 $this->appendSpend($row, $actorType, $actorId, $actorRole, $decided);
 
                 if (in_array($row->status, [RewardPayoutRequestStatus::Approved, RewardPayoutRequestStatus::Submitting], true)) {
-                    $row->forceFill([
+                    if (! $row->forceFill([
                         'status' => RewardPayoutRequestStatus::Submitted,
                         'provider_reference' => $reference ?? $row->provider_reference,
                         'failure_code' => null,
                         'submitted_at' => $decided,
-                    ])->save();
+                    ])->save()) {
+                        throw new RuntimeException('Reward payout persistence was cancelled.');
+                    }
                 }
 
-                $row->forceFill([
+                if (! $row->forceFill([
                     'status' => RewardPayoutRequestStatus::Confirmed,
                     'provider_reference' => $reference ?? $row->provider_reference,
                     'failure_code' => null,
                     'confirmed_by' => $actorId,
                     'submitted_at' => $row->submitted_at ?? $decided,
                     'confirmed_at' => $decided,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Reward payout persistence was cancelled.');
+                }
 
                 return $row->refresh();
             }
@@ -228,17 +235,21 @@ final readonly class SubmitRewardPayoutAction
                     $fill['evidence'] = $evidence;
                 }
 
-                $row->forceFill($fill)->save();
+                if (! $row->forceFill($fill)->save()) {
+                    throw new RuntimeException('Reward payout persistence was cancelled.');
+                }
 
                 return $row->refresh();
             }
 
             if ($outcome->isUnknown()) {
-                $row->forceFill([
+                if (! $row->forceFill([
                     'status' => RewardPayoutRequestStatus::Unknown,
                     'provider_reference' => $reference ?? $row->provider_reference,
                     'failure_code' => $outcome->failureCode,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Reward payout persistence was cancelled.');
+                }
 
                 return $row->refresh();
             }
@@ -265,7 +276,9 @@ final readonly class SubmitRewardPayoutAction
                 $fill['evidence'] = $evidence;
             }
 
-            $row->forceFill($fill)->save();
+            if (! $row->forceFill($fill)->save()) {
+                throw new RuntimeException('Reward payout persistence was cancelled.');
+            }
 
             return $row->refresh();
         });
@@ -301,7 +314,9 @@ final readonly class SubmitRewardPayoutAction
         }
 
         if ($fill !== []) {
-            $row->forceFill($fill)->save();
+            if (! $row->forceFill($fill)->save()) {
+                throw new RuntimeException('Reward payout persistence was cancelled.');
+            }
         }
     }
 

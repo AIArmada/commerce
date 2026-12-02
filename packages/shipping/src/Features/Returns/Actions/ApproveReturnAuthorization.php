@@ -10,14 +10,13 @@ use AIArmada\Shipping\Features\Returns\Api\ApproveReturn;
 use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
 use AIArmada\Shipping\Features\Returns\States\RmaApproved;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class ApproveReturnAuthorization implements ApproveReturn
 {
     public function execute(string $authorizationId, ?string $notes = null, ?string $actorId = null): string
     {
-        return DB::transaction(function () use ($authorizationId, $notes, $actorId): string {
+        return (new ReturnAuthorization)->getConnection()->transaction(function () use ($authorizationId, $notes, $actorId): string {
             if (OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled) {
                 OwnerWriteGuard::findOrFailForOwner(ReturnAuthorization::class, $authorizationId);
             }
@@ -39,13 +38,15 @@ final class ApproveReturnAuthorization implements ApproveReturn
                 throw new RuntimeException("Return authorization {$rma->rma_number} could not transition to approved.");
             }
 
-            $transitioned->update([
+            if (! $transitioned->update([
                 'approved_at' => CarbonImmutable::now(),
                 'approved_by' => $resolvedActorId,
                 'metadata' => array_merge($transitioned->metadata ?? [], [
                     'approval_notes' => $notes,
                 ]),
-            ]);
+            ])) {
+                throw new RuntimeException('Return authorization decision persistence was cancelled.');
+            }
 
             return (string) $transitioned->getKey();
         });

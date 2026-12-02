@@ -537,3 +537,29 @@ it('recovers a confirmation with the frozen instruction instead of mutable curre
         ->and($executor->settledInstructions[0]->firstReference)->not->toBe('tampered-current-reference')
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['net_spent'])->toBe((int) $request->amount_minor);
 });
+
+it('never submits a payout without persisting its durable submission attempt', function (): void {
+    [$program, $award, $memberId, $staff] = payoutHarness('pay-core-veto');
+
+    $request = RequestRewardPayoutAction::run(
+        (string) $award->getKey(),
+        RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail(),
+        'manual',
+        'program',
+        'user',
+        $staff,
+        'staff',
+    );
+
+    ApproveRewardPayoutAction::run($request, 'user', (string) Str::uuid(), 'staff', 'ok');
+
+    RewardPayoutRequest::saving(static fn (RewardPayoutRequest $row): bool => $row->status !== RewardPayoutRequestStatus::Submitting);
+    $executor = Mockery::mock(RewardPayoutExecutor::class);
+    $executor->shouldNotReceive('submit');
+    app()->instance(RewardPayoutExecutor::class, $executor);
+
+    expect(fn () => SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff'))
+        ->toThrow(RuntimeException::class, 'Reward payout persistence was cancelled.')
+        ->and($request->fresh()->status)->toBe(RewardPayoutRequestStatus::Approved)
+        ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe((int) $request->amount_minor);
+});

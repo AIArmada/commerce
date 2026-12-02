@@ -16,6 +16,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use Throwable;
 
 final class IssuePromotionVouchersFromListAction extends Action
@@ -54,7 +55,7 @@ final class IssuePromotionVouchersFromListAction extends Action
         ]);
         $this->action(function (array $data): void {
             try {
-                $promotion = $this->resolvePromotion((string) $data['promotion_id']);
+                $promotion = $this->resolvePromotion($data['promotion_id'] ?? null);
                 $count = self::clampIssueCount($data['count'] ?? 1);
                 $codePrefix = $this->normalizeCodePrefix($data['code_prefix'] ?? null);
 
@@ -115,8 +116,12 @@ final class IssuePromotionVouchersFromListAction extends Action
         return $promotion->name;
     }
 
-    private function resolvePromotion(string $promotionId): Promotion
+    private function resolvePromotion(mixed $promotionId): Promotion
     {
+        if (! is_string($promotionId) || ! Str::isUuid($promotionId)) {
+            throw (new ModelNotFoundException)->setModel(Promotion::class);
+        }
+
         if (! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
             $promotion = Promotion::query()->find($promotionId);
 

@@ -12,6 +12,7 @@ use AIArmada\FilamentPromotions\Actions\IssuePromotionVouchersFromListAction;
 use AIArmada\FilamentPromotions\Resources\PromotionResource;
 use AIArmada\FilamentPromotions\Support\CachedPromotionInsights;
 use AIArmada\Promotions\Models\Promotion;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -185,3 +186,10 @@ describe('cached promotion insights', function (): void {
             ->and($forOwnerB['total_promotions'])->toBe(0);
     });
 });
+
+it('rejects malformed promotion selections before querying UUID columns', function (mixed $id): void {
+    $method = new ReflectionMethod(IssuePromotionVouchersFromListAction::class, 'resolvePromotion');
+
+    expect(fn () => $method->invoke(IssuePromotionVouchersFromListAction::make(), $id))
+        ->toThrow(ModelNotFoundException::class);
+})->with(['invalid', 123, null, [['forged']]]);

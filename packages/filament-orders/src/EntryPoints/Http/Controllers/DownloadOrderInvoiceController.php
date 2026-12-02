@@ -11,18 +11,21 @@ use AIArmada\Orders\Runtime\OrderInvoiceDownload;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class DownloadOrderInvoiceController
 {
     public function __invoke(string $order): Responsable | Response
     {
-        if (OwnerScopeConfigFactory::fromConfig('orders.owner')->enabled && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
+        $config = OwnerScopeConfigFactory::forModelClass(Order::class);
+
+        if (! Str::isUuid($order) || ($config->enabled && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal())) {
             abort(404);
         }
 
         $record = Order::query()
-            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('orders.owner')->includeGlobal)
+            ->forOwner(includeGlobal: $config->includeGlobal)
             ->findOrFail($order);
 
         $user = Filament::auth()->user();

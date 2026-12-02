@@ -303,3 +303,11 @@ it('downloads invoice for global order with explicit global owner context', func
             ->assertSee('invoice:' . $globalOrder->getKey());
     });
 });
+
+it('returns 404 for malformed invoice identifiers before querying UUID columns', function (): void {
+    config()->set('orders.owner.enabled', false);
+    $this->withoutMiddleware();
+
+    $this->get(route('filament-orders.invoice.download', ['order' => 'not-a-uuid']))
+        ->assertNotFound();
+});
