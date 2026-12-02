@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Manages serial number tracking for high-value or regulated items.
@@ -124,7 +125,7 @@ final readonly class SerialService
                 }
             }
 
-            $serial = InventorySerial::create([
+            $serial = new InventorySerial([
                 'inventoryable_type' => $model->getMorphClass(),
                 'inventoryable_id' => $model->getKey(),
                 'serial_number' => $serialNumber,
@@ -136,6 +137,10 @@ final readonly class SerialService
                 'warranty_expires_at' => $warrantyExpiresAt,
                 'received_at' => CarbonImmutable::now(),
             ]);
+
+            if (! $serial->save()) {
+                throw new RuntimeException('Serial registration was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Registered, [
                 'user_id' => $userId,
@@ -186,7 +191,9 @@ final readonly class SerialService
 
             $fromLocationId = $serial->location_id;
 
-            $serial->update(['location_id' => $newLocationId]);
+            if (! $serial->update(['location_id' => $newLocationId])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Transferred, [
                 'from_location_id' => $fromLocationId,
@@ -281,11 +288,13 @@ final readonly class SerialService
 
             $serial->transitionStatusTo(Sold::class);
 
-            $serial->update([
+            if (! $serial->update([
                 'order_id' => $orderId,
                 'customer_id' => $customerId,
                 'sold_at' => CarbonImmutable::now(),
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Sold, [
                 'previous_status' => $previousStatus,
@@ -315,9 +324,11 @@ final readonly class SerialService
 
             $serial->transitionStatusTo(Shipped::class);
 
-            $serial->update([
+            if (! $serial->update([
                 'location_id' => null,
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Shipped, [
                 'previous_status' => $previousStatus,
@@ -355,10 +366,12 @@ final readonly class SerialService
 
             $serial->transitionStatusTo(Returned::class);
 
-            $serial->update([
+            if (! $serial->update([
                 'location_id' => $locationId,
                 'condition' => $condition->value,
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Returned, [
                 'previous_status' => $previousStatus,
@@ -420,10 +433,12 @@ final readonly class SerialService
 
             $previousCondition = $serial->condition;
 
-            $serial->update([
+            if (! $serial->update([
                 'status' => SerialStatus::normalize(Available::class),
                 'condition' => $newCondition->value,
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::RepairCompleted, [
                 'previous_status' => SerialStatus::normalize(InRepair::class),
@@ -455,10 +470,12 @@ final readonly class SerialService
             $previousStatus = $serial->status->getValue();
             $previousLocation = $serial->location_id;
 
-            $serial->update([
+            if (! $serial->update([
                 'status' => SerialStatus::normalize(Disposed::class),
                 'location_id' => null,
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Disposed, [
                 'previous_status' => $previousStatus,
@@ -486,7 +503,9 @@ final readonly class SerialService
 
             $previousExpiry = $serial->warranty_expires_at;
 
-            $serial->update(['warranty_expires_at' => $newExpiryDate]);
+            if (! $serial->update(['warranty_expires_at' => $newExpiryDate])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::WarrantyUpdated, [
                 'user_id' => $userId,
@@ -508,7 +527,7 @@ final readonly class SerialService
      */
     private function logEvent(InventorySerial $serial, SerialEventType $eventType, array $data = []): InventorySerialHistory
     {
-        return InventorySerialHistory::create([
+        $history = new InventorySerialHistory([
             'serial_id' => $serial->id,
             'event_type' => $eventType->value,
             'previous_status' => $data['previous_status'] ?? null,
@@ -524,6 +543,12 @@ final readonly class SerialService
             'metadata' => $data['metadata'] ?? null,
             'occurred_at' => CarbonImmutable::now(),
         ]);
+
+        if (! $history->save()) {
+            throw new RuntimeException('Serial history creation was cancelled.');
+        }
+
+        return $history;
     }
 
     private function lockOwnedSerial(InventorySerial $serial): InventorySerial

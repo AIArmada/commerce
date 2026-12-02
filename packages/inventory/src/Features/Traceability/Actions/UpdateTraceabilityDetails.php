@@ -11,6 +11,7 @@ use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class UpdateTraceabilityDetails
 {
@@ -47,7 +48,9 @@ final readonly class UpdateTraceabilityDetails
                 throw new InvalidArgumentException('Batch expiry cannot precede manufacture');
             }
 
-            $record->save();
+            if (! $record->save()) {
+                throw new RuntimeException('Batch details update was cancelled.');
+            }
 
             return $record;
         }, 3);
@@ -68,7 +71,9 @@ final readonly class UpdateTraceabilityDetails
             $record = $query->whereKey($serial->getKey())->lockForUpdate()->firstOrFail();
             $details = Arr::only($attributes, ['serial_number', 'unit_cost_minor', 'received_at']);
             $this->validateDetails($details, 'serial_number');
-            $record->update($details);
+            if (! $record->update($details)) {
+                throw new RuntimeException('Serial details update was cancelled.');
+            }
 
             return $record;
         }, 3);

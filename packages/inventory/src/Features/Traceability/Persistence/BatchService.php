@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Manages batch/lot tracking for inventory items.
@@ -119,7 +120,7 @@ final readonly class BatchService
         ): InventoryBatch {
             $this->assertOwnedLocation($locationId);
 
-            $batch = InventoryBatch::create([
+            $batch = new InventoryBatch([
                 'inventoryable_type' => $model->getMorphClass(),
                 'inventoryable_id' => $model->getKey(),
                 'batch_number' => $batchNumber,
@@ -136,6 +137,10 @@ final readonly class BatchService
                 'supplier_id' => $supplierId,
                 'purchase_order_number' => $purchaseOrderNumber,
             ]);
+
+            if (! $batch->save()) {
+                throw new RuntimeException('Batch creation was cancelled.');
+            }
 
             Event::dispatch(new BatchCreated($batch, $model));
 
@@ -160,11 +165,13 @@ final readonly class BatchService
                 throw new InvalidArgumentException('Cannot quarantine a batch with active reservations');
             }
 
-            $batch->update([
+            if (! $batch->update([
                 'status' => BatchStatus::Quarantined->value,
                 'quarantine_reason' => $reason,
                 'quarantined_at' => CarbonImmutable::now(),
-            ]);
+            ])) {
+                throw new RuntimeException('Batch update was cancelled.');
+            }
 
             return $batch->refresh();
         }, 3);
@@ -179,11 +186,13 @@ final readonly class BatchService
                 throw new InvalidArgumentException('Only unexpired quarantined batches can be released');
             }
 
-            $batch->update([
+            if (! $batch->update([
                 'status' => $batch->quantity_on_hand > 0 ? BatchStatus::Active->value : BatchStatus::Depleted->value,
                 'quarantine_reason' => null,
                 'quarantined_at' => null,
-            ]);
+            ])) {
+                throw new RuntimeException('Batch update was cancelled.');
+            }
 
             return $batch;
         }, 3);
@@ -217,11 +226,13 @@ final readonly class BatchService
                     throw new InvalidArgumentException('Cannot recall a batch with active reservations');
                 }
 
-                $batch->update([
+                if (! $batch->update([
                     'status' => BatchStatus::Recalled->value,
                     'recall_reason' => $reason,
                     'recalled_at' => CarbonImmutable::now(),
-                ]);
+                ])) {
+                    throw new RuntimeException('Batch update was cancelled.');
+                }
             }
 
             $firstBatch = $batches->first();
@@ -256,9 +267,11 @@ final readonly class BatchService
                 throw new InvalidArgumentException('Cannot transfer batch independently of its located serials');
             }
 
-            $batch->update([
+            if (! $batch->update([
                 'location_id' => $newLocationId,
-            ]);
+            ])) {
+                throw new RuntimeException('Batch update was cancelled.');
+            }
 
             return $batch->refresh();
         });
@@ -292,7 +305,7 @@ final readonly class BatchService
                 throw new InvalidArgumentException('Invalid quantity to split');
             }
 
-            $newBatch = InventoryBatch::create([
+            $newBatch = new InventoryBatch([
                 'inventoryable_type' => $batch->inventoryable_type,
                 'inventoryable_id' => $batch->inventoryable_id,
                 'batch_number' => $newBatchNumber,
@@ -315,7 +328,13 @@ final readonly class BatchService
                 ],
             ]);
 
-            $batch->decrement('quantity_on_hand', $quantityToSplit);
+            if (! $newBatch->save()) {
+                throw new RuntimeException('Batch creation was cancelled.');
+            }
+
+            if (! $batch->update(['quantity_on_hand' => $batch->quantity_on_hand - $quantityToSplit])) {
+                throw new RuntimeException('Batch split quantity update was cancelled.');
+            }
 
             return $newBatch;
         });
@@ -368,7 +387,7 @@ final readonly class BatchService
             $totalQuantity = $batches->sum('quantity_on_hand');
             $earliestExpiry = $batches->whereNotNull('expires_at')->min('expires_at');
 
-            $mergedBatch = InventoryBatch::create([
+            $mergedBatch = new InventoryBatch([
                 'inventoryable_type' => $firstBatch->inventoryable_type,
                 'inventoryable_id' => $firstBatch->inventoryable_id,
                 'batch_number' => $newBatchNumber,
@@ -384,6 +403,10 @@ final readonly class BatchService
                     'merged_at' => CarbonImmutable::now()->toIso8601String(),
                 ],
             ]);
+
+            if (! $mergedBatch->save()) {
+                throw new RuntimeException('Batch creation was cancelled.');
+            }
 
             foreach ($batches as $batch) {
                 if (! $batch->delete()) {
@@ -413,6 +436,8 @@ final readonly class BatchService
 
             $expiredBatches = $this->ownedQuery()
                 ->whereKey($batchIds)
+                ->where('status', BatchStatus::Active->value)
+                ->expired()
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->with('inventoryable')
@@ -423,7 +448,9 @@ final readonly class BatchService
                     throw new InvalidArgumentException('Cannot expire a batch with active reservations');
                 }
 
-                $batch->update(['status' => BatchStatus::Expired->value]);
+                if (! $batch->update(['status' => BatchStatus::Expired->value])) {
+                    throw new RuntimeException('Batch update was cancelled.');
+                }
 
                 if ($batch->inventoryable !== null) {
                     Event::dispatch(new BatchExpired($batch, $batch->inventoryable));

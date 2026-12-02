@@ -189,4 +189,21 @@ describe('FifoCostService', function (): void {
 
         expect($layer->fresh()->remaining_quantity)->toBe(70);
     });
+
+    it('rolls back earlier FIFO consumption if a later layer write is cancelled', function (): void {
+        $first = $this->service->addLayer($this->item, 10, 100, $this->location->id, layerDate: CarbonImmutable::now()->subDay());
+        $second = $this->service->addLayer($this->item, 10, 200, $this->location->id);
+
+        InventoryCostLayer::updating(static fn (InventoryCostLayer $layer): ?bool => $layer->is($second) ? false : null);
+
+        try {
+            expect(fn () => $this->service->consume($this->item, 15, $this->location->id))
+                ->toThrow(RuntimeException::class, 'Cost layer consumption was cancelled.')
+                ->and($first->fresh()->remaining_quantity)->toBe(10)
+                ->and($second->fresh()->remaining_quantity)->toBe(10);
+        } finally {
+            InventoryCostLayer::flushEventListeners();
+            InventoryCostLayer::clearBootedModels();
+        }
+    });
 });

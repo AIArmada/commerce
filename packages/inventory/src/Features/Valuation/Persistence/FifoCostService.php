@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class FifoCostService
 {
@@ -56,7 +57,7 @@ final class FifoCostService
             }
         }
 
-        return InventoryCostLayer::create([
+        $layer = new InventoryCostLayer([
             'inventoryable_type' => $model->getMorphClass(),
             'inventoryable_id' => $model->getKey(),
             'location_id' => $locationId,
@@ -70,6 +71,12 @@ final class FifoCostService
             'costing_method' => CostingMethod::Fifo,
             'layer_date' => $layerDate ?? CarbonImmutable::now(),
         ]);
+
+        if (! $layer->save()) {
+            throw new RuntimeException('FIFO cost layer creation was cancelled.');
+        }
+
+        return $layer;
     }
 
     /**
@@ -230,7 +237,7 @@ final class FifoCostService
             $query->where('location_id', $locationId);
         }
 
-        $layers = $query->get();
+        $layers = $query->cursor();
 
         $remaining = $quantity;
         $cost = 0;
