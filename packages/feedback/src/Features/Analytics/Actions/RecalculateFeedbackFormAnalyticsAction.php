@@ -29,7 +29,7 @@ final readonly class RecalculateFeedbackFormAnalyticsAction
 
             if (! $analytics instanceof FeedbackFormAnalytics) {
                 $analytics = new FeedbackFormAnalytics;
-                if (! $analytics->fill(['feedback_form_id' => $form->id]);
+                $analytics->fill(['feedback_form_id' => $form->id]);
             } elseif (
                 $analytics->owner_type !== $form->ownerType
                 || (string) $analytics->owner_id !== (string) $form->ownerId
@@ -37,7 +37,7 @@ final readonly class RecalculateFeedbackFormAnalyticsAction
                 throw new AuthorizationException('Feedback analytics owner does not match its form owner.');
             }
 
-            $analytics->fill([
+            if (! $analytics->fill([
                 'total_responses' => $data->totalResponses,
                 'completed_responses' => $data->completedResponses,
                 'average_score' => $data->averageScore,

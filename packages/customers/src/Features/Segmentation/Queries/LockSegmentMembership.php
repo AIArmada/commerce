@@ -47,7 +47,7 @@ final class LockSegmentMembership
     /**
      * @template TModel of Model
      *
-     * @param TModel $record
+     * @param  TModel  $record
      * @return TModel
      */
     private static function lock(Model $record): Model

@@ -687,7 +687,16 @@ it('rolls back funding and budget movements when persistence is cancelled', func
 
     try {
         expect(fn () => DB::transaction(fn () => RewardBudgetLedger::append(
-            RewardBudgetMovementKind::Reserve, 'cancelled-budget-movement', $id, 'MYR', 20, null, 'user', $staff, 'staff', CarbonImmutable::now(),
+            RewardBudgetMovementKind::Reserve,
+            'cancelled-budget-movement',
+            $id,
+            'MYR',
+            20,
+            null,
+            'user',
+            $staff,
+            'staff',
+            CarbonImmutable::now(),
         )))->toThrow(RuntimeException::class, 'Budget movement counter update was cancelled.');
 
         expect(RewardBudgetMovement::query()->where('program_id', $id)->count())->toBe(0);

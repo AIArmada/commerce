@@ -29,8 +29,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
-use RuntimeException;
 use OwenIt\Auditing\Contracts\Auditable;
+use RuntimeException;
 use Spatie\ModelStates\HasStates;
 
 /**

@@ -421,8 +421,9 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
         OwnerContext::withOwner($owner, $callback);
     }
 
-    /** @param array<string, mixed> $attributes
-     * @param array<string, mixed> $values
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  array<string, mixed>  $values
      */
     private function persistCounter(array $attributes, array $values): void
     {
