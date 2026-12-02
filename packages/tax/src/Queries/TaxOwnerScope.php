@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\Tax\Models\TaxZone;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -23,14 +24,19 @@ final class TaxOwnerScope
      * Resolve the owner for a tax calculation or zone lookup.
      *
      * @param  array<string, mixed>  $context
+     * @param  class-string<Model>  $modelClass
      */
-    public static function resolve(array $context): ?Model
+    public static function resolve(array $context, string $modelClass = TaxZone::class): ?Model
     {
-        if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass($modelClass);
+
+        if (! $config->enabled) {
             return null;
         }
 
-        $owner = $context['owner'] ?? OwnerContext::resolve();
+        $owner = $config->owner !== null
+            ? OwnerContext::resolveConfigured($config)
+            : ($context['owner'] ?? OwnerContext::resolve());
 
         if ($owner !== null && ! $owner instanceof Model) {
             throw new InvalidArgumentException('Tax owner context must be an Eloquent model or null.');
@@ -55,16 +61,21 @@ final class TaxOwnerScope
      */
     public static function apply(Builder $query, array $context): Builder
     {
-        if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
+        $modelClass = $query->getModel()::class;
+        $config = OwnerScopeConfigFactory::forModelClass($modelClass);
+
+        if (! $config->enabled) {
             return $query;
         }
 
-        $owner = self::resolve($context);
+        $owner = self::resolve($context, $modelClass);
 
         return OwnerQuery::applyToEloquentBuilder(
             $query->withoutGlobalScope(OwnerScope::class),
             $owner,
-            includeGlobal: self::includesGlobal(),
+            includeGlobal: self::includesGlobal($modelClass),
+            ownerTypeColumn: $config->ownerTypeColumn,
+            ownerIdColumn: $config->ownerIdColumn,
         );
     }
 
@@ -77,21 +88,28 @@ final class TaxOwnerScope
      */
     public static function applyStrict(Builder $query, array $context = []): Builder
     {
-        if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
+        $modelClass = $query->getModel()::class;
+        $config = OwnerScopeConfigFactory::forModelClass($modelClass);
+
+        if (! $config->enabled) {
             return $query;
         }
 
         return OwnerQuery::applyToEloquentBuilder(
             $query->withoutGlobalScope(OwnerScope::class),
-            self::resolve($context),
+            self::resolve($context, $modelClass),
             includeGlobal: false,
+            ownerTypeColumn: $config->ownerTypeColumn,
+            ownerIdColumn: $config->ownerIdColumn,
         );
     }
 
-    public static function includesGlobal(): bool
+    /** @param class-string<Model> $modelClass */
+    public static function includesGlobal(string $modelClass = TaxZone::class): bool
     {
-        return ! OwnerScopeOverride::suppressIncludeGlobal()
-            && OwnerScopeConfigFactory::fromConfig('tax.owner')->includeGlobal;
+        $config = OwnerScopeConfigFactory::forModelClass($modelClass);
+
+        return $config->enabled && $config->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
     }
 
     /**

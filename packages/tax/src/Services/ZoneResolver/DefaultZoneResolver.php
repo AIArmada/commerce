@@ -67,7 +67,9 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
             ->orderByDesc('priority');
 
         if (($context['owner'] ?? null) !== null && TaxOwnerScope::includesGlobal()) {
-            $query->orderByRaw('case when owner_id is null then 1 else 0 end');
+            $column = OwnerScopeConfigFactory::forModelClass(TaxZone::class)->ownerIdColumn;
+            $wrapped = $query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn($column));
+            $query->orderByRaw('case when ' . $wrapped . ' is null then 1 else 0 end');
         }
 
         $defaultZone = $query->orderBy('id')->first();
@@ -115,7 +117,7 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
         return md5(serialize([
             'fallback_zone_id' => $this->getFallbackZoneId(),
-            'owner_enabled' => OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled,
+            'owner_enabled' => OwnerScopeConfigFactory::forModelClass(TaxZone::class)->enabled,
             'owner_type' => $owner?->getMorphClass(),
             'owner_id' => $owner?->getKey(),
             'include_global' => TaxOwnerScope::includesGlobal(),

@@ -25,7 +25,7 @@ beforeEach(function (): void {
     config()->set('pricing.owner.enabled', true);
     config()->set('pricing.owner.include_global', false);
 
-    Gate::before(static fn (): bool => true);
+    Gate::before(static fn (mixed $user): ?bool => $user instanceof User && $user->email === 'pricing-denied@example.com' ? false : true);
 });
 
 it('registers owner-aware pricing policies', function (): void {
@@ -107,4 +107,17 @@ it('honors explicit global suppression in pricing read policies', function (): v
             expect($policy->view($owner, $list))->toBeFalse();
         });
     });
+});
+
+it('never borrows permissions from the current session when authorizing a different actor', function (): void {
+    $allowed = User::factory()->create();
+    $denied = User::factory()->create(['email' => 'pricing-denied@example.com']);
+    $this->actingAs($allowed);
+
+    foreach ([new PricePolicy, new PriceListPolicy, new PriceTierPolicy] as $policy) {
+        expect($policy->viewAny($allowed))->toBeTrue()
+            ->and($policy->viewAny($denied))->toBeFalse()
+            ->and($policy->create($denied))->toBeFalse()
+            ->and($policy->viewAny(null))->toBeFalse();
+    }
 });

@@ -30,7 +30,7 @@ final class ResolveAdditiveTaxZones
 
         $owner = TaxOwnerScope::resolve($context);
 
-        $key = serialize([$address, $base?->id, OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled, $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
+        $key = serialize([$address, $base?->id, OwnerScopeConfigFactory::forModelClass(TaxZone::class)->enabled, $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
 
         /** @var Closure(): list<TaxZone> $load */
         $load = static function () use ($address, $context, $owner, $base): array {
@@ -39,7 +39,9 @@ final class ResolveAdditiveTaxZones
                 ->reorder();
 
             if ($owner !== null && TaxOwnerScope::includesGlobal()) {
-                $query->orderByRaw('case when owner_id is null then 1 else 0 end');
+                $column = OwnerScopeConfigFactory::forModelClass(TaxZone::class)->ownerIdColumn;
+                $wrapped = $query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn($column));
+                $query->orderByRaw('case when ' . $wrapped . ' is null then 1 else 0 end');
             }
 
             $zones = [];
@@ -55,7 +57,7 @@ final class ResolveAdditiveTaxZones
                         throw new InvalidArgumentException('Duplicate additive jurisdiction code.');
                     }
 
-                    if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
+                    if (! OwnerScopeConfigFactory::forModelClass(TaxZone::class)->enabled) {
                         throw new InvalidArgumentException('Ambiguous additive jurisdiction in unscoped mode.');
                     }
 

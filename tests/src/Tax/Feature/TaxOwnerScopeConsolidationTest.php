@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\ZoneResolver\DefaultZoneResolver;
 use AIArmada\Tax\Settings\TaxSettings;
 
@@ -87,4 +88,21 @@ it('requires owner context even when shipping tax is disabled', function (): voi
     $result = OwnerContext::withOwner(null, fn () => $calculator->calculateShippingTax(5000));
 
     expect($result->taxAmount)->toBe(0);
+});
+
+it('uses configured owner columns in strict and inclusive tax queries', function (): void {
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.owner_type_column', 'tenant_type');
+    config()->set('tax.owner.owner_id_column', 'tenant_id');
+    config()->set('tax.owner.include_global', true);
+
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner($owner, function (): void {
+        $strict = TaxOwnerScope::applyStrict(TaxZone::query())->toSql();
+        $inclusive = TaxOwnerScope::apply(TaxZone::query(), [])->toSql();
+
+        expect($strict)->toContain('tenant_type', 'tenant_id')
+            ->and($inclusive)->toContain('tenant_type', 'tenant_id', 'is null');
+    });
 });

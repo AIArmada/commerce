@@ -14,8 +14,11 @@ final class FilamentPermission
 {
     public static function hasAbility(string $ability): bool
     {
-        $user = self::resolveUser();
+        return self::hasAbilityFor(self::resolveUser(), $ability);
+    }
 
+    public static function hasAbilityFor(mixed $user, string $ability): bool
+    {
         if (! $user instanceof Authorizable) {
             return false;
         }

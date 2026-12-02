@@ -337,7 +337,7 @@ class TaxCalculator implements TaxCalculatorInterface
         }
 
         return $memo->rates(
-            $this->memoOwnerKey($context) . '|' . (TaxOwnerScope::includesGlobal() ? 'with-global' : 'owned') . '|' . $zone->id . '|' . $taxClass . '|' . ($isShipping ? 'shipping' : 'items') . '|' . $at->format('U.u'),
+            $this->memoOwnerKey($context, TaxRate::class) . '|' . (TaxOwnerScope::includesGlobal(TaxRate::class) ? 'with-global' : 'owned') . '|' . $zone->id . '|' . $taxClass . '|' . ($isShipping ? 'shipping' : 'items') . '|' . $at->format('U.u'),
             $resolve,
         );
     }
@@ -395,17 +395,18 @@ class TaxCalculator implements TaxCalculatorInterface
         }
 
         return $memo->exemption(
-            $this->memoOwnerKey($context) . '|' . (TaxOwnerScope::includesGlobal() ? 'with-global' : 'owned') . '|' . $exemptableType . '|' . (string) $exemptableId . '|' . (is_string($zoneId) ? $zoneId : 'all'),
+            $this->memoOwnerKey($context, TaxExemption::class) . '|' . (TaxOwnerScope::includesGlobal(TaxExemption::class) ? 'with-global' : 'owned') . '|' . $exemptableType . '|' . (string) $exemptableId . '|' . (is_string($zoneId) ? $zoneId : 'all'),
             $resolve,
         );
     }
 
     /**
      * @param  array<string, mixed>  $context
+     * @param  class-string<Model>  $modelClass
      */
-    private function memoOwnerKey(array $context): string
+    private function memoOwnerKey(array $context, string $modelClass): string
     {
-        $owner = $context['owner'] ?? null;
+        $owner = TaxOwnerScope::resolve($context, $modelClass);
 
         return $owner instanceof Model
             ? $owner->getMorphClass() . ':' . $owner->getKey()
