@@ -57,6 +57,8 @@ final class ManagedScopeLock
             throw new AuthorizationException('Authorization mutations require a shared database connection.');
         }
 
-        return $model->newQuery()->whereKey($ids)->orderBy($model->getKeyName())->lockForUpdate()->get([$model->getKeyName()])->count() === count($ids);
+        $lockedIds = $model->newQuery()->whereKey($ids)->orderBy($model->getKeyName())->lockForUpdate()->pluck($model->getKeyName())->all();
+
+        return count($lockedIds) === count($ids);
     }
 }
