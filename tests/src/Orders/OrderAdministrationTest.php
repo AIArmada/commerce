@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Orders\Contracts\OrderAdministration;
+use AIArmada\Orders\Contracts\OrderNotes;
 use AIArmada\Orders\Contracts\OrderPaymentRetention;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use AIArmada\Orders\Models\Order;
@@ -116,4 +117,18 @@ it('rolls back financial record cleanup unless the parent order is deleted', fun
 
     expect($order->refresh()->payments()->count())->toBe(1)
         ->and($order->getTotalPaid())->toBe(5000);
+});
+
+it('rolls back a batch of order note deletions when any deletion is vetoed', function (): void {
+    $id = app(OrderAdministration::class)->createDraft(null, null);
+    $order = Order::query()->findOrFail($id);
+    $notes = app(OrderNotes::class);
+    $first = $notes->add($id, 'First note', 'internal');
+    $second = $notes->add($id, 'Second note', 'internal');
+    $model = $order->orderNotes()->getRelated();
+    $model::deleting(static fn ($record): bool => $record->getKey() !== $second);
+
+    expect(fn () => $notes->remove($id, [$first, $second]))
+        ->toThrow(RuntimeException::class, 'Order note deletion was cancelled.')
+        ->and($order->orderNotes()->count())->toBe(2);
 });

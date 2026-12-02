@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Support\PromotionInputValidator;
+use RuntimeException;
 
 final readonly class UpdatePromotion
 {
@@ -22,7 +23,9 @@ final readonly class UpdatePromotion
                 : Promotion::query()->whereKey($promotion->getKey())->lockForUpdate()->firstOrFail();
             unset($data['owner_type'], $data['owner_id'], $data['usage_count'], $data['deactivated_at']);
             $this->validator->validate(array_replace($locked->getAttributes(), $data), $locked);
-            $locked->update($data);
+            if (! $locked->update($data)) {
+                throw new RuntimeException('Promotion update was cancelled.');
+            }
 
             return $locked->fresh() ?? $locked;
         });

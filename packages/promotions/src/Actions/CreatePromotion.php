@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Promotions\Events\PromotionCreated;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Support\PromotionInputValidator;
+use RuntimeException;
 
 final readonly class CreatePromotion
 {
@@ -22,7 +23,15 @@ final readonly class CreatePromotion
         $this->validator->validate($data);
         unset($data['usage_count'], $data['deactivated_at'], $data['owner_type'], $data['owner_id']);
 
-        $promotion = (new Promotion)->getConnection()->transaction(fn (): Promotion => Promotion::create($data));
+        $promotion = (new Promotion)->getConnection()->transaction(function () use ($data): Promotion {
+            $promotion = new Promotion($data);
+
+            if (! $promotion->save()) {
+                throw new RuntimeException('Promotion creation was cancelled.');
+            }
+
+            return $promotion;
+        });
 
         PromotionCreated::dispatch($promotion);
 

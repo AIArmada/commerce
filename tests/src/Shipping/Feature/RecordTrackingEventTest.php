@@ -11,10 +11,12 @@ use AIArmada\Shipping\Data\TrackingStatus;
 use AIArmada\Shipping\Features\Shipments\Actions\CreateShipment;
 use AIArmada\Shipping\Features\Shipments\Actions\RecordTrackingEvent;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
+use AIArmada\Shipping\Features\Shipments\Models\ShipmentEvent;
 use AIArmada\Shipping\Features\Shipments\States\Delivered;
 use AIArmada\Shipping\Features\Shipments\States\InTransit;
 use AIArmada\Shipping\Features\Shipments\States\Shipped;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 describe('RecordTrackingEvent', function (): void {
     it('records a new tracking event for a shipment', function (): void {
@@ -135,3 +137,18 @@ function createShipment(): Shipment
 
     return $shipment->refresh();
 }
+
+it('does not acknowledge a cancelled tracking event', function (): void {
+    $shipment = createShipment();
+    ShipmentEvent::saving(static fn (): bool => false);
+
+    expect(fn () => RecordTrackingEvent::run($shipment, new TrackingEventData(
+        code: 'cancelled-scan',
+        description: 'Cancelled scan',
+        timestamp: CarbonImmutable::now(),
+        normalizedStatus: TrackingStatus::InTransit,
+    )))->toThrow(RuntimeException::class, 'Tracking event creation was cancelled.');
+
+    expect($shipment->events()->count())->toBe(0)
+        ->and($shipment->fresh()->status->equals(Shipped::class))->toBeTrue();
+});

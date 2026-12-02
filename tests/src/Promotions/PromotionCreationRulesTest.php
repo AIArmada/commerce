@@ -115,3 +115,15 @@ it('validates edits without changing ownership or usage counters', function (): 
         ->and($updated->owner_id)->toBe($promotion->owner_id)
         ->and($updated->owner_type)->toBe($promotion->owner_type);
 });
+
+it('rejects cancelled promotion creation and updates', function (): void {
+    $promotion = app(CreatePromotion::class)->handle(validPromotionPayload(['code' => 'VETO-ORIGINAL']));
+    Promotion::saving(static fn (): bool => false);
+
+    expect(fn () => app(CreatePromotion::class)->handle(validPromotionPayload(['code' => 'VETO-NEW'])))
+        ->toThrow(RuntimeException::class, 'Promotion creation was cancelled.')
+        ->and(fn () => app(UpdatePromotion::class)->handle($promotion, ['name' => 'Vetoed']))
+        ->toThrow(RuntimeException::class, 'Promotion update was cancelled.')
+        ->and($promotion->fresh()->name)->toBe('Creation Rules Promotion')
+        ->and(Promotion::query()->where('code', 'VETO-NEW')->exists())->toBeFalse();
+});

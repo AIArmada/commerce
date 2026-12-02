@@ -21,7 +21,6 @@ use AIArmada\Shipping\Features\Shipments\States\ReturnToSender;
 use AIArmada\Shipping\Features\Shipments\States\ShipmentStatus as ShipmentStatusState;
 use AIArmada\Shipping\ShippingManager;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -36,7 +35,7 @@ final class RecordTrackingEvent
 
     public function handle(Shipment $shipment, TrackingEventData $eventData, ?StatusMapperInterface $mapper = null): ?ShipmentEvent
     {
-        return DB::transaction(function () use ($shipment, $eventData, $mapper): ?ShipmentEvent {
+        return $shipment->getConnection()->transaction(function () use ($shipment, $eventData, $mapper): ?ShipmentEvent {
             $shipment = Shipment::query()->lockForUpdate()->whereKey($shipment->getKey())->firstOrFail();
 
             $exists = $shipment->events()
@@ -54,7 +53,7 @@ final class RecordTrackingEvent
             $normalizedStatus = $eventData->normalizedStatus
                 ?? ($resolvedMapper?->map($eventData->code) ?? TrackingStatus::InTransit);
 
-            $event = $shipment->events()->create([
+            $event = $shipment->events()->make([
                 'carrier_event_code' => $eventData->code,
                 'normalized_status' => $normalizedStatus,
                 'description' => $eventData->description,
@@ -65,6 +64,10 @@ final class RecordTrackingEvent
                 'occurred_at' => $eventData->timestamp,
                 'raw_data' => $eventData->raw,
             ]);
+
+            if (! $event->save()) {
+                throw new RuntimeException('Tracking event creation was cancelled.');
+            }
 
             $latest = $shipment->events()->latest('occurred_at')->first();
 
@@ -94,7 +97,10 @@ final class RecordTrackingEvent
         $shipment->status->transitionTo($statusClass);
 
         if ($shipment->status->equals(Delivered::class)) {
-            $shipment->update(['delivered_at' => $occurredAt]);
+            if (! $shipment->update(['delivered_at' => $occurredAt])) {
+                throw new RuntimeException('Shipment delivery timestamp update was cancelled.');
+            }
+
             event(new ShipmentDelivered($shipment));
         }
 
