@@ -112,10 +112,14 @@ final class SubmitFeedbackResponseAction
                             'score' => $score,
                         ]);
 
-                        $response->answers()->create($answerData);
+                        $answer = $response->answers()->make($answerData);
+
+                        if (! $answer->save()) {
+                            throw new RuntimeException('Feedback answer creation was cancelled.');
+                        }
                     }
 
-                    $response->forceFill([
+                    if (! $response->forceFill([
                         'status' => FeedbackResponseStatus::Submitted,
                         'is_anonymous' => $data->isAnonymous,
                         'enforce_respondent_uniqueness' => $form->isOneResponsePerRespondent,
@@ -125,7 +129,9 @@ final class SubmitFeedbackResponseAction
                             : null,
                         'user_agent' => $data->userAgent,
                         'metadata' => $data->metadata,
-                    ])->save();
+                    ])->save()) {
+                        throw new RuntimeException('Feedback response submission was cancelled.');
+                    }
 
                     if ($data->invitationId !== null) {
                         $this->invitationLifecycle->submit($data->invitationId);

@@ -16,6 +16,7 @@ use AIArmada\Chip\Events\SendWebhookReceived;
 use AIArmada\Chip\Exceptions\ChipRateLimitException;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use AIArmada\Chip\Facades\Chip;
+use AIArmada\Chip\Features\Collect\Actions\ApplyPurchaseWebhookState;
 use AIArmada\Chip\Features\Collect\Actions\ClientsApi;
 use AIArmada\Chip\Features\Collect\Actions\PurchasesApi;
 use AIArmada\Chip\Features\Collect\Actions\StoreChipWebhookPayload;
@@ -839,4 +840,45 @@ it('rejects reuse of a remote payment identifier for a different purchase', func
     expect(fn () => $mirror->storePayment($payload))->toThrow(ChipValidationException::class)
         ->and(Payment::query()->findOrFail($paymentId)->purchase_id)->toBe($first->id)
         ->and($second->payments()->count())->toBe(0);
+});
+
+it('does not acknowledge cancelled purchase state writes', function (): void {
+    config()->set('chip.owner.enabled', false);
+    $purchase = regressionPurchase(['status' => 'created']);
+    $dispatcher = Purchase::getEventDispatcher();
+    Purchase::setEventDispatcher(clone $dispatcher);
+    Purchase::saving(static fn (): bool => false);
+
+    try {
+        $action = app(ApplyPurchaseWebhookState::class);
+        expect($action->markPaid((string) $purchase->getKey(), null, null, null))->toBeFalse()
+            ->and($action->markCancelled((string) $purchase->getKey()))->toBeFalse()
+            ->and($purchase->fresh()->status)->toBe('created');
+    } finally {
+        Purchase::setEventDispatcher($dispatcher);
+    }
+});
+
+it('rolls back a refund when its purchase state cannot be saved', function (): void {
+    config()->set('chip.owner.enabled', false);
+    $purchase = regressionPurchase(['purchase' => ['total' => 10000, 'currency' => 'MYR']]);
+    $refund = PaymentData::from([
+        'id' => 'refund-cancelled-write',
+        'type' => 'payment',
+        'related_to' => ['type' => 'purchase', 'id' => $purchase->id],
+        'payment' => ['amount' => 3000, 'currency' => 'MYR', 'payment_type' => 'refund'],
+    ]);
+
+    $dispatcher = Purchase::getEventDispatcher();
+    Purchase::setEventDispatcher(clone $dispatcher);
+    Purchase::saving(static fn (): bool => false);
+
+    try {
+        expect(fn () => app(SyncPurchaseRefundState::class)->handle($refund, (string) $purchase->getKey()))
+            ->toThrow(RuntimeException::class, 'Unable to persist purchase refund state.');
+
+        expect(Payment::query()->whereKey('refund-cancelled-write')->exists())->toBeFalse();
+    } finally {
+        Purchase::setEventDispatcher($dispatcher);
+    }
 });

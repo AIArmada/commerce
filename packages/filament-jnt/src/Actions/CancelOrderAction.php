@@ -16,6 +16,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Throwable;
 
 final class CancelOrderAction
@@ -27,7 +28,7 @@ final class CancelOrderAction
             ->icon(Heroicon::XCircle)
             ->color('danger')
             ->requiresConfirmation()
-            ->authorize(fn (JntOrder $record): bool => Gate::allows('update', $record))
+            ->authorize(fn (JntOrder $record): bool => self::authorized($record))
             ->modalHeading('Cancel J&T Order')
             ->modalDescription('This will cancel the order with J&T Express. This action cannot be undone.')
             ->modalSubmitActionLabel('Cancel Order')
@@ -56,7 +57,7 @@ final class CancelOrderAction
                     return;
                 }
 
-                if (! self::recordIsAccessible($record)) {
+                if (! self::authorized($record) || ! self::recordIsAccessible($record)) {
                     Notification::make()
                         ->title('Not Authorized')
                         ->body('You do not have access to this shipping order.')
@@ -94,9 +95,20 @@ final class CancelOrderAction
             ->visible(fn (JntOrder $record): bool => self::canCancel($record));
     }
 
+    private static function authorized(JntOrder $record): bool
+    {
+        $user = Filament::auth()->user();
+
+        return $user !== null && Gate::forUser($user)->allows('update', $record);
+    }
+
     private static function recordIsAccessible(JntOrder $record): bool
     {
-        if (! OwnerScopeConfigFactory::fromConfig('jnt.owner')->enabled) {
+        if (! $record->exists || ! Str::isUuid((string) $record->getKey())) {
+            return false;
+        }
+
+        if (! OwnerScopeConfigFactory::forModelClass(JntOrder::class)->enabled) {
             return true;
         }
 
@@ -115,8 +127,10 @@ final class CancelOrderAction
      */
     private static function validateCancellationRequest(array $data): ?array
     {
-        $reasonValue = mb_trim((string) ($data['reason'] ?? ''));
-        $customReason = mb_trim((string) ($data['custom_reason'] ?? ''));
+        $reasonValue = $data['reason'] ?? null;
+        $customReason = $data['custom_reason'] ?? null;
+        $reasonValue = is_string($reasonValue) ? mb_trim($reasonValue) : '';
+        $customReason = is_string($customReason) ? mb_trim($customReason) : '';
 
         if ($reasonValue === '') {
             Notification::make()

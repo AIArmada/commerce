@@ -11,6 +11,7 @@ use AIArmada\Links\Support\LinkAttributes;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class UpdateLink
 {
@@ -47,7 +48,9 @@ final class UpdateLink
                 unset($validated['slug']);
             }
 
-            $link->update($validated);
+            if (! $link->update($validated)) {
+                throw new RuntimeException('The tracked link update was cancelled.');
+            }
 
             return $link;
         });

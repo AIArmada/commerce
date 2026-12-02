@@ -7,7 +7,9 @@ use AIArmada\Feedback\Data\SubmitFeedbackResponseData;
 use AIArmada\Feedback\Data\SubmittedAnswerData;
 use AIArmada\Feedback\Features\Forms\Actions\CreateFeedbackFormAction;
 use AIArmada\Feedback\Features\Forms\Actions\SaveFeedbackFormStructureAction;
+use AIArmada\Feedback\Features\Responses\Actions\CalculateFeedbackResponseScoreAction;
 use AIArmada\Feedback\Features\Responses\Actions\SubmitFeedbackResponseAction;
+use AIArmada\Feedback\Features\Responses\Models\FeedbackAnswer;
 
 it('submits and scores each supported question type', function (
     string $type,
@@ -98,3 +100,37 @@ it('submits and scores each supported question type', function (
         ],
     ],
 ]);
+
+it('excludes scores from answers referencing questions outside the response form', function (): void {
+    $create = app(CreateFeedbackFormAction::class);
+    $structure = app(SaveFeedbackFormStructureAction::class);
+    $form = $create->execute(new CreateFeedbackFormData(name: 'Score Scope', status: 'published', visibility: 'public'));
+    $other = $create->execute(new CreateFeedbackFormData(name: 'Other Score Form'));
+    $question = $structure->saveQuestion($form->id, [
+        'key' => 'nps',
+        'type' => 'nps',
+        'label' => 'NPS',
+        'is_scored' => true,
+    ]);
+    $foreign = $structure->saveQuestion($other->id, [
+        'key' => 'foreign',
+        'type' => 'nps',
+        'label' => 'Foreign NPS',
+        'is_scored' => true,
+    ]);
+    $response = app(SubmitFeedbackResponseAction::class)->execute(new SubmitFeedbackResponseData(
+        formId: $form->id,
+        answers: [new SubmittedAnswerData($question->id, $question->key, 8)],
+        isAnonymous: true,
+    ));
+    FeedbackAnswer::query()->create([
+        'feedback_response_id' => $response->id,
+        'feedback_question_id' => $foreign->id,
+        'score' => 100,
+    ]);
+
+    $recalculated = app(CalculateFeedbackResponseScoreAction::class)->execute($response);
+
+    expect((float) $recalculated->score)->toBe(8.0)
+        ->and((float) $recalculated->fresh()->score)->toBe(8.0);
+});

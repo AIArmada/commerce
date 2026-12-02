@@ -385,3 +385,21 @@ it('hydrates point balances from one aggregate query instead of movement history
     expect($buckets->available)->toBe(120)
         ->and($queries)->toBeLessThanOrEqual(3);
 });
+
+it('rolls back point credits when bucket counter persistence is cancelled', function (): void {
+    [$type, $recipient, $family, $unit] = pointsIdentity('cancelled-bucket');
+
+    RewardPointBucket::updating(static fn (): bool => false);
+
+    try {
+        expect(fn () => CreditRewardPointsAction::run($type, $recipient, $family, $unit, 30, CarbonImmutable::parse('2026-06-01T00:00:00Z'), null, null, null, 'op:cancelled-bucket'))
+            ->toThrow(RuntimeException::class, 'Point bucket sequence allocation was cancelled.');
+
+        expect(RewardPointBucket::query()->where('recipient_id', $recipient)->count())->toBe(0)
+            ->and(RewardPointLot::query()->where('recipient_id', $recipient)->count())->toBe(0)
+            ->and(RewardPointMovement::query()->count())->toBe(0);
+    } finally {
+        RewardPointBucket::flushEventListeners();
+        RewardPointBucket::clearBootedModels();
+    }
+});

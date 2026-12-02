@@ -8,6 +8,7 @@ use AIArmada\Feedback\Features\Analytics\Models\FeedbackFormAnalytics;
 use AIArmada\Feedback\Features\Forms\Api\ReadsOwnedFormIdentity;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use RuntimeException;
 
 final readonly class RecalculateFeedbackFormAnalyticsAction
 {
@@ -36,7 +37,7 @@ final readonly class RecalculateFeedbackFormAnalyticsAction
                 throw new AuthorizationException('Feedback analytics owner does not match its form owner.');
             }
 
-            $analytics->fill([
+            if (! $analytics->fill([
                 'total_responses' => $data->totalResponses,
                 'completed_responses' => $data->completedResponses,
                 'average_score' => $data->averageScore,
@@ -46,7 +47,9 @@ final readonly class RecalculateFeedbackFormAnalyticsAction
                 'rejected' => $data->rejected,
                 'spam' => $data->spam,
                 'calculated_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback analytics persistence was cancelled.');
+            }
 
             return $analytics;
         });

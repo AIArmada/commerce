@@ -11,7 +11,9 @@ use AIArmada\Referrals\Exceptions\ReferralInviteNotFoundException;
 use AIArmada\Referrals\Models\ReferralInvite;
 use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\Models\ReferralReward;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 final class ReferralProgramGuard
 {
@@ -19,32 +21,31 @@ final class ReferralProgramGuard
     {
         $id = $program instanceof ReferralProgram ? (string) $program->getKey() : $program;
 
-        if (OwnerScopeConfigFactory::fromConfig('referrals.owner')->enabled) {
-            $resolved = OwnerWriteGuard::findOrFailForOwner(
+        $this->assertUuid(ReferralProgram::class, $id);
+
+        if (OwnerScopeConfigFactory::forModelClass(ReferralProgram::class)->enabled) {
+            return OwnerWriteGuard::findOrFailForOwner(
                 modelClass: ReferralProgram::class,
                 id: $id,
                 includeGlobal: false,
+                lockForUpdate: $lock,
             );
-        } else {
-            $resolved = ReferralProgram::query()->whereKey($id)->firstOrFail();
         }
 
-        if (! $resolved instanceof ReferralProgram) {
-            throw (new ModelNotFoundException)->setModel(ReferralProgram::class, $id);
+        $query = ReferralProgram::query()->whereKey($id);
+
+        if ($lock) {
+            $query->lockForUpdate();
         }
 
-        if (! $lock) {
-            return $resolved;
-        }
-
-        $locked = ReferralProgram::query()->whereKey($resolved->getKey())->lockForUpdate()->firstOrFail();
-
-        return $locked;
+        return $query->firstOrFail();
     }
 
     public function invite(ReferralInvite | string $invite, bool $lock = false): ReferralInvite
     {
         $id = $invite instanceof ReferralInvite ? (string) $invite->getKey() : $invite;
+        $this->assertUuid(ReferralInvite::class, $id);
+
         $scoped = ReferralInvite::query()
             ->whereHas('program')
             ->whereKey($id)
@@ -100,6 +101,8 @@ final class ReferralProgramGuard
     public function reward(ReferralReward | string $reward, bool $lock = false): ReferralReward
     {
         $id = $reward instanceof ReferralReward ? (string) $reward->getKey() : $reward;
+        $this->assertUuid(ReferralReward::class, $id);
+
         $scoped = ReferralReward::query()
             ->whereHas('program')
             ->whereKey($id)
@@ -139,5 +142,13 @@ final class ReferralProgramGuard
         }
 
         return $query->firstOrFail();
+    }
+
+    /** @param class-string<Model> $model */
+    private function assertUuid(string $model, string $id): void
+    {
+        if (! Str::isUuid($id)) {
+            throw (new ModelNotFoundException)->setModel($model, $id);
+        }
     }
 }

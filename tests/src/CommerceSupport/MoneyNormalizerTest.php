@@ -35,4 +35,11 @@ describe('MoneyNormalizer::format', function (): void {
 
         expect($formatted)->toContain('19.99');
     });
+
+    it('formats the minimum signed integer without overflowing', function (): void {
+        $formatter = new NumberFormatter('en_US', NumberFormatter::CURRENCY);
+        $expected = $formatter->formatCurrency((float) '-92233720368547758.08', 'USD');
+
+        expect(MoneyNormalizer::format(PHP_INT_MIN, 'USD', 'en_US'))->toBe($expected);
+    });
 });

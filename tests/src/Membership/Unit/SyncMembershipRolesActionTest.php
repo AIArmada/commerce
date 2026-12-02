@@ -116,7 +116,7 @@ it('requires a non-empty scalar subject key for team-scoped roles', function ():
         new TestSubject,
         $this->user,
         MemberRole::Admin,
-    ))->toThrow(LogicException::class, 'non-empty scalar key');
+    ))->toThrow(LogicException::class, 'A persisted membership subject is required.');
 });
 
 it('ensures global roles when Spatie teams are disabled', function (): void {

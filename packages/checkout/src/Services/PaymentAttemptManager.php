@@ -27,7 +27,6 @@ use AIArmada\Checkout\Support\CheckoutPaymentReference;
 use AIArmada\Checkout\Support\PaymentRequestBuilder;
 use Carbon\CarbonImmutable;
 use Closure;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -61,7 +60,7 @@ final class PaymentAttemptManager
 
     public function claim(CheckoutSession $session, string $gateway, ?string $provider = null): PaymentAttemptClaim
     {
-        return DB::transaction(function () use ($session, $gateway, $provider): PaymentAttemptClaim {
+        return $session->getConnection()->transaction(function () use ($session, $gateway, $provider): PaymentAttemptClaim {
             $this->lockAndRefresh($session);
 
             if ($session->status->is(Completed::class)) {
@@ -248,11 +247,15 @@ final class PaymentAttemptManager
             return PaymentAttemptOutcome::Reconcile;
         }
 
-        if (($outcome['uncertain'] ?? false) === true) {
+        if (($outcome['uncertain'] ?? false) !== false) {
             return PaymentAttemptOutcome::Reconcile;
         }
 
-        $status = PaymentStatus::tryFrom((string) ($outcome['status'] ?? '')) ?? PaymentStatus::Failed;
+        $status = is_string($outcome['status'] ?? null) ? PaymentStatus::tryFrom($outcome['status']) : null;
+
+        if ($status === null) {
+            return PaymentAttemptOutcome::Reconcile;
+        }
 
         if (in_array($status, [PaymentStatus::Failed, PaymentStatus::Cancelled], true)) {
             return PaymentAttemptOutcome::DefinitiveFailure;
@@ -361,7 +364,7 @@ final class PaymentAttemptManager
      */
     public function recordVerifiedOutcome(CheckoutSession $session, PaymentResult $result): void
     {
-        $this->transactionally(function () use ($session, $result): void {
+        $this->transactionally($session, function () use ($session, $result): void {
             $this->lockAndRefresh($session);
 
             $attempts = (int) $session->payment_attempts;
@@ -408,7 +411,7 @@ final class PaymentAttemptManager
      */
     public function recordObsoleteReceipt(CheckoutSession $session, array $receipt): void
     {
-        $this->transactionally(function () use ($session, $receipt): void {
+        $this->transactionally($session, function () use ($session, $receipt): void {
             $this->lockAndRefresh($session);
 
             $paymentData = $session->payment_data ?? [];
@@ -473,7 +476,7 @@ final class PaymentAttemptManager
      */
     public function recordDefinitiveFailure(CheckoutSession $session, ?string $paymentId = null): ?PaymentFailureOrigin
     {
-        return DB::transaction(function () use ($session, $paymentId): ?PaymentFailureOrigin {
+        return $session->getConnection()->transaction(function () use ($session, $paymentId): ?PaymentFailureOrigin {
             $this->lockAndRefresh($session);
 
             $attempts = (int) $session->payment_attempts;
@@ -533,8 +536,8 @@ final class PaymentAttemptManager
      */
     public function beginFailureOperation(CheckoutSession $session, PaymentFailureOrigin $origin): ?PaymentFailureOperation
     {
-        return $this->transactionally(function () use ($session, $origin): ?PaymentFailureOperation {
-            $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
+        return $this->transactionally($session, function () use ($session, $origin): ?PaymentFailureOperation {
+            $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->first();
 
             if ($locked === null) {
                 return null;
@@ -630,8 +633,8 @@ final class PaymentAttemptManager
      */
     public function captureFailureOrigin(CheckoutSession $session, ?int $attemptNumber = null): PaymentFailureOrigin
     {
-        return $this->transactionally(function () use ($session, $attemptNumber): PaymentFailureOrigin {
-            $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
+        return $this->transactionally($session, function () use ($session, $attemptNumber): PaymentFailureOrigin {
+            $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->first();
 
             if ($locked === null) {
                 return PaymentFailureOrigin::preClaim();
@@ -661,8 +664,8 @@ final class PaymentAttemptManager
         CheckoutSession $session,
         PaymentFailureOperation $operation,
     ): bool {
-        return $this->transactionally(function () use ($session, $operation): bool {
-            $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
+        return $this->transactionally($session, function () use ($session, $operation): bool {
+            $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->first();
 
             return $locked !== null && $this->failureOperationOwned($locked, $operation);
         });
@@ -679,8 +682,8 @@ final class PaymentAttemptManager
         string $stepIdentifier,
         StepResult $result,
     ): bool {
-        return $this->transactionally(function () use ($session, $operation, $stepIdentifier, $result): bool {
-            $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
+        return $this->transactionally($session, function () use ($session, $operation, $stepIdentifier, $result): bool {
+            $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->first();
 
             if ($locked === null) {
                 return false;
@@ -711,8 +714,8 @@ final class PaymentAttemptManager
         PaymentFailureOperation $operation,
         string $message,
     ): bool {
-        return $this->transactionally(function () use ($session, $operation, $message): bool {
-            $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
+        return $this->transactionally($session, function () use ($session, $operation, $message): bool {
+            $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->first();
 
             if ($locked === null) {
                 return false;
@@ -822,7 +825,7 @@ final class PaymentAttemptManager
         PaymentAttemptClaim $claim,
         PaymentResult $result,
     ): ?PaymentFailureOrigin {
-        return DB::transaction(function () use ($session, $claim, $result): ?PaymentFailureOrigin {
+        return $session->getConnection()->transaction(function () use ($session, $claim, $result): ?PaymentFailureOrigin {
             $this->lockAndRefresh($session);
 
             $ownsAttempt = (int) $session->payment_attempts === $claim->number
@@ -898,8 +901,8 @@ final class PaymentAttemptManager
         string $stepIdentifier,
         PaymentFailureOrigin $origin,
     ): bool {
-        return $this->transactionally(function () use ($session, $stepIdentifier, $origin): bool {
-            $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
+        return $this->transactionally($session, function () use ($session, $stepIdentifier, $origin): bool {
+            $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->first();
 
             if ($locked === null
                 || ! $this->executionOriginMatches($locked, $origin)
@@ -931,8 +934,8 @@ final class PaymentAttemptManager
         StepStatus $status,
         PaymentFailureOrigin $origin,
     ): bool {
-        return $this->transactionally(function () use ($session, $stepIdentifier, $status, $origin): bool {
-            $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
+        return $this->transactionally($session, function () use ($session, $stepIdentifier, $status, $origin): bool {
+            $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->first();
 
             if ($locked === null
                 || ! $this->mayWriteStepState($locked, $stepIdentifier, $status, $origin)
@@ -1233,9 +1236,11 @@ final class PaymentAttemptManager
      * @param  Closure(): TReturn  $callback
      * @return TReturn
      */
-    private function transactionally(Closure $callback): mixed
+    private function transactionally(CheckoutSession $session, Closure $callback): mixed
     {
-        return DB::transactionLevel() > 0 ? $callback() : DB::transaction($callback);
+        $connection = $session->getConnection();
+
+        return $connection->transactionLevel() > 0 ? $callback() : $connection->transaction($callback);
     }
 
     /**
@@ -1245,7 +1250,7 @@ final class PaymentAttemptManager
      */
     private function lockAndRefresh(CheckoutSession $session): void
     {
-        $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
+        $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->first();
 
         if ($locked === null) {
             throw InvalidCheckoutStateException::sessionNotFound((string) $session->getKey());

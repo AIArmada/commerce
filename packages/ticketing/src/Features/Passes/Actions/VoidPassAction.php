@@ -11,6 +11,7 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Queries\MapPassData;
 use AIArmada\Ticketing\States\Voided;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class VoidPassAction
 {
@@ -33,6 +34,10 @@ final readonly class VoidPassAction
             $locked->voided_at ??= CarbonImmutable::now();
             $locked->status_reason = $reason;
             $locked->requireState()->transitionTo(Voided::class);
+
+            if ($locked->isDirty('status')) {
+                throw new RuntimeException('Pass state transition was cancelled.');
+            }
 
             $this->reservations->releaseAllocations(
                 allocToType: $locked->getMorphClass(),

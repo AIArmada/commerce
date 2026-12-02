@@ -11,6 +11,7 @@ use AIArmada\FilamentLinks\Resources\LinkResource\Schemas\LinkForm;
 use AIArmada\FilamentLinks\Resources\LinkResource\Tables\LinksTable;
 use AIArmada\Links\Models\Link;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -113,7 +114,7 @@ final class LinkResource extends Resource
             return false;
         }
 
-        $user = auth()->user();
+        $user = Filament::auth()->user();
 
         foreach ($staffRoles as $role) {
             if (is_object($user) && method_exists($user, 'hasRole') && $user->hasRole($role)) {

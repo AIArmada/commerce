@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class WeightedAverageCostService
 {
@@ -65,7 +66,7 @@ final class WeightedAverageCostService
             $totalValue = CostArithmetic::add($currentValuation['value'], CostArithmetic::multiply($quantity, $unitCostMinor));
             $newAverageCost = CostArithmetic::average($totalValue, $totalQuantity);
 
-            $layer = InventoryCostLayer::create([
+            $layer = new InventoryCostLayer([
                 'inventoryable_type' => $model->getMorphClass(),
                 'inventoryable_id' => $model->getKey(),
                 'location_id' => $locationId,
@@ -79,6 +80,10 @@ final class WeightedAverageCostService
                 'costing_method' => CostingMethod::WeightedAverage,
                 'layer_date' => $layerDate ?? CarbonImmutable::now(),
             ]);
+
+            if (! $layer->save()) {
+                throw new RuntimeException('Weighted-average cost layer creation was cancelled.');
+            }
 
             $this->updateExistingLayers($model, $newAverageCost, $locationId);
 

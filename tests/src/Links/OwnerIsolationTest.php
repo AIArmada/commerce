@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Links\Actions\CreateLink;
 use AIArmada\Links\Actions\DeactivateLink;
 use AIArmada\Links\Actions\DeleteLink;
@@ -14,6 +15,9 @@ use AIArmada\Links\Actions\DeleteLinkForSubject;
 use AIArmada\Links\Actions\DetachLinkSubject;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Actions\UpdateLink;
+use AIArmada\Links\Contracts\FallbackRedirectGateInterface;
+use AIArmada\Links\Contracts\LinkGateInterface;
+use AIArmada\Links\Data\LinkGateContext;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -200,4 +204,56 @@ test('tenant owners cannot detach global links even when include-global is enabl
             ->and($fresh->subject_id)->toBe($subjectId)
             ->and($fresh->parameters)->toBe(['offer' => 'original']);
     });
+});
+
+test('public redirect policy and fallback execute under the link owner', function (): void {
+    $owner = User::factory()->create();
+    $visitor = User::factory()->create();
+    $link = OwnerContext::withOwner($owner, fn () => CreateLink::run([
+        'name' => 'Owner policy',
+        'slug' => 'owner-policy-link',
+        'destination_url' => 'https://merchant.example/offer',
+    ]));
+
+    $gate = Mockery::mock(LinkGateInterface::class, FallbackRedirectGateInterface::class);
+    $gate->shouldReceive('blockedReason')->once()->andReturnUsing(function (LinkGateContext $context) use ($owner, $link): string {
+        expect(OwnerContext::resolve()?->getKey())->toBe($owner->getKey())
+            ->and($context->id)->toBe($link->id);
+
+        return 'offer_inactive';
+    });
+    $gate->shouldReceive('fallbackUrl')->once()->andReturnUsing(function () use ($owner): string {
+        expect(OwnerContext::resolve()?->getKey())->toBe($owner->getKey());
+
+        return 'https://merchant.example/fallback';
+    });
+    app()->instance(LinkGateInterface::class, $gate);
+
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($visitor));
+
+    $this->get('/go/' . $link->slug)->assertRedirect('https://merchant.example/fallback');
+
+    expect(OwnerContext::resolve()?->getKey())->toBe($visitor->getKey());
+
+    expect(LinkClick::query()->withoutOwnerScope()->where('link_id', $link->id)->count())->toBe(0);
+});
+
+test('orphaned blocked links cannot invoke a consumer fallback', function (): void {
+    $owner = User::factory()->create();
+    $link = OwnerContext::withOwner($owner, fn () => CreateLink::run([
+        'name' => 'Orphaned blocked link',
+        'slug' => 'orphaned-blocked-link',
+        'destination_url' => 'https://merchant.example/offer',
+    ]));
+    Link::query()->withoutOwnerScope()->whereKey($link->id)->update(['deactivated_at' => now()]);
+    $owner->delete();
+
+    $gate = Mockery::mock(LinkGateInterface::class, FallbackRedirectGateInterface::class);
+    $gate->shouldNotReceive('blockedReason');
+    $gate->shouldNotReceive('fallbackUrl');
+    app()->instance(LinkGateInterface::class, $gate);
+
+    $this->get('/go/' . $link->slug)->assertGone();
+
+    expect(LinkClick::query()->withoutOwnerScope()->where('link_id', $link->id)->count())->toBe(0);
 });

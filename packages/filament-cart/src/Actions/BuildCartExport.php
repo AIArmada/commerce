@@ -32,12 +32,14 @@ final readonly class BuildCartExport
      */
     private function payload(CartSnapshot $cart): array
     {
+        $config = CartSnapshot::ownerScopeConfig();
+
         return [
             'id' => $cart->id,
             'identifier' => $cart->identifier,
             'instance' => $cart->instance,
-            'owner_type' => $cart->owner_type,
-            'owner_id' => $cart->owner_id,
+            'owner_type' => $cart->getAttribute($config->ownerTypeColumn),
+            'owner_id' => $cart->getAttribute($config->ownerIdColumn),
             'items' => $cart->items,
             'conditions' => $cart->conditions,
             'metadata' => $cart->metadata,

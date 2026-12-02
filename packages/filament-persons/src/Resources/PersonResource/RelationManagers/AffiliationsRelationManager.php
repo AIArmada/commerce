@@ -29,7 +29,9 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -90,7 +92,7 @@ class AffiliationsRelationManager extends RelationManager
 
         $class = ModelResolver::institutionClass();
 
-        if ($class === null) {
+        if ($class === null || (in_array(HasUuids::class, class_uses_recursive($class), true) && ! Str::isUuid($id))) {
             return null;
         }
 
@@ -167,7 +169,7 @@ class AffiliationsRelationManager extends RelationManager
 
     private static function columnIdentifier(mixed $column, string $key): string
     {
-        if (! is_string($column) || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $column) !== 1) {
+        if (! is_string($column) || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $column) !== 1) {
             throw new InvalidArgumentException(sprintf(
                 'filament-persons.%s must be a plain column identifier.',
                 $key,

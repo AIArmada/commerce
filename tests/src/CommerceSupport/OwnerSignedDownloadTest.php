@@ -278,3 +278,20 @@ it('issues an unpredictable 64-character hex token even when random string gener
 
     expect(app(SignedDownloadApi::class)->payloadFromToken($token, 'support_download_entropy'))->toBeArray();
 });
+
+it('rejects missing owner metadata and non-identifier scalar types in signed downloads', function (): void {
+    config()->set('commerce-support.owner.enabled', false);
+
+    $api = app(SignedDownloadApi::class);
+
+    $payload = ['resource_id' => '1', 'user_id' => '1', 'owner_type' => null, 'owner_id' => null];
+
+    expect($api->isAuthorizedPayload($payload, 'resource_id', '1', null, '1'))->toBeTrue()
+        ->and($api->isAuthorizedPayload(['resource_id' => '1', 'user_id' => '1'], 'resource_id', '1', null, '1'))->toBeFalse()
+        ->and($api->isAuthorizedPayload(array_diff_key($payload, ['owner_id' => null]), 'resource_id', '1', null, '1'))->toBeFalse()
+        ->and($api->isAuthorizedPayload(array_diff_key($payload, ['owner_type' => null]), 'resource_id', '1', null, '1'))->toBeFalse()
+        ->and($api->isAuthorizedPayload([...$payload, 'resource_id' => true], 'resource_id', '1', null, '1'))->toBeFalse()
+        ->and($api->isAuthorizedPayload([...$payload, 'resource_id' => 1.0], 'resource_id', '1', null, '1'))->toBeFalse()
+        ->and($api->isAuthorizedPayload([...$payload, 'user_id' => true], 'resource_id', '1', null, '1'))->toBeFalse()
+        ->and($api->isAuthorizedPayload([...$payload, 'user_id' => 1.0], 'resource_id', '1', null, '1'))->toBeFalse();
+});

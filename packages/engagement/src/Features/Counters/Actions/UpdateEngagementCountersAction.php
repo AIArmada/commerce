@@ -22,7 +22,8 @@ use AIArmada\Engagement\Features\Counters\Api\ReadsEngagementCounters;
 use AIArmada\Engagement\Features\Counters\Models\EngagementCounter;
 use AIArmada\Engagement\Features\Interactions\Api\ReadsInteractionCounts;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use RuntimeException;
 
 final readonly class UpdateEngagementCountersAction implements ReadsEngagementCounters
 {
@@ -46,15 +47,13 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
 
     private function valueByIdentity(string $subjectType, string $subjectId, string $counterType, string $counterKey): int
     {
-        $counter = EngagementCounter::query()
+        return (int) (EngagementCounter::query()
             ->forOwner()
             ->where('subject_type', $subjectType)
             ->where('subject_id', $subjectId)
             ->where('counter_type', $counterType)
             ->where('counter_key', $counterKey)
-            ->first();
-
-        return $counter->count_value ?? 0;
+            ->value('count_value') ?? 0);
     }
 
     public function countFollowers(mixed $subject): int
@@ -90,7 +89,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
             $counters = $this->interactions->aggregateCounters($subjectType, $subjectId);
 
             foreach ($counters as $type => $count) {
-                EngagementCounter::query()->forOwner()->updateOrCreate(
+                $this->persistCounter(
                     [
                         'subject_type' => $subjectType,
                         'subject_id' => $subjectId,
@@ -125,7 +124,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
 
     private function recalculateFollowersByIdentity(string $subjectType, string $subjectId): void
     {
-        EngagementCounter::query()->forOwner()->updateOrCreate(
+        $this->persistCounter(
             [
                 'subject_type' => $subjectType,
                 'subject_id' => $subjectId,
@@ -143,7 +142,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
     {
         $count = $this->interactions->countBookmarksByIdentity($subjectType, $subjectId);
 
-        EngagementCounter::query()->forOwner()->updateOrCreate(
+        $this->persistCounter(
             [
                 'subject_type' => $subjectType,
                 'subject_id' => $subjectId,
@@ -168,7 +167,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
     {
         if ($responseType !== null) {
             foreach (['', $responseType] as $counterKey) {
-                EngagementCounter::query()->forOwner()->updateOrCreate(
+                $this->persistCounter(
                     [
                         'subject_type' => $subjectType,
                         'subject_id' => $subjectId,
@@ -188,7 +187,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
         $counts = $this->interactions->groupedResponseCounts($subjectType, $subjectId);
         $now = CarbonImmutable::now();
 
-        EngagementCounter::query()->forOwner()->updateOrCreate(
+        $this->persistCounter(
             [
                 'subject_type' => $subjectType,
                 'subject_id' => $subjectId,
@@ -202,7 +201,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
         );
 
         foreach ($this->responseCounterKeys($subjectType, $subjectId, $counts) as $counterKey) {
-            EngagementCounter::query()->forOwner()->updateOrCreate(
+            $this->persistCounter(
                 [
                     'subject_type' => $subjectType,
                     'subject_id' => $subjectId,
@@ -246,7 +245,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
     {
         if ($reactionType !== null) {
             foreach (['', $reactionType] as $counterKey) {
-                EngagementCounter::query()->forOwner()->updateOrCreate(
+                $this->persistCounter(
                     [
                         'subject_type' => $subjectType,
                         'subject_id' => $subjectId,
@@ -266,7 +265,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
         $counts = $this->interactions->groupedReactionCounts($subjectType, $subjectId);
         $now = CarbonImmutable::now();
 
-        EngagementCounter::query()->forOwner()->updateOrCreate(
+        $this->persistCounter(
             [
                 'subject_type' => $subjectType,
                 'subject_id' => $subjectId,
@@ -280,7 +279,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
         );
 
         foreach ($this->reactionCounterKeys($subjectType, $subjectId, $counts) as $counterKey) {
-            EngagementCounter::query()->forOwner()->updateOrCreate(
+            $this->persistCounter(
                 [
                     'subject_type' => $subjectType,
                     'subject_id' => $subjectId,
@@ -341,17 +340,16 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
         }
 
         try {
-            (new EngagementCounter)->getConnection()->transaction(static fn (): EngagementCounter => EngagementCounter::query()->create([
-                ...$attributes,
-                'count_value' => 0,
-            ]));
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-        }
+            (new EngagementCounter)->getConnection()->transaction(function () use ($attributes): void {
+                $counter = new EngagementCounter([...$attributes, 'count_value' => 0]);
 
-        EngagementCounter::query()->forOwner()->where($attributes)->lockForUpdate()->firstOrFail();
+                if (! $counter->save()) {
+                    throw new RuntimeException('Engagement counter creation was cancelled.');
+                }
+            });
+        } catch (UniqueConstraintViolationException) {
+            EngagementCounter::query()->forOwner()->where($attributes)->lockForUpdate()->firstOrFail();
+        }
     }
 
     /**
@@ -371,11 +369,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
             (new EngagementCounter)->getConnection()->transaction(function () use ($subjectType, $subjectId, $counterType, $counterKey, $delta): void {
                 $this->adjustLockedCounter($subjectType, $subjectId, $counterType, $counterKey, $delta);
             });
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException) {
             (new EngagementCounter)->getConnection()->transaction(function () use ($subjectType, $subjectId, $counterType, $counterKey, $delta): void {
                 $this->adjustLockedCounter($subjectType, $subjectId, $counterType, $counterKey, $delta);
             });
@@ -397,7 +391,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
                 return;
             }
 
-            $counter = EngagementCounter::query()->create([
+            $counter = new EngagementCounter([
                 'subject_type' => $subjectType,
                 'subject_id' => $subjectId,
                 'counter_type' => $counterType,
@@ -406,10 +400,12 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
             ]);
         }
 
-        $counter->update([
-            'count_value' => max(0, (int) $counter->count_value + $delta),
+        if (! $counter->fill([
+            'count_value' => max(0, $counter->count_value + $delta),
             'recalculated_at' => CarbonImmutable::now(),
-        ]);
+        ])->save()) {
+            throw new RuntimeException('Engagement counter write was cancelled.');
+        }
     }
 
     private function inEventOwner(?string $ownerType, ?string $ownerId, callable $callback): void
@@ -425,9 +421,17 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
         OwnerContext::withOwner($owner, $callback);
     }
 
-    private function isUniqueConstraintViolation(QueryException $exception): bool
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  array<string, mixed>  $values
+     */
+    private function persistCounter(array $attributes, array $values): void
     {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
+        $counter = EngagementCounter::query()->forOwner()->firstOrNew($attributes);
+
+        if (! $counter->fill($values)->save()) {
+            throw new RuntimeException('Engagement counter write was cancelled.');
+        }
     }
 
     public function onFollowCreated(FollowCreated $event): void

@@ -16,6 +16,7 @@ use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final readonly class CreateShareAction
 {
@@ -44,7 +45,7 @@ final readonly class CreateShareAction
 
             $actorIdentity = EngagementModelGuard::identity($actor, 'actor');
             $subjectIdentity = EngagementModelGuard::identity($subject, 'subject');
-            $share = Share::query()->create([
+            $share = Share::query()->make([
                 'sharer_type' => $actorIdentity['type'],
                 'sharer_id' => $actorIdentity['id'],
                 'shareable_type' => $subjectIdentity['type'],
@@ -58,6 +59,21 @@ final readonly class CreateShareAction
                 'metadata' => $metadata,
             ]);
 
+            if (! $share->save()) {
+                throw new RuntimeException('Share creation was cancelled.');
+            }
+
+            if ($options['complete'] ?? true) {
+                $shareUrl = $this->shareUrlGenerator->generateShareUrl($subject, array_merge($options, ['token' => $token]));
+                if (! $share->update([
+                    'share_url' => $shareUrl,
+                    'status' => ShareStatus::Shared,
+                    'shared_at' => CarbonImmutable::now(),
+                ])) {
+                    throw new RuntimeException('Share completion was cancelled.');
+                }
+            }
+
             event(new ShareCreated(
                 $share->id,
                 $share->sharer_type,
@@ -69,13 +85,7 @@ final readonly class CreateShareAction
                 $share->channel,
             ));
 
-            if ($options['complete'] ?? true) {
-                $shareUrl = $this->shareUrlGenerator->generateShareUrl($subject, array_merge($options, ['token' => $token]));
-                $share->update([
-                    'share_url' => $shareUrl,
-                    'status' => ShareStatus::Shared,
-                    'shared_at' => CarbonImmutable::now(),
-                ]);
+            if ($share->status === ShareStatus::Shared) {
                 event(new ShareCompleted(
                     $share->id,
                     $share->sharer_type,

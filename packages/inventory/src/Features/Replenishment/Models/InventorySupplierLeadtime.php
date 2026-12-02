@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use InvalidArgumentException;
+use OverflowException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -219,13 +221,20 @@ final class InventorySupplierLeadtime extends Model implements Auditable
      */
     public function roundToOrderMultiple(int $quantity): int
     {
-        if ($this->order_multiple <= 1) {
-            return max($quantity, $this->minimum_order_quantity);
+        if ($quantity < 0) {
+            throw new InvalidArgumentException('Order quantity must be non-negative.');
         }
 
-        $rounded = (int) ceil($quantity / $this->order_multiple) * $this->order_multiple;
+        $quantity = max($quantity, $this->minimum_order_quantity);
+        $multiple = max(1, $this->order_multiple);
+        $remainder = $quantity % $multiple;
+        $increment = $remainder === 0 ? 0 : $multiple - $remainder;
 
-        return max($rounded, $this->minimum_order_quantity);
+        if ($quantity > PHP_INT_MAX - $increment) {
+            throw new OverflowException('Rounded order quantity exceeds the integer range.');
+        }
+
+        return $quantity + $increment;
     }
 
     /**
@@ -237,7 +246,17 @@ final class InventorySupplierLeadtime extends Model implements Auditable
             return null;
         }
 
-        return $this->roundToOrderMultiple($quantity) * $this->unit_cost_minor;
+        $rounded = $this->roundToOrderMultiple($quantity);
+
+        if ($this->unit_cost_minor < 0) {
+            throw new InvalidArgumentException('Supplier unit cost must be non-negative.');
+        }
+
+        if ($this->unit_cost_minor > 0 && $rounded > intdiv(PHP_INT_MAX, $this->unit_cost_minor)) {
+            throw new OverflowException('Supplier order cost exceeds the integer range.');
+        }
+
+        return $rounded * $this->unit_cost_minor;
     }
 
     protected function casts(): array

@@ -21,10 +21,11 @@ use AIArmada\Inventory\Features\Traceability\States\Shipped;
 use AIArmada\Inventory\Features\Traceability\States\Sold;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Manages serial number tracking for high-value or regulated items.
@@ -95,7 +96,7 @@ final readonly class SerialService
             throw new InvalidArgumentException('A persisted item, nonempty serial number and nonnegative cost are required');
         }
 
-        return DB::transaction(function () use (
+        return $this->connection()->transaction(function () use (
             $model,
             $serialNumber,
             $locationId,
@@ -124,7 +125,7 @@ final readonly class SerialService
                 }
             }
 
-            $serial = InventorySerial::create([
+            $serial = new InventorySerial([
                 'inventoryable_type' => $model->getMorphClass(),
                 'inventoryable_id' => $model->getKey(),
                 'serial_number' => $serialNumber,
@@ -136,6 +137,10 @@ final readonly class SerialService
                 'warranty_expires_at' => $warrantyExpiresAt,
                 'received_at' => CarbonImmutable::now(),
             ]);
+
+            if (! $serial->save()) {
+                throw new RuntimeException('Serial registration was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Registered, [
                 'user_id' => $userId,
@@ -159,7 +164,7 @@ final readonly class SerialService
         ?int $unitCostMinor = null,
         ?CarbonImmutable $warrantyExpiresAt = null,
     ): Collection {
-        return DB::transaction(function () use ($model, $serialNumbers, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt): Collection {
+        return $this->connection()->transaction(function () use ($model, $serialNumbers, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt): Collection {
             $serials = new Collection;
 
             foreach ($serialNumbers as $serialNumber) {
@@ -179,14 +184,16 @@ final readonly class SerialService
         ?string $userId = null,
         ?string $notes = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $newLocationId, $userId, $notes): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $newLocationId, $userId, $notes): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
             $this->assertLocationIdAllowedForCurrentOwner($newLocationId);
             $this->assertBatchLocation($serial, $newLocationId);
 
             $fromLocationId = $serial->location_id;
 
-            $serial->update(['location_id' => $newLocationId]);
+            if (! $serial->update(['location_id' => $newLocationId])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Transferred, [
                 'from_location_id' => $fromLocationId,
@@ -207,7 +214,7 @@ final readonly class SerialService
         ?string $orderId = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $orderId, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $orderId, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->getConditionEnum()->isSellable()) {
@@ -237,7 +244,7 @@ final readonly class SerialService
      */
     public function release(InventorySerial $serial, ?string $userId = null): InventorySerial
     {
-        return DB::transaction(function () use ($serial, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->canTransitionTo(Available::class)) {
@@ -266,7 +273,7 @@ final readonly class SerialService
         ?string $customerId = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $orderId, $customerId, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $orderId, $customerId, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->getConditionEnum()->isSellable()) {
@@ -281,11 +288,13 @@ final readonly class SerialService
 
             $serial->transitionStatusTo(Sold::class);
 
-            $serial->update([
+            if (! $serial->update([
                 'order_id' => $orderId,
                 'customer_id' => $customerId,
                 'sold_at' => CarbonImmutable::now(),
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Sold, [
                 'previous_status' => $previousStatus,
@@ -303,7 +312,7 @@ final readonly class SerialService
      */
     public function ship(InventorySerial $serial, ?string $trackingNumber = null, ?string $userId = null): InventorySerial
     {
-        return DB::transaction(function () use ($serial, $trackingNumber, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $trackingNumber, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->canTransitionTo(Shipped::class)) {
@@ -315,9 +324,11 @@ final readonly class SerialService
 
             $serial->transitionStatusTo(Shipped::class);
 
-            $serial->update([
+            if (! $serial->update([
                 'location_id' => null,
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Shipped, [
                 'previous_status' => $previousStatus,
@@ -341,7 +352,7 @@ final readonly class SerialService
         ?string $notes = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $locationId, $condition, $notes, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $locationId, $condition, $notes, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
             $this->assertLocationIdAllowedForCurrentOwner($locationId);
             $this->assertBatchLocation($serial, $locationId);
@@ -355,10 +366,12 @@ final readonly class SerialService
 
             $serial->transitionStatusTo(Returned::class);
 
-            $serial->update([
+            if (! $serial->update([
                 'location_id' => $locationId,
                 'condition' => $condition->value,
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Returned, [
                 'previous_status' => $previousStatus,
@@ -381,7 +394,7 @@ final readonly class SerialService
      */
     public function startRepair(InventorySerial $serial, ?string $repairNotes = null, ?string $userId = null): InventorySerial
     {
-        return DB::transaction(function () use ($serial, $repairNotes, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $repairNotes, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->canTransitionTo(InRepair::class)) {
@@ -411,7 +424,7 @@ final readonly class SerialService
         ?string $repairNotes = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $newCondition, $repairNotes, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $newCondition, $repairNotes, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->status instanceof InRepair) {
@@ -420,10 +433,12 @@ final readonly class SerialService
 
             $previousCondition = $serial->condition;
 
-            $serial->update([
+            if (! $serial->update([
                 'status' => SerialStatus::normalize(Available::class),
                 'condition' => $newCondition->value,
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::RepairCompleted, [
                 'previous_status' => SerialStatus::normalize(InRepair::class),
@@ -445,7 +460,7 @@ final readonly class SerialService
      */
     public function dispose(InventorySerial $serial, string $reason, ?string $userId = null): InventorySerial
     {
-        return DB::transaction(function () use ($serial, $reason, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $reason, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->canTransitionTo(Disposed::class)) {
@@ -455,10 +470,12 @@ final readonly class SerialService
             $previousStatus = $serial->status->getValue();
             $previousLocation = $serial->location_id;
 
-            $serial->update([
+            if (! $serial->update([
                 'status' => SerialStatus::normalize(Disposed::class),
                 'location_id' => null,
-            ]);
+            ])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::Disposed, [
                 'previous_status' => $previousStatus,
@@ -481,12 +498,14 @@ final readonly class SerialService
         ?string $notes = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $newExpiryDate, $notes, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $newExpiryDate, $notes, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             $previousExpiry = $serial->warranty_expires_at;
 
-            $serial->update(['warranty_expires_at' => $newExpiryDate]);
+            if (! $serial->update(['warranty_expires_at' => $newExpiryDate])) {
+                throw new RuntimeException('Serial update was cancelled.');
+            }
 
             $this->logEvent($serial, SerialEventType::WarrantyUpdated, [
                 'user_id' => $userId,
@@ -508,7 +527,7 @@ final readonly class SerialService
      */
     private function logEvent(InventorySerial $serial, SerialEventType $eventType, array $data = []): InventorySerialHistory
     {
-        return InventorySerialHistory::create([
+        $history = new InventorySerialHistory([
             'serial_id' => $serial->id,
             'event_type' => $eventType->value,
             'previous_status' => $data['previous_status'] ?? null,
@@ -524,6 +543,12 @@ final readonly class SerialService
             'metadata' => $data['metadata'] ?? null,
             'occurred_at' => CarbonImmutable::now(),
         ]);
+
+        if (! $history->save()) {
+            throw new RuntimeException('Serial history creation was cancelled.');
+        }
+
+        return $history;
     }
 
     private function lockOwnedSerial(InventorySerial $serial): InventorySerial
@@ -567,5 +592,17 @@ final readonly class SerialService
         if ($locationId !== null && ! $this->locations->lockWritable($locationId)) {
             throw new InvalidArgumentException('Invalid location for current owner');
         }
+    }
+
+    private function connection(): ConnectionInterface
+    {
+        $connection = (new InventorySerial)->getConnection();
+
+        if ((new InventoryBatch)->getConnection() !== $connection
+            || (new InventorySerialHistory)->getConnection() !== $connection) {
+            throw new RuntimeException('Inventory traceability requires a shared database connection.');
+        }
+
+        return $connection;
     }
 }

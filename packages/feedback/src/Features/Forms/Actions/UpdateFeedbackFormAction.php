@@ -27,17 +27,24 @@ final readonly class UpdateFeedbackFormAction
             }
 
             $form = FeedbackForm::query()->whereKey($form->id)->lockForUpdate()->firstOrFail();
-            $form->fill(Arr::only($data, [
+
+            if (! $form->fill(Arr::only($data, [
                 'name', 'slug', 'purpose', 'visibility', 'is_anonymous_allowed',
                 'is_anonymity_optional', 'is_login_required', 'is_one_response_per_respondent',
                 'is_edit_after_submit_allowed', 'opens_at', 'closes_at',
-            ]))->save();
+            ]))->save()) {
+                throw new RuntimeException('Feedback form write was cancelled.');
+            }
 
             $status = $data['status'] ?? $form->status;
             $status = $status instanceof FeedbackFormStatus ? $status : FeedbackFormStatus::from($status);
 
             if ($form->status === FeedbackFormStatus::Archived && $status !== FeedbackFormStatus::Archived) {
                 throw new RuntimeException('Archived feedback forms cannot be reactivated.');
+            }
+
+            if ($status === $form->status) {
+                return $form;
             }
 
             return match ($status) {
@@ -52,7 +59,9 @@ final readonly class UpdateFeedbackFormAction
     private function draft(FeedbackForm $form): FeedbackForm
     {
         if ($form->status !== FeedbackFormStatus::Draft) {
-            $form->forceFill(['status' => FeedbackFormStatus::Draft])->save();
+            if (! $form->forceFill(['status' => FeedbackFormStatus::Draft])->save()) {
+                throw new RuntimeException('Feedback form write was cancelled.');
+            }
         }
 
         return $form;

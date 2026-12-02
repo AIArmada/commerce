@@ -14,6 +14,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
@@ -253,3 +254,22 @@ final class OwnerUiScopeDeletedOwnerFixture extends Model
         return new OwnerScopeConfig(enabled: true, owner: self::$owner);
     }
 }
+
+it('rejects malformed relation lookups before querying', function (): void {
+    $owner = User::factory()->create();
+    $record = OwnerContext::withOwner($owner, fn (): Model => OwnerUiScopeFixture::query()->create(['label' => 'lookup-root']));
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        foreach ([true, false, 1.5, [], ''] as $id) {
+            expect(OwnerUiScope::findForRecordOwner(OwnerUiScopeFixture::class, $record, $id))->toBeNull();
+        }
+
+        expect(OwnerUiScope::findForRecordOwner(User::class, $record, 'not-a-uuid'))->toBeNull()
+            ->and(DB::getQueryLog())->toBe([]);
+    } finally {
+        DB::disableQueryLog();
+    }
+});

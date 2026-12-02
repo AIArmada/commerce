@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\Support\ReferralProgramAttributeNormalizer;
+use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final class CreateReferralProgram
@@ -21,8 +22,10 @@ final class CreateReferralProgram
     {
         $normalized = app(ReferralProgramAttributeNormalizer::class)->normalize($attributes);
 
-        if (OwnerScopeConfigFactory::fromConfig('referrals.owner')->enabled) {
-            $owner = OwnerContext::resolve();
+        $config = OwnerScopeConfigFactory::forModelClass(ReferralProgram::class);
+
+        if ($config->enabled) {
+            $owner = OwnerContext::resolveConfigured($config);
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
         } else {
             $owner = null;
@@ -32,13 +35,13 @@ final class CreateReferralProgram
         $program->forceFill($normalized);
 
         if ($owner !== null) {
-            $typeColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerTypeColumn;
-            $idColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerIdColumn;
-            $program->setAttribute($typeColumn, $owner->getMorphClass());
-            $program->setAttribute($idColumn, $owner->getKey());
+            $program->setAttribute($config->ownerTypeColumn, $owner->getMorphClass());
+            $program->setAttribute($config->ownerIdColumn, $owner->getKey());
         }
 
-        $program->save();
+        if (! $program->save()) {
+            throw new LogicException('Referral program creation was cancelled.');
+        }
 
         return $program;
     }

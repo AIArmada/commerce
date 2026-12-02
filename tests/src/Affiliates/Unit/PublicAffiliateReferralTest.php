@@ -254,3 +254,19 @@ test('malformed tracking link IDs do not reach UUID database queries', function 
     expect($response->getContent())->toBe('next')
         ->and(AffiliateAttribution::query()->count())->toBe(0);
 });
+
+test('cancelled attribution persistence never reports a successful visit', function (): void {
+    $dispatcher = AffiliateAttribution::getEventDispatcher();
+    AffiliateAttribution::setEventDispatcher(clone $dispatcher);
+
+    AffiliateAttribution::saving(static fn (): bool => false);
+
+    try {
+        expect(fn () => app(AttributionTracking::class)->track($this->affiliate->code, [], 'cancelled-visit'))
+            ->toThrow(RuntimeException::class, 'Unable to persist affiliate attribution.');
+
+        expect(AffiliateAttribution::query()->where('cookie_value', 'cancelled-visit')->exists())->toBeFalse();
+    } finally {
+        AffiliateAttribution::setEventDispatcher($dispatcher);
+    }
+});

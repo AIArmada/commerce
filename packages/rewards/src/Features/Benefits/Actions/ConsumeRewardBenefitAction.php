@@ -17,6 +17,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Record actual benefit use: issued → consumed, exactly once.
@@ -75,7 +76,8 @@ final readonly class ConsumeRewardBenefitAction
             if ((string) $locked->fulfillment_adapter === 'coupon') {
                 $this->assertCanonicalUsage($locked, $useEvidence);
             } else {
-                $useRef = mb_trim((string) ($useEvidence['use_reference'] ?? ''));
+                $rawReference = $useEvidence['use_reference'] ?? null;
+                $useRef = is_string($rawReference) ? mb_trim($rawReference) : '';
 
                 if ($useRef === '' || mb_strlen($useRef) > 191) {
                     throw new InvalidArgumentException('Manual consumption requires use_reference evidence of 1..191 characters.');
@@ -96,11 +98,13 @@ final readonly class ConsumeRewardBenefitAction
             $evidence = $locked->evidence ?? [];
             $evidence['consumption'] = $useEvidence;
 
-            $locked->forceFill([
+            if (! $locked->forceFill([
                 'status' => RewardBenefitGrantStatus::Consumed,
                 'evidence' => $evidence,
                 'consumed_at' => $decided,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Reward benefit consumption persistence was cancelled.');
+            }
 
             return $locked->refresh();
         });

@@ -126,3 +126,21 @@ it('allows another attempt after the carrier explicitly refuses cancellation', f
 
     expect($order->refresh()->status)->toBe('cancelled');
 });
+
+it('does not contact the carrier when cancellation reservation is vetoed', function (): void {
+    $order = JntOrder::query()->create([
+        'order_id' => 'ORD-CANCEL-VETO',
+        'tracking_number' => 'TRK-CANCEL-VETO',
+        'customer_code' => 'CUST',
+        'status' => 'in_transit',
+    ]);
+
+    JntOrder::saving(static fn (): bool => false);
+    $service = Mockery::mock(JntExpressService::class);
+    $service->shouldNotReceive('cancelOrder');
+    app()->instance(JntExpressService::class, $service);
+
+    expect(fn () => app(CancelStoredOrder::class)->execute((string) $order->id, 'Customer request'))
+        ->toThrow(RuntimeException::class, 'J&T cancellation reservation was cancelled.')
+        ->and($order->refresh()->cancellation_started_at)->toBeNull();
+});

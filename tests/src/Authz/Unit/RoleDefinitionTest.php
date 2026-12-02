@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Actions\AssignUserRole;
 use AIArmada\Authz\Features\Authorization\Actions\EnsurePermissions;
+use AIArmada\Authz\Features\Authorization\Actions\RevokeUserRole;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Spatie\Permission\PermissionRegistrar;
@@ -134,4 +137,111 @@ it('assigns and revokes roles through the administration api', function (): void
     $api->revokeRole($record, 'api-assignable-role');
 
     expect($user->fresh()->hasRole('api-assignable-role'))->toBeFalse();
+});
+
+it('rejects existing role assignments for a guard unsupported by the target model', function (): void {
+    $user = User::factory()->create();
+    $record = new RecordReference($user->getMorphClass(), (string) $user->getKey());
+    $role = Role::findOrCreate('unsupported-guard-role', 'unsupported-guard');
+    $api = app(RoleAdministrationApi::class);
+
+    expect($api->assignExistingRole($record, $role->name, 'unsupported-guard', null))->toBeFalse()
+        ->and($user->roles()->whereKey($role->getKey())->exists())->toBeFalse();
+});
+
+it('assigns an existing role for a supported guard idempotently', function (): void {
+    $user = User::factory()->create();
+    $record = new RecordReference($user->getMorphClass(), (string) $user->getKey());
+    config()->set('auth.guards.web.provider', 'users');
+    config()->set('auth.providers.users.model', User::class);
+    $role = Role::query()->create(['name' => 'existing-valid-role', 'guard_name' => 'web', 'team_id' => null]);
+    $api = app(RoleAdministrationApi::class);
+
+    expect($api->assignExistingRole($record, $role->name, 'web', null))->toBeTrue()
+        ->and($api->assignExistingRole($record, $role->name, 'web', null))->toBeTrue()
+        ->and(DB::table('model_has_roles')->where('role_id', $role->getKey())->where('model_type', $user->getMorphClass())->where('model_id', $user->getKey())->whereNull('team_id')->count())->toBe(1);
+});
+
+it('rejects malformed authorization scope and subject identifiers before role assignment', function (): void {
+    $user = User::factory()->create();
+    $role = Role::query()->create(['name' => 'malformed-scope-role', 'guard_name' => 'web', 'team_id' => null]);
+    $api = app(RoleAdministrationApi::class);
+
+    expect($api->assignExistingRole(new RecordReference(User::class, (string) $user->getKey()), $role->name, 'web', 'not-a-uuid'))->toBeFalse()
+        ->and($api->assignExistingRole(new RecordReference(User::class, 'not-a-uuid'), $role->name, 'web', null))->toBeFalse()
+        ->and(DB::table('model_has_roles')->where('role_id', $role->getKey())->count())->toBe(0);
+});
+
+it('rejects vetoed role and permission creation through the model and owning API', function (): void {
+    Role::creating(static fn (): bool => false);
+    Permission::creating(static fn (): bool => false);
+
+    try {
+        expect(fn () => Role::create(['name' => 'vetoed-role', 'guard_name' => 'web']))
+            ->toThrow(RuntimeException::class, 'Authorization definition creation was rejected.')
+            ->and(fn () => Permission::create(['name' => 'vetoed.permission', 'guard_name' => 'web']))
+            ->toThrow(RuntimeException::class, 'Authorization definition creation was rejected.')
+            ->and(fn () => app(RoleAdministrationApi::class)->ensureRole('vetoed-role', 'web', null, [], false))
+            ->toThrow(RuntimeException::class, 'Authorization definition creation was rejected.');
+
+        expect(Role::query()->where('name', 'vetoed-role')->exists())->toBeFalse()
+            ->and(Permission::query()->where('name', 'vetoed.permission')->exists())->toBeFalse();
+    } finally {
+        Role::flushEventListeners();
+        Permission::flushEventListeners();
+        Role::clearBootedModels();
+    }
+});
+
+it('rejects assignment of a role belonging to another team', function (): void {
+    $user = User::factory()->create();
+    $role = Role::query()->create(['name' => 'foreign-team-role', 'guard_name' => 'web', 'team_id' => (string) Str::uuid()]);
+    $previous = getPermissionsTeamId();
+    setPermissionsTeamId((string) Str::uuid());
+
+    try {
+        expect(fn () => app(RoleAdministrationApi::class)->assignRole(new RecordReference($user->getMorphClass(), (string) $user->getKey()), (string) $role->getKey()))
+            ->toThrow(AuthorizationException::class, 'The selected role does not belong to the current team.');
+
+        expect(DB::table('model_has_roles')->where('role_id', $role->getKey())->exists())->toBeFalse();
+    } finally {
+        setPermissionsTeamId($previous);
+    }
+});
+
+it('normalizes equivalent uuid selections without duplicating role or permission assignments', function (): void {
+    $user = User::factory()->create();
+    $role = Role::query()->create(['name' => 'uuid-selection-role', 'guard_name' => 'web', 'team_id' => null]);
+    $permission = Permission::create(['name' => 'uuid-selection.permission', 'guard_name' => 'web']);
+    $api = app(RoleAdministrationApi::class);
+    $record = new RecordReference($user->getMorphClass(), (string) $user->getKey());
+
+    $previous = getPermissionsTeamId();
+    setPermissionsTeamId(null);
+
+    try {
+        $api->syncUserRoles($record, [$role->id, mb_strtoupper($role->id)], 'web', false, 'all', null, true);
+        $api->syncUserPermissions($record, [$permission->id, mb_strtoupper($permission->id)], 'web');
+        $api->syncUserRoles($record, [mb_strtoupper($role->id)], 'web', false, 'all', null, true);
+        $api->syncUserPermissions($record, [mb_strtoupper($permission->id)], 'web');
+
+        expect(DB::table('model_has_roles')->where('model_id', $user->id)->where('model_type', $user->getMorphClass())->where('role_id', $role->id)->whereNull('team_id')->count())->toBe(1)
+            ->and(DB::table('model_has_permissions')->where('model_id', $user->id)->where('model_type', $user->getMorphClass())->where('permission_id', $permission->id)->whereNull('team_id')->count())->toBe(1);
+    } finally {
+        setPermissionsTeamId($previous);
+    }
+});
+
+it('refuses role mutations on a different database connection', function (): void {
+    $user = User::factory()->create();
+    $role = Role::findOrCreate('connection-bound-role', 'web');
+    config()->set('database.connections.authz_other', config('database.connections.' . config('database.default')));
+    $user->setConnection('authz_other');
+
+    expect(fn () => app(AssignUserRole::class)->execute($user, (string) $role->getKey()))
+        ->toThrow(AuthorizationException::class, 'Authorization mutations require a shared database connection.')
+        ->and(fn () => app(RevokeUserRole::class)->execute($user, 'connection-bound-role'))
+        ->toThrow(AuthorizationException::class, 'Authorization mutations require a shared database connection.');
+
+    expect(DB::table('model_has_roles')->where('role_id', $role->getKey())->exists())->toBeFalse();
 });

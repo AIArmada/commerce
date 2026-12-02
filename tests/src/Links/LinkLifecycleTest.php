@@ -128,3 +128,19 @@ test('stale link instances cannot exceed the click limit', function (): void {
     expect($link->fresh()->human_clicks)->toBe(1)
         ->and(LinkClick::query()->where('link_id', $link->id)->count())->toBe(1);
 });
+
+test('rolls back clicks when their counters cannot be persisted', function (): void {
+    $link = CreateLink::run([
+        'name' => 'Vetoed counter',
+        'slug' => 'veto-counter',
+        'destination_url' => 'https://merchant.example/veto',
+        'max_clicks' => 1,
+    ]);
+
+    Link::saving(static fn (): bool => false);
+
+    expect(fn () => RecordLinkClick::run($link, ['user_agent' => LINKS_LIFECYCLE_UA]))
+        ->toThrow(RuntimeException::class, 'Link click counter persistence was cancelled.')
+        ->and($link->fresh()->total_clicks)->toBe(0)
+        ->and(LinkClick::query()->where('link_id', $link->id)->count())->toBe(0);
+});

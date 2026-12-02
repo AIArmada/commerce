@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
+use AIArmada\Docs\Contracts\DocServiceInterface;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Actions\GenerateDocPdfs;
 use AIArmada\FilamentDocs\EntryPoints\Jobs\GenerateDocPdfsJob;
@@ -159,4 +160,40 @@ it('skips malformed document identifiers before querying the database', function
     );
 
     expect($result)->toBe(['generated' => 0, 'skipped' => 1, 'failed' => 0]);
+});
+
+it('loads a bulk pdf batch in a single scoped document lookup', function (): void {
+    config()->set('docs.owner.enabled', false);
+    $docs = Doc::factory()->count(3)->create();
+    $service = Mockery::mock(DocServiceInterface::class);
+    $service->shouldReceive('generatePdf')->times(3)->andReturn('pdf');
+    $owner = User::factory()->create();
+
+    DB::enableQueryLog();
+
+    try {
+        $result = (new GenerateDocPdfs($service))->execute($docs->modelKeys(), OwnerJobContextMapper::fromModel($owner));
+        $selects = collect(DB::getQueryLog())->filter(static fn (array $query): bool => str_contains(mb_strtolower($query['query']), 'select')
+            && str_contains($query['query'], (new Doc)->getTable()));
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($result)->toBe(['generated' => 3, 'skipped' => 0, 'failed' => 0])
+        ->and($selects)->toHaveCount(1);
+});
+
+it('renders case-equivalent document UUID selections only once', function (): void {
+    config()->set('docs.owner.enabled', false);
+    $doc = Doc::factory()->create();
+    $owner = User::factory()->create();
+    $service = Mockery::mock(DocServiceInterface::class);
+    $service->shouldReceive('generatePdf')->once()->with((string) $doc->getKey(), true)->andReturn('pdf');
+
+    $result = (new GenerateDocPdfs($service))->execute(
+        [(string) $doc->getKey(), mb_strtoupper((string) $doc->getKey())],
+        OwnerJobContextMapper::fromModel($owner),
+    );
+
+    expect($result)->toBe(['generated' => 1, 'skipped' => 0, 'failed' => 0]);
 });

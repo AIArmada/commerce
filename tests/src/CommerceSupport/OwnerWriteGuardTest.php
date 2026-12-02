@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -159,3 +160,16 @@ final class OwnerWriteGuardPinnedFixture extends Model
         return new OwnerScopeConfig(enabled: true, owner: EloquentRecordReference::fromModel(self::$owner));
     }
 }
+
+final class OwnerWriteGuardUuidFixture extends Model
+{
+    use HasOwner;
+    use HasUuids;
+}
+
+it('rejects malformed UUIDs without executing an owner-scoped lookup', function (): void {
+    expect(fn () => OwnerWriteGuard::findOrFailForOwner(OwnerWriteGuardUuidFixture::class, 'not-a-uuid', null))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => OwnerWriteGuard::findOrFailForOwner(OwnerWriteGuardUuidFixture::class, 42, null))
+        ->toThrow(AuthorizationException::class);
+});

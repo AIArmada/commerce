@@ -49,7 +49,7 @@ abstract class MembersRelationManager extends MembershipRelationManager
                         $email = $data['email'] ?? null;
                         abort_unless(is_string($email), 422, 'Unable to add this member.');
                         $email = mb_strtolower(mb_trim($email));
-                        abort_if($email === '', 422, 'Unable to add this member.');
+                        abort_unless(mb_strlen($email) <= 254 && filter_var($email, FILTER_VALIDATE_EMAIL) !== false, 422, 'Unable to add this member.');
                         $member = $livewire->findEligibleUserByEmail($subject, $email);
                         abort_unless($member instanceof Model, 422, 'Unable to add this member.');
 

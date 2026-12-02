@@ -15,6 +15,7 @@ use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Filament\Support\Contracts\TranslatableContentDriver;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component as LivewireComponent;
 
 if (! function_exists('locationSelect_makeSchemaLivewire')) {
@@ -89,4 +90,22 @@ it('searches locations lazily instead of preloading whole-table options', functi
 
     expect($results)->toHaveCount(1)
         ->and(array_values($results)[0])->toBe('Alpha Warehouse');
+});
+
+it('does not query UUID columns for malformed transfer location labels', function (): void {
+    foreach (['from_location_id', 'to_location_id'] as $field) {
+        $select = locationSelect_findSelect(TransferStockAction::make(), $field);
+        expect($select)->toBeInstanceOf(Select::class);
+        $select->state('not-a-uuid');
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            expect($select->getOptionLabel())->toBe('not-a-uuid')
+                ->and(DB::getQueryLog())->toBe([]);
+        } finally {
+            DB::disableQueryLog();
+        }
+    }
 });

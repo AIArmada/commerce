@@ -27,14 +27,28 @@ final readonly class CheckoutCallbackTokenPolicy
             return false;
         }
 
+        $ttl = (int) config('checkout.payment.callback_token_ttl', 0);
+
+        if ($ttl <= 0 || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/D', $createdAt) !== 1) {
+            return false;
+        }
+
+        $parsed = date_parse($createdAt);
+
+        if ($parsed['warning_count'] !== 0 || $parsed['error_count'] !== 0) {
+            return false;
+        }
+
         try {
-            $expiresAt = CarbonImmutable::parse($createdAt)
-                ->addSeconds((int) config('checkout.payment.callback_token_ttl', 0));
+            $issuedAt = CarbonImmutable::parse($createdAt);
+            $expiresAt = $issuedAt->addSeconds($ttl);
         } catch (Throwable) {
             return false;
         }
 
-        if ($expiresAt->isPast()) {
+        $now = CarbonImmutable::now();
+
+        if ($issuedAt->greaterThan($now) || $expiresAt->lessThanOrEqualTo($now)) {
             return false;
         }
 

@@ -360,3 +360,10 @@ describe('SyncSiteOffers', function (): void {
             ->and($offer->metadata['catalog_source'])->toBe('remote');
     });
 });
+
+test('rejects credential-bearing catalog URLs', function (): void {
+    $method = new ReflectionMethod(SyncSiteOffers::class, 'absoluteHttpUrl');
+
+    expect($method->invoke($this->importer, 'https://user:password@merchant.example/offer'))->toBeNull()
+        ->and($method->invoke($this->importer, 'https://merchant.example/offer'))->toBe('https://merchant.example/offer');
+});

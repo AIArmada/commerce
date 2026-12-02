@@ -13,6 +13,7 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Throwable;
 
 final class SyncTrackingAction
@@ -24,7 +25,7 @@ final class SyncTrackingAction
             ->icon(Heroicon::ArrowPath)
             ->color('info')
             ->requiresConfirmation()
-            ->authorize(fn (JntOrder $record): bool => Gate::allows('update', $record))
+            ->authorize(fn (JntOrder $record): bool => self::authorized($record))
             ->modalHeading('Sync Tracking Information')
             ->modalDescription('This will fetch the latest tracking information from J&T Express. Continue?')
             ->modalSubmitActionLabel('Sync Now')
@@ -39,7 +40,7 @@ final class SyncTrackingAction
                     return;
                 }
 
-                if (! self::recordIsAccessible($record)) {
+                if (! self::authorized($record) || ! self::recordIsAccessible($record)) {
                     Notification::make()
                         ->title('Not Authorized')
                         ->body('You do not have access to this shipping order.')
@@ -72,9 +73,20 @@ final class SyncTrackingAction
             ->visible(fn (JntOrder $record): bool => $record->tracking_number !== null);
     }
 
+    private static function authorized(JntOrder $record): bool
+    {
+        $user = Filament::auth()->user();
+
+        return $user !== null && Gate::forUser($user)->allows('update', $record);
+    }
+
     private static function recordIsAccessible(JntOrder $record): bool
     {
-        if (! OwnerScopeConfigFactory::fromConfig('jnt.owner')->enabled) {
+        if (! $record->exists || ! Str::isUuid((string) $record->getKey())) {
+            return false;
+        }
+
+        if (! OwnerScopeConfigFactory::forModelClass(JntOrder::class)->enabled) {
             return true;
         }
 

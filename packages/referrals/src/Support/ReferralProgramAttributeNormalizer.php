@@ -7,6 +7,7 @@ namespace AIArmada\Referrals\Support;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Referrals\Enums\ReferralProgramStatus;
 use AIArmada\Referrals\Exceptions\ReferralProgramAttributeException;
+use AIArmada\Referrals\Models\ReferralProgram;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Throwable;
@@ -114,12 +115,13 @@ final class ReferralProgramAttributeNormalizer
      */
     private function assertNoImmutableKeys(array $attributes): void
     {
+        $config = OwnerScopeConfigFactory::forModelClass(ReferralProgram::class);
         $immutable = [
             'status',
             'owner_type',
             'owner_id',
-            OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerTypeColumn,
-            OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerIdColumn,
+            $config->ownerTypeColumn,
+            $config->ownerIdColumn,
         ];
 
         foreach (array_unique($immutable) as $key) {

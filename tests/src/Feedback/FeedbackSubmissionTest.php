@@ -556,3 +556,64 @@ it('uses a single canonical respondent identity for drafts and submissions', fun
         Relation::morphMap($originalMap, false);
     }
 });
+
+it('does not start an invitation or announce a response when draft persistence is vetoed', function (): void {
+    $form = publishedFeedbackForm('Vetoed Feedback Draft');
+    $invitation = FeedbackInvitation::query()->create([
+        'feedback_form_id' => $form->id,
+        'token_hash' => hash('sha256', 'vetoed-draft'),
+        'status' => FeedbackInvitationStatus::Pending,
+    ]);
+
+    Event::fake([FeedbackResponseStarted::class]);
+    FeedbackResponse::saving(static fn (): bool => false);
+
+    expect(fn () => app(StartFeedbackResponseAction::class)->execute(
+        formId: $form->id,
+        invitationId: $invitation->id,
+        isAnonymous: true,
+    ))->toThrow(RuntimeException::class, 'Feedback response creation was cancelled.')
+        ->and($invitation->fresh()->status)->toBe(FeedbackInvitationStatus::Pending)
+        ->and(FeedbackResponse::query()->where('feedback_form_id', $form->id)->exists())->toBeFalse();
+
+    Event::assertNotDispatched(FeedbackResponseStarted::class);
+});
+
+it('rolls back the submission when answer or response persistence is cancelled', function (string $stage): void {
+    $form = publishedFeedbackForm('Cancelled Submission');
+    $question = app(SaveFeedbackFormStructureAction::class)->saveQuestion($form->id, [
+        'key' => 'nps',
+        'type' => 'nps',
+        'label' => 'Recommend us',
+        'is_required' => true,
+        'is_scored' => true,
+    ]);
+    Event::fake([FeedbackResponseSubmitted::class]);
+
+    if ($stage === 'answer') {
+        FeedbackAnswer::saving(static fn (): bool => false);
+    } else {
+        FeedbackResponse::saving(static function (FeedbackResponse $response) use ($stage): ?bool {
+            if ($stage === 'submission' && $response->status === FeedbackResponseStatus::Submitted && $response->isDirty('status')) {
+                return false;
+            }
+
+            if ($stage === 'scoring' && $response->isDirty('score')) {
+                return false;
+            }
+
+            return null;
+        });
+    }
+
+    expect(fn () => app(SubmitFeedbackResponseAction::class)->execute(new SubmitFeedbackResponseData(
+        formId: $form->id,
+        answers: [new SubmittedAnswerData($question->id, $question->key, 8)],
+        isAnonymous: true,
+    )))->toThrow(RuntimeException::class, 'was cancelled.');
+
+    expect(FeedbackResponse::query()->count())->toBe(0)
+        ->and(FeedbackAnswer::query()->count())->toBe(0);
+
+    Event::assertNotDispatched(FeedbackResponseSubmitted::class);
+})->with(['answer', 'submission', 'scoring']);

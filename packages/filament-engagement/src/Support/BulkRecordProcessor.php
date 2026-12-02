@@ -32,12 +32,17 @@ final class BulkRecordProcessor
      */
     public static function eachInChunks(iterable $records, string $modelClass, Closure $each, int $chunkSize = 100): void
     {
-        $ids = collect($records)
-            ->filter(static fn (mixed $record): bool => $record instanceof Model && $record->getKey() !== null)
-            ->map(static fn (Model $record): string => (string) $record->getKey())
-            ->unique()
-            ->values()
-            ->all();
+        $ids = [];
+
+        foreach ($records as $record) {
+            if (! $record instanceof $modelClass || ! $record->exists || $record->getKey() === null || (string) $record->getKey() === '') {
+                throw new AuthorizationException('One or more selected records are not accessible in the current owner scope.');
+            }
+
+            $ids[(string) $record->getKey()] = (string) $record->getKey();
+        }
+
+        $ids = array_values($ids);
 
         unset($records);
 

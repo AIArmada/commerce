@@ -8,6 +8,7 @@ use AIArmada\Cart\Events\CartAbandoned;
 use AIArmada\Cart\Features\Snapshots\Api\CartAbandonmentMarker;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class MarkCartAbandoned implements CartAbandonmentMarker
 {
@@ -34,7 +35,9 @@ final readonly class MarkCartAbandoned implements CartAbandonmentMarker
             }
 
             $cart->checkout_abandoned_at = CarbonImmutable::now();
-            $cart->save();
+            if (! $cart->save()) {
+                throw new RuntimeException('Unable to persist cart abandonment.');
+            }
 
             return $cart;
         });

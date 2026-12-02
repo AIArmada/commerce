@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\
 
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 
@@ -18,10 +19,13 @@ final class SyncSiteCatalog
             ->icon('heroicon-o-arrow-path')
             ->color('info')
             ->requiresConfirmation()
+            ->authorize(fn (): bool => NetworkAdminAccess::allows())
             ->action(function (AffiliateSite $record): array {
+                abort_unless(NetworkAdminAccess::allows(), 403);
+
                 $result = app(SyncSiteOffers::class)->execute($record->toRecord());
 
-                Notification::make()
+                $notification = Notification::make()
                     ->title('Catalog sync complete')
                     ->body(sprintf(
                         '%d program(s): %d created, %d updated, %d skipped, %d failed.',
@@ -30,9 +34,15 @@ final class SyncSiteCatalog
                         $result['updated'],
                         $result['skipped'],
                         $result['failed'],
-                    ))
-                    ->success()
-                    ->send();
+                    ));
+
+                if ($result['failed'] > 0) {
+                    $notification->warning();
+                } else {
+                    $notification->success();
+                }
+
+                $notification->send();
 
                 return $result;
             });

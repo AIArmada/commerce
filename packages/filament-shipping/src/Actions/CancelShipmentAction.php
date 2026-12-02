@@ -9,6 +9,7 @@ use AIArmada\Shipping\Features\Shipments\Api\ShipmentOperations;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
@@ -29,8 +30,11 @@ class CancelShipmentAction extends Action
             ->modalHeading('Cancel Shipment')
             ->modalDescription('Are you sure you want to cancel this shipment? This action cannot be undone.')
             ->visible(fn (Shipment $record): bool => $record->isCancellable())
-            ->authorize(fn (Shipment $record): bool => auth()->user()?->can('cancel', $record) ?? false)
+            ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('cancel', $record) ?? false)
             ->action(function (Shipment $record): void {
+                $user = Filament::auth()->user();
+                abort_unless($user !== null && $record->exists && $user->can('cancel', $record), 403);
+
                 try {
                     $operations = app(ShipmentOperations::class);
                     $operations->cancel((string) $record->getKey());
@@ -66,9 +70,9 @@ class CancelShipmentAction extends Action
             ->modalHeading('Cancel Selected Shipments')
             ->modalDescription('Are you sure you want to cancel all selected shipments? This action cannot be undone.')
             ->deselectRecordsAfterCompletion()
-            ->authorize(fn (): bool => auth()->user()?->can('shipping.shipments.cancel') ?? false)
+            ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.cancel') ?? false)
             ->action(function (Collection $records): void {
-                $user = auth()->user();
+                $user = Filament::auth()->user();
 
                 if ($user === null) {
                     Notification::make()
@@ -80,8 +84,11 @@ class CancelShipmentAction extends Action
                     return;
                 }
 
+                abort_unless($user->can('shipping.shipments.cancel'), 403);
+
                 $cancellableShipments = $records->filter(
                     fn ($record) => $record instanceof Shipment
+                        && $record->exists
                     && $record->isCancellable()
                     && $user->can('cancel', $record)
                 );
@@ -97,7 +104,7 @@ class CancelShipmentAction extends Action
                 }
 
                 $result = app(BulkShipmentOperations::class)->cancel(
-                    array_values($cancellableShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->all()),
+                    array_values($cancellableShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->unique()->all()),
                 );
                 $successCount = $result->succeeded;
                 $failCount = $result->failed;

@@ -86,20 +86,22 @@ class TaxClass extends Model implements Auditable
     protected static function booted(): void
     {
         static::saving(function (self $class): void {
-            if (OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
-                $owner = OwnerContext::resolve();
+            $config = OwnerScopeConfigFactory::forModelClass($class::class);
+
+            if ($config->enabled) {
+                $owner = OwnerContext::resolveConfigured($config);
 
                 if ($owner === null) {
-                    if ($class->owner_type !== null || $class->owner_id !== null) {
+                    if ($class->getAttribute($config->ownerTypeColumn) !== null || $class->getAttribute($config->ownerIdColumn) !== null) {
                         throw new AuthorizationException('Cannot write owned tax classes without an owner context.');
                     }
                 } else {
-                    if ($class->owner_type === null && $class->owner_id === null) {
+                    if ($class->getAttribute($config->ownerTypeColumn) === null && $class->getAttribute($config->ownerIdColumn) === null) {
                         if ($class->exists) {
                             throw new AuthorizationException('Cannot mutate global tax classes without explicit global context.');
                         }
 
-                        if (OwnerScopeConfigFactory::fromConfig('tax.owner')->autoAssignOnCreate) {
+                        if ($config->autoAssignOnCreate) {
                             $class->assignOwner($owner);
                         }
                     }
@@ -150,15 +152,16 @@ class TaxClass extends Model implements Auditable
             return;
         }
 
-        $query = static::query()
+        $config = OwnerScopeConfigFactory::forModelClass($class::class);
+        $query = $class->newQuery()
             ->withoutOwnerScope()
             ->where('slug', $slug)
             ->when($class->exists, fn (Builder $builder): Builder => $builder->whereKeyNot($class->getKey()));
 
-        if ($class->owner_type === null && $class->owner_id === null) {
-            $query->whereNull('owner_type')->whereNull('owner_id');
+        if ($class->getAttribute($config->ownerTypeColumn) === null && $class->getAttribute($config->ownerIdColumn) === null) {
+            $query->whereNull($config->ownerTypeColumn)->whereNull($config->ownerIdColumn);
         } else {
-            $query->where('owner_type', $class->owner_type)->where('owner_id', $class->owner_id);
+            $query->where($config->ownerTypeColumn, $class->getAttribute($config->ownerTypeColumn))->where($config->ownerIdColumn, $class->getAttribute($config->ownerIdColumn));
         }
 
         if ($query->exists()) {

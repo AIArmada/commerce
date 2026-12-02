@@ -5,13 +5,20 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Enums\FollowStatus;
+use AIArmada\Engagement\Enums\ReminderStatus;
+use AIArmada\Engagement\Enums\SubscriptionStatus;
 use AIArmada\Engagement\Events\FollowCreated;
 use AIArmada\Engagement\Events\FollowRemoved;
+use AIArmada\Engagement\Events\ShareCompleted;
+use AIArmada\Engagement\Events\ShareCreated;
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Share;
 use AIArmada\Engagement\Features\Reminders\Actions\ManageRemindersAction;
+use AIArmada\Engagement\Features\Reminders\Models\Reminder;
 use AIArmada\Engagement\Features\Subscriptions\Actions\ManageSubscriptionsAction;
+use AIArmada\Engagement\Features\Subscriptions\Models\Subscription;
 use AIArmada\Engagement\Tests\Fixtures\EngagementActor;
 use AIArmada\Engagement\Tests\Fixtures\EngagementSubject;
 use Illuminate\Support\Facades\Event;
@@ -104,4 +111,75 @@ it('requires persisted recipients and subjects for reminders', function (): void
     expect(fn () => app(ManageRemindersAction::class)->setReminder($recipient, $unsaved, 'before_start', [
         'remind_at' => now()->addHour(),
     ]))->toThrow(InvalidArgumentException::class, 'must be persisted');
+});
+
+it('rejects cancelled follow creation and removal without emitting lifecycle events', function (): void {
+    $manager = app(ManageInteractionsAction::class);
+    $actor = engagementActor();
+    $subject = engagementSubject();
+    $other = engagementSubject();
+    $follow = $manager->follow($actor, $subject);
+
+    Event::fake([FollowCreated::class, FollowRemoved::class]);
+    Follow::saving(static fn (): bool => false);
+
+    expect(fn () => $manager->follow($actor, $other))->toThrow(RuntimeException::class, 'Follow creation was cancelled.')
+        ->and(fn () => $manager->unfollow($actor, $subject))->toThrow(RuntimeException::class, 'Follow update was cancelled.');
+
+    expect($follow->fresh()->status)->toBe(FollowStatus::Active)
+        ->and(Follow::query()->count())->toBe(1);
+
+    Event::assertNotDispatched(FollowCreated::class);
+    Event::assertNotDispatched(FollowRemoved::class);
+});
+
+it('rejects cancelled subscription writes and preserves the active subscription', function (): void {
+    $manager = app(ManageSubscriptionsAction::class);
+    $actor = engagementActor();
+    $subject = engagementSubject();
+    $other = engagementSubject();
+    $subscription = $manager->subscribe($actor, $subject);
+
+    Subscription::saving(static fn (): bool => false);
+
+    expect(fn () => $manager->subscribe($actor, $other))->toThrow(RuntimeException::class, 'Subscription creation was cancelled.')
+        ->and(fn () => $manager->unsubscribe($actor, $subject))->toThrow(RuntimeException::class, 'Subscription update was cancelled.')
+        ->and(fn () => $manager->muteSubscription($subscription))->toThrow(RuntimeException::class, 'Subscription update was cancelled.');
+
+    expect($subscription->fresh()->status)->toBe(SubscriptionStatus::Active)
+        ->and(Subscription::query()->count())->toBe(1);
+});
+
+it('rejects cancelled reminder writes without changing the delivery state', function (): void {
+    $manager = app(ManageRemindersAction::class);
+    $actor = engagementActor();
+    $subject = engagementSubject();
+    $other = engagementSubject();
+    $options = ['remind_at' => now()->addHour()];
+    $reminder = $manager->setReminder($actor, $subject, 'event', $options);
+
+    Reminder::saving(static fn (): bool => false);
+
+    expect(fn () => $manager->setReminder($actor, $other, 'event', $options))->toThrow(RuntimeException::class, 'Reminder creation was cancelled.')
+        ->and(fn () => $manager->cancelRecord($reminder))->toThrow(RuntimeException::class, 'Reminder update was cancelled.')
+        ->and(fn () => $manager->markSent($reminder))->toThrow(RuntimeException::class, 'Reminder update was cancelled.')
+        ->and(fn () => $manager->markFailed($reminder, 'failure'))->toThrow(RuntimeException::class, 'Reminder update was cancelled.');
+
+    expect($reminder->fresh()->status)->toBe(ReminderStatus::Pending)
+        ->and(Reminder::query()->count())->toBe(1);
+});
+
+it('does not emit share events when completion is cancelled', function (): void {
+    $actor = engagementActor();
+    $subject = engagementSubject();
+
+    Event::fake([ShareCreated::class, ShareCompleted::class]);
+    Share::updating(static fn (): bool => false);
+
+    expect(fn () => app(ManageInteractionsAction::class)->share($actor, $subject))
+        ->toThrow(RuntimeException::class, 'Share completion was cancelled.');
+
+    expect(Share::query()->count())->toBe(0);
+    Event::assertNotDispatched(ShareCreated::class);
+    Event::assertNotDispatched(ShareCompleted::class);
 });

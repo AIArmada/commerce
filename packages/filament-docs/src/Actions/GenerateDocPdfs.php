@@ -8,8 +8,8 @@ use AIArmada\CommerceSupport\Data\OwnerJobContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
-use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Contracts\DocServiceInterface;
+use AIArmada\Docs\Models\Doc;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -40,29 +40,32 @@ final readonly class GenerateDocPdfs
         $skipped = 0;
         $failed = 0;
 
-        foreach (array_unique($docIds) as $docId) {
-            if (! Str::isUuid($docId)) {
-                $skipped++;
+        $uniqueIds = array_unique(array_map(mb_strtolower(...), $docIds));
+        $validIds = array_values(array_filter($uniqueIds, static fn (string $id): bool => Str::isUuid($id)));
+        $skipped = count($uniqueIds) - count($validIds);
 
-                continue;
-            }
+        foreach (array_chunk($validIds, 100) as $chunk) {
+            $docs = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
+                ->whereKey($chunk)
+                ->get()
+                ->keyBy(static fn (Doc $doc): string => mb_strtolower((string) $doc->getKey()));
 
-            $doc = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
-                ->whereKey($docId)
-                ->first();
+            foreach ($chunk as $docId) {
+                $doc = $docs->get(mb_strtolower($docId));
 
-            if (! $doc instanceof Doc) {
-                $skipped++;
+                if (! $doc instanceof Doc) {
+                    $skipped++;
 
-                continue;
-            }
+                    continue;
+                }
 
-            try {
-                $this->docService->generatePdf((string) $doc->getKey(), save: true);
-                $generated++;
-            } catch (Throwable $exception) {
-                report($exception);
-                $failed++;
+                try {
+                    $this->docService->generatePdf((string) $doc->getKey(), save: true);
+                    $generated++;
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $failed++;
+                }
             }
         }
 

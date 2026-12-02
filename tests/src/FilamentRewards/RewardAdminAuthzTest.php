@@ -562,7 +562,9 @@ it('restricts owner picker search labels and submitted identities to the active 
             ->and($query->label('member', (string) $other->getKey()))->toBeNull()
             ->and($query->find('member', (string) $other->getKey()))->toBeNull()
             ->and($query->find('member', (string) $owner->getKey())?->is($owner))->toBeTrue()
-            ->and($query->search('platform', null))->toBe([]);
+            ->and($query->search('platform', null))->toBe([])
+            ->and($query->label('member', 'not-a-uuid'))->toBeNull()
+            ->and($query->find('member', 'not-a-uuid'))->toBeNull();
     });
 
     config()->set('rewards.owner.enabled', false);

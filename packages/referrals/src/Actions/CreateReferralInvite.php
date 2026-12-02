@@ -89,7 +89,9 @@ final class CreateReferralInvite
                 && in_array($existing->status, [ReferralInviteStatus::Pending, ReferralInviteStatus::Accepted], true)
                 && $existing->isExpiredAt($now)) {
                 $existing->status = ReferralInviteStatus::Expired;
-                $existing->save();
+                if (! $existing->save()) {
+                    throw new LogicException('Referral invite expiration was cancelled.');
+                }
                 $existing = null;
             }
 
@@ -141,7 +143,9 @@ final class CreateReferralInvite
                 'status' => ReferralInviteStatus::Pending,
                 'expired_at' => $now->addDays($expiryDays),
             ]);
-            $invite->save();
+            if (! $invite->save()) {
+                throw new LogicException('Referral invite creation was cancelled.');
+            }
 
             return [
                 'result' => new ReferralInviteCreationResult($invite, $rawToken),

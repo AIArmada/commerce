@@ -216,3 +216,21 @@ describe('fulfillment', function (): void {
         expect(app(Fulfillment::class))->toBeInstanceOf(EnginePayoutFulfillmentDriver::class);
     });
 });
+
+test('does not acknowledge fulfillment when its receipt cannot be persisted', function (): void {
+    $affiliateId = (string) makeAffiliate('VETO')->getKey();
+    $link = fulfillmentLink($affiliateId);
+    $leg = app(PostConversionLeg::class)->execute(
+        offerId: (string) $link->offer_id,
+        affiliateId: $affiliateId,
+        revenueMinor: 10000,
+        currency: 'MYR',
+        externalReference: 'FUL-VETO',
+    );
+    app()->instance(Fulfillment::class, new HostManualFulfillmentDriver);
+    NetworkConversionLeg::saving(static fn (): bool => false);
+
+    expect(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'VETO'))
+        ->toThrow(RuntimeException::class, 'Conversion leg fulfillment receipt persistence was cancelled.')
+        ->and($leg->fresh()->fulfilled_at)->toBeNull();
+});

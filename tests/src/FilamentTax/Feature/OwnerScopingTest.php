@@ -167,6 +167,15 @@ it('prevents cross-tenant certificate downloads', function (): void {
 
     expect($action->execute($exemptionA))->toBeInstanceOf(StreamedResponse::class);
 
+    $exemptionA->newQuery()->whereKey($exemptionA->getKey())->update([
+        'document_path' => 'tax-exemptions/invalid\\name.pdf',
+    ]);
+
+    Storage::disk('local')->put('tax-exemptions/invalid/name.pdf', 'Invalid');
+
+    expect(fn (): StreamedResponse => $action->execute($exemptionA))
+        ->toThrow(NotFoundHttpException::class);
+
     expect(fn (): StreamedResponse => $action->execute($exemptionB))
         ->toThrow(NotFoundHttpException::class);
 });

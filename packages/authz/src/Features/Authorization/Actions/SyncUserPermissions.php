@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
+use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -46,14 +47,21 @@ final readonly class SyncUserPermissions
                     throw new AuthorizationException('Invalid authorization identifier.');
                 }
             }
+
+            $permissionIds = array_values(array_unique(array_map(mb_strtolower(...), $permissionIds)));
         }
 
         $connection = $permissionModel->getConnection();
 
-        [$added, $removed] = $connection->transaction(function () use ($user, $permissionIds, $guard, $permissionModel, $connection): array {
-            if ($user->getConnection() === $connection) {
-                $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
-            }
+        if ($user->getConnection() !== $connection) {
+            throw new AuthorizationException('Authorization mutations require a shared database connection.');
+        }
+
+        $teamId = $this->registrar->teams ? $this->registrar->getPermissionsTeamId() : null;
+
+        [$added, $removed] = $connection->transaction(function () use ($user, $permissionIds, $guard, $permissionModel, $connection, $teamId): array {
+            ManagedScopeLock::acquire($connection, [$teamId]);
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
             $eligible = $permissionModel->newQuery()->where('guard_name', $guard);
             if ($permissionIds !== []) {
@@ -70,7 +78,7 @@ final readonly class SyncUserPermissions
             ];
 
             if ($this->registrar->teams) {
-                $identity[$this->registrar->teamsKey] = $this->registrar->getPermissionsTeamId();
+                $identity[$this->registrar->teamsKey] = $teamId;
             }
 
             $table = (string) config('permission.table_names.model_has_permissions', 'model_has_permissions');

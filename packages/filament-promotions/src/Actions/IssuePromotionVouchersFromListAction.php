@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentPromotions\Actions;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Actions\IssueVouchersFromPromotion;
@@ -16,6 +16,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 final class IssuePromotionVouchersFromListAction extends Action
@@ -54,7 +56,7 @@ final class IssuePromotionVouchersFromListAction extends Action
         ]);
         $this->action(function (array $data): void {
             try {
-                $promotion = $this->resolvePromotion((string) $data['promotion_id']);
+                $promotion = $this->resolvePromotion($data['promotion_id'] ?? null);
                 $count = self::clampIssueCount($data['count'] ?? 1);
                 $codePrefix = $this->normalizeCodePrefix($data['code_prefix'] ?? null);
 
@@ -88,6 +90,10 @@ final class IssuePromotionVouchersFromListAction extends Action
      */
     public static function clampIssueCount(mixed $value): int
     {
+        if (! is_int($value) && (! is_string($value) || preg_match('/^-?[0-9]+$/D', $value) !== 1)) {
+            throw ValidationException::withMessages(['count' => 'Enter a whole voucher count.']);
+        }
+
         return min(max(1, (int) $value), 100);
     }
 
@@ -96,7 +102,7 @@ final class IssuePromotionVouchersFromListAction extends Action
      */
     private static function promotionOptions(): array
     {
-        return Promotion::query()
+        return OwnerUiScope::apply(Promotion::query(), includeGlobal: false)
             ->orderBy('name')
             ->limit(200)
             ->get(['id', 'name', 'code'])
@@ -115,9 +121,13 @@ final class IssuePromotionVouchersFromListAction extends Action
         return $promotion->name;
     }
 
-    private function resolvePromotion(string $promotionId): Promotion
+    private function resolvePromotion(mixed $promotionId): Promotion
     {
-        if (! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
+        if (! is_string($promotionId) || ! Str::isUuid($promotionId)) {
+            throw (new ModelNotFoundException)->setModel(Promotion::class);
+        }
+
+        if (! OwnerScopeConfigFactory::forModelClass(Promotion::class)->enabled) {
             $promotion = Promotion::query()->find($promotionId);
 
             if (! $promotion instanceof Promotion) {
@@ -131,7 +141,6 @@ final class IssuePromotionVouchersFromListAction extends Action
         $promotion = OwnerWriteGuard::findOrFailForOwner(
             Promotion::class,
             $promotionId,
-            OwnerContext::resolve(),
             includeGlobal: false,
             message: 'Promotion is not accessible in the current owner scope.',
         );
@@ -141,8 +150,12 @@ final class IssuePromotionVouchersFromListAction extends Action
 
     private function normalizeCodePrefix(mixed $value): ?string
     {
-        if (! is_string($value)) {
+        if ($value === null) {
             return null;
+        }
+
+        if (! is_string($value) || mb_strlen($value) > 40) {
+            throw ValidationException::withMessages(['code_prefix' => 'Enter a code prefix of at most 40 characters.']);
         }
 
         $normalized = mb_trim($value);

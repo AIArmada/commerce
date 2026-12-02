@@ -21,6 +21,7 @@ use AIArmada\Customers\Features\Identity\Models\CustomerNote;
 use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
 use AIArmada\Customers\Features\Identity\Traits\HasCustomerProfile;
 use AIArmada\Customers\Features\Segmentation\Actions\AssignCustomerToSegment;
+use AIArmada\Customers\Features\Segmentation\Actions\RemoveCustomerFromSegment;
 use AIArmada\Customers\Features\Segmentation\Actions\SaveSegment;
 use AIArmada\Customers\Features\Segmentation\Models\CustomerGroup;
 use AIArmada\Customers\Features\Segmentation\Models\Segment;
@@ -963,8 +964,74 @@ it('rolls back customer deletion when a dependent deletion is vetoed', function 
     ContactMethod::deleting(static fn (ContactMethod $record): bool => $record->getKey() !== $contact->getKey());
 
     expect(fn () => app(DeleteCustomer::class)->execute($customer))
-        ->toThrow(RuntimeException::class, 'Customer dependent deletion was cancelled.');
+        ->toThrow(RuntimeException::class, 'Contact cascade deletion was cancelled.');
 
     expect(Customer::query()->whereKey($customer->getKey())->exists())->toBeTrue()
         ->and(ContactMethod::query()->whereKey($contact->getKey())->exists())->toBeTrue();
+});
+
+it('rejects merging customers with an orphaned owner instead of switching to global scope', function (): void {
+    config()->set('customers.owner.enabled', false);
+    $ownerId = (string) Str::uuid();
+    $source = Customer::forceCreate([
+        'first_name' => 'Orphaned',
+        'last_name' => 'Source',
+        'owner_type' => (new User)->getMorphClass(),
+        'owner_id' => $ownerId,
+        'status' => CustomerStatus::Active,
+        'is_guest' => true,
+    ]);
+    $target = Customer::forceCreate([
+        'first_name' => 'Orphaned',
+        'last_name' => 'Target',
+        'owner_type' => (new User)->getMorphClass(),
+        'owner_id' => $ownerId,
+        'status' => CustomerStatus::Active,
+        'is_guest' => true,
+    ]);
+
+    expect(fn () => app(MergeCustomers::class)->execute($target, $source))
+        ->toThrow(ModelNotFoundException::class)
+        ->and($source->fresh())->not->toBeNull();
+});
+
+it('rejects a segment selected from a different database connection before attaching a member', function (): void {
+    config()->set('customers.owner.enabled', false);
+    $customer = createRegressionTestCustomer(['first_name' => 'Connection', 'last_name' => 'Guard']);
+    $segment = Segment::query()->create([
+        'name' => 'Separate connection',
+        'slug' => 'separate-connection',
+        'is_automatic' => false,
+    ]);
+    config()->set('database.connections.segment_other', config('database.connections.' . config('database.default')));
+    $foreign = clone $segment;
+    $foreign->setConnection('segment_other');
+
+    expect(fn () => app(AssignCustomerToSegment::class)->execute($customer, $foreign))
+        ->toThrow(InvalidArgumentException::class, 'Customer and segment must be persisted on the same database connection.')
+        ->and(fn () => app(RemoveCustomerFromSegment::class)->execute($customer, $foreign))
+        ->toThrow(InvalidArgumentException::class, 'Customer and segment must be persisted on the same database connection.')
+        ->and($customer->segments()->count())->toBe(0);
+});
+
+it('assigns and removes members using persisted owner tuples rather than partial model attributes', function (): void {
+    config()->set('customers.owner.enabled', false);
+
+    $customer = createRegressionTestCustomer(['first_name' => 'Partial', 'last_name' => 'Owner']);
+    $segment = Segment::query()->create([
+        'name' => 'Partial owner segment',
+        'slug' => 'partial-owner-segment',
+        'is_automatic' => false,
+    ]);
+
+    $customer = Customer::query()->select('id')->findOrFail($customer->getKey());
+    $segment = Segment::query()->select('id')->findOrFail($segment->getKey());
+
+    app(AssignCustomerToSegment::class)->execute($customer, $segment);
+
+    expect($customer->segments()->whereKey($segment->getKey())->exists())->toBeTrue();
+
+    app(RemoveCustomerFromSegment::class)->execute($customer, $segment);
+
+    expect($customer->segments()->whereKey($segment->getKey())->exists())->toBeFalse();
 });

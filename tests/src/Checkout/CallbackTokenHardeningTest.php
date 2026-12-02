@@ -16,6 +16,7 @@ use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
@@ -299,3 +300,54 @@ function bindCheckoutCallbackTokenService(string $paymentId, ?User $owner = null
         paymentResolver: $resolver,
     ));
 }
+
+it('rejects relative and future callback token issuance timestamps', function (): void {
+    config()->set('checkout.payment.callback_token_ttl', 3600);
+    $policy = app(CheckoutCallbackTokenPolicy::class);
+    $session = new CheckoutSession;
+
+    foreach (['now', CarbonImmutable::now()->addHour()->toIso8601String(), '2026-02-30T00:00:00+00:00'] as $createdAt) {
+        $session->payment_data = [
+            'callback_token' => 'token',
+            'callback_token_created_at' => $createdAt,
+        ];
+
+        expect($policy->isValid($session, 'token'))->toBeFalse();
+    }
+
+    $session->payment_data = [
+        'callback_token' => 'token',
+        'callback_token_created_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
+    ];
+
+    expect($policy->isValid($session, 'token'))->toBeTrue();
+
+    config()->set('checkout.payment.callback_token_ttl', 0);
+
+    expect($policy->isValid($session, 'token'))->toBeFalse();
+});
+
+it('rejects calendar-overflow issuance timestamps even within the token lifetime', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-03-02T00:10:00+00:00'));
+
+    try {
+        config()->set('checkout.payment.callback_token_ttl', 3600);
+        $session = new CheckoutSession;
+        $session->payment_data = [
+            'callback_token' => 'token',
+            'callback_token_created_at' => '2026-02-30T00:00:00+00:00',
+        ];
+
+        expect(app(CheckoutCallbackTokenPolicy::class)->isValid($session, 'token'))->toBeFalse();
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
+});
+
+it('rejects malformed checkout session identifiers without querying the database', function (): void {
+    expect(app(HandleCheckoutPaymentCallback::class)->handle(
+        sessionId: 'invalid-uuid',
+        callbackType: 'success',
+        callbackToken: 'forged',
+    )->sessionNotFound)->toBeTrue();
+});

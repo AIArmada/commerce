@@ -8,7 +8,6 @@ use AIArmada\Chip\Contracts\PurchaseStatus;
 use AIArmada\Chip\Features\Collect\Api\PurchaseWebhookState;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use Illuminate\Support\Facades\DB;
 
 final readonly class ApplyPurchaseWebhookState implements PurchaseWebhookState
 {
@@ -19,7 +18,7 @@ final readonly class ApplyPurchaseWebhookState implements PurchaseWebhookState
 
     public function markPaid(string $purchaseId, ?int $totalMinor, ?string $paymentMethod, ?int $updatedOn): bool
     {
-        return DB::transaction(function () use ($purchaseId, $totalMinor, $paymentMethod, $updatedOn): bool {
+        return (new Purchase)->getConnection()->transaction(function () use ($purchaseId, $totalMinor, $paymentMethod, $updatedOn): bool {
             $purchase = Purchase::query()->forOwner(OwnerContext::CURRENT, false)->whereKey($purchaseId)->lockForUpdate()->first();
 
             if (! $purchase instanceof Purchase || in_array($purchase->status, [
@@ -38,14 +37,12 @@ final readonly class ApplyPurchaseWebhookState implements PurchaseWebhookState
                 return false;
             }
 
-            $purchase->forceFill([
+            return $purchase->forceFill([
                 'status' => PurchaseStatus::PAID->value,
                 'total_minor' => $totalMinor ?? $purchase->total_minor,
                 'payment_method' => $paymentMethod ?? $purchase->payment_method,
                 'updated_on' => $updatedOn ?? $previousUpdate,
             ])->save();
-
-            return true;
         });
     }
 
@@ -61,7 +58,7 @@ final readonly class ApplyPurchaseWebhookState implements PurchaseWebhookState
 
     private function markUnsuccessful(string $purchaseId, PurchaseStatus $status, ?string $reason = null): bool
     {
-        return DB::transaction(function () use ($purchaseId, $status, $reason): bool {
+        return (new Purchase)->getConnection()->transaction(function () use ($purchaseId, $status, $reason): bool {
             $purchase = Purchase::query()->forOwner(OwnerContext::CURRENT, false)->whereKey($purchaseId)->lockForUpdate()->first();
 
             if (! $purchase instanceof Purchase || in_array($purchase->status, [
@@ -81,9 +78,7 @@ final readonly class ApplyPurchaseWebhookState implements PurchaseWebhookState
                 $attributes['failure_reason'] = $reason;
             }
 
-            $purchase->forceFill($attributes)->save();
-
-            return true;
+            return $purchase->forceFill($attributes)->save();
         });
     }
 }

@@ -12,10 +12,12 @@ use AIArmada\FilamentPromotions\Actions\IssuePromotionVouchersFromListAction;
 use AIArmada\FilamentPromotions\Resources\PromotionResource;
 use AIArmada\FilamentPromotions\Support\CachedPromotionInsights;
 use AIArmada\Promotions\Models\Promotion;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Unique;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -184,4 +186,39 @@ describe('cached promotion insights', function (): void {
         expect($forOwnerA['total_promotions'])->toBe(1)
             ->and($forOwnerB['total_promotions'])->toBe(0);
     });
+});
+
+it('rejects malformed promotion selections before querying UUID columns', function (mixed $id): void {
+    $method = new ReflectionMethod(IssuePromotionVouchersFromListAction::class, 'resolvePromotion');
+
+    expect(fn () => $method->invoke(IssuePromotionVouchersFromListAction::make(), $id))
+        ->toThrow(ModelNotFoundException::class);
+})->with([['invalid'], [123], [null], [['forged']]]);
+
+it('rejects malformed voucher counts and prefixes in both issue actions', function (): void {
+    foreach ([IssuePromotionVouchersAction::class, IssuePromotionVouchersFromListAction::class] as $class) {
+        expect(fn () => $class::clampIssueCount(['100']))->toThrow(ValidationException::class)
+            ->and(fn () => $class::clampIssueCount('1.5'))->toThrow(ValidationException::class);
+
+        $method = new ReflectionMethod($class, 'normalizeCodePrefix');
+        $action = $class::make();
+
+        expect(fn () => $method->invoke($action, str_repeat('X', 41)))->toThrow(ValidationException::class)
+            ->and(fn () => $method->invoke($action, ['invalid']))->toThrow(ValidationException::class);
+    }
+});
+
+it('excludes read-only global promotions from voucher issue options', function (): void {
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', true);
+
+    $owner = User::factory()->create();
+    $global = OwnerContext::withOwner(null, fn (): Promotion => Promotion::factory()->create());
+    $owned = OwnerContext::withOwner($owner, fn (): Promotion => Promotion::factory()->create());
+
+    $method = new ReflectionMethod(IssuePromotionVouchersFromListAction::class, 'promotionOptions');
+    $options = OwnerContext::withOwner($owner, fn (): array => $method->invoke(null));
+
+    expect($options)->toHaveKey($owned->getKey())
+        ->not->toHaveKey($global->getKey());
 });

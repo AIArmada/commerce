@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Persons\Features\Identity\Actions;
 
 use AIArmada\Persons\Models\Person;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class ReorderFeaturedPersonsAction
 {
     /**
      * @param  class-string<Person>  $model
-     * @param  list<string>  $order
+     * @param  array<array-key, mixed>  $order
      * @param  null|callable(list<string>, list<string>): void  $afterReordering
      */
     public function handle(string $model, array $order, ?callable $afterReordering = null): void
@@ -21,7 +21,23 @@ final class ReorderFeaturedPersonsAction
             return;
         }
 
-        DB::transaction(function () use ($model, $order, $afterReordering): void {
+        if (! array_is_list($order)) {
+            throw ValidationException::withMessages(['order' => 'The order must be a list of featured person identifiers.']);
+        }
+
+        $normalized = [];
+
+        foreach ($order as $id) {
+            if (! is_string($id) || ! Str::isUuid($id)) {
+                throw ValidationException::withMessages(['order' => 'Only distinct featured people may be reordered.']);
+            }
+
+            $normalized[] = mb_strtolower($id);
+        }
+
+        $order = $normalized;
+
+        (new $model)->getConnection()->transaction(function () use ($model, $order, $afterReordering): void {
             $before = array_values(array_map(static fn (mixed $id): string => (string) $id, $model::query()->featured()->ordered()->orderBy('id')->lockForUpdate()->pluck('id')->all()));
             if (count(array_unique($order)) !== count($order) || array_diff($order, $before) !== []) {
                 throw ValidationException::withMessages(['order' => 'Only distinct featured people may be reordered.']);

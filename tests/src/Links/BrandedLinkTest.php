@@ -32,3 +32,10 @@ test('short links have no prefix and cannot be accessed with an arbitrary prefix
 test('branded links reject malformed handles and unknown styles', function (string $style, ?string $handle): void {
     CreatePublicLink::run(['name' => 'Invalid', 'destination_url' => 'https://merchant.example'], $style, $handle);
 })->with([['branded', null], ['branded', '../saif'], ['branded', 'saif/name'], ['branded', 'admin'], ['unknown', 'saif']])->throws(ValidationException::class);
+
+test('branded creation validates a malformed name before slug generation', function (): void {
+    expect(fn () => CreatePublicLink::run([
+        'name' => ['invalid'],
+        'destination_url' => 'https://merchant.example',
+    ], 'branded', 'creator'))->toThrow(ValidationException::class);
+});

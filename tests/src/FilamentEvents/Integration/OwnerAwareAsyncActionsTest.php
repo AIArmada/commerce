@@ -155,3 +155,20 @@ it('wires default Filament import and export actions to owner-aware jobs', funct
     expect(is_subclass_of(OwnerAwarePrepareCsvExport::class, PrepareCsvExport::class))->toBeTrue()
         ->and(is_subclass_of(OwnerAwareExportCsv::class, ExportCsv::class))->toBeTrue();
 });
+
+it('rejects malformed captured owner contexts rather than treating them as uncaptured', function (mixed $context): void {
+    expect(fn () => OwnerContextOptions::fromOptions([OwnerContextOptions::KEY => $context]))
+        ->toThrow(InvalidArgumentException::class);
+})->with([
+    [null],
+    [[]],
+    [['global' => true]],
+    [['type' => null, 'id' => null]],
+    [['type' => null, 'id' => null, 'global' => 'true']],
+    [['type' => null, 'id' => null, 'global' => false]],
+]);
+
+it('preserves explicitly captured global event job scope', function (): void {
+    expect(OwnerContextOptions::fromOptions(OwnerContextOptions::explicitGlobal())->isExplicitGlobal())->toBeTrue()
+        ->and(OwnerContextOptions::fromOptions([])->isExplicitGlobal())->toBeFalse();
+});

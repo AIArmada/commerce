@@ -17,7 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final readonly class ConvertHoldsToAllocationsAction
 {
@@ -45,7 +45,7 @@ final readonly class ConvertHoldsToAllocationsAction
             return new Collection;
         }
 
-        return DB::transaction(function () use ($requestedIds, $allocToType, $allocToId, $reference): Collection {
+        return (new SeatHold)->getConnection()->transaction(function () use ($requestedIds, $allocToType, $allocToId, $reference): Collection {
             $initialHolds = SeatHold::query()->whereKey($requestedIds)->get()->keyBy(fn (SeatHold $hold): string => (string) $hold->getKey());
             $missing = array_values(array_diff($requestedIds, $initialHolds->keys()->all()));
 
@@ -161,10 +161,14 @@ final readonly class ConvertHoldsToAllocationsAction
                     throw new AuthorizationException('Converting a global seat hold requires explicit global owner context.');
                 }
 
-                $allocation->save();
+                if (! $allocation->save()) {
+                    throw new RuntimeException('Seat allocation persistence was cancelled.');
+                }
                 $activeAllocations->put((string) $hold->seat_id, $allocation);
 
-                SeatHold::query()->whereKey($hold->getKey())->update(['converted_at' => $now]);
+                if (SeatHold::query()->whereKey($hold->getKey())->update(['converted_at' => $now]) !== 1) {
+                    throw new StaleSeatHoldException('Seat hold conversion could not be persisted.');
+                }
 
                 $sectionCounts[$sectionId] = ($sectionCounts[$sectionId] ?? 0) + 1;
                 $allocations[] = $allocation;

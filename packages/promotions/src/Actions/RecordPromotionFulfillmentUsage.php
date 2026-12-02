@@ -15,6 +15,7 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use LogicException;
 use Throwable;
 
@@ -128,7 +129,7 @@ final readonly class RecordPromotionFulfillmentUsage
                 $meta = $allocation['meta'] ?? null;
                 $promotionId = is_array($meta) ? ($meta['promotion_id'] ?? null) : null;
 
-                if (! is_string($promotionId) || $promotionId === '') {
+                if (! is_string($promotionId) || ! Str::isUuid($promotionId)) {
                     $this->skip('promotion allocation has no promotion id', ['order_id' => $lockedOrder->getKey()]);
 
                     continue;
@@ -136,22 +137,24 @@ final readonly class RecordPromotionFulfillmentUsage
                 $promotionIds[$promotionId] = true;
             }
 
-            $promotionIds = array_keys($promotionIds);
+            $promotionIds = array_keys(array_diff_key($promotionIds, array_fill_keys($countedPromotionIds, true)));
+
+            if ($promotionIds === []) {
+                return;
+            }
+
             sort($promotionIds, SORT_STRING);
+            $config = OwnerScopeConfigFactory::forModelClass(Promotion::class);
+            $promotions = OwnerQuery::applyToEloquentBuilder(
+                Promotion::query()->withoutGlobalScope(OwnerScope::class),
+                $owner,
+                ! $config->enabled || $config->includeGlobal,
+                $config->ownerTypeColumn,
+                $config->ownerIdColumn,
+            )->whereKey($promotionIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             foreach ($promotionIds as $promotionId) {
-                if (in_array($promotionId, $countedPromotionIds, true)) {
-                    continue;
-                }
-
-                $includeGlobal = ! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled
-                    || OwnerScopeConfigFactory::fromConfig('promotions.owner')->includeGlobal;
-
-                $promotion = OwnerQuery::applyToEloquentBuilder(
-                    Promotion::query()->withoutGlobalScope(OwnerScope::class),
-                    $owner,
-                    $includeGlobal,
-                )->find($promotionId);
+                $promotion = $promotions->get($promotionId);
 
                 if (! $promotion instanceof Promotion) {
                     $this->skip('promotion allocation could not be resolved in the order owner scope', [

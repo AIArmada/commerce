@@ -8,6 +8,7 @@ use AIArmada\Cart\Events\CartAbandoned;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
+use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentCart\Notifications\CartAbandonedNotification;
 use Illuminate\Database\Eloquent\Model;
@@ -87,17 +88,9 @@ final readonly class NotifyAbandonedCart
     {
         $fallback = (string) config('app.url');
 
-        if (! is_string($candidate) || $candidate === '') {
-            return $fallback;
-        }
+        $candidate = AbsoluteHttpUrl::normalize($candidate);
 
-        if (filter_var($candidate, FILTER_VALIDATE_URL) === false) {
-            return $fallback;
-        }
-
-        $scheme = mb_strtolower((string) parse_url($candidate, PHP_URL_SCHEME));
-
-        if (! in_array($scheme, ['http', 'https'], true)) {
+        if ($candidate === null) {
             return $fallback;
         }
 

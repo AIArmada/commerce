@@ -64,6 +64,10 @@ it('permits explicit host-scoped additions but never changes an existing role th
 
     expect($subject->members()->whereKey($eligible->getKey())->exists())->toBeFalse();
 
+    expect(fn () => $action->livewire($manager)->call([
+        'data' => ['email' => 'not-an-email', 'role' => MemberRole::Editor->value],
+    ]))->toThrow(HttpException::class, 'Unable to add this member.');
+
     $action->livewire($manager)->call([
         'data' => ['email' => '  ELIGIBLE@example.com  ', 'role' => MemberRole::Editor->value],
     ]);

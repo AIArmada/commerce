@@ -7,12 +7,15 @@ use AIArmada\Persons\Enums\CredentialType;
 use AIArmada\Persons\Enums\PersonNameType;
 use AIArmada\Persons\Enums\PersonStatus;
 use AIArmada\Persons\Enums\TitleUsagePosition;
+use AIArmada\Persons\Features\Affiliations\Actions\SaveAffiliation;
+use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use AIArmada\Persons\Features\Credentials\Actions\AssignCredentialAction;
 use AIArmada\Persons\Features\Credentials\Actions\DeleteCredentialDefinition;
 use AIArmada\Persons\Features\Credentials\Models\CredentialAssignment;
 use AIArmada\Persons\Features\Credentials\Models\CredentialDefinition;
 use AIArmada\Persons\Features\Identity\Actions\CreatePersonAction;
 use AIArmada\Persons\Features\Identity\Actions\DeletePersonAction;
+use AIArmada\Persons\Features\Identity\Actions\ReorderFeaturedPersonsAction;
 use AIArmada\Persons\Features\Identity\Actions\SavePersonName;
 use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Features\Titles\Actions\AssignTitleAction;
@@ -25,6 +28,7 @@ use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use AIArmada\Persons\Features\Titles\Models\TitleIssuer;
 use AIArmada\Persons\Models\Person;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -389,4 +393,68 @@ it('nulls title assignment issuer ids when a title issuer is deleted', function 
     expect(app(DeleteTitleIssuer::class)->execute($issuer))->toBeTrue()
         ->and(TitleIssuer::query()->whereKey($issuer->id)->exists())->toBeFalse()
         ->and($assignment->fresh()?->issuer_id)->toBeNull();
+});
+
+it('rejects malformed title categories without querying UUID columns', function (): void {
+    expect(fn () => app(ReorderTitleAction::class)->create([
+        'category_id' => 'not-a-uuid',
+        'name' => 'Invalid category',
+        'usage_position' => TitleUsagePosition::BeforeName,
+        'sort_order' => 1,
+    ]))->toThrow(ValidationException::class);
+});
+
+it('rejects non-string title categories and malformed featured order payloads', function (): void {
+    expect(fn () => app(ReorderTitleAction::class)->create([
+        'category_id' => ['invalid'],
+        'name' => 'Invalid category shape',
+        'usage_position' => TitleUsagePosition::BeforeName,
+    ]))->toThrow(ValidationException::class)
+        ->and(fn () => app(ReorderFeaturedPersonsAction::class)->handle(Person::class, [['invalid']]))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => app(ReorderFeaturedPersonsAction::class)->handle(Person::class, ['invalid-uuid']))
+        ->toThrow(ValidationException::class);
+});
+
+it('rejects assignment creation against a deleted polymorphic target', function (): void {
+    $person = Person::create(['name' => 'Deleted Target']);
+    $stale = $person->fresh();
+    $category = TitleCategory::create(['code' => 'deleted-target', 'name' => 'Deleted Target', 'sort_order' => 1]);
+    $title = Title::create([
+        'category_id' => $category->id,
+        'name' => 'Dr.',
+        'usage_position' => TitleUsagePosition::BeforeName,
+        'sort_order' => 1,
+    ]);
+    $credential = CredentialDefinition::create([
+        'name' => 'CPA',
+        'credential_type' => CredentialType::ProfessionalLicense,
+    ]);
+
+    app(DeletePersonAction::class)->execute($person);
+
+    expect(fn () => app(AssignTitleAction::class)->execute($stale, $title->id))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(fn () => app(AssignCredentialAction::class)->execute($stale, $credential->id))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(fn () => app(SaveAffiliation::class)->create($stale, []))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect(TitleAssignment::query()->count())->toBe(0)
+        ->and(CredentialAssignment::query()->count())->toBe(0)
+        ->and(Affiliation::query()->count())->toBe(0);
+});
+
+it('rejects malformed assignment reference and status shapes before querying UUID columns', function (): void {
+    $person = Person::create(['name' => 'Malformed Assignment']);
+    $id = (string) Str::uuid();
+
+    expect(fn () => app(AssignTitleAction::class)->execute($person, 'invalid-uuid'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(AssignCredentialAction::class)->execute($person, 'invalid-uuid'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(AssignTitleAction::class)->execute($person, $id, ['status' => ['invalid']]))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(AssignCredentialAction::class)->execute($person, $id, ['status' => ['invalid']]))
+        ->toThrow(InvalidArgumentException::class);
 });

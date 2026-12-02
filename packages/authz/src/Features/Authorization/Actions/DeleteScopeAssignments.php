@@ -7,6 +7,7 @@ namespace AIArmada\Authz\Features\Authorization\Actions;
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 use Spatie\Permission\PermissionRegistrar;
 
 final readonly class DeleteScopeAssignments
@@ -31,9 +32,15 @@ final readonly class DeleteScopeAssignments
         $rolePermissions = (string) config('permission.table_names.role_has_permissions', 'role_has_permissions');
         $connection = $role->getConnection();
 
+        if ($scope->getConnection() !== $connection) {
+            throw new LogicException('Authorization scope cleanup requires a shared database connection.');
+        }
+
         $connection->transaction(function () use ($connection, $scope, $teamsKey, $roleTable, $roleKey, $rolePivotKey, $roleAssignments, $permissionAssignments, $rolePermissions): void {
             $roleIds = $connection->table($roleTable)
                 ->where($teamsKey, $scope->getKey())
+                ->orderBy($roleKey)
+                ->lockForUpdate()
                 ->pluck($roleKey)
                 ->all();
 

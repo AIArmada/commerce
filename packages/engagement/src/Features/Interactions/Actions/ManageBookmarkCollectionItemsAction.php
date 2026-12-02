@@ -14,6 +14,7 @@ use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollectionItem;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use RuntimeException;
 
 final readonly class ManageBookmarkCollectionItemsAction
 {
@@ -40,11 +41,14 @@ final readonly class ManageBookmarkCollectionItemsAction
 
             if ($item instanceof BookmarkCollectionItem) {
                 if ($item->removed_at !== null) {
-                    $item->update([
+                    if (! $item->update([
                         'removed_at' => null,
                         'added_at' => CarbonImmutable::now(),
                         'notes' => $notes ?? $item->notes,
-                    ]);
+                    ])) {
+                        throw new RuntimeException('Bookmark collection item update was cancelled.');
+                    }
+
                     event(new BookmarkAddedToCollection(
                         $bookmark->id,
                         $collection->id,
@@ -56,12 +60,16 @@ final readonly class ManageBookmarkCollectionItemsAction
                 return;
             }
 
-            BookmarkCollectionItem::query()->create([
+            $item = BookmarkCollectionItem::query()->make([
                 'bookmark_collection_id' => $collection->getKey(),
                 'bookmark_id' => $bookmark->getKey(),
                 'added_at' => CarbonImmutable::now(),
                 'notes' => $notes,
             ]);
+
+            if (! $item->save()) {
+                throw new RuntimeException('Bookmark collection item creation was cancelled.');
+            }
 
             event(new BookmarkAddedToCollection(
                 $bookmark->id,
@@ -90,7 +98,10 @@ final readonly class ManageBookmarkCollectionItemsAction
                 ->first();
 
             if ($item) {
-                $item->update(['removed_at' => CarbonImmutable::now()]);
+                if (! $item->update(['removed_at' => CarbonImmutable::now()])) {
+                    throw new RuntimeException('Bookmark collection item update was cancelled.');
+                }
+
                 event(new BookmarkRemovedFromCollection(
                     $bookmark->id,
                     $collection->id,
@@ -112,7 +123,7 @@ final readonly class ManageBookmarkCollectionItemsAction
     private function lockCollection(string $id): BookmarkCollection
     {
         if (BookmarkCollection::ownerScopeConfig()->enabled) {
-            OwnerWriteGuard::findOrFailForOwner(BookmarkCollection::class, $id);
+            return OwnerWriteGuard::findOrFailForOwner(BookmarkCollection::class, $id, lockForUpdate: true);
         }
 
         return BookmarkCollection::query()->forOwner()->whereKey($id)->lockForUpdate()->firstOrFail();
@@ -121,11 +132,9 @@ final readonly class ManageBookmarkCollectionItemsAction
     /** @param array{type: string, id: string} $identity */
     private function lockBookmark(string $id, array $identity): Bookmark
     {
-        if (Bookmark::ownerScopeConfig()->enabled) {
-            OwnerWriteGuard::findOrFailForOwner(Bookmark::class, $id);
-        }
-
-        $bookmark = Bookmark::query()->forOwner()->whereKey($id)->lockForUpdate()->firstOrFail();
+        $bookmark = Bookmark::ownerScopeConfig()->enabled
+            ? OwnerWriteGuard::findOrFailForOwner(Bookmark::class, $id, lockForUpdate: true)
+            : Bookmark::query()->whereKey($id)->lockForUpdate()->firstOrFail();
         $this->assertBookmarker($bookmark, $identity);
 
         return $bookmark;

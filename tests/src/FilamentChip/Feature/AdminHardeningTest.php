@@ -191,6 +191,15 @@ it('scopes export queries to the current owner', function (): void {
         }
     });
 
+    Purchase::withoutEvents(fn () => (new Purchase)->forceFill([
+        'status' => 'paid',
+        'is_test' => false,
+        'owner_type' => null,
+        'owner_id' => null,
+    ])->save());
+
+    config()->set('chip.owner.include_global', true);
+
     expect(PurchaseExporter::modifyQuery(Purchase::query())->count())->toBe(1);
 });
 
@@ -367,4 +376,14 @@ it('scopes send instruction exports to the current owner', function (): void {
     $count = OwnerContext::withOwner($ownerA, fn (): int => SendInstructionExporter::modifyQuery(SendInstruction::query())->count());
 
     expect($count)->toBe(1);
+});
+
+it('fails closed when an export receives a model without an owner scope', function (): void {
+    $query = (new class extends Model
+    {
+        protected $table = 'unscoped_export';
+    })->newQuery();
+
+    expect(PurchaseExporter::modifyQuery($query)->toSql())->toContain('1 = 0')
+        ->and(SendInstructionExporter::modifyQuery($query)->toSql())->toContain('1 = 0');
 });

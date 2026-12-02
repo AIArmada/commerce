@@ -23,6 +23,7 @@ use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Actions\BulkPayoutAction;
+use AIArmada\FilamentAffiliates\Features\Payouts\Queries\AuthorizedPayoutSelection;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
@@ -499,3 +500,12 @@ class TestThrowingPayoutProcessor implements PayoutProcessorInterface
         return 'test-throwing';
     }
 }
+
+it('fails closed on malformed and unsaved payout selections', function (): void {
+    $selection = app(AuthorizedPayoutSelection::class);
+
+    expect(fn () => $selection->resolve(new Collection([new Affiliate])))
+        ->toThrow(AuthorizationException::class, 'Invalid payout selection.')
+        ->and(fn () => $selection->resolve(new Collection([new AffiliatePayout])))
+        ->toThrow(AuthorizationException::class, 'Invalid payout selection.');
+});

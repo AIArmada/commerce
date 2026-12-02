@@ -15,6 +15,7 @@ use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -151,6 +152,11 @@ final class AddMemberAction
             $relation->syncWithoutDetaching([
                 $user->getKey() => $pivotData,
             ]);
+
+            if ($relation->getPivotClass() !== Pivot::class
+                && $relation->newPivotQuery()->where($relation->getRelatedPivotKeyName(), $user->getKey())->value('role') !== $pivotData['role']) {
+                throw new RuntimeException('Membership persistence was cancelled.');
+            }
 
             $oldRole = is_string($existingRole)
                 ? MemberRole::fromSpatieRoleName($existingRole)

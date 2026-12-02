@@ -9,6 +9,7 @@ use AIArmada\FilamentCashierChip\CustomerPortal\Pages\PaymentMethods;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 
 uses(TestCase::class);
 
@@ -124,4 +125,14 @@ it('reuses one explicit setup key while resolving the portal URL', function (): 
         ->not->toBeEmpty()
         ->and($page->setupPaymentMethodIdempotencyKey)
         ->toBe($key);
+});
+
+it('locks the cached payment setup redirect and refuses unsafe urls', function (): void {
+    expect((new ReflectionProperty(PaymentMethods::class, 'addPaymentMethodUrl'))->getAttributes(Locked::class))->toHaveCount(1);
+
+    $page = new PaymentMethods;
+    $page->addPaymentMethodUrl = 'https://user:secret@gate.chip-in.asia/checkout/setup';
+
+    expect($page->getAddPaymentMethodUrl())->toBe('#')
+        ->and($page->redirectToAddPaymentMethod())->toBeNull();
 });

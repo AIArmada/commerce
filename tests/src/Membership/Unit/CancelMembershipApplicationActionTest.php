@@ -68,3 +68,18 @@ it('does not dispatch lifecycle side effects for a rolled back host transaction'
     Event::assertNotDispatched(MembershipApplicationCancelled::class);
     expect($this->application->fresh()->status)->toBe(ApplicationStatus::Pending);
 });
+
+it('does not report success or dispatch events when persistence is vetoed', function (): void {
+    MembershipApplication::saving(static fn (): bool => false);
+
+    try {
+        expect(fn () => CancelMembershipApplicationAction::make()->handle(application: $this->application))
+            ->toThrow(RuntimeException::class, 'Membership application cancellation was cancelled.');
+
+        expect($this->application->fresh()->status)->toBe(ApplicationStatus::Pending);
+        Event::assertNotDispatched(MembershipApplicationCancelled::class);
+    } finally {
+        MembershipApplication::flushEventListeners();
+        MembershipApplication::clearBootedModels();
+    }
+});

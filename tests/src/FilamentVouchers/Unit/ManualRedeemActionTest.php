@@ -83,3 +83,16 @@ it('redeems with the parsed minor-unit amount', function (): void {
         ->and($usage->metadata['reference'])->toBe('POS-1')
         ->and($usage->notes)->toBe('hi');
 });
+
+it('rejects forged manual redemption payloads before recording usage', function (array $data): void {
+    $this->actingAs(User::factory()->create());
+    $voucher = redeemableVoucher();
+
+    expect(fn () => manualRedeemHandler()($voucher, $data))->toThrow(ValidationException::class)
+        ->and(VoucherUsage::query()->where('voucher_id', $voucher->getKey())->exists())->toBeFalse();
+})->with([
+    [['discount_amount' => ['5.00']]],
+    [['discount_amount' => true]],
+    [['discount_amount' => '5.00', 'reference' => ['forged']]],
+    [['discount_amount' => '5.00', 'notes' => ['forged']]],
+]);

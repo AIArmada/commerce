@@ -34,12 +34,15 @@ final class UpdateContactMethodAction
         $data = app(ValidateContactMethodData::class)->execute($data);
 
         return $contactMethod->getConnection()->transaction(function () use ($contactMethod, $data): ContactMethod {
-            if (ContactMethod::ownerScopeConfig()->enabled) {
-                OwnerWriteGuard::findOrFailForOwner(ContactMethod::class, $contactMethod->getKey());
-            }
+            $ownerEnabled = ContactMethod::ownerScopeConfig()->enabled;
+            $contactMethod = $ownerEnabled
+                ? OwnerWriteGuard::findOrFailForOwner(ContactMethod::class, $contactMethod->getKey())
+                : ContactMethod::query()->whereKey($contactMethod->getKey())->firstOrFail();
 
             $parent = $contactMethod->contactable()->lockForUpdate()->firstOrFail();
-            $contactMethod = ContactMethod::query()->whereKey($contactMethod->getKey())->lockForUpdate()->firstOrFail();
+            $contactMethod = $ownerEnabled
+                ? OwnerWriteGuard::findOrFailForOwner(ContactMethod::class, $contactMethod->getKey(), lockForUpdate: true)
+                : ContactMethod::query()->whereKey($contactMethod->getKey())->lockForUpdate()->firstOrFail();
 
             if ((string) $contactMethod->contactable_id !== (string) $parent->getKey()
                 || $contactMethod->contactable_type !== $parent->getMorphClass()) {

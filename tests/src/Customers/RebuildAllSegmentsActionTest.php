@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Features\Segmentation\Actions\RebuildAllSegments;
@@ -9,6 +10,7 @@ use AIArmada\Customers\Features\Segmentation\Events\CustomerSegmentChanged;
 use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use AIArmada\Customers\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -256,4 +258,19 @@ describe('RebuildAllSegments', function (): void {
         });
     });
 
+});
+
+it('rejects rebuilding a segment with a missing owner instead of using an orphaned owner context', function (): void {
+    config()->set('customers.owner.enabled', true);
+    $owner = User::factory()->create(['name' => 'Deleted segment owner']);
+    $segment = OwnerContext::withOwner($owner, fn (): Segment => Segment::query()->create([
+        'name' => 'Orphan segment',
+        'slug' => 'orphan-segment',
+        'is_automatic' => true,
+    ]));
+
+    $owner->delete();
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => app(RebuildAllSegments::class)->rebuildSegment($segment)))
+        ->toThrow(ModelNotFoundException::class);
 });

@@ -8,13 +8,13 @@ use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Billing\Checkout;
 use AIArmada\CashierChip\Exceptions\IncompletePayment;
 use AIArmada\CashierChip\Payment\Payment;
+use AIArmada\CashierChip\Support\ChargeRateLimit;
 use AIArmada\CashierChip\Support\IdempotencyKey;
 use AIArmada\CashierChip\Support\RedirectUrlValidator;
 use AIArmada\Chip\Builders\PurchaseBuilder;
 use AIArmada\Chip\Data\PaymentData;
 use AIArmada\Chip\Data\PurchaseData;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
 use SensitiveParameter;
 use Throwable;
@@ -32,24 +32,7 @@ trait PerformsCharges
     {
         Cashier::assertAmountWithinBounds($amount);
 
-        $rateLimitKey = 'cashier-chip:charge:' . ($this->chipId() ?? $this->getKey());
-        $executed = RateLimiter::attempt(
-            key: $rateLimitKey,
-            maxAttempts: (int) config('cashier-chip.rate_limits.charges_per_minute', 30),
-            callback: fn (): bool => true,
-            decaySeconds: 60
-        );
-
-        if (! $executed) {
-            throw new IncompletePayment(
-                new Payment(PurchaseData::from([
-                    'id' => 'rate_limited',
-                    'status' => 'error',
-                    'purchase' => ['currency' => config('cashier-chip.currency', 'MYR'), 'total' => 0],
-                ])),
-                'Rate limit exceeded. Please wait before making another charge.'
-            );
-        }
+        ChargeRateLimit::consume($this, $this->chipId());
 
         $metadata = $this->billableMetadata($options['metadata'] ?? null);
 

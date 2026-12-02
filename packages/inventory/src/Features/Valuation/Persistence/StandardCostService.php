@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class StandardCostService
 {
@@ -44,7 +45,9 @@ final readonly class StandardCostService
             $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
             $currentCost = $this->mutationQuery($model)->effectiveAt($effectiveFrom)->orderByDesc('effective_from')->lockForUpdate()->first();
             if ($currentCost !== null && $currentCost->effective_from < $effectiveFrom) {
-                $currentCost->update(['effective_to' => $effectiveFrom]);
+                if (! $currentCost->update(['effective_to' => $effectiveFrom])) {
+                    throw new RuntimeException('Previous standard cost closure was cancelled.');
+                }
             } elseif ($currentCost !== null) {
                 throw new InvalidArgumentException('A standard cost already starts at this date.');
             }
@@ -70,7 +73,9 @@ final readonly class StandardCostService
                 $cost->assignOwner($owner);
             }
 
-            $cost->save();
+            if (! $cost->save()) {
+                throw new RuntimeException('Standard cost creation was cancelled.');
+            }
 
             return $cost;
         }, 3);

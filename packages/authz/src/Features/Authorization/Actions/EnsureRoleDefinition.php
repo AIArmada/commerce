@@ -6,7 +6,10 @@ namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
 use InvalidArgumentException;
+use RuntimeException;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Spatie\Permission\PermissionRegistrar;
 
 final readonly class EnsureRoleDefinition
@@ -22,7 +25,13 @@ final readonly class EnsureRoleDefinition
             throw new InvalidArgumentException('Role name and guard are required.');
         }
 
-        return (new Role)->getConnection()->transaction(function () use ($name, $guard, $scope, $uniquePermissions, $prune): Role {
+        $connection = (new Role)->getConnection();
+
+        return $connection->transaction(function () use ($name, $guard, $scope, $uniquePermissions, $prune, $connection): Role {
+            if ($this->registrar->teams) {
+                ManagedScopeLock::acquire($connection, [$scope]);
+            }
+
             $attributes = ['name' => $name, 'guard_name' => $guard];
 
             if ($this->registrar->teams) {
@@ -31,12 +40,26 @@ final readonly class EnsureRoleDefinition
 
             $role = Role::query()->firstOrCreate($attributes);
 
+            if (! $role->exists) {
+                throw new RuntimeException('Authorization definition creation was rejected.');
+            }
+
+            $role = Role::query()->where($attributes)->whereKey($role->getKey())->lockForUpdate()->firstOrFail();
+
             $this->ensurePermissions->execute($guard, $uniquePermissions);
 
             $models = Permission::query()
                 ->where('guard_name', $guard)
                 ->whereIn('name', $uniquePermissions)
+                ->orderBy((new Permission)->getKeyName())
+                ->lockForUpdate()
                 ->get();
+
+            $missing = array_values(array_diff($uniquePermissions, $models->pluck('name')->all()));
+
+            if ($missing !== []) {
+                throw PermissionDoesNotExist::create($missing[0], $guard);
+            }
 
             if ($prune) {
                 $role->syncPermissions($models);

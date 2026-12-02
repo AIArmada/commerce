@@ -9,6 +9,7 @@ use AIArmada\Shipping\Features\Shipments\Api\ShipmentOperations;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
@@ -29,8 +30,11 @@ class ShipAction extends Action
             ->modalHeading('Ship Package')
             ->modalDescription('This will create the shipment with the carrier and generate tracking.')
             ->visible(fn (Shipment $record): bool => $record->isPending())
-            ->authorize(fn (Shipment $record): bool => auth()->user()?->can('ship', $record) ?? false)
+            ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('ship', $record) ?? false)
             ->action(function (Shipment $record): void {
+                $user = Filament::auth()->user();
+                abort_unless($user !== null && $record->exists && $user->can('ship', $record), 403);
+
                 try {
                     $operations = app(ShipmentOperations::class);
                     $operations->ship((string) $record->getKey());
@@ -69,9 +73,9 @@ class ShipAction extends Action
             ->modalHeading('Ship Selected Packages')
             ->modalDescription('This will create shipments with carriers for all selected pending packages.')
             ->deselectRecordsAfterCompletion()
-            ->authorize(fn (): bool => auth()->user()?->can('shipping.shipments.ship') ?? false)
+            ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.ship') ?? false)
             ->action(function (Collection $records): void {
-                $user = auth()->user();
+                $user = Filament::auth()->user();
 
                 if ($user === null) {
                     Notification::make()
@@ -83,8 +87,11 @@ class ShipAction extends Action
                     return;
                 }
 
+                abort_unless($user->can('shipping.shipments.ship'), 403);
+
                 $pendingShipments = $records->filter(
                     fn ($record) => $record instanceof Shipment
+                        && $record->exists
                         && $record->isPending()
                         && $user->can('ship', $record)
                 );
@@ -100,7 +107,7 @@ class ShipAction extends Action
                 }
 
                 $result = app(BulkShipmentOperations::class)->ship(
-                    array_values($pendingShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->all()),
+                    array_values($pendingShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->unique()->all()),
                 );
                 $successCount = $result->succeeded;
                 $failCount = $result->failed;

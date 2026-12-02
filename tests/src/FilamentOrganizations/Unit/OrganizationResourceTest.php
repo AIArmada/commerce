@@ -66,3 +66,11 @@ it('honors the configured domain authorization for record views', function (): v
 
     expect(OrganizationResource::canView($organization))->toBeFalse();
 });
+
+it('rejects an unpersisted authenticated organization actor', function (): void {
+    $this->actingAs(new User);
+
+    expect(OrganizationResource::canCreate())->toBeFalse()
+        ->and(OrganizationResource::canViewAny())->toBeFalse()
+        ->and(OrganizationResource::getEloquentQuery()->exists())->toBeFalse();
+});

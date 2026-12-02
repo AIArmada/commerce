@@ -46,6 +46,10 @@ final readonly class MembershipMembersQuery
             throw new InvalidArgumentException('The member must be a persisted instance of the membership user model.');
         }
 
+        if ($user->getConnection() !== $relation->getRelated()->getConnection()) {
+            throw new InvalidArgumentException('Membership writes require the member and subject to share a database connection.');
+        }
+
         return $relation;
     }
 

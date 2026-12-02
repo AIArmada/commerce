@@ -195,3 +195,16 @@ it('refuses applications attributed to a non-user model', function (): void {
 
     expect($this->subject->applications()->count())->toBe(0);
 });
+
+it('does not announce an application whose persistence is vetoed', function (): void {
+    MembershipApplication::saving(static fn (): bool => false);
+    $notifier = Mockery::mock(MembershipApplicationNotifier::class);
+    $notifier->shouldNotReceive('notifySubmitted');
+    app()->instance(MembershipApplicationNotifier::class, $notifier);
+
+    expect(fn () => ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Vetoed application'))
+        ->toThrow(RuntimeException::class, 'Membership application submission was cancelled.')
+        ->and(MembershipApplication::query()->count())->toBe(0);
+
+    Event::assertNotDispatched(MembershipApplicationSubmitted::class);
+});

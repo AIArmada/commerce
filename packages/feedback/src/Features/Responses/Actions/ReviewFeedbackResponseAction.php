@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Feedback\Events\FeedbackResponseReviewed;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class ReviewFeedbackResponseAction
 {
@@ -24,10 +25,12 @@ final readonly class ReviewFeedbackResponseAction
                 return $response;
             }
 
-            $response->forceFill([
+            if (! $response->forceFill([
                 'status' => 'reviewed',
                 'reviewed_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback response review was cancelled.');
+            }
 
             FeedbackResponseReviewed::dispatch($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id);
 

@@ -11,6 +11,7 @@ use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use RuntimeException;
 
 final class CreateContactMethodAction
@@ -31,6 +32,10 @@ final class CreateContactMethodAction
     /** @param ContactMethodData|array<array-key, mixed> $data */
     public function execute(Model $contactable, ContactMethodData | array $data): ContactMethod
     {
+        if (! $contactable->exists) {
+            throw new InvalidArgumentException('The contact target must be persisted.');
+        }
+
         $data = app(ValidateContactMethodData::class)->execute($data);
 
         $countryCode = $data->countryCode instanceof MissingValue ? null : $data->countryCode;
@@ -53,8 +58,13 @@ final class CreateContactMethodAction
             : $result['display_value'];
         $contactMethod->country_code = $countryCode;
         $contactMethod->is_primary = ! $data->isPrimary instanceof MissingValue && $data->isPrimary;
-        $contactMethod->is_public = $data->isPublic ?? false;
-        $contactMethod->is_verified = ! $data->isVerified instanceof MissingValue && $data->isVerified;
+        $contactMethod->is_public = $data->isPublic ?? match (mb_strtolower($data->type)) {
+            'email', 'phone', 'mobile', 'whatsapp', 'fax' => false,
+            default => (bool) config('contacting.defaults.public_by_default', true),
+        };
+        $contactMethod->is_verified = $data->isVerified instanceof MissingValue
+            ? (bool) config('contacting.defaults.verified_by_default', false)
+            : $data->isVerified;
         $contactMethod->verified_at = $data->verifiedAt instanceof MissingValue ? null : $data->verifiedAt;
         $contactMethod->valid_from = self::toImmutable($data->validFrom);
         $contactMethod->valid_until = self::toImmutable($data->validUntil);

@@ -99,6 +99,8 @@ final class ProcessCheckoutPaymentNotification
             $references[] = Arr::get($payload, 'data.object.client_reference_id');
         }
 
+        $resolvedSessionId = null;
+
         foreach ($references as $reference) {
             if (! is_string($reference) || $reference === '') {
                 continue;
@@ -106,12 +108,20 @@ final class ProcessCheckoutPaymentNotification
 
             $sessionId = CheckoutPaymentReference::sessionId($reference);
 
-            if ($sessionId !== null) {
-                return $sessionId;
+            if ($sessionId === null) {
+                continue;
             }
+
+            $sessionId = mb_strtolower($sessionId);
+
+            if ($resolvedSessionId !== null && $resolvedSessionId !== $sessionId) {
+                return null;
+            }
+
+            $resolvedSessionId = $sessionId;
         }
 
-        return null;
+        return $resolvedSessionId;
     }
 
     /**

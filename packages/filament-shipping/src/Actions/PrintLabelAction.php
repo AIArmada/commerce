@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Actions;
 
+use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
 use AIArmada\Shipping\Features\Shipments\Api\PrintableLabel;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use Filament\Actions\Action;
 use Filament\Actions\Action as NotificationAction;
 use Filament\Actions\BulkAction;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
@@ -27,10 +29,13 @@ class PrintLabelAction extends Action
             ->icon(Heroicon::OutlinedPrinter)
             ->color('gray')
             ->visible(fn (Shipment $record): bool => $record->tracking_number !== null)
-            ->authorize(fn (Shipment $record): bool => auth()->user()?->can('printLabel', $record) ?? false)
+            ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('printLabel', $record) ?? false)
             ->action(function (Shipment $record, Component $livewire): mixed {
+                $user = Filament::auth()->user();
+                abort_unless($user !== null && $record->exists && $user->can('printLabel', $record), 403);
+
                 try {
-                    $url = app(PrintableLabel::class)->url((string) $record->getKey(), auth()->id());
+                    $url = AbsoluteHttpUrl::normalize(app(PrintableLabel::class)->url((string) $record->getKey(), $user->getAuthIdentifier()));
 
                     if ($url !== null) {
                         $livewire->js('window.open(' . json_encode($url) . ', "_blank", "noopener,noreferrer")');
@@ -71,13 +76,13 @@ class PrintLabelAction extends Action
             ->icon(Heroicon::OutlinedPrinter)
             ->color('gray')
             ->deselectRecordsAfterCompletion()
-            ->authorize(fn (): bool => auth()->user()?->can('shipping.shipments.print-label') ?? false)
+            ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.print-label') ?? false)
             ->requiresConfirmation()
             ->modalHeading('Print Shipping Labels')
             ->modalDescription('Generate and print labels for selected shipments.')
             ->modalSubmitActionLabel('Print All')
             ->action(function (Collection $records, Component $livewire): void {
-                $user = auth()->user();
+                $user = Filament::auth()->user();
 
                 if ($user === null) {
                     Notification::make()
@@ -89,12 +94,14 @@ class PrintLabelAction extends Action
                     return;
                 }
 
+                abort_unless($user->can('shipping.shipments.print-label'), 403);
+
                 $labelApi = app(PrintableLabel::class);
                 $labels = [];
                 $errors = [];
 
                 foreach ($records as $record) {
-                    if (! $record instanceof Shipment || $record->tracking_number === null) {
+                    if (! $record instanceof Shipment || ! $record->exists || $record->tracking_number === null) {
                         continue;
                     }
 
@@ -103,7 +110,7 @@ class PrintLabelAction extends Action
                     }
 
                     try {
-                        $url = $labelApi->url((string) $record->getKey(), $user->getAuthIdentifier());
+                        $url = AbsoluteHttpUrl::normalize($labelApi->url((string) $record->getKey(), $user->getAuthIdentifier()));
 
                         if ($url !== null) {
                             $labels[] = [

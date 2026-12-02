@@ -14,7 +14,8 @@ use AIArmada\Engagement\Features\Interactions\Models\Reaction;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use RuntimeException;
 
 final readonly class ManageReactionsAction
 {
@@ -55,11 +56,14 @@ final readonly class ManageReactionsAction
                 }
 
                 if ($existing) {
-                    $existing->update([
+                    if (! $existing->update([
                         'status' => 'active',
                         'removed_at' => null,
                         'reacted_at' => CarbonImmutable::now(),
-                    ]);
+                    ])) {
+                        throw new RuntimeException('Reaction reactivation was cancelled.');
+                    }
+
                     event(new ReactionCreated(
                         $existing->id,
                         $existing->reactor_type,
@@ -74,7 +78,7 @@ final readonly class ManageReactionsAction
                     return $existing;
                 }
 
-                $reaction = Reaction::query()->create([
+                $reaction = Reaction::query()->make([
                     'reactor_type' => $actorIdentity['type'],
                     'reactor_id' => $actorIdentity['id'],
                     'reactable_type' => $subjectIdentity['type'],
@@ -85,6 +89,10 @@ final readonly class ManageReactionsAction
                     'source' => $source,
                     'metadata' => $metadata,
                 ]);
+
+                if (! $reaction->save()) {
+                    throw new RuntimeException('Reaction creation was cancelled.');
+                }
 
                 event(new ReactionCreated(
                     $reaction->id,
@@ -99,11 +107,7 @@ final readonly class ManageReactionsAction
 
                 return $reaction;
             });
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException $exception) {
             $existing = Reaction::query()->forOwner()
                 ->where('reactor_type', $actorIdentity['type'])
                 ->where('reactor_id', $actorIdentity['id'])
@@ -140,7 +144,10 @@ final readonly class ManageReactionsAction
             }
 
             foreach ($query->lockForUpdate()->get() as $reaction) {
-                $reaction->update(['status' => 'removed', 'removed_at' => CarbonImmutable::now()]);
+                if (! $reaction->update(['status' => 'removed', 'removed_at' => CarbonImmutable::now()])) {
+                    throw new RuntimeException('Reaction removal was cancelled.');
+                }
+
                 event(new ReactionRemoved(
                     $reaction->id,
                     $reaction->reactor_type,
@@ -168,10 +175,5 @@ final readonly class ManageReactionsAction
         if (! $allowed) {
             throw new AuthorizationException($message);
         }
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 }

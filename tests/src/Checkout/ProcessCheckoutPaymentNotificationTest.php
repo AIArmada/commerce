@@ -147,6 +147,27 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
         );
     });
 
+    it('rejects conflicting checkout session references', function (): void {
+        $session = CheckoutSession::forceCreate([
+            'cart_id' => 'test-notification-conflicting-ref',
+            'status' => AwaitingPayment::class,
+            'selected_payment_gateway' => 'chip',
+        ]);
+
+        $checkoutService = mock(CheckoutServiceInterface::class);
+        $checkoutService->shouldReceive('handlePaymentCallback')->never();
+        app()->instance(CheckoutServiceInterface::class, $checkoutService);
+
+        app(ProcessCheckoutPaymentNotification::class)->handle(
+            payload: [
+                'reference' => CheckoutPaymentReference::forSession($session),
+                'metadata' => ['checkout_session_id' => 'chk_' . (string) Str::uuid()],
+            ],
+            callbackType: 'success',
+            expectedGateways: ['chip'],
+        );
+    });
+
     it('silently returns when the session reference is missing', function (): void {
         $checkoutService = mock(CheckoutServiceInterface::class);
         $checkoutService->shouldReceive('handlePaymentCallback')->never();

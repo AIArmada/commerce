@@ -339,3 +339,14 @@ it('prefers the tenant default template over the global default without loading 
             ->and($doc->relationLoaded('docable'))->toBeFalse();
     });
 });
+
+it('does not issue a token when share link persistence is cancelled', function (): void {
+    $doc = Doc::factory()->create();
+    DocShareLink::saving(static fn (): bool => false);
+
+    expect(fn () => app(DocumentSharing::class)->issue((string) $doc->getKey(), new ShareLinkData(
+        allowedActions: [ShareLinkAction::View],
+    )))->toThrow(RuntimeException::class, 'Document share link creation was cancelled.');
+
+    expect($doc->shareLinks()->count())->toBe(0);
+});

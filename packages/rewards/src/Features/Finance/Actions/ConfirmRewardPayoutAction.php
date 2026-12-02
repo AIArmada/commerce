@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Independent operator confirmation of a submitted payout.
@@ -64,7 +65,8 @@ final readonly class ConfirmRewardPayoutAction
             throw new InvalidArgumentException('Payout confirmation requires a staff/admin user identity.');
         }
 
-        $bankReference = mb_trim((string) ($transferEvidence['bank_reference'] ?? ''));
+        $reference = $transferEvidence['bank_reference'] ?? null;
+        $bankReference = is_string($reference) ? mb_trim($reference) : '';
 
         if ($bankReference === '' || mb_strlen($bankReference) > 191) {
             throw new InvalidArgumentException('Transfer evidence must carry a bank_reference of 1..191 characters.');
@@ -212,10 +214,12 @@ final readonly class ConfirmRewardPayoutAction
                 'terms' => RewardPayoutInstructionMapper::fromRequest($locked)->toSnapshot(),
             ];
 
-            $locked->forceFill([
+            if (! $locked->forceFill([
                 'status' => RewardPayoutRequestStatus::Confirming,
                 'evidence' => $evidence,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Reward payout persistence was cancelled.');
+            }
 
             return $locked->refresh();
         });
@@ -293,13 +297,15 @@ final readonly class ConfirmRewardPayoutAction
             $evidence['transfer'] = $confirmation['transfer'];
             $evidence['confirmation']['finished_at'] = $decided->toIso8601String();
 
-            $locked->forceFill([
+            if (! $locked->forceFill([
                 'status' => RewardPayoutRequestStatus::Confirmed,
                 'provider_reference' => (string) $confirmation['bank_reference'],
                 'evidence' => $evidence,
                 'confirmed_by' => $confirmation['actor_id'],
                 'confirmed_at' => CarbonImmutable::parse((string) $confirmation['started_at'])->setTimezone('UTC'),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Reward payout persistence was cancelled.');
+            }
 
             return $locked->refresh();
         });

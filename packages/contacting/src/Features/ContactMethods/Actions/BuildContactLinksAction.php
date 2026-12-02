@@ -95,7 +95,16 @@ final class BuildContactLinksAction
             return null;
         }
 
-        return 'mailto:' . $email;
+        $separator = mb_strrpos($email, '@');
+
+        if ($separator === false) {
+            return null;
+        }
+
+        $local = mb_substr($email, 0, $separator);
+        $domain = mb_substr($email, $separator + 1);
+
+        return 'mailto:' . rawurlencode($local) . '@' . $domain;
     }
 
     private function buildTel(string $phone): ?string

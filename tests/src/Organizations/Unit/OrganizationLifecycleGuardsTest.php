@@ -398,3 +398,23 @@ it('rejects reuse of a membership subject lock after its operation', function ()
 
     expect(fn () => $lock->subject())->toThrow(LogicException::class);
 });
+
+it('allocates the first available slug from a single bounded collision query', function (): void {
+    $creator = User::factory()->create();
+    foreach (['collision', 'collision-2', 'collision-4'] as $slug) {
+        CreateOrganizationAction::make()->handle($creator, ['name' => 'Collision', 'slug' => $slug]);
+    }
+
+    $method = new ReflectionMethod(CreateOrganizationAction::class, 'uniqueSlug');
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        expect($method->invoke(CreateOrganizationAction::make(), 'collision'))->toBe('collision-3');
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($queries)->toHaveCount(1);
+});

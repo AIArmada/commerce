@@ -6,6 +6,7 @@ namespace AIArmada\Inventory\Features\Valuation\Persistence;
 
 use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class CostLayerStore
 {
@@ -18,8 +19,8 @@ final readonly class CostLayerStore
 
         $consumed = min($quantity, $layer->remaining_quantity);
 
-        if ($consumed > 0) {
-            $layer->update(['remaining_quantity' => $layer->remaining_quantity - $consumed]);
+        if ($consumed > 0 && ! $layer->update(['remaining_quantity' => $layer->remaining_quantity - $consumed])) {
+            throw new RuntimeException('Cost layer consumption was cancelled.');
         }
 
         return $consumed;

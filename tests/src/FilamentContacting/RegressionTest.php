@@ -653,6 +653,8 @@ it('infolist links only safe urls', function (): void {
     expect(ContactingLinks::safeHttpUrl('ftp://example.com/x'))->toBeNull();
     expect(ContactingLinks::safeHttpUrl(''))->toBeNull();
     expect(ContactingLinks::safeHttpUrl(null))->toBeNull();
+    expect(ContactingLinks::safeHttpUrl('https://user:secret@example.com'))->toBeNull();
+    expect(ContactingLinks::safeHttpUrl('https:example.com'))->toBeNull();
 });
 
 it('contact method values validate per type', function (): void {

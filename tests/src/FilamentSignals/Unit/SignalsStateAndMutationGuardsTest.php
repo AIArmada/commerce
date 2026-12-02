@@ -214,3 +214,8 @@ it('accepts existing references when signals owner mode is disabled', function (
     expect($data['tracked_property_id'])->toBe($property->id)
         ->and(app(SignalsReportStateSanitizer::class)->sanitizeTrackedPropertyId($property->id))->toBe($property->id);
 });
+
+it('rejects malformed tracked property selections instead of removing their scope', function (mixed $id): void {
+    expect(fn () => app(TrackedPropertyMutationGuard::class)->sanitize(['tracked_property_id' => $id]))
+        ->toThrow(ValidationException::class, 'Selected tracked property is not accessible.');
+})->with(['invalid-uuid', 123, true, [['forged']]]);

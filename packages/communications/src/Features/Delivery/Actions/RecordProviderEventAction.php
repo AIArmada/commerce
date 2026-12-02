@@ -94,6 +94,14 @@ final class RecordProviderEventAction
                 throw new RuntimeException('Provider event has no associated communication.');
             }
 
+            if ($communicationId === null && Communication::ownerScopeConfig()->enabled) {
+                OwnerWriteGuard::findOrFailForOwner(Communication::class, $resolvedCommunicationId);
+            }
+
+            if ($deliveryId === null && $resolvedDeliveryId !== null && CommunicationDelivery::ownerScopeConfig()->enabled) {
+                OwnerWriteGuard::findOrFailForOwner(CommunicationDelivery::class, $resolvedDeliveryId);
+            }
+
             $exists = CommunicationEvent::query()
                 ->where('provider', $provider)
                 ->where('provider_event_id', $providerEventId)
@@ -118,7 +126,9 @@ final class RecordProviderEventAction
             $eventRecord->failure_message = $failureMessage;
 
             try {
-                $eventRecord->save();
+                if (! $eventRecord->save()) {
+                    throw new RuntimeException('Provider event persistence was cancelled.');
+                }
             } catch (UniqueConstraintViolationException $exception) {
                 throw new RuntimeException("Duplicate provider event {$provider}/{$providerEventId}.", previous: $exception);
             }

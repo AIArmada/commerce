@@ -7,6 +7,7 @@ use AIArmada\Inventory\Enums\SerialCondition;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
+use AIArmada\Inventory\Features\Traceability\Models\InventorySerialHistory;
 use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
 use AIArmada\Inventory\Features\Traceability\Queries\SerialLookupService;
 use AIArmada\Inventory\Features\Traceability\States\Available;
@@ -334,4 +335,21 @@ it('checks the persisted condition when selling a reserved serial', function ():
 
     expect($reserved->fresh()->status)->toBeInstanceOf(Reserved::class)
         ->and($reserved->history()->count())->toBe(2);
+});
+
+it('rolls back serial registration when history creation is cancelled', function (): void {
+    $item = InventoryItem::create(['name' => 'Cancelled serial']);
+    $location = InventoryLocation::factory()->create(['is_active' => true]);
+    $service = app(SerialService::class);
+
+    InventorySerialHistory::creating(static fn (): bool => false);
+
+    try {
+        expect(fn () => $service->register($item, 'CANCELLED-HISTORY', $location->id))
+            ->toThrow(RuntimeException::class, 'Serial history creation was cancelled.')
+            ->and(InventorySerial::query()->where('serial_number', 'CANCELLED-HISTORY')->exists())->toBeFalse();
+    } finally {
+        InventorySerialHistory::flushEventListeners();
+        InventorySerialHistory::clearBootedModels();
+    }
 });

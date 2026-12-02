@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Finance\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Rewards\Enums\RewardPayeeStatus;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Staff rejection of a pending payee registration, with reason evidence.
@@ -46,8 +48,14 @@ final readonly class RejectRewardPayeeAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        return DB::transaction(function () use ($payee, $actorId, $reason, $decided): RewardPayee {
-            $locked = RewardPayee::query()->whereKey($payee->getKey())->lockForUpdate()->firstOrFail();
+        $id = $payee->getKey();
+
+        if (! is_string($id) || ! Str::isUuid($id)) {
+            throw new InvalidArgumentException('Payee identifier must be a UUID.');
+        }
+
+        return (new RewardPayee)->getConnection()->transaction(function () use ($id, $actorId, $reason, $decided): RewardPayee {
+            $locked = OwnerScopeOverride::withoutIncludeGlobal(fn (): RewardPayee => RewardPayee::query()->whereKey($id)->lockForUpdate()->firstOrFail());
 
             if ($locked->status !== RewardPayeeStatus::Pending) {
                 throw new InvalidArgumentException('Only a pending payee registration can be rejected.');
@@ -61,11 +69,13 @@ final readonly class RejectRewardPayeeAction
             $evidence['rejection_reason'] = $reason;
             $evidence['decided_by'] = $actorId;
 
-            $locked->forceFill([
+            if (! $locked->forceFill([
                 'status' => RewardPayeeStatus::Rejected,
                 'evidence' => $evidence,
                 'rejected_at' => $decided,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Payee rejection was cancelled.');
+            }
 
             return $locked;
         });

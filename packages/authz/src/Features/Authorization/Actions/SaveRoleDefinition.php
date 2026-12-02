@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
+use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -39,6 +40,10 @@ final readonly class SaveRoleDefinition
         $connection = $model->getConnection();
 
         $role = $connection->transaction(function () use ($id, $name, $guard, $scope, $permissionNames, $model, $connection): Role {
+            if ($this->registrar->teams) {
+                ManagedScopeLock::acquire($connection, [$scope]);
+            }
+
             $role = $id === null ? $model : $model->newQuery()->whereKey($id)->lockForUpdate()->firstOrFail();
             $attributes = ['name' => $name, 'guard_name' => $guard];
             $teamsKey = $this->registrar->teamsKey;

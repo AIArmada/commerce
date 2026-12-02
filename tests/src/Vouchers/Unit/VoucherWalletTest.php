@@ -643,3 +643,21 @@ test('re-resolves wallet voucher state after the effective owner or voucher iden
 
     expect($voucherQueries)->toHaveCount(3);
 });
+
+test('does not report a successful wallet claim when persistence is vetoed', function (): void {
+    $user = TestWalletUser::create(['name' => 'Veto User', 'email' => 'veto@example.com']);
+    $voucher = Voucher::create([
+        'code' => 'VETO-WALLET',
+        'name' => 'Veto Wallet',
+        'type' => 'fixed',
+        'value' => 100,
+        'currency' => 'MYR',
+        'status' => 'active',
+    ]);
+
+    VoucherWallet::saving(static fn (): bool => false);
+
+    expect(fn () => $user->addVoucherToWallet($voucher->code))
+        ->toThrow(RuntimeException::class, 'Voucher wallet claim was cancelled.')
+        ->and(VoucherWallet::query()->count())->toBe(0);
+});

@@ -7,6 +7,7 @@ namespace AIArmada\Feedback\Features\Forms\Actions;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestion;
+use RuntimeException;
 
 final readonly class DeleteFeedbackQuestionAction
 {
@@ -19,7 +20,9 @@ final readonly class DeleteFeedbackQuestionAction
 
             $question = FeedbackQuestion::query()->whereKey($question->id)->firstOrFail();
             FeedbackForm::query()->whereKey($question->feedback_form_id)->lockForUpdate()->firstOrFail();
-            FeedbackQuestion::query()->whereKey($question->id)->lockForUpdate()->firstOrFail()->delete();
+            if (! FeedbackQuestion::query()->whereKey($question->id)->lockForUpdate()->firstOrFail()->delete()) {
+                throw new RuntimeException('Feedback question deletion was cancelled.');
+            }
         });
     }
 }

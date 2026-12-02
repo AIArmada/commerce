@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use RuntimeException;
 use Spatie\ModelStates\HasStates;
 
 /**
@@ -247,7 +248,13 @@ final class InventorySerial extends Model implements Auditable
 
         $this->status->transitionTo($newStatus);
 
-        return $this->refresh();
+        $this->refresh();
+
+        if ($this->status->getValue() !== SerialStatus::normalize($newStatus)) {
+            throw new RuntimeException('Serial status transition was cancelled.');
+        }
+
+        return $this;
     }
 
     /**

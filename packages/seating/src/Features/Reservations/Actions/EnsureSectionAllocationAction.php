@@ -11,8 +11,8 @@ use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class EnsureSectionAllocationAction
 {
@@ -24,7 +24,7 @@ final readonly class EnsureSectionAllocationAction
         string $allocToId,
         ?string $reference = null,
     ): SeatAllocation {
-        return DB::transaction(function () use ($sectionId, $allocToType, $allocToId, $reference): SeatAllocation {
+        return (new SeatAllocation)->getConnection()->transaction(function () use ($sectionId, $allocToType, $allocToId, $reference): SeatAllocation {
             $section = $this->maps->lockSection($sectionId);
 
             if ($section === null) {
@@ -70,7 +70,9 @@ final readonly class EnsureSectionAllocationAction
                 }
             }
 
-            $allocation->save();
+            if (! $allocation->save()) {
+                throw new RuntimeException('Seat allocation persistence was cancelled.');
+            }
 
             return $allocation;
         });

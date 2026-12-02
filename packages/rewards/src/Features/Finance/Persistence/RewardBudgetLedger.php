@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Finance\Persistence;
 
 use AIArmada\Rewards\Enums\RewardBudgetMovementKind;
+use AIArmada\Rewards\Features\Finance\Models\RewardBudgetBucket;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardRuleValidator;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Per-program, per-currency budget ledger.
@@ -43,11 +45,23 @@ use InvalidArgumentException;
  */
 final class RewardBudgetLedger
 {
+    public static function connection(): ConnectionInterface
+    {
+        $connection = (new RewardBudgetBucket)->getConnection();
+
+        if ((new RewardFundingEntry)->getConnection() !== $connection || (new RewardBudgetMovement)->getConnection() !== $connection) {
+            throw new RuntimeException('Reward budget requires a shared database connection.');
+        }
+
+        return $connection;
+    }
+
     /**
      * @return array{funded: int, reserved: int, net_spent: int, available: int}
      */
     public static function balances(string $programId, string $currency): array
     {
+        self::connection();
         $currency = self::normalizeCurrency($currency);
 
         $funding = RewardFundingEntry::query()
@@ -216,46 +230,58 @@ final class RewardBudgetLedger
 
         RewardLedgerEntries::assertActor($actorType, $actorId, $actorRole);
 
-        $bucket = RewardBudgetBucketLedger::lock($programId, self::normalizeCurrency($currency));
+        $connection = self::connection();
 
-        try {
-            $movement = DB::transaction(static fn (): RewardBudgetMovement => RewardBudgetMovement::query()->create([
-                'movement_key' => $movementKey,
-                'program_id' => $programId,
-                'currency' => self::normalizeCurrency($currency),
-                'kind' => $kind,
-                'award_id' => $awardId,
-                'amount_minor' => $amountMinor,
-                'actor_type' => $actorType,
-                'actor_id' => $actorId,
-                'actor_role' => $actorRole,
-                'decided_at' => $decided,
-            ]), 1);
-        } catch (QueryException $exception) {
-            if (! RewardUniqueViolation::matches($exception)) {
-                throw $exception;
+        return $connection->transaction(static function () use ($connection, $kind, $movementKey, $programId, $currency, $amountMinor, $awardId, $actorType, $actorId, $actorRole, $decided): RewardBudgetMovement {
+            $bucket = RewardBudgetBucketLedger::lock($programId, self::normalizeCurrency($currency));
+
+            try {
+                $movement = $connection->transaction(static function () use ($movementKey, $programId, $currency, $kind, $awardId, $amountMinor, $actorType, $actorId, $actorRole, $decided): RewardBudgetMovement {
+                    $record = new RewardBudgetMovement([
+                        'movement_key' => $movementKey,
+                        'program_id' => $programId,
+                        'currency' => self::normalizeCurrency($currency),
+                        'kind' => $kind,
+                        'award_id' => $awardId,
+                        'amount_minor' => $amountMinor,
+                        'actor_type' => $actorType,
+                        'actor_id' => $actorId,
+                        'actor_role' => $actorRole,
+                        'decided_at' => $decided,
+                    ]);
+
+                    if (! $record->save()) {
+                        throw new RuntimeException('Budget movement creation was cancelled.');
+                    }
+
+                    return $record;
+                }, 1);
+            } catch (QueryException $exception) {
+                if (! RewardUniqueViolation::matches($exception)) {
+                    throw $exception;
+                }
+
+                $existing = RewardBudgetMovement::query()
+                    ->where('movement_key', $movementKey)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing instanceof RewardBudgetMovement
+                    && $existing->kind === $kind
+                    && (string) $existing->program_id === $programId
+                    && mb_strtoupper((string) $existing->currency) === self::normalizeCurrency($currency)
+                    && (int) $existing->amount_minor === $amountMinor
+                    && (string) ($existing->award_id ?? '') === (string) ($awardId ?? '')
+                ) {
+                    return $existing;
+                }
+
+                throw new InvalidArgumentException('Budget movement key is already bound to different terms; supply a fresh key.', 0, $exception);
             }
 
-            $existing = RewardBudgetMovement::query()
-                ->where('movement_key', $movementKey)
-                ->lockForUpdate()
-                ->first();
+            RewardBudgetBucketLedger::applyMovement($bucket, $kind, $amountMinor);
 
-            if ($existing instanceof RewardBudgetMovement
-                && $existing->kind === $kind
-                && (string) $existing->program_id === $programId
-                && mb_strtoupper((string) $existing->currency) === self::normalizeCurrency($currency)
-                && (int) $existing->amount_minor === $amountMinor
-                && (string) ($existing->award_id ?? '') === (string) ($awardId ?? '')
-            ) {
-                return $existing;
-            }
-
-            throw new InvalidArgumentException('Budget movement key is already bound to different terms; supply a fresh key.', 0, $exception);
-        }
-
-        RewardBudgetBucketLedger::applyMovement($bucket, $kind, $amountMinor);
-
-        return $movement;
+            return $movement;
+        });
     }
 }

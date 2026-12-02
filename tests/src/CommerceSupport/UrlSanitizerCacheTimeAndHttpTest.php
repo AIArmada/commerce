@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 test('url sanitizer blocks dangerous schemes and obfuscation while keeping safe http and relative urls', function (): void {
@@ -23,9 +24,20 @@ test('url sanitizer blocks dangerous schemes and obfuscation while keeping safe 
         ->and(UrlSanitizer::sanitize('java%0ascript:alert(1)'))->toBeNull()
         ->and(UrlSanitizer::sanitize('data:text/html,<script>alert(1)</script>'))->toBeNull()
         ->and(UrlSanitizer::sanitize('//evil.example/path'))->toBeNull()
+        ->and(UrlSanitizer::sanitize('/\\evil.example/path'))->toBeNull()
+        ->and(UrlSanitizer::sanitize('/%5Cevil.example/path'))->toBeNull()
+        ->and(UrlSanitizer::sanitize('/%2Fevil.example/path'))->toBeNull()
+        ->and(UrlSanitizer::sanitize('/&#92;evil.example/path'))->toBeNull()
         ->and(UrlSanitizer::sanitize('/events/kajian'))->toBe('/events/kajian')
         ->and(UrlSanitizer::sanitize('https://ilmu360.example/path?a=1'))->toBe('https://ilmu360.example/path?a=1')
         ->and(UrlSanitizer::sanitize('HTTP://example.com'))->toBe('HTTP://example.com');
+});
+
+test('existing cache versions use a single read without attempting an atomic add', function (): void {
+    Cache::shouldReceive('get')->once()->with('test:existing-version')->andReturn('existing-version');
+    Cache::shouldReceive('add')->never();
+
+    expect((new CacheVersionStore)->version('test:existing-version'))->toBe('existing-version');
 });
 
 test('versioned cache invalidates derived keys cleanly when version bumps and coerces ints', function (): void {

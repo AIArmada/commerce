@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentPricing\FilamentPricingServiceProvider;
 use AIArmada\FilamentPricing\Policies\PriceListPolicy;
 use AIArmada\FilamentPricing\Policies\PricePolicy;
@@ -24,7 +25,7 @@ beforeEach(function (): void {
     config()->set('pricing.owner.enabled', true);
     config()->set('pricing.owner.include_global', false);
 
-    Gate::before(static fn (): bool => true);
+    Gate::before(static fn (mixed $user): ?bool => $user instanceof User && $user->email === 'pricing-denied@example.com' ? false : true);
 });
 
 it('registers owner-aware pricing policies', function (): void {
@@ -87,5 +88,36 @@ it('treats visible global pricing records as read only for tenants', function ()
         });
 
         expect(OwnerContext::withOwner(null, fn (): bool => $policy->update($owner, $record)))->toBeTrue();
+    }
+});
+
+it('honors explicit global suppression in pricing read policies', function (): void {
+    config()->set('pricing.owner.include_global', true);
+    $owner = User::factory()->create();
+    $list = OwnerContext::withOwner(null, fn (): PriceList => PriceList::query()->create([
+        'name' => 'Suppressed global',
+        'slug' => 'suppressed-global',
+    ]));
+
+    OwnerContext::withOwner($owner, function () use ($owner, $list): void {
+        $policy = new PriceListPolicy;
+        expect($policy->view($owner, $list))->toBeTrue();
+
+        OwnerScopeOverride::withoutIncludeGlobal(function () use ($policy, $owner, $list): void {
+            expect($policy->view($owner, $list))->toBeFalse();
+        });
+    });
+});
+
+it('never borrows permissions from the current session when authorizing a different actor', function (): void {
+    $allowed = User::factory()->create();
+    $denied = User::factory()->create(['email' => 'pricing-denied@example.com']);
+    $this->actingAs($allowed);
+
+    foreach ([new PricePolicy, new PriceListPolicy, new PriceTierPolicy] as $policy) {
+        expect($policy->viewAny($allowed))->toBeTrue()
+            ->and($policy->viewAny($denied))->toBeFalse()
+            ->and($policy->create($denied))->toBeFalse()
+            ->and($policy->viewAny(null))->toBeFalse();
     }
 });

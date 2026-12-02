@@ -209,20 +209,22 @@ class TaxZone extends Model implements Auditable
     protected static function booted(): void
     {
         static::saving(function (self $zone): void {
-            if (OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
-                $owner = OwnerContext::resolve();
+            $config = OwnerScopeConfigFactory::forModelClass($zone::class);
+
+            if ($config->enabled) {
+                $owner = OwnerContext::resolveConfigured($config);
 
                 if ($owner === null) {
-                    if ($zone->owner_type !== null || $zone->owner_id !== null) {
+                    if ($zone->getAttribute($config->ownerTypeColumn) !== null || $zone->getAttribute($config->ownerIdColumn) !== null) {
                         throw new AuthorizationException('Cannot write owned tax zones without an owner context.');
                     }
                 } else {
-                    if ($zone->owner_type === null && $zone->owner_id === null) {
+                    if ($zone->getAttribute($config->ownerTypeColumn) === null && $zone->getAttribute($config->ownerIdColumn) === null) {
                         if ($zone->exists) {
                             throw new AuthorizationException('Cannot mutate global tax zones without explicit global context.');
                         }
 
-                        if (OwnerScopeConfigFactory::fromConfig('tax.owner')->autoAssignOnCreate) {
+                        if ($config->autoAssignOnCreate) {
                             $zone->assignOwner($owner);
                         }
                     }
@@ -291,15 +293,16 @@ class TaxZone extends Model implements Auditable
             return;
         }
 
-        $query = static::query()
+        $config = OwnerScopeConfigFactory::forModelClass($zone::class);
+        $query = $zone->newQuery()
             ->withoutOwnerScope()
             ->where('code', $code)
             ->when($zone->exists, fn (Builder $builder): Builder => $builder->whereKeyNot($zone->getKey()));
 
-        if ($zone->owner_type === null && $zone->owner_id === null) {
-            $query->whereNull('owner_type')->whereNull('owner_id');
+        if ($zone->getAttribute($config->ownerTypeColumn) === null && $zone->getAttribute($config->ownerIdColumn) === null) {
+            $query->whereNull($config->ownerTypeColumn)->whereNull($config->ownerIdColumn);
         } else {
-            $query->where('owner_type', $zone->owner_type)->where('owner_id', $zone->owner_id);
+            $query->where($config->ownerTypeColumn, $zone->getAttribute($config->ownerTypeColumn))->where($config->ownerIdColumn, $zone->getAttribute($config->ownerIdColumn));
         }
 
         if ($query->exists()) {

@@ -9,6 +9,7 @@ use AIArmada\Growth\Actions\SaveExperiment;
 use AIArmada\Growth\Models\Experiment;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 final readonly class DeleteSelectedExperiments
 {
@@ -20,7 +21,7 @@ final readonly class DeleteSelectedExperiments
         ExperimentAccess::authorize('deleteAny', Experiment::class);
 
         foreach ($records as $record) {
-            if (! $record instanceof Experiment) {
+            if (! $record instanceof Experiment || ! $record->exists || ! Str::isUuid((string) $record->getKey())) {
                 throw new AuthorizationException('The growth experiment selection contains an invalid record.');
             }
 

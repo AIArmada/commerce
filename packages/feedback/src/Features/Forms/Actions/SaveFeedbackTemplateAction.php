@@ -7,6 +7,7 @@ namespace AIArmada\Feedback\Features\Forms\Actions;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackTemplate;
 use Illuminate\Support\Arr;
+use RuntimeException;
 
 final readonly class SaveFeedbackTemplateAction
 {
@@ -23,7 +24,9 @@ final readonly class SaveFeedbackTemplateAction
             }
 
             $template ??= new FeedbackTemplate;
-            $template->fill(Arr::only($data, ['name', 'slug', 'purpose', 'category', 'status', 'definition', 'settings', 'metadata']))->save();
+            if (! $template->fill(Arr::only($data, ['name', 'slug', 'purpose', 'category', 'status', 'definition', 'settings', 'metadata']))->save()) {
+                throw new RuntimeException('Feedback template write was cancelled.');
+            }
 
             return $template;
         });

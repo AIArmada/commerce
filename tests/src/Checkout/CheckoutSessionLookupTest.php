@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 it('reads checkout recovery and discount allocations only for the exact owner and order', function (): void {
@@ -36,4 +37,18 @@ it('reads checkout recovery and discount allocations only for the exact owner an
         ->and($reader->allocationsForOrder($session->id, $orderId, $owner->getMorphClass(), $owner->getKey()))->toBe([['requested_amount' => 100]])
         ->and($reader->allocationsForOrder($session->id, $orderId, $other->getMorphClass(), $other->getKey()))->toBeNull()
         ->and($reader->allocationsForOrder($session->id, (string) Str::uuid(), $owner->getMorphClass(), $owner->getKey()))->toBeNull();
+});
+
+it('rejects malformed session and order identifiers without executing checkout recovery queries', function (): void {
+    $reader = app(CheckoutSessionLookup::class);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        expect($reader->allocationsForOrder('invalid', (string) Str::uuid(), null, null))->toBeNull()
+            ->and($reader->allocationsForOrder((string) Str::uuid(), 'invalid', null, null))->toBeNull()
+            ->and(DB::getQueryLog())->toBe([]);
+    } finally {
+        DB::disableQueryLog();
+    }
 });

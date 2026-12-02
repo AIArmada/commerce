@@ -12,17 +12,25 @@ final readonly class BuildLinkDestination
     /** @param array<string, mixed> $incomingQuery */
     public function handle(Link $link, array $incomingQuery): string
     {
-        $parts = parse_url($link->destination_url) ?: [];
-        $query = [];
+        $destinationParts = explode('#', $link->destination_url, 2);
+        $fragment = $destinationParts[1] ?? null;
+        $queryParts = explode('?', $destinationParts[0], 2);
+        $base = $queryParts[0];
+        $rawQuery = $queryParts[1] ?? null;
+        $segments = $rawQuery === null || $rawQuery === '' ? [] : explode('&', $rawQuery);
+        $destinationKeys = [];
 
-        if (isset($parts['query']) && is_string($parts['query'])) {
-            parse_str($parts['query'], $query);
+        foreach ($segments as $segment) {
+            $key = urldecode(explode('=', $segment, 2)[0]);
+            $destinationKeys[explode('[', $key, 2)[0]] = true;
         }
+
+        $query = [];
 
         $defaults = is_array($link->utm_defaults) ? $link->utm_defaults : [];
 
         foreach (LinkAttributes::UTM_KEYS as $key) {
-            if (! isset($query[$key]) && isset($defaults[$key]) && is_string($defaults[$key]) && $defaults[$key] !== '') {
+            if (! isset($destinationKeys[$key]) && isset($defaults[$key]) && is_string($defaults[$key]) && $defaults[$key] !== '') {
                 $query[$key] = $defaults[$key];
             }
         }
@@ -66,22 +74,35 @@ final readonly class BuildLinkDestination
             }
         }
 
-        $url = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '');
-
-        if (isset($parts['port'])) {
-            $url .= ':' . $parts['port'];
+        if ($query === []) {
+            return $link->destination_url;
         }
 
-        $url .= $parts['path'] ?? '';
+        $merged = [];
+        $written = [];
 
-        if ($query !== []) {
-            $url .= '?' . http_build_query($query);
+        foreach ($segments as $segment) {
+            $key = urldecode(explode('=', $segment, 2)[0]);
+            $replacement = array_key_exists($key, $query) ? $key : explode('[', $key, 2)[0];
+
+            if (! array_key_exists($replacement, $query)) {
+                $merged[] = $segment;
+
+                continue;
+            }
+
+            if (! isset($written[$replacement])) {
+                $merged[] = http_build_query([$replacement => $query[$replacement]]);
+                $written[$replacement] = true;
+            }
         }
 
-        if (isset($parts['fragment'])) {
-            $url .= '#' . $parts['fragment'];
+        foreach ($query as $key => $value) {
+            if (! isset($written[$key])) {
+                $merged[] = http_build_query([$key => $value]);
+            }
         }
 
-        return $url;
+        return $base . '?' . implode('&', $merged) . ($fragment === null ? '' : '#' . $fragment);
     }
 }

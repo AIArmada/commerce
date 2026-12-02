@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Finance\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetBucketLedger;
@@ -14,9 +15,9 @@ use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Allocate confirmed funding from a global source to one program +
@@ -67,7 +68,13 @@ final readonly class RecordRewardFundingAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        return DB::transaction(function () use (
+        $connection = RewardBudgetLedger::connection();
+
+        if ((new RewardFundingSource)->getConnection() !== $connection || app(RewardProgramLockApi::class)->accessibleProgramIds()->getConnection() !== $connection) {
+            throw new RuntimeException('Reward funding requires a shared database connection.');
+        }
+
+        return $connection->transaction(function () use (
             $programId,
             $currency,
             $amountMinor,
@@ -77,14 +84,15 @@ final readonly class RecordRewardFundingAction
             $actorRole,
             $evidence,
             $decided,
+            $connection,
         ): RewardFundingEntry {
             app(RewardProgramLockApi::class)->lockScopedProgram($programId);
 
-            $source = RewardFundingSource::query()
+            $source = OwnerScopeOverride::withoutIncludeGlobal(fn (): ?RewardFundingSource => RewardFundingSource::query()
                 ->where('source_ref', $sourceRef)
                 ->where('currency', $currency)
                 ->lockForUpdate()
-                ->first();
+                ->first());
 
             if (! $source instanceof RewardFundingSource) {
                 throw new InvalidArgumentException('Unknown confirmed funding source; record the source before allocating from it.');
@@ -111,7 +119,7 @@ final readonly class RecordRewardFundingAction
                 ->where('source_id', $source->getKey())
                 ->sum('amount_minor');
 
-            if ($allocated + $amountMinor > (int) $source->amount_minor) {
+            if ($allocated > $source->amount_minor || $amountMinor > $source->amount_minor - $allocated) {
                 throw new InvalidArgumentException('Funding source cannot cover this allocation; refusing overallocation.');
             }
 
@@ -121,18 +129,26 @@ final readonly class RecordRewardFundingAction
                 // Savepoint-scoped: a unique violation rolls back to the
                 // savepoint so the replay re-read below still runs on
                 // PostgreSQL (a bare failed insert would abort the txn).
-                $entry = DB::transaction(static fn (): RewardFundingEntry => RewardFundingEntry::query()->create([
-                    'program_id' => $programId,
-                    'currency' => $currency,
-                    'amount_minor' => $amountMinor,
-                    'source_ref' => $sourceRef,
-                    'source_id' => $source->getKey(),
-                    'evidence' => $evidence,
-                    'funded_by_type' => $actorType,
-                    'funded_by_id' => $actorId,
-                    'funded_by_role' => $actorRole,
-                    'funded_at' => $decided,
-                ]), 1);
+                $entry = $connection->transaction(static function () use ($programId, $currency, $amountMinor, $sourceRef, $source, $evidence, $actorType, $actorId, $actorRole, $decided): RewardFundingEntry {
+                    $record = new RewardFundingEntry([
+                        'program_id' => $programId,
+                        'currency' => $currency,
+                        'amount_minor' => $amountMinor,
+                        'source_ref' => $sourceRef,
+                        'source_id' => $source->getKey(),
+                        'evidence' => $evidence,
+                        'funded_by_type' => $actorType,
+                        'funded_by_id' => $actorId,
+                        'funded_by_role' => $actorRole,
+                        'funded_at' => $decided,
+                    ]);
+
+                    if (! $record->save()) {
+                        throw new RuntimeException('Funding allocation creation was cancelled.');
+                    }
+
+                    return $record;
+                }, 1);
 
                 RewardBudgetBucketLedger::addFunding($bucket, $amountMinor);
 

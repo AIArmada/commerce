@@ -13,9 +13,12 @@ use AIArmada\Signals\Features\Alerts\EntryPoints\Jobs\DispatchSignalAlertDeliver
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertDelivery;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\Middleware\VerifyTrustedSignalSignature;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(SignalsTestCase::class);
 
@@ -164,4 +167,41 @@ it('rejects a stale second dispatch during the rule cooldown and removes deliver
     expect(app(AlertRuleAdministration::class)->delete($rule->id))->toBeTrue()
         ->and(SignalAlertLog::query()->whereKey($log->id)->exists())->toBeFalse()
         ->and(SignalAlertDelivery::query()->where('signal_alert_log_id', $log->id)->exists())->toBeFalse();
+});
+
+it('does not enqueue deliveries when the alert cooldown write is vetoed', function (): void {
+    Queue::fake();
+    $rule = createAlertDeliveryRule();
+    SignalAlertRule::saving(static fn (): bool => false);
+
+    expect(fn () => app(SignalAlertDispatcher::class)->dispatch($rule, 2.0))
+        ->toThrow(RuntimeException::class, 'Signal alert cooldown persistence was cancelled.')
+        ->and(SignalAlertLog::query()->where('signal_alert_rule_id', $rule->id)->exists())->toBeFalse()
+        ->and($rule->fresh()->last_triggered_at)->toBeNull();
+
+    Queue::assertNothingPushed();
+});
+
+it('rejects duplicate trusted signature headers before reserving a replay key', function (): void {
+    config()->set('signals.ingestion.trusted.secret', 'test-secret');
+    $body = '{}';
+    $timestamp = (string) time();
+    $signature = hash_hmac('sha256', $timestamp . '.' . $body, 'test-secret');
+    $request = Request::create('/trusted', 'POST', content: $body);
+    $request->headers->set('X-Signals-Timestamp', [$timestamp, $timestamp]);
+    $request->headers->set('X-Signals-Signature', $signature);
+    $middleware = app(VerifyTrustedSignalSignature::class);
+
+    expect(fn () => $middleware->handle($request, fn () => response('ok')))
+        ->toThrow(HttpException::class, 'Exactly one Signals timestamp and signature are required.');
+
+    $request->headers->set('X-Signals-Timestamp', $timestamp);
+    $request->headers->set('X-Signals-Signature', [$signature, $signature]);
+
+    expect(fn () => $middleware->handle($request, fn () => response('ok')))
+        ->toThrow(HttpException::class, 'Exactly one Signals timestamp and signature are required.');
+
+    $request->headers->set('X-Signals-Signature', $signature);
+
+    expect($middleware->handle($request, fn () => response('ok'))->getStatusCode())->toBe(200);
 });

@@ -53,7 +53,7 @@ final class VerifiedWebhookHandler
 
         $result = $handle($payload);
 
-        if ($result !== null && (! $result instanceof WebhookResult || $result->isHandled())) {
+        if ($result !== null && $result !== false && (! $result instanceof WebhookResult || $result->isHandled())) {
             WebhookHandled::dispatch($gateway, $payload);
         }
 

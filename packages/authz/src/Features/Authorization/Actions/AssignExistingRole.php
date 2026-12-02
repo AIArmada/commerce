@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Spatie\Permission\Events\RoleAttachedEvent;
+use Spatie\Permission\Guard;
 use Spatie\Permission\PermissionRegistrar;
 
 final readonly class AssignExistingRole
@@ -17,7 +22,7 @@ final readonly class AssignExistingRole
 
     public function execute(RecordReference $record, string $name, string $guard, string | int | null $scope): bool
     {
-        if (! $this->registrar->teams && $scope !== null) {
+        if ($scope !== null && (! $this->registrar->teams || ! is_string($scope) || ! Str::isUuid($scope))) {
             return false;
         }
 
@@ -35,11 +40,21 @@ final readonly class AssignExistingRole
 
         try {
             $model = EloquentRecordReference::resolve($record);
-        } catch (ModelNotFoundException) {
+        } catch (ModelNotFoundException | InvalidArgumentException) {
             return false;
         }
 
         if ($model === null) {
+            return false;
+        }
+
+        if ($model instanceof Authenticatable || method_exists($model, 'assignRole')) {
+            $guards = Guard::getNames($model);
+
+            if (! $guards->contains($guard) && (! $guards->isEmpty() || Guard::getDefaultName($model) !== $guard)) {
+                return false;
+            }
+        } elseif ($scope === null || ! in_array($guard, (array) config('authz.guards', []), true)) {
             return false;
         }
 
@@ -54,8 +69,24 @@ final readonly class AssignExistingRole
         }
 
         $connection = $role->getConnection();
-        $inserted = $connection->transaction(function () use ($connection, $role, $attributes): bool {
-            Role::query()->whereKey($role->getKey())->lockForUpdate()->firstOrFail();
+
+        if ($model->getConnection() !== $connection) {
+            return false;
+        }
+
+        $inserted = $connection->transaction(function () use ($connection, $query, $role, $attributes, $model, $scope): ?bool {
+            if (! ManagedScopeLock::tryAcquire($connection, [$scope])) {
+                return null;
+            }
+
+            if ($model->newQuery()->whereKey($model->getKey())->lockForUpdate()->first() === null) {
+                return null;
+            }
+
+            if ((clone $query)->whereKey($role->getKey())->lockForUpdate()->first() === null) {
+                return null;
+            }
+
             $pivot = $connection->table((string) config('permission.table_names.model_has_roles', 'model_has_roles'));
 
             if ((clone $pivot)->where($attributes)->exists()) {
@@ -64,6 +95,10 @@ final readonly class AssignExistingRole
 
             return $pivot->insert($attributes);
         });
+
+        if ($inserted === null) {
+            return false;
+        }
 
         if ($inserted) {
             $model->unsetRelation('roles')->unsetRelation('permissions');

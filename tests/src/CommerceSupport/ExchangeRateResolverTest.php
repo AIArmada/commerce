@@ -29,6 +29,13 @@ describe('ExchangeRateResolver', function (): void {
             ->and(ExchangeRateResolver::rate('USD', ['MYR' => 'nonsense'], [], 'USD', 'MYR'))->toBeNull();
     });
 
+    it('rejects non-finite rates and unrepresentable cross rates', function (): void {
+        expect(ExchangeRateResolver::rate('USD', ['MYR' => INF], [], 'USD', 'MYR'))->toBeNull()
+            ->and(ExchangeRateResolver::rate('USD', ['MYR' => '1e999'], [], 'USD', 'MYR'))->toBeNull()
+            ->and(ExchangeRateResolver::rate('USD', ['MYR' => 1e-300, 'SGD' => 1e300], [], 'MYR', 'SGD'))->toBeNull()
+            ->and(ExchangeRateResolver::rate('USD', ['MYR' => 1e-300, 'SGD' => 1e300], [], 'SGD', 'MYR'))->toBeNull();
+    });
+
     it('overlays history snapshots on or before the as-of date', function (): void {
         $history = [
             '2026-01-01' => ['MYR' => 4.0],

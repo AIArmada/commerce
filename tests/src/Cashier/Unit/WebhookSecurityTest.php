@@ -14,6 +14,7 @@ use AIArmada\Cashier\Exceptions\GatewayRetrievalException;
 use AIArmada\Cashier\Exceptions\Webhook\WebhookVerificationException;
 use AIArmada\Cashier\Facades\Cashier;
 use AIArmada\Cashier\GatewayManager;
+use AIArmada\Cashier\Support\VerifiedWebhookHandler;
 use AIArmada\Chip\Actions\DispatchChipWebhookAction;
 use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Services\WebhookService;
@@ -255,4 +256,13 @@ describe('Webhook replay command', function (): void {
         expect(fn () => ReplayWebhook::run('stripe', 'evt_test'))
             ->toThrow(GatewayRetrievalException::class);
     });
+});
+
+it('does not announce a failed webhook handler as handled', function (): void {
+    Event::fake([WebhookReceived::class, WebhookHandled::class]);
+
+    expect(VerifiedWebhookHandler::handleVerified('stripe', ['id' => 'evt_failed'], static fn (): bool => false))->toBeFalse();
+
+    Event::assertDispatched(WebhookReceived::class);
+    Event::assertNotDispatched(WebhookHandled::class);
 });

@@ -22,7 +22,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use RuntimeException;
 
 final readonly class ManageSubscriptionsAction implements WritesSubscriptionRecords
 {
@@ -67,7 +68,7 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                         return $existing;
                     }
 
-                    $existing->update([
+                    if (! $existing->update([
                         'status' => SubscriptionStatus::Active,
                         'criteria' => $criteria,
                         'unsubscribed_at' => null,
@@ -77,7 +78,10 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                         'notification_level' => $notificationLevel,
                         'source' => $source,
                         'metadata' => $metadata,
-                    ]);
+                    ])) {
+                        throw new RuntimeException('Subscription update was cancelled.');
+                    }
+
                     event(new SubscriptionCreated(
                         $existing->id,
                         $existing->subscriber_type,
@@ -92,7 +96,7 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                     return $existing;
                 }
 
-                $subscription = Subscription::query()->create([
+                $subscription = Subscription::query()->make([
                     'subscriber_type' => $subscriberIdentity['type'],
                     'subscriber_id' => $subscriberIdentity['id'],
                     'subscribable_type' => $subjectIdentity['type'] ?? null,
@@ -105,6 +109,10 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                     'source' => $source,
                     'metadata' => $metadata,
                 ]);
+
+                if (! $subscription->save()) {
+                    throw new RuntimeException('Subscription creation was cancelled.');
+                }
 
                 event(new SubscriptionCreated(
                     $subscription->id,
@@ -119,14 +127,11 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
 
                 return $subscription;
             });
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException $exception) {
             $existing = $this->findMatchingSubscription($subscriber, $subject, $subscriptionType, $criteria);
 
-            if ($existing instanceof Subscription) {
+            if ($existing instanceof Subscription && $existing->status === SubscriptionStatus::Active
+                && ($existing->expires_at === null || $existing->expires_at->isFuture())) {
                 return $existing;
             }
 
@@ -155,11 +160,14 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                 return;
             }
 
-            $subscription->update([
+            if (! $subscription->update([
                 'status' => SubscriptionStatus::Unsubscribed,
                 'unsubscribed_at' => CarbonImmutable::now(),
                 'muted_at' => null,
-            ]);
+            ])) {
+                throw new RuntimeException('Subscription update was cancelled.');
+            }
+
             event(new SubscriptionCancelled(
                 $subscription->id,
                 $subscription->subscriber_type,
@@ -186,20 +194,21 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
     private function transition(Subscription $subscription, SubscriptionStatus $from, SubscriptionStatus $to): Subscription
     {
         return $subscription->getConnection()->transaction(function () use ($subscription, $from, $to): Subscription {
-            if (Subscription::ownerScopeConfig()->enabled) {
-                OwnerWriteGuard::findOrFailForOwner(Subscription::class, $subscription->getKey());
-            }
-
-            $locked = Subscription::query()->whereKey($subscription->getKey())->lockForUpdate()->firstOrFail();
+            $locked = Subscription::ownerScopeConfig()->enabled
+                ? OwnerWriteGuard::findOrFailForOwner(Subscription::class, $subscription->getKey(), lockForUpdate: true)
+                : Subscription::query()->whereKey($subscription->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== $from || ($locked->expires_at !== null && ! $locked->expires_at->isFuture())) {
                 return $locked;
             }
 
-            $locked->update([
+            if (! $locked->update([
                 'status' => $to,
                 'muted_at' => $to === SubscriptionStatus::Muted ? CarbonImmutable::now() : null,
-            ]);
+            ])) {
+                throw new RuntimeException('Subscription update was cancelled.');
+            }
+
             $eventClass = $to === SubscriptionStatus::Muted ? SubscriptionMuted::class : SubscriptionUnmuted::class;
             event(new $eventClass(
                 $locked->id,
@@ -364,11 +373,6 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
         }
 
         return true;
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 
     /**

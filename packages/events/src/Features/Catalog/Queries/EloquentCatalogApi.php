@@ -163,11 +163,7 @@ final class EloquentCatalogApi implements CatalogApi
             return null;
         }
 
-        $startsAt = $this->toImmutable($event->getAttribute('starts_at'));
-
-        if (! $startsAt instanceof CarbonImmutable) {
-            $startsAt = $this->toImmutable($event->primaryOccurrence()->value('starts_at'));
-        }
+        $startsAt = $this->toImmutable($event->primaryOccurrence()->first(['starts_at'])?->starts_at);
 
         return new EventScopeData(
             scopeType: 'event',

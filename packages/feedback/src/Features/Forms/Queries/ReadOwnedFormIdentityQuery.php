@@ -22,7 +22,7 @@ final readonly class ReadOwnedFormIdentityQuery implements ReadsOwnedFormIdentit
     public function requireOwned(string $formId, bool $lock = false): OwnedFormIdentity
     {
         if (FeedbackForm::ownerScopeConfig()->enabled) {
-            OwnerWriteGuard::findOrFailForOwner(FeedbackForm::class, $formId);
+            return $this->identity(OwnerWriteGuard::findOrFailForOwner(FeedbackForm::class, $formId, lockForUpdate: $lock));
         }
 
         $query = FeedbackForm::query()->whereKey($formId);

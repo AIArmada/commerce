@@ -48,10 +48,7 @@ final class ApproveMembershipApplicationAction
                 throw new RuntimeException('Membership applications and their subject must share a database connection.');
             }
 
-            $lockedApplication = $guardedApplication->newQuery()
-                ->lockForUpdate()
-                ->whereKey($guardedApplication->getKey())
-                ->firstOrFail();
+            $lockedApplication = $this->guard->findApplicationOrFail((string) $guardedApplication->getKey(), lockForUpdate: true);
 
             if ($lockedApplication->subject_type !== $lockedSubject->getMorphClass() || (string) $lockedApplication->subject_id !== (string) $lockedSubject->getKey()) {
                 throw new RuntimeException('Membership request subject changed during processing.');

@@ -13,7 +13,7 @@ use AIArmada\Events\Features\Attendance\Models\EventHeadcountLog;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final class RecordHeadcountLogAction
 {
@@ -32,13 +32,13 @@ final class RecordHeadcountLogAction
     ): string {
         $scope = $this->scopeResolver->resolve($scopeType, $scopeId);
 
-        return DB::transaction(function () use ($scope, $count, $intervalLabel, $recordedBy, $notes): string {
+        return (new EventHeadcountLog)->getConnection()->transaction(function () use ($scope, $count, $intervalLabel, $recordedBy, $notes): string {
             EventWriteGuard::findOrFail($scope->eventId);
 
             $this->lifecycle->handle($scope);
             $this->validateOpenDoorMode($scope);
 
-            $log = EventHeadcountLog::query()->create([
+            $log = EventHeadcountLog::query()->make([
                 'event_id' => $scope->eventId,
                 'event_occurrence_id' => $scope->occurrenceId,
                 'event_session_id' => $scope->sessionId,
@@ -49,6 +49,10 @@ final class RecordHeadcountLogAction
                 'recorded_by_id' => $recordedBy?->getKey(),
                 'notes' => $notes,
             ]);
+
+            if (! $log->save()) {
+                throw new RuntimeException('Event headcount recording was cancelled.');
+            }
 
             return (string) $log->getKey();
         });

@@ -411,3 +411,9 @@ it('uses fresh stock balances and rejects mismatched stock identities', function
 
     expect($suggestion->current_stock)->toBe(4);
 });
+
+it('rejects invalid replenishment calculation and expiry inputs', function (): void {
+    expect(fn () => $this->service->calculateEOQ($this->product, -1))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $this->service->calculateEOQ($this->product, 1, holdingCostPercentage: INF))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $this->service->expireOld(-1))->toThrow(InvalidArgumentException::class);
+});

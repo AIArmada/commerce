@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Links\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Data\LinkGateContext;
 use AIArmada\Links\Models\Link;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final class ResolveLink
@@ -47,6 +50,12 @@ final class ResolveLink
 
     public function blockedReasonFor(Link $link): ?string
     {
+        try {
+            $owner = OwnerContext::fromTypeAndIdOrFail($link->owner_type, $link->owner_id);
+        } catch (ModelNotFoundException | InvalidArgumentException) {
+            return 'owner_unknown';
+        }
+
         if ($link->deactivated_at !== null) {
             return 'deactivated';
         }
@@ -59,7 +68,7 @@ final class ResolveLink
             return 'limit_reached';
         }
 
-        return app(LinkGateInterface::class)->blockedReason(new LinkGateContext((string) $link->getKey(), $link->slug, $link->subject_type, $link->subject_id));
+        return OwnerContext::withOwner($owner, fn (): ?string => app(LinkGateInterface::class)->blockedReason(new LinkGateContext((string) $link->getKey(), $link->slug, $link->subject_type, $link->subject_id)));
     }
 
     private function findBySlug(string $slug): ?Link

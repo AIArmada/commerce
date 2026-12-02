@@ -113,14 +113,16 @@ final class CreateOrganizationAction
         $base = $base !== '' ? $base : Str::lower((string) Str::uuid());
         $candidate = $this->truncateSlug($base);
 
-        if (! Organization::query()->where('slug', $candidate)->exists()) {
-            return $candidate;
-        }
+        $candidates = [$candidate];
 
         for ($suffix = 2; $suffix <= 101; $suffix++) {
-            $candidate = $this->truncateSlug($base, '-' . $suffix);
+            $candidates[] = $this->truncateSlug($base, '-' . $suffix);
+        }
 
-            if (! Organization::query()->where('slug', $candidate)->exists()) {
+        $occupied = Organization::query()->whereIn('slug', $candidates)->pluck('slug')->flip();
+
+        foreach ($candidates as $candidate) {
+            if (! $occupied->has($candidate)) {
                 return $candidate;
             }
         }

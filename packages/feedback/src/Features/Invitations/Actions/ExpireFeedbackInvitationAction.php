@@ -7,6 +7,7 @@ namespace AIArmada\Feedback\Features\Invitations\Actions;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Feedback\Enums\FeedbackInvitationStatus;
 use AIArmada\Feedback\Features\Invitations\Models\FeedbackInvitation;
+use RuntimeException;
 
 final readonly class ExpireFeedbackInvitationAction
 {
@@ -34,7 +35,9 @@ final readonly class ExpireFeedbackInvitationAction
                 return;
             }
 
-            $invitation->forceFill(['status' => FeedbackInvitationStatus::Expired])->save();
+            if (! $invitation->forceFill(['status' => FeedbackInvitationStatus::Expired])->save()) {
+                throw new RuntimeException('Feedback invitation expiry was cancelled.');
+            }
         });
     }
 }

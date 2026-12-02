@@ -36,12 +36,12 @@ final class OrganizationResource extends Resource
 
     public static function canViewAny(): bool
     {
-        return Filament::auth()->user() instanceof Model;
+        return self::hasMemberIdentity();
     }
 
     public static function canCreate(): bool
     {
-        return Filament::auth()->user() instanceof Model;
+        return self::hasMemberIdentity();
     }
 
     public static function canView(Model $record): bool
@@ -63,7 +63,7 @@ final class OrganizationResource extends Resource
     {
         $user = Filament::auth()->user();
 
-        if (! $user instanceof Model || $user->getMorphClass() !== (new Organization)->members()->getRelated()->getMorphClass()) {
+        if (! $user instanceof Model || ! self::isMemberIdentity($user)) {
             return parent::getEloquentQuery()->whereRaw('1 = 0');
         }
 
@@ -129,6 +129,22 @@ final class OrganizationResource extends Resource
         }
 
         app(OrganizationAuthorization::class)->authorize($actor, $organization, $ability);
+    }
+
+    private static function hasMemberIdentity(): bool
+    {
+        return self::isMemberIdentity(Filament::auth()->user());
+    }
+
+    private static function isMemberIdentity(mixed $user): bool
+    {
+        if (! $user instanceof Model || ! $user->exists || $user->getKey() === null) {
+            return false;
+        }
+
+        $member = (new Organization)->members()->getRelated();
+
+        return is_a($user, $member::class) && $user->getMorphClass() === $member->getMorphClass();
     }
 
     private static function canAuthorize(Model $record, string $ability): bool

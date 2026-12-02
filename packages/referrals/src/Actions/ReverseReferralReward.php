@@ -72,12 +72,16 @@ final class ReverseReferralReward
             $lockedReward->metadata = $metadata;
             $lockedReward->status = ReferralRewardStatus::Reversed;
             $lockedReward->reversed_at = CarbonImmutable::now();
-            $lockedReward->save();
+            if (! $lockedReward->save()) {
+                throw new LogicException('Referral reward persistence was cancelled.');
+            }
 
             if ($invite->status === ReferralInviteStatus::Rewarded) {
                 $invite->status = ReferralInviteStatus::Qualified;
                 $invite->rewarded_at = null;
-                $invite->save();
+                if (! $invite->save()) {
+                    throw new LogicException('Referral invite persistence was cancelled.');
+                }
             }
 
             return ['reward' => $lockedReward, 'reversed' => true];

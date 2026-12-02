@@ -99,6 +99,7 @@ describe('retry URL validation', function (): void {
 
         expect($method->invoke($listener, $javascript))->toBe('https://shop.example.com');
         expect($method->invoke($listener, $relative))->toBe('https://shop.example.com');
+        expect($method->invoke($listener, 'https://user:secret@pay.example.com/retry'))->toBe('https://shop.example.com');
         expect($method->invoke($listener, $valid))->toBe('https://pay.example.com/retry/1');
     });
 

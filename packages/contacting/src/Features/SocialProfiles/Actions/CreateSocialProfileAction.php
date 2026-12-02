@@ -11,6 +11,7 @@ use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use RuntimeException;
 
 final class CreateSocialProfileAction
@@ -31,6 +32,10 @@ final class CreateSocialProfileAction
     /** @param SocialProfileData|array<array-key, mixed> $data */
     public function execute(Model $socialable, SocialProfileData | array $data): SocialProfile
     {
+        if (! $socialable->exists) {
+            throw new InvalidArgumentException('The contact target must be persisted.');
+        }
+
         $data = app(ValidateSocialProfileData::class)->execute($data);
 
         $result = $this->normalizer->normalize(
@@ -50,8 +55,10 @@ final class CreateSocialProfileAction
         $profile->display_name = $data->displayName instanceof MissingValue ? null : $data->displayName;
         $profile->external_id = $data->externalId instanceof MissingValue ? null : $data->externalId;
         $profile->is_primary = ! $data->isPrimary instanceof MissingValue && $data->isPrimary;
-        $profile->is_public = $data->isPublic ?? true;
-        $profile->is_verified = ! $data->isVerified instanceof MissingValue && $data->isVerified;
+        $profile->is_public = $data->isPublic ?? (bool) config('contacting.defaults.public_by_default', true);
+        $profile->is_verified = $data->isVerified instanceof MissingValue
+            ? (bool) config('contacting.defaults.verified_by_default', false)
+            : $data->isVerified;
         $profile->verified_at = $data->verifiedAt instanceof MissingValue ? null : $data->verifiedAt;
         $profile->valid_from = self::toImmutable($data->validFrom);
         $profile->valid_until = self::toImmutable($data->validUntil);

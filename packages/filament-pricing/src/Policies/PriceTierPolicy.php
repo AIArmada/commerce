@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentPricing\Policies\Concerns\HandlesPricingOwnerScoping;
 use AIArmada\Pricing\Models\PriceTier;
 use Illuminate\Auth\Access\HandlesAuthorization;
-use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class PriceTierPolicy
 {
@@ -82,7 +81,6 @@ final class PriceTierPolicy
 
     private function allowed(mixed $user, string $ability): bool
     {
-        return FilamentPermission::hasAbility($ability)
-            || ($user instanceof Authorizable && $user->can($ability));
+        return FilamentPermission::hasAbilityFor($user, $ability);
     }
 }

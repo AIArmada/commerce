@@ -514,4 +514,20 @@ describe('BatchService', function (): void {
         expect($count)->toBe(1);
         Event::assertDispatched(BatchExpired::class);
     });
+
+    it('rolls back a batch split when source quantity persistence is cancelled', function (): void {
+        $batch = $this->service->createBatch($this->item, 'SPLIT-SOURCE', $this->location->id, 100);
+
+        InventoryBatch::updating(static fn (): bool => false);
+
+        try {
+            expect(fn () => $this->service->splitBatch($batch, 20, 'SPLIT-CANCELLED'))
+                ->toThrow(RuntimeException::class, 'Batch split quantity update was cancelled.')
+                ->and($batch->fresh()->quantity_on_hand)->toBe(100)
+                ->and(InventoryBatch::query()->where('batch_number', 'SPLIT-CANCELLED')->exists())->toBeFalse();
+        } finally {
+            InventoryBatch::flushEventListeners();
+            InventoryBatch::clearBootedModels();
+        }
+    });
 });

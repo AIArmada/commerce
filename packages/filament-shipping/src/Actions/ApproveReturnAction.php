@@ -7,6 +7,7 @@ namespace AIArmada\FilamentShipping\Actions;
 use AIArmada\Shipping\Features\Returns\Api\ApproveReturn;
 use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -32,9 +33,12 @@ class ApproveReturnAction extends Action
                     ->rows(3),
             ])
             ->visible(fn (ReturnAuthorization $record): bool => $record->isPending())
-            ->authorize(fn (ReturnAuthorization $record): bool => auth()->user()?->can('approve', $record) ?? false)
+            ->authorize(fn (ReturnAuthorization $record): bool => Filament::auth()->user()?->can('approve', $record) ?? false)
             ->action(function (ReturnAuthorization $record, array $data): void {
-                app(ApproveReturn::class)->execute((string) $record->getKey(), $data['notes'] ?? null, auth()->id() !== null ? (string) auth()->id() : null);
+                $user = Filament::auth()->user();
+                abort_unless($user !== null && $record->exists && $user->can('approve', $record), 403);
+
+                app(ApproveReturn::class)->execute((string) $record->getKey(), $data['notes'] ?? null, (string) $user->getAuthIdentifier());
 
                 Notification::make()
                     ->title('Return Approved')

@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Feedback\Enums\FeedbackFormStatus;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class ArchiveFeedbackFormAction
 {
@@ -24,10 +25,12 @@ final readonly class ArchiveFeedbackFormAction
                 return $form;
             }
 
-            $form->forceFill([
+            if (! $form->forceFill([
                 'status' => FeedbackFormStatus::Archived,
                 'archived_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback form archive was cancelled.');
+            }
 
             return $form;
         });

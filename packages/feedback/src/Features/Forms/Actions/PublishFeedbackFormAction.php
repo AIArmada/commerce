@@ -30,10 +30,12 @@ final readonly class PublishFeedbackFormAction
                 return $form;
             }
 
-            $form->forceFill([
+            if (! $form->forceFill([
                 'status' => FeedbackFormStatus::Published,
                 'published_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback form publication was cancelled.');
+            }
 
             FeedbackFormPublished::dispatch($form->id, $form->owner_type, $form->owner_id);
 

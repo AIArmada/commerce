@@ -32,6 +32,10 @@ final readonly class EnsureScopeForModel
             }
         }
 
+        if (! $scope->exists) {
+            throw ScopeResolutionException::forScope($scopeable, 'the Authz scope creation was rejected');
+        }
+
         return $scope;
     }
 }

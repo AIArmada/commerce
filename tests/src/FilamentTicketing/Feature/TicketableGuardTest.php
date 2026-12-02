@@ -218,3 +218,13 @@ it('authorizes inherited event occurrence hosts for ticket-type writes', functio
     expect(fn () => OwnerContext::withOwner($other, fn () => app(SaveTicketType::class)->handle($occurrence, $data)))
         ->toThrow(AuthorizationException::class);
 });
+
+it('rejects malformed UUIDs for UUID-backed ticketable hosts', function (): void {
+    $owner = ticketableOwner('ticketable-invalid-uuid@example.com');
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+
+    expect(fn () => app(ValidateTicketableReference::class)->handle([
+        'ticketable_type' => OwnedTicketable::class,
+        'ticketable_id' => 'invalid-uuid',
+    ]))->toThrow(ValidationException::class);
+});

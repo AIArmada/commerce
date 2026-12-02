@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Finance\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
@@ -11,9 +12,9 @@ use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Record one confirmed funding source (operator setup input).
@@ -61,7 +62,9 @@ final readonly class RecordRewardFundingSourceAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        return DB::transaction(function () use (
+        $connection = (new RewardFundingSource)->getConnection();
+
+        return $connection->transaction(function () use (
             $sourceRef,
             $currency,
             $amountMinor,
@@ -70,12 +73,13 @@ final readonly class RecordRewardFundingSourceAction
             $actorRole,
             $evidence,
             $decided,
+            $connection,
         ): RewardFundingSource {
-            $existing = RewardFundingSource::query()
+            $existing = OwnerScopeOverride::withoutIncludeGlobal(fn (): ?RewardFundingSource => RewardFundingSource::query()
                 ->where('source_ref', $sourceRef)
                 ->where('currency', $currency)
                 ->lockForUpdate()
-                ->first();
+                ->first());
 
             if ($existing instanceof RewardFundingSource) {
                 $this->assertSameTerms($existing, $amountMinor);
@@ -86,26 +90,34 @@ final readonly class RecordRewardFundingSourceAction
             try {
                 // Nested transaction: the savepoint contains a unique
                 // violation so the outer transaction survives to replay.
-                return DB::transaction(static fn (): RewardFundingSource => RewardFundingSource::query()->create([
-                    'source_ref' => $sourceRef,
-                    'currency' => $currency,
-                    'amount_minor' => $amountMinor,
-                    'evidence' => $evidence,
-                    'funded_by_type' => $actorType,
-                    'funded_by_id' => $actorId,
-                    'funded_by_role' => $actorRole,
-                    'funded_at' => $decided,
-                ]), 1);
+                return $connection->transaction(static function () use ($sourceRef, $currency, $amountMinor, $evidence, $actorType, $actorId, $actorRole, $decided): RewardFundingSource {
+                    $record = new RewardFundingSource([
+                        'source_ref' => $sourceRef,
+                        'currency' => $currency,
+                        'amount_minor' => $amountMinor,
+                        'evidence' => $evidence,
+                        'funded_by_type' => $actorType,
+                        'funded_by_id' => $actorId,
+                        'funded_by_role' => $actorRole,
+                        'funded_at' => $decided,
+                    ]);
+
+                    if (! $record->save()) {
+                        throw new RuntimeException('Funding source creation was cancelled.');
+                    }
+
+                    return $record;
+                }, 1);
             } catch (QueryException $exception) {
                 if (! RewardUniqueViolation::matches($exception)) {
                     throw $exception;
                 }
 
-                $winner = RewardFundingSource::query()
+                $winner = OwnerScopeOverride::withoutIncludeGlobal(fn (): ?RewardFundingSource => RewardFundingSource::query()
                     ->where('source_ref', $sourceRef)
                     ->where('currency', $currency)
                     ->lockForUpdate()
-                    ->first();
+                    ->first());
 
                 if (! $winner instanceof RewardFundingSource) {
                     throw $exception;

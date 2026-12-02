@@ -18,7 +18,7 @@ use AIArmada\Products\Services\CompositePackageValidator;
 use AIArmada\Products\Support\CompositeBuyableRegistry;
 use AIArmada\Products\Support\CompositePackageOperations;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -40,7 +40,7 @@ final readonly class ReplaceProductComponents
      */
     public function handle(Product $product, array $components, ?Variant $parentVariant = null): Collection
     {
-        return DB::transaction(function () use ($product, $components, $parentVariant): Collection {
+        return $product->getConnection()->transaction(function () use ($product, $components, $parentVariant): Collection {
             $query = Product::query();
 
             if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
@@ -225,6 +225,10 @@ final readonly class ReplaceProductComponents
 
     private function resolveComponentProduct(string $id): Product
     {
+        if (! Str::isUuid($id)) {
+            throw new InvalidCompositePackageException('Component product ID must be a UUID.');
+        }
+
         if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             $product = Product::query()->whereKey($id)->first();
 
@@ -248,6 +252,10 @@ final readonly class ReplaceProductComponents
 
     private function resolveVariant(string $id): Variant
     {
+        if (! Str::isUuid($id)) {
+            throw new InvalidCompositePackageException('Component variant ID must be a UUID.');
+        }
+
         if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             $variant = Variant::query()->whereKey($id)->first();
 

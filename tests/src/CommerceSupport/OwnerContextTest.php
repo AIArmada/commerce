@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 it('resolves the current owner from the resolver and supports overrides', function (): void {
     $ownerA = User::query()->create([
@@ -375,5 +376,23 @@ it('applies non-HTTP team id changes to the active scoped override only', functi
     } finally {
         app()->instance('request', $originalRequest);
         OwnerContext::flushState();
+    }
+});
+
+it('rejects malformed owner UUIDs at persisted identity lookup', function (): void {
+    expect(fn () => OwnerContext::fromTypeAndIdOrFail(User::class, 'not-a-uuid'))
+        ->toThrow(ModelNotFoundException::class);
+});
+
+it('rejects malformed UUID record references without executing a database query', function (): void {
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        expect(fn () => EloquentRecordReference::resolve(new RecordReference(User::class, 'invalid-uuid')))
+            ->toThrow(ModelNotFoundException::class)
+            ->and(DB::getQueryLog())->toBe([]);
+    } finally {
+        DB::disableQueryLog();
     }
 });

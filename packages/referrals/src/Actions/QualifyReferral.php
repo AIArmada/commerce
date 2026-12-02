@@ -138,7 +138,9 @@ final class QualifyReferral
                 'qualified_at' => $at,
                 'status' => ReferralInviteStatus::Qualified,
             ]);
-            $invite->save();
+            if (! $invite->save()) {
+                throw new LogicException('Referral invite persistence was cancelled.');
+            }
 
             return [
                 'result' => new ReferralQualificationResult($invite, $rewards),
@@ -181,7 +183,9 @@ final class QualifyReferral
             'status' => ReferralRewardStatus::Pending,
             'idempotency_key' => hash('sha256', 'referrals:reward:' . $invite->getKey() . ':' . $side->value),
         ]);
-        $reward->save();
+        if (! $reward->save()) {
+            throw new LogicException('Referral reward persistence was cancelled.');
+        }
 
         return $reward;
     }

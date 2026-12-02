@@ -16,7 +16,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final class TransferStockAction
@@ -50,9 +50,9 @@ final class TransferStockAction
                                     ->pluck('name', 'id')
                                     ->all();
                             })
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => InventoryOwnerScope::forMutation(InventoryLocation::query())
-                                ->whereKey($value)
-                                ->value('name'))
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) && Str::isUuid($value)
+                                ? InventoryOwnerScope::forMutation(InventoryLocation::query())->whereKey($value)->value('name')
+                                : null)
                             ->live()
                             ->afterStateUpdated(fn (callable $set) => $set('to_location_id', null)),
 
@@ -62,7 +62,7 @@ final class TransferStockAction
                             ->searchable()
                             ->getSearchResultsUsing(function (string $search, callable $get): array {
                                 $query = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                                    ->when($get('from_location_id'), fn ($query, $fromId) => $query->whereNot('id', $fromId));
+                                    ->when(is_string($get('from_location_id')) && Str::isUuid($get('from_location_id')), fn ($query) => $query->whereNot('id', $get('from_location_id')));
                                 LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
 
                                 return $query
@@ -71,9 +71,9 @@ final class TransferStockAction
                                     ->pluck('name', 'id')
                                     ->all();
                             })
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => InventoryOwnerScope::forMutation(InventoryLocation::query())
-                                ->whereKey($value)
-                                ->value('name')),
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) && Str::isUuid($value)
+                                ? InventoryOwnerScope::forMutation(InventoryLocation::query())->whereKey($value)->value('name')
+                                : null),
 
                         TextInput::make('quantity')
                             ->label('Quantity to Transfer')
@@ -89,8 +89,17 @@ final class TransferStockAction
                     ->placeholder('Optional notes for this transfer...'),
             ])
             ->action(function (Model $record, array $data): void {
-                $fromLocationId = (string) $data['from_location_id'];
-                $toLocationId = (string) $data['to_location_id'];
+                $fromLocationId = $data['from_location_id'] ?? null;
+                $toLocationId = $data['to_location_id'] ?? null;
+
+                if (! is_string($fromLocationId) || ! Str::isUuid($fromLocationId) || ! is_string($toLocationId) || ! Str::isUuid($toLocationId)) {
+                    Notification::make()->title('Transfer Failed')->body('Invalid location identifiers.')->danger()->send();
+
+                    return;
+                }
+
+                $fromLocationId = mb_strtolower($fromLocationId);
+                $toLocationId = mb_strtolower($toLocationId);
 
                 if ($fromLocationId === $toLocationId) {
                     Notification::make()
@@ -125,7 +134,7 @@ final class TransferStockAction
                         toLocationId: $toLocationId,
                         quantity: (int) $data['quantity'],
                         note: $data['notes'] ?? null,
-                        userId: Auth::id() === null ? null : (string) Auth::id(),
+                        userId: filament()->auth()->id() === null ? null : (string) filament()->auth()->id(),
                     );
 
                     $fromLocation = InventoryOwnerScope::forMutation(InventoryLocation::query())

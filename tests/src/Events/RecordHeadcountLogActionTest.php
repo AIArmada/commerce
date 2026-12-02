@@ -80,3 +80,16 @@ it('enforces minimum count of 1', function (): void {
         expect(EventHeadcountLog::query()->findOrFail($logId)->count)->toBe(1);
     });
 });
+
+it('rejects cancelled headcount persistence', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $event = Event::factory()->freeOpenDoor()->published()->create();
+        $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+        EventHeadcountLog::saving(static fn (): bool => false);
+
+        expect(fn () => app(RecordHeadcountLogAction::class)->execute('occurrence', (string) $occurrence->getKey(), count: 1))
+            ->toThrow(RuntimeException::class, 'Event headcount recording was cancelled.');
+
+        expect(EventHeadcountLog::query()->where('event_id', $event->id)->exists())->toBeFalse();
+    });
+});

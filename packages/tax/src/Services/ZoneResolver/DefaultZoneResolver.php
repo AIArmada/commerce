@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services\ZoneResolver;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Exceptions\TaxZoneNotFoundException;
@@ -67,7 +68,11 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
             ->orderByDesc('priority');
 
         if (($context['owner'] ?? null) !== null && TaxOwnerScope::includesGlobal()) {
-            $query->orderByRaw('case when owner_id is null then 1 else 0 end');
+            $column = OwnerScopeConfigFactory::forModelClass(TaxZone::class)->ownerIdColumn;
+            $query->orderBy(new IdentifierExpression(
+                'case when %s is null then 1 else 0 end',
+                [$query->getModel()->qualifyColumn($column)],
+            ));
         }
 
         $defaultZone = $query->orderBy('id')->first();
@@ -115,7 +120,7 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
         return md5(serialize([
             'fallback_zone_id' => $this->getFallbackZoneId(),
-            'owner_enabled' => OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled,
+            'owner_enabled' => OwnerScopeConfigFactory::forModelClass(TaxZone::class)->enabled,
             'owner_type' => $owner?->getMorphClass(),
             'owner_id' => $owner?->getKey(),
             'include_global' => TaxOwnerScope::includesGlobal(),

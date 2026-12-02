@@ -18,6 +18,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
@@ -37,11 +38,15 @@ final readonly class ManageDocShareLinks implements DocumentSharing
             $owner = OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id);
 
             return OwnerContext::withOwner($owner, function () use ($doc, $data, $actions, $plainToken, $owner): array {
-                $link = $doc->shareLinks()->create([
+                $link = $doc->shareLinks()->make([
                     'token_hash' => hash('sha256', $plainToken),
                     'allowed_actions' => $actions,
                     'expires_at' => $data->expiresAt ?? CarbonImmutable::now()->addDays((int) config('docs.sharing.default_expiry_days', 30)),
                 ]);
+
+                if (! $link->save()) {
+                    throw new RuntimeException('Document share link creation was cancelled.');
+                }
 
                 return [
                     'link' => new IssuedShareLink((string) $link->getKey(), $plainToken, $actions),
@@ -123,10 +128,12 @@ final readonly class ManageDocShareLinks implements DocumentSharing
                 }
 
                 $link->setRelation('doc', $doc);
-                $link->forceFill([
+                if (! $link->forceFill([
                     'access_count' => (int) $link->access_count + 1,
                     'last_accessed_at' => CarbonImmutable::now(),
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Document share link access recording was cancelled.');
+                }
 
                 return $link;
             });

@@ -87,3 +87,18 @@ it('enforces minimum count of 1', function (): void {
         expect(EventWalkIn::query()->findOrFail($walkInId)->count)->toBe(1);
     });
 });
+
+it('rejects cancelled walk-in persistence', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $event = Event::factory()->freeOpenDoor()->published()->create();
+        $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+        EventWalkIn::saving(static fn (): bool => false);
+        EventFacade::fake([WalkInRecorded::class]);
+
+        expect(fn () => app(RecordWalkInAction::class)->execute('occurrence', (string) $occurrence->getKey(), count: 1))
+            ->toThrow(RuntimeException::class, 'Event walk-in recording was cancelled.');
+
+        expect(EventWalkIn::query()->where('event_id', $event->id)->exists())->toBeFalse();
+        EventFacade::assertNotDispatched(WalkInRecorded::class);
+    });
+});

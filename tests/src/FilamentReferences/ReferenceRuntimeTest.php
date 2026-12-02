@@ -105,6 +105,15 @@ it('rejects contributor changes without an explicit id set or write-owner contex
     expect(fn () => ManageReferenceContributors::sync($reference, ['role' => 'author', 'type' => $type]))
         ->toThrow(ValidationException::class);
 
+    expect(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['role' => ['author']])))->toThrow(ValidationException::class)
+        ->and(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['type' => [$type]])))->toThrow(ValidationException::class)
+        ->and(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['ids' => [[$contributor->getKey()]]])))->toThrow(ValidationException::class);
+
+    expect(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['ids' => array_fill(0, 501, $contributor->getKey())])))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['ids' => ['unexpected' => $contributor->getKey()]])))
+        ->toThrow(ValidationException::class);
+
     $otherOwner = User::factory()->create();
     expect(fn () => OwnerContext::withOwner($otherOwner, fn () => ManageReferenceContributors::sync($reference, $data)))
         ->toThrow(AuthorizationException::class);

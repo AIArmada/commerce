@@ -45,10 +45,7 @@ final class AcceptInvitationAction
                 throw new RuntimeException('Membership invitations and their subject must share a database connection.');
             }
 
-            $lockedInvitation = $guardedInvitation->newQuery()
-                ->lockForUpdate()
-                ->whereKey($guardedInvitation->getKey())
-                ->firstOrFail();
+            $lockedInvitation = $this->guard->findInvitationOrFail((string) $guardedInvitation->getKey(), lockForUpdate: true);
 
             if ($lockedInvitation->subject_type !== $lockedSubject->getMorphClass() || (string) $lockedInvitation->subject_id !== (string) $lockedSubject->getKey()) {
                 throw new RuntimeException('Membership request subject changed during processing.');

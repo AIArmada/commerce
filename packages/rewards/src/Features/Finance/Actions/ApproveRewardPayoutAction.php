@@ -15,6 +15,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Independent finance approval of a payout request.
@@ -109,23 +110,27 @@ final readonly class ApproveRewardPayoutAction
                 $evidence = $locked->evidence ?? [];
                 $evidence['approval_reason'] = $reason;
 
-                $locked->forceFill([
+                if (! $locked->forceFill([
                     'evidence' => $evidence,
                     'status' => RewardPayoutRequestStatus::Approved,
                     'approved_by' => $actorId,
                     'approved_at' => $decided,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Reward payout persistence was cancelled.');
+                }
             } else {
                 $evidence = $locked->evidence ?? [];
                 $reapprovals = $evidence['reapprovals'] ?? [];
                 $reapprovals[] = ['by' => $actorId, 'at' => $decided->toIso8601String(), 'attempt' => $attempt, 'reason' => $reason];
                 $evidence['reapprovals'] = $reapprovals;
 
-                $locked->forceFill([
+                if (! $locked->forceFill([
                     'status' => RewardPayoutRequestStatus::Approved,
                     'approved_by' => $actorId,
                     'evidence' => $evidence,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Reward payout persistence was cancelled.');
+                }
             }
 
             return $locked->refresh();

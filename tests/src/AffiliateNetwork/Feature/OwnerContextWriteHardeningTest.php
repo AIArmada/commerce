@@ -18,6 +18,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
  * @return array{0: User, 1: User, 2: AffiliateSite, 3: Affiliate}
@@ -153,4 +154,15 @@ describe('owner-context write hardening', function (): void {
         expect($balance)->toBe(99000)
             ->and((int) $site->fresh()->prepaid_balance_minor)->toBe(99000);
     });
+});
+
+test('rejects fulfillment for a leg whose creator owner was deleted', function (): void {
+    [$merchant, $creator, $site, $affiliate] = writeOwnerFixtures('orphan-fulfill');
+    $offer = writeOwnerOffer($merchant, $site);
+    $leg = OwnerContext::withOwner($creator, fn () => writeOwnerLeg($offer, $affiliate, 'WH-ORPHAN'));
+    User::query()->whereKey($creator->getKey())->delete();
+
+    expect(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'REF-ORPHAN'))
+        ->toThrow(ModelNotFoundException::class)
+        ->and($leg->fresh()->fulfilled_at)->toBeNull();
 });

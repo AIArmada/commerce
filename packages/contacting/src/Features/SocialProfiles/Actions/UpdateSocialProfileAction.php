@@ -34,12 +34,15 @@ final class UpdateSocialProfileAction
         $data = app(ValidateSocialProfileData::class)->execute($data);
 
         return $profile->getConnection()->transaction(function () use ($profile, $data): SocialProfile {
-            if (SocialProfile::ownerScopeConfig()->enabled) {
-                OwnerWriteGuard::findOrFailForOwner(SocialProfile::class, $profile->getKey());
-            }
+            $ownerEnabled = SocialProfile::ownerScopeConfig()->enabled;
+            $profile = $ownerEnabled
+                ? OwnerWriteGuard::findOrFailForOwner(SocialProfile::class, $profile->getKey())
+                : SocialProfile::query()->whereKey($profile->getKey())->firstOrFail();
 
             $parent = $profile->socialable()->lockForUpdate()->firstOrFail();
-            $profile = SocialProfile::query()->whereKey($profile->getKey())->lockForUpdate()->firstOrFail();
+            $profile = $ownerEnabled
+                ? OwnerWriteGuard::findOrFailForOwner(SocialProfile::class, $profile->getKey(), lockForUpdate: true)
+                : SocialProfile::query()->whereKey($profile->getKey())->lockForUpdate()->firstOrFail();
 
             if ((string) $profile->socialable_id !== (string) $parent->getKey()
                 || $profile->socialable_type !== $parent->getMorphClass()) {

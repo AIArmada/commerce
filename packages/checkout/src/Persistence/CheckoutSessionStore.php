@@ -10,19 +10,25 @@ use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\States\CheckoutState;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final readonly class CheckoutSessionStore
 {
     /** @param array<string, mixed> $attributes */
     public static function create(array $attributes): CheckoutSession
     {
-        return CheckoutSession::forceCreate($attributes);
+        $session = new CheckoutSession;
+        self::persist($session, $attributes);
+
+        return $session;
     }
 
     /** @param array<string, mixed> $attributes */
-    public static function persist(CheckoutSession $session, array $attributes): bool
+    public static function persist(CheckoutSession $session, array $attributes): void
     {
-        return $session->forceFill($attributes)->save();
+        if (! $session->forceFill($attributes)->save()) {
+            throw new RuntimeException('Checkout session persistence was cancelled.');
+        }
     }
 
     /**
@@ -114,6 +120,10 @@ final readonly class CheckoutSessionStore
     {
         $session->status->transitionTo($stateClass);
 
+        if ($session->isDirty()) {
+            throw new RuntimeException('Checkout session transition persistence was cancelled.');
+        }
+
         return $session;
     }
 
@@ -144,7 +154,9 @@ final readonly class CheckoutSessionStore
                 + $session->shipping_total
                 + $session->tax_total,
         );
-        $session->save();
+        if (! $session->save()) {
+            throw new RuntimeException('Checkout session totals persistence was cancelled.');
+        }
     }
 
     public static function incrementAttempt(CheckoutSession $session, string $gateway, int $retryLimit): int

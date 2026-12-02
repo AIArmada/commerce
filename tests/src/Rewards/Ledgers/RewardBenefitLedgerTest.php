@@ -176,6 +176,10 @@ it('redeems, fulfills, and consumes a point-funded benefit exactly', function ()
         ->and(benefitLedgerBalances($memberId, $program->family_key))
         ->toBe(['available' => 100, 'reserved' => 0, 'spent' => 400]);
 
+    expect(fn () => ConsumeRewardBenefitAction::run($issued, ['use_reference' => ['forged']], 'user', $memberId, 'member'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($issued->fresh()->status)->toBe(RewardBenefitGrantStatus::Issued);
+
     $consumed = ConsumeRewardBenefitAction::run(
         $issued,
         ['use_reference' => 'USED-1'],

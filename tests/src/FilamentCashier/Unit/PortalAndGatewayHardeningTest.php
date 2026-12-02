@@ -21,6 +21,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\User as AuthenticatableUser;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 
 beforeEach(function (): void {
     app()->register(CashierServiceProvider::class);
@@ -68,6 +69,9 @@ it('clamps subscription load-more increments and totals', function (): void {
     $page->loadMoreSubscriptions(-10);
 
     expect($page->perGatewayLimit)->toBe(200);
+
+    expect((new ReflectionProperty(ManageSubscriptions::class, 'perGatewayLimit'))->getAttributes(Locked::class))->toHaveCount(1)
+        ->and((new ReflectionProperty(ManageSubscriptions::class, 'hasMoreSubscriptions'))->getAttributes(Locked::class))->toHaveCount(1);
 });
 
 it('clamps invoice limits and slices the merged list', function (): void {

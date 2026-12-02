@@ -4,12 +4,32 @@ declare(strict_types=1);
 
 namespace AIArmada\Persons\Support;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LogicException;
 
 final class PersonsModelReferenceGuard
 {
+    public function lockTarget(Model $target, Model $dependent): Model
+    {
+        if (! $target->exists || $target->getKey() === null) {
+            throw new InvalidArgumentException('Assignment requires a persisted target.');
+        }
+
+        if ($target->getConnection() !== $dependent->getConnection()) {
+            throw new LogicException('Assignment requires a shared database connection with the target.');
+        }
+
+        return OwnerScopeOverride::withoutIncludeGlobal(fn (): Model => $target->newQuery()
+            ->whereKey($target->getKey())
+            ->lockForUpdate()
+            ->firstOrFail());
+    }
+
     /**
      * @param  class-string<Model>|null  $modelClass
      */
@@ -17,6 +37,10 @@ final class PersonsModelReferenceGuard
     {
         if ($id === null) {
             return null;
+        }
+
+        if ((! is_string($id) && ! is_int($id)) || (is_string($id) && mb_trim($id) === '')) {
+            throw new InvalidArgumentException(sprintf('The %s reference must be a non-empty scalar identifier.', $field));
         }
 
         if ($modelClass === null) {
@@ -31,6 +55,10 @@ final class PersonsModelReferenceGuard
                 'The configured model for %s must be an Eloquent model.',
                 $field,
             ));
+        }
+
+        if (in_array(HasUuids::class, class_uses_recursive($modelClass), true) && (! is_string($id) || ! Str::isUuid($id))) {
+            throw new InvalidArgumentException(sprintf('The %s reference must be a valid UUID.', $field));
         }
 
         if ($this->usesOwnerScope($modelClass)) {

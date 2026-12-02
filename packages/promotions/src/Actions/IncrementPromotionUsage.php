@@ -19,10 +19,12 @@ final readonly class IncrementPromotionUsage
                     ->orWhereColumn('usage_count', '<', 'usage_limit');
             });
 
-        if (OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass(Promotion::class);
+
+        if ($config->enabled) {
             $owned = OwnerWriteGuard::findOrFailForOwner(Promotion::class, $promotion->getKey());
-            $query->where('owner_type', $owned->owner_type)
-                ->where('owner_id', $owned->owner_id);
+            $query->where($config->ownerTypeColumn, $owned->getAttribute($config->ownerTypeColumn))
+                ->where($config->ownerIdColumn, $owned->getAttribute($config->ownerIdColumn));
         }
 
         if ($query->increment('usage_count') !== 1) {

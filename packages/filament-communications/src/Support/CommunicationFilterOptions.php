@@ -20,6 +20,7 @@ final class CommunicationFilterOptions
     {
         return [
             'email' => 'Email',
+            'mail' => 'Mail (Laravel)',
             'sms' => 'SMS',
             'push' => 'Push',
             'in_app' => 'In-App',

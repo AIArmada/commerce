@@ -6,6 +6,7 @@ namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
 
 final readonly class UpdateScopeLabel
 {
@@ -17,7 +18,9 @@ final readonly class UpdateScopeLabel
             ->first();
 
         if ($scope !== null && $scope->label !== $label) {
-            $scope->forceFill(['label' => $label])->save();
+            if (! $scope->forceFill(['label' => $label])->save()) {
+                throw new RuntimeException('Authorization scope label update was rejected.');
+            }
         }
     }
 }

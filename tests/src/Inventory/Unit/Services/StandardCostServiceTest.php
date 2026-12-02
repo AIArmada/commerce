@@ -239,3 +239,21 @@ it('keeps scheduled cost periods contiguous and restores the previous period whe
         ->and($service->getCostValueAt($item, $firstDate->addDay()))->toBe(100)
         ->and($service->getCostValueAt($item, $secondDate->addDay()))->toBe(300);
 });
+
+it('preserves the previous standard cost when replacement creation is cancelled', function (): void {
+    $item = InventoryItem::create(['name' => 'Cancelled standard cost']);
+    $service = new StandardCostService;
+    $cost = $service->setStandardCost($item, 500, CarbonImmutable::now()->subDay());
+
+    InventoryStandardCost::creating(static fn (): bool => false);
+
+    try {
+        expect(fn () => $service->setStandardCost($item, 600, CarbonImmutable::now()))
+            ->toThrow(RuntimeException::class, 'Standard cost creation was cancelled.')
+            ->and($cost->fresh()->effective_to)->toBeNull()
+            ->and($service->getCurrentCostValue($item))->toBe(500);
+    } finally {
+        InventoryStandardCost::flushEventListeners();
+        InventoryStandardCost::clearBootedModels();
+    }
+});

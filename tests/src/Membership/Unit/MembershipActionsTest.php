@@ -11,6 +11,10 @@ use AIArmada\Membership\Actions\RemoveMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 
 uses(MembershipTestCase::class);
 
@@ -242,3 +246,68 @@ it('refuses to silently downgrade an existing member through add-member', functi
     expect($pivot)->not->toBeNull()
         ->role->toBe(MemberRole::Admin->spatieRoleName());
 });
+
+it('rejects an unsaved subject with an existing subject key', function (): void {
+    $subject = new TestSubject;
+    $subject->setAttribute($subject->getKeyName(), $this->subject->getKey());
+
+    expect(fn () => AddMemberAction::make()->handle($subject, $this->user, MemberRole::Viewer))
+        ->toThrow(InvalidArgumentException::class, 'A persisted membership subject is required.')
+        ->and($this->subject->members()->count())->toBe(0);
+});
+
+it('rejects a member from another database connection before mutating memberships', function (): void {
+    config()->set('database.connections.membership_other', config('database.connections.' . config('database.default')));
+    $user = clone $this->user;
+    $user->setConnection('membership_other');
+
+    expect(fn () => AddMemberAction::make()->handle($this->subject, $user, MemberRole::Viewer))
+        ->toThrow(InvalidArgumentException::class, 'Membership writes require the member and subject to share a database connection.')
+        ->and($this->subject->members()->count())->toBe(0);
+});
+
+it('does not grant authorization roles when a custom pivot vetoes membership writes', function (): void {
+    $subject = VetoedMembershipPivotSubject::query()->findOrFail($this->subject->getKey());
+
+    expect(fn () => AddMemberAction::make()->handle($subject, $this->user, MemberRole::Viewer))
+        ->toThrow(RuntimeException::class, 'Membership persistence was cancelled.');
+
+    expect($subject->members()->count())->toBe(0)
+        ->and(Role::query()->where('name', MemberRole::Viewer->spatieRoleName())->exists())->toBeFalse();
+
+    AddMemberAction::make()->handle($this->subject, $this->user, MemberRole::Viewer);
+
+    expect(fn () => ChangeMemberRoleAction::make()->handle($subject, $this->user, MemberRole::Admin))
+        ->toThrow(RuntimeException::class, 'Membership persistence was cancelled.');
+
+    expect($subject->members()->firstOrFail()->pivot->role)->toBe(MemberRole::Viewer->spatieRoleName())
+        ->and(Role::query()->where('name', MemberRole::Admin->spatieRoleName())->exists())->toBeFalse();
+});
+
+final class VetoedMembershipPivotSubject extends Model
+{
+    use HasUuids;
+
+    protected $table = 'test_subjects';
+
+    public function membersTable(): string
+    {
+        return 'test_subject_members';
+    }
+
+    public function members(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, $this->membersTable(), 'test_subject_id', 'user_id')
+            ->using(VetoedMembershipPivot::class)
+            ->withPivot(['role', 'joined_at'])
+            ->withTimestamps();
+    }
+}
+
+final class VetoedMembershipPivot extends Pivot
+{
+    protected static function booted(): void
+    {
+        static::saving(static fn (): bool => false);
+    }
+}

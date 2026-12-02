@@ -71,15 +71,25 @@ final class ManageReferenceContributors
         abort_if(ReferenceResource::isReadOnly(), 403);
         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
-        if (is_array($data['ids'] ?? null)) {
-            $data['ids'] = array_map(fn (mixed $id): mixed => is_string($id) ? mb_strtolower(mb_trim($id)) : $id, $data['ids']);
+        $ids = $data['ids'] ?? null;
+
+        if (! is_array($ids) || ! array_is_list($ids) || count($ids) > 500) {
+            throw ValidationException::withMessages(['ids' => 'Select a list of at most 500 contributor UUIDs.']);
         }
 
+        foreach ($ids as $id) {
+            if (! is_string($id) || mb_strlen($id) > 128) {
+                throw ValidationException::withMessages(['ids' => 'The contributor selection must contain UUID strings.']);
+            }
+        }
+
+        $data['ids'] = array_map(static fn (string $id): string => mb_strtolower(mb_trim($id)), $ids);
+
         $data = Validator::make($data, [
-            'role' => ['required', Rule::in(array_keys(self::roles($record)))],
-            'type' => ['required', Rule::in(array_keys(self::types()))],
+            'role' => ['bail', 'required', 'string', Rule::in(array_keys(self::roles($record)))],
+            'type' => ['bail', 'required', 'string', Rule::in(array_keys(self::types()))],
             'ids' => ['present', 'array', 'max:500'],
-            'ids.*' => ['required', 'uuid', 'distinct:ignore_case'],
+            'ids.*' => ['bail', 'required', 'string', 'uuid', 'distinct:ignore_case'],
         ])->validate();
 
         try {

@@ -24,6 +24,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use UnitEnum;
 
@@ -260,6 +261,10 @@ final class MergeCustomersPage extends Page implements HasForms
 
     private function resolveCustomer(string $id): ?Customer
     {
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
         if (! OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled) {
             return Customer::find($id);
         }

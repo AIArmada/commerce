@@ -170,11 +170,11 @@ final class SocialProfile extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (SocialProfile $profile): void {
-            $profile->applyDefaultFlags();
-        });
-
         static::saving(function (SocialProfile $profile): void {
+            if (! $profile->exists) {
+                $profile->applyDefaultFlags();
+            }
+
             $profile->normalizeForSave();
             $profile->guardAllowedPlatform();
             $profile->guardSocialableOwner();
@@ -226,8 +226,8 @@ final class SocialProfile extends Model
 
     private function syncVerificationState(): void
     {
-        if (! $this->isDirty('is_verified')) {
-            return;
+        if ($this->exists && $this->isDirty(['platform', 'handle', 'normalized_url', 'external_id'])) {
+            $this->is_verified = false;
         }
 
         if ($this->is_verified) {

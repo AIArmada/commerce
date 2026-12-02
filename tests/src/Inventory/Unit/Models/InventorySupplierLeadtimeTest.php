@@ -439,3 +439,43 @@ describe('InventorySupplierLeadtime', function (): void {
         });
     });
 });
+
+it('preserves the previous primary supplier when promotion of its replacement is cancelled', function (): void {
+    $attributes = [
+        'inventoryable_type' => $this->item->getMorphClass(),
+        'inventoryable_id' => $this->item->getKey(),
+        'lead_time_days' => 5,
+        'lead_time_variance_days' => 1,
+        'minimum_order_quantity' => 10,
+        'order_multiple' => 1,
+        'currency' => 'USD',
+        'is_active' => true,
+    ];
+    $primary = InventorySupplierLeadtime::create([...$attributes, 'supplier_id' => '11111111-1111-1111-1111-111111111111', 'is_primary' => true]);
+    $secondary = InventorySupplierLeadtime::create([...$attributes, 'supplier_id' => '22222222-2222-2222-2222-222222222222', 'is_primary' => false]);
+
+    InventorySupplierLeadtime::saving(static fn (InventorySupplierLeadtime $row): ?bool => $row->is($secondary) && $row->is_primary ? false : null);
+
+    try {
+        expect(fn () => app(UpdateSupplierLeadtime::class)->markAsPrimary($secondary))
+            ->toThrow(RuntimeException::class, 'Primary supplier update was cancelled.')
+            ->and($primary->fresh()->is_primary)->toBeTrue()
+            ->and($secondary->fresh()->is_primary)->toBeFalse();
+    } finally {
+        InventorySupplierLeadtime::flushEventListeners();
+        InventorySupplierLeadtime::clearBootedModels();
+    }
+});
+
+it('rounds large order quantities exactly and rejects arithmetic overflow', function (): void {
+    $supplier = new InventorySupplierLeadtime([
+        'order_multiple' => 3,
+        'minimum_order_quantity' => 10,
+        'unit_cost_minor' => 2,
+    ]);
+
+    expect($supplier->roundToOrderMultiple(1))->toBe(12)
+        ->and($supplier->roundToOrderMultiple(9007199254740993))->toBe(9007199254740993)
+        ->and(fn () => $supplier->roundToOrderMultiple(PHP_INT_MAX))->toThrow(OverflowException::class)
+        ->and(fn () => $supplier->calculateOrderCost(PHP_INT_MAX - 1))->toThrow(OverflowException::class);
+});

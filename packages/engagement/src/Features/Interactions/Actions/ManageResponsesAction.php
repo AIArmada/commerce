@@ -15,7 +15,8 @@ use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use RuntimeException;
 
 final readonly class ManageResponsesAction
 {
@@ -55,14 +56,17 @@ final readonly class ManageResponsesAction
                     ->first();
 
                 if ($existing instanceof Response && $existing->status !== ResponseStatus::Active) {
-                    $existing->update([
+                    if (! $existing->update([
                         'response_type' => $responseType,
                         'status' => ResponseStatus::Active,
                         'responded_at' => CarbonImmutable::now(),
                         'visibility' => $visibility ?? $existing->visibility,
                         'changed_at' => null,
                         'cancelled_at' => null,
-                    ]);
+                    ])) {
+                        throw new RuntimeException('Response update was cancelled.');
+                    }
+
                     event(new ResponseCreated(
                         $existing->id,
                         $existing->responder_type,
@@ -80,17 +84,20 @@ final readonly class ManageResponsesAction
                 if ($existing instanceof Response) {
                     if ($existing->response_type === $responseType) {
                         if ($visibility !== null && $existing->visibility !== $visibility) {
-                            $existing->update([
+                            if (! $existing->update([
                                 'visibility' => $visibility,
                                 'changed_at' => CarbonImmutable::now(),
-                            ]);
+                            ])) {
+                                throw new RuntimeException('Response update was cancelled.');
+                            }
+
                         }
 
                         return $existing;
                     }
 
                     $oldType = $existing->response_type;
-                    $existing->update([
+                    if (! $existing->update([
                         'response_type' => $responseType,
                         'status' => ResponseStatus::Active,
                         'visibility' => $visibility ?? $existing->visibility,
@@ -100,7 +107,10 @@ final readonly class ManageResponsesAction
                             (array) $existing->metadata,
                             ['previous_response_type' => $oldType],
                         ),
-                    ]);
+                    ])) {
+                        throw new RuntimeException('Response update was cancelled.');
+                    }
+
                     event(new ResponseChanged(
                         $existing->id,
                         $existing->responder_type,
@@ -116,7 +126,7 @@ final readonly class ManageResponsesAction
                     return $existing;
                 }
 
-                $response = Response::query()->create([
+                $response = Response::query()->make([
                     'responder_type' => $actorIdentity['type'],
                     'responder_id' => $actorIdentity['id'],
                     'respondable_type' => $subjectIdentity['type'],
@@ -128,6 +138,10 @@ final readonly class ManageResponsesAction
                     'source' => $source,
                     'metadata' => $metadata,
                 ]);
+
+                if (! $response->save()) {
+                    throw new RuntimeException('Response creation was cancelled.');
+                }
 
                 event(new ResponseCreated(
                     $response->id,
@@ -142,11 +156,7 @@ final readonly class ManageResponsesAction
 
                 return $response;
             });
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException $exception) {
             $existing = Response::query()->forOwner()
                 ->where('responder_type', $actorIdentity['type'])
                 ->where('responder_id', $actorIdentity['id'])
@@ -180,7 +190,10 @@ final readonly class ManageResponsesAction
                 ->first();
 
             if ($response) {
-                $response->update(['status' => 'cancelled', 'cancelled_at' => CarbonImmutable::now()]);
+                if (! $response->update(['status' => 'cancelled', 'cancelled_at' => CarbonImmutable::now()])) {
+                    throw new RuntimeException('Response update was cancelled.');
+                }
+
                 event(new ResponseCancelled(
                     $response->id,
                     $response->responder_type,
@@ -208,10 +221,5 @@ final readonly class ManageResponsesAction
         if (! $allowed) {
             throw new AuthorizationException($message);
         }
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 }

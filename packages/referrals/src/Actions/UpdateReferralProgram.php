@@ -8,6 +8,7 @@ use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\Support\ReferralDatabase;
 use AIArmada\Referrals\Support\ReferralProgramAttributeNormalizer;
 use AIArmada\Referrals\Support\ReferralProgramGuard;
+use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -45,7 +46,9 @@ final class UpdateReferralProgram
             }
 
             $resolved->forceFill($normalizer->normalize($effective, forUpdate: true));
-            $resolved->save();
+            if (! $resolved->save()) {
+                throw new LogicException('Referral program update was cancelled.');
+            }
 
             return $resolved;
         });

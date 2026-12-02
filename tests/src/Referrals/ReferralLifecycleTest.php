@@ -15,6 +15,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Referrals\Actions\AcceptReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralProgram;
+use AIArmada\Referrals\Actions\ExpireReferralInvites;
 use AIArmada\Referrals\Actions\FulfillReferralReward;
 use AIArmada\Referrals\Actions\QualifyReferral;
 use AIArmada\Referrals\Actions\Results\ReferralInviteCreationResult;
@@ -1643,4 +1644,96 @@ it('keeps voucher replay and reversal inside the reward owner when include-globa
     expect($reversed->status)->toBe(ReferralRewardStatus::Reversed)
         ->and($ownerVoucher->fresh()->isActive())->toBeFalse()
         ->and($globalVoucher->fresh()->isActive())->toBeTrue();
+});
+
+it('does not issue or accept referral invitations when persistence is vetoed', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create(['email' => 'veto-referral@example.com']);
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+
+    ReferralInvite::saving(static fn (): bool => false);
+
+    expect(fn () => $this->newInvite($owner, $program, $referrer, 'another-veto@example.com'))
+        ->toThrow(LogicException::class, 'Referral invite creation was cancelled.')
+        ->and(fn () => $this->acceptInvite($owner, (string) $created->token, $invitee, $invitee->email))
+        ->toThrow(LogicException::class, 'Referral invite acceptance was cancelled.')
+        ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+});
+
+it('rolls back all qualification rewards when an invite update is vetoed', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create();
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+    $accepted = $this->acceptInvite($owner, (string) $created->token, $invitee, $invitee->email);
+
+    ReferralInvite::saving(static fn (): bool => false);
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => QualifyReferral::run($accepted, 'veto-qualification')))
+        ->toThrow(LogicException::class, 'Referral invite persistence was cancelled.');
+
+    OwnerContext::withOwner($owner, function () use ($accepted): void {
+        expect($accepted->fresh()->status)->toBe(ReferralInviteStatus::Accepted)
+            ->and($accepted->rewards()->count())->toBe(0);
+    });
+});
+
+it('does not count an invite expiry when persistence is cancelled', function (): void {
+    $start = CarbonImmutable::parse('2026-03-01 12:00:00 UTC');
+    CarbonImmutable::setTestNow($start);
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $program = $this->newProgram($owner, ['invite_expiry_days' => 1]);
+    $invite = $this->newInvite($owner, $program, $referrer, 'expiry-cancelled@example.com')->invite;
+
+    ReferralInvite::saving(static fn (ReferralInvite $record): ?bool => $record->status === ReferralInviteStatus::Expired ? false : null);
+
+    try {
+        expect(fn () => app(ExpireReferralInvites::class)->handle($start->addDays(2)))
+            ->toThrow(RuntimeException::class, 'Referral invite expiry was cancelled.');
+
+        expect($invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+    } finally {
+        ReferralInvite::flushEventListeners();
+        ReferralInvite::clearBootedModels();
+    }
+});
+
+it('rejects malformed referral identifiers before querying UUID columns', function (): void {
+    $guard = app(ReferralProgramGuard::class);
+
+    expect(fn () => $guard->program('invalid-uuid'))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $guard->invite('invalid-uuid'))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $guard->reward('invalid-uuid'))->toThrow(ModelNotFoundException::class);
+});
+
+it('rejects cancelled referral program writes without returning unpersisted state', function (): void {
+    $owner = $this->newOwner();
+    $program = $this->newProgram($owner);
+    $originalName = $program->name;
+
+    ReferralProgram::saving(static fn (): bool => false);
+
+    try {
+        expect(fn () => $this->newProgram($owner, ['slug' => 'cancelled-program']))
+            ->toThrow(LogicException::class, 'Referral program creation was cancelled.');
+
+        OwnerContext::withOwner($owner, function () use ($program, $originalName): void {
+            expect(fn () => UpdateReferralProgram::run($program, ['name' => 'Cancelled update']))
+                ->toThrow(LogicException::class, 'Referral program update was cancelled.');
+
+            expect(fn () => app(TransitionReferralProgramStatus::class)->handle($program->id, ReferralProgramStatus::Paused, ReferralProgramStatus::Active))
+                ->toThrow(LogicException::class, 'Referral program transition was cancelled.');
+
+            expect($program->fresh()->name)->toBe($originalName)
+                ->and($program->fresh()->status)->toBe(ReferralProgramStatus::Active)
+                ->and(ReferralProgram::query()->where('slug', 'cancelled-program')->exists())->toBeFalse();
+        });
+    } finally {
+        ReferralProgram::flushEventListeners();
+        ReferralProgram::clearBootedModels();
+    }
 });

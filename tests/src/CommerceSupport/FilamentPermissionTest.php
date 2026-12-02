@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
+use Filament\Facades\Filament;
+use Filament\Panel;
+use Illuminate\Contracts\Auth\Guard;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\Process\Process;
 
 it('rechecks super-admin roles without authz instead of caching an uninvalidated verdict', function (): void {
@@ -58,4 +64,17 @@ it('rechecks super-admin roles without authz instead of caching an uninvalidated
     $process->mustRun();
 
     expect($process->isSuccessful())->toBeTrue();
+});
+
+it('does not inherit default guard privileges in an unauthenticated panel', function (): void {
+    $actor = User::factory()->create();
+    $this->actingAs($actor);
+    Gate::define('test-panel-ability', static fn (): bool => true);
+
+    $guard = Mockery::mock(Guard::class);
+    $guard->shouldReceive('user')->andReturn(null);
+    Filament::shouldReceive('getCurrentPanel')->andReturn(Panel::make()->id('isolated'));
+    Filament::shouldReceive('auth')->andReturn($guard);
+
+    expect(FilamentPermission::hasAbility('test-panel-ability'))->toBeFalse();
 });

@@ -15,9 +15,9 @@ use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 use ValueError;
 
 final class ApplyForMembershipAction
@@ -51,10 +51,16 @@ final class ApplyForMembershipAction
         $subjectId = (string) $subject->getKey();
         $applicantId = (string) $user->getKey();
         $created = false;
+        $connection = (new MembershipApplication)->getConnection();
+
+        if ($connection !== $subject->getConnection()) {
+            throw new RuntimeException('Membership applications and their subject must share a database connection.');
+        }
 
         try {
-            $application = DB::transaction(function () use ($applicantId, $justification, $meta, $subject, $subjectId, $subjectType, &$created): MembershipApplication {
-                $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+            $application = $connection->transaction(function () use ($applicantId, $justification, $meta, $subject, $subjectId, $subjectType, &$created): MembershipApplication {
+                $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+                $this->subjectGuard->validate($lockedSubject);
 
                 $existing = $this->pendingApplicationQuery($subjectType, $subjectId, $applicantId)
                     ->lockForUpdate()
@@ -75,7 +81,9 @@ final class ApplyForMembershipAction
                     'meta' => $meta,
                 ]);
                 $application->forceFill(['status' => ApplicationStatus::Pending]);
-                $application->save();
+                if (! $application->save()) {
+                    throw new RuntimeException('Membership application submission was cancelled.');
+                }
 
                 return $application;
             });
@@ -92,7 +100,7 @@ final class ApplyForMembershipAction
             return $application;
         }
 
-        DB::afterCommit(static function () use ($application): void {
+        $connection->afterCommit(static function () use ($application): void {
             MembershipApplicationSubmitted::dispatch($application);
 
             if (app()->bound(MembershipApplicationNotifier::class)) {
