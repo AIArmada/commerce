@@ -1644,3 +1644,19 @@ it('keeps voucher replay and reversal inside the reward owner when include-globa
         ->and($ownerVoucher->fresh()->isActive())->toBeFalse()
         ->and($globalVoucher->fresh()->isActive())->toBeTrue();
 });
+
+it('does not issue or accept referral invitations when persistence is vetoed', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create(['email' => 'veto-referral@example.com']);
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+
+    ReferralInvite::saving(static fn (): bool => false);
+
+    expect(fn () => $this->newInvite($owner, $program, $referrer, 'another-veto@example.com'))
+        ->toThrow(LogicException::class, 'Referral invite creation was cancelled.')
+        ->and(fn () => $this->acceptInvite($owner, (string) $created->token, $invitee, $invitee->email))
+        ->toThrow(LogicException::class, 'Referral invite acceptance was cancelled.')
+        ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+});

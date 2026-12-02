@@ -43,7 +43,9 @@ final class RevokeReferralInvite
             $lockedInvite->metadata = $metadata;
             $lockedInvite->status = ReferralInviteStatus::Revoked;
             $lockedInvite->revoked_at = CarbonImmutable::now();
-            $lockedInvite->save();
+            if (! $lockedInvite->save()) {
+                throw new LogicException('Referral invite revocation was cancelled.');
+            }
 
             return $lockedInvite;
         });

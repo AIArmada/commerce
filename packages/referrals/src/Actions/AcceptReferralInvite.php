@@ -52,7 +52,9 @@ final class AcceptReferralInvite
                 'status' => ReferralInviteStatus::Accepted,
                 'accepted_at' => CarbonImmutable::now(),
             ]);
-            $lockedInvite->save();
+            if (! $lockedInvite->save()) {
+                throw new LogicException('Referral invite acceptance was cancelled.');
+            }
 
             return $lockedInvite;
         });

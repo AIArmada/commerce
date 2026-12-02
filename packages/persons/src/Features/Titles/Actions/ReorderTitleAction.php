@@ -9,6 +9,7 @@ use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use AIArmada\Persons\Features\Titles\Support\TitleSortOrderExpression;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use RuntimeException;
@@ -110,6 +111,12 @@ final class ReorderTitleAction
     /** @param list<string> $categoryIds */
     private function lockCategories(array $categoryIds): void
     {
+        foreach ($categoryIds as $categoryId) {
+            if (! Str::isUuid($categoryId)) {
+                throw ValidationException::withMessages(['category_id' => 'The selected title category does not exist.']);
+            }
+        }
+
         $categoryIds = array_values(array_unique($categoryIds));
         $categories = TitleCategory::query()
             ->whereKey($categoryIds)

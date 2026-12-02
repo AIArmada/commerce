@@ -390,3 +390,12 @@ it('nulls title assignment issuer ids when a title issuer is deleted', function 
         ->and(TitleIssuer::query()->whereKey($issuer->id)->exists())->toBeFalse()
         ->and($assignment->fresh()?->issuer_id)->toBeNull();
 });
+
+it('rejects malformed title categories without querying UUID columns', function (): void {
+    expect(fn () => app(ReorderTitleAction::class)->create([
+        'category_id' => 'not-a-uuid',
+        'name' => 'Invalid category',
+        'usage_position' => TitleUsagePosition::BeforeName,
+        'sort_order' => 1,
+    ]))->toThrow(ValidationException::class);
+});

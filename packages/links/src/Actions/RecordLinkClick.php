@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class RecordLinkClick
 {
@@ -112,7 +113,9 @@ final class RecordLinkClick
                 $click->subject_type = $this->nullableIdentity($locked->subject_type);
                 $click->subject_id = $this->nullableIdentity($locked->subject_id);
                 $click->setConnection($locked->getConnectionName());
-                $click->save();
+                if (! $click->save()) {
+                    throw new RuntimeException('Link click recording was cancelled.');
+                }
 
                 $locked->total_clicks++;
 
@@ -128,7 +131,10 @@ final class RecordLinkClick
                     $locked->last_clicked_at = $click->occurred_at;
                 }
 
-                $locked->save();
+                if (! $locked->save()) {
+                    throw new RuntimeException('Link click counter persistence was cancelled.');
+                }
+
                 $link->setRawAttributes($locked->getAttributes(), true);
             });
         });
