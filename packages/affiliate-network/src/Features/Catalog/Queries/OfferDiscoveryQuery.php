@@ -9,7 +9,6 @@ use AIArmada\AffiliateNetwork\Data\OfferDiscoveryPage;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
-use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use AIArmada\CommerceSupport\Support\LikeSearch;
@@ -188,7 +187,7 @@ final class OfferDiscoveryQuery
 
         $decoded = base64_decode($filter->cursor, true);
 
-        if ($decoded === false || strlen($decoded) > 512) {
+        if ($decoded === false || mb_strlen($decoded, '8bit') > 512) {
             throw new InvalidArgumentException('Invalid discovery cursor.');
         }
 
