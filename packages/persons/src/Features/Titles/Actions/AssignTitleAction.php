@@ -33,7 +33,7 @@ final class AssignTitleAction
 
         return $assignment->getConnection()->transaction(function () use ($titleable, $titleId, $validated, $assignment): TitleAssignment {
             $target = app(PersonsModelReferenceGuard::class)->lockTarget($titleable, $assignment);
-            $title = Title::query()->whereKey($titleId)->lockForUpdate()->firstOrFail();
+            $title = Title::query()->whereKey($titleId)->sharedLock()->firstOrFail();
 
             $existing = TitleAssignment::query()
                 ->where('titleable_type', $target->getMorphClass())
@@ -81,6 +81,20 @@ final class AssignTitleAction
     public function update(Person $person, TitleAssignment $assignment, array $attributes): TitleAssignment
     {
         return $person->getConnection()->transaction(function () use ($person, $assignment, $attributes): TitleAssignment {
+            app(PersonsModelReferenceGuard::class)->lockTarget($person, new TitleAssignment);
+
+            if (isset($attributes['title_id'])) {
+                $reference = $attributes['title_id'];
+
+                if (! is_string($reference) || ! Str::isUuid($reference)) {
+                    throw new InvalidArgumentException('A valid assignment reference is required.');
+                }
+
+                if (! Title::query()->whereKey($reference)->sharedLock()->first()) {
+                    throw new InvalidArgumentException('The title assignment must reference a persisted title.');
+                }
+            }
+
             $record = $this->lockAssignment($person, $assignment);
             $reference = $attributes['title_id'] ?? $record->title_id;
             unset($attributes['title_id']);
@@ -104,6 +118,8 @@ final class AssignTitleAction
     public function delete(Person $person, TitleAssignment $assignment): bool
     {
         return $person->getConnection()->transaction(function () use ($person, $assignment): bool {
+            app(PersonsModelReferenceGuard::class)->lockTarget($person, new TitleAssignment);
+
             return (bool) $this->lockAssignment($person, $assignment)->delete();
         });
     }
@@ -113,8 +129,6 @@ final class AssignTitleAction
         if (! $person->exists || $person->getKey() === null || ! $assignment->exists || $assignment->getKey() === null) {
             throw new InvalidArgumentException('Person and assignment must be persisted.');
         }
-
-        app(PersonsModelReferenceGuard::class)->lockTarget($person, new TitleAssignment);
 
         $record = TitleAssignment::query()
             ->where('titleable_type', $person->getMorphClass())
@@ -167,8 +181,8 @@ final class AssignTitleAction
 
         $issuerId = $attributes['issuer_id'] ?? null;
 
-        if ($issuerId !== null && (! is_string($issuerId) || mb_trim($issuerId) === '')) {
-            throw new InvalidArgumentException('Title assignment issuer id must be a non-empty string.');
+        if ($issuerId !== null && (! is_string($issuerId) || ! Str::isUuid($issuerId))) {
+            throw new InvalidArgumentException('Title assignment issuer id must be a valid UUID.');
         }
 
         return $attributes;

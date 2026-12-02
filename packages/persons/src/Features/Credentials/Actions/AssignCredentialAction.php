@@ -33,7 +33,7 @@ final class AssignCredentialAction
 
         return $assignment->getConnection()->transaction(function () use ($credentialable, $credentialId, $validated, $assignment): CredentialAssignment {
             $target = app(PersonsModelReferenceGuard::class)->lockTarget($credentialable, $assignment);
-            $credential = CredentialDefinition::query()->whereKey($credentialId)->lockForUpdate()->firstOrFail();
+            $credential = CredentialDefinition::query()->whereKey($credentialId)->sharedLock()->firstOrFail();
 
             $existing = CredentialAssignment::query()
                 ->where('credentialable_type', $target->getMorphClass())
@@ -81,6 +81,20 @@ final class AssignCredentialAction
     public function update(Person $person, CredentialAssignment $assignment, array $attributes): CredentialAssignment
     {
         return $person->getConnection()->transaction(function () use ($person, $assignment, $attributes): CredentialAssignment {
+            app(PersonsModelReferenceGuard::class)->lockTarget($person, new CredentialAssignment);
+
+            if (isset($attributes['credential_id'])) {
+                $reference = $attributes['credential_id'];
+
+                if (! is_string($reference) || ! Str::isUuid($reference)) {
+                    throw new InvalidArgumentException('A valid assignment reference is required.');
+                }
+
+                if (! CredentialDefinition::query()->whereKey($reference)->sharedLock()->first()) {
+                    throw new InvalidArgumentException('The credential assignment must reference a persisted credential.');
+                }
+            }
+
             $record = $this->lockAssignment($person, $assignment);
             $reference = $attributes['credential_id'] ?? $record->credential_id;
             unset($attributes['credential_id']);
@@ -104,6 +118,8 @@ final class AssignCredentialAction
     public function delete(Person $person, CredentialAssignment $assignment): bool
     {
         return $person->getConnection()->transaction(function () use ($person, $assignment): bool {
+            app(PersonsModelReferenceGuard::class)->lockTarget($person, new CredentialAssignment);
+
             return (bool) $this->lockAssignment($person, $assignment)->delete();
         });
     }
@@ -113,8 +129,6 @@ final class AssignCredentialAction
         if (! $person->exists || $person->getKey() === null || ! $assignment->exists || $assignment->getKey() === null) {
             throw new InvalidArgumentException('Person and assignment must be persisted.');
         }
-
-        app(PersonsModelReferenceGuard::class)->lockTarget($person, new CredentialAssignment);
 
         $record = CredentialAssignment::query()
             ->where('credentialable_type', $person->getMorphClass())
