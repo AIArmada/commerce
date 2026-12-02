@@ -10,6 +10,7 @@ use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService;
 use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
 use AIArmada\Jnt\Services\JntExpressService;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 
 uses(FilamentJntTestCase::class);
@@ -34,6 +35,7 @@ it('debounces repeated SyncTrackingAction carrier polling within the configured 
         'password' => bcrypt('password'),
     ]);
     $this->actingAs($user);
+    Gate::define('update', static fn (): bool => true);
 
     app()->instance(
         JntTrackingService::class,

@@ -58,7 +58,9 @@ final class ImpersonateManager implements ImpersonationApi
      */
     public function getImpersonatorGuardName(): ?string
     {
-        return session(self::SESSION_IMPERSONATOR_GUARD);
+        $guard = session(self::SESSION_IMPERSONATOR_GUARD);
+
+        return is_string($guard) && $guard !== '' ? $guard : null;
     }
 
     /**
@@ -66,7 +68,9 @@ final class ImpersonateManager implements ImpersonationApi
      */
     public function getImpersonatedGuardName(): ?string
     {
-        return session(self::SESSION_IMPERSONATED_GUARD);
+        $guard = session(self::SESSION_IMPERSONATED_GUARD);
+
+        return is_string($guard) && $guard !== '' ? $guard : null;
     }
 
     /**
@@ -74,7 +78,9 @@ final class ImpersonateManager implements ImpersonationApi
      */
     public function getBackTo(): ?string
     {
-        return session(self::SESSION_BACK_TO);
+        $backTo = session(self::SESSION_BACK_TO);
+
+        return is_string($backTo) ? $backTo : null;
     }
 
     /**
@@ -175,14 +181,26 @@ final class ImpersonateManager implements ImpersonationApi
         $impersonatorId = $this->getImpersonatorId();
         $backTo = $this->getBackTo();
 
-        if ($impersonatedGuardName === null || $impersonatorGuardName === null || $impersonatorId === null) {
-            $this->clear();
+        if ($impersonatedGuardName === null || $impersonatorGuardName === null
+            || (! is_string($impersonatorId) && ! is_int($impersonatorId))
+            || $impersonatorId === ''
+            || ! is_array(config("auth.guards.{$impersonatedGuardName}"))
+            || ! is_array(config("auth.guards.{$impersonatorGuardName}"))) {
+            $this->terminateCorruptedSession();
 
             return false;
         }
 
-        $impersonated = $this->app['auth']->guard($impersonatedGuardName)->user();
-        $impersonator = $this->findUserById($impersonatorId, $impersonatorGuardName);
+        try {
+            $impersonated = $this->getSessionGuard($impersonatedGuardName)->user();
+            $this->getSessionGuard($impersonatorGuardName);
+            $impersonator = $this->findUserById($impersonatorId, $impersonatorGuardName);
+        } catch (Throwable $exception) {
+            $this->terminateCorruptedSession();
+            report($exception);
+
+            return false;
+        }
 
         if ($impersonated === null || $impersonator === null) {
             $this->clearGuardIdentity($impersonatedGuardName);
@@ -401,6 +419,27 @@ final class ImpersonateManager implements ImpersonationApi
         }
 
         return true;
+    }
+
+    private function terminateCorruptedSession(): void
+    {
+        foreach (array_keys((array) config('auth.guards', [])) as $guardName) {
+            if (! is_string($guardName)) {
+                continue;
+            }
+
+            try {
+                if ($this->app['auth']->guard($guardName) instanceof SessionGuard) {
+                    $this->clearGuardIdentity($guardName);
+                }
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        $this->clear();
+        $this->rotateSessionId();
+        session()->save();
     }
 
     private function clearGuardIdentity(string $guardName): void

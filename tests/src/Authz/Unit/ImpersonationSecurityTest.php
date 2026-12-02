@@ -233,3 +233,23 @@ it('allows a cross-guard take for distinct authenticatables sharing an identifie
         ->and(session()->has('password_hash_admin'))->toBeTrue()
         ->and(auth()->guard('admin')->user())->toBeInstanceOf(ImpersonationCrossGuardUser::class);
 });
+
+it('terminates the switched identity if impersonation guard metadata is corrupted', function (mixed $guard): void {
+    config()->set('authz.scopes.enforce', false);
+    $actor = User::factory()->create();
+    $target = User::factory()->create();
+    $actor->assignRole(Role::findOrCreate((string) config('authz.super_admin_role'), 'web'));
+    $this->be($actor);
+
+    $manager = app(ImpersonateManager::class);
+    expect($manager->take($actor, $target, 'web'))->toBeTrue();
+    session()->put(ImpersonateManager::SESSION_IMPERSONATED_GUARD, $guard);
+
+    expect($manager->leave())->toBeFalse()
+        ->and($manager->isImpersonating())->toBeFalse()
+        ->and(auth()->guard('web')->check())->toBeFalse();
+})->with([
+    [null],
+    [['invalid']],
+    ['nonexistent-guard'],
+]);

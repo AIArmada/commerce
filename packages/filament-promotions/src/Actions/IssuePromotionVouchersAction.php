@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPromotions\Actions;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Actions\IssueVouchersFromPromotion;
@@ -15,6 +14,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 final class IssuePromotionVouchersAction extends Action
@@ -45,7 +45,7 @@ final class IssuePromotionVouchersAction extends Action
                 ->default(static function (Promotion $record): string {
                     $seed = $record->code ?? $record->name;
 
-                    return Str::upper(Str::slug($seed, '-'));
+                    return mb_substr(Str::upper(Str::slug($seed, '-')), 0, 40);
                 })
                 ->helperText('Optional prefix for generated voucher codes.'),
         ]);
@@ -85,12 +85,20 @@ final class IssuePromotionVouchersAction extends Action
      */
     public static function clampIssueCount(mixed $value): int
     {
+        if (! is_int($value) && (! is_string($value) || preg_match('/^-?[0-9]+$/D', $value) !== 1)) {
+            throw ValidationException::withMessages(['count' => 'Enter a whole voucher count.']);
+        }
+
         return min(max(1, (int) $value), 100);
     }
 
     private function resolvePromotion(Promotion $record): Promotion
     {
-        if (! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
+        if (! $record->exists || ! Str::isUuid((string) $record->getKey())) {
+            throw ValidationException::withMessages(['promotion' => 'Select an existing promotion.']);
+        }
+
+        if (! OwnerScopeConfigFactory::forModelClass(Promotion::class)->enabled) {
             return $record;
         }
 
@@ -98,7 +106,6 @@ final class IssuePromotionVouchersAction extends Action
         $promotion = OwnerWriteGuard::findOrFailForOwner(
             Promotion::class,
             (string) $record->getKey(),
-            OwnerContext::resolve(),
             includeGlobal: false,
             message: 'Promotion is not accessible in the current owner scope.',
         );
@@ -108,8 +115,12 @@ final class IssuePromotionVouchersAction extends Action
 
     private function normalizeCodePrefix(mixed $value): ?string
     {
-        if (! is_string($value)) {
+        if ($value === null) {
             return null;
+        }
+
+        if (! is_string($value) || mb_strlen($value) > 40) {
+            throw ValidationException::withMessages(['code_prefix' => 'Enter a code prefix of at most 40 characters.']);
         }
 
         $normalized = mb_trim($value);

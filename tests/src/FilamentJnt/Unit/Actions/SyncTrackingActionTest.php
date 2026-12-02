@@ -21,7 +21,6 @@ it('is only visible when the order has a tracking number', function (): void {
         'password' => bcrypt('password'),
     ]);
     $this->actingAs($user);
-
     $order = JntOrder::query()->create([
         'order_id' => 'ORD-10',
         'customer_code' => 'CUST',
@@ -65,6 +64,7 @@ it('syncs tracking and shows a success notification when authenticated', functio
     ]);
 
     $this->actingAs($user);
+    Gate::define('update', static fn (): bool => true);
 
     $called = false;
 
@@ -106,6 +106,7 @@ it('handles sync failures and shows a failure notification', function (): void {
     ]);
 
     $this->actingAs($user);
+    Gate::define('update', static fn (): bool => true);
 
     app()->bind(SyncStoredTracking::class, fn () => new class implements SyncStoredTracking
     {
@@ -142,6 +143,7 @@ it('blocks syncing global rows without explicit global context', function (): vo
     ]);
 
     $this->actingAs($user);
+    Gate::define('update', static fn (): bool => true);
 
     $called = false;
 
@@ -187,4 +189,22 @@ it('rejects synchronization without a tracking number at the domain boundary', f
 
     expect(fn () => app(SyncStoredTracking::class)->execute($order->id))
         ->toThrow(DomainException::class);
+});
+
+it('denies direct tracking action execution when the panel user lacks permission', function (): void {
+    $this->actingAs(User::factory()->create());
+    Gate::before(static fn (): bool => false);
+
+    $order = JntOrder::query()->create([
+        'order_id' => 'ORD-DENIED-SYNC',
+        'customer_code' => 'CUST',
+        'tracking_number' => 'TRK-DENIED',
+    ]);
+    $service = Mockery::mock(SyncStoredTracking::class);
+    $service->shouldNotReceive('execute');
+    app()->instance(SyncStoredTracking::class, $service);
+
+    (SyncTrackingAction::make()->record($order)->getActionFunction())($order);
+
+    expect(collect(sent_filament_notifications())->last()['title'])->toBe('Not Authorized');
 });

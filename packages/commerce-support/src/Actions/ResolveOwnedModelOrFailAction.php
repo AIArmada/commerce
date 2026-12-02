@@ -10,7 +10,9 @@ use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -83,6 +85,10 @@ final class ResolveOwnedModelOrFailAction
                 '%s does not implement owner scoping. Use the HasOwner trait before using OwnerWriteGuard.',
                 $modelClass,
             ));
+        }
+
+        if (in_array(HasUuids::class, class_uses_recursive($query->getModel()), true) && (! is_string($id) || ! Str::isUuid($id))) {
+            throw new AuthorizationException($message ?? 'Referenced record is not accessible in the current owner scope.');
         }
 
         if ($lockForUpdate) {
