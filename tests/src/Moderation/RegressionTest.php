@@ -16,6 +16,7 @@ use AIArmada\Moderation\Traits\HasBlocks;
 use AIArmada\Moderation\Traits\HasModerationActions;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -351,4 +352,41 @@ test('enforces moderation metadata size in bytes', function (): void {
         'Oversized metadata',
         metadata: $metadata,
     ))->toThrow(InvalidArgumentException::class, '65535 bytes');
+});
+
+test('respects the target owner boundary independently of moderation owner configuration', function (): void {
+    config()->set('moderation.owner.enabled', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', true);
+
+    $owner = User::factory()->create();
+    $visitor = User::factory()->create();
+    $target = OwnerContext::withOwner($owner, fn (): Customer => Customer::create([
+        'first_name' => 'Owned',
+        'last_name' => 'Target',
+    ]));
+    $global = OwnerContext::withOwner(null, fn (): Customer => Customer::create([
+        'first_name' => 'Global',
+        'last_name' => 'Target',
+    ]));
+
+    OwnerContext::withOwner($visitor, function () use ($target, $global): void {
+        expect(fn () => app(BlockEntityAction::class)->execute($target))
+            ->toThrow(AuthorizationException::class)
+            ->and(fn () => app(RecordModerationAction::class)->execute($global, ModerationActionType::Warn, 'Review'))
+            ->toThrow(AuthorizationException::class);
+    });
+
+    expect(Block::query()->count())->toBe(0)
+        ->and(ModerationAction::query()->count())->toBe(0);
+});
+
+test('rejects malformed UUID actor references without a database cast failure', function (): void {
+    expect(fn () => $this->entity->block(blockedById: 'invalid-uuid', blockedByType: User::class))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $this->entity->recordModerationAction(ModerationActionType::Warn, 'Review', actionedById: 'invalid-uuid', actionedByType: User::class))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect(Block::query()->count())->toBe(0)
+        ->and(ModerationAction::query()->count())->toBe(0);
 });

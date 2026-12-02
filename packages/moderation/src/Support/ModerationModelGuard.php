@@ -4,40 +4,27 @@ declare(strict_types=1);
 
 namespace AIArmada\Moderation\Support;
 
-use AIArmada\CommerceSupport\Contracts\OwnerScopeConfigurable;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class ModerationModelGuard
 {
-    public function validateTarget(Model $model): void
+    public function validateTarget(Model $model, bool $lockForUpdate = false): void
     {
         if (! $model->exists || $model->getKey() === null) {
             throw new InvalidArgumentException('Moderation requires a persisted target or actor.');
         }
 
-        if (! OwnerScopeConfigFactory::fromConfig('moderation.owner')->enabled) {
-            $model->newQuery()->whereKey($model->getKey())->firstOrFail();
-
-            return;
-        }
-
-        if ($model instanceof OwnerScopeConfigurable && ! $model::ownerScopeConfig()->enabled) {
-            $model->newQuery()->whereKey($model->getKey())->firstOrFail();
-
-            return;
-        }
-
-        if (! $model instanceof OwnerScopeConfigurable && ! method_exists($model::class, 'ownerScopeConfig')) {
-            $model->newQuery()->whereKey($model->getKey())->firstOrFail();
-
-            return;
-        }
-
-        OwnerWriteGuard::findOrFailForOwner($model::class, $model->getKey());
+        $this->resolveModel($model, (string) $model->getKey(), $lockForUpdate);
     }
 
     public function validateActor(Model $actor): void
@@ -52,7 +39,7 @@ final readonly class ModerationModelGuard
             return null;
         }
 
-        if ($id === null || $type === null) {
+        if ($id === null || $type === null || mb_trim($id) === '' || mb_trim($type) === '') {
             throw new InvalidArgumentException('Both moderation actor ID and type are required.');
         }
 
@@ -64,15 +51,51 @@ final readonly class ModerationModelGuard
 
         $this->assertAllowedActor($class, $type);
 
-        if (! OwnerScopeConfigFactory::fromConfig('moderation.owner')->enabled) {
-            return (new $class)->newQuery()->findOrFail($id);
+        return $this->resolveModel(new $class, $id);
+    }
+
+    private function resolveModel(Model $model, string $id, bool $lockForUpdate = false): Model
+    {
+        if (in_array(HasUuids::class, class_uses_recursive($model), true) && ! Str::isUuid($id)) {
+            throw (new ModelNotFoundException)->setModel($model::class, $id);
         }
 
-        if (method_exists($class, 'ownerScopeConfig') && $class::ownerScopeConfig()->enabled) {
-            return OwnerWriteGuard::findOrFailForOwner($class, $id);
+        $query = $model->newQuery();
+        $scoped = method_exists($model, 'ownerScopeConfig') || method_exists($model, 'scopeForOwner');
+
+        if ($scoped) {
+            $config = OwnerScopeConfigFactory::forModelClass($model::class);
+
+            if ($config->enabled) {
+                $owner = OwnerContext::resolveConfigured($config);
+                OwnerContext::assertResolvedOrExplicitGlobal($owner);
+                $query = OwnerQuery::applyToEloquentBuilder(
+                    $query->withoutGlobalScope(OwnerScope::class),
+                    $owner,
+                    false,
+                    $config->ownerTypeColumn,
+                    $config->ownerIdColumn,
+                );
+            } else {
+                $scoped = false;
+            }
         }
 
-        return (new $class)->newQuery()->findOrFail($id);
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
+        $record = $query->whereKey($id)->first();
+
+        if ($record instanceof Model) {
+            return $record;
+        }
+
+        if ($scoped) {
+            throw new AuthorizationException('Referenced record is not accessible in the current owner scope.');
+        }
+
+        throw (new ModelNotFoundException)->setModel($model::class, $id);
     }
 
     /** @param array<array-key, mixed>|null $metadata */

@@ -40,12 +40,6 @@ final readonly class RecordModerationAction
         }
 
         $this->guard->validatePayload($notes, $metadata);
-        $this->guard->validateTarget($actionable);
-
-        if ($actionedBy !== null) {
-            $this->guard->validateActor($actionedBy);
-        }
-
         $connection = (new ModerationAction)->getConnection();
 
         if ($actionable->getConnection() !== $connection) {
@@ -53,7 +47,11 @@ final readonly class RecordModerationAction
         }
 
         return $connection->transaction(function () use ($actionable, $actionedBy, $type, $reason, $notes, $metadata): ModerationAction {
-            $actionable->newQuery()->whereKey($actionable->getKey())->lockForUpdate()->firstOrFail();
+            $this->guard->validateTarget($actionable, lockForUpdate: true);
+
+            if ($actionedBy !== null) {
+                $this->guard->validateActor($actionedBy);
+            }
 
             $record = new ModerationAction([
                 'actionable_type' => $actionable->getMorphClass(),

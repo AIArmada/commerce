@@ -34,12 +34,6 @@ final readonly class BlockEntityAction
             (int) config('moderation.defaults.block_duration_days', 30),
         );
 
-        $this->guard->validateTarget($blockable);
-
-        if ($blockedBy !== null) {
-            $this->guard->validateActor($blockedBy);
-        }
-
         $connection = (new Block)->getConnection();
 
         if ($blockable->getConnection() !== $connection) {
@@ -49,7 +43,11 @@ final readonly class BlockEntityAction
         $this->guard->validatePayload($notes, $metadata);
 
         return $connection->transaction(function () use ($blockable, $blockedBy, $reason, $notes, $expiresAt, $metadata): Block {
-            $blockable->newQuery()->whereKey($blockable->getKey())->lockForUpdate()->firstOrFail();
+            $this->guard->validateTarget($blockable, lockForUpdate: true);
+
+            if ($blockedBy !== null) {
+                $this->guard->validateActor($blockedBy);
+            }
 
             if ($expiresAt->lessThanOrEqualTo(CarbonImmutable::now())) {
                 throw new InvalidArgumentException('Block expiry must be in the future.');
