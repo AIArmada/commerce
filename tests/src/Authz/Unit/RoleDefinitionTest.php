@@ -169,3 +169,40 @@ it('rejects malformed authorization scope and subject identifiers before role as
         ->and($api->assignExistingRole(new RecordReference(User::class, 'not-a-uuid'), $role->name, 'web', null))->toBeFalse()
         ->and(DB::table('model_has_roles')->where('role_id', $role->getKey())->count())->toBe(0);
 });
+
+it('rejects vetoed role and permission creation through the model and owning API', function (): void {
+    Role::creating(static fn (): bool => false);
+    Permission::creating(static fn (): bool => false);
+
+    try {
+        expect(fn () => Role::create(['name' => 'vetoed-role', 'guard_name' => 'web']))
+            ->toThrow(RuntimeException::class, 'Authorization definition creation was rejected.')
+            ->and(fn () => Permission::create(['name' => 'vetoed.permission', 'guard_name' => 'web']))
+            ->toThrow(RuntimeException::class, 'Authorization definition creation was rejected.')
+            ->and(fn () => app(RoleAdministrationApi::class)->ensureRole('vetoed-role', 'web', null, [], false))
+            ->toThrow(RuntimeException::class, 'Authorization definition creation was rejected.');
+
+        expect(Role::query()->where('name', 'vetoed-role')->exists())->toBeFalse()
+            ->and(Permission::query()->where('name', 'vetoed.permission')->exists())->toBeFalse();
+    } finally {
+        Role::flushEventListeners();
+        Permission::flushEventListeners();
+        Role::clearBootedModels();
+    }
+});
+
+it('rejects assignment of a role belonging to another team', function (): void {
+    $user = User::factory()->create();
+    $role = Role::query()->create(['name' => 'foreign-team-role', 'guard_name' => 'web', 'team_id' => (string) Str::uuid()]);
+    $previous = getPermissionsTeamId();
+    setPermissionsTeamId((string) Str::uuid());
+
+    try {
+        expect(fn () => app(RoleAdministrationApi::class)->assignRole(new RecordReference($user->getMorphClass(), (string) $user->getKey()), (string) $role->getKey()))
+            ->toThrow(AuthorizationException::class, 'The selected role does not belong to the current team.');
+
+        expect(DB::table('model_has_roles')->where('role_id', $role->getKey())->exists())->toBeFalse();
+    } finally {
+        setPermissionsTeamId($previous);
+    }
+});

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Authz\Exceptions\ScopeResolutionException;
+use AIArmada\Authz\Features\Authorization\Actions\EnsureScopeForModel;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Authz;
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
@@ -174,4 +175,19 @@ it('refuses an unsaved model with a manually assigned identifier', function (): 
         ->toThrow(ScopeResolutionException::class);
 
     expect(AuthzScope::query()->where('scopeable_id', $target->getKey())->exists())->toBeFalse();
+});
+
+it('rejects an authz scope whose creation is vetoed', function (): void {
+    $target = authzScopeResolutionUser('vetoed-scope@example.com');
+    AuthzScope::creating(static fn (): bool => false);
+
+    try {
+        expect(fn () => app(EnsureScopeForModel::class)->execute($target, 'Vetoed scope'))
+            ->toThrow(ScopeResolutionException::class);
+
+        expect(AuthzScope::query()->where('scopeable_id', $target->getKey())->exists())->toBeFalse();
+    } finally {
+        AuthzScope::flushEventListeners();
+        AuthzScope::clearBootedModels();
+    }
 });

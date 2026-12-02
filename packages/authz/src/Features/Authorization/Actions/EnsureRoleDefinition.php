@@ -7,6 +7,7 @@ namespace AIArmada\Authz\Features\Authorization\Actions;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use InvalidArgumentException;
+use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
 
 final readonly class EnsureRoleDefinition
@@ -30,6 +31,12 @@ final readonly class EnsureRoleDefinition
             }
 
             $role = Role::query()->firstOrCreate($attributes);
+
+            if (! $role->exists) {
+                throw new RuntimeException('Authorization definition creation was rejected.');
+            }
+
+            $role = Role::query()->whereKey($role->getKey())->lockForUpdate()->firstOrFail();
 
             $this->ensurePermissions->execute($guard, $uniquePermissions);
 

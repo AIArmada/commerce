@@ -11,6 +11,7 @@ use AIArmada\Membership\Actions\RemoveMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -285,6 +286,8 @@ it('does not grant authorization roles when a custom pivot vetoes membership wri
 
 final class VetoedMembershipPivotSubject extends Model
 {
+    use HasUuids;
+
     protected $table = 'test_subjects';
 
     public function membersTable(): string
