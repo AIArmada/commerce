@@ -9,6 +9,7 @@ use AIArmada\Feedback\Features\Forms\Api\ReadsOwnedFormIdentity;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackAnswer;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use AIArmada\Feedback\Support\ScoreCalculator;
+use RuntimeException;
 
 final class CalculateFeedbackResponseScoreAction
 {
@@ -40,8 +41,6 @@ final class CalculateFeedbackResponseScoreAction
             $seenQuestions = [];
 
             foreach ($answers as $answer) {
-                $totalScore += (float) $answer->score;
-
                 $question = $questions[$answer->feedback_question_id] ?? null;
 
                 if ($question === null || isset($seenQuestions[$question->id])) {
@@ -49,13 +48,16 @@ final class CalculateFeedbackResponseScoreAction
                 }
 
                 $seenQuestions[$question->id] = true;
+                $totalScore += (float) $answer->score;
                 $maxScore += $this->scores->calculateMaxScore($question) ?? 0.0;
             }
 
-            $response->forceFill([
+            if (! $response->forceFill([
                 'score' => $totalScore,
                 'max_score' => $maxScore,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback response scoring was cancelled.');
+            }
 
             return $response;
         });

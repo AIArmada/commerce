@@ -15,17 +15,13 @@ final readonly class ReadSubmissionFormQuery implements ReadsSubmissionForm
 {
     public function requireOwned(string $formId, bool $includeQuestions = true): SubmissionFormDefinition
     {
-        if (FeedbackForm::ownerScopeConfig()->enabled) {
-            OwnerWriteGuard::findOrFailForOwner(FeedbackForm::class, $formId);
-        }
-
-        $query = FeedbackForm::query()->whereKey($formId)->lockForUpdate();
+        $form = FeedbackForm::ownerScopeConfig()->enabled
+            ? OwnerWriteGuard::findOrFailForOwner(FeedbackForm::class, $formId, lockForUpdate: true)
+            : FeedbackForm::query()->whereKey($formId)->lockForUpdate()->firstOrFail();
 
         if ($includeQuestions) {
-            $query->with('questions.options');
+            $form->load('questions.options');
         }
-
-        $form = $query->firstOrFail();
 
         return new SubmissionFormDefinition(
             id: $form->id,

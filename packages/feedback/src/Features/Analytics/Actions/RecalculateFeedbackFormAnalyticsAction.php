@@ -8,6 +8,7 @@ use AIArmada\Feedback\Features\Analytics\Models\FeedbackFormAnalytics;
 use AIArmada\Feedback\Features\Forms\Api\ReadsOwnedFormIdentity;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use RuntimeException;
 
 final readonly class RecalculateFeedbackFormAnalyticsAction
 {
@@ -28,7 +29,7 @@ final readonly class RecalculateFeedbackFormAnalyticsAction
 
             if (! $analytics instanceof FeedbackFormAnalytics) {
                 $analytics = new FeedbackFormAnalytics;
-                $analytics->fill(['feedback_form_id' => $form->id]);
+                if (! $analytics->fill(['feedback_form_id' => $form->id]);
             } elseif (
                 $analytics->owner_type !== $form->ownerType
                 || (string) $analytics->owner_id !== (string) $form->ownerId
@@ -46,7 +47,9 @@ final readonly class RecalculateFeedbackFormAnalyticsAction
                 'rejected' => $data->rejected,
                 'spam' => $data->spam,
                 'calculated_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback analytics persistence was cancelled.');
+            }
 
             return $analytics;
         });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Feedback\Features\Forms\Models;
 
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Feedback\Features\Forms\Actions\DeleteFeedbackSectionDependentsAction;
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 final class FeedbackSection extends Model
 {
+    use DeletesAtomically;
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;

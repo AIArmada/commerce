@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Feedback\Features\Responses\Models;
 
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
@@ -50,6 +51,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 final class FeedbackResponse extends Model
 {
+    use DeletesAtomically;
     use HasContactMethods;
     use HasOwner;
     use HasOwnerScopeConfig;
