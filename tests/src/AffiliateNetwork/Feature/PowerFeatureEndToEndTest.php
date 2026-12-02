@@ -303,10 +303,10 @@ describe('power feature: marketplace discovery and metrics', function (): void {
 
         $query = app(OfferDiscoveryQuery::class);
 
-        $byCategory = array_map(fn ($offer): string => $offer->id, $query->execute(new OfferDiscoveryFilter(categoryId: (string) $parent->getKey())));
-        $byCurrency = array_map(fn ($offer): string => $offer->id, $query->execute(new OfferDiscoveryFilter(currency: 'USD')));
-        $byRate = array_map(fn ($offer): string => $offer->id, $query->execute(new OfferDiscoveryFilter(minRateBp: 2000)));
-        $byFeatured = array_map(fn ($offer): string => $offer->id, $query->execute(new OfferDiscoveryFilter(featured: true)));
+        $byCategory = array_map(fn ($offer): string => $offer->id, $query->execute(new OfferDiscoveryFilter(categoryId: (string) $parent->getKey()))->offers);
+        $byCurrency = array_map(fn ($offer): string => $offer->id, $query->execute(new OfferDiscoveryFilter(currency: 'USD'))->offers);
+        $byRate = array_map(fn ($offer): string => $offer->id, $query->execute(new OfferDiscoveryFilter(minRateBp: 2000))->offers);
+        $byFeatured = array_map(fn ($offer): string => $offer->id, $query->execute(new OfferDiscoveryFilter(featured: true))->offers);
 
         expect($byCategory)->toContain($inCategory->getKey())
             ->and($byCurrency)->toContain($other->getKey())
@@ -318,8 +318,8 @@ describe('power feature: marketplace discovery and metrics', function (): void {
         $offer = powerOffer(['restrictions' => ['blocked_countries' => ['US']]]);
         $query = app(OfferDiscoveryQuery::class);
 
-        $allowed = array_map(fn ($o): string => $o->id, $query->execute(new OfferDiscoveryFilter(country: 'MY')));
-        $blocked = array_map(fn ($o): string => $o->id, $query->execute(new OfferDiscoveryFilter(country: 'US')));
+        $allowed = array_map(fn ($o): string => $o->id, $query->execute(new OfferDiscoveryFilter(country: 'MY'))->offers);
+        $blocked = array_map(fn ($o): string => $o->id, $query->execute(new OfferDiscoveryFilter(country: 'US'))->offers);
 
         expect($allowed)->toContain($offer->getKey())
             ->and($blocked)->not->toContain($offer->getKey());
@@ -381,4 +381,58 @@ describe('power feature: restrictions and promotions enforcement', function (): 
         expect($evaluator->evaluate($offer->toRecord(), new RestrictionContext(channel: 'email')))->toBe('channel_restricted')
             ->and($evaluator->evaluate($offer->toRecord(), new RestrictionContext(channel: 'social')))->toBeNull();
     });
+});
+
+test('discovery fills pages beyond the old candidate cap and treats wildcard input literally', function (): void {
+    $site = AffiliateSite::factory()->verified()->create();
+    AffiliateOffer::factory()->count(12)->published()->forSite($site)->create([
+        'is_featured' => true,
+        'restrictions' => ['blocked_countries' => ['MY']],
+    ]);
+    $first = AffiliateOffer::factory()->published()->forSite($site)->create([
+        'name' => 'Literal 50%_off',
+        'is_featured' => false,
+        'published_at' => now()->subDays(2),
+    ]);
+    $second = AffiliateOffer::factory()->published()->forSite($site)->create([
+        'name' => 'Literal 50XXoff',
+        'is_featured' => false,
+        'published_at' => now()->subDays(3),
+    ]);
+
+    $query = app(OfferDiscoveryQuery::class);
+    $page = $query->execute(new OfferDiscoveryFilter(country: 'MY', perPage: 1));
+    expect(array_column($page->offers, 'id'))->toBe([$first->id])
+        ->and($page->nextCursor)->not->toBeNull();
+
+    $next = $query->execute(new OfferDiscoveryFilter(country: 'MY', perPage: 1, cursor: $page->nextCursor));
+    expect(array_column($next->offers, 'id'))->toBe([$second->id])
+        ->and($next->nextCursor)->toBeNull();
+
+    $literal = $query->execute(new OfferDiscoveryFilter(search: '50%_off'));
+    expect(array_column($literal->offers, 'id'))->toBe([$first->id]);
+});
+
+test('metric discovery ranks the complete eligible set and pages ties deterministically', function (): void {
+    $site = AffiliateSite::factory()->verified()->create();
+    $others = AffiliateOffer::factory()->count(12)->published()->forSite($site)->create(['is_featured' => true]);
+    $leader = powerOffer(['is_featured' => false, 'published_at' => now()->subDays(2)]);
+    $affiliate = powerAffiliate();
+    $link = AffiliateOfferLink::factory()->forOffer($leader)->forAffiliateId((string) $affiliate->getKey())->withStats(10, 0, 0)->create();
+    powerPost($leader, $affiliate, 'DISCOVERY-LEADER', 10000, ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]);
+
+    $query = app(OfferDiscoveryQuery::class);
+
+    foreach (['epc', 'conversion_rate'] as $sort) {
+        $page = $query->execute(new OfferDiscoveryFilter(sort: $sort, perPage: 2));
+        $ids = array_column($page->offers, 'id');
+        expect($ids[0])->toBe($leader->id);
+
+        while ($page->nextCursor !== null) {
+            $page = $query->execute(new OfferDiscoveryFilter(sort: $sort, perPage: 2, cursor: $page->nextCursor));
+            $ids = [...$ids, ...array_column($page->offers, 'id')];
+        }
+
+        expect($ids)->toBe([$leader->id, ...$others->pluck('id')->sort()->values()->all()]);
+    }
 });

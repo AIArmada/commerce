@@ -216,3 +216,37 @@ test('remote catalogs mirror public asset URLs without downloading files', funct
         ->and(AffiliateOfferCreative::firstOrFail()->source_asset_url)->toBe($this->creative->getAssetUrl());
     Http::assertSentCount(1);
 });
+
+test('local creative payloads use the stored media URL and the default destination without deep linking', function (): void {
+    $offer = AffiliateOffer::factory()->published()->forSite($this->site)->create([
+        'requires_approval' => false,
+        'allow_deep_linking' => false,
+        'landing_url' => 'https://merchant.example/default',
+    ]);
+    $creative = $offer->creatives()->create(['type' => CreativeType::Image, 'name' => 'Local image']);
+    $media = $creative->addMedia(UploadedFile::fake()->image('local.png'))->toMediaCollection('creative_asset');
+    $assetUrl = $media->getFullUrl();
+
+    $link = app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one');
+    $payload = app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey());
+
+    expect($link->link->destination_url)->toBe('https://merchant.example/default')
+        ->and($payload['asset_url'])->toBe($assetUrl)
+        ->and($payload['embed_code'])->toContain(htmlspecialchars($assetUrl, ENT_QUOTES, 'UTF-8'))
+        ->and($payload['embed_code'])->toContain(htmlspecialchars($payload['tracking_url'], ENT_QUOTES, 'UTF-8'));
+
+    $creative->update(['destination_url' => $offer->landing_url]);
+    expect(app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one')->link->destination_url)->toBe($offer->landing_url);
+
+    $creative->update(['destination_url' => 'https://merchant.example/custom']);
+    expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one'))->toThrow(RuntimeException::class, 'Deep linking is disabled');
+
+    $offer->update(['allow_deep_linking' => true]);
+    expect(app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one')->link->destination_url)->toBe('https://merchant.example/custom');
+
+    $creative->update(['destination_url' => 'https://unverified.example/custom']);
+    expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one'))->toThrow(RuntimeException::class, 'verified site domain');
+
+    $creative->update(['is_active' => false]);
+    expect(fn () => app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey()))->toThrow(RuntimeException::class, 'not active');
+});
