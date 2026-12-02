@@ -60,6 +60,7 @@ class Webhook extends WebhookCall
         'url',
         'headers',
         'payload',
+        'attachments',
         'exception',
         'title',
         'events',
@@ -84,6 +85,7 @@ class Webhook extends WebhookCall
     protected $casts = [
         'headers' => 'array',
         'payload' => 'array',
+        'attachments' => 'array',
         'exception' => 'array',
         'events' => 'array',
         'verified' => 'boolean',
