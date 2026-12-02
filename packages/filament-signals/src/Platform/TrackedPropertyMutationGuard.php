@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Platform;
 
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -26,8 +27,14 @@ final class TrackedPropertyMutationGuard
 
     private function sanitizeTrackedPropertyId(mixed $trackedPropertyId, string $field): ?string
     {
-        if (! is_string($trackedPropertyId) || $trackedPropertyId === '') {
+        if ($trackedPropertyId === null || $trackedPropertyId === '') {
             return null;
+        }
+
+        if (! is_string($trackedPropertyId) || ! Str::isUuid($trackedPropertyId)) {
+            throw ValidationException::withMessages([
+                $field => 'Selected tracked property is not accessible.',
+            ]);
         }
 
         try {

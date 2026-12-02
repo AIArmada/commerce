@@ -341,3 +341,14 @@ test('does not report success when a moderation audit write is cancelled', funct
         ModerationAction::clearBootedModels();
     }
 });
+
+test('enforces moderation metadata size in bytes', function (): void {
+    $metadata = ['detail' => str_repeat('界', 22000)];
+
+    expect(fn () => app(RecordModerationAction::class)->execute(
+        $this->entity,
+        ModerationActionType::Warn,
+        'Oversized metadata',
+        metadata: $metadata,
+    ))->toThrow(InvalidArgumentException::class, '65535 bytes');
+});

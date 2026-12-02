@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Contracts\AlertTransport;
 use AIArmada\Signals\Features\Alerts\Actions\ProcessAlertDelivery;
 use AIArmada\Signals\Features\Alerts\Actions\SignalAlertDispatcher;
 use AIArmada\Signals\Features\Alerts\EntryPoints\Jobs\DispatchSignalAlertDelivery;
@@ -243,4 +244,19 @@ it('removes an orphaned delivery when its alert log was already deleted', functi
 
     expect($retryAfter)->toBeNull()
         ->and(SignalAlertDelivery::query()->withoutOwnerScope()->whereKey($delivery->id)->exists())->toBeFalse();
+});
+
+it('does not send an alert when its delivery lease cannot be persisted', function (): void {
+    $owner = deliveryFailureOwner('veto');
+    [, , $delivery] = deliveryFailureDispatch($owner, 'veto');
+    SignalAlertDelivery::saving(static fn (SignalAlertDelivery $row): bool => $row->status !== 'processing');
+
+    $transport = Mockery::mock(AlertTransport::class);
+    $transport->shouldNotReceive('send');
+    app()->instance(AlertTransport::class, $transport);
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => app(ProcessAlertDelivery::class)->run($delivery->id)))
+        ->toThrow(RuntimeException::class, 'Signal alert delivery persistence was cancelled.')
+        ->and($delivery->refresh()->status)->toBe('pending')
+        ->and($delivery->attempt_count)->toBe(0);
 });

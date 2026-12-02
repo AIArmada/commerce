@@ -90,9 +90,9 @@ final readonly class ModerationModelGuard
             throw new InvalidArgumentException('Moderation metadata must not exceed 50 entries.');
         }
 
-        $encoded = json_encode($metadata);
+        $encoded = json_encode($metadata, JSON_UNESCAPED_UNICODE);
 
-        if ($encoded === false || mb_strlen($encoded) > 65535) {
+        if ($encoded === false || strlen($encoded) > 65535) {
             throw new InvalidArgumentException('Moderation metadata must not exceed 65535 bytes.');
         }
     }

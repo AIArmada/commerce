@@ -346,3 +346,10 @@ it('rejects cancellation of a delivered order at the domain boundary', function 
         ->toThrow(DomainException::class);
     expect($order->refresh()->status)->toBe('delivered');
 });
+
+it('rejects non-string cancellation reason payloads', function (): void {
+    $method = new ReflectionMethod(CancelOrderAction::class, 'validateCancellationRequest');
+
+    expect($method->invoke(null, ['reason' => ['forged']]))->toBeNull()
+        ->and($method->invoke(null, ['reason' => CancellationReason::OTHER->value, 'custom_reason' => ['forged']]))->toBeNull();
+});

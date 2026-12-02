@@ -96,7 +96,7 @@ final class CancelOrderAction
 
     private static function recordIsAccessible(JntOrder $record): bool
     {
-        if (! OwnerScopeConfigFactory::fromConfig('jnt.owner')->enabled) {
+        if (! OwnerScopeConfigFactory::forModelClass(JntOrder::class)->enabled) {
             return true;
         }
 
@@ -115,8 +115,10 @@ final class CancelOrderAction
      */
     private static function validateCancellationRequest(array $data): ?array
     {
-        $reasonValue = mb_trim((string) ($data['reason'] ?? ''));
-        $customReason = mb_trim((string) ($data['custom_reason'] ?? ''));
+        $reasonValue = $data['reason'] ?? null;
+        $customReason = $data['custom_reason'] ?? null;
+        $reasonValue = is_string($reasonValue) ? mb_trim($reasonValue) : '';
+        $customReason = is_string($customReason) ? mb_trim($customReason) : '';
 
         if ($reasonValue === '') {
             Notification::make()
