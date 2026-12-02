@@ -22,16 +22,18 @@ final class AuthorizedPayoutSelection
         $ids = [];
 
         foreach ($records as $record) {
-            if ($record instanceof AffiliatePayout) {
-                $ids[] = (string) $record->getKey();
+            if (! $record instanceof AffiliatePayout || ! $record->exists || $record->getKey() === null) {
+                throw new AuthorizationException('Invalid payout selection.');
             }
+
+            $ids[] = (string) $record->getKey();
         }
 
         $payouts = [];
 
         foreach (array_chunk(array_values(array_unique($ids)), 500) as $chunk) {
             $query = OwnerUiScope::apply(AffiliatePayout::query(), includeGlobal: false);
-            $found = $query->whereKey($chunk)->get()->keyBy('id');
+            $found = $query->whereKey($chunk)->get()->keyBy(fn (AffiliatePayout $payout): string => (string) $payout->getKey());
 
             foreach ($chunk as $id) {
                 $payout = $found->get($id);

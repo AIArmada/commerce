@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final readonly class TrackAffiliateVisit implements AttributionTracking
 {
@@ -125,7 +126,9 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         $attribution->last_cookie_seen_at = $referredAt;
         $attribution->last_seen_at = $referredAt;
         $attribution->expires_at = $payload['expires_at'];
-        $attribution->save();
+        if (! $attribution->save()) {
+            throw new RuntimeException('Unable to persist affiliate attribution.');
+        }
 
         return $attribution;
     }

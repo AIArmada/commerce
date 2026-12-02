@@ -420,3 +420,15 @@ it('rejects an idempotency replay with changed revenue', function (): void {
     expect(fn () => postBooksLeg($link, 20000, 'MYR', 'REPLAY-BOUND'))
         ->toThrow(InvalidArgumentException::class);
 });
+
+it('binds a conversion replay to its original revenue currency', function (): void {
+    $link = booksFixtures();
+    $first = postBooksLeg($link, 10000, 'MYR', 'REPLAY-CURRENCY');
+
+    expect(postBooksLeg($link, 10000, 'myr', 'REPLAY-CURRENCY')->getKey())->toBe($first->getKey());
+
+    expect(fn () => postBooksLeg($link, 10000, 'USD', 'REPLAY-CURRENCY'))
+        ->toThrow(InvalidArgumentException::class, 'Conversion idempotency key is already bound to different terms.');
+
+    expect($first->fresh()->revenue_currency)->toBe('MYR');
+});
