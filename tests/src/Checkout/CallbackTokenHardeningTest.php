@@ -306,7 +306,7 @@ it('rejects relative and future callback token issuance timestamps', function ()
     $policy = app(CheckoutCallbackTokenPolicy::class);
     $session = new CheckoutSession;
 
-    foreach (['now', CarbonImmutable::now()->addHour()->toIso8601String()] as $createdAt) {
+    foreach (['now', CarbonImmutable::now()->addHour()->toIso8601String(), '2026-02-30T00:00:00+00:00'] as $createdAt) {
         $session->payment_data = [
             'callback_token' => 'token',
             'callback_token_created_at' => $createdAt,
@@ -325,4 +325,21 @@ it('rejects relative and future callback token issuance timestamps', function ()
     config()->set('checkout.payment.callback_token_ttl', 0);
 
     expect($policy->isValid($session, 'token'))->toBeFalse();
+});
+
+it('rejects calendar-overflow issuance timestamps even within the token lifetime', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-03-02T00:10:00+00:00'));
+
+    try {
+        config()->set('checkout.payment.callback_token_ttl', 3600);
+        $session = new CheckoutSession;
+        $session->payment_data = [
+            'callback_token' => 'token',
+            'callback_token_created_at' => '2026-02-30T00:00:00+00:00',
+        ];
+
+        expect(app(CheckoutCallbackTokenPolicy::class)->isValid($session, 'token'))->toBeFalse();
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
 });

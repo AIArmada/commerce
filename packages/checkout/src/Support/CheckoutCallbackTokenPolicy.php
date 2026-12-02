@@ -33,6 +33,12 @@ final readonly class CheckoutCallbackTokenPolicy
             return false;
         }
 
+        $parsed = date_parse($createdAt);
+
+        if ($parsed['warning_count'] !== 0 || $parsed['error_count'] !== 0) {
+            return false;
+        }
+
         try {
             $issuedAt = CarbonImmutable::parse($createdAt);
             $expiresAt = $issuedAt->addSeconds($ttl);

@@ -43,5 +43,5 @@ it('denies a direct catalog synchronization action without network admin authori
     $action = SyncSiteCatalog::make();
     $site = AffiliateSite::factory()->verified()->create();
 
-    expect(fn () => $action->call(['record' => $site]))->toThrow(HttpException::class);
+    expect(fn () => ($action->getActionFunction())($site))->toThrow(HttpException::class);
 });

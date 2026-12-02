@@ -138,11 +138,13 @@ final class OrganizationResource extends Resource
 
     private static function isMemberIdentity(mixed $user): bool
     {
-        return $user instanceof Model
-            && $user->exists
-            && $user->getKey() !== null
-            && is_a($user, (new Organization)->members()->getRelated()::class)
-            && $user->getMorphClass() === (new Organization)->members()->getRelated()->getMorphClass();
+        if (! $user instanceof Model || ! $user->exists || $user->getKey() === null) {
+            return false;
+        }
+
+        $member = (new Organization)->members()->getRelated();
+
+        return is_a($user, $member::class) && $user->getMorphClass() === $member->getMorphClass();
     }
 
     private static function canAuthorize(Model $record, string $ability): bool

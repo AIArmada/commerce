@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerScopeIdentifiable;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Cache\Store;
 use Illuminate\Database\SQLiteConnection;
@@ -128,6 +129,22 @@ describe('OwnerCache', function (): void {
         expect($value1)->toBe('expensive-result')
             ->and($value2)->toBe('expensive-result')
             ->and($callCount)->toBe(1);
+    });
+
+    it('does not retry a callback that throws its own lock timeout', function (): void {
+        config()->set('cache.default', 'array');
+        $calls = 0;
+
+        $callback = function () use (&$calls): never {
+            $calls++;
+
+            throw new LockTimeoutException;
+        };
+
+        expect(fn () => OwnerCache::remember(null, 'callback-timeout', 60, $callback))->toThrow(LockTimeoutException::class);
+
+        expect($calls)->toBe(1)
+            ->and(OwnerCache::remember(null, 'callback-timeout', 60, fn (): string => 'recovered'))->toBe('recovered');
     });
 
     it('isolates cached query counts by bindings and bypasses uncommitted data', function (): void {
