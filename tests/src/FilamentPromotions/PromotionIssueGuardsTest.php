@@ -193,7 +193,7 @@ it('rejects malformed promotion selections before querying UUID columns', functi
 
     expect(fn () => $method->invoke(IssuePromotionVouchersFromListAction::make(), $id))
         ->toThrow(ModelNotFoundException::class);
-})->with(['invalid', 123, null, [['forged']]]);
+})->with([['invalid'], [123], [null], [['forged']]]);
 
 it('rejects malformed voucher counts and prefixes in both issue actions', function (): void {
     foreach ([IssuePromotionVouchersAction::class, IssuePromotionVouchersFromListAction::class] as $class) {

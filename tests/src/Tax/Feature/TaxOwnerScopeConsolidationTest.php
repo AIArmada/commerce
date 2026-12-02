@@ -11,9 +11,9 @@ use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Queries\TaxReferenceLock;
-use Illuminate\Auth\Access\AuthorizationException;
 use AIArmada\Tax\Services\ZoneResolver\DefaultZoneResolver;
 use AIArmada\Tax\Settings\TaxSettings;
+use Illuminate\Auth\Access\AuthorizationException;
 
 describe('Tax owner scope consolidation', function (): void {
     beforeEach(function (): void {

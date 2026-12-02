@@ -325,3 +325,23 @@ it('does not query UUID-backed recipients for malformed identities or numeric st
         DB::disableQueryLog();
     }
 });
+
+it('does not repeat missing award lookups and preserves caller-specific fallback labels', function (): void {
+    $cache = app(RewardAdminLookupCache::class);
+    $awardId = (string) Str::uuid();
+    $record = (new RewardAppeal)->forceFill(['award_id' => $awardId]);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $cache->preloadRecipientsViaAward([$record]);
+        $cache->preloadRecipientsViaAward([$record]);
+
+        expect(DB::getQueryLog())->toHaveCount(1)
+            ->and($cache->awardRecipientLabel($awardId, 'first'))->toBe('first')
+            ->and($cache->awardRecipientLabel($awardId, 'second'))->toBe('second');
+    } finally {
+        DB::disableQueryLog();
+    }
+});

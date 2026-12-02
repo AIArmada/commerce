@@ -40,7 +40,7 @@ final class RewardAdminLookupCache
     /** @var array<string, bool> */
     private array $visibleRecords = [];
 
-    /** @var array<string, string> */
+    /** @var array<string, string|null> */
     private array $awardRecipients = [];
 
     public function recipientLabel(string $recipientType, string $recipientId): string
@@ -163,6 +163,10 @@ final class RewardAdminLookupCache
             ->whereIn('program_id', RewardProgramScopeQuery::scopedProgramIds())
             ->whereKey(array_keys($awardIds))
             ->get(['id', 'recipient_type', 'recipient_id']);
+
+        foreach (array_keys($awardIds) as $awardId) {
+            $this->awardRecipients[$prefix . $awardId] = null;
+        }
 
         $pairs = [];
 
