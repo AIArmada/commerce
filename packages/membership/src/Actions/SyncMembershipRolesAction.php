@@ -6,6 +6,7 @@ namespace AIArmada\Membership\Actions;
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
+use AIArmada\Authz\Features\Authorization\Support\AuthzScopeResolver;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\Membership\Enums\MemberRole;
@@ -156,7 +157,7 @@ final readonly class SyncMembershipRolesAction
             throw new LogicException('A membership subject must have a non-empty scalar key for team-scoped roles.');
         }
 
-        return $teamId;
+        return config('authz.scopes.enabled', false) ? AuthzScopeResolver::resolveId($subject) : $teamId;
     }
 
     /**

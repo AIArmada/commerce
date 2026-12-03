@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
+use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\SyncMembershipRolesAction;
@@ -166,4 +167,41 @@ it('rejects a conflicting role mapping before writing any authz role', function 
         ->toThrow(LogicException::class, 'Membership role mapping must be unique.')
         ->and(fn () => $service->assignToUser($this->subject, $this->user, MemberRole::Viewer))
         ->toThrow(LogicException::class, 'Membership role mapping must be unique.');
+});
+
+it('uses the persisted managed scope identity for membership role assignments and revocations', function (): void {
+    config()->set('authz.scopes.enabled', true);
+    config()->set('authz.scopes.auto_create', true);
+
+    if (! Schema::hasTable((new AuthzScope)->getTable())) {
+        Schema::create((new AuthzScope)->getTable(), function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('scopeable_type');
+            $table->uuid('scopeable_id');
+            $table->string('label')->nullable();
+            $table->timestamps();
+            $table->unique(['scopeable_type', 'scopeable_id']);
+        });
+    }
+
+    $this->service->assignToUser($this->subject, $this->user, MemberRole::Admin);
+
+    $scope = AuthzScope::query()
+        ->where('scopeable_type', $this->subject->getMorphClass())
+        ->where('scopeable_id', $this->subject->getKey())
+        ->sole();
+
+    expect($scope->getKey())->not->toBe($this->subject->getKey());
+
+    try {
+        setPermissionsTeamId($scope->getKey());
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Admin->spatieRoleName()))->toBeTrue();
+
+        $this->service->revokeFromUser($this->subject, $this->user, MemberRole::Admin);
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Admin->spatieRoleName()))->toBeFalse();
+    } finally {
+        setPermissionsTeamId(null);
+    }
 });
