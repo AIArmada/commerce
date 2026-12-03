@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Traits;
 
+use AIArmada\Authz\Features\Authorization\Actions\DeleteScopeForModel;
 use AIArmada\Membership\Actions\CancelPendingMembershipRequestsAction;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Models\MembershipInvitation;
@@ -34,11 +35,10 @@ use LogicException;
  * callers already inside a transaction keep that transaction as the unit.
  * The subject row is locked first so concurrent apply/invite traffic uses the
  * same lock order. Terminal application and invitation history is preserved.
- * Member pivot rows, member user records, and authorization roles are
- * intentionally not changed by this generic trait; host models own that
- * cleanup when their domain requires it. The trait does not refuse deletion
- * because members exist, although host model policies and observers may still
- * veto the delete.
+ * Managed Authz scopes and their assignments are deleted in the same
+ * transaction as the subject. Unmanaged team assignments, member pivots,
+ * and user records remain host-owned. Host policies and observers may
+ * still veto deletion.
  */
 trait HasMembers
 {
@@ -50,6 +50,10 @@ trait HasMembers
 
                 if ($deleted !== true) {
                     throw new MembershipSubjectDeletionVetoed('Subject deletion was vetoed by a model listener.');
+                }
+
+                if (config('authz.scopes.enabled', false)) {
+                    app(DeleteScopeForModel::class)->execute($this);
                 }
 
                 return true;

@@ -6,7 +6,6 @@ namespace AIArmada\Membership\Actions;
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
-use AIArmada\Authz\Features\Authorization\Support\AuthzScopeResolver;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\Membership\Enums\MemberRole;
@@ -102,12 +101,12 @@ final readonly class SyncMembershipRolesAction
         });
     }
 
-    private function reference(Model $user): RecordReference
+    private function reference(Model $record): RecordReference
     {
-        $reference = EloquentRecordReference::fromModel($user);
+        $reference = EloquentRecordReference::fromModel($record);
 
         if ($reference === null) {
-            throw new LogicException('A persisted user is required.');
+            throw new LogicException('A persisted record is required.');
         }
 
         return $reference;
@@ -157,7 +156,17 @@ final readonly class SyncMembershipRolesAction
             throw new LogicException('A membership subject must have a non-empty scalar key for team-scoped roles.');
         }
 
-        return config('authz.scopes.enabled', false) ? AuthzScopeResolver::resolveId($subject) : $teamId;
+        if (! config('authz.scopes.enabled', false)) {
+            return $teamId;
+        }
+
+        $scopeId = $this->administration->resolveRecordScope($this->reference($subject));
+
+        if (! is_string($scopeId) || ! Str::isUuid($scopeId)) {
+            throw new LogicException('A persisted managed authorization scope is required.');
+        }
+
+        return $scopeId;
     }
 
     /**

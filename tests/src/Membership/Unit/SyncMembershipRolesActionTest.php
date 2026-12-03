@@ -204,4 +204,30 @@ it('uses the persisted managed scope identity for membership role assignments an
     } finally {
         setPermissionsTeamId(null);
     }
+
+    $this->service->assignToUser($this->subject, $this->user, MemberRole::Admin);
+    $other = TestSubject::query()->create(['name' => 'Other Subject']);
+    $this->service->assignToUser($other, $this->user, MemberRole::Viewer);
+    $otherScope = AuthzScope::query()->whereMorphedTo('scopeable', $other)->sole();
+
+    TestSubject::$vetoDeletion = true;
+
+    try {
+        expect($this->subject->delete())->toBeFalse()
+            ->and(AuthzScope::query()->whereKey($scope->getKey())->exists())->toBeTrue();
+    } finally {
+        TestSubject::$vetoDeletion = false;
+    }
+
+    expect($this->subject->delete())->toBeTrue()
+        ->and(AuthzScope::query()->whereKey($scope->getKey())->exists())->toBeFalse()
+        ->and(AuthzScope::query()->whereKey($otherScope->getKey())->exists())->toBeTrue();
+
+    try {
+        setPermissionsTeamId($otherScope->getKey());
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Viewer->spatieRoleName()))->toBeTrue();
+    } finally {
+        setPermissionsTeamId(null);
+    }
 });
