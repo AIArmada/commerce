@@ -462,6 +462,13 @@ describe('ChipCollectService Purchase Management', function (): void {
         expect($purchase->status)->toBe('cancelled');
     });
 
+    it('rejects malformed effective brand IDs before looking up payment methods', function (mixed $brandId): void {
+        $this->client->shouldNotReceive('get');
+
+        expect(fn () => $this->service->getPaymentMethods(['brand_id' => $brandId]))
+            ->toThrow(ChipValidationException::class, 'brand_id is required');
+    })->with([[''], ['   '], [123], [true], [['invalid']]]);
+
     it('can get payment methods', function (): void {
         $paymentMethods = [
             'available_payment_methods' => ['fpx', 'visa', 'mastercard'],

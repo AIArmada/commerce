@@ -49,7 +49,9 @@ describe('Package bootstrap', function (): void {
                 $application->forgetInstance($service);
             }
 
-            (new ChipServiceProvider($application))->packageBooted();
+            $provider = $application->getProvider(ChipServiceProvider::class);
+            expect($provider)->toBeInstanceOf(ChipServiceProvider::class);
+            $provider->packageBooted();
 
             $collect = app(ChipCollectTransport::class);
             $send = app(ChipSendTransport::class);
@@ -58,8 +60,8 @@ describe('Package bootstrap', function (): void {
                 ->and($send)->toBeInstanceOf(ChipSendClient::class)
                 ->and(app(ChipWebhookHandler::class))->toBeInstanceOf(ChipWebhookHandler::class);
 
-            expect(fn () => $collect->assertConfigured())->toThrow(ChipApiException::class)
-                ->and(fn () => $send->assertConfigured())->toThrow(ChipApiException::class);
+            expect(fn () => $collect->assertConfigured())->toThrow(ChipApiException::class);
+            expect(fn () => $send->assertConfigured())->toThrow(ChipApiException::class);
         } finally {
             $application->instance('env', $originalEnvironment);
             $consoleProperty->setValue($application, $originalConsole);
@@ -81,11 +83,11 @@ describe('Package bootstrap', function (): void {
         $send = app(ChipSendTransport::class);
 
         if ($collectKey === null) {
-            expect(fn () => $collect->assertConfigured())->toThrow(ChipApiException::class)
-                ->and(fn () => $send->assertConfigured())->not->toThrow(ChipApiException::class);
+            expect(fn () => $collect->assertConfigured())->toThrow(ChipApiException::class);
+            expect(fn () => $send->assertConfigured())->not->toThrow(ChipApiException::class);
         } else {
-            expect(fn () => $collect->assertConfigured())->not->toThrow(ChipApiException::class)
-                ->and(fn () => $send->assertConfigured())->toThrow(ChipApiException::class);
+            expect(fn () => $collect->assertConfigured())->not->toThrow(ChipApiException::class);
+            expect(fn () => $send->assertConfigured())->toThrow(ChipApiException::class);
         }
     })->with([
         ['collect-key', null, null],
