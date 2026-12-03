@@ -266,8 +266,8 @@ final class ChipServiceProvider extends PackageServiceProvider
     protected function registerClients(): void
     {
         $this->app->singleton(ChipCollectClient::class, function (): ChipCollectClient {
-            $apiKey = config('chip.collect.api_key');
-            $brandId = config('chip.collect.brand_id');
+            $apiKey = (string) config('chip.collect.api_key');
+            $brandId = (string) config('chip.collect.brand_id');
 
             $baseUrlConfig = config('chip.collect.base_url', 'https://gate.chip-in.asia/api/v1/');
             $environment = config('chip.environment', 'sandbox');
@@ -298,8 +298,8 @@ final class ChipServiceProvider extends PackageServiceProvider
         });
 
         $this->app->singleton(ChipSendClient::class, function (): ChipSendClient {
-            $apiKey = config('chip.send.api_key');
-            $apiSecret = config('chip.send.api_secret');
+            $apiKey = (string) config('chip.send.api_key');
+            $apiSecret = (string) config('chip.send.api_secret');
 
             $environment = config('chip.environment', 'sandbox');
 

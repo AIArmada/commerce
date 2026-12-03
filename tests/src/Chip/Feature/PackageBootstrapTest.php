@@ -24,6 +24,18 @@ describe('Package bootstrap', function (): void {
             ->and(app(ChipSendTransport::class))->toBeInstanceOf(ChipSendClient::class);
     });
 
+    it('resolves the CHIP transports without configured credentials', function (): void {
+        config([
+            'chip.collect.api_key' => null,
+            'chip.collect.brand_id' => null,
+            'chip.send.api_key' => null,
+            'chip.send.api_secret' => null,
+        ]);
+
+        expect(app(ChipCollectTransport::class))->toBeInstanceOf(ChipCollectClient::class)
+            ->and(app(ChipSendTransport::class))->toBeInstanceOf(ChipSendClient::class);
+    });
+
     it('configures the CHIP webhook row through its Webhook subclass', function (): void {
         $chipConfig = collect(config('webhook-client.configs'))
             ->firstWhere('name', Webhook::WEBHOOK_NAME);

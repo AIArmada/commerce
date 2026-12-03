@@ -105,6 +105,10 @@ class ChipSendClient extends BaseHttpClient implements ChipSendTransport
      */
     protected function sendRequest(string $method, string $url, array $data, array $headers = []): Response
     {
+        if ($this->apiKey === '' || $this->apiSecret === '') {
+            throw new ChipApiException('CHIP Send API credentials are not configured. Set CHIP_SEND_API_KEY and CHIP_SEND_API_SECRET.');
+        }
+
         $epoch = time();
         $checksum = $this->generateChecksum($epoch);
 

@@ -16,6 +16,13 @@ beforeEach(function (): void {
 });
 
 describe('ChipSendClient Authentication', function (): void {
+    it('fails with a configuration message when credentials are missing', function (): void {
+        $client = new ChipSendClient('', '');
+
+        expect(fn () => $client->get('/test'))
+            ->toThrow(ChipApiException::class, 'CHIP Send API credentials are not configured');
+    });
+
     it('adds correct headers to requests', function (): void {
         Http::fake(['*' => Http::response(['data' => []], 200)]);
 
