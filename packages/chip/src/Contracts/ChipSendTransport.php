@@ -6,6 +6,8 @@ namespace AIArmada\Chip\Contracts;
 
 interface ChipSendTransport
 {
+    public function assertConfigured(): void;
+
     /**
      * @return array<string, mixed>
      */

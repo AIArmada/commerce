@@ -33,6 +33,8 @@ abstract class BaseHttpClient
         protected array $retryConfig = [],
     ) {}
 
+    abstract public function assertConfigured(): void;
+
     abstract protected function resolveBaseUrl(): string;
 
     /**
@@ -73,6 +75,7 @@ abstract class BaseHttpClient
      */
     private function performRequest(string $method, string $endpoint, array $data = [], array $headers = []): Response
     {
+        $this->assertConfigured();
         $this->checkRateLimit();
 
         $url = $this->buildUrl($endpoint);

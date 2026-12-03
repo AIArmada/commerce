@@ -55,6 +55,7 @@ function adversaryKeylessPurchaseResponse(array $overrides = []): array
 
 it('refuses to create a keyless checkout purchase instead of posting it unprotected', function (): void {
     $client = Mockery::mock(ChipCollectClient::class);
+    $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
     $posts = 0;
 
     $client->shouldReceive('getBrandId')->zeroOrMoreTimes()->andReturn('brand_test');

@@ -31,7 +31,6 @@ use AIArmada\Chip\Services\WebhookEventDispatcher;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentGatewayInterface;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
@@ -44,8 +43,6 @@ use Spatie\WebhookClient\WebhookClientServiceProvider;
 
 final class ChipServiceProvider extends PackageServiceProvider
 {
-    use ValidatesConfiguration;
-
     /** @var list<FeatureModule> */
     private array $modules = [];
 
@@ -165,11 +162,6 @@ final class ChipServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        $this->validateConfiguration('chip', [
-            'collect.api_key',
-            'collect.brand_id',
-        ]);
-
         $this->validateWebhookBrandIdMap();
         $this->validateSendWebhookOwner();
         $this->configureWebhookRoutes();
@@ -266,8 +258,8 @@ final class ChipServiceProvider extends PackageServiceProvider
     protected function registerClients(): void
     {
         $this->app->singleton(ChipCollectClient::class, function (): ChipCollectClient {
-            $apiKey = config('chip.collect.api_key');
-            $brandId = config('chip.collect.brand_id');
+            $apiKey = (string) config('chip.collect.api_key');
+            $brandId = (string) config('chip.collect.brand_id');
 
             $baseUrlConfig = config('chip.collect.base_url', 'https://gate.chip-in.asia/api/v1/');
             $environment = config('chip.environment', 'sandbox');
@@ -298,8 +290,8 @@ final class ChipServiceProvider extends PackageServiceProvider
         });
 
         $this->app->singleton(ChipSendClient::class, function (): ChipSendClient {
-            $apiKey = config('chip.send.api_key');
-            $apiSecret = config('chip.send.api_secret');
+            $apiKey = (string) config('chip.send.api_key');
+            $apiSecret = (string) config('chip.send.api_secret');
 
             $environment = config('chip.environment', 'sandbox');
 

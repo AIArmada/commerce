@@ -131,6 +131,7 @@ function regressionPurchaseResponse(array $overrides = []): array
 describe('repeat mutations reach the gateway', function (): void {
     it('posts every same-amount refund instead of replaying a stale cache entry', function (): void {
         $client = Mockery::mock(ChipCollectClient::class);
+        $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
         $posts = 0;
 
         $client->shouldReceive('post')
@@ -161,6 +162,7 @@ describe('repeat mutations reach the gateway', function (): void {
 
     it('posts every same-amount capture instead of replaying a stale cache entry', function (): void {
         $client = Mockery::mock(ChipCollectClient::class);
+        $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
         $posts = 0;
 
         $client->shouldReceive('post')
@@ -182,6 +184,7 @@ describe('repeat mutations reach the gateway', function (): void {
 
     it('still replays naturally idempotent mutations from cache', function (): void {
         $client = Mockery::mock(ChipCollectClient::class);
+        $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
         $posts = 0;
 
         $client->shouldReceive('post')
@@ -658,6 +661,7 @@ describe('robustness nits', function (): void {
 
     it('rejects outbound resource ids that could escape the endpoint', function (): void {
         $client = Mockery::mock(ChipCollectClient::class);
+        $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
         $api = new PurchasesApi(null, $client);
 
         expect(fn () => $api->find('../../admin'))->toThrow(ChipValidationException::class);

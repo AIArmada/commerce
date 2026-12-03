@@ -31,6 +31,21 @@ beforeEach(function (): void {
 });
 
 describe('ChipCollectClient Authentication', function (): void {
+    it('rejects missing or blank credentials before request side effects', function (string $apiKey): void {
+        config(['chip.http.rate_limit.enabled' => true, 'chip.logging.enabled' => true, 'chip.logging.log_requests' => true]);
+        Http::fake();
+        RateLimiter::shouldReceive('tooManyAttempts')->never();
+        RateLimiter::shouldReceive('hit')->never();
+        Log::shouldReceive('channel')->never();
+
+        $client = new ChipCollectClient($apiKey, 'test_brand_id');
+
+        expect(fn () => $client->get('/test'))
+            ->toThrow(ChipApiException::class, 'CHIP Collect API key is not configured');
+
+        Http::assertNothingSent();
+    })->with(['', '   ', "\t\n"]);
+
     it('adds bearer token to requests', function (): void {
         Http::fake(['*' => Http::response(['data' => []], 200)]);
 

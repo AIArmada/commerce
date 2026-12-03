@@ -71,6 +71,7 @@ it('does not re-fire the recurring-token charge when a token charge is retried',
     Cashier::unfake();
 
     $client = Mockery::mock(ChipCollectClient::class);
+    $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
     $creates = 0;
     $charges = 0;
 

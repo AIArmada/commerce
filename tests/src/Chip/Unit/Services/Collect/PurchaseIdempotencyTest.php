@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Drivers\ChipCollectClient;
+use AIArmada\Chip\Exceptions\ChipApiException;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use AIArmada\Chip\Features\Collect\Actions\PurchasesApi;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\Collect\Persistence\PurchaseIdempotencyLedger;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 function canonicalTestSort(mixed $value): mixed
 {
@@ -83,6 +85,44 @@ function idempotencyTestResponse(): array
 
 beforeEach(function (): void {
     $this->client = Mockery::mock(ChipCollectClient::class);
+    $this->client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
+});
+
+it('does not reserve an idempotency stub until authentication is configured', function (): void {
+    Http::fake(['*' => Http::response(idempotencyTestResponse(), 200)]);
+
+    $payload = idempotencyTestPayload();
+    $key = 'missing-credentials';
+    $api = new PurchasesApi(null, new ChipCollectClient('', ''));
+
+    expect(fn () => $api->create($payload, $key))
+        ->toThrow(ChipApiException::class, 'CHIP Collect API key is not configured');
+    expect(Purchase::query()->count())->toBe(0);
+    Http::assertNothingSent();
+
+    $configured = new PurchasesApi(null, new ChipCollectClient('configured-key', ''));
+
+    expect($configured->create($payload, $key)->id)->toBe('canonical_purchase_1')
+        ->and(Purchase::query()->count())->toBe(1)
+        ->and($api->create($payload, $key)->id)->toBe('canonical_purchase_1');
+
+    Http::assertSentCount(1);
+});
+
+it('preserves reconciliation for unresolved reservations even without credentials', function (): void {
+    Http::fake();
+
+    $payload = idempotencyTestPayload();
+    $key = 'unresolved-without-credentials';
+    $ledger = new PurchaseIdempotencyLedger;
+    $ledger->reserve('brand_123', $key, canonicalTestFingerprint($payload), $payload);
+
+    $api = new PurchasesApi(null, new ChipCollectClient('', ''));
+
+    expect(fn () => $api->create($payload, $key))
+        ->toThrow(ChipValidationException::class);
+    expect(Purchase::query()->count())->toBe(1);
+    Http::assertNothingSent();
 });
 
 it('replays the canonical cached purchase without another provider request', function (): void {

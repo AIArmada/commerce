@@ -51,6 +51,7 @@ function adversaryCrashPurchaseResponse(array $overrides = []): array
 
 it('does not re-post a purchase when the idempotency cache is lost after a successful post', function (): void {
     $client = Mockery::mock(ChipCollectClient::class);
+    $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
     $posts = 0;
 
     $client->shouldReceive('post')

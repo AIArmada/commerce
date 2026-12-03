@@ -240,6 +240,15 @@ it('resolves the brand id from the chip service when not provided', function ():
     expect($purchase->brand_id)->toBe('brand_from_service');
 });
 
+it('rejects malformed explicit subscription brand IDs', function (mixed $brandId): void {
+    $this->chipService->shouldReceive('createPurchase')->never();
+
+    expect(fn () => $this->service->createWithFreeTrial([
+        'client' => ['email' => 'buyer@example.com'],
+        'brand_id' => $brandId,
+    ]))->toThrow(ChipValidationException::class, 'brand_id is required');
+})->with([[''], ['   '], [123], [true], [['invalid']]]);
+
 it('throws a validation exception when brand id cannot be resolved', function (): void {
     $this->chipService->shouldReceive('getBrandId')
         ->once()
