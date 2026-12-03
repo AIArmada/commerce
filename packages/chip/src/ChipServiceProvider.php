@@ -31,7 +31,6 @@ use AIArmada\Chip\Services\WebhookEventDispatcher;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentGatewayInterface;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
@@ -44,8 +43,6 @@ use Spatie\WebhookClient\WebhookClientServiceProvider;
 
 final class ChipServiceProvider extends PackageServiceProvider
 {
-    use ValidatesConfiguration;
-
     /** @var list<FeatureModule> */
     private array $modules = [];
 
@@ -165,11 +162,6 @@ final class ChipServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        $this->validateConfiguration('chip', [
-            'collect.api_key',
-            'collect.brand_id',
-        ]);
-
         $this->validateWebhookBrandIdMap();
         $this->validateSendWebhookOwner();
         $this->configureWebhookRoutes();

@@ -7,6 +7,7 @@ use AIArmada\Chip\Exceptions\ChipApiException;
 use AIArmada\Chip\Exceptions\ChipRateLimitException;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Log;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
@@ -16,12 +17,26 @@ beforeEach(function (): void {
 });
 
 describe('ChipSendClient Authentication', function (): void {
-    it('fails with a configuration message when credentials are missing', function (): void {
-        $client = new ChipSendClient('', '');
+    it('rejects missing or blank credentials before request side effects', function (string $apiKey, string $apiSecret): void {
+        config(['chip.http.rate_limit.enabled' => true, 'chip.logging.enabled' => true, 'chip.logging.log_requests' => true]);
+        Http::fake();
+        RateLimiter::shouldReceive('tooManyAttempts')->never();
+        RateLimiter::shouldReceive('hit')->never();
+        Log::shouldReceive('channel')->never();
+
+        $client = new ChipSendClient($apiKey, $apiSecret);
 
         expect(fn () => $client->get('/test'))
             ->toThrow(ChipApiException::class, 'CHIP Send API credentials are not configured');
-    });
+
+        Http::assertNothingSent();
+    })->with([
+        ['', 'secret'],
+        ['key', ''],
+        ['   ', 'secret'],
+        ['key', "\t\n"],
+        ['', ''],
+    ]);
 
     it('adds correct headers to requests', function (): void {
         Http::fake(['*' => Http::response(['data' => []], 200)]);

@@ -40,6 +40,7 @@ function subscriptionRetryResponse(string $id, int $price): array
 
 it('returns the same two purchase ids when a keyed monthly subscription is retried', function (): void {
     $client = Mockery::mock(ChipCollectClient::class);
+    $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
     $posts = 0;
     $seenKeys = [];
 

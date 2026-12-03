@@ -99,6 +99,7 @@ function chipValidCreatePayload(array $overrides = []): array
 
 beforeEach(function (): void {
     $this->client = Mockery::mock(ChipCollectClient::class);
+    $this->client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
     $this->cache = Mockery::mock(CacheRepository::class);
     $this->apiWithCache = new PurchasesApi($this->cache, $this->client);
     $this->apiWithoutCache = new PurchasesApi(null, $this->client);
@@ -590,6 +591,15 @@ describe('Collect Purchases API', function (): void {
 
         expect($purchase->brand_id)->toBe('brand_999');
     });
+
+    it('rejects malformed effective brand identifiers', function (mixed $brandId): void {
+        $this->client->shouldNotReceive('post');
+
+        expect(fn () => $this->apiWithoutCache->create([
+            'brand_id' => $brandId,
+            'purchase' => ['products' => []],
+        ]))->toThrow(ChipValidationException::class, 'brand_id is required');
+    })->with([[''], ['   '], [123], [true], [['invalid']]]);
 
     it('validates purchase payload requirements', function (): void {
         expect(fn () => $this->apiWithoutCache->create(['brand_id' => 'brand-test']))

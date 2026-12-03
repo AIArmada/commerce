@@ -63,6 +63,7 @@ it('honours the idempotency_key option instead of posting twice', function (): v
     Cashier::unfake();
 
     $client = Mockery::mock(ChipCollectClient::class);
+    $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
     $posts = 0;
     $client->shouldReceive('post')
         ->zeroOrMoreTimes()

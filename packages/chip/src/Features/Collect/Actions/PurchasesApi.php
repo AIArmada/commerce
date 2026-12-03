@@ -188,6 +188,8 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
      */
     private function createAndRecord(array $data, string $idempotencyKey, string $fingerprint): PurchaseData
     {
+        $this->client->assertConfigured();
+
         $ledger = $this->purchaseIdempotencyLedger->reserve(
             (string) $data['brand_id'],
             $idempotencyKey,
@@ -862,7 +864,7 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
             throw new ChipValidationException('Purchase payload is required');
         }
 
-        if (empty($data['brand_id'])) {
+        if (! is_string($data['brand_id'] ?? null) || mb_trim($data['brand_id']) === '') {
             throw new ChipValidationException('brand_id is required');
         }
 

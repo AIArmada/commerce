@@ -78,6 +78,11 @@ class ChipCollectService
     public function getPaymentMethods(array $filters = []): array
     {
         $filters['brand_id'] ??= $this->getBrandId();
+
+        if (! is_string($filters['brand_id']) || mb_trim($filters['brand_id']) === '') {
+            throw new ChipValidationException('brand_id is required');
+        }
+
         $filters['currency'] ??= config('chip.defaults.currency', 'MYR');
         // CHIP documents 1000 minor units as the safe lookup amount for
         // exposing payment methods. Callers may provide a different amount

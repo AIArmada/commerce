@@ -8,7 +8,11 @@ use AIArmada\Chip\Contracts\ChipSendTransport;
 use AIArmada\Chip\Drivers\ChipCollectClient;
 use AIArmada\Chip\Drivers\ChipSendClient;
 use AIArmada\Chip\EntryPoints\Http\Middleware\VerifyWebhookSignature;
+use AIArmada\Chip\Exceptions\ChipApiException;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
+use AIArmada\Chip\Gateways\ChipWebhookHandler;
+use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\Chip\Services\ChipSendService;
 use Illuminate\Support\Facades\Route;
 
 describe('Package bootstrap', function (): void {
@@ -24,7 +28,7 @@ describe('Package bootstrap', function (): void {
             ->and(app(ChipSendTransport::class))->toBeInstanceOf(ChipSendClient::class);
     });
 
-    it('resolves the CHIP transports without configured credentials', function (): void {
+    it('boots the CHIP provider and resolves webhook handlers without configured credentials', function (bool $console): void {
         config([
             'chip.collect.api_key' => null,
             'chip.collect.brand_id' => null,
@@ -32,9 +36,61 @@ describe('Package bootstrap', function (): void {
             'chip.send.api_secret' => null,
         ]);
 
-        expect(app(ChipCollectTransport::class))->toBeInstanceOf(ChipCollectClient::class)
-            ->and(app(ChipSendTransport::class))->toBeInstanceOf(ChipSendClient::class);
-    });
+        $application = app();
+        $originalEnvironment = $application->environment();
+        $consoleProperty = new ReflectionProperty($application, 'isRunningInConsole');
+        $originalConsole = $consoleProperty->getValue($application);
+
+        try {
+            $application->instance('env', 'production');
+            $consoleProperty->setValue($application, $console);
+
+            foreach ([ChipCollectClient::class, ChipSendClient::class, ChipCollectService::class, ChipSendService::class] as $service) {
+                $application->forgetInstance($service);
+            }
+
+            (new ChipServiceProvider($application))->packageBooted();
+
+            $collect = app(ChipCollectTransport::class);
+            $send = app(ChipSendTransport::class);
+
+            expect($collect)->toBeInstanceOf(ChipCollectClient::class)
+                ->and($send)->toBeInstanceOf(ChipSendClient::class)
+                ->and(app(ChipWebhookHandler::class))->toBeInstanceOf(ChipWebhookHandler::class);
+
+            expect(fn () => $collect->assertConfigured())->toThrow(ChipApiException::class)
+                ->and(fn () => $send->assertConfigured())->toThrow(ChipApiException::class);
+        } finally {
+            $application->instance('env', $originalEnvironment);
+            $consoleProperty->setValue($application, $originalConsole);
+        }
+    })->with([true, false]);
+
+    it('allows either transport to be configured independently', function (?string $collectKey, ?string $sendKey, ?string $sendSecret): void {
+        config([
+            'chip.collect.api_key' => $collectKey,
+            'chip.collect.brand_id' => null,
+            'chip.send.api_key' => $sendKey,
+            'chip.send.api_secret' => $sendSecret,
+        ]);
+
+        app()->forgetInstance(ChipCollectClient::class);
+        app()->forgetInstance(ChipSendClient::class);
+
+        $collect = app(ChipCollectTransport::class);
+        $send = app(ChipSendTransport::class);
+
+        if ($collectKey === null) {
+            expect(fn () => $collect->assertConfigured())->toThrow(ChipApiException::class)
+                ->and(fn () => $send->assertConfigured())->not->toThrow(ChipApiException::class);
+        } else {
+            expect(fn () => $collect->assertConfigured())->not->toThrow(ChipApiException::class)
+                ->and(fn () => $send->assertConfigured())->toThrow(ChipApiException::class);
+        }
+    })->with([
+        ['collect-key', null, null],
+        [null, 'send-key', 'send-secret'],
+    ]);
 
     it('configures the CHIP webhook row through its Webhook subclass', function (): void {
         $chipConfig = collect(config('webhook-client.configs'))

@@ -102,6 +102,13 @@ class ChipCollectClient extends BaseHttpClient implements ChipCollectTransport
         return $this->brandId;
     }
 
+    public function assertConfigured(): void
+    {
+        if (mb_trim($this->apiKey) === '') {
+            throw new ChipApiException('CHIP Collect API key is not configured. Set CHIP_COLLECT_API_KEY.');
+        }
+    }
+
     protected function resolveBaseUrl(): string
     {
         return $this->baseUrl;
@@ -113,10 +120,6 @@ class ChipCollectClient extends BaseHttpClient implements ChipCollectTransport
      */
     protected function sendRequest(string $method, string $url, array $data, array $headers = []): Response
     {
-        if ($this->apiKey === '') {
-            throw new ChipApiException('CHIP Collect API key is not configured. Set CHIP_COLLECT_API_KEY.');
-        }
-
         $defaultHeaders = [
             'Authorization' => "Bearer {$this->apiKey}",
         ];

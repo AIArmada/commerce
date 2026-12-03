@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Cache;
 
 beforeEach(function (): void {
     $this->client = Mockery::mock(ChipCollectClient::class);
+    $this->client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
     $this->service = new ChipCollectService($this->client);
 });
 

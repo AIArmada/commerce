@@ -171,9 +171,9 @@ class SubscriptionService
      */
     private function resolveBrandId(array $data): string
     {
-        $brandId = (string) ($data['brand_id'] ?? $this->chipService->getBrandId());
+        $brandId = $data['brand_id'] ?? $this->chipService->getBrandId();
 
-        if ($brandId === '') {
+        if (! is_string($brandId) || mb_trim($brandId) === '') {
             throw new ChipValidationException('brand_id is required to create CHIP subscriptions');
         }
 

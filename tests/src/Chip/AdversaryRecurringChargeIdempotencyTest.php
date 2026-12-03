@@ -53,6 +53,7 @@ function adversaryChargePurchaseResponse(array $overrides = []): array
 
 it('does not re-charge a purchase when a recurring-token charge is retried', function (): void {
     $client = Mockery::mock(ChipCollectClient::class);
+    $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
     $chargePosts = 0;
 
     $client->shouldReceive('post')
