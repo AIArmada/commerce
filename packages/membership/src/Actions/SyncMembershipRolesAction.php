@@ -82,7 +82,7 @@ final readonly class SyncMembershipRolesAction
 
     public function assignToUser(Model $subject, Model $user, MemberRole $role): void
     {
-        $this->inSubjectTeam($subject, function (int | string | null $teamId) use ($role, $subject, $user): void {
+        $this->inSubjectTeam($subject, true, function (int | string | null $teamId) use ($role, $subject, $user): void {
             $spatieRole = $this->ensureExists(
                 role: $role,
                 teamId: $teamId === null ? null : (string) $teamId,
@@ -96,17 +96,17 @@ final readonly class SyncMembershipRolesAction
 
     public function revokeFromUser(Model $subject, Model $user, MemberRole $role): void
     {
-        $this->inSubjectTeam($subject, function () use ($role, $user): void {
+        $this->inSubjectTeam($subject, false, function () use ($role, $user): void {
             $this->administration->revokeRole($this->reference($user), $role->spatieRoleName());
         });
     }
 
-    private function reference(Model $user): RecordReference
+    private function reference(Model $record): RecordReference
     {
-        $reference = EloquentRecordReference::fromModel($user);
+        $reference = EloquentRecordReference::fromModel($record);
 
         if ($reference === null) {
-            throw new LogicException('A persisted user is required.');
+            throw new LogicException('A persisted record is required.');
         }
 
         return $reference;
@@ -117,14 +117,16 @@ final readonly class SyncMembershipRolesAction
      * subject, restoring the previous resolver state even when the mutation
      * fails.
      *
-     * @template TResult
-     *
-     * @param  Closure(int|string|null): TResult  $callback
-     * @return TResult
+     * @param  Closure(int|string|null): void  $callback
      */
-    private function inSubjectTeam(Model $subject, Closure $callback): mixed
+    private function inSubjectTeam(Model $subject, bool $createScope, Closure $callback): void
     {
-        $teamId = $this->subjectTeamId($subject);
+        $teamId = $this->subjectTeamId($subject, $createScope);
+
+        if ($teamId === null && config('membership.features.team_scoped_roles', true)) {
+            return;
+        }
+
         $previousTeamId = getPermissionsTeamId();
 
         try {
@@ -134,13 +136,13 @@ final readonly class SyncMembershipRolesAction
                 throw new LogicException('The authz team context does not match the membership subject.');
             }
 
-            return $callback($teamId);
+            $callback($teamId);
         } finally {
             setPermissionsTeamId($previousTeamId);
         }
     }
 
-    private function subjectTeamId(Model $subject): int | string | null
+    private function subjectTeamId(Model $subject, bool $createScope): int | string | null
     {
         $teamId = $subject->getKey();
 
@@ -156,7 +158,24 @@ final readonly class SyncMembershipRolesAction
             throw new LogicException('A membership subject must have a non-empty scalar key for team-scoped roles.');
         }
 
-        return $teamId;
+        if (! config('authz.scopes.enabled', false)) {
+            return $teamId;
+        }
+
+        $reference = $this->reference($subject);
+        $scopeId = $createScope
+            ? $this->administration->resolveRecordScope($reference)
+            : $this->administration->findRecordScope($reference);
+
+        if (! $createScope && $scopeId === null) {
+            return null;
+        }
+
+        if (! is_string($scopeId) || ! Str::isUuid($scopeId)) {
+            throw new LogicException('A persisted managed authorization scope is required.');
+        }
+
+        return $scopeId;
     }
 
     /**

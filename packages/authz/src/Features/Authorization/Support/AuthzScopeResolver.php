@@ -52,8 +52,12 @@ final class AuthzScopeResolver
         );
     }
 
-    private static function resolveModelId(Model $scope): string | int
+    public static function findModelId(Model $scope): string | int | null
     {
+        if ($scope instanceof AuthzScope) {
+            return self::resolveId($scope);
+        }
+
         $scopeableType = $scope->getMorphClass();
         $scopeableId = $scope->getKey();
 
@@ -66,7 +70,12 @@ final class AuthzScopeResolver
             'scopeable_id' => $scopeableId,
         ];
 
-        $existingId = AuthzScope::query()->where($attributes)->value('id');
+        return AuthzScope::query()->where($attributes)->value('id');
+    }
+
+    private static function resolveModelId(Model $scope): string | int
+    {
+        $existingId = self::findModelId($scope);
 
         if ($existingId !== null) {
             return $existingId;

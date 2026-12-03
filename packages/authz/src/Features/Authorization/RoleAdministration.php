@@ -67,6 +67,11 @@ final readonly class RoleAdministration implements RoleAdministrationApi
         return AuthzScopeResolver::resolveId(EloquentRecordReference::resolve($record));
     }
 
+    public function findRecordScope(RecordReference $record): string | int | null
+    {
+        return AuthzScopeResolver::findModelId(EloquentRecordReference::resolve($record) ?? throw new ModelNotFoundException);
+    }
+
     public function assignExistingRole(RecordReference $record, string $name, string $guard, string | int | null $scope): bool
     {
         return $this->assign->execute($record, $name, $guard, $scope);

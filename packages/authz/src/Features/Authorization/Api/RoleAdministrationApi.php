@@ -19,6 +19,8 @@ interface RoleAdministrationApi
 
     public function resolveRecordScope(RecordReference $record): string | int | null;
 
+    public function findRecordScope(RecordReference $record): string | int | null;
+
     public function assignExistingRole(RecordReference $record, string $name, string $guard, string | int | null $scope): bool;
 
     public function assignRole(RecordReference $record, string $roleId): void;

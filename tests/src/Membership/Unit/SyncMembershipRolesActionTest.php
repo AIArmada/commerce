@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
+use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\SyncMembershipRolesAction;
@@ -18,6 +19,18 @@ uses(MembershipTestCase::class);
 
 beforeEach(function (): void {
     request()->attributes->remove(OwnerContext::REQUEST_KEY);
+
+    if (! Schema::hasTable((new AuthzScope)->getTable())) {
+        Schema::create((new AuthzScope)->getTable(), function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('scopeable_type');
+            $table->uuid('scopeable_id');
+            $table->string('label')->nullable();
+            $table->timestamps();
+            $table->unique(['scopeable_type', 'scopeable_id']);
+        });
+    }
+
     $this->service = app(SyncMembershipRolesAction::class);
     $this->subject = TestSubject::query()->create(['name' => 'Test Subject']);
     $this->user = User::query()->create([
@@ -166,4 +179,89 @@ it('rejects a conflicting role mapping before writing any authz role', function 
         ->toThrow(LogicException::class, 'Membership role mapping must be unique.')
         ->and(fn () => $service->assignToUser($this->subject, $this->user, MemberRole::Viewer))
         ->toThrow(LogicException::class, 'Membership role mapping must be unique.');
+});
+
+it('does not create missing managed scopes or revoke unrelated roles', function (bool $autoCreate): void {
+    config()->set('authz.scopes.enabled', true);
+    config()->set('authz.scopes.auto_create', true);
+    config()->set('membership.features.team_scoped_roles', false);
+
+    $this->service->assignToUser($this->subject, $this->user, MemberRole::Admin);
+
+    config()->set('membership.features.team_scoped_roles', true);
+
+    $other = TestSubject::query()->create(['name' => 'Other Subject']);
+    $this->service->assignToUser($other, $this->user, MemberRole::Admin);
+    $otherScope = AuthzScope::query()->whereMorphedTo('scopeable', $other)->sole();
+
+    config()->set('authz.scopes.auto_create', $autoCreate);
+
+    try {
+        setPermissionsTeamId($otherScope->getKey());
+        $this->service->revokeFromUser($this->subject, $this->user, MemberRole::Admin);
+
+        expect(getPermissionsTeamId())->toBe($otherScope->getKey())
+            ->and(AuthzScope::query()->whereMorphedTo('scopeable', $this->subject)->exists())->toBeFalse();
+
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Admin->spatieRoleName()))->toBeTrue();
+
+        setPermissionsTeamId(null);
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Admin->spatieRoleName()))->toBeTrue();
+    } finally {
+        setPermissionsTeamId(null);
+    }
+})->with([true, false]);
+
+it('uses the persisted managed scope identity for membership role assignments and revocations', function (): void {
+    config()->set('authz.scopes.enabled', true);
+    config()->set('authz.scopes.auto_create', true);
+
+    $this->service->assignToUser($this->subject, $this->user, MemberRole::Admin);
+
+    $scope = AuthzScope::query()
+        ->where('scopeable_type', $this->subject->getMorphClass())
+        ->where('scopeable_id', $this->subject->getKey())
+        ->sole();
+
+    expect($scope->getKey())->not->toBe($this->subject->getKey());
+
+    try {
+        setPermissionsTeamId($scope->getKey());
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Admin->spatieRoleName()))->toBeTrue();
+
+        $this->service->revokeFromUser($this->subject, $this->user, MemberRole::Admin);
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Admin->spatieRoleName()))->toBeFalse();
+    } finally {
+        setPermissionsTeamId(null);
+    }
+
+    $this->service->assignToUser($this->subject, $this->user, MemberRole::Admin);
+    $other = TestSubject::query()->create(['name' => 'Other Subject']);
+    $this->service->assignToUser($other, $this->user, MemberRole::Viewer);
+    $otherScope = AuthzScope::query()->whereMorphedTo('scopeable', $other)->sole();
+
+    TestSubject::$vetoDeletion = true;
+
+    try {
+        expect($this->subject->delete())->toBeFalse()
+            ->and(AuthzScope::query()->whereKey($scope->getKey())->exists())->toBeTrue();
+    } finally {
+        TestSubject::$vetoDeletion = false;
+    }
+
+    expect($this->subject->delete())->toBeTrue()
+        ->and(AuthzScope::query()->whereKey($scope->getKey())->exists())->toBeFalse()
+        ->and(AuthzScope::query()->whereKey($otherScope->getKey())->exists())->toBeTrue();
+
+    try {
+        setPermissionsTeamId($otherScope->getKey());
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Viewer->spatieRoleName()))->toBeTrue();
+    } finally {
+        setPermissionsTeamId(null);
+    }
 });
