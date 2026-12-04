@@ -114,7 +114,9 @@ describe('PriceCalculator Service', function (): void {
                 'price_list_id' => 'some-id',
             ]);
 
-            expect($result)->toBeInstanceOf(PriceResultData::class);
+            expect($result)->toBeInstanceOf(PriceResultData::class)
+                ->and($this->calculator->calculateMany([['item' => $item, 'quantity' => 10]], ['price_list_id' => 'some-id'])[0])->toBeInstanceOf(PriceResultData::class)
+                ->and(PriceList::query()->count())->toBeInt();
         });
     });
 

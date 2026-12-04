@@ -163,5 +163,5 @@ it('calculates stats using an owner-scoped query', function (): void {
 
     $currency = (string) config('orders.currency.default', 'MYR');
 
-    expect($stats[1]->getValue())->toBe(MoneyFormatter::formatMinor($scopedTodayRevenue, $currency));
+    expect($stats[1]->getValue())->toBe(MoneyFormatter::formatMinor((int) $scopedTodayRevenue, $currency));
 });

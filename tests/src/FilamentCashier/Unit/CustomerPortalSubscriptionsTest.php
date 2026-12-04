@@ -90,7 +90,7 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
     CashierChip::useSubscriptionItemModel(ChipSubscriptionItem::class);
 
     $activeId = (string) Str::uuid();
-    ChipSubscription::query()->create([
+    ChipSubscription::query()->forceCreate([
         'id' => $activeId,
         'billable_type' => $user->getMorphClass(),
         'billable_id' => (string) $user->getKey(),
@@ -109,7 +109,7 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
     ]);
 
     $graceId = (string) Str::uuid();
-    ChipSubscription::query()->create([
+    ChipSubscription::query()->forceCreate([
         'id' => $graceId,
         'billable_type' => $user->getMorphClass(),
         'billable_id' => (string) $user->getKey(),
@@ -150,6 +150,8 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
 
     $page->resumeSubscription('chip', $activeId);
     $page->resumeSubscription('chip', $graceId);
+
+    expect(ChipSubscription::query()->findOrFail($activeId)->getKey())->toBe($activeId);
 
     $actionsMethod = new ReflectionMethod(ManageSubscriptions::class, 'getHeaderActions');
     expect($actionsMethod->invoke($page))->toBeArray();
@@ -212,7 +214,7 @@ it('limits customer portal subscriptions and can load more', function (): void {
         $id = (string) Str::uuid();
         $ids[] = $id;
 
-        ChipSubscription::query()->create([
+        ChipSubscription::query()->forceCreate([
             'id' => $id,
             'billable_type' => $user->getMorphClass(),
             'billable_id' => (string) $user->getKey(),
