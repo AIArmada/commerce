@@ -53,9 +53,8 @@ it('allows single-tenant billing when every owner mode is disabled', function ()
         'email' => 'single-tenant@example.com',
     ]));
 
-    OwnerContext::withOwner($other, fn () => ActionGuard::assertBillableInScope($billable));
-
-    expect(true)->toBeTrue();
+    expect(fn () => OwnerContext::withOwner($other, fn () => ActionGuard::assertBillableInScope($billable)))
+        ->not->toThrow(Throwable::class);
 });
 
 it('blocks cross-owner billables when the model-specific scope is enabled', function (): void {

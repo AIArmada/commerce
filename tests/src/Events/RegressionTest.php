@@ -274,9 +274,7 @@ it('keeps accepting registrations on draft events for staff flows', function ():
         $eligibility = app(EventRegistrationEligibility::class);
         $scope = app(EventRegistrationScopeResolver::class)->resolve('occurrence', (string) $occurrence->getKey());
 
-        $eligibility->ensureEligible($scope);
-
-        expect(true)->toBeTrue();
+        expect(fn () => $eligibility->ensureEligible($scope))->not->toThrow(Throwable::class);
     });
 });
 

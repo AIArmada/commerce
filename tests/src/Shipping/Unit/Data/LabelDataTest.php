@@ -34,6 +34,12 @@ describe('LabelData', function (): void {
         expect($label->hasUrl())->toBeFalse();
         expect($label->hasContent())->toBeFalse();
         expect($label->getDecodedContent())->toBeNull();
+
+        $urlOnly = new LabelData(format: 'pdf', url: 'https://example.com/label.pdf');
+
+        expect($urlOnly->hasUrl())->toBeTrue()
+            ->and($urlOnly->hasContent())->toBeFalse()
+            ->and($urlOnly->getDecodedContent())->toBeNull();
     });
 
     it('decodes base64 content', function (): void {
@@ -42,6 +48,8 @@ describe('LabelData', function (): void {
 
         $label = new LabelData(format: 'zpl', content: $encodedContent);
 
-        expect($label->getDecodedContent())->toBe($originalContent);
+        expect($label->getDecodedContent())->toBe($originalContent)
+            ->and($label->hasUrl())->toBeFalse()
+            ->and($label->hasContent())->toBeTrue();
     });
 });
