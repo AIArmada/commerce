@@ -208,11 +208,11 @@ it('restores the registrar team state after a nested scoped global role check', 
         return $verdict;
     }, $user);
 
-    expect($inside)->toBeTrue()
+    expect($inside)->toBeFalse()
         ->and($registrar->teams)->toBeTrue()
         ->and(getPermissionsTeamId())->toBeNull();
 
-    expect(UserRoleChecker::hasGlobalRole($user, 'Super Admin'))->toBeTrue()
+    expect(UserRoleChecker::hasGlobalRole($user, 'Super Admin'))->toBeFalse()
         ->and($registrar->teams)->toBeTrue();
 
     setPermissionsTeamId('team-a');
@@ -221,4 +221,24 @@ it('restores the registrar team state after a nested scoped global role check', 
 
     expect(UserRoleChecker::hasGlobalRole($user, 'Super Admin'))->toBeFalse()
         ->and((bool) $user->can('anything.at.all'))->toBeFalse();
+});
+
+it('does not grant the global bypass to a scoped assignment of a globally defined role', function (): void {
+    az02bUseTeams(true);
+    $user = az02bUser('az02b-scoped-global-definition@example.com');
+    $role = az02bSuperAdminRole();
+
+    setPermissionsTeamId('team-a');
+    $user->assignRole($role);
+
+    expect($user->hasRole('Super Admin'))->toBeTrue()
+        ->and(UserRoleChecker::hasGlobalRole($user, 'Super Admin'))->toBeFalse()
+        ->and((bool) $user->can('anything.at.all'))->toBeFalse()
+        ->and(getPermissionsTeamId())->toBe('team-a');
+
+    setPermissionsTeamId(null);
+    $user->assignRole($role);
+
+    expect(UserRoleChecker::hasGlobalRole($user, 'Super Admin'))->toBeTrue()
+        ->and((bool) $user->can('anything.at.all'))->toBeTrue();
 });

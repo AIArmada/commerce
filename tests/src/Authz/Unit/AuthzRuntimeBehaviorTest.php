@@ -47,7 +47,7 @@ it('checks global roles without leaking the active team scope', function (): voi
         ->and(getPermissionsTeamId())->toBe($owner->getKey());
 });
 
-it('treats team-scoped assignments as global for the super-admin check', function (): void {
+it('never treats team-scoped assignments as global for the super-admin check', function (): void {
     $owner = OwnerContext::resolve();
     expect($owner)->not->toBeNull();
 
@@ -67,7 +67,7 @@ it('treats team-scoped assignments as global for the super-admin check', functio
 
     setPermissionsTeamId(null);
 
-    expect(UserRoleChecker::hasGlobalRole($user, 'team-super-admin'))->toBeTrue()
+    expect(UserRoleChecker::hasGlobalRole($user, 'team-super-admin'))->toBeFalse()
         ->and(getPermissionsTeamId())->toBeNull()
         ->and(app(PermissionRegistrar::class)->teams)->toBeTrue();
 });
