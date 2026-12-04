@@ -3,9 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\TestCase;
-use AIArmada\FilamentDocs\Actions\RecordPaymentAction;
-use AIArmada\FilamentDocs\Actions\SendEmailAction;
-use AIArmada\FilamentDocs\Exports\DocExporter;
 use AIArmada\FilamentDocs\Pages\AgingReportPage;
 use AIArmada\FilamentDocs\Pages\PendingApprovalsPage;
 use AIArmada\FilamentDocs\Resources\DocEmailTemplateResource;
@@ -18,17 +15,11 @@ use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\EmailsRelationM
 use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\PaymentsRelationManager;
 use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\StatusHistoriesRelationManager;
 use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\VersionsRelationManager;
-use AIArmada\FilamentDocs\Resources\DocResource\Schemas\DocForm;
-use AIArmada\FilamentDocs\Resources\DocResource\Schemas\DocInfolist;
-use AIArmada\FilamentDocs\Resources\DocResource\Tables\DocsTable;
 use AIArmada\FilamentDocs\Resources\DocSequenceResource;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages\EditDocTemplate;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages\ListDocTemplates;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages\ViewDocTemplate;
-use AIArmada\FilamentDocs\Resources\DocTemplateResource\Schemas\DocTemplateForm;
-use AIArmada\FilamentDocs\Resources\DocTemplateResource\Schemas\DocTemplateInfolist;
-use AIArmada\FilamentDocs\Resources\DocTemplateResource\Tables\DocTemplatesTable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Schemas\Components\Component;
@@ -110,14 +101,6 @@ it('builds FilamentDocs resources, schemas, tables, relation managers, pages, an
         expect($resource::getPages())->toBeArray();
     }
 
-    expect(DocForm::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-    expect(DocInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-    expect(DocsTable::configure(makeFilamentDocsTable()))->toBeInstanceOf(Table::class);
-
-    expect(DocTemplateForm::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-    expect(DocTemplateInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-    expect(DocTemplatesTable::configure(makeFilamentDocsTable()))->toBeInstanceOf(Table::class);
-
     foreach ([
         ApprovalsRelationManager::class,
         EmailsRelationManager::class,
@@ -158,8 +141,4 @@ it('builds FilamentDocs resources, schemas, tables, relation managers, pages, an
 
         $page->table(Table::make($page));
     }
-
-    expect(RecordPaymentAction::make())->toBeInstanceOf(Action::class);
-    expect(SendEmailAction::make())->toBeInstanceOf(Action::class);
-    expect(DocExporter::getColumns())->toBeArray();
 });

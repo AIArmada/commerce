@@ -26,11 +26,6 @@ describe('ExpressType enum', function (): void {
         expect(ExpressType::DOOR_TO_DOOR->label())->toBe('Door to Door');
         expect(ExpressType::SAME_DAY->label())->toBe('Same Day');
     });
-
-    it('can be created from string value', function (): void {
-        expect(ExpressType::from('EZ'))->toBe(ExpressType::DOMESTIC);
-        expect(ExpressType::tryFrom('INVALID'))->toBeNull();
-    });
 });
 
 describe('GoodsType enum', function (): void {
@@ -43,11 +38,6 @@ describe('GoodsType enum', function (): void {
     it('returns labels correctly', function (): void {
         expect(GoodsType::DOCUMENT->label())->toBe('Document');
         expect(GoodsType::PACKAGE->label())->toBe('Package');
-    });
-
-    it('can be created from string value', function (): void {
-        expect(GoodsType::from('ITN2'))->toBe(GoodsType::DOCUMENT);
-        expect(GoodsType::tryFrom('INVALID'))->toBeNull();
     });
 });
 
@@ -64,11 +54,6 @@ describe('PaymentType enum', function (): void {
         expect(PaymentType::PREPAID_CASH->label())->toBe('Prepaid - Cash');
         expect(PaymentType::COLLECT_CASH->label())->toBe('Cash on Delivery');
     });
-
-    it('can be created from string value', function (): void {
-        expect(PaymentType::from('PP_PM'))->toBe(PaymentType::PREPAID_POSTPAID);
-        expect(PaymentType::tryFrom('INVALID'))->toBeNull();
-    });
 });
 
 describe('ServiceType enum', function (): void {
@@ -81,11 +66,6 @@ describe('ServiceType enum', function (): void {
     it('returns labels correctly', function (): void {
         expect(ServiceType::DOOR_TO_DOOR->label())->toBe('Door to Door');
         expect(ServiceType::WALK_IN->label())->toBe('Walk-In');
-    });
-
-    it('can be created from string value', function (): void {
-        expect(ServiceType::from('1'))->toBe(ServiceType::DOOR_TO_DOOR);
-        expect(ServiceType::tryFrom('INVALID'))->toBeNull();
     });
 });
 

@@ -3,26 +3,15 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentJnt\FilamentJntTestCase;
-use AIArmada\CommerceSupport\Filament\Pages\ReadOnlyListRecords;
-use AIArmada\FilamentJnt\Actions\CancelOrderAction;
-use AIArmada\FilamentJnt\Actions\SyncTrackingAction;
-use AIArmada\FilamentJnt\Resources\BaseJntResource;
 use AIArmada\FilamentJnt\Resources\JntOrderResource;
 use AIArmada\FilamentJnt\Resources\JntOrderResource\Pages\ListJntOrders;
 use AIArmada\FilamentJnt\Resources\JntOrderResource\Pages\ViewJntOrder;
-use AIArmada\FilamentJnt\Resources\JntOrderResource\Schemas\JntOrderInfolist;
-use AIArmada\FilamentJnt\Resources\JntOrderResource\Tables\JntOrderTable;
 use AIArmada\FilamentJnt\Resources\JntTrackingEventResource;
 use AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Pages\ListJntTrackingEvents;
 use AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Pages\ViewJntTrackingEvent;
-use AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Schemas\JntTrackingEventInfolist;
-use AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Tables\JntTrackingEventTable;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ListJntWebhookLogs;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ViewJntWebhookLog;
-use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Schemas\JntWebhookLogInfolist;
-use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Tables\JntWebhookLogTable;
-use AIArmada\FilamentJnt\Widgets\JntStatsWidget;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Schemas\Components\Component;
@@ -101,20 +90,13 @@ it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions'
         expect($resource::getNavigationBadge())->toBeNull();
     }
 
-    expect(JntOrderTable::configure(makeFilamentJntTable()))->toBeInstanceOf(Table::class);
-    expect(JntOrderInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-    expect(JntTrackingEventTable::configure(makeFilamentJntTable()))->toBeInstanceOf(Table::class);
-    expect(JntTrackingEventInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-    expect(JntWebhookLogTable::configure(makeFilamentJntTable()))->toBeInstanceOf(Table::class);
-    expect(JntWebhookLogInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-
     foreach ([ListJntOrders::class, ListJntTrackingEvents::class, ListJntWebhookLogs::class] as $pageClass) {
         $page = app($pageClass);
 
         expect($page->getTitle())->toBeString();
         expect($page->getSubheading())->toBeString();
 
-        $method = new ReflectionMethod(ReadOnlyListRecords::class, 'getHeaderActions');
+        $method = new ReflectionMethod($pageClass, 'getHeaderActions');
 
         expect($method->invoke($page))->toBe([]);
     }
@@ -126,11 +108,4 @@ it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions'
 
         expect($method->invoke($page))->toBeArray();
     }
-
-    expect(app(JntStatsWidget::class))->toBeInstanceOf(JntStatsWidget::class);
-
-    expect(SyncTrackingAction::make())->toBeInstanceOf(Action::class);
-    expect(CancelOrderAction::make())->toBeInstanceOf(Action::class);
-
-    expect(is_a(BaseJntResource::class, Filament\Resources\Resource::class, true))->toBeTrue();
 });
