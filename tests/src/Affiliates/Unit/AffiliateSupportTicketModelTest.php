@@ -61,16 +61,16 @@ describe('AffiliateSupportTicket Model', function (): void {
 
         AffiliateSupportMessage::create([
             'ticket_id' => $ticket->id,
-            'created_at' => now()->subMinute(),
-            'message' => 'First message',
-            'is_staff_reply' => false,
-        ]);
-
-        AffiliateSupportMessage::create([
-            'ticket_id' => $ticket->id,
             'message' => 'Second message',
             'is_staff_reply' => true,
         ]);
+
+        $firstMessage = AffiliateSupportMessage::create([
+            'ticket_id' => $ticket->id,
+            'message' => 'First message',
+            'is_staff_reply' => false,
+        ]);
+        $firstMessage->forceFill(['created_at' => now()->subMinute()])->save();
 
         $ticket->refresh();
         expect($ticket->messages())->toBeInstanceOf(HasMany::class);

@@ -70,5 +70,4 @@ describe('AffiliateSupportMessage Model', function (): void {
             ->and($message->staff_id)->toBe('staff_123')
             ->and($message->affiliate_id)->toBeNull();
     });
-
 });

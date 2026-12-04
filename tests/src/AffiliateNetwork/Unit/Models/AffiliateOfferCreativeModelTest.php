@@ -74,7 +74,6 @@ describe('AffiliateOfferCreative Model', function (): void {
             expect($creative->height)->toBe(1080);
         });
     });
-
 });
 
 test('network creative files have no generic URL column or mass assignment path', function (): void {
