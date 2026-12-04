@@ -249,12 +249,6 @@ final class SyncEventClassificationsAction
 
     private function isUniqueViolation(QueryException $exception): bool
     {
-        $code = (string) $exception->getCode();
-
-        if ($code === '23000' || $code === '23505') {
-            return true;
-        }
-
-        return str_contains($exception->getMessage(), '23505');
+        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

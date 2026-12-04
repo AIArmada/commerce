@@ -15,20 +15,7 @@ final readonly class MembershipUniqueViolation
             return true;
         }
 
-        $code = (string) $exception->getCode();
-        $detail = self::detail($exception);
-        $errorInfo = is_array($exception->errorInfo) ? $exception->errorInfo : [];
-
-        if ($code === '23505') {
-            return true;
-        }
-
-        if ((int) ($errorInfo[1] ?? 0) === 1062) {
-            return true;
-        }
-
-        return ($code === '23000' || (string) ($errorInfo[0] ?? '') === '23000')
-            && (str_contains($detail, 'unique constraint failed') || str_contains($detail, 'duplicate entry'));
+        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 
     public static function detail(QueryException $exception): string

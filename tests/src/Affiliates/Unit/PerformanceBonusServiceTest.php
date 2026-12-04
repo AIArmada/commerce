@@ -36,9 +36,6 @@ beforeEach(function (): void {
 
 describe('PerformanceBonusQueries', function (): void {
     describe('calculateBonuses', function (): void {
-        // calculateBonuses uses HAVING clauses that are not compatible with the
-        // SQLite test connection. These tests verify the method signature only.
-
         test('method signature accepts nullable Carbon parameters', function (): void {
             $reflection = new ReflectionMethod(PerformanceBonusQueries::class, 'calculateBonuses');
             $params = $reflection->getParameters();

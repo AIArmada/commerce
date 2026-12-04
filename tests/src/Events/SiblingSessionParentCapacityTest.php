@@ -328,8 +328,6 @@ it('rejects cross-owner session registration without writing', function (): void
 });
 
 it('locks event then occurrence then session in one order', function (): void {
-    // SQLite ignores FOR UPDATE, so this asserts deterministic parent-first
-    // lock order rather than row-level serialization.
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->free()->published()->create();
         $occurrence = EventOccurrence::factory()->create([

@@ -1072,7 +1072,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
     {
         $code = (string) ($exception->errorInfo[0] ?? $exception->getCode());
 
-        return in_array($code, ['23000', '23505'], true);
+        return $code === '23505';
     }
 
     /**

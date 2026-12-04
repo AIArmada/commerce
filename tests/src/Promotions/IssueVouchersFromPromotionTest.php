@@ -136,7 +136,7 @@ it('retries generated codes after a unique collision', function (): void {
 
         if ($attempts === 1) {
             $previous = new PDOException('duplicate key');
-            $previous->errorInfo = ['23000', 1062, 'duplicate key'];
+            $previous->errorInfo = ['23505', 7, 'duplicate key'];
 
             throw new UniqueConstraintViolationException('testing', 'insert into vouchers', [], $previous);
         }
@@ -217,7 +217,7 @@ it('does not retry non-unique integrity violations and rolls back the batch', fu
     $service->shouldReceive('create')->once()->andReturnUsing(function () use (&$attempts): never {
         $attempts++;
         $previous = new PDOException('foreign key violation');
-        $previous->errorInfo = ['23000', 1452, 'foreign key constraint fails'];
+        $previous->errorInfo = ['23503', 7, 'foreign key constraint fails'];
 
         throw new QueryException('testing', 'insert into vouchers', [], $previous);
     });

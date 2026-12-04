@@ -744,11 +744,6 @@ final class AggregateExperimentMetrics
     }
 
     /**
-     * UNION placeholder expressions per database driver.
-     *
-     * PostgreSQL needs explicit casts for UNION column typing; SQLite is
-     * dynamically typed so a bare NULL is valid.
-     *
      * @return array{uuid: literal-string, timestamptz: literal-string, bigint: literal-string, json: literal-string}
      */
     private function unionNullCasts(): array

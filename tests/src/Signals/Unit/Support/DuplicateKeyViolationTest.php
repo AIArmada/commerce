@@ -23,14 +23,12 @@ function duplicateViolationException(string $code, ?array $errorInfo): QueryExce
     return $exception;
 }
 
-it('detects unique violations across database drivers', function (): void {
-    expect(DuplicateKeyViolation::is(duplicateViolationException('23505', ['23505', 7, 'duplicate key value violates unique constraint'])))->toBeTrue()
-        ->and(DuplicateKeyViolation::is(duplicateViolationException('23000', ['23000', 1062, "Duplicate entry 'x' for key 'sessions.session_identifier'"])))->toBeTrue()
-        ->and(DuplicateKeyViolation::is(duplicateViolationException('23000', ['23000', 19, 'UNIQUE constraint failed: signal_sessions.session_identifier'])))->toBeTrue();
+it('detects PostgreSQL unique violations', function (): void {
+    expect(DuplicateKeyViolation::is(duplicateViolationException('23505', ['23505', 7, 'duplicate key value violates unique constraint'])))->toBeTrue();
 });
 
 it('rejects non-duplicate integrity violations', function (): void {
-    expect(DuplicateKeyViolation::is(duplicateViolationException('23000', ['23000', 19, 'CHECK constraint failed: signal_events'])))->toBeFalse()
-        ->and(DuplicateKeyViolation::is(duplicateViolationException('23000', ['23000', 1452, 'Cannot add or update a child row'])))->toBeFalse()
+    expect(DuplicateKeyViolation::is(duplicateViolationException('23514', ['23514', 7, 'check constraint violation'])))->toBeFalse()
+        ->and(DuplicateKeyViolation::is(duplicateViolationException('23503', ['23503', 7, 'foreign key constraint violation'])))->toBeFalse()
         ->and(DuplicateKeyViolation::is(duplicateViolationException('HY000', null)))->toBeFalse();
 });

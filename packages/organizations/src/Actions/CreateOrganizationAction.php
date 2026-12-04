@@ -139,7 +139,7 @@ final class CreateOrganizationAction
     {
         $message = Str::lower($exception->getMessage());
 
-        return in_array((string) $exception->getCode(), ['23000', '23505'], true)
+        return (string) $exception->getCode() === '23505'
             && Str::contains($message, 'slug');
     }
 }
