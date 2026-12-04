@@ -25,6 +25,10 @@ function az02Wildcard(string $name = 'audit.*'): Permission
     return Permission::findOrCreate($name, 'web');
 }
 
+beforeEach(function (): void {
+    setPermissionsTeamId(null);
+});
+
 it('denies the next gate check after a wildcard grant is revoked', function (): void {
     $user = az02User('az02-revoke@example.com');
 

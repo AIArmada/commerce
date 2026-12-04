@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Authz\Support;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
@@ -34,14 +35,16 @@ final class UserRoleChecker
     }
 
     /**
-     * Check a role assignment without the active team/scope filter.
-     *
-     * This is intentionally distinct from hasRole(): a global super-admin
-     * assignment must remain global when the current request is team-scoped.
+     * Check a persisted global role definition and global assignment,
+     * independently of the active scope. Scoped assignments never qualify.
      */
     public static function hasGlobalRole(mixed $user, string $role): bool
     {
         if (! is_object($user) || ! method_exists($user, 'hasRole')) {
+            return false;
+        }
+
+        if ($user instanceof Model && ! $user->exists) {
             return false;
         }
 
@@ -53,28 +56,28 @@ final class UserRoleChecker
 
         $registrar = app(PermissionRegistrar::class);
 
-        $teams = $registrar->teams;
-        $registrar->teams = false;
+        if ($user instanceof Model && method_exists($user, 'roles')) {
+            $teams = $registrar->teams;
+            $registrar->teams = false;
 
-        $hadLoadedRoles = $user instanceof Model && $user->relationLoaded('roles');
-        $loadedRoles = $hadLoadedRoles ? $user->getRelation('roles') : null;
-
-        if ($user instanceof Model) {
-            $user->unsetRelation('roles');
-        }
-
-        try {
-            $verdict = (bool) $user->hasRole($role);
-        } finally {
-            $registrar->teams = $teams;
-
-            if ($user instanceof Model) {
-                $user->unsetRelation('roles');
-
-                if ($hadLoadedRoles) {
-                    $user->setRelation('roles', $loadedRoles);
-                }
+            try {
+                $roles = $user->roles();
+            } finally {
+                $registrar->teams = $teams;
             }
+
+            if ($roles instanceof MorphToMany) {
+                if ($teams) {
+                    $roles->wherePivotNull($registrar->teamsKey)
+                        ->whereNull($roles->getRelated()->qualifyColumn($registrar->teamsKey));
+                }
+
+                $verdict = $roles->where($roles->getRelated()->qualifyColumn('name'), $role)->exists();
+            } else {
+                $verdict = false;
+            }
+        } else {
+            $verdict = $registrar->teams === false && (bool) $user->hasRole($role);
         }
 
         self::storeVerdict($user, $role, $verdict);
@@ -161,7 +164,9 @@ final class UserRoleChecker
         $cache = self::$objectRoleCache ??= new WeakMap;
         $roles = $cache[$user] ?? [];
 
-        return array_key_exists($role, $roles) ? $roles[$role] : null;
+        $key = self::objectCacheKey($role);
+
+        return array_key_exists($key, $roles) ? $roles[$key] : null;
     }
 
     private static function storeVerdict(object $user, string $role, bool $verdict): void
@@ -178,8 +183,13 @@ final class UserRoleChecker
 
         $cache = self::$objectRoleCache ??= new WeakMap;
         $roles = $cache[$user] ?? [];
-        $roles[$role] = $verdict;
+        $roles[self::objectCacheKey($role)] = $verdict;
         $cache[$user] = $roles;
+    }
+
+    private static function objectCacheKey(string $role): string
+    {
+        return (app(PermissionRegistrar::class)->teams ? 'scoped:' : 'global:') . $role;
     }
 
     private static function modelCacheKey(Model $user, string $role): ?string
@@ -197,6 +207,7 @@ final class UserRoleChecker
             $user->getMorphClass(),
             $key,
             $role,
+            app(PermissionRegistrar::class)->teams,
         ], JSON_THROW_ON_ERROR);
     }
 }
