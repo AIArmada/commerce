@@ -7,6 +7,8 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 describe('AffiliateOfferCategory Model', function (): void {
     describe('basic operations', function (): void {
@@ -109,6 +111,24 @@ describe('AffiliateOfferCategory Model', function (): void {
 
             expect($cat1->slug)->toBe('shared-slug');
             expect($cat2->slug)->toBe('shared-slug');
+        });
+
+        test('rejects duplicate global slugs without restricting owned categories', function (): void {
+            config(['affiliate-network.owner.enabled' => true]);
+
+            OwnerContext::withOwner(null, function (): void {
+                AffiliateOfferCategory::factory()->create(['slug' => 'global-slug']);
+
+                expect(fn () => DB::transaction(fn () => AffiliateOfferCategory::factory()->create(['slug' => 'global-slug'])))
+                    ->toThrow(UniqueConstraintViolationException::class, 'affiliate_offer_categories_owner_slug_unique');
+
+                expect(AffiliateOfferCategory::query()->where('slug', 'global-slug')->count())->toBe(1);
+            });
+
+            $owner = User::factory()->create();
+            $category = OwnerContext::withOwner($owner, fn () => AffiliateOfferCategory::factory()->forOwner($owner)->create(['slug' => 'global-slug']));
+
+            expect($category->owner_id)->toBe($owner->getKey());
         });
 
         test('rejects duplicate slugs for the same owner', function (): void {
