@@ -68,7 +68,7 @@ it('keeps actor and subject trait calls equivalent to manager calls', function (
         }
     };
 
-    $actor->setAttribute('id', 'trait-actor');
+    $actor->setAttribute('id', '11111111-1111-4111-8111-000000000001');
     $subject->setAttribute('id', 'trait-subject');
 
     foreach ([$actor, $subject] as $record) {

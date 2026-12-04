@@ -242,7 +242,7 @@ it('keeps trusted recorder properties unfiltered by the recursive privacy filter
         'properties' => ['context' => ['email' => 'trusted@example.test', 'plan' => 'pro']],
     ], trusted: true);
 
-    expect($event->fresh()->properties)->toBe([
+    expect($event->fresh()->properties)->toEqual([
         'context' => ['email' => 'trusted@example.test', 'plan' => 'pro'],
     ]);
 });

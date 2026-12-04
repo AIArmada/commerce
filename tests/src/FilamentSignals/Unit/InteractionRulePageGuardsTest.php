@@ -159,7 +159,7 @@ it('allocates scanned slugs in one pass and skips overlong selectors', function 
 
         expect($created)->toBe(499)
             ->and(count($queries))->toBeLessThan(2100)
-            ->and(collect($queries)->filter(fn (array $query): bool => str_contains($query['query'], '"slug" like')))->toHaveCount(1)
+            ->and(collect($queries)->filter(fn (array $query): bool => preg_match('/"slug"\s+(?:i?like|::text\s+i?like)/i', $query['query']) === 1))->toHaveCount(1)
             ->and($slugs)->toHaveCount(499)
             ->and($slugs->unique())->toHaveCount(499)
             ->and($slugs->contains('repeated-call-to-action-499'))->toBeTrue()

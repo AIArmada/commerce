@@ -9,7 +9,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('can create a return authorization item with required fields', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -31,7 +31,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('can create return authorization item with all fields', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -65,7 +65,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('belongs to a return authorization', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -82,7 +82,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('checks if item is fully approved', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -116,7 +116,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('checks if item is fully received', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
