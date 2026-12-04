@@ -33,7 +33,10 @@ describe('VoucherUsage Model', function (): void {
             'used_at' => $usedAt,
         ]);
 
-        expect($usage)->toBeInstanceOf(VoucherUsage::class)
+        $usage->refresh();
+
+        expect($usage->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/')
+            ->and($usage)->toBeInstanceOf(VoucherUsage::class)
             ->and($usage->voucher_id)->toBe($voucher->id)
             ->and($usage->discount_amount)->toBe(1500)
             ->and($usage->currency)->toBe('MYR')
@@ -75,31 +78,6 @@ describe('VoucherUsage Model', function (): void {
 });
 
 describe('VoucherUsage with Voucher Relationship', function (): void {
-    it('can be created and retrieved through voucher', function (): void {
-        $voucher = createVoucherForUsageTest('RETRIEVE-TEST');
-
-        VoucherUsage::create([
-            'voucher_id' => $voucher->id,
-            'discount_amount' => 500,
-            'currency' => 'MYR',
-            'channel' => VoucherUsage::CHANNEL_AUTOMATIC,
-            'used_at' => now(),
-        ]);
-
-        VoucherUsage::create([
-            'voucher_id' => $voucher->id,
-            'discount_amount' => 750,
-            'currency' => 'MYR',
-            'channel' => VoucherUsage::CHANNEL_API,
-            'used_at' => now(),
-        ]);
-
-        $voucher->refresh();
-        $usages = $voucher->usages;
-
-        expect($usages)->toHaveCount(2)
-            ->and($usages->sum('discount_amount'))->toBe(1250);
-    });
 
     it('correctly tracks multiple usages', function (): void {
         $voucher = createVoucherForUsageTest('MULTI-USAGE');
@@ -109,7 +87,7 @@ describe('VoucherUsage with Voucher Relationship', function (): void {
                 'voucher_id' => $voucher->id,
                 'discount_amount' => 100 * ($i + 1),
                 'currency' => 'MYR',
-                'channel' => VoucherUsage::CHANNEL_AUTOMATIC,
+                'channel' => $i % 2 === 0 ? VoucherUsage::CHANNEL_AUTOMATIC : VoucherUsage::CHANNEL_API,
                 'used_at' => now()->addMinutes($i),
             ]);
         }

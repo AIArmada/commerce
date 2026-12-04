@@ -43,18 +43,8 @@ describe('Customer Model', function (): void {
 
             expect($customer)->toBeInstanceOf(Customer::class)
                 ->and($customer->first_name)->toBe('John')
-                ->and($customer->last_name)->toBe('Doe');
-        });
-
-        it('generates full name', function (): void {
-            $customer = Customer::create([
-                'first_name' => 'Jane',
-                'last_name' => 'Smith',
-                'email' => 'jane-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
-
-            expect($customer->full_name)->toBe('Jane Smith');
+                ->and($customer->last_name)->toBe('Doe')
+                ->and($customer->full_name)->toBe('John Doe');
         });
     });
 

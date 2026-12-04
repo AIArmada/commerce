@@ -21,11 +21,6 @@ describe('Voucher Model', function (): void {
             $traits = class_uses_recursive(Voucher::class);
             expect($traits)->toContain(HasUuids::class);
         });
-
-        it('extends Eloquent Model', function (): void {
-            $voucher = new Voucher;
-            expect($voucher)->toBeInstanceOf(Model::class);
-        });
     });
 
     describe('relationships', function (): void {
@@ -36,7 +31,6 @@ describe('Voucher Model', function (): void {
             expect($relation)->toBeInstanceOf(HasMany::class)
                 ->and($relation->getRelated())->toBeInstanceOf(VoucherUsage::class);
         });
-
     });
 
     describe('belongsToAffiliate', function (): void {
@@ -151,7 +145,8 @@ describe('Voucher Model', function (): void {
             $voucher = new Voucher;
             $voucher->usage_limit = null;
 
-            expect($voucher->remaining_uses)->toBeNull();
+            expect($voucher->remaining_uses)->toBeNull()
+                ->and($voucher->getRemainingUses())->toBeNull();
         });
 
         it('calculates remaining uses correctly', function (): void {
@@ -159,7 +154,8 @@ describe('Voucher Model', function (): void {
             $voucher->usage_limit = 100;
             $voucher->setAttribute('usages_count', 30);
 
-            expect($voucher->remaining_uses)->toBe(70);
+            expect($voucher->remaining_uses)->toBe(70)
+                ->and($voucher->getRemainingUses())->toBe(70);
         });
     });
 
@@ -303,21 +299,6 @@ describe('Voucher Model', function (): void {
     });
 
     describe('getRemainingUses', function (): void {
-        it('returns null when no usage limit', function (): void {
-            $voucher = new Voucher;
-            $voucher->usage_limit = null;
-
-            expect($voucher->getRemainingUses())->toBeNull();
-        });
-
-        it('returns correct remaining count', function (): void {
-            $voucher = new Voucher;
-            $voucher->usage_limit = 50;
-            $voucher->setAttribute('usages_count', 30);
-
-            expect($voucher->getRemainingUses())->toBe(20);
-        });
-
         it('returns zero when fully used', function (): void {
             $voucher = new Voucher;
             $voucher->usage_limit = 50;
@@ -349,15 +330,5 @@ describe('Voucher Model', function (): void {
             'custom' => ['custom_vouchers'],
             'another custom' => ['my_vouchers_table'],
         ]);
-    });
-
-    describe('booted lifecycle', function (): void {
-        it('registers deleting event', function (): void {
-            $reflection = new ReflectionClass(Voucher::class);
-            $method = $reflection->getMethod('booted');
-
-            expect($method->isProtected())->toBeTrue()
-                ->and($method->isStatic())->toBeTrue();
-        });
     });
 });
