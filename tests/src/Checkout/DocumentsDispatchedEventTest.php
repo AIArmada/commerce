@@ -67,7 +67,7 @@ describe('DocumentsDispatched event', function (): void {
 
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'cart-docs-defaults',
-            'order_id' => 'order-docs-defaults',
+            'order_id' => '11111111-1111-4111-8111-000000000001',
             'selected_payment_gateway' => 'chip',
         ]);
 
@@ -92,7 +92,7 @@ describe('DocumentsDispatched event', function (): void {
 
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'cart-docs-1',
-            'order_id' => 'order-123',
+            'order_id' => '11111111-1111-4111-8111-000000000002',
             'selected_payment_gateway' => 'chip',
         ]);
 
@@ -125,7 +125,7 @@ describe('DocumentsDispatched event', function (): void {
 
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'cart-docs-rollback',
-            'order_id' => 'order-docs-rollback',
+            'order_id' => '11111111-1111-4111-8111-000000000003',
         ]);
 
         $connection = $session->getConnection();

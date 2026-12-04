@@ -26,14 +26,14 @@ function createVoucherForScopesTest(array $attributes = []): Voucher
 
 describe('Voucher Model Scopes', function (): void {
     it('filters vouchers by affiliate', function (): void {
-        createVoucherForScopesTest(['affiliate_id' => 'affiliate-123']);
-        createVoucherForScopesTest(['affiliate_id' => 'affiliate-123']);
+        createVoucherForScopesTest(['affiliate_id' => '11111111-1111-4111-8111-000000000001']);
+        createVoucherForScopesTest(['affiliate_id' => '11111111-1111-4111-8111-000000000001']);
         createVoucherForScopesTest(['affiliate_id' => 'affiliate-456']);
 
-        $affiliateVouchers = Voucher::forAffiliate('affiliate-123')->get();
+        $affiliateVouchers = Voucher::forAffiliate('11111111-1111-4111-8111-000000000001')->get();
 
         expect($affiliateVouchers)->toHaveCount(2);
-        $affiliateVouchers->each(fn ($v) => expect($v->affiliate_id)->toBe('affiliate-123'));
+        $affiliateVouchers->each(fn ($v) => expect($v->affiliate_id)->toBe('11111111-1111-4111-8111-000000000001'));
     });
 
     it('uses the same inclusive start and expiry boundaries for model and live query', function (): void {

@@ -15,7 +15,7 @@ return new class extends Migration
         Schema::create(config('events.database.tables.event_management_assignment_requests', 'event_management_assignment_requests'), function (Blueprint $table) use ($jsonType): void {
             $table->uuid('id')->primary();
             $table->string('manageable_type')->index();
-            $table->string('manageable_id')->index();
+            $table->uuid('manageable_id')->index();
             $table->string('requestor_type')->index();
             $table->string('requestor_id')->index();
             $table->string('reviewer_type')->nullable()->index();
