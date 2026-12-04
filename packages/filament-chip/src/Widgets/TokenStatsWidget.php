@@ -81,7 +81,7 @@ final class TokenStatsWidget extends BaseWidget
             ->whereNotNull('recurring_token')
             ->whereIn('status', ['paid', 'cleared', 'settled']);
 
-        $tokenRevenue = (int) $revenueQuery->sum(DB::raw(PurchaseRevenueExpressions::totalMinor($revenueQuery)));
+        $tokenRevenue = (int) $revenueQuery->sum(DB::raw(PurchaseRevenueExpressions::totalMinor()));
 
         return [
             'active_tokens' => $activeTokens,

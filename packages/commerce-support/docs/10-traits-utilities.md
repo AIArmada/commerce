@@ -36,10 +36,10 @@ LikeSearch::startsWith($search); // escaped%
 LikeSearch::endsWith($search);   // %escaped
 ```
 
-For raw expressions, use `LikeSearch::escape($value)` for the pattern and append `LikeSearch::escapeClause($source)` so PostgreSQL, SQLite, SQL Server, MySQL, and MariaDB get the correct escape literal:
+For raw expressions, use `LikeSearch::escape($value)` for the pattern and append `LikeSearch::escapeClause()` so PostgreSQL, SQLite, SQL Server, MySQL, and MariaDB get the correct escape literal:
 
 ```php
-$escape = LikeSearch::escapeClause($query);
+$escape = LikeSearch::escapeClause();
 $query->whereRaw("LOWER(name) LIKE ? {$escape}", [mb_strtolower(LikeSearch::contains($search))]);
 ```
 
@@ -374,7 +374,7 @@ Pass the package config key as the first argument. Resolution order:
 // config/products.php
 return [
     'database' => [
-        'json_column_type' => 'json', // or 'text' for SQLite
+        'json_column_type' => 'json',
     ],
 ];
 ```

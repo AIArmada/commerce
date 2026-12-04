@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -60,10 +59,7 @@ return new class extends Migration
             $table->index('deactivated_at');
         });
 
-        if (
-            $jsonType === 'jsonb'
-            && ConnectionDriver::name(Schema::getConnection()) === 'pgsql'
-        ) {
+        if ($jsonType === 'jsonb') {
             DB::statement("CREATE INDEX {$tableName}_attributes_gin_index ON \"{$tableName}\" USING GIN (\"attributes\")");
             DB::statement("CREATE INDEX {$tableName}_rules_gin_index ON \"{$tableName}\" USING GIN (\"rules\")");
             DB::statement("CREATE INDEX {$tableName}_target_definition_gin_index ON \"{$tableName}\" USING GIN (\"target_definition\")");

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Tables;
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\Jnt\Data\TrackingStatus;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
 use Filament\Actions\ViewAction;
@@ -134,10 +133,7 @@ final class JntTrackingEventTable
 
     private static function applyDeliveredStatusFilter(Builder $query): Builder
     {
-        $operator = match (ConnectionDriver::name($query->getConnection())) {
-            'pgsql' => 'ilike',
-            default => 'like',
-        };
+        $operator = 'ilike';
 
         return $query->where(function (Builder $builder) use ($operator): void {
             $builder->where('scan_type_code', '100')

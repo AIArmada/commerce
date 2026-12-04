@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -13,7 +12,7 @@ return new class extends Migration
     {
         $tableName = (string) config('cart.database.tables.snapshot_conditions', 'cart_snapshot_conditions');
         $jsonType = (string) commerce_json_column_type('cart', config('cart.database.json_column_type', 'jsonb'));
-        $usePostgresGin = $jsonType === 'jsonb' && ConnectionDriver::name(Schema::getConnection()) === 'pgsql';
+        $usePostgresGin = $jsonType === 'jsonb';
 
         Schema::create($tableName, function (Blueprint $table) use ($jsonType, $tableName, $usePostgresGin): void {
             $table->uuid('id')->primary();

@@ -38,7 +38,7 @@ return new class extends Migration
             );
         });
 
-        if (DB::getDriverName() === 'pgsql' && commerce_json_column_type('events', 'jsonb') === 'jsonb') {
+        if (commerce_json_column_type('events', 'jsonb') === 'jsonb') {
             $searchTable = config('events.database.tables.event_search_documents', 'event_search_documents');
             DB::statement("CREATE INDEX {$searchTable}_facets_gin_default_idx ON {$searchTable} USING GIN (facets)");
         }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -15,7 +14,7 @@ return new class extends Migration
         $prefix = config('jnt.database.table_prefix', 'jnt_');
         $orderItemsTable = $tables['order_items'] ?? $prefix . 'order_items';
         $jsonType = (string) commerce_json_column_type('jnt', 'jsonb');
-        $usePostgresGin = $jsonType === 'jsonb' && DB::connection()->getDriverName() === 'pgsql';
+        $usePostgresGin = $jsonType === 'jsonb';
 
         Schema::create($orderItemsTable, function (Blueprint $table) use ($jsonType, $usePostgresGin): void {
             $table->uuid('id')->primary();

@@ -103,12 +103,7 @@ final class ReadResponseMetricsQuery implements ReadsResponseMetrics
             FeedbackResponseStatus::Submitted,
             FeedbackResponseStatus::Reviewed,
         ]);
-        $driver = (new FeedbackResponse)->getConnection()->getDriverName();
-        $date = match ($driver) {
-            'sqlite' => 'date(submitted_at)',
-            'sqlsrv' => 'CAST(submitted_at AS DATE)',
-            default => 'DATE(submitted_at)',
-        };
+        $date = 'DATE(submitted_at)';
 
         $summary = (clone $responses)
             ->selectRaw(

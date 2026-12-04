@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -42,10 +41,7 @@ return new class extends Migration
 
         $jsonColumnType = commerce_json_column_type('vouchers', 'jsonb');
 
-        if (
-            $jsonColumnType === 'jsonb'
-            && ConnectionDriver::name(Schema::getConnection()) === 'pgsql'
-        ) {
+        if ($jsonColumnType === 'jsonb') {
             DB::statement("CREATE INDEX voucher_usage_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
             DB::statement("CREATE INDEX voucher_usage_target_definition_gin_index ON \"{$tableName}\" USING GIN (\"target_definition\")");
         }

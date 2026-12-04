@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Widgets;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -16,7 +15,6 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -151,12 +149,7 @@ final class VoucherUsageTimelineWidget extends Widget
 
     private function distinctRedeemerCount(Builder $query): int
     {
-        /** @var Connection $connection */
-        $connection = $query->getConnection();
-        $driver = ConnectionDriver::name($connection);
-        $concat = $driver === 'pgsql' || $driver === 'sqlite'
-            ? "redeemed_by_type || '-' || redeemed_by_id"
-            : "CONCAT(redeemed_by_type, '-', redeemed_by_id)";
+        $concat = "redeemed_by_type || '-' || redeemed_by_id";
 
         return (int) $query
             ->whereNotNull('redeemed_by_id')

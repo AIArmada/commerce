@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Widgets;
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -13,7 +12,6 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
-use Illuminate\Database\Connection;
 use Illuminate\Support\Collection;
 
 final class RedemptionTrendChart extends ChartWidget
@@ -104,13 +102,7 @@ final class RedemptionTrendChart extends ChartWidget
 
         $usageQuery = VoucherUsage::query();
 
-        /** @var Connection $connection */
-        $connection = $usageQuery->getConnection();
-        $driver = ConnectionDriver::name($connection);
-        $dateExpression = match ($driver) {
-            'sqlite' => 'date(used_at)',
-            default => 'DATE(used_at)',
-        };
+        $dateExpression = 'DATE(used_at)';
 
         if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             $voucherQuery = Voucher::query()->select('id');

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -42,17 +41,13 @@ return new class extends Migration
             $table->index('merged_into_id');
         });
 
-        $driver = ConnectionDriver::name(Schema::getConnection());
-
-        if ($jsonType === 'jsonb' && $driver === 'pgsql') {
+        if ($jsonType === 'jsonb') {
             DB::statement("CREATE INDEX {$tableName}_items_gin_index ON \"{$tableName}\" USING GIN (\"items\")");
             DB::statement("CREATE INDEX {$tableName}_conditions_gin_index ON \"{$tableName}\" USING GIN (\"conditions\")");
             DB::statement("CREATE INDEX {$tableName}_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
         }
 
-        if ($driver === 'pgsql') {
-            $this->addPostgreSQLIndexes($tableName, $jsonType);
-        }
+        $this->addPostgreSQLIndexes($tableName, $jsonType);
     }
 
     private function addPostgreSQLIndexes(string $tableName, string $jsonType): void

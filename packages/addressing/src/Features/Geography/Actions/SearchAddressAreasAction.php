@@ -57,7 +57,7 @@ final class SearchAddressAreasAction implements AddressAreaSearch
         }
 
         $areaClass = ModelResolver::areaClass();
-        $escapeClause = LikeSearch::escapeClause($areaClass::query()->getConnection());
+        $escapeClause = LikeSearch::escapeClause();
 
         $results = $areaClass::query()
             ->where('is_active', true)

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -116,10 +115,7 @@ return new class extends Migration
             $table->index(['status', 'created_at']);
         });
 
-        if (
-            commerce_json_column_type('chip', 'jsonb') === 'jsonb'
-            && ConnectionDriver::name(Schema::getConnection()) === 'pgsql'
-        ) {
+        if (commerce_json_column_type('chip', 'jsonb') === 'jsonb') {
             $tableName = $tablePrefix . 'purchases';
             DB::statement("CREATE INDEX chip_purchases_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
 

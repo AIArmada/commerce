@@ -75,7 +75,7 @@ final class PostgresTestDatabase
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => 'public',
+            'search_path' => 'pg_temp',
             'sslmode' => 'prefer',
             'timezone' => 'UTC',
         ];

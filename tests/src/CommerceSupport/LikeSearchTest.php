@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\LikeSearch;
-use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\PostgresConnection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Schema\Blueprint;
@@ -41,7 +40,7 @@ it('builds contains, prefix, and suffix patterns', function (): void {
         ->and(LikeSearch::endsWith('100%'))->toBe('%100\\%');
 });
 
-it('matches escaped percent signs literally on sqlite', function (): void {
+it('matches escaped percent signs literally on PostgreSQL', function (): void {
     $names = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', LikeSearch::contains('100%'))
         ->pluck('name')
         ->all();
@@ -49,7 +48,7 @@ it('matches escaped percent signs literally on sqlite', function (): void {
     expect($names)->toBe(['100% cotton']);
 });
 
-it('matches escaped underscores literally on sqlite', function (): void {
+it('matches escaped underscores literally on PostgreSQL', function (): void {
     $names = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', LikeSearch::contains('a_b'))
         ->pluck('name')
         ->all();
@@ -64,7 +63,7 @@ it('supports or-chained like predicates', function (): void {
     expect($names->pluck('name')->sort()->values()->all())->toBe(['100% cotton', 'plain']);
 });
 
-it('matches prefixes and suffixes on sqlite', function (): void {
+it('matches prefixes and suffixes on PostgreSQL', function (): void {
     $prefixed = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', LikeSearch::startsWith('100%'))
         ->pluck('name')
         ->all();
@@ -79,7 +78,7 @@ it('matches prefixes and suffixes on sqlite', function (): void {
         ->and($suffixed)->toBe(['100% cotton', '1000 thread cotton']);
 });
 
-it('emits a single-backslash escape literal on sqlite', function (): void {
+it('emits a single-backslash escape literal on PostgreSQL', function (): void {
     $sql = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', LikeSearch::contains('100%'))->toSql();
 
     expect($sql)->toContain("ESCAPE '\\'")
@@ -87,7 +86,7 @@ it('emits a single-backslash escape literal on sqlite', function (): void {
 });
 
 it('emits ilike with a single-backslash escape literal on pgsql', function (): void {
-    $builder = new QueryBuilder(new PostgresConnection(new PDO('sqlite::memory:'), '', '', ['driver' => 'pgsql']));
+    $builder = new QueryBuilder(new PostgresConnection(DB::connection()->getPdo(), '', '', ['driver' => 'pgsql']));
 
     $sql = LikeSearch::whereLike($builder->from('like_search_probe'), 'name', LikeSearch::contains('100%'))->toSql();
 
@@ -96,17 +95,8 @@ it('emits ilike with a single-backslash escape literal on pgsql', function (): v
         ->and($sql)->not->toContain("ESCAPE '\\\\'");
 });
 
-it('emits a double-backslash escape literal for mysql and mariadb', function (): void {
-    $builder = new QueryBuilder(new MySqlConnection(new PDO('sqlite::memory:'), '', '', ['driver' => 'mysql']));
-
-    $sql = LikeSearch::whereLike($builder->from('like_search_probe'), 'name', LikeSearch::contains('100%'))->toSql();
-
-    expect($sql)->toContain('LIKE')
-        ->and($sql)->toContain("ESCAPE '\\\\'");
-});
-
-it('exposes the driver-aware escape clause for expression predicates', function (): void {
-    expect(LikeSearch::escapeClause(DB::connection()))->toBe("ESCAPE '\\'");
+it('exposes the escape clause for expression predicates', function (): void {
+    expect(LikeSearch::escapeClause())->toBe("ESCAPE '\\'");
 });
 
 it('quotes qualified identifiers without interpolating bound values', function (): void {
@@ -126,7 +116,7 @@ it('supports grammar-quoted identifiers in aggregate selections', function (): v
 });
 
 it('composes nested expressions and quotes table aliases with connection prefixes', function (): void {
-    $connection = new PostgresConnection(new PDO('sqlite::memory:'), '', 'tenant_', ['driver' => 'pgsql']);
+    $connection = new PostgresConnection(DB::connection()->getPdo(), '', 'tenant_', ['driver' => 'pgsql']);
     $builder = new QueryBuilder($connection);
     $inner = new IdentifierExpression(
         '(SELECT COUNT(*) FROM %s WHERE %s = %s)',
