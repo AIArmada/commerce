@@ -127,7 +127,7 @@ describe('ShipmentService', function (): void {
         $shipment = $this->service->create($data);
 
         expect($shipment->owner_id)->toBe('01920000-0000-7000-8000-000000000301');
-        expect($shipment->owner_type)->toBe($owner->getMorphClass());
+        expect($shipment->owner_type)->toBe(Model::class . '@anonymous');
 
         config(['shipping.owner.enabled' => false]);
     });
