@@ -173,6 +173,30 @@ describe('cart revision write contract', function (): void {
             ->and($this->storage->getVersion('rev-meta-skip', 'default'))->toBe($afterFirst);
     });
 
+    it('treats reordered JSON object keys as unchanged but preserves list order and scalar types', function (): void {
+        $store = $this->storage;
+        $payload = ['long_key' => ['long_nested' => true, 'z' => '1'], 'z' => [1, 2]];
+        $reordered = ['z' => [1, 2], 'long_key' => ['z' => '1', 'long_nested' => true]];
+
+        $store->putMetadata('rev-jsonb-meta', 'default', 'data', $payload);
+        $version = $store->getVersion('rev-jsonb-meta', 'default');
+
+        $store->mutateMetadata('rev-jsonb-meta', 'default', 'data', static fn (): array => $reordered);
+        $store->putMetadataBatch('rev-jsonb-meta', 'default', ['data' => $payload]);
+
+        expect($store->getVersion('rev-jsonb-meta', 'default'))->toBe($version);
+
+        $reordered['z'] = [2, 1];
+        $store->putMetadataBatch('rev-jsonb-meta', 'default', ['data' => $reordered]);
+
+        expect($store->getVersion('rev-jsonb-meta', 'default'))->toBe($version + 1);
+
+        $reordered['long_key']['z'] = 1;
+        $store->putMetadataBatch('rev-jsonb-meta', 'default', ['data' => $reordered]);
+
+        expect($store->getVersion('rev-jsonb-meta', 'default'))->toBe($version + 2);
+    });
+
     it('removes a metadata key when the compute callback returns null', function (): void {
         $this->storage->putItems('rev-meta-null', 'default', [], CartRevision::none());
         $this->storage->putMetadata('rev-meta-null', 'default', 'note', 'value');

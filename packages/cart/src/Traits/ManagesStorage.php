@@ -12,6 +12,7 @@ use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Cart\Storage\CartStorageSnapshot;
 use AIArmada\CommerceSupport\Contracts\OwnerScopeConfigurable;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -164,12 +165,14 @@ trait ManagesStorage
             $updatedMetadata = $mutateMetadata === null ? $metadata : $mutateMetadata($metadata);
             $updated = $mutate($this->hydrateItems($snapshot->items ?? []));
 
-            if ($updated === null && $updatedMetadata === $metadata) {
+            $metadataChanged = CanonicalJson::normalize($updatedMetadata) !== CanonicalJson::normalize($metadata);
+
+            if ($updated === null && ! $metadataChanged) {
                 return null;
             }
 
             try {
-                if ($updatedMetadata !== $metadata) {
+                if ($metadataChanged) {
                     return $this->storage->putItems(
                         $this->getIdentifier(),
                         $this->instance(),

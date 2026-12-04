@@ -12,6 +12,7 @@ use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Cart\Storage\CartStorageSnapshot;
 use AIArmada\Cart\Storage\StorageInterface;
 use AIArmada\Cart\Support\CartLimits;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use Carbon\CarbonImmutable;
@@ -284,7 +285,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             $metadata = array_filter($metadata, fn ($value) => $value !== null);
             $this->validateDataSize($metadata, 'metadata');
 
-            if ($snapshot !== null && $metadata === $snapshot->metadata) {
+            if ($snapshot !== null && CanonicalJson::normalize($metadata) === CanonicalJson::normalize($snapshot->metadata)) {
                 return $newValue;
             }
 
@@ -329,7 +330,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             $merged = array_filter($merged, fn ($value) => $value !== null);
             $this->validateDataSize($merged, 'metadata');
 
-            if ($snapshot !== null && $merged === $snapshot->metadata) {
+            if ($snapshot !== null && CanonicalJson::normalize($merged) === CanonicalJson::normalize($snapshot->metadata)) {
                 return;
             }
 

@@ -23,7 +23,7 @@ final class RegistryTestConditionProvider implements ConditionProviderInterface
                 'application' => ConditionApplication::AGGREGATE->value,
             ],
             value: 100,
-            attributes: ['source' => 'test'],
+            attributes: ['long_key' => ['long_nested' => true, 'z' => '1'], 'z' => 'test'],
             order: 10,
         )];
     }
@@ -56,4 +56,9 @@ it('syncs condition providers into cart conditions', function (): void {
 
     expect($condition)->not()->toBeNull()
         ->and($condition->getAttribute('__provider'))->toBe($provider::class);
+
+    $version = Cart::getVersion();
+    Cart::getConditions();
+
+    expect(Cart::getVersion())->toBe($version);
 });
