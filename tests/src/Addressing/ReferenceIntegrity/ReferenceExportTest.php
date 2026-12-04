@@ -16,10 +16,10 @@ use AIArmada\Addressing\Features\ReferenceIntegrity\Actions\ExportAddressingRefe
 use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportContract;
 use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportFile;
 use AIArmada\Addressing\Geography\Malaysia\MalaysiaGeographyProvider;
+use AIArmada\Addressing\Persistence\ReadOnlyReferenceSnapshot;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
-use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -163,19 +163,6 @@ function useOneReferenceProviderScope(): void
 final class ReferenceExportAlternateConnectionState extends State
 {
     protected $connection = 'reference_export_alternate';
-}
-
-final class ReferenceExportGuardPostgresConnection extends Connection
-{
-    public function getDriverName(): string
-    {
-        return 'pgsql';
-    }
-
-    public function transactionLevel(): int
-    {
-        return 1;
-    }
 }
 
 /** @param list<array<string, mixed>> $records */
@@ -368,29 +355,36 @@ it('validates every resolved reference model connection before creating export f
     }
 });
 
+it('opens a repeatable read-only PostgreSQL snapshot without leaking a transaction', function (): void {
+    $connection = DB::connection();
+
+    expect($connection->transactionLevel())->toBe(0);
+
+    $settings = ReadOnlyReferenceSnapshot::run($connection, static fn (): array => [
+        $connection->scalar('SHOW transaction_isolation'),
+        $connection->scalar('SHOW transaction_read_only'),
+    ]);
+
+    expect($settings)->toBe(['repeatable read', 'on'])
+        ->and($connection->transactionLevel())->toBe(0);
+});
+
 it('rejects an outer PostgreSQL transaction before creating temporary output', function (): void {
-    $originalDefault = config('database.default');
-    $manager = app('db');
-    $manager->extend('reference_export_pg_guard', static fn (array $config, string $name): Connection => new ReferenceExportGuardPostgresConnection(
-        null,
-        (string) ($config['database'] ?? ''),
-        (string) ($config['prefix'] ?? ''),
-        $config,
-    ));
-    config()->set('database.connections.reference_export_pg_guard', ['driver' => 'reference_export_pg_guard', 'database' => 'references']);
-    $manager->setDefaultConnection('reference_export_pg_guard');
-    $path = referenceExportPath();
+    $directory = sys_get_temp_dir() . '/addressing-reference-guard-' . Str::uuid();
+    mkdir($directory, 0700);
+    $path = $directory . '/references.ndjson';
     file_put_contents($path, 'existing snapshot');
 
     try {
-        expect(fn () => app(ExportAddressingReferencesAction::class)->execute($path))
-            ->toThrow(InvalidArgumentException::class, 'cannot run inside an existing transaction');
-        expect(file_get_contents($path))->toBe('existing snapshot')
-            ->and(glob(dirname($path) . '/.addressing-reference-export-*'))->toBe([]);
+        DB::transaction(function () use ($path, $directory): void {
+            expect(fn () => app(ExportAddressingReferencesAction::class)->execute($path))
+                ->toThrow(InvalidArgumentException::class, 'cannot run inside an existing transaction');
+            expect(file_get_contents($path))->toBe('existing snapshot')
+                ->and(glob($directory . '/.addressing-reference-export-*'))->toBe([]);
+        });
     } finally {
-        $manager->purge('reference_export_pg_guard');
-        $manager->setDefaultConnection($originalDefault);
         @unlink($path);
+        @rmdir($directory);
     }
 });
 
