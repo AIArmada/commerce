@@ -8,7 +8,7 @@ title: Installation
 
 - PHP 8.5+
 - Laravel 13+
-- PostgreSQL 13+
+- PostgreSQL 19 (latest minor release)
 
 ## Composer Installation
 

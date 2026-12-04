@@ -6,6 +6,7 @@ namespace AIArmada\Commerce\Tests\Support;
 
 use Illuminate\Database\Connectors\PostgresConnector;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use PDO;
 use RuntimeException;
 
 final class PostgresTestDatabase
@@ -29,6 +30,7 @@ final class PostgresTestDatabase
         $connection = (new PostgresConnector)->connect($configuration);
 
         if (self::$schema === null || self::$processId !== $processId) {
+            self::assertServerVersion($connection);
             $schema = 'commerce_test_' . bin2hex(random_bytes(12));
             $connection->exec(sprintf('CREATE SCHEMA "%s"', $schema));
             self::$schema = $schema;
@@ -63,6 +65,7 @@ final class PostgresTestDatabase
         $schema = 'commerce_test_' . bin2hex(random_bytes(12));
         $processId = getmypid();
         $connection = (new PostgresConnector)->connect($configuration);
+        self::assertServerVersion($connection);
         $connection->exec(sprintf('CREATE SCHEMA "%s"', $schema));
 
         register_shutdown_function(static function () use ($configuration, $schema, $processId): void {
@@ -102,5 +105,12 @@ final class PostgresTestDatabase
             'sslmode' => 'prefer',
             'timezone' => 'UTC',
         ];
+    }
+
+    private static function assertServerVersion(PDO $connection): void
+    {
+        if (! str_starts_with((string) $connection->getAttribute(PDO::ATTR_SERVER_VERSION), '19.')) {
+            throw new RuntimeException('Commerce tests require PostgreSQL 19.');
+        }
     }
 }

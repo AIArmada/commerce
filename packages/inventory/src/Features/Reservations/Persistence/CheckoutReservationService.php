@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Reservations\Persistence;
 
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Contracts\CheckoutReservationServiceInterface;
 use AIArmada\Inventory\Contracts\InventoryableInterface;
@@ -21,7 +22,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -140,7 +140,7 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
         $this->expireIfNeeded($group);
 
         if ($group->status === InventoryReservation::STATE_RESERVED
-            && Arr::sortRecursive($group->line_snapshot) === Arr::sortRecursive($lineSnapshot)) {
+            && CanonicalJson::normalize($group->line_snapshot) === CanonicalJson::normalize($lineSnapshot)) {
             return $this->outcome($group);
         }
 
@@ -410,7 +410,7 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             state: $group->status,
             expiresAt: $group->expires_at?->toIso8601String(),
             orderId: $group->order_id,
-            lines: Arr::sortRecursive($group->line_snapshot),
+            lines: CanonicalJson::normalize($group->line_snapshot),
         );
     }
 

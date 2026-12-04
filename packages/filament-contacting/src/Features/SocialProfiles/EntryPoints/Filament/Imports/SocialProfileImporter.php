@@ -136,7 +136,7 @@ final class SocialProfileImporter extends Importer
 
     private function saveFailureMessage(QueryException $exception): string
     {
-        if ((string) $exception->getCode() === '23505') {
+        if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505') {
             return 'This social profile already exists and imports never update existing records.';
         }
 

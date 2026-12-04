@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\ParallelTesting;
 use PHPUnit\Framework\Assert;
 
-/** Guarded PostgreSQL 17 harness for rewards-core concurrency proof. */
 final class RewardCoreWorkerDb
 {
     public const string WORKER_CONNECTION = 'rewards_core_worker';
@@ -77,7 +76,7 @@ final class RewardCoreWorkerDb
     public static function assertServerIdentity(Connection $connection): void
     {
         $version = (string) $connection->selectOne('select version() as version')->version;
-        Assert::assertStringStartsWith('PostgreSQL 17.', $version, 'Expected isolated PostgreSQL 17.');
+        Assert::assertStringStartsWith('PostgreSQL 19.', $version, 'Expected isolated PostgreSQL 19.');
     }
 
     public static function dropWorkerDatabase(string $database): void

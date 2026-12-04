@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Events\Events\EventSessionCreated;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -147,7 +148,7 @@ final class CreateEventSessionAction
 
         $existing = $query->where(function ($nested) use ($base): void {
             $nested->where('slug', $base)
-                ->orWhere('slug', 'like', addcslashes($base, '\\\\%_') . '-%');
+                ->orWhere('slug', 'like', LikeSearch::escape($base) . '-%');
         })->pluck('slug')->all();
 
         $taken = array_fill_keys($existing, true);

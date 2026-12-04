@@ -909,7 +909,6 @@
         "Tests\\src\\Support\\CommerceNavigationTest": 9.5742,
         "Tests\\src\\Support\\Concerns\\HasCommerceAuditTest": 14.4567,
         "Tests\\src\\Support\\Concerns\\LogsCommerceActivityTest": 11.3356,
-        "Tests\\src\\Support\\ConnectionDriverTest": 1.7265,
         "Tests\\src\\Support\\Contracts\\PaymentContractsTest": 31.573,
         "Tests\\src\\Support\\DefaultMorphKeyTypeTest": 1.8531,
         "Tests\\src\\Support\\Feature\\CommerceInstallCommandTest": 7.2236,

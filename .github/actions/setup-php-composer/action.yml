@@ -5,7 +5,7 @@ inputs:
     default: '8.5'
     description: PHP version
   extensions:
-    default: 'intl, curl, json, mbstring, dom, pdo, pgsql, zip'
+    default: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip'
     description: PHP extensions
   coverage:
     default: 'none'
