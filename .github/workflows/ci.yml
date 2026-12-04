@@ -320,7 +320,7 @@ jobs:
           - 5432:5432
         options: >-
           --shm-size=512m
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d commerce_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -374,7 +374,7 @@ jobs:
           - 5432:5432
         options: >-
           --shm-size=512m
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d commerce_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
