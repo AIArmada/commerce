@@ -29,14 +29,6 @@ describe('SubscriptionExtended', function (): void {
 
         $this->assertTrue($subscription->hasSinglePrice());
         $this->assertFalse($subscription->hasMultiplePrices());
-    });
-
-    it('has price with single price', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create([
-            'chip_price' => 'price_123',
-        ]);
-
         $this->assertTrue($subscription->hasPrice('price_123'));
         $this->assertFalse($subscription->hasPrice('price_456'));
     });
@@ -136,28 +128,17 @@ describe('SubscriptionExtended', function (): void {
         $this->assertEquals(1, Subscription::query()->pastDue()->count());
     });
 
-    it('scope canceled', function (): void {
+    it('selects the matching and non-matching subscriptions for canceled', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
-        Subscription::factory()->for($user, 'owner')->create([
+        $matching = Subscription::factory()->for($user, 'owner')->create([
             'ends_at' => Carbon::now()->subDay(),
         ]);
-        Subscription::factory()->for($user, 'owner')->create([
+        $nonMatching = Subscription::factory()->for($user, 'owner')->create([
             'ends_at' => null,
         ]);
 
-        $this->assertEquals(1, Subscription::query()->canceled()->count());
-    });
-
-    it('scope not canceled', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        Subscription::factory()->for($user, 'owner')->create([
-            'ends_at' => Carbon::now()->subDay(),
-        ]);
-        Subscription::factory()->for($user, 'owner')->create([
-            'ends_at' => null,
-        ]);
-
-        $this->assertEquals(1, Subscription::query()->notCanceled()->count());
+        expect(Subscription::query()->canceled()->pluck('id')->all())->toBe([$matching->id])
+            ->and(Subscription::query()->notCanceled()->pluck('id')->all())->toBe([$nonMatching->id]);
     });
 
     it('scope ended', function (): void {
@@ -172,16 +153,17 @@ describe('SubscriptionExtended', function (): void {
         $this->assertEquals(1, Subscription::query()->ended()->count());
     });
 
-    it('scope on trial', function (): void {
+    it('selects the matching and non-matching subscriptions for onTrial', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
-        Subscription::factory()->for($user, 'owner')->create([
+        $matching = Subscription::factory()->for($user, 'owner')->create([
             'trial_ends_at' => Carbon::now()->addDays(7),
         ]);
-        Subscription::factory()->for($user, 'owner')->create([
+        $nonMatching = Subscription::factory()->for($user, 'owner')->create([
             'trial_ends_at' => null,
         ]);
 
-        $this->assertEquals(1, Subscription::query()->onTrial()->count());
+        expect(Subscription::query()->onTrial()->pluck('id')->all())->toBe([$matching->id])
+            ->and(Subscription::query()->notOnTrial()->pluck('id')->all())->toBe([$nonMatching->id]);
     });
 
     it('scope expired trial', function (): void {
@@ -210,16 +192,17 @@ describe('SubscriptionExtended', function (): void {
         $this->assertEquals(1, Subscription::query()->recurring()->count());
     });
 
-    it('scope on grace period', function (): void {
+    it('selects the matching and non-matching subscriptions for onGracePeriod', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
-        Subscription::factory()->for($user, 'owner')->create([
+        $matching = Subscription::factory()->for($user, 'owner')->create([
             'ends_at' => Carbon::now()->addDay(),
         ]);
-        Subscription::factory()->for($user, 'owner')->create([
+        $nonMatching = Subscription::factory()->for($user, 'owner')->create([
             'ends_at' => null,
         ]);
 
-        $this->assertEquals(1, Subscription::query()->onGracePeriod()->count());
+        expect(Subscription::query()->onGracePeriod()->pluck('id')->all())->toBe([$matching->id])
+            ->and(Subscription::query()->notOnGracePeriod()->pluck('id')->all())->toBe([$nonMatching->id]);
     });
 
     it('user relation', function (): void {
@@ -329,30 +312,6 @@ describe('SubscriptionExtended', function (): void {
 
         $subscription->resume();
     })->throws(LogicException::class);
-
-    it('scope not on trial', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        Subscription::factory()->for($user, 'owner')->create([
-            'trial_ends_at' => null,
-        ]);
-        Subscription::factory()->for($user, 'owner')->create([
-            'trial_ends_at' => Carbon::now()->addDay(),
-        ]);
-
-        $this->assertEquals(1, Subscription::query()->notOnTrial()->count());
-    });
-
-    it('scope not on grace period', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        Subscription::factory()->for($user, 'owner')->create([
-            'ends_at' => null,
-        ]);
-        Subscription::factory()->for($user, 'owner')->create([
-            'ends_at' => Carbon::now()->addDay(),
-        ]);
-
-        $this->assertEquals(1, Subscription::query()->notOnGracePeriod()->count());
-    });
 
     it('cancel at', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);

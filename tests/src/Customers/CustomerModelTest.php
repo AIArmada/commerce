@@ -39,12 +39,18 @@ describe('Customer Model', function (): void {
                 'last_name' => 'Doe',
                 'email' => 'john-' . uniqid() . '@example.com',
                 'status' => CustomerStatus::Active,
+                'metadata' => ['source' => 'test'],
             ]);
+
+            $customer->refresh();
 
             expect($customer)->toBeInstanceOf(Customer::class)
                 ->and($customer->first_name)->toBe('John')
                 ->and($customer->last_name)->toBe('Doe')
-                ->and($customer->full_name)->toBe('John Doe');
+                ->and($customer->full_name)->toBe('John Doe')
+                ->and($customer->status)->toBe(CustomerStatus::Active)
+                ->and($customer->accepts_marketing)->toBeBool()
+                ->and($customer->metadata)->toBe(['source' => 'test']);
         });
     });
 

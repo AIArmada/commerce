@@ -12,12 +12,6 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 describe('Customer Model - Extended Coverage', function (): void {
     describe('Relationships', function (): void {
-        it('has the shared addressing relationship', function (): void {
-            $customer = new Customer;
-
-            expect(OwnerContext::withOwner(null, fn (): MorphToMany => $customer->addresses()))
-                ->toBeInstanceOf(MorphToMany::class);
-        });
 
         it('can attach a reusable addressing address to the customer', function (): void {
             [$customer, $address] = OwnerContext::withOwner(null, function (): array {
@@ -41,34 +35,18 @@ describe('Customer Model - Extended Coverage', function (): void {
 
             expect(OwnerContext::withOwner(null, fn (): bool => $customer->primaryAddress('shipping')?->is($address) ?? false))
                 ->toBeTrue()
+                ->and(OwnerContext::withOwner(null, fn (): MorphToMany => $customer->addresses()))
+                ->toBeInstanceOf(MorphToMany::class)
                 ->and(OwnerContext::withOwner(null, fn (): int => $customer->addresses()->count()))
                 ->toBe(1);
         });
 
-        it('has segments relationship', function (): void {
+        it('exposes segment, note, and group relationships', function (): void {
             $customer = new Customer;
-            expect($customer->segments())->toBeInstanceOf(BelongsToMany::class);
-        });
 
-        it('has notes relationship', function (): void {
-            $customer = new Customer;
-            expect($customer->notes())->toBeInstanceOf(HasMany::class);
-        });
-
-        it('has groups relationship', function (): void {
-            $customer = new Customer;
-            expect($customer->groups())->toBeInstanceOf(BelongsToMany::class);
-        });
-    });
-
-    describe('Casts', function (): void {
-        it('has correct casts', function (): void {
-            $customer = new Customer;
-            $casts = $customer->getCasts();
-
-            expect(array_key_exists('status', $casts))->toBeTrue()
-                ->and(array_key_exists('accepts_marketing', $casts))->toBeTrue()
-                ->and(array_key_exists('metadata', $casts))->toBeTrue();
+            expect($customer->segments())->toBeInstanceOf(BelongsToMany::class)
+                ->and($customer->notes())->toBeInstanceOf(HasMany::class)
+                ->and($customer->groups())->toBeInstanceOf(BelongsToMany::class);
         });
     });
 
@@ -95,25 +73,11 @@ describe('Customer Model - Extended Coverage', function (): void {
 
             $customer->tagForSegment(['vip', 'premium']);
 
+            expect(Customer::withSegmentTag('vip')->pluck('id'))->toContain($customer->id);
+
             expect($customer->tags->where('type', 'segments')->pluck('name')->toArray())
                 ->toContain('vip')
                 ->toContain('premium');
         });
-
-        it('can query by segment tag', function (): void {
-            $customer = Customer::create([
-                'first_name' => 'Tagged',
-                'last_name' => 'Customer',
-                'email' => 'tagged-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
-
-            $customer->tagForSegment(['gold-member']);
-
-            $found = Customer::withSegmentTag('gold-member')->get();
-
-            expect($found->pluck('id'))->toContain($customer->id);
-        });
     });
-
 });

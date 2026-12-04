@@ -41,7 +41,7 @@ describe('VoucherUsage Model', function (): void {
             $usage = new VoucherUsage([
                 'voucher_id' => 'voucher-123',
                 'idempotency_key' => 'usage-123',
-                'discount_amount' => 1500,
+                'discount_amount' => '1500',
                 'currency' => 'MYR',
                 'channel' => VoucherUsage::CHANNEL_AUTOMATIC,
                 'notes' => 'Applied at checkout',
@@ -61,7 +61,9 @@ describe('VoucherUsage Model', function (): void {
                 ->and($usage->metadata)->toBe(['order_id' => 'order-456'])
                 ->and($usage->redeemed_by_type)->toBe('App\\Models\\User')
                 ->and($usage->redeemed_by_id)->toBe('user-789')
-                ->and($usage->target_definition)->toBe(['products' => ['sku-1', 'sku-2']]);
+                ->and($usage->target_definition)->toBe(['products' => ['sku-1', 'sku-2']])
+                ->and($usage->used_at)->toBeInstanceOf(CarbonImmutable::class)
+                ->and($usage->used_at->format('Y-m-d H:i:s'))->toBe('2025-01-15 10:30:00');
         });
 
         it('allows nullable fields to be null', function (): void {
@@ -105,41 +107,6 @@ describe('VoucherUsage Model', function (): void {
 
             expect($usage->isManual())->toBe($manual);
         }
-    });
-
-    describe('casts', function (): void {
-
-        it('casts discount_amount to integer', function (): void {
-            $usage = new VoucherUsage;
-            $usage->discount_amount = '2500';
-
-            expect($usage->discount_amount)->toBeInt()
-                ->and($usage->discount_amount)->toBe(2500);
-        });
-
-        it('casts metadata to array', function (): void {
-            $usage = new VoucherUsage;
-            $usage->metadata = ['transaction_id' => 'txn-001', 'applied_rules' => ['rule1']];
-
-            expect($usage->metadata)->toBeArray()
-                ->and($usage->metadata['transaction_id'])->toBe('txn-001');
-        });
-
-        it('casts target_definition to array', function (): void {
-            $usage = new VoucherUsage;
-            $usage->target_definition = ['categories' => ['electronics'], 'min_quantity' => 2];
-
-            expect($usage->target_definition)->toBeArray()
-                ->and($usage->target_definition['categories'])->toBe(['electronics']);
-        });
-
-        it('casts used_at to datetime', function (): void {
-            $usage = new VoucherUsage;
-            $usage->used_at = '2025-01-15 14:30:00';
-
-            expect($usage->used_at)->toBeInstanceOf(CarbonImmutable::class)
-                ->and($usage->used_at->format('Y-m-d'))->toBe('2025-01-15');
-        });
     });
 
     describe('userIdentifier attribute', function (): void {
