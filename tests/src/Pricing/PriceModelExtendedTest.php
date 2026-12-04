@@ -125,7 +125,9 @@ describe('Price Model - Extended Tests', function (): void {
                 'currency' => 'MYR',
             ]);
 
-            expect($price->hasDiscount())->toBeTrue();
+            expect($price->hasDiscount())->toBeTrue()
+                ->and($price->fresh()->amount)->toBe(8000)
+                ->and($price->fresh()->compare_amount)->toBe(10000);
         });
 
         it('returns false when no compare_amount', function (): void {

@@ -88,16 +88,7 @@ describe('WebhookEventDispatcher::extractPayout', function (): void {
 });
 
 describe('WebhookEventDispatcher::extractPayment', function (): void {
-    it('extracts PaymentData for payment type', function (): void {
-        $dispatcher = new WebhookEventDispatcher;
-        $payload = createMinimalPaymentPayload();
-
-        $result = $dispatcher->extractPayment($payload);
-
-        expect($result)->toBeInstanceOf(PaymentData::class);
-    });
-
-    it('extracts PaymentData for payment.* events', function (): void {
+    it('extracts PaymentData for a documented payment.refunded payload', function (): void {
         $dispatcher = new WebhookEventDispatcher;
         $payload = createMinimalPaymentPayload();
 

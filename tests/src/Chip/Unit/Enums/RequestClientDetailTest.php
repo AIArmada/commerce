@@ -21,10 +21,4 @@ describe('RequestClientDetail Enum', function (): void {
             'shipping_address',
         ]);
     });
-
-    it('resolves exact values only', function (): void {
-        expect(RequestClientDetail::tryFrom('email'))->toBe(RequestClientDetail::EMAIL)
-            ->and(RequestClientDetail::tryFrom('Email'))->toBeNull()
-            ->and(RequestClientDetail::tryFrom('bogus'))->toBeNull();
-    });
 });

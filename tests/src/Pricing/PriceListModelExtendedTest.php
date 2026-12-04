@@ -146,7 +146,9 @@ describe('PriceList Model - Extended Tests', function (): void {
             $defaults = PriceList::where('slug', 'like', "%-scope-{$prefix}")->default()->get();
 
             expect($defaults)->toHaveCount(1)
-                ->and($defaults->first()->name)->toBe('Default');
+                ->and($defaults->first()->name)->toBe('Default')
+                ->and($defaults->first()->currency)->toBe('MYR')
+                ->and($defaults->first()->is_default)->toBeTrue();
         });
 
     });

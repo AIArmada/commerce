@@ -212,7 +212,9 @@ it('applies conditions when item count reaches threshold via adding items', func
     expect(CartFacade::getConditions()->has('bulk-discount'))->toBeTrue();
 });
 
-it('applies conditions based on minimum total', function (): void {
+it('applies conditions based on minimum total', function (bool $queueSync): void {
+    config()->set('cart.snapshots.synchronization.queue_sync', $queueSync);
+
     Condition::factory()->create([
         'name' => 'free-shipping',
         'type' => 'shipping',
@@ -229,7 +231,7 @@ it('applies conditions based on minimum total', function (): void {
 
     CartFacade::add('sku-002', 'Product', 1000, 2);
     expect(CartFacade::getConditions()->has('free-shipping'))->toBeTrue();
-});
+})->with([false, true])->group('hang-reproduction');
 
 it('prevents conditions from applying when total below minimum threshold', function (): void {
     Condition::factory()->create([

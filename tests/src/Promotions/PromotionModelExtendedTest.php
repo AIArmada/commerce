@@ -151,23 +151,10 @@ describe('Promotion Model - Extended Tests', function (): void {
                 'usage_count' => 0,
             ]);
 
-            $promotion->incrementUsage();
-
-            expect($promotion->fresh()->usage_count)->toBe(1);
+            expect($promotion->incrementUsage())->toBe($promotion)
+                ->and($promotion->fresh()->usage_count)->toBe(1);
         });
 
-        it('returns self for chaining', function (): void {
-            $promotion = Promotion::create([
-                'name' => 'Chain Test',
-                'type' => PromotionType::Percentage,
-                'discount_value' => 10,
-                'is_active' => true,
-            ]);
-
-            $result = $promotion->incrementUsage();
-
-            expect($result)->toBe($promotion);
-        });
     });
 
     describe('hasRemainingUsage', function (): void {

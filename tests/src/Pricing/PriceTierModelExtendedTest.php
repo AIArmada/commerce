@@ -198,9 +198,14 @@ describe('PriceTier Model - Extended Tests', function (): void {
             $tiers = PriceTier::where('tierable_id', "tier-test-{$prefix}")
                 ->forQuantity(25)
                 ->get();
+            $allTiers = PriceTier::where('tierable_id', "tier-test-{$prefix}")->orderBy('min_quantity')->get();
+
+            expect($allTiers->pluck('amount')->all())->toBe([1000, 900, 800])
+                ->and($allTiers->last()->max_quantity)->toBeNull();
 
             expect($tiers)->toHaveCount(1)
-                ->and($tiers->first()->min_quantity)->toBe(10);
+                ->and($tiers->first()->min_quantity)->toBe(10)
+                ->and($tiers->first()->amount)->toBe(900);
         });
 
         it('can order tiers', function (): void {

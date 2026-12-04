@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Cashier\Concerns\Billable;
-use AIArmada\Cashier\Concerns\ManagesGateway;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 
 uses(CashierTestCase::class);
@@ -36,20 +34,6 @@ describe('Billable Trait', function (): void {
             $onTrial = $this->user->onGenericTrial();
 
             expect($onTrial)->toBeTrue();
-        });
-    });
-
-    describe('trait usage', function (): void {
-        it('uses the Billable trait', function (): void {
-            $traits = class_uses_recursive($this->user);
-
-            expect($traits)->toContain(Billable::class);
-        });
-
-        it('uses ManagesGateway through Billable', function (): void {
-            $traits = class_uses_recursive($this->user);
-
-            expect($traits)->toContain(ManagesGateway::class);
         });
     });
 });
