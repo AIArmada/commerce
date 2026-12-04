@@ -63,7 +63,7 @@ describe('ReturnAuthorization Model', function (): void {
             'type' => 'refund',
             'reason' => 'defective',
             'reason_details' => 'Item arrived damaged',
-            'approved_by' => 'admin@example.com',
+            'approved_by' => '01920000-0000-7000-8000-000000000722',
             'approved_at' => now(),
             'received_at' => now()->addDay(),
             'completed_at' => now()->addDays(2),
@@ -79,7 +79,7 @@ describe('ReturnAuthorization Model', function (): void {
         expect($rma->type)->toBe('refund');
         expect($rma->reason)->toBe('defective');
         expect($rma->reason_details)->toBe('Item arrived damaged');
-        expect($rma->approved_by)->toBe('admin@example.com');
+        expect($rma->approved_by)->toBe('01920000-0000-7000-8000-000000000722');
         expect($rma->approved_at)->not->toBeNull();
         expect($rma->received_at)->not->toBeNull();
         expect($rma->completed_at)->not->toBeNull();
