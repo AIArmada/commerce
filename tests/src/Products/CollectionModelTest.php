@@ -89,25 +89,13 @@ describe('Collection Model', function (): void {
     describe('Collection Creation', function (): void {
         it('can create a collection', function (): void {
             $collection = Collection::create([
-                'name' => 'Summer Collection',
-            ]);
-
-            expect($collection)->toBeInstanceOf(Collection::class)
-                ->and($collection->name)->toBe('Summer Collection');
-        });
-
-        it('generates a slug automatically', function (): void {
-            $collection = Collection::create([
                 'name' => 'New Arrivals 2024',
             ]);
 
-            expect($collection->slug)->toBe('new-arrivals-2024');
-        });
-
-        it('has correct default attributes', function (): void {
-            $collection = Collection::create(['name' => 'Default Test']);
-
-            expect($collection->type)->toBe('manual')
+            expect($collection->refresh())->toBeInstanceOf(Collection::class)
+                ->and($collection->name)->toBe('New Arrivals 2024')
+                ->and($collection->slug)->toBe('new-arrivals-2024')
+                ->and($collection->type)->toBe('manual')
                 ->and($collection->visibility)->toBe('catalog')
                 ->and($collection->is_featured)->toBeFalse()
                 ->and($collection->position)->toBe(0);
@@ -120,14 +108,8 @@ describe('Collection Model', function (): void {
             $automatic = Collection::create(['name' => 'Automatic Collection', 'type' => 'automatic']);
 
             expect($manual->isManual())->toBeTrue()
-                ->and($automatic->isManual())->toBeFalse();
-        });
-
-        it('can check if collection is automatic', function (): void {
-            $manual = Collection::create(['name' => 'Manual Collection 2', 'type' => 'manual']);
-            $automatic = Collection::create(['name' => 'Automatic Collection 2', 'type' => 'automatic']);
-
-            expect($automatic->isAutomatic())->toBeTrue()
+                ->and($automatic->isManual())->toBeFalse()
+                ->and($automatic->isAutomatic())->toBeTrue()
                 ->and($manual->isAutomatic())->toBeFalse();
         });
     });
@@ -524,5 +506,4 @@ describe('Collection Model', function (): void {
             expect($mediaCollections->pluck('name'))->toContain('hero', 'banner');
         });
     });
-
 });
