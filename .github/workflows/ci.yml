@@ -356,6 +356,61 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: vendor/bin/pest --no-tia --colors=always --parallel --shard="$SHARD/18"
 
+  addressing-spatial:
+    name: Addressing spatial integration
+    needs: [changes, dependencies, phpstan]
+    if: (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19-trixie
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Configure PostgreSQL test locks
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Install spatial extensions
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec --user root "$POSTGRES_CONTAINER" apt-get update
+          docker exec --user root "$POSTGRES_CONTAINER" apt-get install -y --no-install-recommends postgresql-19-postgis-3 postgresql-19-h3
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d commerce_test -c 'CREATE EXTENSION postgis' -c 'CREATE EXTENSION h3'
+      - name: Verify PostGIS, geohash and H3
+        env:
+          ADDRESSING_SPATIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/commerce_test
+        run: vendor/bin/pest --no-tia --fail-on-skipped tests/src/Addressing/Support/SpatialLocationTest.php
+
   affiliate-pdf:
     needs: [changes, dependencies, phpstan]
     if: (needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
@@ -424,7 +479,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, workflow-lint, dependencies, rector, pint, phpstan, tests, dune-architecture, affiliate-pdf]
+    needs: [changes, workflow-lint, dependencies, rector, pint, phpstan, tests, dune-architecture, affiliate-pdf, addressing-spatial]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
