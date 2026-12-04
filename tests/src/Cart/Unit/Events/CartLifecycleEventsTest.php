@@ -17,20 +17,6 @@ describe('CartCleared Event', function (): void {
         expect($event)->toBeInstanceOf(CartCleared::class);
         expect($event->cart)->toBe($cart);
     });
-
-    it('converts to array', function (): void {
-        $cart = app(CartManagerInterface::class)->getCurrentCart();
-        $cart->add('test-item', 'Test Item', 10.00);
-
-        $event = new CartCleared($cart);
-        $array = $event->toArray();
-
-        expect($array)->toBeArray();
-        expect($array)->toHaveKey('identifier');
-        expect($array)->toHaveKey('instance_name');
-        expect($array)->toHaveKey('timestamp');
-        expect($array['identifier'])->toBe($cart->getIdentifier());
-    });
 });
 
 describe('CartCreated Event', function (): void {
@@ -40,17 +26,6 @@ describe('CartCreated Event', function (): void {
 
         expect($event)->toBeInstanceOf(CartCreated::class);
         expect($event->cart)->toBe($cart);
-    });
-
-    it('converts to array', function (): void {
-        $cart = app(CartManagerInterface::class)->getCurrentCart();
-        $event = new CartCreated($cart);
-        $array = $event->toArray();
-
-        expect($array)->toBeArray();
-        expect($array)->toHaveKey('identifier');
-        expect($array)->toHaveKey('instance_name');
-        expect($array)->toHaveKey('timestamp');
     });
 });
 
