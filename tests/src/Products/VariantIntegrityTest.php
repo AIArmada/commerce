@@ -59,7 +59,6 @@ it('uses local stock when the inventory package is not registered', function ():
     $variant->forceFill(['stock' => 7]);
 
     expect($variant->getStockQuantity())->toBe(7);
-
 });
 
 it('reuses loaded option values across summary calls', function (): void {

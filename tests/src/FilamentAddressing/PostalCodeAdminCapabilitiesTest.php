@@ -8,6 +8,7 @@ use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Commerce\Tests\Fixtures\FilamentAddressingPanelUser;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\FilamentAddressing\Exports\PostalCodeExporter;
 use AIArmada\FilamentAddressing\Imports\PostalCodeImporter;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource;
@@ -115,7 +116,7 @@ it('exports and imports a postcode with multiple independently sourced coverage 
         ->orderBy('source')->orderBy('relationship_type')->get(['source', 'source_id', 'relationship_type', 'is_primary']);
 
     expect($reloaded->is_active)->toBeFalse()
-        ->and($reloaded->metadata)->toBe(['provider' => 'root-provider', 'nested' => ['version' => 2]])
+        ->and(CanonicalJson::normalize($reloaded->metadata))->toBe(['nested' => ['version' => 2], 'provider' => 'root-provider'])
         ->and($links->map(fn (AddressAreaPostalCode $link): array => [
             $link->source,
             $link->source_id,
@@ -294,21 +295,21 @@ it('edits postcode metadata as typed JSON and preserves or clears it intentional
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect($postcode->fresh()->metadata)->toBe($initialMetadata);
+    expect(CanonicalJson::normalize($postcode->fresh()->metadata))->toBe(CanonicalJson::normalize($initialMetadata));
 
     Livewire::test(EditPostalCode::class, ['record' => $postcode->getRouteKey()])
         ->fillForm(['metadata' => '{"nested": }'])
         ->call('save')
         ->assertHasFormErrors(['metadata']);
 
-    expect($postcode->fresh()->metadata)->toBe($initialMetadata);
+    expect(CanonicalJson::normalize($postcode->fresh()->metadata))->toBe(CanonicalJson::normalize($initialMetadata));
 
     Livewire::test(EditPostalCode::class, ['record' => $postcode->getRouteKey()])
         ->fillForm(['metadata' => 'true'])
         ->call('save')
         ->assertHasFormErrors(['metadata' => 'Metadata must be a JSON object, array, or null.']);
 
-    expect($postcode->fresh()->metadata)->toBe($initialMetadata);
+    expect(CanonicalJson::normalize($postcode->fresh()->metadata))->toBe(CanonicalJson::normalize($initialMetadata));
 
     $updatedMetadata = ['enabled' => true, 'count' => 3, 'nested' => ['items' => [1, false, 'updated']]];
     Livewire::test(EditPostalCode::class, ['record' => $postcode->getRouteKey()])
@@ -316,7 +317,7 @@ it('edits postcode metadata as typed JSON and preserves or clears it intentional
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect($postcode->fresh()->metadata)->toBe($updatedMetadata);
+    expect(CanonicalJson::normalize($postcode->fresh()->metadata))->toBe(CanonicalJson::normalize($updatedMetadata));
 
     Livewire::test(EditPostalCode::class, ['record' => $postcode->getRouteKey()])
         ->fillForm(['metadata' => 'null'])
