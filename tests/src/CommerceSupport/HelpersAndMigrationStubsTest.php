@@ -36,6 +36,34 @@ it('adds nullable morph IDs using Laravel default morph key types', function ():
     }
 });
 
+it('defines JSONB columns in every package migration and published stub', function (): void {
+    $files = glob(helpersAndMigrationStubsRepoPath('packages/*/database/migrations/*.{php,stub}'), GLOB_BRACE) ?: [];
+
+    expect($files)->not->toBeEmpty();
+
+    foreach ($files as $file) {
+        $contents = file_get_contents($file);
+
+        expect($contents)->toBeString()
+            ->not->toContain('commerce_json_column_type(')
+            ->not->toMatch('/->json\\s*\\(/');
+    }
+});
+
+it('creates the published support migration JSON columns as JSONB', function (): void {
+    foreach ([
+        'tags' => ['name', 'slug', 'description'],
+        'webhook_calls' => ['headers', 'payload', 'attachments'],
+        'saved_searches' => ['query', 'filters', 'meta'],
+        'reports' => ['metadata'],
+        'notification_preferences' => ['channels_ordering', 'fallback_channels', 'meta'],
+    ] as $table => $columns) {
+        foreach ($columns as $column) {
+            expect(Schema::getColumnType($table, $column))->toBe('jsonb');
+        }
+    }
+});
+
 function helpersAndMigrationStubsRepoPath(string $relativePath): string
 {
     return dirname(__DIR__, 3) . '/' . $relativePath;
