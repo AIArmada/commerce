@@ -2,7 +2,7 @@
 title: Installation
 ---
 
-PostgreSQL and SQLite are supported for engagement identity indexes, using partial unique indexes for owner-bound identities.
+PostgreSQL enforces engagement identity using partial unique indexes for owner-bound identities.
 
 ## Install
 

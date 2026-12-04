@@ -360,12 +360,12 @@ php artisan migrate:fresh
 
 ### Wrong JSON Column Type
 
-**Cause:** SQLite doesn't support native JSON.
+**Cause:** The configured column type does not match the migration or query.
 
 ```php
 // In config
 'database' => [
-    'json_column_type' => env('DB_CONNECTION') === 'sqlite' ? 'text' : 'json',
+    'json_column_type' => 'jsonb',
 ],
 ```
 

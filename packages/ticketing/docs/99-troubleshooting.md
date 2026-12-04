@@ -69,11 +69,7 @@ Queue cutover is a deploy gate:
    stale notification payloads.
 5. Resume workers after the drain and reconciliation complete.
 
-PostgreSQL-specific concurrency remains limited by the database engine. The
-package locks rows in a deterministic section → seat → hold → allocation order,
-but SQLite cannot exercise those row locks in tests. Run PostgreSQL concurrency
-verification against a real PostgreSQL instance before treating lock behavior as
-proven.
+The package locks rows in a deterministic section → seat → hold → allocation order. PostgreSQL concurrency tests exercise this locking behavior.
 
 ### Passes remain valid after an order is canceled or refunded
 
@@ -172,7 +168,7 @@ $deadline = $workshop->transferWindowEndsAt();
 // Use the commerce_json_column_type() helper in migrations
 // commerce_json_column_type('ticketing', 'json') // Override for PostgreSQL jsonb
 ```
-- Set `TICKETING_JSON_COLUMN_TYPE=json` to use SQLite-compatible JSON columns
+- Set `TICKETING_JSON_COLUMN_TYPE=json` to use PostgreSQL JSON rather than JSONB columns
 
 Then refresh:
 

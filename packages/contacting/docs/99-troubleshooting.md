@@ -78,7 +78,7 @@ If you see column type errors in migrations, check the `json_column_type` config
 config('contacting.database.json_column_type') // 'json' or 'jsonb'
 ```
 
-SQLite supports `json` but not `jsonb`. Set it in your `.env` or test config:
+PostgreSQL supports both `jsonb` and `json`. Set the column type in your `.env` before migrating:
 
 ```env
 CONTACTING_JSON_COLUMN_TYPE=json

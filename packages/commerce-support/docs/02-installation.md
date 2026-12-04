@@ -8,7 +8,7 @@ title: Installation
 
 - PHP 8.5+
 - Laravel 13+
-- PostgreSQL 13+ or SQLite 3.38+
+- PostgreSQL 13+
 
 ## Composer Installation
 

@@ -36,7 +36,7 @@ keywords:
 - Owns models, actions, services, events, calculations, and persistence rules.
 - Global affiliates and global configuration are readable only when `affiliates.owner.include_global` is enabled or the caller enters explicit global context; conversion accounting and upline allocation re-enter the canonical owner (including explicit global) before writing.
 - Payout reconciliation and reversal honor active processing leases; provider I/O never runs inside the payout transaction.
-- Supported databases are PostgreSQL and SQLite. MySQL/MariaDB fail fast because affiliate-code uniqueness uses a functional `LOWER(code)` index.
+- PostgreSQL enforces affiliate-code uniqueness using a functional `LOWER(code)` index.
 - If admin UI changes too, audit `filament-affiliates`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
