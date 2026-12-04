@@ -63,7 +63,7 @@ it('enforces usage_limit_per_user during recordUsage', function (): void {
 
         public function getKey()
         {
-            return 1;
+            return '11111111-1111-4111-8111-000000000001';
         }
     };
 
@@ -77,7 +77,7 @@ it('enforces usage_limit_per_user during recordUsage', function (): void {
         redeemedBy: $user
     );
 
-    Event::assertDispatched(VoucherUsageRecorded::class, fn (VoucherUsageRecorded $event): bool => $event->usage->redeemedById === '1');
+    Event::assertDispatched(VoucherUsageRecorded::class, fn (VoucherUsageRecorded $event): bool => $event->usage->redeemedById === '11111111-1111-4111-8111-000000000001');
 
     expect(fn () => $service->recordUsage(
         code: $voucher->code,

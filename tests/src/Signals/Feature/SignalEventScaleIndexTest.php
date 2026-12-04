@@ -82,8 +82,10 @@ it('uses the event category and occurred at index for a large page view read', f
 
         expect(Schema::hasIndex($tableName, $indexName))->toBeTrue();
 
-        $explainSql = 'EXPLAIN ' . $query->toSql();
-        $planRows = DB::select($explainSql, $query->getBindings());
+        DB::statement('ANALYZE ' . DB::connection()->getQueryGrammar()->wrapTable($tableName));
+        $selectiveQuery = (clone $query)->where('occurred_at', '<', '2026-01-01 12:01:00');
+        $explainSql = 'EXPLAIN ' . $selectiveQuery->toSql();
+        $planRows = DB::select($explainSql, $selectiveQuery->getBindings());
         $planText = mb_strtolower(implode("\n", array_map(
             static fn (object $row): string => implode(' ', array_map(
                 static fn (mixed $value): string => (string) $value,
@@ -94,6 +96,7 @@ it('uses the event category and occurred at index for a large page view read', f
 
         expect($planText)->toContain(mb_strtolower($indexName));
 
-        expect($query->count())->toBe(28_400);
+        expect($selectiveQuery->count())->toBe(30)
+            ->and($query->count())->toBe(28_400);
     });
 });

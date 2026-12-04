@@ -42,8 +42,8 @@ it('releases holds on checkout compensation but never releases committed capacit
         ->and($service->available('show', 'evening'))->toBe(3);
 
     $service->reserve('checkout-2', [new ScopedCapacityLine('show', 'evening', 2)], 120);
-    expect($service->commit('checkout-2', 'order-1')->state)->toBe('committed')
-        ->and($service->commit('checkout-2', 'order-1')->orderId)->toBe('order-1')
+    expect($service->commit('checkout-2', '11111111-1111-4111-8111-000000000001')->state)->toBe('committed')
+        ->and($service->commit('checkout-2', '11111111-1111-4111-8111-000000000001')->orderId)->toBe('11111111-1111-4111-8111-000000000001')
         ->and($service->available('show', 'evening'))->toBe(1);
 
     expect(fn () => $service->release('checkout-2'))->toThrow(RuntimeException::class, 'Committed');
@@ -74,7 +74,7 @@ it('cannot reduce capacity below committed demand or change a terminal reference
     $service = app(ScopedCapacityReservationServiceInterface::class);
     $service->setCapacity('asset', 'scope-1', 5);
     $service->reserve('fixed-ref', [new ScopedCapacityLine('asset', 'scope-1', 4)], 900);
-    $service->commit('fixed-ref', 'order-123');
+    $service->commit('fixed-ref', '11111111-1111-4111-8111-000000000123');
 
     expect(fn () => $service->setCapacity('asset', 'scope-1', 3))
         ->toThrow(RuntimeException::class, 'below reserved and committed')
