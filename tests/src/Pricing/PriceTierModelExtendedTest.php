@@ -15,16 +15,8 @@ describe('PriceTier Model - Extended Tests', function (): void {
             ->and(in_array(Auditable::class, class_implements(PriceTier::class), true))->toBeTrue();
     });
 
-    describe('getTable', function (): void {
-        it('returns configured table name', function (): void {
-            $tier = new PriceTier;
-
-            expect($tier->getTable())->toBe(config('pricing.database.tables.price_tiers', 'price_tiers'));
-        });
-    });
-
     describe('appliesTo', function (): void {
-        it('returns true when quantity is within tier range', function (): void {
+        it('enforces inclusive quantity boundaries', function (): void {
             $tier = new PriceTier([
                 'min_quantity' => 10,
                 'max_quantity' => 50,
@@ -33,28 +25,10 @@ describe('PriceTier Model - Extended Tests', function (): void {
 
             expect($tier->appliesTo(10))->toBeTrue()
                 ->and($tier->appliesTo(25))->toBeTrue()
-                ->and($tier->appliesTo(50))->toBeTrue();
-        });
-
-        it('returns false when quantity is below minimum', function (): void {
-            $tier = new PriceTier([
-                'min_quantity' => 10,
-                'max_quantity' => 50,
-                'amount' => 900,
-            ]);
-
-            expect($tier->appliesTo(5))->toBeFalse()
-                ->and($tier->appliesTo(9))->toBeFalse();
-        });
-
-        it('returns false when quantity exceeds maximum', function (): void {
-            $tier = new PriceTier([
-                'min_quantity' => 10,
-                'max_quantity' => 50,
-                'amount' => 900,
-            ]);
-
-            expect($tier->appliesTo(51))->toBeFalse()
+                ->and($tier->appliesTo(50))->toBeTrue()
+                ->and($tier->appliesTo(5))->toBeFalse()
+                ->and($tier->appliesTo(9))->toBeFalse()
+                ->and($tier->appliesTo(51))->toBeFalse()
                 ->and($tier->appliesTo(100))->toBeFalse();
         });
 
@@ -67,7 +41,9 @@ describe('PriceTier Model - Extended Tests', function (): void {
 
             expect($tier->appliesTo(50))->toBeTrue()
                 ->and($tier->appliesTo(100))->toBeTrue()
-                ->and($tier->appliesTo(1000))->toBeTrue();
+                ->and($tier->appliesTo(1000))->toBeTrue()
+                ->and($tier->appliesTo(49))->toBeFalse()
+                ->and($tier->getDescription())->toBe('50+ units');
         });
     });
 
@@ -80,16 +56,6 @@ describe('PriceTier Model - Extended Tests', function (): void {
             ]);
 
             expect($tier->getDescription())->toBe('10-49 units');
-        });
-
-        it('returns open-ended description when max_quantity is null', function (): void {
-            $tier = new PriceTier([
-                'min_quantity' => 50,
-                'max_quantity' => null,
-                'amount' => 800,
-            ]);
-
-            expect($tier->getDescription())->toBe('50+ units');
         });
 
         it('returns single value range when min equals max', function (): void {
@@ -255,35 +221,12 @@ describe('PriceTier Model - Extended Tests', function (): void {
         });
     });
 
-    describe('relationships', function (): void {
-        it('belongs to price list', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'tier-rel-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $tier = PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => 'tier-rel-' . uniqid(),
-                'min_quantity' => 10,
-                'amount' => 900,
-                'currency' => 'MYR',
-            ]);
-
-            expect($tier->priceList)->toBeInstanceOf(PriceList::class)
-                ->and($tier->priceList->id)->toBe($priceList->id);
-        });
-
-    });
-
     it('has the expected tier defaults', function (): void {
         $tier = new PriceTier;
 
         expect($tier->min_quantity)->toBe(1)
-            ->and($tier->currency)->toBe('MYR');
+            ->and($tier->currency)->toBe('MYR')
+            ->and($tier->getTable())->toBe(config('pricing.database.tables.price_tiers', 'price_tiers'));
     });
 
     it('persists tier quantities and amounts as integers', function (): void {
@@ -306,6 +249,8 @@ describe('PriceTier Model - Extended Tests', function (): void {
 
         expect($tier->min_quantity)->toBe(10)
             ->and($tier->max_quantity)->toBe(50)
-            ->and($tier->amount)->toBe(900);
+            ->and($tier->amount)->toBe(900)
+            ->and($tier->priceList)->toBeInstanceOf(PriceList::class)
+            ->and($tier->priceList->id)->toBe($priceList->id);
     });
 });

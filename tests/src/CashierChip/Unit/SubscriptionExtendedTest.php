@@ -59,6 +59,8 @@ describe('SubscriptionExtended', function (): void {
         ]);
 
         $this->assertTrue($subscription->recurring());
+        $this->assertTrue($subscription->valid());
+        $this->assertFalse($subscription->onGracePeriod());
     });
 
     it('not recurring when on trial', function (): void {
@@ -71,16 +73,6 @@ describe('SubscriptionExtended', function (): void {
         $this->assertFalse($subscription->recurring());
     });
 
-    it('not recurring when canceled', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create([
-            'chip_status' => SubscriptionStatus::Active,
-            'ends_at' => Carbon::now()->addDays(7),
-        ]);
-
-        $this->assertFalse($subscription->recurring());
-    });
-
     it('has expired trial', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
         $subscription = Subscription::factory()->for($user, 'owner')->create([
@@ -88,24 +80,6 @@ describe('SubscriptionExtended', function (): void {
         ]);
 
         $this->assertTrue($subscription->hasExpiredTrial());
-    });
-
-    it('on grace period', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create([
-            'ends_at' => Carbon::now()->addDay(),
-        ]);
-
-        $this->assertTrue($subscription->onGracePeriod());
-    });
-
-    it('not on grace period', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create([
-            'ends_at' => null,
-        ]);
-
-        $this->assertFalse($subscription->onGracePeriod());
     });
 
     it('end trial does nothing without trial', function (): void {
@@ -262,16 +236,6 @@ describe('SubscriptionExtended', function (): void {
         $this->assertStringContainsString('subscriptions', $subscription->getTable());
     });
 
-    it('valid when active', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create([
-            'chip_status' => SubscriptionStatus::Active,
-            'ends_at' => null,
-        ]);
-
-        $this->assertTrue($subscription->valid());
-    });
-
     it('valid when on trial', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
         $subscription = Subscription::factory()->for($user, 'owner')->create([
@@ -282,7 +246,7 @@ describe('SubscriptionExtended', function (): void {
         $this->assertTrue($subscription->valid());
     });
 
-    it('valid when on grace period', function (): void {
+    it('remains valid but stops recurring during the grace period', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
         $subscription = Subscription::factory()->for($user, 'owner')->create([
             'chip_status' => SubscriptionStatus::Active,
@@ -290,6 +254,8 @@ describe('SubscriptionExtended', function (): void {
         ]);
 
         $this->assertTrue($subscription->valid());
+        $this->assertTrue($subscription->onGracePeriod());
+        $this->assertFalse($subscription->recurring());
     });
 
     it('invalid when ended', function (): void {

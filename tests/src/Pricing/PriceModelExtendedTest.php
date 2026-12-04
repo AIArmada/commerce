@@ -16,14 +16,6 @@ describe('Price Model - Extended Tests', function (): void {
             ->and(in_array(Auditable::class, class_implements(Price::class), true))->toBeTrue();
     });
 
-    describe('getTable', function (): void {
-        it('returns configured table name', function (): void {
-            $price = new Price;
-
-            expect($price->getTable())->toBe(config('pricing.database.tables.prices', 'prices'));
-        });
-    });
-
     describe('isActive', function (): void {
         it('returns true when price has no date restrictions', function (): void {
             $priceList = PriceList::create([
@@ -128,6 +120,8 @@ describe('Price Model - Extended Tests', function (): void {
             expect($price->hasDiscount())->toBeTrue()
                 ->and($price->fresh()->amount)->toBe(8000)
                 ->and($price->fresh()->compare_amount)->toBe(10000)
+                ->and($price->priceList)->toBeInstanceOf(PriceList::class)
+                ->and($price->priceList->id)->toBe($priceList->id)
                 ->and($price->getDiscountPercentage())->toBe(20.0);
         });
 
@@ -264,32 +258,11 @@ describe('Price Model - Extended Tests', function (): void {
         });
     });
 
-    describe('relationships', function (): void {
-        it('belongs to price list', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Related List',
-                'slug' => 'related-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => 'related-' . uniqid(),
-                'amount' => 5000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->priceList)->toBeInstanceOf(PriceList::class)
-                ->and($price->priceList->id)->toBe($priceList->id);
-        });
-    });
-
     it('has the expected price defaults', function (): void {
         $price = new Price;
 
         expect($price->min_quantity)->toBe(1)
-            ->and($price->currency)->toBe('MYR');
+            ->and($price->currency)->toBe('MYR')
+            ->and($price->getTable())->toBe(config('pricing.database.tables.prices', 'prices'));
     });
 });

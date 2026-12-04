@@ -10,13 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 describe('Promotion Model - Extended Tests', function (): void {
-    describe('getTable', function (): void {
-        it('returns configured table name', function (): void {
-            $promotion = new Promotion;
-
-            expect($promotion->getTable())->toBe(config('promotions.database.tables.promotions', 'promotions'));
-        });
-    });
 
     describe('isActive', function (): void {
         it('returns false when is_active is false', function (): void {
@@ -128,17 +121,8 @@ describe('Promotion Model - Extended Tests', function (): void {
 
             expect($promotion->calculateDiscount(10000))->toBe(1500);
             expect($promotion->calculateDiscount(20000))->toBe(1500);
+            expect($promotion->calculateDiscount(1000))->toBe(1000);
         });
-
-        it('caps fixed discount at item price', function (): void {
-            $promotion = new Promotion([
-                'type' => PromotionType::Fixed,
-                'discount_value' => 5000,
-            ]);
-
-            expect($promotion->calculateDiscount(3000))->toBe(3000);
-        });
-
     });
 
     describe('incrementUsage', function (): void {
@@ -154,7 +138,6 @@ describe('Promotion Model - Extended Tests', function (): void {
             expect($promotion->incrementUsage())->toBe($promotion)
                 ->and($promotion->fresh()->usage_count)->toBe(1);
         });
-
     });
 
     describe('hasRemainingUsage', function (): void {
@@ -265,20 +248,11 @@ describe('Promotion Model - Extended Tests', function (): void {
             ->and($promotion->priority)->toBe(0)
             ->and($promotion->is_stackable)->toBeFalse()
             ->and($promotion->is_active)->toBeTrue()
-            ->and($promotion->usage_count)->toBe(0);
+            ->and($promotion->usage_count)->toBe(0)
+            ->and($promotion->getTable())->toBe(config('promotions.database.tables.promotions', 'promotions'));
     });
 
     describe('casts', function (): void {
-        it('casts type to PromotionType enum', function (): void {
-            $promotion = Promotion::create([
-                'name' => 'Cast Test',
-                'type' => 'percentage',
-                'discount_value' => 10,
-                'is_active' => true,
-            ]);
-
-            expect($promotion->type)->toBe(PromotionType::Percentage);
-        });
 
         it('casts conditions to array', function (): void {
             $conditions = [
@@ -294,14 +268,16 @@ describe('Promotion Model - Extended Tests', function (): void {
 
             $promotion = Promotion::create([
                 'name' => 'Conditions Test',
-                'type' => PromotionType::Percentage,
+                'type' => 'percentage',
                 'discount_value' => 10,
                 'is_active' => true,
                 'conditions' => $conditions,
             ]);
 
-            expect($promotion->conditions)->toBeArray()
-                ->and($promotion->conditions['mode'])->toBe('all');
+            $promotion->refresh();
+
+            expect($promotion->type)->toBe(PromotionType::Percentage)
+                ->and($promotion->conditions)->toEqual($conditions);
         });
 
         it('rejects invalid targeting conditions payload', function (): void {

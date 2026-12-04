@@ -22,14 +22,6 @@ describe('PriceList Model - Extended Tests', function (): void {
             ->and(in_array(Auditable::class, class_implements(PriceList::class), true))->toBeTrue();
     });
 
-    describe('getTable', function (): void {
-        it('returns configured table name', function (): void {
-            $priceList = new PriceList;
-
-            expect($priceList->getTable())->toBe(config('pricing.database.tables.price_lists', 'price_lists'));
-        });
-    });
-
     describe('isActive', function (): void {
         it('returns false when is_active is false', function (): void {
             $priceList = PriceList::create([
@@ -150,56 +142,6 @@ describe('PriceList Model - Extended Tests', function (): void {
                 ->and($defaults->first()->currency)->toBe('MYR')
                 ->and($defaults->first()->is_default)->toBeTrue();
         });
-
-    });
-
-    describe('relationships', function (): void {
-        it('has many prices', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'List With Prices',
-                'slug' => 'with-prices-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => 'prod-1-' . uniqid(),
-                'amount' => 5000,
-                'currency' => 'MYR',
-            ]);
-
-            Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => 'prod-2-' . uniqid(),
-                'amount' => 6000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($priceList->prices)->toHaveCount(2);
-        });
-
-        it('has many tiers', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'List With Tiers',
-                'slug' => 'with-tiers-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => 'prod-tier-' . uniqid(),
-                'min_quantity' => 10,
-                'amount' => 900,
-                'currency' => 'MYR',
-            ]);
-
-            expect($priceList->tiers)->toHaveCount(1);
-        });
     });
 
     describe('cascades', function (): void {
@@ -228,9 +170,21 @@ describe('PriceList Model - Extended Tests', function (): void {
                 'currency' => 'MYR',
             ])->id;
 
+            $secondPriceId = Price::create([
+                'price_list_id' => $priceList->id,
+                'priceable_type' => 'TestProduct',
+                'priceable_id' => 'prod-2-' . uniqid(),
+                'amount' => 6000,
+                'currency' => 'MYR',
+            ])->id;
+
+            expect($priceList->prices->modelKeys())->toHaveCount(2)->toContain($priceId, $secondPriceId)
+                ->and($priceList->tiers->modelKeys())->toBe([$tierId]);
+
             $priceList->delete();
 
             expect(Price::find($priceId))->toBeNull()
+                ->and(Price::find($secondPriceId))->toBeNull()
                 ->and(PriceTier::find($tierId))->toBeNull();
         });
     });
@@ -240,7 +194,8 @@ describe('PriceList Model - Extended Tests', function (): void {
 
         expect($priceList->priority)->toBe(0)
             ->and($priceList->is_default)->toBeFalse()
-            ->and($priceList->is_active)->toBeTrue();
+            ->and($priceList->is_active)->toBeTrue()
+            ->and($priceList->getTable())->toBe(config('pricing.database.tables.price_lists', 'price_lists'));
     });
 
     describe('forOwner scope', function (): void {
