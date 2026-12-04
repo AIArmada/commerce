@@ -38,7 +38,7 @@ it('creates tag tables with integer morph keys when configured', function (): vo
     try {
         runTagTablesMigration();
 
-        expect(Schema::getColumnType('taggables', 'taggable_id'))->toBe('integer');
+        expect(Schema::getColumnType('taggables', 'taggable_id'))->toBe('int8');
     } finally {
         Schema::defaultMorphKeyType('uuid');
     }

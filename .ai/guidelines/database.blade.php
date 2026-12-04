@@ -37,4 +37,4 @@
 ## Verification
 - Ensure no constraints or cascades slipped in: `rg -n -- "constrained\(|cascadeOnDelete\(" packages/*/database`
 - Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
-- Reject plain JSON columns: `rg -n -- "->json\(|->jsonb\(" packages/*/database`
+- Reject plain JSON columns: `rg -n -- '->json\s*\(' packages/*/database demo/database tests/database`

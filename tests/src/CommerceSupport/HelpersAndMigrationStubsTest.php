@@ -12,9 +12,9 @@ it('adds nullable morph IDs using Laravel default morph key types', function ():
 
     try {
         foreach ([
-            'int' => 'integer',
-            'uuid' => 'varchar',
-            'ulid' => 'varchar',
+            'int' => 'int8',
+            'uuid' => 'uuid',
+            'ulid' => 'bpchar',
         ] as $morphKeyType => $expectedColumnType) {
             Schema::dropIfExists($tableName);
             Schema::defaultMorphKeyType($morphKeyType);
@@ -27,7 +27,7 @@ it('adds nullable morph IDs using Laravel default morph key types', function ():
                 ->firstWhere('name', 'actor_id');
 
             expect($column)->toBeArray()
-                ->and($column['type'])->toBe($expectedColumnType)
+                ->and($column['type_name'])->toBe($expectedColumnType)
                 ->and($column['nullable'])->toBeTrue();
         }
     } finally {
@@ -36,8 +36,13 @@ it('adds nullable morph IDs using Laravel default morph key types', function ():
     }
 });
 
-it('defines JSONB columns in every package migration and published stub', function (): void {
-    $files = glob(helpersAndMigrationStubsRepoPath('packages/*/database/migrations/*.{php,stub}'), GLOB_BRACE) ?: [];
+it('defines JSONB columns in package, demo and test migrations and published stubs', function (): void {
+    $files = array_merge(
+        glob(helpersAndMigrationStubsRepoPath('packages/*/database/migrations/*.{php,stub}'), GLOB_BRACE) ?: [],
+        glob(helpersAndMigrationStubsRepoPath('demo/database/migrations/*.php')) ?: [],
+        glob(helpersAndMigrationStubsRepoPath('tests/database/migrations/*.php')) ?: [],
+        glob(helpersAndMigrationStubsRepoPath('tests/database/migrations/*/*.php')) ?: [],
+    );
 
     expect($files)->not->toBeEmpty();
 
