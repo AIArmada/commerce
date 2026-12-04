@@ -13,18 +13,16 @@ describe('AffiliateOfferCategory Model', function (): void {
         test('can create category', function (): void {
             $category = AffiliateOfferCategory::factory()->create([
                 'name' => 'Electronics',
+                'sort_order' => 5,
+                'is_active' => true,
             ]);
 
-            expect($category->id)->not->toBeEmpty();
+            expect($category->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
+            $category->refresh();
+            expect($category->sort_order)->toBe(5);
+            expect($category->is_active)->toBeTrue();
             expect($category->name)->toBe('Electronics');
         });
-
-        test('uses uuid primary key', function (): void {
-            $category = AffiliateOfferCategory::factory()->create();
-
-            expect($category->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-        });
-
     });
 
     describe('relationships', function (): void {
@@ -63,22 +61,6 @@ describe('AffiliateOfferCategory Model', function (): void {
             $category->delete();
 
             expect($offer->fresh()->category_id)->toBeNull();
-        });
-    });
-
-    describe('casts', function (): void {
-        test('sort_order is integer', function (): void {
-            $category = AffiliateOfferCategory::factory()->sortOrder(5)->create();
-
-            expect($category->sort_order)->toBe(5);
-            expect($category->sort_order)->toBeInt();
-        });
-
-        test('is_active is boolean', function (): void {
-            $category = AffiliateOfferCategory::factory()->active()->create();
-
-            expect($category->is_active)->toBeTrue();
-            expect($category->is_active)->toBeBool();
         });
     });
 

@@ -37,22 +37,10 @@ describe('VoucherUsage Model', function (): void {
             ->and($usage->voucher_id)->toBe($voucher->id)
             ->and($usage->discount_amount)->toBe(1500)
             ->and($usage->currency)->toBe('MYR')
-            ->and($usage->channel)->toBe('automatic');
-    });
-
-    it('belongs to voucher', function (): void {
-        $voucher = createVoucherForUsageTest('RELATION-USAGE');
-        $usage = VoucherUsage::create([
-            'voucher_id' => $voucher->id,
-            'discount_amount' => 500,
-            'currency' => 'MYR',
-            'channel' => VoucherUsage::CHANNEL_API,
-            'used_at' => now(),
-        ]);
-
-        expect($usage->voucher)->toBeInstanceOf(Voucher::class)
+            ->and($usage->channel)->toBe('automatic')
+            ->and($usage->voucher)->toBeInstanceOf(Voucher::class)
             ->and($usage->voucher->id)->toBe($voucher->id)
-            ->and($usage->voucher->code)->toBe('RELATION-USAGE');
+            ->and($usage->voucher->code)->toBe('USAGE-TEST');
     });
 
     it('stores notes correctly', function (): void {
@@ -66,7 +54,7 @@ describe('VoucherUsage Model', function (): void {
             'used_at' => now(),
         ]);
 
-        expect($usage->notes)->toBe('Customer service approved this discount');
+        expect($usage->refresh()->notes)->toBe('Customer service approved this discount');
     });
 
     it('allows polymorphic redeemedBy relationship', function (): void {
@@ -81,7 +69,7 @@ describe('VoucherUsage Model', function (): void {
             'used_at' => now(),
         ]);
 
-        expect($usage->redeemed_by_type)->toBe('user')
+        expect($usage->refresh()->redeemed_by_type)->toBe('user')
             ->and($usage->redeemed_by_id)->toBe('user-123');
     });
 });
