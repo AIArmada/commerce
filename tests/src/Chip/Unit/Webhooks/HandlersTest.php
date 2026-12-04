@@ -11,7 +11,7 @@ use AIArmada\Chip\Webhooks\Handlers\PurchaseRefundedHandler;
 use AIArmada\Chip\Webhooks\Handlers\WebhookHandler;
 
 it('skips webhook events without a local purchase', function (string $handlerClass, string $event): void {
-    assert(is_subclass_of($handlerClass, \\AIArmada\\Chip\\Webhooks\\Handlers\\WebhookHandler::class));
+    assert(is_subclass_of($handlerClass, WebhookHandler::class));
     $handler = app($handlerClass);
 
     foreach ([[], ['id' => 'purchase_123']] as $rawPayload) {

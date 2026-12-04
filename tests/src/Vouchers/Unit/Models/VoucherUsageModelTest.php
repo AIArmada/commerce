@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 describe('VoucherUsage Model', function (): void {
     describe('class structure', function (): void {
-
         it('has timestamps disabled', function (): void {
             $usage = new VoucherUsage;
             expect($usage->timestamps)->toBeFalse();
@@ -110,7 +109,6 @@ describe('VoucherUsage Model', function (): void {
     });
 
     describe('userIdentifier attribute', function (): void {
-
         it('returns N/A when no redeemedBy relation', function (): void {
             $usage = new VoucherUsage;
             $usage->redeemed_by_type = null;

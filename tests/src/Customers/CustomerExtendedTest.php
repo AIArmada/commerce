@@ -12,7 +12,6 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 describe('Customer Model - Extended Coverage', function (): void {
     describe('Relationships', function (): void {
-
         it('can attach a reusable addressing address to the customer', function (): void {
             [$customer, $address] = OwnerContext::withOwner(null, function (): array {
                 $customer = Customer::create([
