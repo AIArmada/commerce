@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use ReflectionClass;
 use Throwable;
@@ -136,7 +137,7 @@ final class ApplyPromotionalAdjustment
     {
         $type = Relation::getMorphedModel($type) ?? $type;
 
-        if (! class_exists($type) || ! is_a($type, Model::class, true)) {
+        if (! Str::isUuid($id) || ! class_exists($type) || ! is_a($type, Model::class, true)) {
             return null;
         }
 

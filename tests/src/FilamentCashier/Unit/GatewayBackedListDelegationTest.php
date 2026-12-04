@@ -77,7 +77,7 @@ it('lists subscriptions across billables in the current owner scope', function (
         Schema::create('cashier_chip_subscriptions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuidMorphs('billable');
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
             $table->string('type');
             $table->string('chip_id')->unique();
             $table->string('chip_status');
@@ -97,7 +97,7 @@ it('lists subscriptions across billables in the current owner scope', function (
         Schema::create('cashier_chip_subscription_items', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('subscription_id');
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
             $table->string('chip_id')->unique();
             $table->string('chip_product')->nullable();
             $table->string('chip_price')->nullable();

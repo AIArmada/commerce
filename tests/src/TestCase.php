@@ -1033,10 +1033,10 @@ abstract class TestCase extends Orchestra
             $table->string('name');
             $table->string('sku')->nullable();
             $table->integer('quantity')->default(1);
-            $table->integer('unit_price')->default(0);
-            $table->integer('discount_amount')->default(0);
-            $table->integer('tax_amount')->default(0);
-            $table->integer('total')->default(0);
+            $table->unsignedBigInteger('unit_price')->default(0);
+            $table->unsignedBigInteger('discount_amount')->default(0);
+            $table->unsignedBigInteger('tax_amount')->default(0);
+            $table->unsignedBigInteger('total')->default(0);
             $table->string('currency')->default('MYR');
             $table->string('status', 30)->default('active')->index();
             $table->timestampTz('shipped_at')->nullable();
@@ -1054,7 +1054,7 @@ abstract class TestCase extends Orchestra
             $table->nullableUuidMorphs('owner');
             $table->string('gateway', 50);
             $table->string('transaction_id')->nullable();
-            $table->integer('amount')->default(0);
+            $table->unsignedBigInteger('amount')->default(0);
             $table->string('currency', 3)->default('MYR');
             $table->string('status', 20)->default('pending');
             $table->text('failure_reason')->nullable();
@@ -1073,7 +1073,7 @@ abstract class TestCase extends Orchestra
             $table->string('gateway', 50);
             $table->string('transaction_id')->nullable();
             $table->string('allocation_key')->nullable();
-            $table->integer('amount')->default(0);
+            $table->unsignedBigInteger('amount')->default(0);
             $table->string('currency', 3)->default('MYR');
             $table->string('status', 20)->default('pending');
             $table->string('reason');

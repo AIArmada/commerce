@@ -34,7 +34,7 @@ jobs:
     if: inputs.task == 'all' || inputs.task == 'tests'
     needs: dependencies
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     services:

@@ -19,7 +19,7 @@ describe('CancelChipSubscription', function (): void {
 
         $subscription = Subscription::factory()->create([
             'billable_type' => 'user',
-            'billable_id' => '1',
+            'billable_id' => '01920000-0000-7000-8000-000000000824',
             'chip_status' => SubscriptionStatus::Active,
         ]);
 
@@ -38,7 +38,7 @@ describe('CancelChipSubscription', function (): void {
 
         $subscription = Subscription::factory()->create([
             'billable_type' => 'user',
-            'billable_id' => '1',
+            'billable_id' => '01920000-0000-7000-8000-000000000824',
             'chip_status' => SubscriptionStatus::Active,
         ]);
 

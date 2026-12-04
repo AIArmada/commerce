@@ -1055,12 +1055,12 @@ it('propagates listener rollback failures raw when the savepoint is gone', funct
 
         $this->fail('The rollback failure should have propagated.');
     } catch (PDOException $e) {
-        expect($e->getMessage())->toContain('no such savepoint');
+        expect((string) $e->getCode())->toBe('3B001');
+    } finally {
+        if (DB::transactionLevel() > $entryLevel) {
+            DB::rollBack($entryLevel);
+        }
     }
-
-    // The cascade leaves the bookkeeping stuck: recreate the savepoint
-    // so teardown can unwind the testing transaction.
-    DB::statement('SAVEPOINT trans' . ($entryLevel + 2));
 
     expect(reportedFailures())->toHaveCount(0)
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
