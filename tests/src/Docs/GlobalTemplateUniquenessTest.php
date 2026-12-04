@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Docs\Features\Templates\Models\DocTemplate;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 it('enforces deterministic global template uniqueness', function (): void {
     OwnerContext::withOwner(null, function (): void {
@@ -14,9 +15,9 @@ it('enforces deterministic global template uniqueness', function (): void {
             'name' => 'Global Invoice', 'slug' => 'global-invoice', 'doc_type' => 'invoice', 'layout' => [['type' => 'document_header', 'data' => []]],
         ]);
 
-        expect(fn () => DocTemplate::query()->create([
+        expect(fn () => DB::transaction(fn () => DocTemplate::query()->create([
             'name' => 'Duplicate Global Invoice', 'slug' => 'global-invoice', 'doc_type' => 'invoice', 'layout' => [['type' => 'document_header', 'data' => []]],
-        ]))->toThrow(QueryException::class);
+        ])))->toThrow(QueryException::class);
 
         expect(DocTemplate::query()->globalOnly()->where('slug', 'global-invoice')->sole()->owner_scope)
             ->toBe(OwnerScopeKey::GLOBAL);

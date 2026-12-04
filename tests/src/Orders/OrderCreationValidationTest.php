@@ -158,14 +158,14 @@ it('accepts a whitespace-variant retry of the same intake', function (): void {
     $intakeId = 'session-' . uniqid();
 
     $first = OwnerContext::withOwner(null, fn (): Order => app(CreateOrder::class)->execute(
-        makeValidOrderData(['customer_id' => 'cust_1', 'customer_type' => 'customer']),
+        makeValidOrderData(['customer_id' => '11111111-1111-4111-8111-000000000001', 'customer_type' => 'customer']),
         [makeValidItem()],
         intakeSource: $source,
         intakeId: $intakeId,
     ));
 
     $retry = OwnerContext::withOwner(null, fn (): Order => app(CreateOrder::class)->execute(
-        makeValidOrderData(['customer_id' => '  cust_1 ', 'customer_type' => 'customer ']),
+        makeValidOrderData(['customer_id' => '  11111111-1111-4111-8111-000000000001 ', 'customer_type' => 'customer ']),
         [makeValidItem()],
         intakeSource: $source,
         intakeId: $intakeId,

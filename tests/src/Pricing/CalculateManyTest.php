@@ -19,6 +19,7 @@ use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Runtime\PromotionServiceInterface;
 use AIArmada\Promotions\Services\PromotionService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class BatchPricingItem implements Priceable
 {
@@ -75,7 +76,7 @@ it('matches per-line results and resolves the default list once', function (): v
     $expected = [];
 
     foreach (['batch-a', 'batch-b', 'batch-c'] as $index => $key) {
-        $itemId = $key . '-' . uniqid();
+        $itemId = (string) Str::uuid();
 
         Price::create([
             'price_list_id' => $list->id,
@@ -118,7 +119,7 @@ it('resolves an explicit price list once in batch mode', function (): void {
         'is_active' => true,
     ]);
 
-    $itemId = 'explicit-' . uniqid();
+    $itemId = (string) Str::uuid();
 
     Price::create([
         'price_list_id' => $list->id,
@@ -177,7 +178,7 @@ it('prefetches price rows for every line in a bounded number of queries', functi
     $lines = [];
 
     for ($index = 0; $index < 20; $index++) {
-        $itemId = 'bounded-' . $index . '-' . uniqid();
+        $itemId = (string) Str::uuid();
 
         Price::create([
             'price_list_id' => $list->id,
@@ -229,7 +230,7 @@ it('returns results identical to single-line calculation across pricing contexts
         'is_active' => true,
     ]);
 
-    $listItem = new BatchPricingItem('parity-list-' . uniqid(), 5000);
+    $listItem = new BatchPricingItem((string) Str::uuid(), 5000);
     Price::create([
         'price_list_id' => $list->id,
         'priceable_type' => BatchPricingItem::class,
@@ -240,7 +241,7 @@ it('returns results identical to single-line calculation across pricing contexts
 
     $assertParity($listItem, 1, []);
 
-    $customerId = 'customer-' . uniqid();
+    $customerId = (string) Str::uuid();
     $customerList = PriceList::create([
         'name' => 'Parity Customer List',
         'slug' => 'parity-customer-list-' . uniqid(),
@@ -249,7 +250,7 @@ it('returns results identical to single-line calculation across pricing contexts
         'is_active' => true,
     ]);
 
-    $customerItem = new BatchPricingItem('parity-customer-' . uniqid(), 5000);
+    $customerItem = new BatchPricingItem((string) Str::uuid(), 5000);
     Price::create([
         'price_list_id' => $customerList->id,
         'priceable_type' => BatchPricingItem::class,
@@ -260,7 +261,7 @@ it('returns results identical to single-line calculation across pricing contexts
 
     $assertParity($customerItem, 1, ['customer_id' => $customerId]);
 
-    $segmentId = 'segment-' . uniqid();
+    $segmentId = (string) Str::uuid();
     $segmentList = PriceList::create([
         'name' => 'Parity Segment List',
         'slug' => 'parity-segment-list-' . uniqid(),
@@ -269,7 +270,7 @@ it('returns results identical to single-line calculation across pricing contexts
         'is_active' => true,
     ]);
 
-    $segmentItem = new BatchPricingItem('parity-segment-' . uniqid(), 5000);
+    $segmentItem = new BatchPricingItem((string) Str::uuid(), 5000);
     Price::create([
         'price_list_id' => $segmentList->id,
         'priceable_type' => BatchPricingItem::class,
@@ -280,7 +281,7 @@ it('returns results identical to single-line calculation across pricing contexts
 
     $assertParity($segmentItem, 1, ['segment_ids' => [$segmentId]]);
 
-    $tierItem = new BatchPricingItem('parity-tier-' . uniqid(), 5000);
+    $tierItem = new BatchPricingItem((string) Str::uuid(), 5000);
     PriceTier::create([
         'price_list_id' => $list->id,
         'tierable_type' => BatchPricingItem::class,
@@ -293,7 +294,7 @@ it('returns results identical to single-line calculation across pricing contexts
 
     $assertParity($tierItem, 5, []);
 
-    $quantityItem = new BatchPricingItem('parity-quantity-' . uniqid(), 5000);
+    $quantityItem = new BatchPricingItem((string) Str::uuid(), 5000);
     Price::create([
         'price_list_id' => $list->id,
         'priceable_type' => BatchPricingItem::class,
@@ -315,7 +316,7 @@ it('returns results identical to single-line calculation across pricing contexts
 
     app()->instance(PromotionServiceInterface::class, new PromotionService(new TargetingEngine));
 
-    $promotionItem = new BatchPricingItem('parity-promotion-' . uniqid(), 5000);
+    $promotionItem = new BatchPricingItem((string) Str::uuid(), 5000);
     Promotion::create([
         'name' => 'Parity Promotion',
         'type' => PromotionType::Percentage,
@@ -347,7 +348,7 @@ it('reports bounded per-line query counts for a twenty-line batch', function ():
     $tierLines = [];
 
     for ($index = 0; $index < 20; $index++) {
-        $item = new BatchPricingItem('query-count-' . $index . '-' . uniqid(), 9000);
+        $item = new BatchPricingItem((string) Str::uuid(), 9000);
 
         Price::create([
             'price_list_id' => $list->id,
@@ -402,12 +403,12 @@ it('reports bounded per-line query counts for a twenty-line batch', function ():
     );
 
     $customerQueries = $countQueries(
-        fn () => $this->calculator->calculateMany($lines, ['customer_id' => 'query-count-customer']),
+        fn () => $this->calculator->calculateMany($lines, ['customer_id' => '11111111-1111-4111-8111-000000000010']),
         'customer_price_lists',
     );
 
     $segmentQueries = $countQueries(
-        fn () => $this->calculator->calculateMany($lines, ['segment_ids' => ['query-count-segment']]),
+        fn () => $this->calculator->calculateMany($lines, ['segment_ids' => ['11111111-1111-4111-8111-000000000011']]),
         'segment_id',
     );
 
