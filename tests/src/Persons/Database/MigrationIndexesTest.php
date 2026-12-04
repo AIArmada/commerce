@@ -53,3 +53,20 @@ it('keeps primary application guards and rejects direct duplicate writes', funct
         'updated_at' => now(),
     ]))->toThrow(QueryException::class);
 });
+
+it('generates affiliation UUIDs directly in PostgreSQL and enforces primary uniqueness', function (): void {
+    $table = (string) config('persons.database.tables.affiliations', 'affiliations');
+    $attributes = [
+        'affiliatable_type' => (new Person)->getMorphClass(),
+        'affiliatable_id' => (string) Str::uuid(),
+        'is_primary' => true,
+    ];
+
+    DB::table($table)->insert($attributes);
+
+    $id = DB::table($table)->where('affiliatable_id', $attributes['affiliatable_id'])->value('id');
+
+    expect(Str::isUuid((string) $id))->toBeTrue();
+
+    expect(fn () => DB::table($table)->insert($attributes))->toThrow(QueryException::class);
+});
