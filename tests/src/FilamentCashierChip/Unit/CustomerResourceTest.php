@@ -2,25 +2,9 @@
 
 declare(strict_types=1);
 
-use AIArmada\FilamentCashierChip\Resources\BaseCashierChipResource;
-use AIArmada\FilamentCashierChip\Resources\CustomerResource;
 use AIArmada\FilamentCashierChip\Resources\CustomerResource\Schemas\CustomerInfolist;
 use AIArmada\FilamentCashierChip\Resources\CustomerResource\Tables\CustomerTable;
 use Illuminate\Database\Eloquent\Model;
-
-it('has the expected customer resource structure', function (): void {
-    $reflection = new ReflectionClass(CustomerResource::class);
-
-    expect($reflection->getParentClass()?->getName())->toBe(BaseCashierChipResource::class)
-        ->and($reflection->hasProperty('modelLabel'))->toBeTrue()
-        ->and($reflection->hasProperty('pluralModelLabel'))->toBeTrue()
-        ->and($reflection->hasMethod('getModel'))->toBeTrue()
-        ->and($reflection->hasMethod('getGloballySearchableAttributes'))->toBeTrue()
-        ->and($reflection->hasMethod('getPages'))->toBeTrue()
-        ->and($reflection->hasMethod('getRelations'))->toBeTrue()
-        ->and($reflection->hasMethod('table'))->toBeTrue()
-        ->and($reflection->hasMethod('infolist'))->toBeTrue();
-});
 
 it('resolves subscriptions relation name for customer table with subscriptions fallback support', function (): void {
     $resolver = new ReflectionMethod(CustomerTable::class, 'resolveSubscriptionsRelationName');

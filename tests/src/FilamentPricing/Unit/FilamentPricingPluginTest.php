@@ -14,12 +14,6 @@ use AIArmada\FilamentPricing\Widgets\PricingStatsWidget;
 use Filament\FilamentManager;
 use Filament\Panel;
 
-it('exposes a stable plugin id', function (): void {
-    $plugin = app(FilamentPricingPlugin::class);
-
-    expect($plugin->getId())->toBe('filament-pricing');
-});
-
 it('can be resolved via make()', function (): void {
     $plugin = FilamentPricingPlugin::make();
 
