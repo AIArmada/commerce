@@ -70,13 +70,13 @@ describe('ShipmentService', function (): void {
             items: $items
         );
 
-        $shipment = $this->service->create($data, 'test-owner-123', 'TestOwner');
+        $shipment = $this->service->create($data, '01920000-0000-7000-8000-000000000301', 'TestOwner');
 
         expect($shipment)->toBeInstanceOf(Shipment::class);
         expect($shipment->reference)->toBe('TEST-SHIP-001');
         expect($shipment->carrier_code)->toBe('null');
         expect($shipment->status)->toBeInstanceOf(Draft::class);
-        expect($shipment->owner_id)->toBe('test-owner-123');
+        expect($shipment->owner_id)->toBe('01920000-0000-7000-8000-000000000301');
         expect($shipment->owner_type)->toBe('TestOwner');
         expect($shipment->items)->toHaveCount(1);
         expect($shipment->items->first()->name)->toBe('Test Item');
@@ -92,7 +92,7 @@ describe('ShipmentService', function (): void {
 
             protected $keyType = 'string';
         };
-        $owner->setAttribute('id', 'test-owner-123');
+        $owner->setAttribute('id', '01920000-0000-7000-8000-000000000301');
 
         OwnerContext::setForRequest($owner);
 
@@ -126,7 +126,7 @@ describe('ShipmentService', function (): void {
 
         $shipment = $this->service->create($data);
 
-        expect($shipment->owner_id)->toBe('test-owner-123');
+        expect($shipment->owner_id)->toBe('01920000-0000-7000-8000-000000000301');
         expect($shipment->owner_type)->toBe($owner->getMorphClass());
 
         config(['shipping.owner.enabled' => false]);
@@ -135,7 +135,7 @@ describe('ShipmentService', function (): void {
     it('can mark shipment as pending', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-PENDING',
             'carrier_code' => 'null',
             'origin_address' => ['name' => 'Origin'],
@@ -152,7 +152,7 @@ describe('ShipmentService', function (): void {
     it('cannot mark non-draft shipment as pending', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-PENDING-FAIL',
             'carrier_code' => 'null',
             'status' => Pending::class,
@@ -167,7 +167,7 @@ describe('ShipmentService', function (): void {
     it('can update shipment status', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-STATUS',
             'carrier_code' => 'null',
             'origin_address' => ['name' => 'Origin'],
@@ -184,7 +184,7 @@ describe('ShipmentService', function (): void {
     it('cannot update to invalid status', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-INVALID-STATUS',
             'carrier_code' => 'null',
             'origin_address' => ['name' => 'Origin'],
@@ -198,7 +198,7 @@ describe('ShipmentService', function (): void {
     it('can cancel a cancellable shipment', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-CANCEL',
             'carrier_code' => 'null',
             'origin_address' => ['name' => 'Origin'],
@@ -215,7 +215,7 @@ describe('ShipmentService', function (): void {
     it('cannot cancel non-cancellable shipment', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-CANCEL-FAIL',
             'carrier_code' => 'null',
             'status' => Shipped::class,
@@ -230,7 +230,7 @@ describe('ShipmentService', function (): void {
     it('can recalculate shipment weight', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-WEIGHT',
             'carrier_code' => 'null',
             'origin_address' => ['name' => 'Origin'],
@@ -259,7 +259,7 @@ describe('ShipmentService', function (): void {
     it('sets delivered_at when status changes to delivered', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-DELIVERED',
             'carrier_code' => 'null',
             'status' => InTransit::class,
@@ -276,7 +276,7 @@ describe('ShipmentService', function (): void {
     it('can ship a pending shipment', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-SHIP',
             'carrier_code' => 'null',
             'status' => Pending::class,
@@ -329,7 +329,7 @@ describe('ShipmentService', function (): void {
     it('cannot ship non-pending shipment', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-SHIP',
             'carrier_code' => 'null',
             'status' => Shipped::class,
@@ -360,7 +360,7 @@ describe('ShipmentService', function (): void {
     it('can generate shipping label', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-LABEL',
             'carrier_code' => 'null',
             'status' => Shipped::class,
@@ -415,7 +415,7 @@ describe('ShipmentService', function (): void {
     it('cannot generate label without tracking number', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000301',
             'reference' => 'TEST-LABEL',
             'carrier_code' => 'null',
             'status' => Pending::class,

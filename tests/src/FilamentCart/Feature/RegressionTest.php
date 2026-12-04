@@ -385,7 +385,7 @@ describe('bounded condition search', function (): void {
         $method = new ReflectionMethod(ApplyConditionAction::class, 'resolveConditionLabel');
 
         expect($method->invoke(null, $condition->id))->toBe('Label Scope Check');
-        expect($method->invoke(null, 'missing-id'))->toBeNull();
+        expect($method->invoke(null, '01920000-0000-7000-8000-000000000101'))->toBeNull();
     });
 });
 
@@ -461,7 +461,7 @@ describe('queued condition removal', function (): void {
 
     it('skips gracefully when the condition no longer exists', function (): void {
         $context = OwnerJobContext::explicitGlobal();
-        $job = new RemoveConditionFromAllCartsJob('missing-condition-id', $context);
+        $job = new RemoveConditionFromAllCartsJob('01920000-0000-7000-8000-000000000102', $context);
 
         $job->handle();
 

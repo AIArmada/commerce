@@ -154,7 +154,7 @@ it('keeps loaded instances fresh around team-scoped removal when teams are enabl
 
     expect($second->can('anything.at.all'))->toBeTrue();
 
-    setPermissionsTeamId('team-a');
+    setPermissionsTeamId('01920000-0000-7000-8000-000000001201');
 
     expect($second->can('anything.at.all'))->toBeTrue();
 
@@ -179,9 +179,9 @@ it('reflects a revocation inside a nested scoped check when teams are disabled',
 
     $authz = app(Authz::class);
 
-    $nested = $authz->withScope('team-a', fn (): bool => (bool) $second->can('anything.at.all'));
+    $nested = $authz->withScope('01920000-0000-7000-8000-000000001201', fn (): bool => (bool) $second->can('anything.at.all'));
 
-    expect($authz->userCanInScope($second, 'anything.at.all', 'team-a'))->toBeFalse()
+    expect($authz->userCanInScope($second, 'anything.at.all', '01920000-0000-7000-8000-000000001201'))->toBeFalse()
         ->and($nested)->toBeFalse()
         ->and(getPermissionsTeamId())->toBeNull();
 });
@@ -192,18 +192,18 @@ it('restores the registrar team state after a nested scoped global role check', 
     $user = az02bUser('az02b-nested-teams@example.com');
     $role = az02bSuperAdminRole();
 
-    setPermissionsTeamId('team-a');
+    setPermissionsTeamId('01920000-0000-7000-8000-000000001201');
     $user->assignRole($role);
     setPermissionsTeamId(null);
 
     $authz = app(Authz::class);
     $registrar = app(PermissionRegistrar::class);
 
-    $inside = $authz->withScope('team-a', function () use ($user, $registrar): bool {
+    $inside = $authz->withScope('01920000-0000-7000-8000-000000001201', function () use ($user, $registrar): bool {
         $verdict = (bool) $user->can('anything.at.all');
 
         expect($registrar->teams)->toBeTrue()
-            ->and(getPermissionsTeamId())->toBe('team-a');
+            ->and(getPermissionsTeamId())->toBe('01920000-0000-7000-8000-000000001201');
 
         return $verdict;
     }, $user);
@@ -215,7 +215,7 @@ it('restores the registrar team state after a nested scoped global role check', 
     expect(UserRoleChecker::hasGlobalRole($user, 'Super Admin'))->toBeTrue()
         ->and($registrar->teams)->toBeTrue();
 
-    setPermissionsTeamId('team-a');
+    setPermissionsTeamId('01920000-0000-7000-8000-000000001201');
     $user->removeRole($role);
     setPermissionsTeamId(null);
 

@@ -145,7 +145,7 @@ it('requires an explicit approval ability for unassigned approvals (M5)', functi
 
     $unassigned = DocApproval::query()->create([
         'doc_id' => $doc->id,
-        'requested_by' => 'someone-else',
+        'requested_by' => '01920000-0000-7000-8000-000000001101',
         'assigned_to' => null,
         'status' => DocApprovalStatus::Pending,
     ]);
@@ -172,7 +172,7 @@ it('still lets the assigned user act without the approval ability (M5)', functio
 
     $assigned = DocApproval::query()->create([
         'doc_id' => $doc->id,
-        'requested_by' => 'someone-else',
+        'requested_by' => '01920000-0000-7000-8000-000000001101',
         'assigned_to' => (string) $user->getKey(),
         'status' => DocApprovalStatus::Pending,
     ]);

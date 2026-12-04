@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 
 it('fails closed after a crash between reserve and record until reconciliation resolves the ledger', function (): void {
     $ledger = new PurchaseIdempotencyLedger;
-    $brandId = 'ledger-brand';
+    $brandId = '01920000-0000-7000-8000-000000000601';
     $idempotencyKey = 'ledger-key-' . uniqid();
     $fingerprint = hash('sha256', 'ledger-payload');
 
