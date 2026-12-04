@@ -19,6 +19,14 @@ it('restores boot-time static configuration between requests', function (): void
     Cashier::useCustomerModel(Subscription::class);
     Cashier::useSubscriptionModel(User::class);
     Cashier::useSubscriptionItemModel(User::class);
+
+    expect(Cashier::$registersRoutes)->toBeFalse()
+        ->and(Cashier::$deactivatePastDue)->toBeFalse()
+        ->and(Cashier::$deactivateIncomplete)->toBeFalse()
+        ->and(Cashier::$customerModel)->toBe(Subscription::class)
+        ->and(Cashier::$subscriptionModel)->toBe(User::class)
+        ->and(Cashier::$subscriptionItemModel)->toBe(User::class);
+
     Cashier::restoreOctaneDefaults();
 
     expect(Cashier::$registersRoutes)->toBeTrue()

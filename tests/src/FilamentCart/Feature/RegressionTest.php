@@ -42,9 +42,9 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\RoutesNotifications;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
 uses(RefreshDatabase::class);
@@ -462,11 +462,12 @@ describe('queued condition removal', function (): void {
 
     it('skips gracefully when the condition no longer exists', function (): void {
         $context = OwnerJobContext::explicitGlobal();
-        $job = new RemoveConditionFromAllCartsJob('missing-condition-id', $context);
+        $missingConditionId = '00000000-0000-4000-8000-000000000001';
+        $job = new RemoveConditionFromAllCartsJob($missingConditionId, $context);
 
         Log::shouldReceive('warning')->once()->with(
             'RemoveConditionFromAllCartsJob skipped: condition no longer exists.',
-            ['condition_id' => 'missing-condition-id'],
+            ['condition_id' => $missingConditionId],
         );
 
         $job->handle();
