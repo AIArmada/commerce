@@ -15,7 +15,6 @@ use Illuminate\Validation\ValidationException;
 final class UpdateAttachmentTestOwner extends Model
 {
     use HasUuids;
-
     use HasAddresses;
 
     protected $table = 'test_owners';

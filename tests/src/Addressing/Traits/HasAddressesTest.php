@@ -15,7 +15,6 @@ beforeEach(function (): void {
     $this->model = new class extends Model
     {
         use HasUuids;
-
         use HasAddresses;
 
         protected $table = 'test_owners';

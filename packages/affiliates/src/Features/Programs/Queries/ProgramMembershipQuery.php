@@ -14,11 +14,15 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
 {
     public function programExists(string $programId): bool
     {
-        return AffiliateProgram::query()->whereKey($programId)->exists();
+        return Str::isUuid($programId) && AffiliateProgram::query()->whereKey($programId)->exists();
     }
 
     public function find(string $affiliateId, string $programId): ?MembershipRecord
     {
+        if (! Str::isUuid($affiliateId) || ! Str::isUuid($programId)) {
+            return null;
+        }
+
         $membership = AffiliateProgramMembership::query()
             ->where('affiliate_id', $affiliateId)
             ->where('program_id', $programId)

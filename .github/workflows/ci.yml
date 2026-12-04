@@ -350,7 +350,7 @@ jobs:
         run: |
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d commerce_test -c 'ALTER SYSTEM SET max_locks_per_transaction = 1024'
           docker restart "$POSTGRES_CONTAINER"
-          for attempt in {1..30}; do
+          for ((attempt = 1; attempt <= 30; attempt++)); do
             if docker exec "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d commerce_test; then
               exit 0
             fi

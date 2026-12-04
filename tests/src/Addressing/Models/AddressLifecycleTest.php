@@ -57,7 +57,6 @@ it('deletes pivots through model events and detaches snapshots on delete', funct
     $host = new class extends Model
     {
         use HasUuids;
-
         use HasAddresses;
 
         protected $table = 'test_owners';
@@ -94,7 +93,6 @@ it('rolls back address reference cleanup when a later deleting observer vetoes d
     $host = new class extends Model
     {
         use HasUuids;
-
         use HasAddresses;
 
         protected $table = 'test_owners';
