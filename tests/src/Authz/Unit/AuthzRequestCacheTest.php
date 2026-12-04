@@ -292,3 +292,66 @@ it('clears worker-local caches but keeps the shared permission cache on request 
     expect(UserRoleChecker::hasGlobalRole($user, 'Request Boundary Role'))->toBeTrue()
         ->and($queries)->toBeGreaterThan(0);
 });
+
+it('isolates non-model global role verdicts across registrar team modes', function (): void {
+    $registrar = app(PermissionRegistrar::class);
+    $previous = $registrar->teams;
+    $user = new class
+    {
+        public int $roleCalls = 0;
+
+        public function hasRole(string $role): bool
+        {
+            $this->roleCalls++;
+
+            return $role === 'super_admin';
+        }
+    };
+
+    try {
+        $registrar->teams = false;
+
+        expect(UserRoleChecker::hasGlobalRole($user, 'super_admin'))->toBeTrue()
+            ->and($user->roleCalls)->toBe(1);
+
+        $registrar->teams = true;
+
+        expect(UserRoleChecker::hasGlobalRole($user, 'super_admin'))->toBeFalse()
+            ->and($user->roleCalls)->toBe(1);
+
+        $registrar->teams = false;
+
+        expect(UserRoleChecker::hasGlobalRole($user, 'super_admin'))->toBeTrue()
+            ->and($user->roleCalls)->toBe(1);
+
+        $registrar->teams = true;
+        $other = clone $user;
+
+        expect(UserRoleChecker::hasGlobalRole($other, 'super_admin'))->toBeFalse();
+
+        $registrar->teams = false;
+
+        expect(UserRoleChecker::hasGlobalRole($other, 'super_admin'))->toBeTrue()
+            ->and($other->roleCalls)->toBe(2);
+    } finally {
+        $registrar->teams = $previous;
+    }
+});
+
+it('rejects an unsaved model without querying role assignments', function (): void {
+    $persisted = User::factory()->create();
+    $role = Role::create(['name' => 'Unsaved Model Role', 'guard_name' => 'web']);
+    $persisted->assignRole($role);
+    $unsaved = new User;
+    $unsaved->setAttribute($unsaved->getKeyName(), $persisted->getKey());
+
+    $queries = 0;
+
+    DB::listen(function () use (&$queries): void {
+        $queries++;
+    });
+
+    expect(UserRoleChecker::hasGlobalRole($unsaved, 'Unsaved Model Role'))->toBeFalse()
+        ->and($queries)->toBe(0)
+        ->and(UserRoleChecker::hasGlobalRole($persisted, 'Unsaved Model Role'))->toBeTrue();
+});

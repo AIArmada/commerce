@@ -35,14 +35,16 @@ final class UserRoleChecker
     }
 
     /**
-     * Check a role assignment without the active team/scope filter.
-     *
-     * This is intentionally distinct from hasRole(): a global super-admin
-     * assignment must remain global when the current request is team-scoped.
+     * Check a persisted global role definition and global assignment,
+     * independently of the active scope. Scoped assignments never qualify.
      */
     public static function hasGlobalRole(mixed $user, string $role): bool
     {
         if (! is_object($user) || ! method_exists($user, 'hasRole')) {
+            return false;
+        }
+
+        if ($user instanceof Model && ! $user->exists) {
             return false;
         }
 
@@ -162,7 +164,9 @@ final class UserRoleChecker
         $cache = self::$objectRoleCache ??= new WeakMap;
         $roles = $cache[$user] ?? [];
 
-        return array_key_exists($role, $roles) ? $roles[$role] : null;
+        $key = self::objectCacheKey($role);
+
+        return array_key_exists($key, $roles) ? $roles[$key] : null;
     }
 
     private static function storeVerdict(object $user, string $role, bool $verdict): void
@@ -179,8 +183,13 @@ final class UserRoleChecker
 
         $cache = self::$objectRoleCache ??= new WeakMap;
         $roles = $cache[$user] ?? [];
-        $roles[$role] = $verdict;
+        $roles[self::objectCacheKey($role)] = $verdict;
         $cache[$user] = $roles;
+    }
+
+    private static function objectCacheKey(string $role): string
+    {
+        return (app(PermissionRegistrar::class)->teams ? 'scoped:' : 'global:') . $role;
     }
 
     private static function modelCacheKey(Model $user, string $role): ?string
