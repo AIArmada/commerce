@@ -17,6 +17,7 @@ use AIArmada\Chip\Webhooks\WebhookRouter;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     config()->set('chip.owner.enabled', false);
@@ -131,7 +132,7 @@ describe('WebhookRetryManager', function (): void {
             'event_type' => 'purchase.pending_refund',
             'events' => ['purchase.pending_refund'],
             'payload' => WebhookFactory::purchasePendingRefund([
-                'id' => 'purchase-pending-refund-123',
+                'id' => (string) Str::uuid(),
             ]),
             'status' => 'failed',
             'retry_count' => 0,
@@ -162,7 +163,7 @@ describe('WebhookRetryManager', function (): void {
             'password' => 'secret',
         ]);
 
-        $purchaseId = 'purchase-retry-owner-123';
+        $purchaseId = (string) Str::uuid();
 
         $manager = app(WebhookRetryManager::class);
 

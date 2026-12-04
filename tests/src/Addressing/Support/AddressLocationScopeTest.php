@@ -18,8 +18,8 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 beforeEach(function (): void {
     $this->owner = new class extends Model
     {
-        use HasUuids;
         use HasAddresses;
+        use HasUuids;
 
         protected $table = 'test_owners';
 

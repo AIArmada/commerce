@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\DB;
 beforeEach(function (): void {
     $this->model = new class extends Model
     {
-        use HasUuids;
         use HasAddresses;
+        use HasUuids;
 
         protected $table = 'test_owners';
     };

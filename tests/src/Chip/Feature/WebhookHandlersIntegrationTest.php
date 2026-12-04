@@ -15,6 +15,7 @@ use AIArmada\Chip\Webhooks\Handlers\PurchaseCancelledHandler;
 use AIArmada\Chip\Webhooks\Handlers\PurchasePaidHandler;
 use AIArmada\Chip\Webhooks\Handlers\PurchaseRefundedHandler;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 describe('Webhook Handlers Integration', function (): void {
     describe('Handler behavior with local purchase', function (): void {
@@ -26,10 +27,10 @@ describe('Webhook Handlers Integration', function (): void {
         function createTestPurchase(array $overrides = []): Purchase
         {
             return tap(new Purchase, fn (Purchase $p) => $p->forceFill(array_merge([
-                'id' => 'purchase-' . uniqid(),
+                'id' => (string) Str::uuid(),
                 'type' => 'purchase',
                 'status' => 'created',
-                'brand_id' => 'brand-' . uniqid(),
+                'brand_id' => (string) Str::uuid(),
                 'created_on' => time(),
                 'updated_on' => time(),
                 'client' => ['email' => 'test@example.com'],

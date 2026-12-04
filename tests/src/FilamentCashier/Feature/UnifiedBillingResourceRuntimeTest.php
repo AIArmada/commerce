@@ -50,7 +50,7 @@ beforeEach(function (): void {
         Schema::create('cashier_chip_subscriptions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuidMorphs('billable');
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
             $table->string('type');
             $table->string('chip_id')->unique();
             $table->string('chip_status');
@@ -70,7 +70,7 @@ beforeEach(function (): void {
         Schema::create('cashier_chip_subscription_items', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('subscription_id');
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
             $table->string('chip_id')->unique();
             $table->string('chip_product')->nullable();
             $table->string('chip_price')->nullable();
@@ -83,7 +83,7 @@ beforeEach(function (): void {
     if (! Schema::hasTable('filament_cashier_tenant_records')) {
         Schema::create('filament_cashier_tenant_records', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id');
+            $table->foreignUuid('user_id');
             $table->string('name');
             $table->timestamps();
         });

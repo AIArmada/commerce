@@ -333,13 +333,14 @@ it returns one submitted response when submissions race
 ```
 
 Reproducible 3/3 (not a flake). Confirmed **pre-existing**: fails identically on a clean
-`git stash push` of the command-cleanup work. It forks parallel processes against a copied
-SQLite database and expects 2 successful submissions; only 1 succeeds.
+`git stash push` of the command-cleanup work. The original failure occurred when parallel processes shared a copied database. The test now uses
+committed PostgreSQL fixtures and separate connections, and still requires two successful submissions
+with exactly one persisted response.
 
 Unrelated to the command cleanup, and left untouched.
 
 **Next action:** triage separately. Likely a real concurrency bug in
-`SubmitFeedbackResponseAction`, or a test-harness issue with the parallel SQLite copy.
+`SubmitFeedbackResponseAction`, or a test-harness issue. Reassess after the PostgreSQL CI matrix completes.
 
 ### 13. Four lifecycle events fire and have zero handlers
 

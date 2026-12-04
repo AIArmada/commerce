@@ -7,7 +7,7 @@
 ## Only Five Exceptions May Exist
 
 1. Legal or license headers (`SPDX-License-Identifier`, copyright).
-2. Verified non-obvious behavior forced by an external dependency, platform, vendor, database engine, or protocol we cannot reshape (e.g., UPU/USPS postal rules, PostgreSQL `jsonb`/savepoint/`FOR UPDATE` behavior, SQLite WAL locking, PHP integer-key coercion, CHIP/Stripe/J&T/Spatie/Filament/Livewire quirks). Must be true on a live path today.
+2. Verified non-obvious behavior forced by an external dependency, platform, vendor, database engine, or protocol we cannot reshape (e.g., UPU/USPS postal rules, PostgreSQL `jsonb`/savepoint/`FOR UPDATE` behavior, PHP integer-key coercion, CHIP/Stripe/J&T/Spatie/Filament/Livewire quirks). Must be true on a live path today.
 3. Purely stylistic formatter ignores (`// prettier-ignore`, `// @formatter:off`). Never add correctness, type, or lint suppressions (`@phpstan-ignore*`, `phpcs:ignore`, `@psalm-suppress`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`).
 4. Public API contract docblocks (`/** ... */` on contracts, public APIs, PHPStan generics/`@param`/`@return`/`@property`/`@method`, and non-banner option docs in `packages/*/config/*.php`).
 5. Issue or RFC links explaining an unavoidable external constraint code cannot express.

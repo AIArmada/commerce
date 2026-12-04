@@ -56,8 +56,8 @@ it('skips normalization when only non-address attributes change', function (): v
 it('deletes pivots through model events and detaches snapshots on delete', function (): void {
     $host = new class extends Model
     {
-        use HasUuids;
         use HasAddresses;
+        use HasUuids;
 
         protected $table = 'test_owners';
     };
@@ -92,8 +92,8 @@ it('deletes pivots through model events and detaches snapshots on delete', funct
 it('rolls back address reference cleanup when a later deleting observer vetoes deletion', function (): void {
     $host = new class extends Model
     {
-        use HasUuids;
         use HasAddresses;
+        use HasUuids;
 
         protected $table = 'test_owners';
     };
