@@ -9,6 +9,7 @@ use AIArmada\Cashier\Support\UnifiedSubscription;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Laravel\Cashier\Subscription;
 use Throwable;
 
@@ -39,7 +40,7 @@ final class FindOwnerSubscription
             $gateway = $reference['gateway'];
             $id = mb_trim($reference['id']);
 
-            if ($id !== '') {
+            if ($id !== '' && ($gateway !== 'chip' || Str::isUuid($id))) {
                 $grouped[$gateway][$id] = $id;
             }
         }

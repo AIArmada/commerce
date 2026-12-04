@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Cashier\CashierServiceProvider;
+use AIArmada\Cashier\Queries\FindCustomerSubscription;
+use AIArmada\Cashier\Queries\FindOwnerSubscription;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription as ChipSubscription;
@@ -138,6 +140,13 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
 
     $page->cancelSubscription('chip', $activeId);
     $page->cancelSubscription('chip', 'missing');
+
+    expect(app(FindCustomerSubscription::class)->handle($user, 'chip', 'missing'))->toBeNull()
+        ->and(app(FindOwnerSubscription::class)->handle('chip', 'missing'))->toBeNull()
+        ->and(app(FindOwnerSubscription::class)->many([
+            ['gateway' => 'chip', 'id' => 'missing'],
+            ['gateway' => 'chip', 'id' => $activeId],
+        ])->keys()->all())->toBe(['chip:' . $activeId]);
 
     $page->resumeSubscription('chip', $activeId);
     $page->resumeSubscription('chip', $graceId);
