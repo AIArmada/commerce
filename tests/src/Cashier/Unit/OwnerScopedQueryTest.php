@@ -16,6 +16,8 @@ use AIArmada\Commerce\Tests\Cashier\Fixtures\Tenant;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\UnscopedRecord;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -24,6 +26,42 @@ use Laravel\Cashier\Cashier as StripeCashier;
 use Laravel\Cashier\Subscription as StripeSubscription;
 
 uses(CashierTestCase::class);
+
+final class ChipScopeTenant extends Model
+{
+    use HasUuids;
+
+    public $timestamps = false;
+
+    protected $table = 'chip_scope_tenants';
+
+    protected $guarded = [];
+}
+
+final class ChipScopeBillable extends OwnerScopedBillableUser
+{
+    use HasUuids;
+
+    protected $table = 'chip_scope_billables';
+}
+
+function createChipOwnerScopeTables(): void
+{
+    Schema::create('chip_scope_tenants', function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('name');
+    });
+
+    Schema::create('chip_scope_billables', function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('name');
+        $table->string('email')->unique();
+        $table->nullableUuidMorphs('owner');
+        $table->timestamps();
+    });
+
+    (require dirname(__DIR__, 4) . '/packages/cashier-chip/database/migrations/2001_12_01_000001_create_chip_subscriptions_table.php')->up();
+}
 
 function createOwnerScopeTables(): void
 {
@@ -192,39 +230,20 @@ it('scopes Stripe subscriptions through the billable relation even without targe
 });
 
 it('scopes CHIP subscriptions through the billable morph when native owner mode is off', function (): void {
-    $owner = Tenant::query()->create(['name' => 'CHIP owner']);
-    $other = Tenant::query()->create(['name' => 'CHIP other']);
+    createChipOwnerScopeTables();
 
-    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
+    $owner = ChipScopeTenant::query()->create(['name' => 'CHIP owner']);
+    $other = ChipScopeTenant::query()->create(['name' => 'CHIP other']);
+
+    config()->set('cashier.models.billable', ChipScopeBillable::class);
     config()->set('cashier.tests.owner.enabled', true);
     config()->set('cashier-chip.owner.enabled', false);
     config()->set('commerce-support.owner.enabled', false);
 
-    $billable = OwnerContext::withOwner($owner, fn () => OwnerScopedBillableUser::query()->create([
+    $billable = OwnerContext::withOwner($owner, fn () => ChipScopeBillable::query()->create([
         'name' => 'CHIP customer',
         'email' => 'chip-owner@example.com',
     ]));
-
-    if (! Schema::hasTable('cashier_chip_subscriptions')) {
-        Schema::create('cashier_chip_subscriptions', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('billable_type');
-            $table->string('billable_id');
-            $table->string('owner_type')->nullable();
-            $table->string('owner_id')->nullable();
-            $table->string('type');
-            $table->string('chip_id')->unique();
-            $table->string('chip_status');
-            $table->string('chip_price')->nullable();
-            $table->integer('quantity')->nullable();
-            $table->string('billing_interval')->default('month');
-            $table->integer('billing_interval_count')->default(1);
-            $table->timestamp('trial_ends_at')->nullable();
-            $table->timestamp('next_billing_at')->nullable();
-            $table->timestamp('ends_at')->nullable();
-            $table->timestamps();
-        });
-    }
 
     $originalSubscriptionModel = CashierChip::$subscriptionModel;
     CashierChip::useSubscriptionModel(ChipSubscription::class);
@@ -400,44 +419,25 @@ it('fails closed for same-table classes that are not the mapped Stripe customer 
 });
 
 it('applies both native and billable ownership when both scopes are enforced', function (): void {
-    $owner = Tenant::query()->create(['name' => 'Dual scope owner']);
-    $other = Tenant::query()->create(['name' => 'Dual scope other']);
+    createChipOwnerScopeTables();
 
-    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
+    $owner = ChipScopeTenant::query()->create(['name' => 'Dual scope owner']);
+    $other = ChipScopeTenant::query()->create(['name' => 'Dual scope other']);
+
+    config()->set('cashier.models.billable', ChipScopeBillable::class);
     config()->set('cashier.tests.owner.enabled', true);
     config()->set('cashier-chip.owner.enabled', true);
     config()->set('commerce-support.owner.enabled', false);
 
-    $ownerBillable = OwnerContext::withOwner($owner, fn () => OwnerScopedBillableUser::query()->create([
+    $ownerBillable = OwnerContext::withOwner($owner, fn () => ChipScopeBillable::query()->create([
         'name' => 'Dual owner customer',
         'email' => 'dual-owner@example.com',
     ]));
 
-    $otherBillable = OwnerContext::withOwner($other, fn () => OwnerScopedBillableUser::query()->create([
+    $otherBillable = OwnerContext::withOwner($other, fn () => ChipScopeBillable::query()->create([
         'name' => 'Dual other customer',
         'email' => 'dual-other@example.com',
     ]));
-
-    if (! Schema::hasTable('cashier_chip_subscriptions')) {
-        Schema::create('cashier_chip_subscriptions', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('billable_type');
-            $table->string('billable_id');
-            $table->string('owner_type')->nullable();
-            $table->string('owner_id')->nullable();
-            $table->string('type');
-            $table->string('chip_id')->unique();
-            $table->string('chip_status');
-            $table->string('chip_price')->nullable();
-            $table->integer('quantity')->nullable();
-            $table->string('billing_interval')->default('month');
-            $table->integer('billing_interval_count')->default(1);
-            $table->timestamp('trial_ends_at')->nullable();
-            $table->timestamp('next_billing_at')->nullable();
-            $table->timestamp('ends_at')->nullable();
-            $table->timestamps();
-        });
-    }
 
     $subscriptionId = (string) Str::uuid();
     $mismatchedId = (string) Str::uuid();
