@@ -56,9 +56,9 @@ describe('ReturnAuthorization Model', function (): void {
             'owner_type' => 'TestOwner',
             'owner_id' => '11111111-1111-4111-8111-000000000001',
             'rma_number' => 'RMA-CUSTOM-001',
-            'original_shipment_id' => 'shipment-123',
+            'original_shipment_id' => '01920000-0000-7000-8000-000000000701',
             'order_reference' => 'ORDER-456',
-            'customer_id' => 'customer-789',
+            'customer_id' => '01920000-0000-7000-8000-000000000702',
             'status' => 'approved',
             'type' => 'refund',
             'reason' => 'defective',
@@ -72,9 +72,9 @@ describe('ReturnAuthorization Model', function (): void {
         ]);
 
         expect($rma->rma_number)->toBe('RMA-CUSTOM-001');
-        expect($rma->original_shipment_id)->toBe('shipment-123');
+        expect($rma->original_shipment_id)->toBe('01920000-0000-7000-8000-000000000701');
         expect($rma->order_reference)->toBe('ORDER-456');
-        expect($rma->customer_id)->toBe('customer-789');
+        expect($rma->customer_id)->toBe('01920000-0000-7000-8000-000000000702');
         expect($rma->status)->toBeInstanceOf(RmaApproved::class);
         expect($rma->type)->toBe('refund');
         expect($rma->reason)->toBe('defective');

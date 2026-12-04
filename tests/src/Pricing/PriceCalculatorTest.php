@@ -73,7 +73,7 @@ describe('PriceCalculator Service', function (): void {
 
     describe('calculate base price', function (): void {
         it('returns base price when no special pricing applies', function (): void {
-            $item = new TestPriceableItem('test-item-1', 10000);
+            $item = new TestPriceableItem((string) Str::uuid(), 10000);
 
             $result = $this->calculator->calculate($item);
 
@@ -85,7 +85,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('includes base price in breakdown', function (): void {
-            $item = new TestPriceableItem('test-item-2', 5000);
+            $item = new TestPriceableItem((string) Str::uuid(), 5000);
 
             $result = $this->calculator->calculate($item);
 
@@ -94,7 +94,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('handles zero price', function (): void {
-            $item = new TestPriceableItem('test-zero', 0);
+            $item = new TestPriceableItem((string) Str::uuid(), 0);
 
             $result = $this->calculator->calculate($item);
 
@@ -106,11 +106,11 @@ describe('PriceCalculator Service', function (): void {
 
     describe('calculate method parameters', function (): void {
         it('accepts quantity and context parameters', function (): void {
-            $item = new TestPriceableItem('test-params', 1000);
+            $item = new TestPriceableItem((string) Str::uuid(), 1000);
 
             $result = $this->calculator->calculate($item, 10, [
-                'customer_id' => 'test',
-                'segment_ids' => ['vip', 'wholesale'],
+                'customer_id' => '01920000-0000-7000-8000-000000000708',
+                'segment_ids' => ['01920000-0000-7000-8000-000000000709', '01920000-0000-7000-8000-000000000710'],
                 'price_list_id' => 'some-id',
             ]);
 
@@ -120,7 +120,7 @@ describe('PriceCalculator Service', function (): void {
 
     describe('PriceResult structure', function (): void {
         it('returns all expected fields', function (): void {
-            $item = new TestPriceableItem('test-struct', 10000);
+            $item = new TestPriceableItem((string) Str::uuid(), 10000);
 
             $result = $this->calculator->calculate($item);
 
@@ -138,8 +138,8 @@ describe('PriceCalculator Service', function (): void {
 
     describe('customer-specific pricing', function (): void {
         it('returns customer-specific price when available', function (): void {
-            $itemId = 'cust-item-' . uniqid();
-            $customerId = 'cust-' . uniqid();
+            $itemId = (string) Str::uuid();
+            $customerId = (string) Str::uuid();
 
             $priceList = PriceList::create([
                 'name' => 'Customer Price List',
@@ -166,10 +166,10 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('falls back to base price when customer has no specific pricing', function (): void {
-            $itemId = 'no-cust-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             $item = new TestPriceableItem($itemId, 10000);
-            $result = $this->calculator->calculate($item, 1, ['customer_id' => 'non-existent-customer']);
+            $result = $this->calculator->calculate($item, 1, ['customer_id' => '01920000-0000-7000-8000-000000000711']);
 
             expect($result->finalPrice)->toBe(10000)
                 ->and($result->discountSource)->toBeNull();
@@ -178,8 +178,8 @@ describe('PriceCalculator Service', function (): void {
 
     describe('segment pricing', function (): void {
         it('returns segment price when available', function (): void {
-            $itemId = 'seg-item-' . uniqid();
-            $segmentId = 'vip-segment-' . uniqid();
+            $itemId = (string) Str::uuid();
+            $segmentId = (string) Str::uuid();
 
             $priceList = PriceList::create([
                 'name' => 'VIP Segment Price List',
@@ -206,9 +206,9 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('returns best segment price when multiple segments match', function (): void {
-            $itemId = 'multi-seg-item-' . uniqid();
-            $segment1 = 'segment1-' . uniqid();
-            $segment2 = 'segment2-' . uniqid();
+            $itemId = (string) Str::uuid();
+            $segment1 = (string) Str::uuid();
+            $segment2 = (string) Str::uuid();
 
             $priceList1 = PriceList::create([
                 'name' => 'Segment 1 List',
@@ -251,7 +251,7 @@ describe('PriceCalculator Service', function (): void {
 
     describe('tier pricing', function (): void {
         it('returns tier price for qualifying quantity', function (): void {
-            $itemId = 'tier-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             PriceTier::create([
                 'tierable_type' => TestPriceableItem::class,
@@ -272,7 +272,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('returns highest matching tier for quantity', function (): void {
-            $itemId = 'multi-tier-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             PriceTier::create([
                 'tierable_type' => TestPriceableItem::class,
@@ -300,7 +300,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('does not apply tier pricing for quantity of 1', function (): void {
-            $itemId = 'single-qty-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             PriceTier::create([
                 'tierable_type' => TestPriceableItem::class,
@@ -329,7 +329,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('matches the promotion service contract for a targeted item', function (): void {
-            $itemId = 'promo-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             $promotion = Promotion::create([
                 'name' => 'Summer Sale',
@@ -385,7 +385,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('skips a promotion when its public quantity condition is not met', function (): void {
-            $itemId = 'promo-min-qty-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             Promotion::create([
                 'name' => 'Bulk Only',
@@ -408,7 +408,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('skips a promotion when its public cart value condition is not met', function (): void {
-            $itemId = 'promo-min-purchase-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             Promotion::create([
                 'name' => 'Min Spend',
@@ -431,7 +431,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('does not apply promotion when item is not attached', function (): void {
-            $itemId = 'no-promo-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             Promotion::create([
                 'name' => 'Summer Sale',
@@ -454,7 +454,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('does not apply inactive promotion', function (): void {
-            $itemId = 'inactive-promo-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             Promotion::create([
                 'name' => 'Inactive Sale',
@@ -471,7 +471,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('does not apply expired promotion', function (): void {
-            $itemId = 'expired-promo-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             Promotion::create([
                 'name' => 'Expired Sale',
@@ -489,7 +489,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('passes effective_at through the promotion contract context', function (): void {
-            $itemId = 'scheduled-promo-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             $item = new TestPriceableItem($itemId, 10000);
             $effectiveAt = CarbonImmutable::parse('2025-01-03 10:00:00');
@@ -522,7 +522,7 @@ describe('PriceCalculator Service', function (): void {
 
     describe('price list pricing', function (): void {
         it('returns price from specific price list when provided', function (): void {
-            $itemId = 'pl-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             $priceList = PriceList::create([
                 'name' => 'Wholesale List',
@@ -549,7 +549,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('returns price from default price list when no specific list provided', function (): void {
-            $itemId = 'default-pl-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             $priceList = PriceList::create([
                 'name' => 'Default List',
@@ -575,7 +575,7 @@ describe('PriceCalculator Service', function (): void {
         });
 
         it('respects effective_at for price list scheduling', function (): void {
-            $itemId = 'scheduled-pl-item-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             $startsAt = CarbonImmutable::parse('2025-01-04 10:00:00');
             $beforeStart = $startsAt->subMinute();
@@ -612,9 +612,9 @@ describe('PriceCalculator Service', function (): void {
 
     describe('pricing priority', function (): void {
         it('customer price takes precedence over segment price', function (): void {
-            $itemId = 'priority-cust-seg-' . uniqid();
-            $customerId = 'cust-' . uniqid();
-            $segmentId = 'seg-' . uniqid();
+            $itemId = (string) Str::uuid();
+            $customerId = (string) Str::uuid();
+            $segmentId = (string) Str::uuid();
 
             $custList = PriceList::create([
                 'name' => 'Customer List',
@@ -662,7 +662,7 @@ describe('PriceCalculator Service', function (): void {
 
 describe('TestPriceableItem', function (): void {
     it('implements Priceable interface correctly', function (): void {
-        $item = new TestPriceableItem('test-123', 5000, 6000);
+        $item = new TestPriceableItem((string) Str::uuid(), 5000, 6000);
 
         expect($item->getBuyableIdentifier())->toBe('test-123')
             ->and($item->getBasePrice())->toBe(5000)
@@ -672,26 +672,26 @@ describe('TestPriceableItem', function (): void {
     });
 
     it('returns null discount percentage when not on sale', function (): void {
-        $item = new TestPriceableItem('test-456', 5000);
+        $item = new TestPriceableItem((string) Str::uuid(), 5000);
 
         expect($item->isOnSale())->toBeFalse()
             ->and($item->getDiscountPercentage())->toBeNull();
     });
 
     it('returns null compare price when not set', function (): void {
-        $item = new TestPriceableItem('test-789', 5000);
+        $item = new TestPriceableItem((string) Str::uuid(), 5000);
 
         expect($item->getComparePrice())->toBeNull();
     });
 
     it('is not on sale when compare price equals base price', function (): void {
-        $item = new TestPriceableItem('test-eq', 5000, 5000);
+        $item = new TestPriceableItem((string) Str::uuid(), 5000, 5000);
 
         expect($item->isOnSale())->toBeFalse();
     });
 
     it('is not on sale when compare price is less than base price', function (): void {
-        $item = new TestPriceableItem('test-less', 5000, 4000);
+        $item = new TestPriceableItem((string) Str::uuid(), 5000, 4000);
 
         expect($item->isOnSale())->toBeFalse();
     });

@@ -459,7 +459,7 @@ it('rejects forged owner coordinates in affiliate name reporting', function (): 
     $connection = spl_object_id($affiliate->getConnection());
 
     expect($reader->nameFor($affiliate->id, null, null, $connection))->toBe($affiliate->name)
-        ->and($reader->nameFor($affiliate->id, 'other-owner', 'forged', $connection))->toBeNull()
+        ->and($reader->nameFor($affiliate->id, 'other-owner', '01920000-0000-7000-8000-000000000721', $connection))->toBeNull()
         ->and($reader->nameFor('invalid', null, null, $connection))->toBeNull();
 });
 

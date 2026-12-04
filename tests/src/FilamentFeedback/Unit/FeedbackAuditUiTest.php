@@ -54,7 +54,7 @@ it('redacts anonymous respondent types in the response table', function (): void
         'status' => 'submitted',
         'is_anonymous' => false,
         'respondent_type' => 'App\\Models\\User',
-        'respondent_id' => 'identified-id',
+        'respondent_id' => '01920000-0000-7000-8000-000000000712',
     ]);
 
     $column = feedbackUiTable(FeedbackResponseResource::class)->getColumn('respondent_type');

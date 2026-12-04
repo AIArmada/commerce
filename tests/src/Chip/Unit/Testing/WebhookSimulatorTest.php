@@ -307,7 +307,7 @@ describe('WebhookSimulator', function (): void {
             'id' => 'purchase-simulator-refund-123',
             'type' => 'purchase',
             'status' => 'paid',
-            'brand_id' => 'brand-123',
+            'brand_id' => '01920000-0000-7000-8000-000000000717',
             'company_id' => 'company-123',
             'client_id' => 'client-123',
             'created_on' => time(),

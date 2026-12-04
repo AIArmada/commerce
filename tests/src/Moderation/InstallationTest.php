@@ -71,5 +71,5 @@ test('blockable morph uses a UUID column', function (): void {
         ->firstWhere('name', 'blockable_id');
 
     expect($column)->not->toBeNull()
-        ->and((string) $column['type_name'])->toContain('varchar');
+        ->and((string) $column['type_name'])->toBe('uuid');
 });

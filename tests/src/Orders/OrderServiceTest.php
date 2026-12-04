@@ -245,7 +245,7 @@ describe('Order actions', function (): void {
         it('maps the typed cart contract through a cart manager', function (): void {
             $cart = new Cart(new InMemoryStorage, 'cart_123');
             $cart->setMetadata('currency', 'MYR');
-            $cart->add('prod_1', 'Test Product', 8000, 2, [
+            $cart->add('01920000-0000-7000-8000-000000000719', 'Test Product', 8000, 2, [
                 'sku' => 'TEST-001',
                 'options' => ['color' => 'red'],
                 'metadata' => ['custom' => 'data'],
@@ -306,7 +306,7 @@ describe('Order actions', function (): void {
                 ->and($order->grand_total)->toBe($cart->getRawTotal())
                 ->and($order->metadata['session_id'])->toBe('session-cart-123')
                 ->and($order->items)->toHaveCount(1)
-                ->and($order->items->first()->purchasable_id)->toBe('prod_1')
+                ->and($order->items->first()->purchasable_id)->toBe('01920000-0000-7000-8000-000000000719')
                 ->and($order->items->first()->sku)->toBe('TEST-001');
 
             OwnerContext::withOwner(null, function () use ($order): void {
@@ -318,7 +318,7 @@ describe('Order actions', function (): void {
             config()->set('cart.performance.lazy_pipeline', $lazy);
             $cart = new Cart(new InMemoryStorage, 'cart-net-shipping');
             $cart->setMetadata('currency', 'MYR');
-            $cart->add('prod_1', 'Product', 10000, 1);
+            $cart->add('01920000-0000-7000-8000-000000000719', 'Product', 10000, 1);
             $cart->addTax('tax', '600');
             $cart->addShipping('shipping', 1500);
             $cart->addCondition(ConditionPresets::shippingDiscount(50));
@@ -352,7 +352,7 @@ describe('Order actions', function (): void {
             config()->set('cart.performance.lazy_pipeline', $lazy);
             $cart = new Cart(new InMemoryStorage, 'canonical-order-' . $type);
             $cart->setMetadata('currency', 'MYR');
-            $cart->add('prod_1', 'Product', 10000, 1);
+            $cart->add('01920000-0000-7000-8000-000000000719', 'Product', 10000, 1);
             $cart->addCondition(new CartCondition('discount', $type, 'cart@cart_subtotal/aggregate', '-20%'));
             $cart->addCondition(new CartCondition('tax', 'tax', 'cart@tax/aggregate', '+10%'));
             $customer = new class extends Model
@@ -376,8 +376,8 @@ describe('Order actions', function (): void {
 
             $cart = new Cart(new InMemoryStorage, 'canonical-line-tax-' . $type);
             $cart->setMetadata('currency', 'MYR');
-            $cart->add('prod_2', 'Product', 1000, 3);
-            $cart->addItemCondition('prod_2', new CartCondition('tax', 'tax', 'items@tax/per-unit', '+100'));
+            $cart->add('01920000-0000-7000-8000-000000000720', 'Product', 1000, 3);
+            $cart->addItemCondition('01920000-0000-7000-8000-000000000720', new CartCondition('tax', 'tax', 'items@tax/per-unit', '+100'));
             $order = OwnerContext::withOwner(null, fn (): Order => app(CreateOrderFromCart::class)->execute($cart, $customer));
 
             expect($order->tax_total)->toBe(300)

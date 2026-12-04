@@ -28,7 +28,7 @@ describe('Voucher Model Scopes', function (): void {
     it('filters vouchers by affiliate', function (): void {
         createVoucherForScopesTest(['affiliate_id' => '11111111-1111-4111-8111-000000000001']);
         createVoucherForScopesTest(['affiliate_id' => '11111111-1111-4111-8111-000000000001']);
-        createVoucherForScopesTest(['affiliate_id' => 'affiliate-456']);
+        createVoucherForScopesTest(['affiliate_id' => '01920000-0000-7000-8000-000000000704']);
 
         $affiliateVouchers = Voucher::forAffiliate('11111111-1111-4111-8111-000000000001')->get();
 

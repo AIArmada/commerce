@@ -38,7 +38,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
 
         $item = ReturnAuthorizationItem::create([
             'return_authorization_id' => $rma->id,
-            'original_item_id' => 'item-123',
+            'original_item_id' => '01920000-0000-7000-8000-000000000703',
             'original_item_type' => 'App\\Models\\Product',
             'sku' => 'TEST-SKU-001',
             'name' => 'Premium Widget',
@@ -50,7 +50,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
             'metadata' => ['notes' => 'Box was crushed'],
         ]);
 
-        expect($item->original_item_id)->toBe('item-123');
+        expect($item->original_item_id)->toBe('01920000-0000-7000-8000-000000000703');
         expect($item->original_item_type)->toBe('App\\Models\\Product');
         expect($item->sku)->toBe('TEST-SKU-001');
         expect($item->name)->toBe('Premium Widget');

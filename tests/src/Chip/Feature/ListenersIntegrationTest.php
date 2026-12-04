@@ -115,7 +115,7 @@ describe('StoreWebhookData Listener', function (): void {
         it('does not regress a newer paid purchase or its client from an older snapshot', function (): void {
             $paid = WebhookFactory::purchasePaid([
                 'id' => '018f0000-0000-7000-8000-000000000363',
-                'client_id' => 'client-stale-snapshot',
+                'client_id' => '01920000-0000-7000-8000-000000000713',
                 'updated_on' => 1704070800,
                 'client' => ['email' => 'new@example.com', 'full_name' => 'New Name'],
             ]);
@@ -132,13 +132,13 @@ describe('StoreWebhookData Listener', function (): void {
             $purchase = Purchase::findOrFail('018f0000-0000-7000-8000-000000000363');
             expect($purchase->status)->toBe('paid')
                 ->and($purchase->getRawOriginal('updated_on'))->toBe(1704070800)
-                ->and(Client::findOrFail('client-stale-snapshot')->email)->toBe('new@example.com');
+                ->and(Client::findOrFail('01920000-0000-7000-8000-000000000713')->email)->toBe('new@example.com');
         });
 
         it('does not create duplicate payment rows when the same webhook is stored twice', function (): void {
             $payload = WebhookFactory::purchasePaid([
                 'id' => '018f0000-0000-7000-8000-000000000364',
-                'client_id' => 'client-payment-repeat',
+                'client_id' => '01920000-0000-7000-8000-000000000714',
             ]);
 
             $event = WebhookReceived::fromPayload($payload);
@@ -227,7 +227,7 @@ describe('StoreWebhookData Listener', function (): void {
 
             $payloadOne = WebhookFactory::purchasePaid([
                 'id' => '018f0000-0000-7000-8000-000000000366',
-                'client_id' => 'client-owner-one',
+                'client_id' => '01920000-0000-7000-8000-000000000715',
                 'client' => [
                     'email' => $sharedEmail,
                     'full_name' => 'Shared Client One',
@@ -236,7 +236,7 @@ describe('StoreWebhookData Listener', function (): void {
 
             $payloadTwo = WebhookFactory::purchasePaid([
                 'id' => '018f0000-0000-7000-8000-000000000367',
-                'client_id' => 'client-owner-two',
+                'client_id' => '01920000-0000-7000-8000-000000000716',
                 'client' => [
                     'email' => $sharedEmail,
                     'full_name' => 'Shared Client Two',
