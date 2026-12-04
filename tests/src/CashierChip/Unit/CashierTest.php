@@ -86,8 +86,13 @@ describe('Cashier', function (): void {
     });
 
     it('reset fake', function (): void {
+        $client = Cashier::chip()->getFakeClient();
+        $client->createPurchase(['purchase' => ['currency' => 'MYR']], 'cashier-reset');
+
+        expect($client->getPurchases())->toHaveCount(1);
+
         Cashier::resetFake();
 
-        $this->assertTrue(true);
+        expect($client->getPurchases())->toBeEmpty();
     });
 });

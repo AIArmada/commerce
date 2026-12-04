@@ -23,19 +23,6 @@ beforeEach(function (): void {
 
     $this->inMemoryStorage = new InMemoryStorage;
 
-    if (app()->bound('db')) {
-        try {
-            $this->databaseStorage = new DatabaseStorage(
-                database: app('db')->connection(),
-                table: 'carts'
-            );
-        } catch (Exception $e) {
-            $this->databaseStorage = null;
-        }
-    } else {
-        $this->databaseStorage = null;
-    }
-
     $this->cart = new Cart(
         $this->inMemoryStorage,
         'bulletproof_test',
@@ -85,26 +72,6 @@ describe('Cart instantiation', function (): void {
 
         expect($parameters[4]->getName())->toBe('eventsEnabled');
         expect($parameters[4]->getType()->getName())->toBe('bool');
-    });
-
-    it('works with database storage', function (): void {
-        if ($this->databaseStorage === null) {
-            expect(true)->toBeTrue();
-
-            return;
-        }
-
-        $databaseCart = new Cart(
-            $this->databaseStorage,
-            'db_test',
-            app('events'),
-            'db_test',
-            true
-        );
-
-        expect($databaseCart)->toBeInstanceOf(Cart::class);
-        expect($databaseCart->instance())->toBe('db_test');
-        expect($databaseCart->isEmpty())->toBeTrue();
     });
 
     it('works without events when disabled', function (): void {
@@ -685,24 +652,23 @@ describe('Storage layer tests', function (): void {
     });
 
     it('persists data correctly with database storage', function (): void {
-        if ($this->databaseStorage === null) {
-            expect(true)->toBeTrue();
-
-            return;
-        }
+        $storage = new DatabaseStorage(database: app('db')->connection(), table: 'carts');
 
         $dbCart = new Cart(
-            $this->databaseStorage,
+            $storage,
             'db_test_bulletproof',
             app('events'),
             'db_test_bulletproof',
             true
         );
 
+        expect($dbCart->instance())->toBe('db_test_bulletproof')
+            ->and($dbCart->isEmpty())->toBeTrue();
+
         $dbCart->add('db-test', 'Database Product', 15.99, 3);
 
         $newDbCart = new Cart(
-            $this->databaseStorage,
+            new DatabaseStorage(database: app('db')->connection(), table: 'carts'),
             'db_test_bulletproof',
             app('events'),
             'db_test_bulletproof',

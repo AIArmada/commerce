@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Chip\Feature;
 
 use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
-use InvalidArgumentException;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 
 describe('ChipWebhookOwnerResolver', function (): void {
     it('returns null for missing brand_id', function (): void {
@@ -57,17 +57,15 @@ describe('ChipWebhookOwnerResolver', function (): void {
     });
 
     it('extracts brand_id from nested purchase payload', function (): void {
+        $owner = User::factory()->create();
+
         config()->set('chip.owner.webhook_brand_id_map', [
-            'nested-brand' => ['owner_type' => 'user', 'owner_id' => '456'],
+            'nested-brand' => ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey()],
         ]);
 
-        try {
-            ChipWebhookOwnerResolver::resolveFromPayload([
-                'purchase' => ['brand_id' => 'nested-brand'],
-            ]);
-        } catch (InvalidArgumentException) {
-        }
+        $payload = ['purchase' => ['brand_id' => 'nested-brand']];
 
-        expect(true)->toBeTrue();
+        expect(ChipWebhookOwnerResolver::brandIdFromPayload($payload))->toBe('nested-brand')
+            ->and(ChipWebhookOwnerResolver::resolveFromPayload($payload)?->is($owner))->toBeTrue();
     });
 });
