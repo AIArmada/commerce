@@ -388,7 +388,7 @@ test('normalizes code with uppercase', function (): void {
     $validator = app(VoucherValidator::class);
     $cart = ['total' => 100.0];
 
-    $result = $validator->validate('lowercase', $cart);
+    $result = $validator->validate('   lowercase   ', $cart);
 
     expect($result->isValid)->toBeTrue();
 });
@@ -408,7 +408,7 @@ test('normalizes code without uppercase', function (): void {
     $validator = app(VoucherValidator::class);
     $cart = ['total' => 100.0];
 
-    $result = $validator->validate('lowercase', $cart);
+    $result = $validator->validate('   lowercase   ', $cart);
 
     expect($result->isValid)->toBeTrue();
 });

@@ -65,7 +65,11 @@ describe('ChipWebhookOwnerResolver', function (): void {
 
         $payload = ['purchase' => ['brand_id' => 'nested-brand']];
 
+        $resolved = ChipWebhookOwnerResolver::resolveFromPayload($payload);
+
         expect(ChipWebhookOwnerResolver::brandIdFromPayload($payload))->toBe('nested-brand')
-            ->and(ChipWebhookOwnerResolver::resolveFromPayload($payload)?->is($owner))->toBeTrue();
+            ->and($resolved)->toBeInstanceOf(User::class)
+            ->and($resolved?->getMorphClass())->toBe($owner->getMorphClass())
+            ->and($resolved?->getKey())->toBe($owner->getKey());
     });
 });

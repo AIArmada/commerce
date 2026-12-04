@@ -18,7 +18,7 @@ describe('PerformsCharges', function (): void {
         $payment = $this->user->charge(1000, null, ['product_name' => 'One Time Charge']);
 
         $this->assertInstanceOf(Payment::class, $payment);
-        $this->assertTrue($payment->rawAmount() >= 0);
+        $this->assertSame(1000, $payment->rawAmount());
         $this->assertContains($payment->status(), ['created', 'paid']);
     });
 
@@ -35,7 +35,7 @@ describe('PerformsCharges', function (): void {
         $payment = $this->user->pay(2000);
 
         $this->assertInstanceOf(Payment::class, $payment);
-        $this->assertTrue($payment->rawAmount() >= 0);
+        $this->assertSame(2000, $payment->rawAmount());
     });
 
     it('it can override the billable default currency', function (): void {

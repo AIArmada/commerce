@@ -24,50 +24,6 @@ describe('VoucherValidator', function (): void {
         return app(VoucherValidator::class);
     }
 
-    describe('normalizeCode method', function (): void {
-        it('uppercases code when auto_uppercase is enabled', function (): void {
-            config(['vouchers.code.auto_uppercase' => true]);
-            config(['vouchers.owner.enabled' => false]);
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('normalizeCode');
-
-            $result = $method->invoke($validator, ' testcode ');
-
-            expect($result)->toBe('TESTCODE');
-        });
-
-        it('preserves case when auto_uppercase is disabled', function (): void {
-            config(['vouchers.code.auto_uppercase' => false]);
-            config(['vouchers.owner.enabled' => false]);
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('normalizeCode');
-
-            $result = $method->invoke($validator, ' TestCode ');
-
-            expect($result)->toBe('TestCode');
-        });
-
-        it('trims whitespace', function (): void {
-            config(['vouchers.code.auto_uppercase' => true]);
-            config(['vouchers.owner.enabled' => false]);
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('normalizeCode');
-
-            $result = $method->invoke($validator, '   CODE123   ');
-
-            expect($result)->toBe('CODE123');
-        });
-    });
-
     describe('lifecycle owner resolution', function (): void {
         it('returns null when owner is disabled', function (): void {
             config(['vouchers.owner.enabled' => false]);
