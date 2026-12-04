@@ -166,10 +166,20 @@ it('does not impersonate another promotion owner when promotion scoping is disab
     config()->set('promotions.owner.enabled', false);
     config()->set('vouchers.owner.enabled', true);
 
-    $owner = new class extends Model {};
-    $owner->setAttribute('id', 'issuer-a');
-    $other = new class extends Model {};
-    $other->setAttribute('id', 'issuer-b');
+    $owner = new class extends Model
+    {
+        public $incrementing = false;
+
+        protected $keyType = 'string';
+    };
+    $owner->setAttribute('id', '01920000-0000-7000-8000-000000000825');
+    $other = new class extends Model
+    {
+        public $incrementing = false;
+
+        protected $keyType = 'string';
+    };
+    $other->setAttribute('id', '01920000-0000-7000-8000-000000000826');
 
     $promotion = OwnerContext::withOwner($owner, function () use ($owner): Promotion {
         $promotion = new Promotion([
