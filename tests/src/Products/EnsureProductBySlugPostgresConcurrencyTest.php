@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Products\Models\Product;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
@@ -11,12 +12,7 @@ use Symfony\Component\Process\Process;
 it('provisions one product under concurrent PostgreSQL writes', function (): void {
     $schema = 'products_ensure_' . bin2hex(random_bytes(8));
     $connection = [
-        'driver' => 'pgsql',
-        'host' => getenv('DB_HOST') ?: '127.0.0.1',
-        'port' => getenv('DB_PORT') ?: '5432',
-        'database' => getenv('DB_DATABASE') ?: 'commerce_test',
-        'username' => getenv('DB_USERNAME') ?: 'postgres',
-        'password' => getenv('DB_PASSWORD') ?: '',
+        ...PostgresTestDatabase::configuration(),
         'search_path' => $schema,
     ];
 
@@ -29,21 +25,21 @@ it('provisions one product under concurrent PostgreSQL writes', function (): voi
 
     $setup = DB::connection('products_pg');
     $setup->statement("CREATE SCHEMA {$schema}");
-    $setup->getSchemaBuilder()->create('activity_log', function (Blueprint $table): void {
-        $table->id();
-        $table->string('log_name')->nullable()->index();
-        $table->text('description');
-        $table->nullableMorphs('subject', 'subject');
-        $table->string('event')->nullable();
-        $table->nullableMorphs('causer', 'causer');
-        $table->jsonb('attribute_changes')->nullable();
-        $table->jsonb('properties')->nullable();
-        $table->timestamps();
-    });
-
     $previousDefault = DB::getDefaultConnection();
 
     try {
+        $setup->getSchemaBuilder()->create('activity_log', function (Blueprint $table): void {
+            $table->id();
+            $table->string('log_name')->nullable()->index();
+            $table->text('description');
+            $table->nullableMorphs('subject', 'subject');
+            $table->string('event')->nullable();
+            $table->nullableMorphs('causer', 'causer');
+            $table->jsonb('attribute_changes')->nullable();
+            $table->jsonb('properties')->nullable();
+            $table->timestamps();
+        });
+
         expect(Artisan::call('migrate', [
             '--database' => 'products_pg',
             '--path' => dirname(__DIR__, 3) . '/packages/products/database/migrations',
