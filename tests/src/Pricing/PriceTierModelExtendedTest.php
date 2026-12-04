@@ -5,8 +5,8 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Pricing\Models\PriceTier;
-use OwenIt\Auditing\Contracts\Auditable;
 use Illuminate\Support\Str;
+use OwenIt\Auditing\Contracts\Auditable;
 
 describe('PriceTier Model - Extended Tests', function (): void {
     it('is auditable using commerce audit trait', function (): void {
