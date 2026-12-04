@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramTierAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramTierManagement;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
@@ -51,54 +52,27 @@ describe('AffiliateProgramMembership Model', function (): void {
         ]);
     });
 
-    test('can be created with required fields', function (): void {
+    test('persists membership and resolves its affiliate, program and tier', function (): void {
+        $reader = app(ProgramMembershipReader::class);
+
+        expect($reader->programIds($this->affiliate->id))->toBe([]);
+
         $membership = AffiliateProgramMembership::create([
             'affiliate_id' => $this->affiliate->id,
             'program_id' => $this->program->id,
             'tier_id' => $this->tier->id,
             'status' => MembershipStatus::Pending,
             'applied_at' => now(),
-        ]);
+        ])->refresh();
 
-        expect($membership)->toBeInstanceOf(AffiliateProgramMembership::class);
-        expect($membership->status)->toBe(MembershipStatus::Pending);
-    });
-
-    test('belongs to affiliate', function (): void {
-        $membership = AffiliateProgramMembership::create([
-            'affiliate_id' => $this->affiliate->id,
-            'program_id' => $this->program->id,
-            'status' => MembershipStatus::Pending,
-            'applied_at' => now(),
-        ]);
-
-        expect(app(AffiliateDirectory::class)->findById($membership->affiliate_id)?->id)->toBe($this->affiliate->id)
-            ->and(method_exists($membership, 'affiliate'))->toBeFalse();
-    });
-
-    test('belongs to program', function (): void {
-        $membership = AffiliateProgramMembership::create([
-            'affiliate_id' => $this->affiliate->id,
-            'program_id' => $this->program->id,
-            'status' => MembershipStatus::Pending,
-            'applied_at' => now(),
-        ]);
-
-        expect($membership->program)->toBeInstanceOf(AffiliateProgram::class);
-        expect($membership->program->id)->toBe($this->program->id);
-    });
-
-    test('belongs to tier', function (): void {
-        $membership = AffiliateProgramMembership::create([
-            'affiliate_id' => $this->affiliate->id,
-            'program_id' => $this->program->id,
-            'tier_id' => $this->tier->id,
-            'status' => MembershipStatus::Approved,
-            'applied_at' => now(),
-        ]);
-
-        expect($membership->tier)->toBeInstanceOf(AffiliateProgramTier::class);
-        expect($membership->tier->id)->toBe($this->tier->id);
+        expect($membership->status)->toBe(MembershipStatus::Pending)
+            ->and(app(AffiliateDirectory::class)->findById($membership->affiliate_id)?->id)->toBe($this->affiliate->id)
+            ->and(method_exists($membership, 'affiliate'))->toBeFalse()
+            ->and($membership->program)->toBeInstanceOf(AffiliateProgram::class)
+            ->and($membership->program->id)->toBe($this->program->id)
+            ->and($membership->tier)->toBeInstanceOf(AffiliateProgramTier::class)
+            ->and($membership->tier->id)->toBe($this->tier->id)
+            ->and($reader->programIds($this->affiliate->id))->toBe([$this->program->id]);
     });
 
     test('rejects a tier from another program even when owner scoping is disabled', function (): void {
@@ -347,17 +321,6 @@ describe('AffiliateProgramMembership Model', function (): void {
         expect($membership->custom_terms)->toBeArray();
         expect($membership->custom_terms['special_rate'])->toBe(1200);
         expect($membership->custom_terms['bonus_percentage'])->toBe(5);
-    });
-
-    test('casts status as enum', function (): void {
-        $membership = AffiliateProgramMembership::create([
-            'affiliate_id' => $this->affiliate->id,
-            'program_id' => $this->program->id,
-            'status' => MembershipStatus::Pending,
-            'applied_at' => now(),
-        ]);
-
-        expect($membership->status)->toBeInstanceOf(MembershipStatus::class);
     });
 
     test('casts dates correctly', function (): void {

@@ -601,7 +601,7 @@ describe('Affiliate Model - Accessors', function (): void {
 });
 
 describe('Affiliate Model - Casts', function (): void {
-    test('casts status as enum', function (): void {
+    test('persists required fields and casts affiliate status', function (): void {
         $affiliate = Affiliate::create([
             'code' => 'CAST-001',
             'name' => 'Cast Test',
@@ -609,9 +609,12 @@ describe('Affiliate Model - Casts', function (): void {
             'commission_type' => CommissionType::Percentage,
             'commission_rate' => 1000,
             'currency' => 'USD',
-        ]);
+        ])->refresh();
 
-        expect($affiliate->status)->toBeInstanceOf(AffiliateStatus::class);
+        expect($affiliate->code)->toBe('CAST-001')
+            ->and($affiliate->name)->toBe('Cast Test')
+            ->and($affiliate->status)->toBeInstanceOf(AffiliateStatus::class)
+            ->and($affiliate->isActive())->toBeTrue();
     });
 
     test('casts commission_type as enum', function (): void {
