@@ -821,6 +821,9 @@ describe('Convenience condition methods', function (): void {
 });
 
 describe('Content alias methods', function (): void {
+});
+
+describe('Price normalization', function (): void {
     it('handles string prices with commas', function (): void {
         $item = $this->cart->add('item-1', 'Item 1', '1,234.56', 1);
 
