@@ -215,7 +215,7 @@ class TaxRate extends TaxModel implements Auditable
     {
         $at = $at === null ? CarbonImmutable::now('UTC') : CarbonImmutable::instance($at)->utc();
 
-        $instant = self::formatEffectiveInstant($at, $query->getModel()->getConnection()->getDriverName());
+        $instant = self::formatEffectiveInstant($at);
         $effectiveFrom = $query->qualifyColumn('effective_from');
         $effectiveUntil = $query->qualifyColumn('effective_until');
 
@@ -266,7 +266,7 @@ class TaxRate extends TaxModel implements Auditable
     {
         $instant = self::parseEffectiveInstant($value);
 
-        return $instant === null ? null : self::formatEffectiveInstant($instant, $this->getConnection()->getDriverName());
+        return $instant === null ? null : self::formatEffectiveInstant($instant);
     }
 
     private static function parseEffectiveInstant(DateTimeInterface | string | null $value): ?CarbonImmutable
@@ -280,9 +280,9 @@ class TaxRate extends TaxModel implements Auditable
             : CarbonImmutable::parse($value, 'UTC')->utc();
     }
 
-    private static function formatEffectiveInstant(CarbonImmutable $instant, string $driver): string
+    private static function formatEffectiveInstant(CarbonImmutable $instant): string
     {
-        return $instant->format($driver === 'pgsql' ? 'Y-m-d H:i:sP' : 'Y-m-d H:i:s');
+        return $instant->format('Y-m-d H:i:sP');
     }
 
     public function getRateAttribute(mixed $value): int | float | null

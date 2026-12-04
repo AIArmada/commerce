@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\SupportServiceProvider;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Pricing\PricingServiceProvider;
@@ -16,8 +17,6 @@ use Spatie\LaravelSettings\LaravelSettingsServiceProvider;
 
 class SettingsBaseTableMigrationTestCase extends OrchestraTestCase
 {
-    private static string $databasePath;
-
     private static string $databaseDirectory;
 
     public static function setUpBeforeClass(): void
@@ -32,13 +31,6 @@ class SettingsBaseTableMigrationTestCase extends OrchestraTestCase
             throw new RuntimeException('Unable to create a temporary settings migrations directory.');
         }
 
-        $databasePath = tempnam(sys_get_temp_dir(), 'aiarmada-settings-');
-
-        if ($databasePath === false) {
-            throw new RuntimeException('Unable to create a temporary SQLite database.');
-        }
-
-        self::$databasePath = $databasePath;
         self::$databaseDirectory = $databaseDirectory;
 
         parent::setUpBeforeClass();
@@ -48,24 +40,9 @@ class SettingsBaseTableMigrationTestCase extends OrchestraTestCase
     {
         parent::tearDownAfterClass();
 
-        if (is_file(self::$databasePath)) {
-            unlink(self::$databasePath);
-        }
-
         rmdir(self::$databaseDirectory . '/migrations');
         rmdir(self::$databaseDirectory . '/settings');
         rmdir(self::$databaseDirectory);
-    }
-
-    protected function setUp(): void
-    {
-        if (is_file(self::$databasePath)) {
-            unlink(self::$databasePath);
-        }
-
-        touch(self::$databasePath);
-
-        parent::setUp();
     }
 
     protected function getPackageProviders($app): array
@@ -83,11 +60,7 @@ class SettingsBaseTableMigrationTestCase extends OrchestraTestCase
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('app.env', 'testing');
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => self::$databasePath,
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
         $app['config']->set('cache.default', 'array');
     }
 }

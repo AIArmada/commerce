@@ -97,17 +97,12 @@ it('dedupes global resolution gaps through the dedupe hash', function (): void {
 });
 
 it('creates functional lower indexes for name lookups', function (): void {
-    $driver = DB::connection()->getDriverName();
-
-    if ($driver !== 'sqlite') {
-        $this->markTestSkipped('Functional index assertion is SQLite-specific.');
-    }
-
-    $sql = DB::selectOne(
-        "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'countries_name_lower_index'",
+    $index = DB::selectOne(
+        'SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?',
+        ['countries_name_lower_index'],
     );
 
-    expect($sql?->sql)->toContain('LOWER');
+    expect(mb_strtolower((string) $index?->indexdef))->toContain('lower(');
 });
 
 it('no longer persists dropped address columns', function (): void {

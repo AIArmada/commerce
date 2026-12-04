@@ -2,17 +2,13 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\FilamentCart\FilamentCartPlugin;
 use AIArmada\FilamentCart\Widgets\AbandonedCartsWidget;
 use AIArmada\FilamentCart\Widgets\CartStatsWidget;
 use AIArmada\FilamentCart\Widgets\RecentActivityWidget;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\Widget;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Query\Grammars\Grammar;
 
 describe('Widgets Instantiation', function (): void {
     it('can instantiate AbandonedCartsWidget', function (): void {
@@ -54,39 +50,9 @@ describe('Widgets Instantiation', function (): void {
         $method->setAccessible(true);
 
         $builder = Mockery::mock(Builder::class);
-        $model = Mockery::mock(Model::class);
-        $connection = Mockery::mock(Connection::class);
-
-        $builder->shouldReceive('getModel')->once()->andReturn($model);
-        $model->shouldReceive('getConnection')->once()->andReturn($connection);
-        $connection->shouldReceive('getDriverName')->andReturn('pgsql');
-        $builder->shouldReceive('getConnection')->andReturn($connection);
         $builder->shouldReceive('whereRaw')
             ->once()
             ->with("CAST(metadata AS TEXT) ILIKE ? ESCAPE '\\'", ['%alice%'])
-            ->andReturnSelf();
-
-        $method->invoke($widget, $builder, 'alice');
-    });
-
-    it('uses like search on non-PostgreSQL drivers for abandoned cart email search', function (): void {
-        $widget = new AbandonedCartsWidget;
-        $method = new ReflectionMethod($widget, 'applyMetadataSearch');
-        $method->setAccessible(true);
-
-        $builder = Mockery::mock(Builder::class);
-        $model = Mockery::mock(Model::class);
-        $connection = Mockery::mock(Connection::class);
-        $grammar = Mockery::mock(Grammar::class);
-
-        $builder->shouldReceive('getModel')->once()->andReturn($model);
-        $model->shouldReceive('getConnection')->once()->andReturn($connection);
-        $connection->shouldReceive('getDriverName')->andReturn('sqlite');
-        $builder->shouldReceive('getConnection')->andReturn($connection);
-        $grammar->shouldReceive('wrap')->once()->with('metadata')->andReturn('"metadata"');
-        $builder->shouldReceive('whereRaw')
-            ->once()
-            ->with(Mockery::on(static fn (IdentifierExpression $expression): bool => $expression->getValue($grammar) === "\"metadata\" LIKE ? ESCAPE '\\'"), ['%alice%'], 'and')
             ->andReturnSelf();
 
         $method->invoke($widget, $builder, 'alice');

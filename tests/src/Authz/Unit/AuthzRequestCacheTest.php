@@ -6,8 +6,8 @@ use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +28,7 @@ it('invalidates authorization verdicts after schema-qualified revocations', func
     if ($configureSchema) {
         foreach (['model_has_roles', 'model_has_permissions'] as $key) {
             $table = config("permission.table_names.{$key}");
-            config()->set("permission.table_names.{$key}", 'main.' . $table);
+            config()->set("permission.table_names.{$key}", DB::connection()->getConfig('search_path') . '.' . $table);
         }
     }
 

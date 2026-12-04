@@ -82,11 +82,7 @@ it('uses the event category and occurred at index for a large page view read', f
 
         expect(Schema::hasIndex($tableName, $indexName))->toBeTrue();
 
-        // SQLite reports "USING INDEX" while PostgreSQL reports the index in its plan text.
-        $driver = DB::connection()->getDriverName();
-        $explainSql = $driver === 'pgsql'
-            ? 'EXPLAIN ' . $query->toSql()
-            : 'EXPLAIN QUERY PLAN ' . $query->toSql();
+        $explainSql = 'EXPLAIN ' . $query->toSql();
         $planRows = DB::select($explainSql, $query->getBindings());
         $planText = mb_strtolower(implode("\n", array_map(
             static fn (object $row): string => implode(' ', array_map(
@@ -96,13 +92,7 @@ it('uses the event category and occurred at index for a large page view read', f
             $planRows,
         )));
 
-        if ($driver === 'sqlite') {
-            expect($planText)->toContain('using index ' . mb_strtolower($indexName));
-        } elseif ($driver === 'pgsql') {
-            expect($planText)->toContain(mb_strtolower($indexName));
-        } else {
-            throw new RuntimeException("Unsupported database driver for EXPLAIN assertion: {$driver}");
-        }
+        expect($planText)->toContain(mb_strtolower($indexName));
 
         expect($query->count())->toBe(28_400);
     });

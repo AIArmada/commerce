@@ -541,7 +541,7 @@ it('returns calculated NPS and CSAT results from the analytics service', functio
         ->and(app(FeedbackAnalyticsQuery::class)->csat($form->id))->toBeInstanceOf(CsatResultData::class);
 });
 
-it('builds the dashboard response trend on sqlite', function (): void {
+it('builds the dashboard response trend on PostgreSQL', function (): void {
     $form = regressionPublishedForm('Trend Form');
     FeedbackResponse::query()->create([
         'feedback_form_id' => $form->id,

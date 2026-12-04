@@ -19,7 +19,7 @@ function recordingTransactionConcurrencyFailure(): QueryException
     // Real PDO drivers carry string SQLSTATE codes internally.
     (new ReflectionProperty(PDOException::class, 'code'))->setValue($pdo, '40001');
 
-    return new QueryException('sqlite', 'update "probe" set "name" = ?', ['probe'], $pdo);
+    return new QueryException('pgsql', 'update "probe" set "name" = ?', ['probe'], $pdo);
 }
 
 it('returns the callback value when the transaction succeeds', function (): void {
@@ -159,7 +159,7 @@ it('marks recognized machinery failures while identity passes through', function
 });
 
 it('marks unrecognized machinery failures with both failure classes', function (): void {
-    $escaped = new QueryException('sqlite', 'ROLLBACK TO SAVEPOINT trans4', [], new RuntimeException('no such savepoint: trans4'));
+    $escaped = new QueryException('pgsql', 'ROLLBACK TO SAVEPOINT trans4', [], new RuntimeException('savepoint "trans4" does not exist'));
     $callback = new RuntimeException('callback boom');
 
     $marked = RecordingTransaction::classifyEscaped($escaped, $callback);

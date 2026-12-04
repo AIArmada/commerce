@@ -246,7 +246,7 @@ it('does not expose database error details in catalog import results', function 
         $action = app(ImportCatalogProducts::class);
         $rows = [['name' => 'Database Error', 'price' => '9.99']];
         $authorize = static fn (?Product $product): bool => throw new QueryException(
-            'sqlite',
+            'pgsql',
             'select confidential_column from confidential_table',
             [],
             new PDOException('private database error'),
