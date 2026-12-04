@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Authz\Support;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 use WeakMap;
@@ -64,18 +64,18 @@ final class UserRoleChecker
                 $registrar->teams = $teams;
             }
 
-            if (! $roles instanceof MorphToMany) {
-                return false;
-            }
+            if ($roles instanceof MorphToMany) {
+                if ($teams) {
+                    $roles->wherePivotNull($registrar->teamsKey)
+                        ->whereNull($roles->getRelated()->qualifyColumn($registrar->teamsKey));
+                }
 
-            if ($teams) {
-                $roles->wherePivotNull($registrar->teamsKey)
-                    ->whereNull($roles->getRelated()->qualifyColumn($registrar->teamsKey));
+                $verdict = $roles->where($roles->getRelated()->qualifyColumn('name'), $role)->exists();
+            } else {
+                $verdict = false;
             }
-
-            $verdict = $roles->where($roles->getRelated()->qualifyColumn('name'), $role)->exists();
         } else {
-            $verdict = ! $registrar->teams && (bool) $user->hasRole($role);
+            $verdict = $registrar->teams === false && (bool) $user->hasRole($role);
         }
 
         self::storeVerdict($user, $role, $verdict);
@@ -198,6 +198,7 @@ final class UserRoleChecker
             $user->getMorphClass(),
             $key,
             $role,
+            app(PermissionRegistrar::class)->teams,
         ], JSON_THROW_ON_ERROR);
     }
 }

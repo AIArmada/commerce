@@ -14,6 +14,10 @@ use Spatie\Permission\PermissionRegistrar;
 
 require_once dirname(__DIR__, 3) . '/Support/OctaneEventShims.php';
 
+beforeEach(function (): void {
+    setPermissionsTeamId(null);
+});
+
 it('invalidates authorization verdicts after schema-qualified revocations', function (bool $configureSchema): void {
     $user = User::query()->create([
         'name' => 'Schema Cache User',
