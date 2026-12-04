@@ -6,6 +6,7 @@ namespace AIArmada\Checkout\Support;
 
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\CompositeComponents;
 use AIArmada\Orders\Support\CartLineSnapshot;
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
@@ -201,7 +202,7 @@ final class CompositeCartRevalidator
 
             $entries = CompositeComponents::read($fresh->entries);
 
-            if ($entries !== $line->components
+            if (CanonicalJson::normalize($entries) !== CanonicalJson::normalize($line->components)
                 || $fresh->currency !== $line->currency
                 || collect($fresh->entries)->contains(static fn (array $entry): bool => $entry['requires_shipping']) !== $line->requiresShipping
                 || (bool) $product->is_taxable !== $line->isTaxable

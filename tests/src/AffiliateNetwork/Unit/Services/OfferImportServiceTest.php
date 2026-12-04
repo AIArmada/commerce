@@ -71,6 +71,32 @@ describe('SyncSiteOffers', function (): void {
         expect($second['skipped'])->toBe(1);
     });
 
+    test('skips remote catalog replays that only reorder JSON object keys', function (): void {
+        $snapshot = [
+            'version' => 'v2',
+            'creatives' => [],
+            'program_id' => 'order-independent',
+            'currency' => 'MYR',
+            'cookie_days' => 30,
+            'subjects' => [[
+                'subject_type' => 'product',
+                'subject_key' => 'ORDER-1',
+                'title' => 'Order independent offer',
+                'url' => 'https://merchant.test/order-1',
+                'effective' => ['commission_type' => 'percentage', 'rate_bp' => 1200],
+            ]],
+        ];
+        $reordered = $snapshot;
+        $reordered['subjects'][0]['effective'] = ['rate_bp' => 1200, 'commission_type' => 'percentage'];
+
+        $reader = mock(CatalogReader::class);
+        $reader->shouldReceive('snapshot')->twice()->andReturn($snapshot, $reordered);
+        app()->instance(CatalogReader::class, $reader);
+
+        expect($this->importer->execute($this->site->toRecord(), 'order-independent')['created'])->toBe(1)
+            ->and($this->importer->execute($this->site->toRecord(), 'order-independent')['skipped'])->toBe(1);
+    });
+
     test('re-sync updates rates but never unpublishes operator-published offers', function (): void {
         $rule = AffiliateCommissionRule::create([
             'program_id' => $this->program->getKey(),
