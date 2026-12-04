@@ -85,6 +85,8 @@ function makeFilamentDocsTable(): Table
 it('builds FilamentDocs resources, schemas, tables, relation managers, pages, and actions', function (): void {
     $schemaLivewire = filamentDocs_makeSchemaLivewire();
 
+    expect(DocTemplateResource::getPages())->toHaveKeys(['index', 'create', 'view', 'edit']);
+
     foreach ([
         DocResource::class,
         DocTemplateResource::class,
