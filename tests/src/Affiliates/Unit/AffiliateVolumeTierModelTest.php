@@ -11,17 +11,20 @@ describe('AffiliateVolumeTier Model', function (): void {
     it('can be created with required fields', function (): void {
         $tier = AffiliateVolumeTier::create([
             'name' => 'Bronze Tier',
-            'min_volume_minor' => 0,
-            'max_volume_minor' => 10000,
-            'commission_rate_basis_points' => 500,
+            'min_volume_minor' => '0',
+            'max_volume_minor' => '10000',
+            'commission_rate_basis_points' => '500',
             'period' => 'monthly',
         ]);
+
+        $tier->refresh();
 
         expect($tier)->toBeInstanceOf(AffiliateVolumeTier::class)
             ->and($tier->name)->toBe('Bronze Tier')
             ->and($tier->min_volume_minor)->toBe(0)
             ->and($tier->max_volume_minor)->toBe(10000)
-            ->and($tier->commission_rate_basis_points)->toBe(500);
+            ->and($tier->commission_rate_basis_points)->toBe(500)
+            ->and($tier->period)->toBe('monthly');
     });
 
     it('belongs to a program', function (): void {
@@ -86,20 +89,6 @@ describe('AffiliateVolumeTier Model', function (): void {
         ]);
 
         expect($tier->getCommissionRatePercentage())->toBe(12.5);
-    });
-
-    it('casts numeric fields as integers', function (): void {
-        $tier = AffiliateVolumeTier::create([
-            'name' => 'Cast Test Tier',
-            'min_volume_minor' => '5000',
-            'max_volume_minor' => '25000',
-            'commission_rate_basis_points' => '600',
-            'period' => 'weekly',
-        ]);
-
-        expect($tier->min_volume_minor)->toBeInt()
-            ->and($tier->max_volume_minor)->toBeInt()
-            ->and($tier->commission_rate_basis_points)->toBeInt();
     });
 
     it('supports different period values', function (): void {

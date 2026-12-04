@@ -34,24 +34,8 @@ describe('AffiliatePayoutHold Model', function (): void {
             ->and($hold->reason)->toBe('fraud_investigation')
             ->and($hold->notes)->toBe('Under review for suspicious activity')
             ->and($hold->placed_by)->toBe('admin@example.com');
-    });
 
-    it('references an affiliate through its identity directory', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'HOLD-AFF-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $hold = AffiliatePayoutHold::create([
-            'affiliate_id' => $affiliate->id,
-            'reason' => 'verification_needed',
-        ]);
-
-        expect(app(AffiliateDirectory::class)->findById($hold->affiliate_id)?->id)->toBe($affiliate->id)
+        expect(app(AffiliateDirectory::class)->findById($hold->refresh()->affiliate_id)?->id)->toBe($affiliate->id)
             ->and(method_exists($hold, 'affiliate'))->toBeFalse();
     });
 
