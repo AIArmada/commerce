@@ -11,12 +11,15 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Support\AddressLocationScope;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 beforeEach(function (): void {
     $this->owner = new class extends Model
     {
+        use HasUuids;
+
         use HasAddresses;
 
         protected $table = 'test_owners';

@@ -7,12 +7,15 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     $this->model = new class extends Model
     {
+        use HasUuids;
+
         use HasAddresses;
 
         protected $table = 'test_owners';

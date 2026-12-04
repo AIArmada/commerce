@@ -73,13 +73,13 @@ abstract class AddressingDatabaseTestCase extends AddressingGeographyTestCase
 
         Schema::dropIfExists('test_owners');
         Schema::create('test_owners', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->timestamps();
         });
 
         Schema::dropIfExists('test_models');
         Schema::create('test_models', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->timestamps();
         });
 

@@ -7,6 +7,7 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressSnapshot;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 
@@ -55,6 +56,8 @@ it('skips normalization when only non-address attributes change', function (): v
 it('deletes pivots through model events and detaches snapshots on delete', function (): void {
     $host = new class extends Model
     {
+        use HasUuids;
+
         use HasAddresses;
 
         protected $table = 'test_owners';
@@ -66,6 +69,8 @@ it('deletes pivots through model events and detaches snapshots on delete', funct
 
     $snapshotable = new class extends Model
     {
+        use HasUuids;
+
         protected $table = 'test_models';
     };
     $snapshotable->save();
@@ -88,6 +93,8 @@ it('deletes pivots through model events and detaches snapshots on delete', funct
 it('rolls back address reference cleanup when a later deleting observer vetoes deletion', function (): void {
     $host = new class extends Model
     {
+        use HasUuids;
+
         use HasAddresses;
 
         protected $table = 'test_owners';
