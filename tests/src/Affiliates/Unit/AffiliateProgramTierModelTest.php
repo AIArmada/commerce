@@ -35,6 +35,7 @@ describe('AffiliateProgramTier Model', function (): void {
         $tier->refresh();
 
         expect($tier)->toBeInstanceOf(AffiliateProgramTier::class)
+            ->and($tier->getTable())->toBe('affiliate_program_tiers')
             ->and($tier->name)->toBe('Gold Tier')
             ->and($tier->level)->toBe(1)
             ->and($tier->commission_rate_basis_points)->toBe(1500)
@@ -69,10 +70,5 @@ describe('AffiliateProgramTier Model', function (): void {
         ]);
 
         expect($tier->getCommissionRatePercentage())->toBe(20.0);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $tier = new AffiliateProgramTier;
-        expect($tier->getTable())->toBe('affiliate_program_tiers');
     });
 });

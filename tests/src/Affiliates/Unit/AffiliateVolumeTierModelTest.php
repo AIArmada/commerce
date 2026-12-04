@@ -20,6 +20,7 @@ describe('AffiliateVolumeTier Model', function (): void {
         $tier->refresh();
 
         expect($tier)->toBeInstanceOf(AffiliateVolumeTier::class)
+            ->and($tier->getTable())->toBe('affiliate_volume_tiers')
             ->and($tier->name)->toBe('Bronze Tier')
             ->and($tier->min_volume_minor)->toBe(0)
             ->and($tier->max_volume_minor)->toBe(10000)
@@ -110,11 +111,6 @@ describe('AffiliateVolumeTier Model', function (): void {
 
         expect($monthlyTier->period)->toBe('monthly')
             ->and($weeklyTier->period)->toBe('weekly');
-    });
-
-    it('uses correct table name from config', function (): void {
-        $tier = new AffiliateVolumeTier;
-        expect($tier->getTable())->toBe('affiliate_volume_tiers');
     });
 });
 

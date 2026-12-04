@@ -39,6 +39,7 @@ describe('AffiliateAttribution Model', function (): void {
         ]);
 
         expect($attribution)->toBeInstanceOf(AffiliateAttribution::class)
+            ->and($attribution->getTable())->toBe('affiliate_attributions')
             ->and($attribution->affiliate_code)->toBe($this->affiliate->code)
             ->and($attribution->cart_instance)->toBe('default');
     });
@@ -344,11 +345,5 @@ describe('AffiliateAttribution Model', function (): void {
 
         expect($attribution->owner_type)->toBe('App\\Models\\User')
             ->and($attribution->owner_id)->toBe('user_123');
-    });
-
-    it('uses correct table name from config', function (): void {
-        $attribution = new AffiliateAttribution;
-
-        expect($attribution->getTable())->toBe('affiliate_attributions');
     });
 });

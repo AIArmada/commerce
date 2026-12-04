@@ -22,6 +22,7 @@ describe('AffiliateRank Model', function (): void {
         ]);
 
         expect($rank)->toBeInstanceOf(AffiliateRank::class)
+            ->and($rank->getTable())->toBe('affiliate_ranks')
             ->and($rank->name)->toBe('Gold')
             ->and($rank->slug)->toBe('gold')
             ->and($rank->level)->toBe(2)
@@ -327,12 +328,6 @@ describe('AffiliateRank Model', function (): void {
             ->and(fn () => $administration->update($id, ['min_active_downlines' => -1]))
             ->toThrow(ValidationException::class)
             ->and($rank->fresh()->override_rates)->toBe([1 => 500]);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $rank = new AffiliateRank;
-
-        expect($rank->getTable())->toBe('affiliate_ranks');
     });
 });
 

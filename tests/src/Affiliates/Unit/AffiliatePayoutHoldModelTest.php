@@ -31,6 +31,7 @@ describe('AffiliatePayoutHold Model', function (): void {
         ]);
 
         expect($hold)->toBeInstanceOf(AffiliatePayoutHold::class)
+            ->and($hold->getTable())->toBe('affiliate_payout_holds')
             ->and($hold->reason)->toBe('fraud_investigation')
             ->and($hold->notes)->toBe('Under review for suspicious activity')
             ->and($hold->placed_by)->toBe('admin@example.com');
@@ -165,10 +166,5 @@ describe('AffiliatePayoutHold Model', function (): void {
 
         expect($hold->expires_at)->toBeInstanceOf(CarbonImmutable::class)
             ->and($hold->expires_at->format('Y-m-d'))->toBe('2024-12-31');
-    });
-
-    it('uses correct table name from config', function (): void {
-        $hold = new AffiliatePayoutHold;
-        expect($hold->getTable())->toBe('affiliate_payout_holds');
     });
 });

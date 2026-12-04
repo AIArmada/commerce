@@ -38,6 +38,7 @@ describe('AffiliateLink Model', function (): void {
         ]);
 
         expect($link)->toBeInstanceOf(AffiliateLink::class)
+            ->and($link->getTable())->toBe('affiliate_links')
             ->and($link->destination_url)->toBe('https://example.com/product')
             ->and($link->tracking_url)->toBe('https://track.example.com/go/' . $this->affiliate->code);
     });
@@ -276,11 +277,5 @@ describe('AffiliateLink Model', function (): void {
 
         expect($link->clicks)->toBeInt()
             ->and($link->conversions)->toBeInt();
-    });
-
-    it('uses correct table name from config', function (): void {
-        $link = new AffiliateLink;
-
-        expect($link->getTable())->toBe('affiliate_links');
     });
 });

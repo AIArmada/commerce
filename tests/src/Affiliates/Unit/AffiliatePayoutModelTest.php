@@ -40,6 +40,7 @@ describe('AffiliatePayout Model', function (): void {
         ]);
 
         expect($payout)->toBeInstanceOf(AffiliatePayout::class)
+            ->and($payout->getTable())->toBe('affiliate_payouts')
             ->and($payout->status)->toBeInstanceOf(PendingPayout::class)
             ->and($payout->total_minor)->toBe(50000)
             ->and($payout->conversion_count)->toBe(5)
@@ -226,11 +227,5 @@ describe('AffiliatePayout Model', function (): void {
             ->and(fn () => $payout->delete())->toThrow(InvalidArgumentException::class)
             ->and($payout->fresh())->not->toBeNull()
             ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $payout = new AffiliatePayout;
-
-        expect($payout->getTable())->toBe('affiliate_payouts');
     });
 });

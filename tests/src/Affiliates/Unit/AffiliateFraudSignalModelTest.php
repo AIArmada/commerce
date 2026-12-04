@@ -33,6 +33,7 @@ describe('AffiliateFraudSignal Model', function (): void {
         ]);
 
         expect($signal)->toBeInstanceOf(AffiliateFraudSignal::class)
+            ->and($signal->getTable())->toBe('affiliate_fraud_signals')
             ->and($signal->rule_code)->toBe('ip_velocity')
             ->and($signal->risk_points)->toBe(50)
             ->and($signal->severity)->toBe(FraudSeverity::Medium)
@@ -277,10 +278,5 @@ describe('AffiliateFraudSignal Model', function (): void {
 
         expect($signal->severity)->toBeInstanceOf(FraudSeverity::class)
             ->and($signal->severity)->toBe(FraudSeverity::High);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $signal = new AffiliateFraudSignal;
-        expect($signal->getTable())->toBe('affiliate_fraud_signals');
     });
 });
