@@ -19,5 +19,6 @@ it('distinguishes duplicate keys from other integrity violations', function (): 
     expect(MembershipUniqueViolation::matches(new QueryException('pgsql', $sql, [], $foreignKey)))->toBeFalse()
         ->and(MembershipUniqueViolation::matches(new QueryException('pgsql', $sql, [], $notNull)))->toBeFalse()
         ->and(MembershipUniqueViolation::matches(new UniqueConstraintViolationException('pgsql', $sql, [], $duplicate)))->toBeTrue()
+        ->and(MembershipUniqueViolation::matches(new QueryException('pgsql', $sql, [], $duplicate)))->toBeTrue()
         ->and(MembershipUniqueViolation::detail(new QueryException('pgsql', $sql, [], $foreignKey)))->toBe('foreign key constraint failed');
 });

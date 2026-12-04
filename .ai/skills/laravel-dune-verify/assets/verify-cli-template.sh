@@ -40,7 +40,7 @@ cmd_launch() {
   mkdir -p "$ARTIFACT_DIR"
   artisan config:clear >/dev/null
   artisan migrate:fresh --seed --force >/dev/null
-  artisan serve --host=127.0.0.1 --port="${APP_URL##*:}" >/tmp/arch-verify-serve.log 2>&1 &
+  APP_ENV=testing DB_URL= DB_CONNECTION=pgsql DB_DATABASE="$DB_NAME" php artisan serve --host=127.0.0.1 --port="${APP_URL##*:}" >/tmp/arch-verify-serve.log 2>&1 &
   echo $! > "$PID_FILE"
   for _ in $(seq 1 30); do
     if curl -fsS "$APP_URL/up" >/dev/null 2>&1 || curl -fsS "$APP_URL" >/dev/null 2>&1; then
