@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\References\Actions\SyncReferenceContributors;
@@ -399,11 +400,7 @@ test('reports failing deferred listeners and continues delivery', function (): v
 test('rejects cross-connection media models before cascade writes', function (): void {
     configureReferenceMedia();
 
-    config()->set('database.connections.references_secondary', [
-        'driver' => 'sqlite',
-        'database' => ':memory:',
-        'prefix' => '',
-    ]);
+    config()->set('database.connections.references_secondary', PostgresTestDatabase::isolatedConfiguration());
     DB::purge('references_secondary');
 
     Schema::connection('references_secondary')->create('reference_secondary_media', function (Blueprint $table): void {

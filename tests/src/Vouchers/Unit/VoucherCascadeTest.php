@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
@@ -17,12 +18,7 @@ it('cascades voucher deletion to usage and wallet rows with foreign keys enforce
     $connection = 'voucher-cascade';
 
     config([
-        'database.connections.' . $connection => [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-            'foreign_key_constraints' => true,
-        ],
+        'database.connections.' . $connection => PostgresTestDatabase::isolatedConfiguration(),
         'vouchers.owner.enabled' => false,
         'vouchers.wallet.enabled' => true,
     ]);
@@ -31,8 +27,6 @@ it('cascades voucher deletion to usage and wallet rows with foreign keys enforce
     Schema::clearResolvedInstance('db.schema');
 
     try {
-        expect((int) DB::selectOne('PRAGMA foreign_keys')->foreign_keys)->toBe(1);
-
         $migrationDirectory = dirname(__DIR__, 4) . '/packages/vouchers/database/migrations';
 
         foreach (glob($migrationDirectory . '/*.php') as $file) {

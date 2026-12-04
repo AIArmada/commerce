@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
@@ -35,11 +36,7 @@ it('uses the canonical configured table names for runtime models and every addre
     expect($originalTables)->toBeArray();
 
     try {
-        config()->set('database.connections.addressing_resolver_test', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        config()->set('database.connections.addressing_resolver_test', PostgresTestDatabase::isolatedConfiguration());
         config()->set('database.default', 'addressing_resolver_test');
         DB::purge('addressing_resolver_test');
         config()->set('addressing.database.tables', $tables);

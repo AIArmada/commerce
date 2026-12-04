@@ -6,6 +6,7 @@ use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
@@ -229,18 +230,23 @@ it('isolates identical user identities on different database connections', funct
     $user->assignRole($role);
     $user->givePermissionTo(Permission::findOrCreate('connection.*', 'web'));
 
-    config()->set('database.connections.authz_cache_isolation', [
-        'driver' => 'sqlite',
-        'database' => ':memory:',
-        'prefix' => '',
-    ]);
+    while (DB::transactionLevel() > 0) {
+        DB::commit();
+    }
+
+    $schema = (string) DB::connection()->getConfig('search_path');
+    config()->set('database.connections.authz_cache_isolation', PostgresTestDatabase::isolatedConfiguration());
     $isolated = DB::connection('authz_cache_isolation');
     $tables = [(new User)->getTable(), ...array_values(config('permission.table_names'))];
 
     try {
         foreach (array_unique($tables) as $table) {
-            $definition = DB::selectOne('select sql from sqlite_master where type = ? and name = ?', ['table', $table]);
-            $isolated->statement($definition->sql);
+            $grammar = $isolated->getQueryGrammar();
+            $isolated->statement(sprintf(
+                'CREATE TABLE %s (LIKE %s INCLUDING ALL)',
+                $grammar->wrapTable($table),
+                $grammar->wrapTable($schema . '.' . $table),
+            ));
         }
         $isolated->table($user->getTable())->insert($user->getAttributes());
         $other = User::on('authz_cache_isolation')->findOrFail($user->getKey());

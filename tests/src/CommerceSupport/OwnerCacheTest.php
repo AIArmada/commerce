@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerScopeIdentifiable;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
@@ -9,7 +10,8 @@ use Illuminate\Cache\ArrayStore;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Cache\Store;
-use Illuminate\Database\SQLiteConnection;
+use Illuminate\Database\Connectors\PostgresConnector;
+use Illuminate\Database\PostgresConnection;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
 
@@ -148,8 +150,9 @@ describe('OwnerCache', function (): void {
     });
 
     it('isolates cached query counts by bindings and bypasses uncommitted data', function (): void {
-        $connection = new SQLiteConnection(new PDO('sqlite::memory:'));
-        $connection->statement('CREATE TABLE cache_probe (kind VARCHAR(20))');
+        $configuration = PostgresTestDatabase::configuration();
+        $connection = new PostgresConnection((new PostgresConnector)->connect($configuration), $configuration['database'], '', $configuration);
+        $connection->statement('CREATE TEMPORARY TABLE cache_probe (kind VARCHAR(20))');
         $connection->table('cache_probe')->insert([['kind' => 'a'], ['kind' => 'b'], ['kind' => 'b']]);
 
         $a = $connection->table('cache_probe')->where('kind', 'a');

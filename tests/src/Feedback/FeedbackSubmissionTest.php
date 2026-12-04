@@ -225,18 +225,11 @@ it('returns one submitted response when submissions race', function (): void {
         respondentType: $respondent->getMorphClass(),
         respondentId: (string) $respondent->getKey(),
     );
-    $originalDatabase = config('database.connections.testing.database');
-
-    if (! is_string($originalDatabase)) {
-        throw new RuntimeException('The testing database path must be a string.');
-    }
-
-    $databasePath = feedbackConcurrencyCreateDatabaseCopy();
+    feedbackConcurrencyCommitFixtures();
 
     try {
-        feedbackConcurrencyUseDatabase($databasePath);
 
-        $results = feedbackConcurrencyRunParallelAttempts($databasePath, function () use ($data): array {
+        $results = feedbackConcurrencyRunParallelAttempts(function () use ($data): array {
             $response = app(SubmitFeedbackResponseAction::class)->execute($data);
 
             return [
@@ -261,7 +254,7 @@ it('returns one submitted response when submissions race', function (): void {
                 ->where('status', FeedbackResponseStatus::Submitted)
                 ->count())->toBe(1);
     } finally {
-        feedbackConcurrencyRestoreDatabase($databasePath, $originalDatabase);
+        DB::purge('testing');
     }
 });
 
@@ -309,7 +302,7 @@ function publishedFeedbackForm(
  * @param  Closure(int): array<string, mixed>  $attempt
  * @return list<array{success: bool, result?: array<string, mixed>, exception?: string, message?: string}>
  */
-function feedbackConcurrencyRunParallelAttempts(string $databasePath, Closure $attempt): array
+function feedbackConcurrencyRunParallelAttempts(Closure $attempt): array
 {
     $barrierPath = feedbackConcurrencyTemporaryPath('feedback-barrier-');
     $readyPaths = [
@@ -334,9 +327,7 @@ function feedbackConcurrencyRunParallelAttempts(string $databasePath, Closure $a
                 file_put_contents($readyPaths[$attemptNumber], 'ready', LOCK_EX);
 
                 try {
-                    config()->set('database.connections.testing.database', $databasePath);
-                    DB::purge('testing');
-                    DB::connection('testing')->statement('PRAGMA busy_timeout = 10000');
+                    DB::connection('testing')->statement("SET lock_timeout = '10s'");
 
                     while (! is_file($barrierPath)) {
                         usleep(1000);
@@ -355,6 +346,8 @@ function feedbackConcurrencyRunParallelAttempts(string $databasePath, Closure $a
                 }
 
                 file_put_contents($resultPaths[$attemptNumber], json_encode($result, JSON_THROW_ON_ERROR), LOCK_EX);
+
+                DB::purge('testing');
 
                 exit(0);
             }
@@ -429,37 +422,15 @@ function feedbackConcurrencyTemporaryPath(string $prefix): string
     return $path;
 }
 
-function feedbackConcurrencyCreateDatabaseCopy(): string
+function feedbackConcurrencyCommitFixtures(): void
 {
-    $databasePath = feedbackConcurrencyTemporaryPath('feedback-database-');
     $connection = DB::connection('testing');
 
     while ($connection->transactionLevel() > 0) {
         $connection->commit();
     }
 
-    $escapedPath = str_replace("'", "''", $databasePath);
-    $connection->statement("VACUUM INTO '{$escapedPath}'");
-
-    return $databasePath;
-}
-
-function feedbackConcurrencyUseDatabase(string $databasePath): void
-{
-    config()->set('database.connections.testing.database', $databasePath);
     DB::purge('testing');
-    DB::connection('testing')->statement('PRAGMA journal_mode = WAL');
-    DB::connection('testing')->statement('PRAGMA busy_timeout = 10000');
-}
-
-function feedbackConcurrencyRestoreDatabase(string $databasePath, string $originalDatabase): void
-{
-    config()->set('database.connections.testing.database', $originalDatabase);
-    DB::purge('testing');
-
-    if (is_file($databasePath)) {
-        unlink($databasePath);
-    }
 }
 
 it('rejects a targeted invitation used by a different respondent', function (): void {

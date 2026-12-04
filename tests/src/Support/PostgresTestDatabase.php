@@ -57,6 +57,29 @@ final class PostgresTestDatabase
     /**
      * @return array<string, mixed>
      */
+    public static function isolatedConfiguration(): array
+    {
+        $configuration = self::configuration();
+        $schema = 'commerce_test_' . bin2hex(random_bytes(12));
+        $processId = getmypid();
+        $connection = (new PostgresConnector)->connect($configuration);
+        $connection->exec(sprintf('CREATE SCHEMA "%s"', $schema));
+
+        register_shutdown_function(static function () use ($configuration, $schema, $processId): void {
+            if (getmypid() === $processId) {
+                $cleanup = (new PostgresConnector)->connect($configuration);
+                $cleanup->exec(sprintf('DROP SCHEMA IF EXISTS "%s" CASCADE', $schema));
+            }
+        });
+
+        $configuration['search_path'] = $schema;
+
+        return $configuration;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public static function configuration(): array
     {
         $database = (string) env('DB_DATABASE', 'commerce_test');

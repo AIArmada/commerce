@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -25,10 +26,10 @@ use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\Connectors\PostgresConnector;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
@@ -629,9 +630,6 @@ it('refuses to swallow a failure after the connection is replaced mid-attempt', 
 
         public function handle(object $source, TrackedProperty $property, array $properties): array
         {
-            // Simulate a replaced connection mid-attempt: reconnecting to
-            // :memory: SQLite yields a fresh empty database while
-            // bookkeeping still claims the outer transaction is open.
             DB::disconnect();
             $this->disconnected = true;
 
@@ -707,7 +705,7 @@ function isolationConcurrencyFailure(): QueryException
     // Real PDO drivers carry string SQLSTATE codes internally.
     (new ReflectionProperty(PDOException::class, 'code'))->setValue($pdo, '40001');
 
-    return new QueryException('sqlite', 'update "probe" set "name" = ?', ['probe'], $pdo);
+    return new QueryException('pgsql', 'update "probe" set "name" = ?', ['probe'], $pdo);
 }
 
 function rollbackTestingTransactionToZero(): User
@@ -1188,7 +1186,6 @@ it('marks a lost connection thrown from rollback during ingestion', function ():
 
         public function __construct(private readonly PDO $real, private readonly Throwable $rollbackFailure)
         {
-            parent::__construct('sqlite::memory:');
         }
 
         public function beginTransaction(): bool
@@ -1268,10 +1265,6 @@ it('marks a lost connection thrown from rollback during ingestion', function ():
 
 function useIsolatedWeakConnection(): void
 {
-    // A dynamically-defined connection never enters
-    // RefreshDatabaseState::$inMemoryConnections, so its PDO has no
-    // ambient strong references and WeakReference observations prove
-    // listener retention instead of framework retention.
     config()->set('database.connections.testing_weak', config('database.connections.testing'));
 
     DB::purge('testing_weak');
@@ -1307,8 +1300,6 @@ it('detects a released connection replaced with matching nesting and presence', 
     $owner = User::query()->firstOrFail();
 
     useIsolatedWeakConnection();
-
-    expect(RefreshDatabaseState::$inMemoryConnections)->not->toHaveKey('testing_weak');
 
     try {
         DB::table(config('signals.database.tables.tracked_properties', 'signal_tracked_properties'))->insert([
@@ -1346,7 +1337,7 @@ it('detects a released connection replaced with matching nesting and presence', 
                     $connection->disconnect();
                     gc_collect_cycles();
 
-                    $replacement = new PDO('sqlite::memory:');
+                    $replacement = (new PostgresConnector)->connect(PostgresTestDatabase::configuration());
                     $connection->setPdo($replacement);
                     $this->exitConnectionId = spl_object_id($replacement);
                     $this->entrySurvivedDisconnect = $entry->get() !== null;
@@ -1398,8 +1389,6 @@ it('detects a replaced connection inside an outer transaction by instance', func
 
     useIsolatedWeakConnection();
 
-    expect(RefreshDatabaseState::$inMemoryConnections)->not->toHaveKey('testing_weak');
-
     DB::beginTransaction();
 
     try {
@@ -1433,7 +1422,7 @@ it('detects a replaced connection inside an outer transaction by instance', func
                     $connection = DB::connection();
                     $connection->disconnect();
                     gc_collect_cycles();
-                    $connection->setPdo(new PDO('sqlite::memory:'));
+                    $connection->setPdo((new PostgresConnector)->connect(PostgresTestDatabase::configuration()));
 
                     for ($i = 0; $i < $depth; $i++) {
                         DB::beginTransaction();

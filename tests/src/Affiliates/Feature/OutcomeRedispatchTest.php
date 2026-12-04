@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
@@ -233,12 +234,7 @@ test('fraud-blocked outcome creates a rejected row with persisted signals and ze
 });
 
 test('cross-connection attribution fails closed with no partial writes', function (): void {
-    config(['database.connections.wp2_mismatch_test' => [
-        'driver' => 'sqlite',
-        'database' => ':memory:',
-        'prefix' => '',
-        'foreign_key_constraints' => false,
-    ]]);
+    config(['database.connections.wp2_mismatch_test' => PostgresTestDatabase::isolatedConfiguration()]);
 
     $affiliate = createRedispatchAffiliate('REDISPATCHXCON');
     $attribution = createRedispatchAttribution($affiliate, 'cookie-redispatch-xcon');
