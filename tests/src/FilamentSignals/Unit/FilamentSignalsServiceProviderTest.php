@@ -29,5 +29,6 @@ it('registers the filament signals plugin singleton', function (): void {
     app()->register(FilamentSignalsServiceProvider::class);
 
     expect(app()->bound(FilamentSignalsPlugin::class))->toBeTrue()
-        ->and(app(FilamentSignalsPlugin::class))->toBeInstanceOf(FilamentSignalsPlugin::class);
+        ->and(app(FilamentSignalsPlugin::class))->toBeInstanceOf(FilamentSignalsPlugin::class)
+        ->and(app(FilamentSignalsPlugin::class))->toBe(app(FilamentSignalsPlugin::class));
 });
