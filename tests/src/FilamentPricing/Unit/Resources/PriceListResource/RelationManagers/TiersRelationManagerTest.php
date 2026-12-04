@@ -10,16 +10,10 @@ use Filament\Tables\Table;
 
 uses(TestCase::class);
 
-it('builds tiers relation manager form schema', function (): void {
+it('builds tiers relation manager form and table', function (): void {
     $manager = new TiersRelationManager;
 
-    $schema = $manager->form(Schema::make());
-
-    expect($schema->getComponents())->not()->toBeEmpty();
-});
-
-it('builds tiers relation manager table definition', function (): void {
-    $manager = new TiersRelationManager;
+    expect($manager->form(Schema::make())->getComponents())->not->toBeEmpty();
 
     $livewire = Mockery::mock(HasTable::class);
 
