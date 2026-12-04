@@ -29,29 +29,29 @@ final class PostgresTestDatabase
 
         $connection = (new PostgresConnector)->connect($configuration);
 
-        if (self::$schema === null || self::$processId !== $processId) {
+        if (self::$processId === $processId && self::$schema !== null) {
+            self::dropSchema($connection, self::$schema);
+        } else {
             self::assertServerVersion($connection);
-            $schema = 'commerce_test_' . bin2hex(random_bytes(12));
-            $connection->exec(sprintf('CREATE SCHEMA "%s"', $schema));
-            self::$schema = $schema;
-            self::$processId = $processId;
 
-            register_shutdown_function(static function () use ($configuration, $schema, $processId): void {
-                if (getmypid() === $processId) {
-                    $cleanup = (new PostgresConnector)->connect($configuration);
-                    $cleanup->exec(sprintf('DROP SCHEMA IF EXISTS "%s" CASCADE', $schema));
+            register_shutdown_function(static function () use ($configuration, $processId): void {
+                if (getmypid() === $processId && self::$schema !== null) {
+                    self::dropSchema((new PostgresConnector)->connect($configuration), self::$schema);
                 }
             });
-        } else {
-            $connection->exec(sprintf('DROP SCHEMA "%s" CASCADE', self::$schema));
-            $connection->exec(sprintf('CREATE SCHEMA "%s"', self::$schema));
         }
+
+        $schema = 'commerce_test_' . bin2hex(random_bytes(12));
+        $connection->exec(sprintf('CREATE SCHEMA "%s"', $schema));
+        self::$schema = $schema;
+        self::$processId = $processId;
 
         $_SERVER['LARAVEL_PARALLEL_TESTING_WITHOUT_DATABASES'] = true;
         RefreshDatabaseState::$migrated = false;
         RefreshDatabaseState::$lazilyRefreshed = false;
 
-        $configuration['search_path'] = self::$schema;
+        $configuration['search_path'] = $schema;
+        $configuration['server_options'] = ['application_name' => $schema];
 
         return $configuration;
     }
@@ -70,12 +70,12 @@ final class PostgresTestDatabase
 
         register_shutdown_function(static function () use ($configuration, $schema, $processId): void {
             if (getmypid() === $processId) {
-                $cleanup = (new PostgresConnector)->connect($configuration);
-                $cleanup->exec(sprintf('DROP SCHEMA IF EXISTS "%s" CASCADE', $schema));
+                self::dropSchema((new PostgresConnector)->connect($configuration), $schema);
             }
         });
 
         $configuration['search_path'] = $schema;
+        $configuration['server_options'] = ['application_name' => $schema];
 
         return $configuration;
     }
@@ -105,6 +105,19 @@ final class PostgresTestDatabase
             'sslmode' => 'prefer',
             'timezone' => 'UTC',
         ];
+    }
+
+    private static function dropSchema(PDO $connection, string $schema): void
+    {
+        $connection->exec("SET lock_timeout = '10s'");
+        $connection->exec("SET statement_timeout = '30s'");
+        $statement = $connection->prepare(
+            "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = current_database() AND usename = current_user AND backend_type = 'client backend' AND application_name = ? AND pid <> pg_backend_pid()",
+        );
+        $statement->execute([$schema]);
+        $statement->closeCursor();
+
+        $connection->exec(sprintf('DROP SCHEMA IF EXISTS "%s" CASCADE', $schema));
     }
 
     private static function assertServerVersion(PDO $connection): void
