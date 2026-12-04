@@ -26,7 +26,7 @@ return new class extends Migration
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
 
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
 
             $table->index('email');
             $table->index('created_at');

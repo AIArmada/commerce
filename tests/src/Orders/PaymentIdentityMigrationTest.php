@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Schema;
 
 it('includes the non-null unique index in the create migration', function (): void {
-    $table = 'order_payments_unique_fixture';
+    $table = 'payment_unique_fixture';
     config()->set('orders.database.tables.order_payments', $table);
 
     $migration = require dirname(__DIR__, 3) . '/packages/orders/database/migrations/2002_04_01_000003_create_order_payments_table.php';

@@ -35,7 +35,7 @@ return new class extends Migration
 
             $table->text('rejection_reason')->nullable();
 
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
 
             $table->index(['bank_code', 'account_number']);
             $table->index(['status', 'created_at']);

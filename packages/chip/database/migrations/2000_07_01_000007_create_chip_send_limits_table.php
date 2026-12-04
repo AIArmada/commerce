@@ -32,7 +32,7 @@ return new class extends Migration
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
 
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
 
             $table->index(['status', 'transaction_type']);
             $table->index(['currency', 'from_settlement']);

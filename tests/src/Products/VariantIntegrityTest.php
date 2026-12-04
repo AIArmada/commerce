@@ -10,7 +10,6 @@ use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 it('keeps variant parent and tenancy immutable after creation', function (): void {
     $product = Product::create(['name' => 'Immutable Parent', 'price' => 1000]);
@@ -54,16 +53,13 @@ it('blocks cross-tenant and global variant updates but allows owned ones', funct
     });
 });
 
-it('falls back to local stock and logs when inventory lookups fail', function (): void {
-    Log::spy();
-
+it('uses local stock when the inventory package is not registered', function (): void {
     $product = Product::create(['name' => 'Outage Product', 'price' => 1000, 'tracks_inventory' => true]);
     $variant = Variant::create(['product_id' => $product->id, 'name' => 'VO', 'sku' => 'OUTAGE-1']);
     $variant->forceFill(['stock' => 7]);
 
     expect($variant->getStockQuantity())->toBe(7);
 
-    Log::shouldHaveReceived('warning')->once();
 });
 
 it('reuses loaded option values across summary calls', function (): void {

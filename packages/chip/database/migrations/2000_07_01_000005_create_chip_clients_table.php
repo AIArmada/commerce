@@ -47,7 +47,7 @@ return new class extends Migration
             $table->string('bank_account', 34)->nullable();
             $table->string('bank_code', 11)->nullable();
 
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
 
             $table->timestampsTz();
 

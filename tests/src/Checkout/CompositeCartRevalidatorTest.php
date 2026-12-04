@@ -9,6 +9,7 @@ use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use AIArmada\CommerceSupport\Support\PurchaseContext;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Products\Actions\CreateCompositeProduct;
 use AIArmada\Products\Actions\UpdateProductStatus;
 use AIArmada\Products\Enums\ProductStatus;
@@ -83,6 +84,8 @@ final class RevalidatorCartManager implements CartManagerInterface
  */
 function revalidatorScenario(?PurchaseContext $context = null): array
 {
+    app()->register(InventoryServiceProvider::class);
+
     static $sequence = 0;
     $sequence++;
 

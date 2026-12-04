@@ -99,7 +99,7 @@ return new class extends Migration
             $table->jsonb('metadata')->nullable();
             $table->char('idempotency_scope_hash', 64)->nullable()->unique();
 
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
 
             $table->timestampsTz();
 

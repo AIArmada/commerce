@@ -32,7 +32,7 @@ return new class extends Migration
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
 
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
 
             $table->index(['state', 'created_at']);
             $table->index('bank_account_id');
