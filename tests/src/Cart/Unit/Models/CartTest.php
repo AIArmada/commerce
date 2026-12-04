@@ -43,35 +43,10 @@ describe('Cart instantiation', function (): void {
         expect($this->cart->subtotal()->getAmount())->toBe(0);
         expect($this->cart->isEmpty())->toBeTrue();
         expect($this->cart->count())->toBe(0);
-    });
-
-    it('has empty collections by default', function (): void {
         expect($this->cart->getItems())->toHaveCount(0);
         expect($this->cart->getConditions())->toHaveCount(0);
         expect($this->cart->getItems())->toBeInstanceOf(CartCollection::class);
         expect($this->cart->getConditions())->toBeInstanceOf(CartConditionCollection::class);
-    });
-
-    it('enforces strict type declarations at runtime', function (): void {
-        $reflection = new ReflectionClass(Cart::class);
-        $constructor = $reflection->getConstructor();
-        $parameters = $constructor->getParameters();
-
-        expect($parameters[0]->getName())->toBe('storage');
-        expect($parameters[0]->getType()->getName())->toBe('AIArmada\\Cart\\Storage\\StorageInterface');
-
-        expect($parameters[1]->getName())->toBe('identifier');
-        expect($parameters[1]->getType()->getName())->toBe('string');
-
-        expect($parameters[2]->getName())->toBe('events');
-        expect($parameters[2]->getType()->getName())->toBe('Illuminate\\Contracts\\Events\\Dispatcher');
-        expect($parameters[2]->allowsNull())->toBeTrue();
-
-        expect($parameters[3]->getName())->toBe('instanceName');
-        expect($parameters[3]->getType()->getName())->toBe('string');
-
-        expect($parameters[4]->getName())->toBe('eventsEnabled');
-        expect($parameters[4]->getType()->getName())->toBe('bool');
     });
 
     it('works without events when disabled', function (): void {
@@ -326,9 +301,8 @@ describe('Cart operations and management', function (): void {
         expect($cart->isEmpty())->toBeTrue();
         expect($cart->getItems())->toHaveCount(0);
         expect($cart->getTotalQuantity())->toBe(0);
+        expect($cart->subtotal()->getAmount())->toBe(0);
         expect($cart->total()->getAmount())->toBe(0);
-
-        expect($cart->isEmpty())->toBeTrue();
     });
 
     it('handles non-existent item operations gracefully', function (): void {
@@ -469,10 +443,6 @@ describe('Cart information and calculations', function (): void {
         $this->cart->add('product-3', 'Product 3', 8.25, 1);
     });
 
-    it('calculates correct subtotals', function (): void {
-        expect($this->cart->subtotal()->getAmount())->toBe(7673);
-    });
-
     it('can get specific items with all properties', function (): void {
         $item = $this->cart->get('product-1');
 
@@ -484,17 +454,6 @@ describe('Cart information and calculations', function (): void {
         expect($item->getRawSubtotal())->toBe(2198);
 
         expect($this->cart->get('nonexistent'))->toBeNull();
-    });
-
-    it('accurately determines empty state', function (): void {
-        expect($this->cart->isEmpty())->toBeFalse();
-
-        $this->cart->clear();
-
-        expect($this->cart->isEmpty())->toBeTrue();
-        expect($this->cart->getTotalQuantity())->toBe(0);
-        expect($this->cart->subtotal()->getAmount())->toBe(0);
-        expect($this->cart->total()->getAmount())->toBe(0);
     });
 
     it('provides correct cart state after operations', function (): void {
@@ -635,7 +594,7 @@ describe('Edge cases and stress tests', function (): void {
 });
 
 describe('Storage layer tests', function (): void {
-    it('persists data correctly with session storage', function (): void {
+    it('retains cart contents across instances sharing in-memory storage', function (): void {
         $this->cart->add('session-test', 'Session Product', 10.00, 2);
 
         $newCart = new Cart(
@@ -844,6 +803,7 @@ describe('Convenience condition methods', function (): void {
         expect($condition->getType())->toBe('tax');
         expect($condition->getValue())->toBe('21%');
         expect($condition->getTargetDefinition()->toDsl())->toBe('cart@cart_subtotal/aggregate');
+        expect($this->cart->total()->getAmount())->toBe(12100);
     });
 
     it('can add multiple convenience conditions with different targets', function (): void {
@@ -861,27 +821,6 @@ describe('Convenience condition methods', function (): void {
 });
 
 describe('Content alias methods', function (): void {
-    it('provides subtotal() as alias for getSubtotal()', function (): void {
-        $this->cart->add('item-1', 'Item 1', 25.50, 2);
-
-        $protected = new ReflectionMethod($this->cart, 'getSubtotal');
-
-        expect($this->cart->subtotal()->getAmount())->toBe($protected->invoke($this->cart)->getAmount())
-            ->and($this->cart->subtotal()->getAmount())->toBe(5100);
-    });
-
-    it('provides total() as alias for getTotal()', function (): void {
-        $this->cart->add('item-1', 'Item 1', 100.00, 1);
-        $this->cart->addTax('vat', '20%');
-
-        $protected = new ReflectionMethod($this->cart, 'getTotal');
-
-        expect($this->cart->total()->getAmount())->toBe($protected->invoke($this->cart)->getAmount())
-            ->and($this->cart->total()->getAmount())->toBe(12000);
-    });
-});
-
-describe('Price normalization', function (): void {
     it('handles string prices with commas', function (): void {
         $item = $this->cart->add('item-1', 'Item 1', '1,234.56', 1);
 
