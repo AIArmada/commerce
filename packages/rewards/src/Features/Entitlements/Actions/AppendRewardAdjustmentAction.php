@@ -197,10 +197,23 @@ final readonly class AppendRewardAdjustmentAction
             || ($existing->award_id === null ? null : (string) $existing->award_id) !== $awardId
             || ($existing->appeal_id === null ? null : (string) $existing->appeal_id) !== $appealId
             || ($existing->linked_adjustment_id === null ? null : (string) $existing->linked_adjustment_id) !== $linkedAdjustmentId
-            || $existing->amount_snapshot !== $amountSnapshot
+            || self::normalizeSnapshot($existing->amount_snapshot) !== self::normalizeSnapshot($amountSnapshot)
         ) {
             throw new InvalidArgumentException('Adjustment operation key is already bound to different terms; supply a fresh key.');
         }
+    }
+
+    private static function normalizeSnapshot(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return array_map(self::normalizeSnapshot(...), $value);
     }
 
     /**

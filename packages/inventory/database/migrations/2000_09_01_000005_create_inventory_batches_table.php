@@ -28,7 +28,7 @@ return new class extends Migration
 
             $table->date('manufactured_at')->nullable();
             $table->date('received_at');
-            $table->date('expires_at')->nullable()->index();
+            $table->timestampTz('expires_at')->nullable()->index();
 
             $table->string('status')->default('active');
 

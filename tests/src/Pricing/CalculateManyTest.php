@@ -75,7 +75,7 @@ it('matches per-line results and resolves the default list once', function (): v
     $lines = [];
     $expected = [];
 
-    foreach (['batch-a', 'batch-b', 'batch-c'] as $index => $key) {
+    foreach (range(0, 2) as $index) {
         $itemId = (string) Str::uuid();
 
         Price::create([
