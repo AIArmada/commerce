@@ -7,6 +7,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrderFromCart;
 use AIArmada\Orders\Support\PackageUnit;
@@ -51,6 +52,7 @@ function createCompositeOrderProduct(array $attributes = [], int $stock = 10): P
     );
 
     app(InventoryService::class)->receive($product, $location->id, $stock);
+    expect($product->getBuyableStock())->toBe($stock);
 
     return $product;
 }
@@ -71,6 +73,7 @@ function createCompositeOrderPackage(Product $mouseA, Product $mouseB): Product
 }
 
 beforeEach(function (): void {
+    app()->register(InventoryServiceProvider::class);
     config()->set('products.owner.auto_assign_on_create', false);
     config()->set('products.owner.include_global', true);
     config()->set('inventory.owner.enabled', false);

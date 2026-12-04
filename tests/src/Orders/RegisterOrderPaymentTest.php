@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use AIArmada\Orders\Models\Order;
@@ -49,7 +50,7 @@ describe('RegisterOrderPayment', function (): void {
 
         $result = OwnerContext::withOwner(null, fn (): Order => $action->execute($order, 'txn_meta_1', 'chip', 5000, $metadata));
 
-        expect($result->payments->first()->metadata)->toBe($metadata);
+        expect(CanonicalJson::normalize($result->payments->first()->metadata))->toBe(CanonicalJson::normalize($metadata));
     });
 
     it('does not duplicate a repeated gateway transaction', function (): void {

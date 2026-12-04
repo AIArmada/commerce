@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -343,9 +344,9 @@ describe('Dynamic Conditions and Rules', function (): void {
         $rawRules = DB::table($dynamic->getTable())->where('id', $dynamic->getKey())->value('rules');
 
         expect($rawRules)->toBeString();
-        expect(json_decode($rawRules, true))->toBe([
-            'factory_keys' => ['min_cart_total'],
+        expect(CanonicalJson::normalize(json_decode($rawRules, true, 512, JSON_THROW_ON_ERROR)))->toBe([
             'context' => ['min_total' => 100],
+            'factory_keys' => ['min_cart_total'],
         ]);
 
         $static = Condition::create([
