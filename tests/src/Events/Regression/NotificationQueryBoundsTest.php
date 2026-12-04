@@ -13,8 +13,8 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Changes\Queries\DefaultEventChangeNoticeAudienceResolver;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Notifications\Notification;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
