@@ -1,0 +1,68 @@
+name: Temporary test duplication audit
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize]
+    paths:
+      - '.github/workflows/temporary-test-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Scan test declarations
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import defaultdict, Counter
+          import re, json
+          
+          paths = sorted(Path('tests/src').rglob('*Test.php')) + sorted(Path('demo/tests').rglob('*Test.php'))
+          declaration = re.compile(r'^(\s*)(?:it|test)\(\s*([\'"])(.*?)\2\s*,\s*(?:static\s+)?function\b.*\{\s*$')
+          groups = defaultdict(list)
+          native = []
+          reflection = []
+          self_mocks = []
+          vacuous = []
+          counts = Counter()
+          for path in paths:
+              lines = path.read_text(encoding='utf-8').splitlines()
+              package = path.parts[2] if path.parts[0] == 'tests' else 'demo'
+              for i,line in enumerate(lines):
+                  m = declaration.match(line)
+                  if not m:
+                      continue
+                  indent,_,name = m.groups()
+                  end = next((j for j in range(i+1,len(lines)) if re.match(r'^'+re.escape(indent)+r'\}\)(?:;|->)',lines[j])),None)
+                  if end is None:
+                      continue
+                  body = '\n'.join(lines[i+1:end]).strip()
+                  if not body:
+                      continue
+                  counts[package]+=1
+                  location = f'{path}:{i+1} {name}'
+                  normalized = '\n'.join(l.strip() for l in body.splitlines() if l.strip())
+                  if len(normalized)>35 and 'expect(' in normalized and not re.search(r'\$this->',normalized):
+                      groups[normalized].append(location)
+                  if re.search(r'::(?:tryFrom|from)\(',body) and re.fullmatch(r'(?:\s*expect\([^;\n]+?::(?:tryFrom|from)\([^;\n]+?\).*?;\s*)+',body,re.S):
+                      native.append(location)
+                  if re.search(r'\b(?:ReflectionClass|class_exists|trait_exists|method_exists|is_subclass_of|class_uses_recursive)\b',body) and not re.search(r'->(?:invoke|invokeArgs|create|save|run|execute|dispatch)\(',body):
+                      reflection.append(location)
+                  if re.search(r'\b([A-Z]\w+)::shouldReceive\(',body) and re.search(r'expect\([A-Z]\w+::',body):
+                      self_mocks.append(location)
+                  if re.search(r'config\(\)->set\(',body) and 'expect(' in body and not re.search(r'->(?:create|save|run|execute|mount|handle|query|register|make|dispatch)\(|::(?:create|query|make|execute|handle|run)\(',body):
+                      vacuous.append(location)
+          print('INVENTORY',json.dumps({'files':len(paths),'parsed_declarations':sum(counts.values()),'packages':dict(counts)}))
+          for body,locations in sorted(groups.items(),key=lambda item:-len(item[1])):
+              if len(locations)>1:
+                  print('DUPLICATE',json.dumps({'locations':locations,'body':body[:500]}))
+          for key,values in [('NATIVE',native),('REFLECTION',reflection),('SELF_MOCK',self_mocks),('CONFIG',vacuous)]:
+              print(key+'_COUNT',len(values))
+              for value in values[:160]:
+                  print(key,value)
+          PY
