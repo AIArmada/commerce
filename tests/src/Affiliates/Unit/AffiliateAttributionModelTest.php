@@ -325,10 +325,10 @@ describe('AffiliateAttribution Model', function (): void {
             'affiliate_id' => $this->affiliate->id,
             'affiliate_code' => $this->affiliate->code,
             'cart_instance' => 'default',
-            'user_id' => 'user_123',
+            'user_id' => '11111111-1111-4111-8111-000000000011',
         ]);
 
-        expect($attribution->user_id)->toBe('user_123');
+        expect($attribution->user_id)->toBe('11111111-1111-4111-8111-000000000011');
     });
 
     it('stores owner morphs', function (): void {
@@ -339,11 +339,11 @@ describe('AffiliateAttribution Model', function (): void {
         ]);
         $attribution->forceFill([
             'owner_type' => 'App\\Models\\User',
-            'owner_id' => 'user_123',
+            'owner_id' => '11111111-1111-4111-8111-000000000011',
         ])->save();
 
         expect($attribution->owner_type)->toBe('App\\Models\\User')
-            ->and($attribution->owner_id)->toBe('user_123');
+            ->and($attribution->owner_id)->toBe('11111111-1111-4111-8111-000000000011');
     });
 
     it('uses correct table name from config', function (): void {

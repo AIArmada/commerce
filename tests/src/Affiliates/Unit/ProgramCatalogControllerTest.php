@@ -53,7 +53,7 @@ describe('ProgramCatalogController', function (): void {
         ]);
 
         expect($this->controller->show((string) $draft->getKey())->getStatusCode())->toBe(404);
-        expect($this->controller->show('no-such-id')->getStatusCode())->toBe(404);
+        expect($this->controller->show('11111111-1111-4111-8111-000000000017')->getStatusCode())->toBe(404);
     });
 
     test('returns 404 when catalog is disabled', function (): void {

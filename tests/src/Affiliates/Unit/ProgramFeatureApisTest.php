@@ -192,7 +192,7 @@ describe('Program feature APIs', function (): void {
             $membership = app(ProgramEnrollment::class)->join($this->affiliate->id, $this->program->id);
             expect($membership->status)->toBe(MembershipStatus::Pending->value);
 
-            expect(app(MembershipReviewApi::class)->approve($membership->id, 'admin@example.com'))->toBeTrue();
+            expect(app(MembershipReviewApi::class)->approve($membership->id, '11111111-1111-4111-8111-000000000008'))->toBeTrue();
 
             $membership = app(ProgramMembershipReader::class)->find($this->affiliate->id, $this->program->id);
             expect($membership->status)->toBe(MembershipStatus::Approved->value);

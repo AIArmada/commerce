@@ -23,7 +23,7 @@ describe('AffiliatePayoutHold Model', function (): void {
         $hold = AffiliatePayoutHold::create([
             'affiliate_id' => $this->affiliate->id,
             'reason' => 'released_hold',
-            'placed_by' => 'admin@example.com',
+            'placed_by' => '11111111-1111-4111-8111-000000000008',
             'released_at' => '2024-12-15 10:00:00',
         ]);
 
@@ -35,7 +35,7 @@ describe('AffiliatePayoutHold Model', function (): void {
         $hold = AffiliatePayoutHold::create([
             'affiliate_id' => $this->affiliate->id,
             'reason' => 'quick_hold',
-            'placed_by' => 'admin@example.com',
+            'placed_by' => '11111111-1111-4111-8111-000000000008',
         ]);
 
         expect($hold->notes)->toBeNull();

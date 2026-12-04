@@ -181,7 +181,7 @@ test('self referral fraud is detected', function (): void {
 
     $this->affiliate->forceFill([
         'owner_type' => (new User)->getMorphClass(),
-        'owner_id' => 'user-123',
+        'owner_id' => '11111111-1111-4111-8111-000000000001',
     ])->save();
 
     $conversion = AffiliateConversion::create([
@@ -194,7 +194,7 @@ test('self referral fraud is detected', function (): void {
         'commission_minor' => 500,
         'status' => 'pending',
         'occurred_at' => now(),
-        'actor_user_id' => 'user-123',
+        'actor_user_id' => '11111111-1111-4111-8111-000000000001',
     ]);
 
     $result = $fraudService->analyzeConversion((string) $conversion->getKey());

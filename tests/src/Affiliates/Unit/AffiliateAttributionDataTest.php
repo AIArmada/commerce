@@ -28,7 +28,7 @@ test('AffiliateAttributionData constructor sets properties', function (): void {
         campaign: 'summer',
         expiresAt: $expiresAt,
         ownerType: 'users',
-        ownerId: 'owner-1',
+        ownerId: '11111111-1111-4111-8111-000000000016',
         metadata: ['key' => 'value'],
     );
 
@@ -50,7 +50,7 @@ test('AffiliateAttributionData constructor sets properties', function (): void {
     $expiresAt->addDay();
     expect($data->expiresAt)->not->toEqual($expiresAt);
     expect($data->ownerType)->toBe('users');
-    expect($data->ownerId)->toBe('owner-1');
+    expect($data->ownerId)->toBe('11111111-1111-4111-8111-000000000016');
     expect($data->metadata)->toBe(['key' => 'value']);
 });
 
@@ -86,7 +86,7 @@ test('AffiliateAttributionData projects an attribution model', function (): void
     ]);
     $attribution->forceFill([
         'owner_type' => 'users',
-        'owner_id' => 'owner-1',
+        'owner_id' => '11111111-1111-4111-8111-000000000016',
     ])->save();
 
     $data = $attribution->toData();
@@ -107,7 +107,7 @@ test('AffiliateAttributionData projects an attribution model', function (): void
     expect($data->campaign)->toBe('summer');
     expect($data->expiresAt)->toBeInstanceOf(CarbonInterface::class);
     expect($data->ownerType)->toBe('users');
-    expect($data->ownerId)->toBe('owner-1');
+    expect($data->ownerId)->toBe('11111111-1111-4111-8111-000000000016');
     expect($data->metadata)->toBe(['key' => 'value']);
 });
 
@@ -130,7 +130,7 @@ test('AffiliateAttributionData toArray returns array representation', function (
         campaign: 'summer',
         expiresAt: $expiresAt,
         ownerType: 'users',
-        ownerId: 'owner-1',
+        ownerId: '11111111-1111-4111-8111-000000000016',
         metadata: ['key' => 'value'],
     );
 
@@ -156,7 +156,7 @@ test('AffiliateAttributionData toArray returns array representation', function (
         'campaign' => 'summer',
         'expires_at' => $expiresAt->format('c'),
         'owner_type' => 'users',
-        'owner_id' => 'owner-1',
+        'owner_id' => '11111111-1111-4111-8111-000000000016',
         'metadata' => ['key' => 'value'],
     ]);
 });
