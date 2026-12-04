@@ -18,36 +18,7 @@ describe('CartConflictException', function (): void {
         expect($exception->getAttemptedVersion())->toBe(5);
         expect($exception->getCurrentVersion())->toBe(10);
         expect($exception->getCode())->toBe(409);
-    });
-
-    it('calculates version difference', function (): void {
-        $exception = new CartConflictException(
-            'Version conflict',
-            attemptedVersion: 3,
-            currentVersion: 8
-        );
-
         expect($exception->getVersionDifference())->toBe(5);
-    });
-
-    it('identifies minor conflict', function (): void {
-        $exception = new CartConflictException(
-            'Minor conflict',
-            attemptedVersion: 9,
-            currentVersion: 10
-        );
-
-        expect($exception->isMinorConflict())->toBeTrue();
-    });
-
-    it('identifies major conflict', function (): void {
-        $exception = new CartConflictException(
-            'Major conflict',
-            attemptedVersion: 5,
-            currentVersion: 10
-        );
-
-        expect($exception->isMinorConflict())->toBeFalse();
     });
 
     it('stores conflicted cart', function (): void {
@@ -85,6 +56,7 @@ describe('CartConflictException', function (): void {
 
         $suggestions = $exception->getResolutionSuggestions();
 
+        expect($exception->isMinorConflict())->toBeTrue();
         expect($suggestions)->toContain('retry_with_refresh');
         expect($suggestions)->toContain('merge_changes');
     });
@@ -98,6 +70,7 @@ describe('CartConflictException', function (): void {
 
         $suggestions = $exception->getResolutionSuggestions();
 
+        expect($exception->isMinorConflict())->toBeFalse();
         expect($suggestions)->toContain('reload_cart');
         expect($suggestions)->toContain('manual_resolution_required');
     });

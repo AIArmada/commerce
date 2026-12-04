@@ -16,20 +16,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 
 describe('Chip Facade', function (): void {
-    it('returns webhook URL', function (): void {
-        Config::set('chip.webhooks.route', '/chip/webhooks');
+    it('uses the configured webhook route', function (): void {
+        foreach (['/chip/webhooks', '/custom/chip/hook'] as $route) {
+            Config::set('chip.webhooks.route', $route);
 
-        $url = Chip::webhookUrl();
-
-        expect($url)->toContain('/chip/webhooks');
-    });
-
-    it('uses custom webhook route from config', function (): void {
-        Config::set('chip.webhooks.route', '/custom/chip/hook');
-
-        $url = Chip::webhookUrl();
-
-        expect($url)->toContain('/custom/chip/hook');
+            expect(Chip::webhookUrl())->toContain($route);
+        }
     });
 
 });
