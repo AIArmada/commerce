@@ -31,6 +31,7 @@ use AIArmada\Feedback\Features\Responses\Queries\RatingDistributionCalculator;
 use AIArmada\Feedback\Features\Responses\Queries\ReadResponseMetricsQuery;
 use Illuminate\Database\MultipleRecordsFoundException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
@@ -62,17 +63,17 @@ it('enforces one response per respondent for submitted and reviewed statuses at 
         'enforce_respondent_uniqueness' => true,
     ]);
 
-    expect(fn () => feedbackAuditResponse($form, 'submitted', [
+    expect(fn () => DB::transaction(fn () => feedbackAuditResponse($form, 'submitted', [
         'respondent_type' => $respondent->getMorphClass(),
         'respondent_id' => (string) $respondent->getKey(),
         'enforce_respondent_uniqueness' => true,
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(QueryException::class);
 
-    expect(fn () => feedbackAuditResponse($form, 'reviewed', [
+    expect(fn () => DB::transaction(fn () => feedbackAuditResponse($form, 'reviewed', [
         'respondent_type' => $respondent->getMorphClass(),
         'respondent_id' => (string) $respondent->getKey(),
         'enforce_respondent_uniqueness' => true,
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(QueryException::class);
 
     $reviewedForm = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(name: 'Index Review Form'));
     $reviewedRespondent = feedbackAuditOwner('Index Review Respondent');
@@ -83,11 +84,11 @@ it('enforces one response per respondent for submitted and reviewed statuses at 
         'enforce_respondent_uniqueness' => true,
     ]);
 
-    expect(fn () => feedbackAuditResponse($reviewedForm, 'submitted', [
+    expect(fn () => DB::transaction(fn () => feedbackAuditResponse($reviewedForm, 'submitted', [
         'respondent_type' => $reviewedRespondent->getMorphClass(),
         'respondent_id' => (string) $reviewedRespondent->getKey(),
         'enforce_respondent_uniqueness' => true,
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(QueryException::class);
 
     $retryRespondent = feedbackAuditOwner('Index Retry Respondent');
 

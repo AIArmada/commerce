@@ -12,6 +12,7 @@ use AIArmada\Pricing\Support\CustomerPriceResolver;
 use AIArmada\Pricing\Support\PromotionalPriceResolver;
 use AIArmada\Pricing\Support\SegmentPriceResolver;
 use AIArmada\Pricing\Support\TierResolver;
+use Illuminate\Support\Str;
 
 class CurrencyResolutionItem implements Priceable
 {
@@ -67,7 +68,7 @@ function createCurrencyList(string $currency, bool $isDefault = true, array $ove
 }
 
 it('ignores the default list when its currency differs', function (): void {
-    $itemId = 'currency-item-' . uniqid();
+    $itemId = (string) Str::uuid();
     $list = createCurrencyList('USD');
 
     Price::create([
@@ -86,7 +87,7 @@ it('ignores the default list when its currency differs', function (): void {
 });
 
 it('applies the default list when its currency matches', function (): void {
-    $itemId = 'currency-item-' . uniqid();
+    $itemId = (string) Str::uuid();
     $list = createCurrencyList('USD');
 
     Price::create([
@@ -106,7 +107,7 @@ it('applies the default list when its currency matches', function (): void {
 });
 
 it('ignores prices whose currency differs from their list', function (): void {
-    $itemId = 'currency-item-' . uniqid();
+    $itemId = (string) Str::uuid();
     $list = createCurrencyList('MYR');
 
     Price::create([
@@ -124,8 +125,8 @@ it('ignores prices whose currency differs from their list', function (): void {
 });
 
 it('ignores customer prices in another currency', function (): void {
-    $itemId = 'currency-item-' . uniqid();
-    $customerId = 'cust-' . uniqid();
+    $itemId = (string) Str::uuid();
+    $customerId = (string) Str::uuid();
     $list = createCurrencyList('USD', false, ['customer_id' => $customerId]);
 
     Price::create([
@@ -143,8 +144,8 @@ it('ignores customer prices in another currency', function (): void {
 });
 
 it('ignores segment prices in another currency', function (): void {
-    $itemId = 'currency-item-' . uniqid();
-    $segmentId = 'seg-' . uniqid();
+    $itemId = (string) Str::uuid();
+    $segmentId = (string) Str::uuid();
     $list = createCurrencyList('USD', false, ['segment_id' => $segmentId]);
 
     Price::create([
@@ -162,7 +163,7 @@ it('ignores segment prices in another currency', function (): void {
 });
 
 it('ignores tiers in another currency', function (): void {
-    $itemId = 'currency-item-' . uniqid();
+    $itemId = (string) Str::uuid();
 
     PriceTier::create([
         'tierable_type' => CurrencyResolutionItem::class,
@@ -180,7 +181,7 @@ it('ignores tiers in another currency', function (): void {
 });
 
 it('ignores an explicit price list in another currency', function (): void {
-    $itemId = 'currency-item-' . uniqid();
+    $itemId = (string) Str::uuid();
     $list = createCurrencyList('USD', false);
 
     Price::create([
@@ -200,7 +201,7 @@ it('ignores an explicit price list in another currency', function (): void {
 it('keeps independent default price lists per currency', function (): void {
     $myr = createCurrencyList('MYR');
     $usd = createCurrencyList('USD');
-    $itemId = 'currency-item-' . uniqid();
+    $itemId = (string) Str::uuid();
     $item = new CurrencyResolutionItem($itemId, 10000);
 
     foreach ([[$myr, 800], [$usd, 500]] as [$list, $amount]) {

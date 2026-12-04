@@ -12,6 +12,7 @@ use AIArmada\Pricing\Models\PriceTier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use OwenIt\Auditing\Contracts\Auditable;
 
 describe('PriceList Model - Extended Tests', function (): void {
@@ -163,7 +164,7 @@ describe('PriceList Model - Extended Tests', function (): void {
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'prod-1-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
             ]);
@@ -171,7 +172,7 @@ describe('PriceList Model - Extended Tests', function (): void {
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'prod-2-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 6000,
                 'currency' => 'MYR',
             ]);
@@ -190,7 +191,7 @@ describe('PriceList Model - Extended Tests', function (): void {
             PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => 'prod-tier-' . uniqid(),
+                'tierable_id' => (string) Str::uuid(),
                 'min_quantity' => 10,
                 'amount' => 900,
                 'currency' => 'MYR',
@@ -212,7 +213,7 @@ describe('PriceList Model - Extended Tests', function (): void {
             $priceId = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'del-prod-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
             ])->id;
@@ -220,7 +221,7 @@ describe('PriceList Model - Extended Tests', function (): void {
             $tierId = PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => 'del-tier-' . uniqid(),
+                'tierable_id' => (string) Str::uuid(),
                 'min_quantity' => 10,
                 'amount' => 900,
                 'currency' => 'MYR',
@@ -296,7 +297,7 @@ describe('PriceList Model - Extended Tests', function (): void {
 
                 protected $keyType = 'string';
             };
-            $otherOwner->id = 'store-123';
+            $otherOwner->id = '01920000-0000-7000-8000-000000002201';
             $otherOwner->setTable('stores');
 
             OwnerContext::withOwner($otherOwner, static fn () => PriceList::query()->create([
@@ -317,7 +318,7 @@ describe('PriceList Model - Extended Tests', function (): void {
             config(['pricing.owner.include_global' => true]);
 
             $prefix = uniqid();
-            $ownerId = 'owner-' . uniqid();
+            $ownerId = (string) Str::uuid();
 
             $owner = new class extends Model
             {
@@ -348,7 +349,7 @@ describe('PriceList Model - Extended Tests', function (): void {
 
                 protected $keyType = 'string';
             };
-            $otherOwner->id = 'other-store-' . uniqid();
+            $otherOwner->id = (string) Str::uuid();
             $otherOwner->setTable('stores');
 
             OwnerContext::withOwner($otherOwner, static fn () => PriceList::query()->create([
@@ -367,7 +368,7 @@ describe('PriceList Model - Extended Tests', function (): void {
             config(['pricing.owner.enabled' => true]);
 
             $prefix = uniqid();
-            $ownerId = 'owner-' . uniqid();
+            $ownerId = (string) Str::uuid();
 
             $owner = new class extends Model
             {
@@ -416,7 +417,7 @@ describe('PriceList Model - Extended Tests', function (): void {
 
                 protected $keyType = 'string';
             };
-            $otherOwner->id = 'store-' . uniqid();
+            $otherOwner->id = (string) Str::uuid();
             $otherOwner->setTable('stores');
 
             OwnerContext::withOwner($otherOwner, static fn () => PriceList::query()->create([
@@ -470,14 +471,14 @@ it('rolls back child deletion when a later deleting listener cancels a price lis
     $price = Price::query()->create([
         'price_list_id' => $list->id,
         'priceable_type' => 'TestProduct',
-        'priceable_id' => 'protected-price-' . uniqid(),
+        'priceable_id' => (string) Str::uuid(),
         'amount' => 5000,
     ]);
 
     $tier = PriceTier::query()->create([
         'price_list_id' => $list->id,
         'tierable_type' => 'TestProduct',
-        'tierable_id' => 'protected-tier-' . uniqid(),
+        'tierable_id' => (string) Str::uuid(),
         'amount' => 4000,
         'min_quantity' => 10,
     ]);
@@ -520,13 +521,13 @@ it('rolls back side effects when a price or tier deletion is cancelled', functio
     $price = Price::query()->create([
         'price_list_id' => $list->id,
         'priceable_type' => 'TestProduct',
-        'priceable_id' => 'protected-deletion-price',
+        'priceable_id' => '01920000-0000-7000-8000-000000002202',
         'amount' => 5000,
     ]);
     $tier = PriceTier::query()->create([
         'price_list_id' => $list->id,
         'tierable_type' => 'TestProduct',
-        'tierable_id' => 'protected-deletion-tier',
+        'tierable_id' => '01920000-0000-7000-8000-000000002203',
         'amount' => 4000,
         'min_quantity' => 10,
     ]);

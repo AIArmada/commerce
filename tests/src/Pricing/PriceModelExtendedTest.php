@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use OwenIt\Auditing\Contracts\Auditable;
 
 describe('Price Model - Extended Tests', function (): void {
@@ -36,7 +37,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
             ]);
@@ -55,7 +56,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-active-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
                 'starts_at' => Carbon::now()->subDay(),
@@ -76,7 +77,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-future-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
                 'starts_at' => Carbon::now()->addDay(),
@@ -96,7 +97,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-expired-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
                 'starts_at' => Carbon::now()->subWeek(),
@@ -119,7 +120,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-disc-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 8000,
                 'compare_amount' => 10000,
                 'currency' => 'MYR',
@@ -139,7 +140,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-no-disc-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 8000,
                 'currency' => 'MYR',
             ]);
@@ -158,7 +159,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-eq-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 8000,
                 'compare_amount' => 8000,
                 'currency' => 'MYR',
@@ -180,7 +181,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-pct-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 8000,
                 'compare_amount' => 10000,
                 'currency' => 'MYR',
@@ -200,7 +201,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-no-pct-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 8000,
                 'currency' => 'MYR',
             ]);
@@ -221,7 +222,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-fmt-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 9999,
                 'currency' => 'MYR',
             ]);
@@ -240,7 +241,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-usd-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'USD',
             ]);
@@ -259,7 +260,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-sgd-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 3000,
                 'currency' => 'SGD',
             ]);
@@ -278,7 +279,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-thb-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 10000,
                 'currency' => 'THB',
             ]);
@@ -296,12 +297,12 @@ describe('Price Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]);
 
-            $prefix = uniqid();
+            $activeId = (string) Str::uuid();
 
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => "active-{$prefix}",
+                'priceable_id' => $activeId,
                 'amount' => 5000,
                 'currency' => 'MYR',
             ]);
@@ -309,7 +310,7 @@ describe('Price Model - Extended Tests', function (): void {
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => "future-{$prefix}",
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
                 'starts_at' => Carbon::now()->addWeek(),
@@ -318,16 +319,16 @@ describe('Price Model - Extended Tests', function (): void {
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => "expired-{$prefix}",
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
                 'ends_at' => Carbon::now()->subDay(),
             ]);
 
-            $activePrices = Price::where('priceable_id', 'like', "%-{$prefix}")->active()->get();
+            $activePrices = Price::where('price_list_id', $priceList->id)->active()->get();
 
             expect($activePrices)->toHaveCount(1)
-                ->and($activePrices->first()->priceable_id)->toBe("active-{$prefix}");
+                ->and($activePrices->first()->priceable_id)->toBe($activeId);
         });
 
         it('can filter by quantity', function (): void {
@@ -338,12 +339,10 @@ describe('Price Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]);
 
-            $prefix = uniqid();
-
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => "qty-{$prefix}",
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'min_quantity' => 1,
                 'currency' => 'MYR',
@@ -352,13 +351,13 @@ describe('Price Model - Extended Tests', function (): void {
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => "qty-bulk-{$prefix}",
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 4000,
                 'min_quantity' => 10,
                 'currency' => 'MYR',
             ]);
 
-            $prices = Price::where('priceable_id', 'like', "qty%-{$prefix}")->forQuantity(5)->get();
+            $prices = Price::where('price_list_id', $priceList->id)->forQuantity(5)->get();
 
             expect($prices)->toHaveCount(1)
                 ->and($prices->first()->min_quantity)->toBe(1);
@@ -377,7 +376,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'related-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
             ]);

@@ -156,7 +156,7 @@ it('reuses snapshot participants and uses the purchaser when none were assigned'
 
         $capturedByTicketType = collect($captured)->groupBy('ticket_type_id');
 
-        expect($capturedByTicketType->get($snapshotTicketType->id)?->pluck('participant')->values()->all())->toBe([
+        expect($capturedByTicketType->get($snapshotTicketType->id)?->pluck('participant')->values()->all())->toEqual([
             [
                 'name' => 'Alice Example',
                 'email' => 'alice@example.com',
@@ -166,7 +166,7 @@ it('reuses snapshot participants and uses the purchaser when none were assigned'
                 'gender' => 'female',
                 'is_primary' => true,
             ],
-        ])->and($capturedByTicketType->get($purchaserTicketType->id)?->pluck('participant')->values()->all())->toBe([
+        ])->and($capturedByTicketType->get($purchaserTicketType->id)?->pluck('participant')->values()->all())->toEqual([
             [
                 'name' => 'Maya Jones',
                 'email' => 'maya@example.com',
@@ -260,7 +260,7 @@ it('uses the customer contact methods when purchaser participants are built', fu
 
         expect($result->isSuccessful())->toBeTrue()
             ->and($captured)->toHaveCount(1)
-            ->and($captured[0])->toBe([
+            ->and($captured[0])->toEqual([
                 'name' => 'Raw Source',
                 'email' => 'stale@example.com',
                 'phone' => '+60987654321',

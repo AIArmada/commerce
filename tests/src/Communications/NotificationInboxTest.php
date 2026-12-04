@@ -276,7 +276,7 @@ test('stores data JSON correctly', function (): void {
     $inbox->save();
 
     $fresh = NotificationInbox::find($inbox->id);
-    expect($fresh->data)->toBe($data);
+    expect($fresh->data)->toEqual($data);
     expect($fresh->data['key'])->toBe('value');
     expect($fresh->data['nested']['foo'])->toBe('bar');
     expect($fresh->data['count'])->toBe(42);

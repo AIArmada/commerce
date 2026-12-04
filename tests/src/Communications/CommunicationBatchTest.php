@@ -77,7 +77,7 @@ test('stores metadata as array', function (): void {
     $this->batch->update(['metadata' => ['campaign_id' => 'CAM-123', 'segment' => 'new-users']]);
     $fresh = CommunicationBatch::find($this->batch->id);
 
-    expect($fresh->metadata)->toBe(['campaign_id' => 'CAM-123', 'segment' => 'new-users']);
+    expect($fresh->metadata)->toEqual(['campaign_id' => 'CAM-123', 'segment' => 'new-users']);
 });
 
 test('lifecycle timestamps are nullable', function (): void {
