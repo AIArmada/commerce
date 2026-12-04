@@ -662,9 +662,10 @@ describe('PriceCalculator Service', function (): void {
 
 describe('TestPriceableItem', function (): void {
     it('implements Priceable interface correctly', function (): void {
-        $item = new TestPriceableItem((string) Str::uuid(), 5000, 6000);
+        $itemId = (string) Str::uuid();
+        $item = new TestPriceableItem($itemId, 5000, 6000);
 
-        expect($item->getBuyableIdentifier())->toBe('test-123')
+        expect($item->getBuyableIdentifier())->toBe($itemId)
             ->and($item->getBasePrice())->toBe(5000)
             ->and($item->getComparePrice())->toBe(6000)
             ->and($item->isOnSale())->toBeTrue()
