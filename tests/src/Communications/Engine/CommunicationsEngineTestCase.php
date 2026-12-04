@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Communications\Engine;
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\Communications\CommunicationsServiceProvider;
 use Illuminate\Foundation\Application;
@@ -32,11 +33,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
         $app['config']->set('app.timezone', 'UTC');
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
 
         $connection = $this->engineConnectionConfig($this->engineParams());
         $app['config']->set('database.connections.' . $this->engineConnection, $connection);

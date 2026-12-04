@@ -1,5 +1,10 @@
 # Database Guidelines
 
+## Database Engine
+- PostgreSQL is the only supported relational database engine in Commerce-owned code, migrations and tests.
+- Use PostgreSQL-native SQL and remove driver-specific compatibility branches rather than maintaining parallel implementations.
+- Database tests must use isolated disposable PostgreSQL schemas; pure unit tests must not require database initialization.
+
 ## Primary Keys
 - Use `uuid('id')->primary()` for primary keys.
 

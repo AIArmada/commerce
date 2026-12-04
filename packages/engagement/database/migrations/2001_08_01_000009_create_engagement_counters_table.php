@@ -7,7 +7,6 @@
  * @see https://github.com/aiarmada/engagement/docs
  */
 declare(strict_types=1);
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -20,14 +19,6 @@ return new class extends Migration
         $tableName = (string) config('engagement.database.tables.engagement_counters', 'engagement_counters');
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
-        $driver = ConnectionDriver::name($connection);
-
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Engagement counter identity migration cannot run on unsupported database driver [%s].',
-                $driver,
-            ));
-        }
 
         $schema->create($tableName, function (Blueprint $table) use ($jsonType): void {
             $table->uuid('id')->primary();

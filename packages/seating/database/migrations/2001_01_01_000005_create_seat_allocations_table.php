@@ -38,15 +38,6 @@ return new class extends Migration
 
         $connection = Schema::getConnection();
 
-        if (! in_array($connection->getDriverName(), ['pgsql', 'sqlite'], true)) {
-            /*
-             * Drivers without partial-index predicates retain the existing
-             * composite (seat_id, status) lookup index. Conversion locks the
-             * seat row with FOR UPDATE as the integrity guard on those drivers.
-             */
-            return;
-        }
-
         $grammar = $connection->getQueryGrammar();
 
         $connection->statement(sprintf(

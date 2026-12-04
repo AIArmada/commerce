@@ -73,15 +73,6 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
     private function reserveInTransaction(string $reference, array $lines, int $ttlSeconds): ReservationOutcome | ReservationReferenceConflict
     {
         return DB::transaction(function () use ($reference, $lines, $ttlSeconds): ReservationOutcome | ReservationReferenceConflict {
-            // SQLite must acquire its writer lock before reading a WAL snapshot.
-            // A zero-row update honors the connection's busy timeout without
-            // modifying reservation state or introducing a PHP sleep loop.
-            if (DB::connection()->getDriverName() === 'sqlite') {
-                DB::table((new InventoryReservation)->getTable())
-                    ->whereRaw('1 = 0')
-                    ->update(['status' => InventoryReservation::STATE_RESERVED]);
-            }
-
             $resolvedLines = $this->resolveLines($reference, $lines);
             $lineSnapshot = array_map(
                 static fn (array $line): array => ['requested' => $line['quantity'], 'reserved' => $line['quantity']],

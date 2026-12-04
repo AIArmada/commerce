@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Addressing;
 
 use AIArmada\Addressing\AddressingServiceProvider;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use Illuminate\Database\DatabaseServiceProvider;
 use Illuminate\Events\EventServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -38,10 +39,6 @@ abstract class AddressingGeographyDataTestCase extends Orchestra
     protected function defineEnvironment($app): void
     {
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::configuration());
     }
 }

@@ -6,6 +6,7 @@ namespace AIArmada\Commerce\Tests\Affiliates\Engine;
 
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Cart\CartServiceProvider;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\Contacting\ContactingServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
@@ -49,11 +50,7 @@ abstract class AffiliatesEngineTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
 
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
 
         $connection = $this->engineConnectionConfig($this->engineParams());
         $app['config']->set('database.connections.' . $this->engineConnection, $connection);

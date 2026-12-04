@@ -14,8 +14,6 @@ return new class extends Migration
         $jsonType = commerce_json_column_type('communications', 'jsonb');
         $tableName = config('communications.database.tables.threads', 'communication_threads');
 
-        CommunicationThreadIdentityIndexes::assertSupportedDriver();
-
         Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');

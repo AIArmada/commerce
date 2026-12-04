@@ -57,28 +57,18 @@ return new class extends Migration
         });
 
         $connection = $schema->getConnection();
-        $driver = $connection->getDriverName();
-
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Feedback respondent identity migration cannot run on unsupported database driver [%s].',
-                $driver,
-            ));
-        }
 
         $columns = ['feedback_form_id', 'respondent_type', 'respondent_id'];
         $grammar = $connection->getQueryGrammar();
         $wrappedColumns = implode(', ', array_map($grammar->wrap(...), $columns));
-        $booleanTrue = $driver === 'pgsql' ? 'true' : '1';
 
         $connection->statement(sprintf(
-            'create unique index %s on %s (%s) where %s in (\'submitted\', \'reviewed\') and %s = %s',
+            'create unique index %s on %s (%s) where %s in (\'submitted\', \'reviewed\') and %s IS TRUE',
             $grammar->wrap($indexName),
             $grammar->wrapTable($tableName),
             $wrappedColumns,
             $grammar->wrap('status'),
             $grammar->wrap('enforce_respondent_uniqueness'),
-            $booleanTrue,
         ));
     }
 };

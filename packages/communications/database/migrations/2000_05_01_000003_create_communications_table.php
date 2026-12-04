@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -16,14 +15,6 @@ return new class extends Migration
 
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
-        $driver = ConnectionDriver::name($connection);
-
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Communication idempotency requires PostgreSQL or SQLite; database driver [%s] is not supported.',
-                $driver,
-            ));
-        }
 
         $schema->create($tableName, function (Blueprint $table) use ($jsonType): void {
             $table->uuid('id')->primary();

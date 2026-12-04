@@ -15,6 +15,7 @@ use AIArmada\Cart\Facades\Cart;
 use AIArmada\Checkout\CheckoutServiceProvider;
 use AIArmada\Chip\ChipServiceProvider;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use AIArmada\CommerceSupport\SupportServiceProvider;
@@ -264,12 +265,7 @@ abstract class TestCase extends Orchestra
 
         $app['config']->set('affiliates.registration.approval_mode', 'admin');
 
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-            'foreign_key_constraints' => true,
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
 
         $app['config']->set('activitylog.default_auth_driver', null);
         $app['config']->set('activitylog.enabled', false);

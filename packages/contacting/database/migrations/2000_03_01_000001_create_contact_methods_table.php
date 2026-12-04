@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -68,18 +67,9 @@ return new class extends Migration
     {
         $connection = Schema::getConnection();
         $grammar = $connection->getQueryGrammar();
-        $driver = ConnectionDriver::name($connection);
         $base = str_replace(['.', '-', ' '], '_', $tableName);
 
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Contacting primary index migration cannot run on unsupported database driver [%s].',
-                $driver,
-            ));
-        }
-        $isPrimary = $driver === 'pgsql'
-            ? $grammar->wrap('is_primary') . ' IS TRUE'
-            : $grammar->wrap('is_primary') . ' = 1';
+        $isPrimary = $grammar->wrap('is_primary') . ' IS TRUE';
         $contactablePresent = $grammar->wrap('contactable_type') . ' IS NOT NULL AND '
             . $grammar->wrap('contactable_id') . ' IS NOT NULL';
         $connection->statement(sprintf(

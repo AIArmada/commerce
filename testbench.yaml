@@ -43,8 +43,8 @@ providers:
   - AIArmada\FilamentVouchers\FilamentVouchersServiceProvider
 
 env:
-  - DB_CONNECTION=sqlite
-  - DB_DATABASE=database/database.sqlite
+  - DB_CONNECTION=pgsql
+  - DB_DATABASE=commerce_test
   - CACHE_STORE=file
 
 migrations:
@@ -79,7 +79,6 @@ workbench:
     views: true
   build:
     - purge-skeleton
-    - create-sqlite-db
     - db-wipe
     - migrate:fresh
   sync: []
