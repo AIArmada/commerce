@@ -82,7 +82,7 @@ beforeEach(function (): void {
 
     if (! Schema::hasTable('filament_cashier_tenant_records')) {
         Schema::create('filament_cashier_tenant_records', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->foreignUuid('user_id');
             $table->string('name');
             $table->timestamps();

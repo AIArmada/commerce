@@ -10,6 +10,7 @@ use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Exceptions\TaxZoneNotFoundException;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\TaxOwnerScope;
+use Illuminate\Support\Str;
 
 final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZoneResolverInterface
 {
@@ -83,7 +84,7 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
         $fallbackZoneId = $this->getFallbackZoneId();
 
-        if ($fallbackZoneId !== null) {
+        if ($fallbackZoneId !== null && Str::isUuid($fallbackZoneId)) {
             $fallbackZone = TaxOwnerScope::apply(TaxZone::query(), $context)
                 ->whereKey($fallbackZoneId)
                 ->where('is_additive', false)

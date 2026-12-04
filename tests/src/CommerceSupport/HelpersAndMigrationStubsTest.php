@@ -57,6 +57,14 @@ it('defines JSONB columns in package, demo and test migrations and published stu
 
 it('creates the published support migration JSON columns as JSONB', function (): void {
     foreach ([
+        '1970_01_01_000005_create_saved_searches_table.php.stub',
+        '1970_01_01_000006_create_reports_table.php.stub',
+        '1970_01_01_000007_create_notification_preferences_table.php.stub',
+    ] as $stub) {
+        (require helpersAndMigrationStubsRepoPath('packages/commerce-support/database/migrations/' . $stub))->up();
+    }
+
+    foreach ([
         'tags' => ['name', 'slug', 'description'],
         'webhook_calls' => ['headers', 'payload', 'attachments'],
         'saved_searches' => ['query', 'filters', 'meta'],
