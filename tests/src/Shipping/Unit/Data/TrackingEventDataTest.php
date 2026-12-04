@@ -22,6 +22,7 @@ describe('TrackingEventData', function (): void {
         expect($event->state)->toBeNull();
         expect($event->country)->toBeNull();
         expect($event->raw)->toBeNull();
+        expect($event->getFormattedLocation())->toBe('');
     });
 
     it('can create tracking event data with all fields', function (): void {
@@ -83,15 +84,5 @@ describe('TrackingEventData', function (): void {
         );
 
         expect($event->getFormattedLocation())->toBe('US');
-    });
-
-    it('returns empty string when no location components', function (): void {
-        $event = new TrackingEventData(
-            code: 'PU',
-            description: 'Picked up',
-            timestamp: now()
-        );
-
-        expect($event->getFormattedLocation())->toBe('');
     });
 });
