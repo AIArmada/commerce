@@ -11,14 +11,16 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-beforeEach(function (): void {
-    $this->model = new class extends Model
-    {
-        use HasAddresses;
-        use HasUuids;
+final class HasAddressesTestOwner extends Model
+{
+    use HasAddresses;
+    use HasUuids;
 
-        protected $table = 'test_owners';
-    };
+    protected $table = 'test_owners';
+}
+
+beforeEach(function (): void {
+    $this->model = new HasAddressesTestOwner;
     $this->model->save();
 
     $this->address1 = Address::create(['line1' => 'Address 1', 'country_code' => 'MY']);

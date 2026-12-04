@@ -40,26 +40,26 @@ afterEach(function (): void {
     Relation::morphMap($this->originalMorphMap, false);
 });
 
-it('accepts integer exemptable ids and persists the canonical morph alias', function (): void {
+it('accepts UUID exemptable ids and persists the canonical morph alias', function (): void {
     config()->set('customers.owner.enabled', false);
 
     Relation::morphMap(['customer' => Customer::class], false);
 
     Customer::forceCreate([
-        'id' => '123',
-        'first_name' => 'Integer',
+        'id' => '018f0000-0000-7000-8000-000000000500',
+        'first_name' => 'UUID',
         'last_name' => 'Customer',
         'status' => 'active',
     ]);
 
     $data = app(ValidateExemptableEntityAction::class)->execute([
         'exemptable_type' => Customer::class,
-        'exemptable_id' => 123,
+        'exemptable_id' => '018f0000-0000-7000-8000-000000000500',
         'reason' => 'Valid',
     ]);
 
     expect($data['exemptable_type'])->toBe('customer')
-        ->and($data['exemptable_id'])->toBe('123');
+        ->and($data['exemptable_id'])->toBe('018f0000-0000-7000-8000-000000000500');
 });
 
 it('resolves a morph alias supplied by an existing exemption form', function (): void {

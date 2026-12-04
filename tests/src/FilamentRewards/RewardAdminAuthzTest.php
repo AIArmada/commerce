@@ -241,8 +241,6 @@ it('attaches an invalid configured owner UUID to the owner field instead of fami
         'member' => ['model' => User::class, 'label' => 'Member', 'name_column' => 'name'],
     ]);
 
-    $owner = User::factory()->create(['id' => 'not-a-uuid']);
-
     $component = Livewire::actingAs($this->staff)
         ->test(CreateRewardProgram::class)
         ->fillForm([
@@ -251,7 +249,7 @@ it('attaches an invalid configured owner UUID to the owner field instead of fami
             'mode' => RewardProgramMode::Recognition->value,
             'purpose' => 'authz coverage',
             'owner_type' => 'member',
-            'owner_record_id' => (string) $owner->getKey(),
+            'owner_record_id' => 'not-a-uuid',
         ])
         ->call('create');
 

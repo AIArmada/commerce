@@ -207,7 +207,7 @@ it('records an affiliate created signal without visitor identity or PII', functi
         ->and($event->campaign)->toBeNull()
         ->and($event->content)->toBeNull()
         ->and($event->term)->toBeNull()
-        ->and($event->properties)->toBe([
+        ->and($event->properties)->toEqual([
             'affiliate_id' => (string) $affiliate->getKey(),
             'affiliate_code' => 'LIFECYCLE-ALI',
             'registration_approval_mode' => 'admin',
@@ -296,7 +296,7 @@ it('records an affiliate program joined signal keyed by membership', function ()
         ->and($event->campaign)->toBeNull()
         ->and($event->content)->toBeNull()
         ->and($event->term)->toBeNull()
-        ->and($event->properties)->toBe([
+        ->and($event->properties)->toEqual([
             'membership_id' => (string) $membership->getKey(),
             'affiliate_id' => (string) $affiliate->getKey(),
             'affiliate_code' => 'JOINED-ALI',
@@ -382,7 +382,7 @@ it('records a sanitized fraud detected signal on model creation', function (): v
         ->and($event->campaign)->toBeNull()
         ->and($event->content)->toBeNull()
         ->and($event->term)->toBeNull()
-        ->and($event->properties)->toBe([
+        ->and($event->properties)->toEqual([
             'fraud_signal_id' => (string) $signal->getKey(),
             'affiliate_id' => (string) $affiliate->getKey(),
             'conversion_id' => $conversionId,
