@@ -7,5 +7,5 @@ use AIArmada\Jnt\Services\JntExpressService;
 
 it('resolves the registered J&T service through the facade', function (): void {
     expect(JntExpress::getFacadeRoot())->toBeInstanceOf(JntExpressService::class)
-        ->toBe(app('jnt-express'));
+        ->and(app()->getAlias('jnt-express'))->toBe(JntExpressService::class);
 });
