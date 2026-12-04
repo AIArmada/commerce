@@ -7,7 +7,10 @@ use AIArmada\Membership\Tests\MembershipTestCase;
 
 uses(MembershipTestCase::class);
 
-it('round trips the explicitly configured role names', function (): void {
+it('round trips default and explicitly configured role names', function (): void {
+    expect(MemberRole::Editor->spatieRoleName())->toBe('editor')
+        ->and(MemberRole::Viewer->spatieRoleName())->toBe('viewer');
+
     config()->set('membership.role_mapping', [
         'admin' => 'admin',
         'editor' => 'editor',
@@ -20,14 +23,6 @@ it('round trips the explicitly configured role names', function (): void {
     expect(MemberRole::fromSpatieRoleName('admin'))->toBe(MemberRole::Admin);
     expect(MemberRole::fromSpatieRoleName('editor'))->toBe(MemberRole::Editor);
     expect(MemberRole::fromSpatieRoleName('viewer'))->toBe(MemberRole::Viewer);
-});
-
-it('maps editor role via spatieRoleName', function (): void {
-    expect(MemberRole::Editor->spatieRoleName())->toBe('editor');
-});
-
-it('maps viewer role via spatieRoleName', function (): void {
-    expect(MemberRole::Viewer->spatieRoleName())->toBe('viewer');
 });
 
 it('returns null for unknown spatie role name', function (): void {
