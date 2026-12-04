@@ -10,7 +10,7 @@ use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\Process\Process;
 
-it('rechecks super-admin roles without authz instead of caching an uninvalidated verdict', function (): void {
+it('defers standalone authorization to the host gate without a super-admin bypass', function (): void {
     $process = new Process([PHP_BINARY, '-r', <<<'PHP'
         $loader = require 'vendor/autoload.php';
         $loader->unregister();
@@ -33,13 +33,19 @@ it('rechecks super-admin roles without authz instead of caching an uninvalidated
         {
             public bool $assigned = true;
 
+            public bool $allowed = false;
+
+            public int $roleChecks = 0;
+
             public function can(mixed $abilities, mixed $arguments = []): bool
             {
-                return false;
+                return $this->allowed;
             }
 
             public function hasRole(string $role): bool
             {
+                $this->roleChecks++;
+
                 return $this->assigned && $role === 'Super Admin';
             }
         };
@@ -48,15 +54,16 @@ it('rechecks super-admin roles without authz instead of caching an uninvalidated
             throw new RuntimeException('Authz must be absent for the standalone regression.');
         }
 
-        $check = new ReflectionMethod(AIArmada\CommerceSupport\Support\FilamentPermission::class, 'isSuperAdmin');
-        $granted = $check->invoke(null, $user);
-        $user->assigned = false;
-        $revoked = $check->invoke(null, $user);
-        $user->assigned = true;
-        $regranted = $check->invoke(null, $user);
+        $check = static fn (): bool => AIArmada\CommerceSupport\Support\FilamentPermission::hasAbilityFor($user, 'test-ability');
 
-        if ($granted !== true || $revoked !== false || $regranted !== true || $registrar->teams !== true) {
-            throw new RuntimeException('Standalone role changes must be visible and team scoping restored.');
+        $denied = $check();
+        $user->allowed = true;
+        $granted = $check();
+        $user->allowed = false;
+        $revoked = $check();
+
+        if ($denied !== false || $granted !== true || $revoked !== false || $user->roleChecks !== 0 || $registrar->teams !== true) {
+            throw new RuntimeException('Standalone authorization must respect the host ability without bypassing or mutating team scope.');
         }
         PHP,
     ], dirname(__DIR__, 3));
