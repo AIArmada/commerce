@@ -196,8 +196,8 @@ describe('AffiliateRankHistory Model', function (): void {
         $bronzeRank = AffiliateRank::create([
             'name' => 'Bronze',
             'slug' => 'bronze-first-' . uniqid(),
-            'level' => 5,
-            'commission_rate_basis_points' => 500,
+            'level' => 0,
+            'commission_rate_basis_points' => 0,
         ]);
 
         $history = AffiliateRankHistory::create([

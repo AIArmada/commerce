@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Enums\CommissionType;
-use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionIntegrity;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -61,20 +60,6 @@ describe('AffiliatePayout Model', function (): void {
         expect($payout->payee())->toBeInstanceOf(MorphTo::class)
             ->and($payout->payee)->toBeInstanceOf(Affiliate::class)
             ->and($payout->payee->id)->toBe($this->affiliate->id);
-    });
-
-    it('reads linked conversions through the owning feature', function (): void {
-        $payout = AffiliatePayout::create([
-            'reference' => 'PAY-' . uniqid(),
-            'payee_type' => Affiliate::class,
-            'payee_id' => $this->affiliate->id,
-            'status' => PendingPayout::class,
-            'total_minor' => 50000,
-            'conversion_count' => 5,
-            'currency' => 'USD',
-        ]);
-
-        expect(app(PayoutConversionIntegrity::class)->hasConversions($payout->id, spl_object_id($payout->getConnection())))->toBeFalse();
     });
 
     it('reads payout events through the owning feature', function (): void {

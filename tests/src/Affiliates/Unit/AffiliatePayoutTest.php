@@ -25,7 +25,7 @@ describe('AffiliatePayout Model', function (): void {
         ]);
     });
 
-    test('has many conversions', function (): void {
+    test('reads linked conversions through the owning feature before and after persistence', function (): void {
         $payout = AffiliatePayout::create([
             'reference' => 'PAY-CONV-' . uniqid(),
             'status' => CompletedPayout::class,
@@ -35,6 +35,10 @@ describe('AffiliatePayout Model', function (): void {
             'payee_type' => Affiliate::class,
             'payee_id' => $this->affiliate->id,
         ]);
+
+        $integrity = app(PayoutConversionIntegrity::class);
+
+        expect($integrity->hasConversions($payout->id, spl_object_id($payout->getConnection())))->toBeFalse();
 
         AffiliateConversion::create([
             'affiliate_id' => $this->affiliate->id,
@@ -60,7 +64,8 @@ describe('AffiliatePayout Model', function (): void {
             'occurred_at' => now(),
         ]);
 
-        expect(app(PayoutConversionIntegrity::class)->summary($payout->id, $payout->owner_type, $payout->owner_id, spl_object_id($payout->getConnection()))->count)->toBe(2);
+        expect($integrity->hasConversions($payout->id, spl_object_id($payout->getConnection())))->toBeTrue()
+            ->and($integrity->summary($payout->id, $payout->owner_type, $payout->owner_id, spl_object_id($payout->getConnection()))->count)->toBe(2);
     });
 
     test('has many events', function (): void {
