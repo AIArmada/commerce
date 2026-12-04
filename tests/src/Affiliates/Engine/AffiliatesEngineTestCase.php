@@ -101,7 +101,6 @@ abstract class AffiliatesEngineTestCase extends Orchestra
         $schema = $this->engineSchemaName();
         $this->engineSchema = $schema;
 
-        config()->set('affiliates.database.json_column_type', 'jsonb');
         config()->set('database.default', $this->engineConnection);
         config()->set('database.connections.' . $this->engineConnection . '.search_path', $schema);
         DB::purge($this->engineConnection);

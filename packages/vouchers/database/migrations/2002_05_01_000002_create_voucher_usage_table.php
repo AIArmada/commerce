@@ -27,9 +27,8 @@ return new class extends Migration
             $table->string('channel')->nullable();
             $table->nullableUuidMorphs('redeemed_by');
             $table->text('notes')->nullable();
-            $jsonType = commerce_json_column_type('vouchers', 'jsonb');
-            $table->{$jsonType}('target_definition')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('target_definition')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampTz('used_at');
 
             $table->unique(['voucher_id', 'idempotency_key'], 'voucher_usage_idempotency_unique');
@@ -39,11 +38,7 @@ return new class extends Migration
             $table->index(['voucher_id', 'redeemed_by_type', 'redeemed_by_id'], 'voucher_usage_per_user_index');
         });
 
-        $jsonColumnType = commerce_json_column_type('vouchers', 'jsonb');
-
-        if ($jsonColumnType === 'jsonb') {
-            DB::statement("CREATE INDEX voucher_usage_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
-            DB::statement("CREATE INDEX voucher_usage_target_definition_gin_index ON \"{$tableName}\" USING GIN (\"target_definition\")");
-        }
+        DB::statement("CREATE INDEX voucher_usage_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
+        DB::statement("CREATE INDEX voucher_usage_target_definition_gin_index ON \"{$tableName}\" USING GIN (\"target_definition\")");
     }
 };

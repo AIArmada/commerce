@@ -15,10 +15,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('engagement', 'jsonb');
         $tableName = (string) config('engagement.database.tables.follows', 'follows');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('follower_type')->index();
             $table->uuid('follower_id')->index();
@@ -28,13 +27,13 @@ return new class extends Migration
             $table->index(['followable_type', 'followable_id']);
             $table->string('status')->index();
             $table->string('notification_level')->nullable()->index();
-            $table->{$jsonType}('notification_preferences')->nullable();
+            $table->jsonb('notification_preferences')->nullable();
             $table->timestampTz('followed_at')->nullable()->index();
             $table->timestampTz('muted_at')->nullable();
             $table->timestampTz('unfollowed_at')->nullable()->index();
             $table->timestampTz('blocked_at')->nullable();
             $table->string('source')->nullable()->index();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
             $table->index(

@@ -158,7 +158,6 @@ abstract class CashPostingTestCase extends Orchestra
         $app['config']->set('affiliates.owner.enabled', false);
         $app['config']->set('affiliates.owner.include_global', false);
         $app['config']->set('affiliates.registration.approval_mode', 'admin');
-        $app['config']->set('affiliates.database.json_column_type', 'jsonb');
     }
 
     protected function getPackageProviders($app): array

@@ -101,7 +101,7 @@ it('enforces portable global and active wallet uniqueness on the configured engi
 
 it('matches structured voucher cart conditions on the configured engine', function (): void {
     Schema::create('engine_conditions', function (Blueprint $table): void {
-        $table->json('conditions')->nullable();
+        $table->jsonb('conditions')->nullable();
     });
 
     $model = new class extends Model

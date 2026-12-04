@@ -56,7 +56,6 @@ abstract class CartEngineTestCase extends Orchestra
         $app['config']->set('auth.providers.users.model', User::class);
         $app['config']->set('cart.storage', 'database');
         $app['config']->set('cart.database.table', 'carts');
-        $app['config']->set('cart.database.json_column_type', 'jsonb');
         $app['config']->set('cart.money.default_currency', 'USD');
         $app['config']->set('cart.events', false);
     }
@@ -75,7 +74,6 @@ abstract class CartEngineTestCase extends Orchestra
         }
 
         $this->assertDisposableEngineDatabase($params['database']);
-        config()->set('cart.database.json_column_type', 'jsonb');
         config()->set('database.default', $this->engineConnection);
         DB::purge($this->engineConnection);
         $this->provisionEngineDatabase($params);

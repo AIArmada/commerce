@@ -38,7 +38,6 @@ function taxPostgresSetup(): array
     config([
         'database.connections.tax_pg_first' => $config,
         'database.connections.tax_pg_second' => $config,
-        'tax.database.json_column_type' => 'jsonb',
         'tax.owner.enabled' => false,
         'tax.owner.include_global' => false,
         'tax.owner.auto_assign_on_create' => true,

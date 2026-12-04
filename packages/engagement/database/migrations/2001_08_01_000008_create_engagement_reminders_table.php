@@ -15,12 +15,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('engagement', 'jsonb');
         $tableName = (string) config('engagement.database.tables.reminders', 'reminders');
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
 
-        $schema->create($tableName, function (Blueprint $table) use ($jsonType): void {
+        $schema->create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('remindable_type')->index();
             $table->uuid('remindable_id')->index();
@@ -41,7 +40,7 @@ return new class extends Migration
             $table->timestampTz('failed_at')->nullable();
             $table->timestampTz('expires_at')->nullable();
             $table->text('failure_reason')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->uuid('claim_token')->nullable();
             $table->timestampTz('claimed_at')->nullable();
             $table->timestampTz('claim_expires_at')->nullable();

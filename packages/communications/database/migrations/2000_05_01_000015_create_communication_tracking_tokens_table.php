@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('communications', 'jsonb');
-
-        Schema::create(config('communications.database.tables.tracking_tokens', 'communication_tracking_tokens'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('communications.database.tables.tracking_tokens', 'communication_tracking_tokens'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('delivery_id');
@@ -24,7 +22,7 @@ return new class extends Migration
             $table->timestampTz('first_used_at')->nullable();
             $table->timestampTz('last_used_at')->nullable();
             $table->timestampTz('revoked_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['delivery_id', 'kind']);

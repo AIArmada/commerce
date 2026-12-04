@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('communications', 'jsonb');
-
-        Schema::create(config('communications.database.tables.notification_inboxes', 'notification_inboxes'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('communications.database.tables.notification_inboxes', 'notification_inboxes'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->nullableUuidMorphs('recipient');
@@ -22,7 +20,7 @@ return new class extends Migration
             $table->string('trigger');
             $table->string('title');
             $table->text('body')->nullable();
-            $table->{$jsonType}('data')->nullable();
+            $table->jsonb('data')->nullable();
             $table->timestampTz('read_at')->nullable();
             $table->timestampTz('archived_at')->nullable();
             $table->timestampTz('scheduled_at')->nullable();

@@ -48,10 +48,10 @@ abstract class ProductsTestCase extends Orchestra
             $table->string('disk');
             $table->string('conversions_disk')->nullable();
             $table->unsignedBigInteger('size');
-            $table->json('manipulations');
-            $table->json('custom_properties');
-            $table->json('generated_conversions');
-            $table->json('responsive_images');
+            $table->jsonb('manipulations');
+            $table->jsonb('custom_properties');
+            $table->jsonb('generated_conversions');
+            $table->jsonb('responsive_images');
             $table->unsignedInteger('order_column')->nullable()->index();
             $table->nullableTimestamps();
         });
@@ -61,8 +61,8 @@ abstract class ProductsTestCase extends Orchestra
 
         Schema::create('tags', function (Blueprint $table): void {
             $table->id();
-            $table->json('name');
-            $table->json('slug');
+            $table->jsonb('name');
+            $table->jsonb('slug');
             $table->string('type')->nullable();
             $table->integer('order_column')->nullable();
             $table->timestamps();

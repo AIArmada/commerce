@@ -15,8 +15,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('engagement', 'jsonb');
-        Schema::create(config('engagement.database.tables.shares', 'engagement_shares'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('engagement.database.tables.shares', 'engagement_shares'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('sharer_type')->nullable()->index();
             $table->uuid('sharer_id')->nullable()->index();
@@ -34,7 +33,7 @@ return new class extends Migration
             $table->timestampTz('expired_at')->nullable()->index();
             $table->timestampTz('failed_at')->nullable();
             $table->text('failure_reason')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
             $table->index(['sharer_type', 'sharer_id']);

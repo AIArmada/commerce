@@ -26,7 +26,7 @@ final class VoucherCartConditionQuery
         return $query
             ->whereNotNull($column)
             ->whereRaw(
-                new IdentifierExpression('%s::jsonb @> ?::jsonb', [$column]),
+                new IdentifierExpression('%s @> ?::jsonb', [$column]),
                 [json_encode([[
                     'type' => 'voucher',
                     'attributes' => ['voucher_code' => $voucherCode],

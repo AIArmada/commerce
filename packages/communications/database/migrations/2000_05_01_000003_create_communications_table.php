@@ -10,13 +10,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('communications', 'jsonb');
         $tableName = (string) config('communications.database.tables.communications', 'communications');
 
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
 
-        $schema->create($tableName, function (Blueprint $table) use ($jsonType): void {
+        $schema->create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('batch_id')->nullable()->index();
@@ -41,7 +40,7 @@ return new class extends Migration
             $table->timestampTz('cancelled_at')->nullable();
             $table->timestampTz('failed_at')->nullable();
             $table->timestampTz('expires_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['status', 'scheduled_at']);

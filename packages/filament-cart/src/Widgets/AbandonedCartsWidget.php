@@ -95,7 +95,7 @@ final class AbandonedCartsWidget extends BaseWidget
     /**
      * Apply a metadata search clause.
      *
-     * PostgreSQL JSON/JSONB columns cannot be searched with LIKE directly,
+     * PostgreSQL JSONB columns cannot be searched with LIKE directly,
      * so cast metadata to text first.
      *
      * @param  Builder<Cart>  $query

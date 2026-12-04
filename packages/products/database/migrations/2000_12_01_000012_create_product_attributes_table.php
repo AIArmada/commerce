@@ -14,8 +14,6 @@ return new class extends Migration
         $tableName = (string) config('products.database.tables.attributes', 'product_attributes');
 
         Schema::create($tableName, function (Blueprint $table): void {
-            $jsonColumnType = commerce_json_column_type('products', 'jsonb');
-
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -25,8 +23,8 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->string('type')->default('text');
 
-            $table->{$jsonColumnType}('validation')->nullable();
-            $table->{$jsonColumnType}('options')->nullable();
+            $table->jsonb('validation')->nullable();
+            $table->jsonb('options')->nullable();
 
             $table->boolean('is_required')->default(false);
             $table->boolean('is_filterable')->default(false);

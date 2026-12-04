@@ -87,11 +87,9 @@ function engagementPostgresSetup(): array
     config([
         'database.connections.engagement_pg_first' => $config,
         'database.connections.engagement_pg_second' => $config,
-        'engagement.database.json_column_type' => 'jsonb',
         'engagement.owner.enabled' => true,
         'engagement.owner.include_global' => false,
         'engagement.owner.auto_assign_on_create' => true,
-        'communications.database.json_column_type' => 'jsonb',
         'communications.owner.enabled' => true,
         'communications.owner.include_global' => false,
         'communications.owner.auto_assign_on_create' => true,

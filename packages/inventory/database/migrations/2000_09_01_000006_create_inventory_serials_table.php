@@ -40,8 +40,7 @@ return new class extends Migration
             $table->string('purchase_order_number')->nullable();
 
             $table->text('notes')->nullable();
-            $jsonType = commerce_json_column_type('inventory', 'jsonb');
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->nullableUuidMorphs('owner');
 

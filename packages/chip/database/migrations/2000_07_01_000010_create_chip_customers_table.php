@@ -12,21 +12,17 @@ return new class extends Migration
     public function up(): void
     {
         $table = (string) config('chip.database.table_prefix', 'chip_') . 'customers';
-        $jsonType = (string) commerce_json_column_type('chip', 'jsonb');
-
-        Schema::create($table, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($table, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuidMorphs('subject');
             $table->nullableUuidMorphs('owner');
             $table->string('chip_customer_id')->index();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->unique(['subject_type', 'subject_id']);
         });
 
-        if ($jsonType === 'jsonb') {
-            DB::statement("CREATE INDEX chip_customers_metadata_gin_index ON \"{$table}\" USING GIN (\"metadata\")");
-        }
+        DB::statement("CREATE INDEX chip_customers_metadata_gin_index ON \"{$table}\" USING GIN (\"metadata\")");
     }
 };

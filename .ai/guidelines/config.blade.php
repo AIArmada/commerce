@@ -10,7 +10,7 @@
 - Filament packages: Navigation -> Tables -> Features -> Resources.
 
 ## JSON Columns
-- Any package that uses JSON columns in migrations must define and use a `json_column_type` setting so the column type stays configurable.
+- JSONB is mandatory for database JSON columns; do not expose a configurable JSON column type.
 
 ## Verification
 - Find config reads: `rg -n -- "config\('" packages/*/src packages/*/config`

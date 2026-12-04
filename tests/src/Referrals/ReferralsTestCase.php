@@ -123,12 +123,12 @@ abstract class ReferralsTestCase extends BaseTestCase
                 $table->unsignedInteger('invite_expiry_days')->nullable();
                 $table->unsignedInteger('max_invites_per_referrer')->nullable();
                 $table->unsignedInteger('max_qualified_per_referrer_per_month')->nullable();
-                $table->json('referrer_reward')->nullable();
-                $table->json('referee_reward')->nullable();
+                $table->jsonb('referrer_reward')->nullable();
+                $table->jsonb('referee_reward')->nullable();
                 $table->string('currency', 3);
                 $table->timestampTz('starts_at')->nullable();
                 $table->timestampTz('ends_at')->nullable();
-                $table->json('metadata')->nullable();
+                $table->jsonb('metadata')->nullable();
                 $table->timestampsTz();
             });
         }
@@ -149,7 +149,7 @@ abstract class ReferralsTestCase extends BaseTestCase
                 $table->timestampTz('rewarded_at')->nullable();
                 $table->timestampTz('expired_at')->nullable();
                 $table->timestampTz('revoked_at')->nullable();
-                $table->json('metadata')->nullable();
+                $table->jsonb('metadata')->nullable();
                 $table->timestampsTz();
                 $table->index(['program_id', 'invitee_hash', 'status']);
             });
@@ -166,13 +166,13 @@ abstract class ReferralsTestCase extends BaseTestCase
                 $table->unsignedBigInteger('amount_minor')->nullable();
                 $table->unsignedInteger('points')->nullable();
                 $table->string('currency', 3)->nullable();
-                $table->json('spec');
+                $table->jsonb('spec');
                 $table->string('status');
                 $table->string('idempotency_key', 64)->unique();
                 $table->string('external_reference')->nullable();
                 $table->timestampTz('fulfilled_at')->nullable();
                 $table->timestampTz('reversed_at')->nullable();
-                $table->json('metadata')->nullable();
+                $table->jsonb('metadata')->nullable();
                 $table->timestampsTz();
                 $table->unique(['invite_id', 'side']);
             });

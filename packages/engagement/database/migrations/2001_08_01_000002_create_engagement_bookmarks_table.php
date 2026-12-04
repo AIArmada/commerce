@@ -15,10 +15,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('engagement', 'jsonb');
         $tableName = (string) config('engagement.database.tables.bookmarks', 'bookmarks');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('bookmarker_type')->index();
             $table->uuid('bookmarker_id')->index();
@@ -32,7 +31,7 @@ return new class extends Migration
             $table->timestampTz('removed_at')->nullable()->index();
             $table->timestampTz('archived_at')->nullable();
             $table->string('source')->nullable()->index();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
             $table->unique(['bookmarker_type', 'bookmarker_id', 'bookmarkable_type', 'bookmarkable_id', 'owner_type', 'owner_id'], 'engagement_bookmarks_actor_subject_unique');

@@ -21,7 +21,7 @@ beforeEach(function (): void {
             $table->text('description')->nullable();
             $table->string('type');
             $table->string('target');
-            $table->json('target_definition')->nullable();
+            $table->jsonb('target_definition')->nullable();
             $table->string('value');
             $table->string('operator')->nullable();
             $table->boolean('is_charge')->default(false);
@@ -30,8 +30,8 @@ beforeEach(function (): void {
             $table->boolean('is_percentage')->default(false);
             $table->string('parsed_value')->nullable();
             $table->integer('order')->default(0);
-            $table->json('attributes')->nullable();
-            $table->json('rules')->nullable();
+            $table->jsonb('attributes')->nullable();
+            $table->jsonb('rules')->nullable();
             $table->boolean('is_active')->default(true);
             $table->boolean('is_global')->default(false);
             $table->nullableUuidMorphs('owner');

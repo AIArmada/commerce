@@ -134,7 +134,6 @@ final class RewardLedgerWorkerDb
     {
         $database = self::createWorkerDatabase($test);
         $previous = self::useWorkerDatabase($database);
-        config(['rewards.database.json_column_type' => 'jsonb']);
         self::migrateWorkerDatabase();
 
         return [$database, $previous];

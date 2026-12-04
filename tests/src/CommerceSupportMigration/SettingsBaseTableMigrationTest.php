@@ -85,7 +85,8 @@ it('creates and re-creates settings before pricing settings migrations', functio
     $this->artisan('migrate:fresh')->assertExitCode(0);
 
     expect(Schema::hasTable('settings'))->toBeTrue()
-        ->and(settingsMigrationIsRegistered())->toBeTrue();
+        ->and(settingsMigrationIsRegistered())->toBeTrue()
+        ->and(Schema::getColumnType('settings', 'payload'))->toBe('jsonb');
 
     expectSettingsToMatchDefaults();
 
@@ -120,7 +121,7 @@ return new class extends Migration
             $table->string('group');
             $table->string('name');
             $table->boolean('locked')->default(false);
-            $table->json('payload');
+            $table->jsonb('payload');
             $table->timestamps();
             $table->unique(['group', 'name']);
         });

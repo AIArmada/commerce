@@ -11,8 +11,6 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create(config('products.database.tables.option_values', 'product_option_values'), function (Blueprint $table): void {
-            $jsonColumnType = commerce_json_column_type('products', 'jsonb');
-
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -25,7 +23,7 @@ return new class extends Migration
             $table->string('swatch_color', 7)->nullable();
             $table->string('swatch_image')->nullable();
 
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestampsTz();
 

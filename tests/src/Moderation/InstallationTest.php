@@ -64,7 +64,6 @@ test('concrete actions resolve consistently as singletons', function (): void {
 test('helper functions config sources resolve correctly', function (): void {
     expect(config('moderation.database.tables.blocks'))->toBe('moderation_blocks');
     expect(config('moderation.database.tables.moderation_actions'))->toBe('moderation_actions');
-    expect(commerce_json_column_type('moderation'))->toBeString()->not->toBeEmpty();
 });
 
 test('blockable morph uses a UUID column', function (): void {

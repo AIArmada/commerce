@@ -11,10 +11,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('communications', 'jsonb');
         $tableName = config('communications.database.tables.threads', 'communication_threads');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('subject_type')->nullable();
@@ -27,7 +26,7 @@ return new class extends Migration
             $table->timestampTz('last_communication_at')->nullable();
             $table->timestampTz('closed_at')->nullable();
             $table->timestampTz('archived_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['owner_type', 'owner_id', 'status', 'last_communication_at']);

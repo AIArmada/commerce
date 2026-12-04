@@ -15,10 +15,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('engagement', 'jsonb');
         $tableName = (string) config('engagement.database.tables.reactions', 'reactions');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('reactor_type')->index();
             $table->uuid('reactor_id')->index();
@@ -31,7 +30,7 @@ return new class extends Migration
             $table->timestampTz('reacted_at')->nullable()->index();
             $table->timestampTz('removed_at')->nullable()->index();
             $table->string('source')->nullable()->index();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
             $table->unique(['reactor_type', 'reactor_id', 'reactable_type', 'reactable_id', 'reaction_type', 'owner_type', 'owner_id'], 'engagement_reactions_actor_subject_type_unique');

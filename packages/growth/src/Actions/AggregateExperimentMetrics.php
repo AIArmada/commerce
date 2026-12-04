@@ -26,7 +26,6 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use stdClass;
 
 final class AggregateExperimentMetrics
@@ -748,17 +747,11 @@ final class AggregateExperimentMetrics
      */
     private function unionNullCasts(): array
     {
-        $jsonType = commerce_json_column_type('signals', 'jsonb');
-
         return [
             'uuid' => 'CAST(NULL AS uuid)',
             'timestamptz' => 'CAST(NULL AS timestamptz)',
             'bigint' => 'CAST(NULL AS bigint)',
-            'json' => match ($jsonType) {
-                'json' => 'CAST(NULL AS json)',
-                'jsonb' => 'CAST(NULL AS jsonb)',
-                default => throw new RuntimeException("Unsupported JSON column type [{$jsonType}] for experiment metric aggregation."),
-            },
+            'json' => 'CAST(NULL AS jsonb)',
         ];
     }
 

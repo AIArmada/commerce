@@ -80,7 +80,6 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $schema = $this->engineSchemaName();
         $this->engineSchema = $schema;
 
-        config()->set('communications.database.json_column_type', 'jsonb');
         config()->set('database.default', $this->engineConnection);
         config()->set('database.connections.' . $this->engineConnection . '.search_path', $schema);
         config()->set('database.connections.' . $this->engineConnection . '.application_name', 'comeng_' . $schema);

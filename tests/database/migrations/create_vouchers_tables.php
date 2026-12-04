@@ -27,7 +27,7 @@ return new class extends Migration
             $table->datetime('starts_at')->nullable();
             $table->datetime('expires_at')->nullable();
             $table->string('status')->default('active');
-            $table->json('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamps();
         });
 
@@ -38,11 +38,11 @@ return new class extends Migration
             $table->string('cart_identifier')->nullable();
             $table->decimal('discount_amount', 10, 2);
             $table->string('currency', 3);
-            $table->json('cart_snapshot')->nullable();
+            $table->jsonb('cart_snapshot')->nullable();
             $table->string('channel')->default('automatic');
             $table->nullableMorphs('redeemed_by');
             $table->text('notes')->nullable();
-            $table->json('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamp('used_at');
         });
 
@@ -55,7 +55,7 @@ return new class extends Migration
             $table->timestamp('claimed_at')->nullable();
             $table->boolean('is_redeemed')->default(false);
             $table->timestamp('redeemed_at')->nullable();
-            $table->json('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamps();
 
             $table->index('is_claimed');

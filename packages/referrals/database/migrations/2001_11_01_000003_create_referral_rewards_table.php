@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = (string) commerce_json_column_type('referrals', (string) config('referrals.database.json_column_type', 'jsonb'));
-
-        Schema::create(config('referrals.database.tables.rewards', 'referral_rewards'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('referrals.database.tables.rewards', 'referral_rewards'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('invite_id')->index();
             $table->foreignUuid('program_id')->index();
@@ -22,13 +20,13 @@ return new class extends Migration
             $table->unsignedBigInteger('amount_minor')->nullable();
             $table->unsignedBigInteger('points')->nullable();
             $table->char('currency', 3)->nullable();
-            $table->{$jsonType}('spec');
+            $table->jsonb('spec');
             $table->string('status', 16)->default('pending')->index();
             $table->string('idempotency_key', 64)->unique();
             $table->string('external_reference')->nullable();
             $table->timestampTz('fulfilled_at')->nullable();
             $table->timestampTz('reversed_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->unique(['invite_id', 'side'], 'referral_rewards_invite_side_unique');

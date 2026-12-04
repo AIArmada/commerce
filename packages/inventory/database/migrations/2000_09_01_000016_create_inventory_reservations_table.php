@@ -12,13 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('inventory.database.tables.reservations', 'inventory_reservations');
-        $jsonType = commerce_json_column_type('inventory', 'jsonb');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('reference');
             $table->string('status')->default('reserved');
-            $table->{$jsonType}('line_snapshot');
+            $table->jsonb('line_snapshot');
             $table->nullableUuidMorphs('owner');
             $table->uuid('order_id')->nullable()->index();
             $table->integer('ttl_seconds')->default(900);

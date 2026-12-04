@@ -14,8 +14,6 @@ return new class extends Migration
         $tableName = (string) config('products.database.tables.variants', 'product_variants');
 
         Schema::create($tableName, function (Blueprint $table): void {
-            $jsonColumnType = commerce_json_column_type('products', 'jsonb');
-
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -43,7 +41,7 @@ return new class extends Migration
             $table->boolean('is_enabled')->default(true);
             $table->timestampTz('deactivated_at')->nullable();
 
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestampsTz();
 

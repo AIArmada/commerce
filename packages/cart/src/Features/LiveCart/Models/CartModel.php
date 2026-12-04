@@ -319,7 +319,7 @@ class CartModel extends Model implements Auditable
     protected function withItems(Builder $query): void
     {
         $query->whereNotNull('items')
-            ->whereRaw("items::jsonb NOT IN ('[]'::jsonb, '{}'::jsonb, 'null'::jsonb)");
+            ->whereRaw("items NOT IN ('[]'::jsonb, '{}'::jsonb, 'null'::jsonb)");
     }
 
     /**

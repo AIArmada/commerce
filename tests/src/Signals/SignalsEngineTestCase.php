@@ -81,7 +81,6 @@ abstract class SignalsEngineTestCase extends Orchestra
         }
 
         $this->assertDisposableEngineDatabase($params['database']);
-        config()->set('signals.database.json_column_type', 'jsonb');
         config()->set('database.default', $this->engineConnection);
         DB::purge($this->engineConnection);
         DB::purge($this->engineSecondConnection);

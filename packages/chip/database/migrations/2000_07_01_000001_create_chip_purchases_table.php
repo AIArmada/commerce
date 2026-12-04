@@ -19,10 +19,9 @@ return new class extends Migration
             $table->bigInteger('created_on');
             $table->bigInteger('updated_on');
 
-            $jsonType = (string) commerce_json_column_type('chip', 'jsonb');
-            $table->{$jsonType}('client');
+            $table->jsonb('client');
 
-            $table->{$jsonType}('purchase');
+            $table->jsonb('purchase');
 
             $table->uuid('brand_id');
             $table->uuid('company_id')->nullable();
@@ -30,11 +29,11 @@ return new class extends Migration
             $table->uuid('billing_template_id')->nullable();
             $table->uuid('client_id')->nullable();
 
-            $table->{$jsonType}('payment')->nullable();
+            $table->jsonb('payment')->nullable();
 
-            $table->{$jsonType}('issuer_details');
-            $table->{$jsonType}('transaction_data');
-            $table->{$jsonType}('status_history');
+            $table->jsonb('issuer_details');
+            $table->jsonb('transaction_data');
+            $table->jsonb('status_history');
 
             $table->string('status', 32)
                 ->default('created')
@@ -73,9 +72,9 @@ return new class extends Migration
                 ->comment('Backed by CHIP refund availability values.');
             $table->unsignedBigInteger('refundable_amount')->default(0);
 
-            $table->{$jsonType}('currency_conversion')->nullable();
+            $table->jsonb('currency_conversion')->nullable();
 
-            $table->{$jsonType}('payment_method_whitelist')->nullable();
+            $table->jsonb('payment_method_whitelist')->nullable();
 
             $table->string('success_redirect', 500)->nullable();
             $table->string('failure_redirect', 500)->nullable();
@@ -97,7 +96,7 @@ return new class extends Migration
             $table->boolean('marked_as_paid')->default(false);
             $table->string('order_id')->nullable();
 
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->char('idempotency_scope_hash', 64)->nullable()->unique();
 
             $table->nullableMorphs('owner');
@@ -115,19 +114,17 @@ return new class extends Migration
             $table->index(['status', 'created_at']);
         });
 
-        if (commerce_json_column_type('chip', 'jsonb') === 'jsonb') {
-            $tableName = $tablePrefix . 'purchases';
-            DB::statement("CREATE INDEX chip_purchases_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
+        $tableName = $tablePrefix . 'purchases';
+        DB::statement("CREATE INDEX chip_purchases_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
 
-            DB::statement("
-                CREATE INDEX chip_purchases_metadata_cart_id_idx
-                ON {$tablePrefix}purchases ((metadata->>'cart_id'))
-            ");
+        DB::statement("
+            CREATE INDEX chip_purchases_metadata_cart_id_idx
+            ON {$tablePrefix}purchases ((metadata->>'cart_id'))
+        ");
 
-            DB::statement("
-                CREATE INDEX chip_purchases_status_cart_id_idx
-                ON {$tablePrefix}purchases (status, ((metadata->>'cart_id')))
-            ");
-        }
+        DB::statement("
+            CREATE INDEX chip_purchases_status_cart_id_idx
+            ON {$tablePrefix}purchases (status, ((metadata->>'cart_id')))
+        ");
     }
 };

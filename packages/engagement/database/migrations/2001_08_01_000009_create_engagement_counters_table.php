@@ -15,12 +15,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('engagement', 'jsonb');
         $tableName = (string) config('engagement.database.tables.engagement_counters', 'engagement_counters');
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
 
-        $schema->create($tableName, function (Blueprint $table) use ($jsonType): void {
+        $schema->create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('subject_type')->index();
             $table->uuid('subject_id')->index();
@@ -28,7 +27,7 @@ return new class extends Migration
             $table->string('counter_key')->default('');
             $table->bigInteger('count_value')->default(0);
             $table->timestampTz('recalculated_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
 

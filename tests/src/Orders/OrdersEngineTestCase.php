@@ -97,7 +97,6 @@ abstract class OrdersEngineTestCase extends Orchestra
         }
 
         $this->assertDisposableEngineDatabase($params['database']);
-        config()->set('orders.database.json_column_type', 'jsonb');
         config()->set('database.default', $this->engineConnection);
         DB::purge($this->engineConnection);
         $this->provisionEngineDatabase($params);

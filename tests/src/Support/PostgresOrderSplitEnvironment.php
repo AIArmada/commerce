@@ -20,12 +20,6 @@ final class PostgresOrderSplitEnvironment
 
     private ?string $originalOrdersConnection = null;
 
-    private ?string $originalOrdersJsonType = null;
-
-    private ?string $originalEventsJsonType = null;
-
-    private ?string $originalTicketingJsonType = null;
-
     private mixed $originalEventsOwner = null;
 
     private mixed $originalTicketingOwner = null;
@@ -43,9 +37,6 @@ final class PostgresOrderSplitEnvironment
     ) {
         $this->originalDefaultConnection = DB::getDefaultConnection();
         $this->originalOrdersConnection = config('orders.database.connection');
-        $this->originalOrdersJsonType = config('orders.database.json_column_type');
-        $this->originalEventsJsonType = config('events.database.json_column_type');
-        $this->originalTicketingJsonType = config('ticketing.database.json_column_type');
         $this->originalEventsOwner = config('events.owner.enabled');
         $this->originalTicketingOwner = config('ticketing.owner.enabled');
         $this->originalOrdersOwner = config('orders.owner.enabled');
@@ -144,9 +135,6 @@ final class PostgresOrderSplitEnvironment
 
         config([
             'orders.database.connection' => $this->originalOrdersConnection,
-            'orders.database.json_column_type' => $this->originalOrdersJsonType,
-            'events.database.json_column_type' => $this->originalEventsJsonType,
-            'ticketing.database.json_column_type' => $this->originalTicketingJsonType,
             'events.owner.enabled' => $this->originalEventsOwner,
             'ticketing.owner.enabled' => $this->originalTicketingOwner,
             'orders.owner.enabled' => $this->originalOrdersOwner,
@@ -166,9 +154,6 @@ final class PostgresOrderSplitEnvironment
             'database.connections.' . self::ORDER_CONNECTION => $order,
             'database.connections.' . self::CHILD_CONNECTION => $child,
             'orders.database.connection' => self::ORDER_CONNECTION,
-            'orders.database.json_column_type' => 'jsonb',
-            'events.database.json_column_type' => 'jsonb',
-            'ticketing.database.json_column_type' => 'jsonb',
             'events.owner.enabled' => false,
             'ticketing.owner.enabled' => false,
             'orders.owner.enabled' => false,

@@ -131,8 +131,8 @@ abstract class CashierChipTestCase extends Orchestra
                 $table->nullableUuidMorphs('subject', 'subject');
                 $table->string('event')->nullable();
                 $table->nullableUuidMorphs('causer', 'causer');
-                $table->json('attribute_changes')->nullable();
-                $table->json('properties')->nullable();
+                $table->jsonb('attribute_changes')->nullable();
+                $table->jsonb('properties')->nullable();
                 $table->timestamps();
             });
         }

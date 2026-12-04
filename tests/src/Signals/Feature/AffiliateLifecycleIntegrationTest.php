@@ -72,7 +72,7 @@ beforeEach(function (): void {
         $table->unsignedInteger('commission_rate')->default(1000);
         $table->string('currency', 3)->default('MYR');
         $table->string('default_voucher_code')->nullable();
-        $table->json('metadata')->nullable();
+        $table->jsonb('metadata')->nullable();
         $table->nullableUuidMorphs('owner');
         $table->timestamps();
     });
@@ -85,7 +85,7 @@ beforeEach(function (): void {
         $table->string('visibility', 32)->default('private');
         $table->boolean('requires_approval')->default(true);
         $table->nullableUuidMorphs('owner');
-        $table->json('eligibility_rules')->nullable();
+        $table->jsonb('eligibility_rules')->nullable();
         $table->timestamps();
     });
 
@@ -126,7 +126,7 @@ beforeEach(function (): void {
         $table->integer('risk_points');
         $table->string('severity', 20);
         $table->string('description');
-        $table->json('evidence')->nullable();
+        $table->jsonb('evidence')->nullable();
         $table->string('status', 20)->default('detected');
         $table->timestamp('detected_at');
         $table->timestamp('reviewed_at')->nullable();
