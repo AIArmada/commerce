@@ -27,8 +27,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql:rw,size=1g
-          --shm-size=256m
+          --shm-size=512m
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
@@ -57,6 +56,10 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           coverage: pcov
+      - name: Configure PostgreSQL test locks
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/configure-postgres-tests.sh
       # NOTE: plain `--tia` on purpose — Pest 5 skips TIA recording when a
       # coverage report is active ("narrows the edges it could record").
       # TIA still uses the coverage driver (PCOV) internally to record.

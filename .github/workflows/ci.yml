@@ -347,16 +347,7 @@ jobs:
       - name: Configure PostgreSQL test locks
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          docker exec "$POSTGRES_CONTAINER" psql -U postgres -d commerce_test -c 'ALTER SYSTEM SET max_locks_per_transaction = 1024'
-          docker restart "$POSTGRES_CONTAINER"
-          for ((attempt = 1; attempt <= 30; attempt++)); do
-            if docker exec "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d commerce_test; then
-              exit 0
-            fi
-            sleep 1
-          done
-          exit 1
+        run: bash .github/scripts/configure-postgres-tests.sh
       - name: Run Pest
         env:
           ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
@@ -417,6 +408,10 @@ jobs:
           echo "AFFILIATE_PDF_NODE_MODULES=$RUNNER_TEMP/affiliate-pdf/node_modules" >> "$GITHUB_ENV"
           echo "AFFILIATE_PDF_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Configure PostgreSQL test locks
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/configure-postgres-tests.sh
       - name: Verify real affiliate PDFs
         env:
           AFFILIATE_REAL_PDF_TEST: '1'
