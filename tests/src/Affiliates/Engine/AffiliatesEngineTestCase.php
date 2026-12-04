@@ -22,8 +22,8 @@ use Throwable;
  * Opt-in PostgreSQL integration base case for affiliates identity races.
  *
  * Set `AFFILIATES_ENGINE_PGSQL_DATABASE` to a disposable `affeng_` database;
- * host, port, and user can be set with the matching `_HOST`, `_PORT`, and
- * `_USER` variables. Tests skip when no database is configured.
+ * host, port, user, and password can be set with `_HOST`, `_PORT`,
+ * `_USER`, and `_PASSWORD` variables. Tests skip when no database is configured.
  *
  * Every test provisions its own `affeng_`-prefixed schema inside that
  * disposable database and points the engine connection's `search_path` at it,
@@ -133,6 +133,7 @@ abstract class AffiliatesEngineTestCase extends Orchestra
             $pdo = new PDO(
                 'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=' . $params['database'],
                 $params['user'],
+                $params['password'],
             );
             $pdo->exec('DROP SCHEMA IF EXISTS "' . str_replace('"', '""', $schema) . '" CASCADE');
         } catch (Throwable) {
@@ -185,7 +186,7 @@ abstract class AffiliatesEngineTestCase extends Orchestra
         return 'affeng_t_' . $token . '_' . bin2hex(random_bytes(4));
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params @return array<string, mixed> */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params @return array<string, mixed> */
     private function engineConnectionConfig(array $params): array
     {
         return [
@@ -194,7 +195,7 @@ abstract class AffiliatesEngineTestCase extends Orchestra
             'port' => $params['port'],
             'database' => $params['database'] !== '' ? $params['database'] : 'postgres',
             'username' => $params['user'],
-            'password' => '',
+            'password' => $params['password'],
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
@@ -204,7 +205,7 @@ abstract class AffiliatesEngineTestCase extends Orchestra
         ];
     }
 
-    /** @return array{host: string, port: string, user: string, database: string} */
+    /** @return array{host: string, port: string, user: string, password: string, database: string} */
     private function engineParams(): array
     {
         $prefix = 'AFFILIATES_ENGINE_PGSQL';
@@ -214,11 +215,12 @@ abstract class AffiliatesEngineTestCase extends Orchestra
             'host' => $read('HOST', '127.0.0.1'),
             'port' => $read('PORT', '5432'),
             'user' => $read('USER', 'postgres'),
+            'password' => $read('PASSWORD', ''),
             'database' => mb_trim($read('DATABASE', '')),
         ];
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params */
     private function provisionEngineDatabase(array $params): void
     {
         $database = $params['database'];
@@ -226,6 +228,7 @@ abstract class AffiliatesEngineTestCase extends Orchestra
         $pdo = new PDO(
             'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=postgres',
             $params['user'],
+            $params['password'],
         );
         $exists = $pdo->query("SELECT 1 FROM pg_database WHERE datname = '" . str_replace("'", "''", $database) . "'")->fetchColumn();
 
@@ -241,7 +244,7 @@ abstract class AffiliatesEngineTestCase extends Orchestra
         }
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params */
     private function provisionEngineSchema(array $params, string $schema): void
     {
         $this->assertDisposableEngineSchema($schema);
@@ -249,11 +252,12 @@ abstract class AffiliatesEngineTestCase extends Orchestra
         $pdo = new PDO(
             'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=' . $params['database'],
             $params['user'],
+            $params['password'],
         );
         $pdo->exec('CREATE SCHEMA IF NOT EXISTS "' . str_replace('"', '""', $schema) . '"');
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params */
     /** Claimant stand-ins: the claim stores morph strings, but race workers resolve them, so the table must exist. */
     private function provisionEngineUsers(): void
     {

@@ -24,7 +24,7 @@ final class RewardLedgerWorkerDb
             'port' => 45432,
             'database' => 'share_rewards_test',
             'username' => 'share_rewards_test',
-            'password' => '',
+            'password' => (string) (getenv('REWARDS_ENGINE_PGSQL_PASSWORD') ?: ''),
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,

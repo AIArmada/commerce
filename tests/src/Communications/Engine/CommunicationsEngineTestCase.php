@@ -115,6 +115,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
             $pdo = new PDO(
                 'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=' . $params['database'],
                 $params['user'],
+                $params['password'],
             );
             $pdo->exec('DROP SCHEMA IF EXISTS "' . str_replace('"', '""', $schema) . '" CASCADE');
         } catch (Throwable) {
@@ -173,7 +174,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
             'port' => $params['port'],
             'database' => $params['database'] !== '' ? $params['database'] : 'postgres',
             'username' => $params['user'],
-            'password' => '',
+            'password' => $params['password'],
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
@@ -184,7 +185,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
     }
 
     /**
-     * @return array{host: string, port: string, user: string, database: string}
+     * @return array{host: string, port: string, user: string, password: string, database: string}
      */
     private function engineParams(): array
     {
@@ -195,12 +196,13 @@ abstract class CommunicationsEngineTestCase extends Orchestra
             'host' => $read('HOST', '127.0.0.1'),
             'port' => $read('PORT', '5432'),
             'user' => $read('USER', 'postgres'),
+            'password' => $read('PASSWORD', ''),
             'database' => mb_trim($read('DATABASE', '')),
         ];
     }
 
     /**
-     * @param  array{host: string, port: string, user: string, database: string}  $params
+     * @param  array{host: string, port: string, user: string, password: string, database: string}  $params
      */
     private function provisionEngineDatabase(array $params): void
     {
@@ -209,6 +211,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $pdo = new PDO(
             'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=postgres',
             $params['user'],
+            $params['password'],
         );
         $exists = $pdo->query("SELECT 1 FROM pg_database WHERE datname = '" . str_replace("'", "''", $database) . "'")->fetchColumn();
 
@@ -226,7 +229,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
     }
 
     /**
-     * @param  array{host: string, port: string, user: string, database: string}  $params
+     * @param  array{host: string, port: string, user: string, password: string, database: string}  $params
      */
     private function provisionEngineSchema(array $params, string $schema): void
     {
@@ -235,6 +238,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $pdo = new PDO(
             'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=' . $params['database'],
             $params['user'],
+            $params['password'],
         );
         $pdo->exec('CREATE SCHEMA IF NOT EXISTS "' . str_replace('"', '""', $schema) . '"');
     }
