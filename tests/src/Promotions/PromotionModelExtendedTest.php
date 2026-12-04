@@ -258,36 +258,14 @@ describe('Promotion Model - Extended Tests', function (): void {
         });
     });
 
-    describe('default attributes', function (): void {
-        it('has default type of percentage', function (): void {
-            $promotion = new Promotion;
+    it('has the expected promotion defaults', function (): void {
+        $promotion = new Promotion;
 
-            expect($promotion->type)->toBe(PromotionType::Percentage);
-        });
-
-        it('has default priority of 0', function (): void {
-            $promotion = new Promotion;
-
-            expect($promotion->priority)->toBe(0);
-        });
-
-        it('has default is_stackable of false', function (): void {
-            $promotion = new Promotion;
-
-            expect($promotion->is_stackable)->toBeFalse();
-        });
-
-        it('has default is_active of true', function (): void {
-            $promotion = new Promotion;
-
-            expect($promotion->is_active)->toBeTrue();
-        });
-
-        it('has default usage_count of 0', function (): void {
-            $promotion = new Promotion;
-
-            expect($promotion->usage_count)->toBe(0);
-        });
+        expect($promotion->type)->toBe(PromotionType::Percentage)
+            ->and($promotion->priority)->toBe(0)
+            ->and($promotion->is_stackable)->toBeFalse()
+            ->and($promotion->is_active)->toBeTrue()
+            ->and($promotion->usage_count)->toBe(0);
     });
 
     describe('casts', function (): void {

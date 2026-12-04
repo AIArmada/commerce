@@ -61,32 +61,19 @@ describe('Promotion Model', function (): void {
         });
     });
 
-    describe('Promotion Minimum Requirements', function (): void {
-        it('can set minimum purchase amount', function (): void {
-            $promotion = Promotion::create([
-                'name' => 'Min Purchase',
-                'code' => 'MINPURCH-' . uniqid(),
-                'type' => PromotionType::Percentage,
-                'discount_value' => 1000,
-                'min_purchase_amount' => 10000,
-                'is_active' => true,
-            ]);
+    it('persists the minimum purchase amount and quantity', function (): void {
+        $promotion = Promotion::create([
+            'name' => 'Minimum Requirements',
+            'code' => 'MINREQ-' . uniqid(),
+            'type' => PromotionType::Percentage,
+            'discount_value' => 1000,
+            'min_purchase_amount' => 10000,
+            'min_quantity' => 3,
+            'is_active' => true,
+        ])->refresh();
 
-            expect($promotion->min_purchase_amount)->toBe(10000);
-        });
-
-        it('can set minimum quantity', function (): void {
-            $promotion = Promotion::create([
-                'name' => 'Min Quantity',
-                'code' => 'MINQTY-' . uniqid(),
-                'type' => PromotionType::Percentage,
-                'discount_value' => 1000,
-                'min_quantity' => 3,
-                'is_active' => true,
-            ]);
-
-            expect($promotion->min_quantity)->toBe(3);
-        });
+        expect($promotion->min_purchase_amount)->toBe(10000)
+            ->and($promotion->min_quantity)->toBe(3);
     });
 
     describe('Promotion Stacking', function (): void {

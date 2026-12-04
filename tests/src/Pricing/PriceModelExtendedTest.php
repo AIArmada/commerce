@@ -127,7 +127,8 @@ describe('Price Model - Extended Tests', function (): void {
 
             expect($price->hasDiscount())->toBeTrue()
                 ->and($price->fresh()->amount)->toBe(8000)
-                ->and($price->fresh()->compare_amount)->toBe(10000);
+                ->and($price->fresh()->compare_amount)->toBe(10000)
+                ->and($price->getDiscountPercentage())->toBe(20.0);
         });
 
         it('returns false when no compare_amount', function (): void {
@@ -146,7 +147,8 @@ describe('Price Model - Extended Tests', function (): void {
                 'currency' => 'MYR',
             ]);
 
-            expect($price->hasDiscount())->toBeFalse();
+            expect($price->hasDiscount())->toBeFalse()
+                ->and($price->getDiscountPercentage())->toBeNull();
         });
 
         it('returns false when compare_amount equals amount', function (): void {
@@ -166,127 +168,22 @@ describe('Price Model - Extended Tests', function (): void {
                 'currency' => 'MYR',
             ]);
 
-            expect($price->hasDiscount())->toBeFalse();
+            expect($price->hasDiscount())->toBeFalse()
+                ->and($price->getDiscountPercentage())->toBeNull();
         });
     });
 
-    describe('getDiscountPercentage', function (): void {
-        it('returns percentage when on discount', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-pct-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
+    it('formats minor-unit prices in their own currencies', function (): void {
+        foreach ([
+            ['MYR', 9999, 'RM99.99'],
+            ['USD', 5000, '$50.00'],
+            ['SGD', 3000, 'S$30.00'],
+            ['THB', 10000, '฿100.00'],
+        ] as [$currency, $amount, $expected]) {
+            $price = new Price(['amount' => $amount, 'currency' => $currency]);
 
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-pct-' . uniqid(),
-                'amount' => 8000,
-                'compare_amount' => 10000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->getDiscountPercentage())->toBe(20.0);
-        });
-
-        it('returns null when not on discount', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-no-pct-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-no-pct-' . uniqid(),
-                'amount' => 8000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->getDiscountPercentage())->toBeNull();
-        });
-    });
-
-    describe('getFormattedAmount', function (): void {
-        it('formats MYR correctly', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-fmt-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-fmt-' . uniqid(),
-                'amount' => 9999,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->getFormattedAmount())->toBe('RM99.99');
-        });
-
-        it('formats USD correctly', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-usd-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-usd-' . uniqid(),
-                'amount' => 5000,
-                'currency' => 'USD',
-            ]);
-
-            expect($price->getFormattedAmount())->toBe('$50.00');
-        });
-
-        it('formats SGD correctly', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-sgd-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-sgd-' . uniqid(),
-                'amount' => 3000,
-                'currency' => 'SGD',
-            ]);
-
-            expect($price->getFormattedAmount())->toBe('S$30.00');
-        });
-
-        it('formats unknown currency with code', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-thb-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-thb-' . uniqid(),
-                'amount' => 10000,
-                'currency' => 'THB',
-            ]);
-
-            expect($price->getFormattedAmount())->toBe('฿100.00');
-        });
+            expect($price->getFormattedAmount())->toBe($expected);
+        }
     });
 
     describe('scopes', function (): void {
@@ -389,17 +286,10 @@ describe('Price Model - Extended Tests', function (): void {
         });
     });
 
-    describe('default attributes', function (): void {
-        it('has default min_quantity of 1', function (): void {
-            $price = new Price;
+    it('has the expected price defaults', function (): void {
+        $price = new Price;
 
-            expect($price->min_quantity)->toBe(1);
-        });
-
-        it('has default currency of MYR', function (): void {
-            $price = new Price;
-
-            expect($price->currency)->toBe('MYR');
-        });
+        expect($price->min_quantity)->toBe(1)
+            ->and($price->currency)->toBe('MYR');
     });
 });

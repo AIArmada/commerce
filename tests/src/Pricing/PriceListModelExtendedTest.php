@@ -235,24 +235,12 @@ describe('PriceList Model - Extended Tests', function (): void {
         });
     });
 
-    describe('default attributes', function (): void {
-        it('has default priority of 0', function (): void {
-            $priceList = new PriceList;
+    it('has the expected price list defaults', function (): void {
+        $priceList = new PriceList;
 
-            expect($priceList->priority)->toBe(0);
-        });
-
-        it('has default is_default of false', function (): void {
-            $priceList = new PriceList;
-
-            expect($priceList->is_default)->toBeFalse();
-        });
-
-        it('has default is_active of true', function (): void {
-            $priceList = new PriceList;
-
-            expect($priceList->is_active)->toBeTrue();
-        });
+        expect($priceList->priority)->toBe(0)
+            ->and($priceList->is_default)->toBeFalse()
+            ->and($priceList->is_active)->toBeTrue();
     });
 
     describe('forOwner scope', function (): void {

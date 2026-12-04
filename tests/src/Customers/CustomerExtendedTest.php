@@ -6,7 +6,6 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address as AddressingAd
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Models\Customer;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
@@ -73,60 +72,16 @@ describe('Customer Model - Extended Coverage', function (): void {
         });
     });
 
-    describe('Address Helpers', function (): void {
-        it('returns null for default billing when none set', function (): void {
-            $customer = Customer::create([
-                'first_name' => 'No',
-                'last_name' => 'Billing',
-                'email' => 'no-billing-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
+    it('returns no primary address for an addressless customer', function (): void {
+        $customer = Customer::create([
+            'first_name' => 'No',
+            'last_name' => 'Address',
+            'email' => 'no-address-' . uniqid() . '@example.com',
+            'status' => CustomerStatus::Active,
+        ]);
 
-            expect($customer->primaryAddress('billing'))->toBeNull();
-        });
-
-        it('returns null for default shipping when none set', function (): void {
-            $customer = Customer::create([
-                'first_name' => 'No',
-                'last_name' => 'Shipping',
-                'email' => 'no-shipping-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
-
-            expect($customer->primaryAddress('shipping'))->toBeNull();
-        });
-    });
-
-    describe('Status Helpers', function (): void {
-        it('checks canPlaceOrders', function (): void {
-            $active = (new Customer)->forceFill(['status' => CustomerStatus::Active]);
-            $suspended = (new Customer)->forceFill(['status' => CustomerStatus::Suspended]);
-
-            expect($active->canPlaceOrders())->toBeTrue()
-                ->and($suspended->canPlaceOrders())->toBeFalse();
-        });
-    });
-
-    describe('Marketing Helpers', function (): void {
-        it('checks acceptsMarketing', function (): void {
-            $optin = (new Customer)->forceFill(['accepts_marketing' => true]);
-            $optout = (new Customer)->forceFill(['accepts_marketing' => false]);
-
-            expect($optin->acceptsMarketing())->toBeTrue()
-                ->and($optout->acceptsMarketing())->toBeFalse();
-        });
-    });
-
-    describe('Scopes', function (): void {
-        it('has inSegment scope', function (): void {
-            $query = Customer::inSegment('test-id');
-            expect($query)->toBeInstanceOf(Builder::class);
-        });
-
-        it('has active scope pattern', function (): void {
-            $query = Customer::active();
-            expect($query)->toBeInstanceOf(Builder::class);
-        });
+        expect($customer->primaryAddress('billing'))->toBeNull()
+            ->and($customer->primaryAddress('shipping'))->toBeNull();
     });
 
     describe('Tag Helpers', function (): void {

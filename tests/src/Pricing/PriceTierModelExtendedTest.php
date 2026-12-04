@@ -279,80 +279,33 @@ describe('PriceTier Model - Extended Tests', function (): void {
 
     });
 
-    describe('default attributes', function (): void {
-        it('has default min_quantity of 1', function (): void {
-            $tier = new PriceTier;
+    it('has the expected tier defaults', function (): void {
+        $tier = new PriceTier;
 
-            expect($tier->min_quantity)->toBe(1);
-        });
-
-        it('has default currency of MYR', function (): void {
-            $tier = new PriceTier;
-
-            expect($tier->currency)->toBe('MYR');
-        });
+        expect($tier->min_quantity)->toBe(1)
+            ->and($tier->currency)->toBe('MYR');
     });
 
-    describe('casts', function (): void {
-        it('casts min_quantity to integer', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'tier-cast-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
+    it('persists tier quantities and amounts as integers', function (): void {
+        $priceList = PriceList::create([
+            'name' => 'Test List',
+            'slug' => 'tier-cast-' . uniqid(),
+            'currency' => 'MYR',
+            'is_active' => true,
+        ]);
 
-            $tier = PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => 'tier-cast-' . uniqid(),
-                'min_quantity' => '10',
-                'amount' => 900,
-                'currency' => 'MYR',
-            ]);
+        $tier = PriceTier::create([
+            'price_list_id' => $priceList->id,
+            'tierable_type' => 'TestProduct',
+            'tierable_id' => 'tier-cast-' . uniqid(),
+            'min_quantity' => '10',
+            'max_quantity' => '50',
+            'amount' => '900',
+            'currency' => 'MYR',
+        ])->refresh();
 
-            expect($tier->min_quantity)->toBeInt();
-        });
-
-        it('casts max_quantity to integer', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'tier-cast2-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $tier = PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => 'tier-cast2-' . uniqid(),
-                'min_quantity' => 10,
-                'max_quantity' => '50',
-                'amount' => 900,
-                'currency' => 'MYR',
-            ]);
-
-            expect($tier->max_quantity)->toBeInt();
-        });
-
-        it('casts amount to integer', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'tier-cast3-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $tier = PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => 'tier-cast3-' . uniqid(),
-                'min_quantity' => 10,
-                'amount' => '900',
-                'currency' => 'MYR',
-            ]);
-
-            expect($tier->amount)->toBeInt();
-        });
+        expect($tier->min_quantity)->toBe(10)
+            ->and($tier->max_quantity)->toBe(50)
+            ->and($tier->amount)->toBe(900);
     });
 });
