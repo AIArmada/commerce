@@ -53,7 +53,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Sluggable\HasSlugWithUuids;
 use Spatie\Sluggable\SlugOptions;
 use Spatie\Tags\HasTags;
-use Throwable;
 
 /**
  * @property string $id
@@ -730,11 +729,8 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             }
         }
 
-        if (class_exists(InventoryService::class)) {
-            try {
-                return app(InventoryService::class)->getTotalAvailable($this);
-            } catch (Throwable) {
-            }
+        if (app()->bound(InventoryService::class)) {
+            return app(InventoryService::class)->getTotalAvailable($this);
         }
 
         return $this->stock ?? 0;

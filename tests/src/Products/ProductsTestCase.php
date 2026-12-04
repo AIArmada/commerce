@@ -39,7 +39,7 @@ abstract class ProductsTestCase extends Orchestra
         Schema::dropIfExists('media');
         Schema::create('media', function (Blueprint $table): void {
             $table->id();
-            $table->morphs('model');
+            $table->uuidMorphs('model');
             $table->uuid()->nullable()->unique();
             $table->string('collection_name');
             $table->string('name');
@@ -70,7 +70,7 @@ abstract class ProductsTestCase extends Orchestra
 
         Schema::create('taggables', function (Blueprint $table): void {
             $table->unsignedBigInteger('tag_id');
-            $table->morphs('taggable');
+            $table->uuidMorphs('taggable');
             $table->unique(['tag_id', 'taggable_id', 'taggable_type']);
         });
 
