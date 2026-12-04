@@ -53,9 +53,6 @@ describe('Variant Model', function (): void {
         });
     });
 
-    describe('Variant Product Relationship', function (): void {
-    });
-
     describe('Variant Scopes', function (): void {
         it('can filter enabled variants', function (): void {
             $product = Product::create([
