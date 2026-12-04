@@ -103,6 +103,7 @@ final class AbandonedCartsWidget extends BaseWidget
     private function applyMetadataSearch(Builder $query, string $search): Builder
     {
         $pattern = LikeSearch::contains($search);
+
         return $query->whereRaw('CAST(metadata AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(), [$pattern]);
     }
 

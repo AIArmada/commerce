@@ -1184,9 +1184,7 @@ it('marks a lost connection thrown from rollback during ingestion', function ():
     {
         public int $rollbackCalls = 0;
 
-        public function __construct(private readonly PDO $real, private readonly Throwable $rollbackFailure)
-        {
-        }
+        public function __construct(private readonly PDO $real, private readonly Throwable $rollbackFailure) {}
 
         public function beginTransaction(): bool
         {
