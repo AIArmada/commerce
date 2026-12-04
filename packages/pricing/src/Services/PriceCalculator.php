@@ -230,6 +230,9 @@ final class PriceCalculator implements PriceCalculatorInterface
         return $result;
     }
 
+    /**
+     * @param  array<string, mixed>  $context
+     */
     private function resolveRequestedPriceList(mixed $id, array $context, CarbonImmutable $effectiveAt, string $currency): ?PriceList
     {
         if (! is_string($id) || $id === '') {
