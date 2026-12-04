@@ -175,7 +175,7 @@ final class DeductOrderInventory
                 'status' => InventoryOperation::STATUS_PENDING,
             ]));
         } catch (QueryException $e) {
-            if (! (string) ($e->errorInfo[0] ?? $e->getCode()) === '23505') {
+            if ((string) ($e->errorInfo[0] ?? $e->getCode()) !== '23505') {
                 throw $e;
             }
 

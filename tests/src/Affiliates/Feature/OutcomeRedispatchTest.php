@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
@@ -14,6 +13,7 @@ use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Pending;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;

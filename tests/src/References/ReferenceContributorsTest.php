@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Actions\ValidateContributorIdentity;

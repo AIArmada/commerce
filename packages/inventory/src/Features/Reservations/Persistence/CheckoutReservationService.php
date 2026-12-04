@@ -173,7 +173,7 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
      */
     private function recoverRacedGroup(string $reference, array $owner, QueryException $exception): ?InventoryReservation
     {
-        if (! (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505') {
+        if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
             return null;
         }
 

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
 use AIArmada\Addressing\Support\AddressingTableResolver;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
