@@ -12,8 +12,12 @@ use AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Pages\ViewJntTrackin
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ListJntWebhookLogs;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ViewJntWebhookLog;
+use AIArmada\Jnt\Features\Orders\Models\JntOrder;
+use AIArmada\Jnt\Features\Orders\Models\JntOrderItem;
+use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
@@ -74,7 +78,7 @@ function makeFilamentJntTable(): Table
     return Table::make($livewire);
 }
 
-it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions', function (): void {
+it('builds Filament JNT resources, schemas, tables and read-only pages', function (): void {
     $schemaLivewire = filamentJnt_makeSchemaLivewire();
 
     foreach ([
@@ -108,4 +112,48 @@ it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions'
 
         expect($method->invoke($page))->toBeArray();
     }
+});
+
+it('caps actual infolist tracking events and items using configuration', function (): void {
+    config()->set('jnt.owner.enabled', false);
+    config()->set('filament-jnt.infolist.tracking_events_limit', 2);
+    config()->set('filament-jnt.infolist.items_limit', 1);
+
+    $order = JntOrder::query()->create([
+        'order_id' => 'ORD-INFOLIST-1',
+        'customer_code' => 'CUST',
+    ]);
+
+    foreach (range(1, 5) as $index) {
+        JntTrackingEvent::query()->create([
+            'order_id' => $order->id,
+            'tracking_number' => 'TRK-INFOLIST-1',
+            'scan_type_code' => '20',
+            'scan_time' => now()->addMinutes($index),
+        ]);
+    }
+
+    foreach (range(1, 3) as $index) {
+        JntOrderItem::query()->create([
+            'order_id' => $order->id,
+            'name' => 'Item ' . $index,
+            'quantity' => 1,
+            'weight_grams' => 100,
+            'unit_price_minor' => 100,
+            'currency' => 'MYR',
+        ]);
+    }
+
+    $schema = JntOrderResource::infolist(Schema::make(filamentJnt_makeSchemaLivewire())->record($order));
+    $components = collect($schema->getFlatComponents());
+    $tracking = $components->first(fn (Component $component): bool => $component instanceof RepeatableEntry && $component->getName() === 'trackingEvents');
+    $items = $components->first(fn (Component $component): bool => $component instanceof RepeatableEntry && $component->getName() === 'items');
+
+    expect($tracking)->toBeInstanceOf(RepeatableEntry::class)
+        ->and($items)->toBeInstanceOf(RepeatableEntry::class);
+
+    expect($tracking->getState())->toHaveCount(2)
+        ->and($items->getState())->toHaveCount(1)
+        ->and(JntTrackingEvent::query()->where('order_id', $order->id)->count())->toBe(5)
+        ->and($order->items()->count())->toBe(3);
 });

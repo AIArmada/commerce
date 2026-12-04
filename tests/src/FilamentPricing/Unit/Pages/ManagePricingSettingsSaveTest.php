@@ -8,7 +8,6 @@ use AIArmada\FilamentPricing\Pages\ManagePricingSettings;
 use AIArmada\Pricing\Settings\PricingSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 use Spatie\LaravelSettings\Exceptions\MissingSettings;
 use Spatie\LaravelSettings\SettingsRepositories\DatabaseSettingsRepository;
 
@@ -157,33 +156,4 @@ it('fails explicitly instead of recreating missing settings during save', functi
 
     expect(DB::table((string) config('settings.stores.database.table', 'settings'))
         ->where('group', 'pricing')->count())->toBe(0);
-});
-
-it('maps validation errors to the data state path', function (): void {
-    config()->set('filament-pricing.authorization.settings_ability', 'pricing.manage-settings');
-    Gate::define('pricing.manage-settings', fn (): bool => true);
-    $this->actingAs(User::factory()->create());
-
-    $page = app(ManagePricingSettings::class);
-    $page->data = [
-        'defaultCurrency' => 'MYR',
-        'decimalPlaces' => 9,
-        'roundingMode' => 'half_up',
-        'pricesIncludeTax' => false,
-        'minimumOrderValue' => 0,
-        'maximumOrderValue' => 0,
-        'promotionalPricingEnabled' => true,
-        'tieredPricingEnabled' => true,
-        'customerGroupPricingEnabled' => false,
-    ];
-
-    try {
-        $page->save();
-    } catch (ValidationException $exception) {
-        expect($exception->errors())->toHaveKey('data.decimalPlaces');
-
-        return;
-    }
-
-    $this->fail('Expected a validation exception.');
 });

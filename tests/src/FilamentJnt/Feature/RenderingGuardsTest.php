@@ -60,35 +60,3 @@ it('memoizes tracking event status per model instance', function (): void {
 
     Mockery::close();
 });
-
-it('caps infolist repeatable state via config', function (): void {
-    config()->set('filament-jnt.infolist.tracking_events_limit', 2);
-    config()->set('filament-jnt.infolist.items_limit', 1);
-
-    expect((int) config('filament-jnt.infolist.tracking_events_limit'))->toBe(2)
-        ->and((int) config('filament-jnt.infolist.items_limit'))->toBe(1);
-
-    $order = JntOrder::query()->create([
-        'order_id' => 'ORD-INFOLIST-1',
-        'customer_code' => 'CUST',
-    ]);
-
-    foreach (range(1, 5) as $i) {
-        JntTrackingEvent::query()->create([
-            'order_id' => $order->id,
-            'tracking_number' => 'TRK-INFOLIST-1',
-            'scan_type_code' => '20',
-            'scan_time' => now()->addMinutes($i),
-        ]);
-    }
-
-    $events = JntTrackingEvent::query()->where('order_id', $order->id)
-        ->where('owner_type', $order->owner_type)
-        ->where('owner_id', $order->owner_id)
-        ->latest('scan_time')
-        ->limit((int) config('filament-jnt.infolist.tracking_events_limit', 50))
-        ->get();
-
-    expect($events)->toHaveCount(2)
-        ->and(JntTrackingEvent::query()->where('order_id', $order->id)->count())->toBe(5);
-});
