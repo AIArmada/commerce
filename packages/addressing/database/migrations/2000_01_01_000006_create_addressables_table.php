@@ -29,7 +29,7 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['address_id', 'addressable_type', 'addressable_id', 'type'], 'addrbl_link_unique');
             $table->unique(['addressable_type', 'addressable_id', 'type', 'owner_type', 'owner_id', 'primary_guard'], 'addrbl_single_primary_unique');
-            $table->index(['addressable_type', 'addressable_id', 'type']);
+            $table->index(['addressable_type', 'addressable_id', 'type'], 'addrbl_type_id_type_idx');
             $table->index(
                 ['addressable_type', 'addressable_id', 'is_primary'],
                 'addrbl_type_id_primary_idx',

@@ -319,8 +319,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql:rw,size=1g
-          --shm-size=256m
+          --shm-size=512m
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
@@ -345,6 +344,19 @@ jobs:
         with:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Configure PostgreSQL test locks
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" psql -U postgres -d commerce_test -c 'ALTER SYSTEM SET max_locks_per_transaction = 1024'
+          docker restart "$POSTGRES_CONTAINER"
+          for attempt in {1..30}; do
+            if docker exec "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d commerce_test; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
       - name: Run Pest
         env:
           ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
@@ -370,8 +382,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql:rw,size=1g
-          --shm-size=256m
+          --shm-size=512m
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s

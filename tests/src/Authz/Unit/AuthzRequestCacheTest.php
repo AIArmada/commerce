@@ -37,7 +37,7 @@ it('invalidates authorization verdicts after schema-qualified revocations', func
 
     foreach (['model_has_roles', 'model_has_permissions'] as $key) {
         $table = config("permission.table_names.{$key}");
-        DB::table($configureSchema ? $table : 'main.' . $table)
+        DB::table($configureSchema ? $table : DB::connection()->getConfig('search_path') . '.' . $table)
             ->where('model_id', $user->getKey())->delete();
     }
 
