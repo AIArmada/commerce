@@ -15,6 +15,10 @@ use function AIArmada\Authz\can_be_impersonated;
 
 class ImpersonationCrossGuardUser extends User {}
 
+beforeEach(function (): void {
+    setPermissionsTeamId(null);
+});
+
 it('refuses impersonation for actors without authorization', function (): void {
     $actor = User::query()->create([
         'name' => 'Unauthorized Actor',
