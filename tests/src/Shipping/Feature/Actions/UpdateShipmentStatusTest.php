@@ -127,7 +127,7 @@ describe('UpdateShipmentStatus', function (): void {
         $event = ShipmentEvent::where('shipment_id', $shipment->id)->first();
         expect($event)->not->toBeNull();
         expect($event->normalized_status)->toBe(TrackingStatus::InTransit);
-        expect($event->raw_data)->toBe($metadata);
+        expect($event->raw_data)->toEqual($metadata);
     });
 
     it('rejects invalid status transitions', function (): void {

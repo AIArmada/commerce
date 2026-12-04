@@ -105,8 +105,8 @@ it('sets the primary pivot for the requested type when an address has multiple a
     $this->model->setPrimaryAddress($this->address1, type: 'billing');
 
     $addressablesTable = AddressingTableResolver::resolve('addressables');
-    expect(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'shipping')->value('is_primary'))->toBe(1)
-        ->and(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'billing')->value('is_primary'))->toBe(1);
+    expect(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'shipping')->value('is_primary'))->toBeTrue()
+        ->and(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'billing')->value('is_primary'))->toBeTrue();
 });
 
 it('rejects making an unattached address primary', function (): void {

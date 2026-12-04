@@ -36,8 +36,8 @@ it('compensates only the session that owns the discount commitment', function ()
         }
     };
 
-    $first = CheckoutSession::forceCreate(['cart_id' => 'discount-isolation-first', 'subtotal' => 1000, 'grand_total' => 1000]);
-    $second = CheckoutSession::forceCreate(['cart_id' => 'discount-isolation-second', 'subtotal' => 1000, 'grand_total' => 1000]);
+    $first = CheckoutSession::forceCreate(['cart_id' => '01920000-0000-7000-8000-000000004301', 'subtotal' => 1000, 'grand_total' => 1000]);
+    $second = CheckoutSession::forceCreate(['cart_id' => '01920000-0000-7000-8000-000000004302', 'subtotal' => 1000, 'grand_total' => 1000]);
     $step = new ApplyDiscountsStep(promotionsAdapter: $provider);
 
     $step->handle($first);
@@ -62,7 +62,7 @@ it('does not evaluate disabled discount providers', function (): void {
     $enabled->shouldReceive('evaluate')->once()->andReturn([]);
     $enabled->shouldReceive('providerKey')->andReturn('vouchers');
 
-    $session = CheckoutSession::forceCreate(['cart_id' => 'disabled-discount', 'subtotal' => 1000]);
+    $session = CheckoutSession::forceCreate(['cart_id' => '01920000-0000-7000-8000-000000004303', 'subtotal' => 1000]);
     $step = new ApplyDiscountsStep(promotionsAdapter: $disabled, vouchersAdapter: $enabled);
 
     expect($step->handle($session)->isSuccessful())->toBeTrue();

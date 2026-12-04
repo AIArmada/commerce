@@ -50,7 +50,7 @@ describe('TransferInventory', function (): void {
             $this->toLocation->id,
             20,
             'Transfer note',
-            'user-1'
+            '01920000-0000-7000-8000-000000004401'
         );
 
         expect($movement->getMovementType())->toBe(MovementType::Transfer);

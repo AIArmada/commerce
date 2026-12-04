@@ -10,7 +10,7 @@ describe('ShippingZone Model', function (): void {
     it('can create a shipping zone with required fields', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -31,7 +31,7 @@ describe('ShippingZone Model', function (): void {
     it('casts attributes correctly', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -60,7 +60,7 @@ describe('ShippingZone Model', function (): void {
     it('can create shipping rates', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -83,7 +83,7 @@ describe('ShippingZone Model', function (): void {
     it('has active scope', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Active Zone',
             'code' => 'ACTIVE',
             'type' => 'country',
@@ -93,7 +93,7 @@ describe('ShippingZone Model', function (): void {
 
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Inactive Zone',
             'code' => 'INACTIVE',
             'type' => 'country',
@@ -109,7 +109,7 @@ describe('ShippingZone Model', function (): void {
     it('has ordered scope', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Low Priority',
             'code' => 'LOW',
             'type' => 'country',
@@ -119,7 +119,7 @@ describe('ShippingZone Model', function (): void {
 
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'High Priority',
             'code' => 'HIGH',
             'type' => 'country',
@@ -136,7 +136,7 @@ describe('ShippingZone Model', function (): void {
     it('matches country addresses correctly', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'US Zone',
             'code' => 'US',
             'type' => 'country',
@@ -180,7 +180,7 @@ describe('ShippingZone Model', function (): void {
     it('matches state addresses correctly', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'California Zone',
             'code' => 'CA',
             'type' => 'state',
@@ -226,7 +226,7 @@ describe('ShippingZone Model', function (): void {
     it('matches postcode addresses correctly', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Manhattan Zone',
             'code' => 'MANHATTAN',
             'type' => 'postcode',
@@ -263,7 +263,7 @@ describe('ShippingZone Model', function (): void {
     it('matches radius addresses correctly', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Downtown Zone',
             'code' => 'DOWNTOWN',
             'type' => 'radius',
@@ -303,7 +303,7 @@ describe('ShippingZone Model', function (): void {
     it('matches entire country when state zone has no states specified', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'US State Zone',
             'code' => 'US_ALL',
             'type' => 'state',
@@ -327,7 +327,7 @@ describe('ShippingZone Model', function (): void {
     it('matches state zone with null state in address', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'California Zone',
             'code' => 'CA',
             'type' => 'state',
@@ -351,7 +351,7 @@ describe('ShippingZone Model', function (): void {
     it('does not match postcode zone with empty postcode', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Manhattan Zone',
             'code' => 'MANHATTAN',
             'type' => 'postcode',
@@ -376,7 +376,7 @@ describe('ShippingZone Model', function (): void {
     it('does not match radius zone without address coordinates', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Downtown Zone',
             'code' => 'DOWNTOWN',
             'type' => 'radius',
@@ -403,7 +403,7 @@ describe('ShippingZone Model', function (): void {
     it('does not match radius zone with incomplete center coordinates', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Incomplete Zone',
             'code' => 'INCOMPLETE',
             'type' => 'radius',
@@ -430,7 +430,7 @@ describe('ShippingZone Model', function (): void {
     it('returns false for unknown zone type', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Unknown Zone',
             'code' => 'UNKNOWN',
             'type' => 'unknown_type',
@@ -453,7 +453,7 @@ describe('ShippingZone Model', function (): void {
     it('does not match country zone with empty countries array', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Empty Zone',
             'code' => 'EMPTY',
             'type' => 'country',
@@ -476,7 +476,7 @@ describe('ShippingZone Model', function (): void {
     it('does not match postcode zone with empty ranges', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000004201',
             'name' => 'Empty Postcode Zone',
             'code' => 'EMPTY_PC',
             'type' => 'postcode',

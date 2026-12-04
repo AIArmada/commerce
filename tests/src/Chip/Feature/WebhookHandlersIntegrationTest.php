@@ -64,7 +64,7 @@ describe('Webhook Handlers Integration', function (): void {
         ): EnrichedWebhookPayload {
             $payload = $event === 'payment.refunded'
                 ? array_merge([
-                    'id' => 'payment-' . uniqid(),
+                    'id' => (string) Str::uuid(),
                     'type' => 'payment',
                     'status' => $rawPayload['status'] ?? 'refunded',
                     'is_test' => true,
@@ -284,7 +284,7 @@ describe('Webhook Handlers Integration', function (): void {
             ]);
 
             tap(new Payment, fn (Payment $pmt) => $pmt->forceFill([
-                'id' => 'refund-payment-existing',
+                'id' => '01920000-0000-7000-8000-000000005201',
                 'purchase_id' => $purchase->id,
                 'payment_type' => 'refund',
                 'is_outgoing' => true,
@@ -298,7 +298,7 @@ describe('Webhook Handlers Integration', function (): void {
             ])->save());
 
             $payload = createPayloadWithPurchase('payment.refunded', $purchase, [
-                'id' => 'refund-payment-final',
+                'id' => '01920000-0000-7000-8000-000000005202',
                 'status' => 'refunded',
                 'payment' => [
                     'amount' => 5000,

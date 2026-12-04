@@ -263,7 +263,7 @@ describe('Order actions', function (): void {
 
                 public function getKey()
                 {
-                    return 1;
+                    return '01920000-0000-7000-8000-000000004701';
                 }
 
                 public function getMorphClass()
@@ -331,7 +331,7 @@ describe('Order actions', function (): void {
             {
                 public function getKey()
                 {
-                    return 1;
+                    return '01920000-0000-7000-8000-000000004701';
                 }
 
                 public function getMorphClass()
@@ -359,7 +359,7 @@ describe('Order actions', function (): void {
             {
                 public function getKey()
                 {
-                    return 1;
+                    return '01920000-0000-7000-8000-000000004701';
                 }
 
                 public function getMorphClass()
@@ -511,7 +511,7 @@ describe('Order actions', function (): void {
                 'grand_total' => 10000,
             ]);
 
-            $result = (new OrderCanceled($order, 'Customer request', 'admin@example.com'))->handle();
+            $result = (new OrderCanceled($order, 'Customer request', '01920000-0000-7000-8000-000000004701'))->handle();
 
             expect($result)->toBe($order);
             expect($order->status)->toBeInstanceOf(Canceled::class);

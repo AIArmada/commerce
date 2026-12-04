@@ -15,6 +15,7 @@ use AIArmada\Pricing\Support\TierResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     config(['pricing.owner.enabled' => false]);
@@ -39,7 +40,7 @@ it('treats deactivated price lists and prices as inactive', function (): void {
     $price = Price::create([
         'price_list_id' => $activeList->id,
         'priceable_type' => 'TestProduct',
-        'priceable_id' => 'deactivated-price-' . uniqid(),
+        'priceable_id' => (string) Str::uuid(),
         'amount' => 5000,
         'currency' => 'MYR',
         'deactivated_at' => CarbonImmutable::now()->subMinute(),
@@ -54,7 +55,7 @@ it('excludes deactivated lists and prices during calculator resolution', functio
     {
         public function getBuyableIdentifier(): string
         {
-            return 'deactivated-resolution-item';
+            return '01920000-0000-7000-8000-000000004801';
         }
 
         public function getBasePrice(): int
