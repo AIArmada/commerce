@@ -39,9 +39,8 @@ describe('Customer Model', function (): void {
                 'last_name' => 'Doe',
                 'email' => 'john-' . uniqid() . '@example.com',
                 'status' => CustomerStatus::Active,
-                'metadata' => ['source' => 'test'],
             ]);
-
+            $customer->forceFill(['metadata' => ['source' => 'test']])->save();
             $customer->refresh();
 
             expect($customer)->toBeInstanceOf(Customer::class)
@@ -49,7 +48,7 @@ describe('Customer Model', function (): void {
                 ->and($customer->last_name)->toBe('Doe')
                 ->and($customer->full_name)->toBe('John Doe')
                 ->and($customer->status)->toBe(CustomerStatus::Active)
-                ->and($customer->accepts_marketing)->toBeBool()
+                ->and($customer->accepts_marketing)->toBeFalse()
                 ->and($customer->metadata)->toBe(['source' => 'test']);
         });
     });
@@ -77,6 +76,10 @@ describe('Customer Model', function (): void {
             expect($suspended->isSuspended())->toBeTrue()
                 ->and($suspended->isActive())->toBeFalse()
                 ->and($suspended->canPlaceOrders())->toBeFalse();
+
+            expect(Customer::active()->pluck('id')->all())
+                ->toContain($active->id)
+                ->not->toContain($suspended->id);
         });
     });
 
@@ -103,14 +106,6 @@ describe('Customer Model', function (): void {
     });
 
     describe('Customer Scopes', function (): void {
-        it('can filter active customers', function (): void {
-            $active = Customer::create(['first_name' => 'Active', 'last_name' => 'One', 'email' => 'a1-' . uniqid() . '@test.com', 'status' => CustomerStatus::Active]);
-            $suspended = createCustomerModelTestCustomer(['first_name' => 'Inactive', 'last_name' => 'Two', 'email' => 'i2-' . uniqid() . '@test.com', 'status' => CustomerStatus::Suspended]);
-
-            expect(Customer::active()->pluck('id')->all())
-                ->toContain($active->id)
-                ->not->toContain($suspended->id);
-        });
 
         it('can filter customers by segment membership', function (): void {
             $segment = Segment::create([

@@ -31,6 +31,8 @@ describe('VoucherUsage Model', function (): void {
             'currency' => 'MYR',
             'channel' => VoucherUsage::CHANNEL_AUTOMATIC,
             'used_at' => $usedAt,
+            'metadata' => ['order_id' => 'order-456'],
+            'target_definition' => ['products' => ['sku-1', 'sku-2']],
         ]);
 
         $usage->refresh();
@@ -41,6 +43,9 @@ describe('VoucherUsage Model', function (): void {
             ->and($usage->discount_amount)->toBe(1500)
             ->and($usage->currency)->toBe('MYR')
             ->and($usage->channel)->toBe('automatic')
+            ->and($usage->used_at->toDateTimeString())->toBe($usedAt->toDateTimeString())
+            ->and($usage->metadata)->toBe(['order_id' => 'order-456'])
+            ->and($usage->target_definition)->toBe(['products' => ['sku-1', 'sku-2']])
             ->and($usage->voucher)->toBeInstanceOf(Voucher::class)
             ->and($usage->voucher->id)->toBe($voucher->id)
             ->and($usage->voucher->code)->toBe('USAGE-TEST');
