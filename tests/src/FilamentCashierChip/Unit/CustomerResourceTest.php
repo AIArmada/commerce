@@ -6,9 +6,7 @@ use AIArmada\FilamentCashierChip\Resources\CustomerResource\Schemas\CustomerInfo
 use AIArmada\FilamentCashierChip\Resources\CustomerResource\Tables\CustomerTable;
 use Illuminate\Database\Eloquent\Model;
 
-it('resolves subscriptions relation name for customer table with subscriptions fallback support', function (): void {
-    $resolver = new ReflectionMethod(CustomerTable::class, 'resolveSubscriptionsRelationName');
-
+it('resolves subscriptions relation name for customer table and infolist', function (): void {
     $subscriptionsModel = new class extends Model
     {
         public function subscriptions(): object
@@ -27,35 +25,13 @@ it('resolves subscriptions relation name for customer table with subscriptions f
 
     $noSubscriptionsModel = new class extends Model {};
 
-    expect($resolver->invoke(null, $subscriptionsModel))->toBe('subscriptions')
-        ->and($resolver->invoke(null, $chipSubscriptionsModel))->toBe('chipSubscriptions')
-        ->and($resolver->invoke(null, $noSubscriptionsModel))->toBeNull();
-});
+    foreach ([CustomerTable::class, CustomerInfolist::class] as $component) {
+        $resolver = new ReflectionMethod($component, 'resolveSubscriptionsRelationName');
 
-it('resolves subscriptions relation name for customer infolist with subscriptions fallback support', function (): void {
-    $resolver = new ReflectionMethod(CustomerInfolist::class, 'resolveSubscriptionsRelationName');
-
-    $subscriptionsModel = new class extends Model
-    {
-        public function subscriptions(): object
-        {
-            return new stdClass;
-        }
-    };
-
-    $chipSubscriptionsModel = new class extends Model
-    {
-        public function chipSubscriptions(): object
-        {
-            return new stdClass;
-        }
-    };
-
-    $noSubscriptionsModel = new class extends Model {};
-
-    expect($resolver->invoke(null, $subscriptionsModel))->toBe('subscriptions')
-        ->and($resolver->invoke(null, $chipSubscriptionsModel))->toBe('chipSubscriptions')
-        ->and($resolver->invoke(null, $noSubscriptionsModel))->toBeNull();
+        expect($resolver->invoke(null, $subscriptionsModel))->toBe('subscriptions')
+            ->and($resolver->invoke(null, $chipSubscriptionsModel))->toBe('chipSubscriptions')
+            ->and($resolver->invoke(null, $noSubscriptionsModel))->toBeNull();
+    }
 });
 
 it('does not throw when resolving trial state for billable models without a generic trial column', function (): void {
