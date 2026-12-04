@@ -71,7 +71,13 @@ describe('SyncSiteOffers', function (): void {
         expect($second['skipped'])->toBe(1);
     });
 
-    test('skips remote catalog replays that only reorder JSON object keys', function (): void {
+    test('skips reordered JSON catalog replays and preserves manual rate locks without false differences', function (): void {
+        $site = AffiliateSite::factory()->verified()->create([
+            'name' => 'Order independent import site',
+            'domain' => 'order-independent-' . uniqid() . '.example.com',
+            'catalog_url' => 'https://merchant.test/api/affiliates',
+        ]);
+
         $snapshot = [
             'version' => 'v2',
             'creatives' => [],
@@ -85,16 +91,32 @@ describe('SyncSiteOffers', function (): void {
                 'url' => 'https://merchant.test/order-1',
                 'effective' => ['commission_type' => 'percentage', 'rate_bp' => 1200],
             ]],
+            'variable_extras' => [
+                'volume_tiers' => [['min_volume_minor' => 1000, 'rate_bp' => 1500, 'currency' => 'MYR']],
+                'promotions' => [],
+            ],
         ];
         $reordered = $snapshot;
         $reordered['subjects'][0]['effective'] = ['rate_bp' => 1200, 'commission_type' => 'percentage'];
+        $reordered['variable_extras']['volume_tiers'] = [['currency' => 'MYR', 'rate_bp' => 1500, 'min_volume_minor' => 1000]];
+        $changed = $snapshot;
+        $changed['subjects'][0]['title'] = 'Renamed offer';
 
         $reader = mock(CatalogReader::class);
-        $reader->shouldReceive('snapshot')->twice()->andReturn($snapshot, $reordered);
+        $reader->shouldReceive('snapshot')->times(3)->andReturn($snapshot, $reordered, $changed);
         app()->instance(CatalogReader::class, $reader);
 
-        expect($this->importer->execute($this->site->toRecord(), 'order-independent')['created'])->toBe(1)
-            ->and($this->importer->execute($this->site->toRecord(), 'order-independent')['skipped'])->toBe(1);
+        expect($this->importer->execute($site->toRecord(), 'order-independent')['created'])->toBe(1)
+            ->and($this->importer->execute($site->toRecord(), 'order-independent')['skipped'])->toBe(1);
+
+        $offer = AffiliateOffer::query()->where('site_id', $site->getKey())->firstOrFail();
+        app(UpdateOffer::class)->execute($offer, ['source' => OfferSource::Manual]);
+        $result = $this->importer->execute($site->toRecord(), 'order-independent');
+
+        expect($result['locked'])->toBe(0)
+            ->and($result['updated'])->toBe(1)
+            ->and($offer->fresh()->source)->toBe(OfferSource::Manual)
+            ->and($offer->fresh()->name)->toBe('Renamed offer');
     });
 
     test('re-sync updates rates but never unpublishes operator-published offers', function (): void {
