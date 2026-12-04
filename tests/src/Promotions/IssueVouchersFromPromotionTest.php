@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Promotions\Actions\IssueVouchersFromPromotion;
 use AIArmada\Promotions\Enums\PromotionType;
@@ -24,7 +25,7 @@ it('issues one-time vouchers linked to the source promotion', function (): void 
 
         protected $keyType = 'string';
     };
-    $owner->id = 'store-launch-vouchers';
+    $owner->id = '01920000-0000-7000-8000-000000000805';
     $owner->setTable('stores');
 
     $promotion = OwnerContext::withOwner($owner, function () use ($owner): Promotion {
@@ -65,14 +66,14 @@ it('issues one-time vouchers linked to the source promotion', function (): void 
         ->and((string) $storedVoucher->owner_id)->toBe((string) $promotion->owner_id)
         ->and($storedVoucher->metadata)->toBeNull()
         ->and($storedVoucher->value)->toBe(1000)
-        ->and($storedVoucher->target_definition)->toBe([
+        ->and(CanonicalJson::normalize($storedVoucher->target_definition))->toBe(CanonicalJson::normalize([
             'targeting' => [
                 'mode' => 'all',
                 'rules' => [
                     ['type' => 'cart_value', 'operator' => '>=', 'value' => 5000],
                 ],
             ],
-        ]);
+        ]));
 });
 
 it('requires explicit global context before issuing vouchers from a global promotion', function (): void {

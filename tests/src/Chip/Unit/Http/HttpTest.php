@@ -47,11 +47,11 @@ describe('WebhookController', function (): void {
         $controller = new WebhookController;
 
         $payload = [
-            'id' => 'purch_test123',
+            'id' => '01920000-0000-7000-8000-000000000814',
             'type' => 'purchase',
             'event_type' => 'purchase.paid',
             'status' => 'paid',
-            'brand_id' => 'brand_123',
+            'brand_id' => '01920000-0000-7000-8000-000000000806',
             'created_on' => time(),
             'updated_on' => time(),
             'purchase' => [
@@ -127,11 +127,11 @@ describe('WebhookController', function (): void {
         ]);
 
         $payload = json_encode([
-            'id' => 'purch_signed_123',
+            'id' => '01920000-0000-7000-8000-000000000815',
             'type' => 'purchase',
             'event_type' => 'purchase.paid',
             'status' => 'paid',
-            'brand_id' => 'brand_123',
+            'brand_id' => '01920000-0000-7000-8000-000000000806',
             'created_on' => time(),
             'updated_on' => time(),
             'purchase' => [
@@ -171,11 +171,11 @@ describe('WebhookController', function (): void {
         $controller = new WebhookController;
 
         $payload = [
-            'id' => 'purch_duplicate_123',
+            'id' => '01920000-0000-7000-8000-000000000816',
             'type' => 'purchase',
             'event_type' => 'purchase.paid',
             'status' => 'paid',
-            'brand_id' => 'brand_123',
+            'brand_id' => '01920000-0000-7000-8000-000000000806',
             'platform' => 'api',
             'product' => 'purchases',
             'created_on' => time(),

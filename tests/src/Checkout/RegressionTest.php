@@ -323,7 +323,7 @@ describe('mass assignment guard', function (): void {
     it('ignores server-computed fields on create', function (): void {
         $session = CheckoutSession::create([
             'cart_id' => 'mass-assign-guard',
-            'customer_id' => 'customer-1',
+            'customer_id' => '01920000-0000-7000-8000-000000000812',
             'billing_data' => ['email' => 'mass-assign@example.com'],
             'shipping_data' => ['city' => 'Kuala Lumpur'],
             'selected_shipping_method' => 'standard',
@@ -337,7 +337,7 @@ describe('mass assignment guard', function (): void {
             'order_id' => (string) Str::uuid(),
         ]);
 
-        expect($session->customer_id)->toBe('customer-1')
+        expect($session->customer_id)->toBe('01920000-0000-7000-8000-000000000812')
             ->and($session->billing_data)->toBe(['email' => 'mass-assign@example.com'])
             ->and($session->selected_payment_gateway)->toBe('chip')
             ->and($session->subtotal)->toBe(0)
@@ -1245,7 +1245,7 @@ describe('incomplete payment reference', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'incomplete-ref-cart',
+            'cart_id' => '01920000-0000-7000-8000-000000000813',
             'cart_snapshot' => ['items' => []],
             'payment_data' => [
                 'type' => 'card',

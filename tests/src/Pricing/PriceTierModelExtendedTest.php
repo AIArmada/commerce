@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Pricing\Models\PriceTier;
 use OwenIt\Auditing\Contracts\Auditable;
+use Illuminate\Support\Str;
 
 describe('PriceTier Model - Extended Tests', function (): void {
     it('is auditable using commerce audit trait', function (): void {
@@ -163,12 +164,12 @@ describe('PriceTier Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]);
 
-            $prefix = uniqid();
+            $prefix = (string) Str::uuid();
 
             PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-test-{$prefix}",
+                'tierable_id' => $prefix,
                 'min_quantity' => 1,
                 'max_quantity' => 9,
                 'amount' => 1000,
@@ -178,7 +179,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
             PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-test-{$prefix}",
+                'tierable_id' => $prefix,
                 'min_quantity' => 10,
                 'max_quantity' => 49,
                 'amount' => 900,
@@ -188,14 +189,14 @@ describe('PriceTier Model - Extended Tests', function (): void {
             PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-test-{$prefix}",
+                'tierable_id' => $prefix,
                 'min_quantity' => 50,
                 'max_quantity' => null,
                 'amount' => 800,
                 'currency' => 'MYR',
             ]);
 
-            $tiers = PriceTier::where('tierable_id', "tier-test-{$prefix}")
+            $tiers = PriceTier::where('tierable_id', $prefix)
                 ->forQuantity(25)
                 ->get();
 
@@ -211,12 +212,12 @@ describe('PriceTier Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]);
 
-            $prefix = uniqid();
+            $prefix = (string) Str::uuid();
 
             PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-ord-{$prefix}",
+                'tierable_id' => $prefix,
                 'min_quantity' => 50,
                 'amount' => 800,
                 'currency' => 'MYR',
@@ -225,7 +226,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
             PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-ord-{$prefix}",
+                'tierable_id' => $prefix,
                 'min_quantity' => 10,
                 'amount' => 900,
                 'currency' => 'MYR',
@@ -234,13 +235,13 @@ describe('PriceTier Model - Extended Tests', function (): void {
             PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-ord-{$prefix}",
+                'tierable_id' => $prefix,
                 'min_quantity' => 1,
                 'amount' => 1000,
                 'currency' => 'MYR',
             ]);
 
-            $tiers = PriceTier::where('tierable_id', "tier-ord-{$prefix}")
+            $tiers = PriceTier::where('tierable_id', $prefix)
                 ->ordered()
                 ->get();
 
@@ -262,7 +263,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
             $tier = PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => 'tier-rel-' . uniqid(),
+                'tierable_id' => (string) Str::uuid(),
                 'min_quantity' => 10,
                 'amount' => 900,
                 'currency' => 'MYR',
@@ -300,7 +301,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
             $tier = PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => 'tier-cast-' . uniqid(),
+                'tierable_id' => (string) Str::uuid(),
                 'min_quantity' => '10',
                 'amount' => 900,
                 'currency' => 'MYR',
@@ -320,7 +321,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
             $tier = PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => 'tier-cast2-' . uniqid(),
+                'tierable_id' => (string) Str::uuid(),
                 'min_quantity' => 10,
                 'max_quantity' => '50',
                 'amount' => 900,
@@ -341,7 +342,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
             $tier = PriceTier::create([
                 'price_list_id' => $priceList->id,
                 'tierable_type' => 'TestProduct',
-                'tierable_id' => 'tier-cast3-' . uniqid(),
+                'tierable_id' => (string) Str::uuid(),
                 'min_quantity' => 10,
                 'amount' => '900',
                 'currency' => 'MYR',
