@@ -81,7 +81,7 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## JSON Columns
 
-- Any package that uses JSON columns in migrations must define and use a `json_column_type` setting so the column type stays configurable.
+- JSONB is mandatory for database JSON columns; do not expose a configurable JSON column type.
 
 ## Verification
 
@@ -125,13 +125,13 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## JSON Columns
 
-- JSON columns use the package's configured `json_column_type`; never hardcode `json` or `jsonb` in a migration.
+- Use PostgreSQL JSONB for all JSON columns in Commerce migrations and test schemas (`$table->jsonb(...)`). Do not add JSON type configuration or conditional JSON indexes.
 
 ## Verification
 
 - Ensure no constraints or cascades slipped in: `rg -n -- "constrained\(|cascadeOnDelete\(" packages/*/database`
 - Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
-- Ensure JSON columns use package config: `rg -n -- "->json\(|->jsonb\(" packages/*/database`
+- Reject plain JSON columns: `rg -n -- "->json\(" packages/*/database`
 
 === .ai/development rules ===
 

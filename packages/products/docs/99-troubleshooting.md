@@ -77,15 +77,9 @@ Save the owning model first, then call `CustomAttributeValues::set()` or `Custom
 
 When owner enforcement is disabled, missing definitions and targets still fail with `InvalidArgumentException`. Reads of a global definition from a tenant context require `include_global` to be enabled when the model scope boots; the scope snapshots the policy at boot, so do not flip it at runtime.
 
-## JSON migrations fail on older database engines
+## JSONB migration errors
 
-Publish the config and switch:
-
-```php
-'database' => [
-    'json_column_type' => 'text',
-],
-```
+Ensure the schema was created from the current PostgreSQL migrations, which use JSONB.
 
 ## Quick inspection snippets
 

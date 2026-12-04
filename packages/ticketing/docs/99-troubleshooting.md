@@ -162,19 +162,7 @@ $deadline = $workshop->transferWindowEndsAt();
 
 **Problem**: Migration errors with JSON columns on PostgreSQL.
 
-**Solution**: Set the correct column type:
-
-```php
-// Use the commerce_json_column_type() helper in migrations
-// commerce_json_column_type('ticketing', 'json') // Override for PostgreSQL jsonb
-```
-- Set `TICKETING_JSON_COLUMN_TYPE=json` to use PostgreSQL JSON rather than JSONB columns
-
-Then refresh:
-
-```bash
-php artisan migrate:refresh
-```
+**Solution**: Ensure the schema was created from the current PostgreSQL migrations, which use JSONB.
 
 ### Owner Scoping Issues
 

@@ -92,7 +92,6 @@ domain workflows.
 $tablePrefix = env('EVENTS_TABLE_PREFIX', '');
 
 'database' => [
-    'json_column_type' => env('EVENTS_JSON_COLUMN_TYPE', 'jsonb'),
     'tables' => [
         'events' => env('EVENTS_TABLE_EVENTS', $tablePrefix . 'events'),
         'event_occurrences' => env('EVENTS_TABLE_OCCURRENCES', $tablePrefix . 'event_occurrences'),
@@ -102,10 +101,7 @@ $tablePrefix = env('EVENTS_TABLE_PREFIX', '');
 ```
 
 Every table name is individually configurable via environment variables,
-allowing collision-free coexistence with other packages. Migrations resolve
-the JSON column type through `commerce_json_column_type('events', 'jsonb')`,
-which prefers `EVENTS_JSON_COLUMN_TYPE`, then the shared
-`COMMERCE_JSON_COLUMN_TYPE`, then this config value.
+allowing collision-free coexistence with other packages. All database JSON columns use PostgreSQL JSONB.
 
 ### Media profiles
 

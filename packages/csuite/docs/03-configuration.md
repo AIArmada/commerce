@@ -50,23 +50,7 @@ JNT_PASSWORD=your-password
 
 ### Database
 
-```env
-COMMERCE_JSON_COLUMN_TYPE=jsonb
-```
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `COMMERCE_JSON_COLUMN_TYPE` | `json` or `jsonb` (PostgreSQL) | Falls back to each package's `database.json_column_type`, which defaults to `jsonb` |
-
-`commerce_json_column_type()` resolves in this order: `<PACKAGE>_JSON_COLUMN_TYPE`, then `COMMERCE_JSON_COLUMN_TYPE`, then `config('<package>.database.json_column_type')`, then the migration default. Leaving the variable unset therefore leaves every package on its own `jsonb` default.
-
-Per-package overrides:
-
-```env
-CART_JSON_COLUMN_TYPE=jsonb
-VOUCHERS_JSON_COLUMN_TYPE=jsonb
-DOCS_JSON_COLUMN_TYPE=jsonb
-```
+All database JSON columns use PostgreSQL JSONB.
 
 ## Configuration Files
 
@@ -76,7 +60,6 @@ Keys from `config/cart.php` (the file has further top-level keys such as `migrat
 
 ```php
 'database' => [
-    'json_column_type' => env('CART_JSON_COLUMN_TYPE', 'jsonb'),
     'table' => env('CART_DB_TABLE', 'carts'),
     'conditions_table' => env('CART_CONDITIONS_TABLE', 'conditions'),
     'tables' => [
@@ -112,7 +95,6 @@ Keys from `config/vouchers.php` (the file also defines `stacking`, `validation`,
         'voucher_usage' => 'voucher_usage',
         'voucher_wallets' => 'voucher_wallets',
     ],
-    'json_column_type' => env('VOUCHERS_JSON_COLUMN_TYPE', 'jsonb'),
 ],
 'code' => [
     'prefix' => env('VOUCHERS_CODE_PREFIX', ''),
@@ -162,7 +144,6 @@ Keys from `config/docs.php`:
 ```php
 'database' => [
         'table_prefix' => env('DOCS_TABLE_PREFIX', 'docs_'),
-        'json_column_type' => env('DOCS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'docs' => env('DOCS_TABLE', 'docs_docs'),
             'doc_templates' => env('DOC_TEMPLATES_TABLE', 'docs_doc_templates'),
@@ -344,8 +325,7 @@ php artisan commerce:setup
 This will:
 1. Prompt for CHIP credentials
 2. Prompt for J&T Express credentials
-3. Configure database JSON column type
-4. Write to `.env` file
+3. Write to `.env` file
 
 Use `--force` to overwrite existing values:
 

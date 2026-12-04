@@ -18,7 +18,7 @@ Slugs are unique per owner (plus a separate global namespace) via partial unique
 
 ## JSON data does not match the database
 
-Set `REFERENCES_JSON_COLUMN_TYPE` to match your database driver.
+Ensure the schema was created from the current PostgreSQL migrations, which use JSONB.
 
 ## Reference deletion rejects cross-connection media
 

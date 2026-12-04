@@ -42,7 +42,7 @@ major-unit values.
 ### Migrations fail
 
 Ensure the `events` database config key exists and the connection is valid.
-Check `EVENTS_JSON_COLUMN_TYPE` — use `jsonb` or `json` for PostgreSQL.
+Ensure the schema was created from the current PostgreSQL migrations, which use JSONB.
 
 ### Search documents are not updating
 

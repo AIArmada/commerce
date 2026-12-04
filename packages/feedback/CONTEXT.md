@@ -44,7 +44,7 @@ keywords:
 ## Key surfaces
 - Models: `FeedbackAnswer`, `FeedbackForm`, `FeedbackFormAnalytics`, `FeedbackInvitation`, `FeedbackQuestion`, `FeedbackQuestionOption`, `FeedbackResponse`, `FeedbackSection`, `FeedbackTemplate`, `FeedbackTestimonial`
 - Actions/Services: `Features/Testimonials/Actions/ApproveFeedbackTestimonialAction`, `Features/Forms/Actions/ArchiveFeedbackFormAction`, `Features/Responses/Actions/CalculateFeedbackAnswerScoreAction`, `Features/Analytics/Actions/CalculateFeedbackFormAnalyticsAction`, `Features/Responses/Actions/CalculateFeedbackResponseScoreAction`, `Features/Forms/Actions/CloseFeedbackFormAction`, `Features/Forms/Actions/CreateFeedbackFormAction`, `Features/Forms/Actions/CreateFeedbackFormFromTemplateAction`
-- Config `feedback.php`: `database`, `table_prefix`, `json_column_type`, `tables`, `forms`, `sections`, `questions`, `question_options`, `responses`, `answers`
+- Config `feedback.php`: `database`, `table_prefix`, `tables`, `forms`, `sections`, `questions`, `question_options`, `responses`, `answers`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

@@ -537,25 +537,6 @@ A staging endpoint therefore accepts forged payloads, and those payloads drive r
 **Next action:** gate on `app()->environment('local', 'testing')` instead of excluding only
 production, or require an explicit second opt-in for any shared environment.
 
-### 23. `CRITICAL` — the documented `json_column_type` env var does nothing
-
-**Package:** `commerce-support` (affects every package)
-
-`config/commerce-support.php:15` reads `COMMERCE_SUPPORT_JSON_COLUMN_TYPE`, but
-`commerce_json_column_type()` in `src/helpers.php:25-29` never consults that config value. It
-resolves in this order:
-
-1. `getenv('{PKG}_JSON_COLUMN_TYPE')`
-2. `getenv('COMMERCE_JSON_COLUMN_TYPE')`
-3. `config('{pkg}.database.json_column_type')`
-4. the caller's `$default`
-
-So setting `COMMERCE_SUPPORT_JSON_COLUMN_TYPE` — the name the config file and the docs both
-publish — has no effect on any migration. Only the per-package and global env vars work.
-
-**Next action:** either drop the misleading `env()` call from the config (steps 3 already read
-the key) or make the helper consult `COMMERCE_SUPPORT_JSON_COLUMN_TYPE` as well.
-
 ### 24. `HIGH` — `Order::canCancel()` returns true for a state that cannot be cancelled
 
 **Package:** `orders`

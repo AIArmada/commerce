@@ -44,9 +44,9 @@ Use `ValidateFeedbackAnswersAction` to debug validation rules. Visibility rules 
 
 Analytics queries include owner scoping. Ensure the same owner context is used when comparing counts.
 
-## JSON column type mismatch
+## JSONB column mismatch
 
-Set `FEEDBACK_JSON_COLUMN_TYPE=json` env var or `COMMERCE_JSON_COLUMN_TYPE=json` if your database does not support `jsonb`.
+Ensure the schema was created from the current PostgreSQL migrations.
 
 ## Filament adapter not showing resources
 

@@ -22,7 +22,6 @@ These keys control package-owned schema naming:
 | Key | Purpose |
 | --- | --- |
 | `database.table_prefix` | Prefix used for the package-owned billing tables |
-| `database.json_column_type` | JSON column type for package JSON columns (default `jsonb`) |
 | `database.tables.subscriptions` | Subscription table name |
 | `database.tables.subscription_items` | Subscription items table name |
 | `database.tables.payment_methods` | Stored payment method table name |
@@ -125,7 +124,6 @@ Signature verification is owned by the `chip` package: use `chip.webhooks.verify
 
 ```env
 CASHIER_CHIP_TABLE_PREFIX=cashier_chip_
-CASHIER_CHIP_JSON_COLUMN_TYPE=jsonb
 
 CASHIER_CHIP_CURRENCY=MYR
 CASHIER_CHIP_CURRENCY_LOCALE=ms_MY

@@ -19,7 +19,6 @@ individually:
 ```php
 'database' => [
     'table_prefix' => '',
-    'json_column_type' => env('PERSONS_JSON_COLUMN_TYPE', 'jsonb'),
     'tables' => [
         'persons' => env('PERSONS_TABLE_PERSONS', $tablePrefix . 'persons'),
         'person_names' => env('PERSONS_TABLE_PERSON_NAMES', $tablePrefix . 'person_names'),
@@ -31,14 +30,9 @@ individually:
 The published config uses `PERSONS_TABLE_PREFIX` as the fallback for every table,
 while the per-table variables take precedence.
 
-## JSON column type
+## JSONB columns
 
-`persons.bio` uses the shared `commerce_json_column_type()` helper. Override globally or per-package:
-
-```bash
-COMMERCE_JSON_COLUMN_TYPE=json      # all packages
-PERSONS_JSON_COLUMN_TYPE=json       # this package only (default: jsonb)
-```
+All database JSON columns use PostgreSQL JSONB.
 
 ## Model overrides
 

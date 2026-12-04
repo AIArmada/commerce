@@ -10,7 +10,6 @@ The cart config is intentionally small. If a key is present, it is actively used
 
 ```php
 'database' => [
-    'json_column_type' => env('CART_JSON_COLUMN_TYPE', 'jsonb'),
     'table' => env('CART_DB_TABLE', 'carts'),
     'conditions_table' => env('CART_CONDITIONS_TABLE', 'conditions'),
     'tables' => [
@@ -23,8 +22,7 @@ The cart config is intentionally small. If a key is present, it is actively used
 ],
 ```
 
-`json_column_type` is read by every cart migration, including the carts and
-conditions tables. Set it to `json` when the driver does not support `jsonb`.
+All cart JSON columns use PostgreSQL JSONB.
 `ttl` is expressed in seconds; pass `null` to disable expiry.
 
 ## Defaults

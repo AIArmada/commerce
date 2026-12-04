@@ -306,12 +306,7 @@ function debugExemption(string $customerId, string $customerType): void
 
 ### JSON Column Errors
 
-```php
-// config/tax.php
-'database' => [
-    'json_column_type' => 'jsonb', // More efficient
-],
-```
+All database JSON columns use PostgreSQL JSONB.
 
 ### Settings Table Missing
 

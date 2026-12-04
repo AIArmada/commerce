@@ -80,7 +80,6 @@ return [
             'promotions' => 'promotions',
             'promotionables' => 'promotionables',
         ],
-        'json_column_type' => 'json',
     ],
 
     'features' => [

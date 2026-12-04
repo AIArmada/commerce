@@ -45,7 +45,7 @@ keywords:
 ## Key surfaces
 - Models: `Communication`, `CommunicationAttachment`, `CommunicationAttempt`, `CommunicationBatch`, `CommunicationContent`, `CommunicationDelivery`, `CommunicationDestination`, `CommunicationEvent`, `CommunicationPreference`, `CommunicationRecipient`, `CommunicationReference`, `CommunicationSuppression`, `CommunicationTemplate`, `CommunicationTemplateVersion`, `CommunicationThread`, `CommunicationTrackingToken`, `NotificationInbox`
 - Actions/Services: `Features/Aggregate/Actions/{AddCommunicationRecipientAction,AttachCommunicationReferenceAction,CancelCommunicationAction,CreateCommunicationAction,CreateCommunicationBatchAction}`, `Features/Delivery/Actions/{ApplyProviderEventAction,CancelCommunicationDeliveryAction,CompleteDeliveryAttemptAction}`, `Features/{Inbox,Suppressions,Templates,Tracking}`
-- Config `communications.php`: `database`, `table_prefix`, `json_column_type`, `tables`, `batches`, `threads`, `communications`, `recipients`, `contents`, `deliveries`
+- Config `communications.php`: `database`, `table_prefix`, `tables`, `batches`, `threads`, `communications`, `recipients`, `contents`, `deliveries`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

@@ -358,16 +358,9 @@ php artisan migrate:status
 php artisan migrate:fresh
 ```
 
-### Wrong JSON Column Type
+### JSONB column mismatch
 
-**Cause:** The configured column type does not match the migration or query.
-
-```php
-// In config
-'database' => [
-    'json_column_type' => 'jsonb',
-],
-```
+Ensure the schema was created from the current PostgreSQL migrations.
 
 ## Performance Issues
 

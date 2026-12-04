@@ -63,7 +63,6 @@ It helps with:
 
 - CHIP credentials
 - J&T credentials
-- JSON vs JSONB defaults for PostgreSQL
 - generated environment placeholders
 
 You can rerun it safely and use `--force` when you intentionally want to overwrite generated values.
@@ -88,8 +87,6 @@ JNT_ENVIRONMENT=testing
 JNT_CUSTOMER_CODE=your_customer_code
 JNT_PASSWORD=your_password
 
-# PostgreSQL JSON columns
-COMMERCE_JSON_COLUMN_TYPE=jsonb
 ```
 
 ## Publish config only when needed
@@ -112,7 +109,7 @@ For package-specific tags, check the package installation page in `packages/<pac
 php artisan migrate
 ```
 
-If you are using PostgreSQL and want `jsonb`, set the JSON column type before the first migration run.
+All database JSON columns use PostgreSQL JSONB.
 
 ## Register Filament plugins
 

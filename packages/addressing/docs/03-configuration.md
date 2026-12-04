@@ -10,7 +10,6 @@ The package publishes a `config/addressing.php` file with these sections:
 
 ```php
 'database' => [
-    'json_column_type' => env('ADDRESSING_JSON_COLUMN_TYPE', 'jsonb'),
     'tables' => AddressingTableResolver::defaults(),
 ],
 ```
@@ -176,7 +175,7 @@ Registration gates everything. Seeding iterates registered providers only, so `C
 
 ## Navigation Links
 
-Navigation link columns (`google_maps_url`, `waze_url`, `navigation_links`) are part of the `addresses` and `address_snapshots` table schemas. They use the configured JSON column type for `navigation_links`.
+Navigation link columns (`google_maps_url`, `waze_url`, `navigation_links`) are part of the `addresses` and `address_snapshots` table schemas. The `navigation_links` column uses PostgreSQL JSONB.
 
 Manual URLs always win over generated URLs. See `12-navigation-links.md` for full priority rules.
 
