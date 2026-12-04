@@ -102,3 +102,28 @@ it('rejects saving with an explicit owner that mismatches the current owner cont
         $cart->save();
     }))->toThrow(AuthorizationException::class, 'Cross-owner save blocked for AIArmada\\Cart\\Features\\LiveCart\\Models\\CartModel.');
 });
+
+it('filters empty JSON values from carts with items', function (): void {
+    OwnerContext::withOwner(null, static function (): void {
+        foreach ([
+            'sql-null' => null,
+            'json-null' => 'null',
+            'empty-array' => '[ ]',
+            'empty-object' => '{ }',
+            'populated-array' => '[{"quantity":1}]',
+            'populated-object' => '{"item":{"quantity":1}}',
+        ] as $identifier => $items) {
+            $cart = CartModel::query()->create([
+                'identifier' => $identifier,
+                'instance' => 'default',
+            ]);
+
+            $cart->getConnection()->table($cart->getTable())
+                ->where('id', $cart->getKey())
+                ->update(['items' => $items]);
+        }
+
+        expect(CartModel::query()->withItems()->orderBy('identifier')->pluck('identifier')->all())
+            ->toBe(['populated-array', 'populated-object']);
+    });
+});
