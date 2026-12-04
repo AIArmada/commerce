@@ -162,9 +162,15 @@ describe('AffiliatePayoutHold Model', function (): void {
             'affiliate_id' => $affiliate->id,
             'reason' => 'date_test',
             'expires_at' => '2024-12-31 23:59:59',
+            'released_at' => '2024-12-15 10:00:00',
         ]);
 
+        $hold->refresh();
+
         expect($hold->expires_at)->toBeInstanceOf(CarbonImmutable::class)
-            ->and($hold->expires_at->format('Y-m-d'))->toBe('2024-12-31');
+            ->and($hold->expires_at->format('Y-m-d'))->toBe('2024-12-31')
+            ->and($hold->released_at)->toBeInstanceOf(CarbonImmutable::class)
+            ->and($hold->released_at->format('Y-m-d'))->toBe('2024-12-15')
+            ->and($hold->notes)->toBeNull();
     });
 });

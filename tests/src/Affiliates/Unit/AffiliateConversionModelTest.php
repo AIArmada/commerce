@@ -53,10 +53,35 @@ describe('AffiliateConversion Model', function (): void {
             'occurred_at' => now(),
         ]);
 
-        expect($conversion)->toBeInstanceOf(AffiliateConversion::class);
-        expect($conversion->subtotal_minor)->toBe(50000);
-        expect($conversion->value_minor)->toBe(55000);
-        expect($conversion->commission_minor)->toBe(5500);
+        $conversion->refresh();
+
+        expect($conversion)->toBeInstanceOf(AffiliateConversion::class)
+            ->and($conversion->affiliate_id)->toBe($this->affiliate->id)
+            ->and($conversion->affiliate_code)->toBe($this->affiliate->code)
+            ->and($conversion->affiliate_attribution_id)->toBeNull()
+            ->and($conversion->affiliate_payout_id)->toBeNull()
+            ->and(method_exists($conversion, 'affiliate'))->toBeFalse()
+            ->and($conversion->subtotal_minor)->toBe(50000)
+            ->and($conversion->value_minor)->toBe(55000)
+            ->and($conversion->commission_minor)->toBe(5500);
+    });
+
+    test('persists an approved conversion without optional amounts or occurrence time', function (): void {
+        $conversion = AffiliateConversion::create([
+            'affiliate_id' => $this->affiliate->id,
+            'affiliate_code' => $this->affiliate->code,
+            'external_reference' => 'ORD123',
+            'commission_minor' => 500,
+            'commission_currency' => 'USD',
+            'status' => ApprovedConversion::class,
+        ])->refresh();
+
+        expect($conversion->affiliate_id)->toBe($this->affiliate->id)
+            ->and($conversion->affiliate_code)->toBe($this->affiliate->code)
+            ->and($conversion->external_reference)->toBe('ORD123')
+            ->and($conversion->commission_minor)->toBe(500)
+            ->and($conversion->commission_currency)->toBe('USD')
+            ->and($conversion->status)->toBeInstanceOf(ApprovedConversion::class);
     });
 
     test('records pending commissions in holding balance by default', function (): void {
@@ -144,20 +169,6 @@ describe('AffiliateConversion Model', function (): void {
             ->and($balance?->lifetime_earnings_minor)->toBe(1000);
     });
 
-    test('stores the affiliate identity', function (): void {
-        $conversion = AffiliateConversion::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'external_reference' => 'ORD-REL-001',
-            'value_minor' => 30000,
-            'commission_minor' => 3000,
-            'commission_currency' => 'USD',
-            'status' => PendingConversion::class,
-            'occurred_at' => now(),
-        ]);
-
-        expect($conversion->affiliate_id)->toBe($this->affiliate->id);
-    });
 
     test('belongs to attribution when set', function (): void {
         $attribution = AffiliateAttribution::create([
