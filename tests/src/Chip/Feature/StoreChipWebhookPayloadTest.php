@@ -11,7 +11,6 @@ use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Services\ChipCollectService;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 function storeChipPurchasePayload(array $overrides = []): array
@@ -41,9 +40,11 @@ function storeChipPurchasePayload(array $overrides = []): array
 
 it('rejects purchase resources without an ID before writing', function (): void {
     Log::shouldReceive('warning')->once()->with('CHIP: Purchase resource must contain a type and ID');
-    DB::shouldReceive('transaction')->never();
+    $before = Purchase::query()->withoutOwnerScope()->count();
 
     (new StoreChipWebhookPayload)->storePurchasePayload(['type' => 'purchase']);
+
+    expect(Purchase::query()->withoutOwnerScope()->count())->toBe($before);
 });
 
 it('keeps refunded purchases terminal when a newer ordinary update arrives', function (): void {
