@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 function chipPurchaseResponse(array $overrides = []): array
 {
     $base = [
-        'id' => 'purchase_123',
+        'id' => '018f0000-0000-7000-8000-000000000203',
         'created_on' => strtotime('2024-01-01T00:00:00Z'),
         'updated_on' => strtotime('2024-01-01T01:00:00Z'),
         'client' => ['email' => 'buyer@example.com'],
@@ -31,12 +31,12 @@ function chipPurchaseResponse(array $overrides = []): array
                 'tax_percent' => 0.0,
             ]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
         'issuer_details' => [],
         'transaction_data' => [],
         'status' => 'created',
         'status_history' => [],
-        'company_id' => 'company_123',
+        'company_id' => '018f0000-0000-7000-8000-000000000205',
         'is_test' => true,
         'refund_availability' => 'all',
         'refundable_amount' => 1000,
@@ -49,7 +49,7 @@ function chipPurchaseResponse(array $overrides = []): array
 function chipPaymentResponse(array $overrides = []): array
 {
     $base = [
-        'id' => 'payment_123',
+        'id' => '018f0000-0000-7000-8000-000000000204',
         'type' => 'payment',
         'created_on' => strtotime('2024-01-01T00:00:00Z'),
         'updated_on' => strtotime('2024-01-01T01:00:00Z'),
@@ -68,15 +68,15 @@ function chipPaymentResponse(array $overrides = []): array
         'transaction_data' => [],
         'related_to' => [
             'type' => 'purchase',
-            'id' => 'purchase_123',
+            'id' => '018f0000-0000-7000-8000-000000000203',
         ],
         'reference_generated' => 'REFUND_123',
         'reference' => 'REF_123',
         'account_id' => 'account_123',
-        'company_id' => 'company_123',
+        'company_id' => '018f0000-0000-7000-8000-000000000205',
         'is_test' => true,
         'user_id' => null,
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
         'status' => 'refunded',
     ];
 
@@ -91,7 +91,7 @@ function chipValidCreatePayload(array $overrides = []): array
             'currency' => 'MYR',
             'products' => [['name' => 'Item', 'price' => 1000]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ];
 
     return array_replace_recursive($base, $overrides);
@@ -136,7 +136,7 @@ it('rejects a response with a different currency than the request', function ():
             'currency' => 'MYR',
             'products' => [['name' => 'Item', 'price' => 1000]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ]))->toThrow(ChipValidationException::class, 'unexpected currency');
 });
 
@@ -151,7 +151,7 @@ it('rejects an unreconciled stable total contract', function (): void {
             'total_tax_override' => 0,
             'total_override' => 999,
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ]))->toThrow(ChipValidationException::class, 'total overrides do not reconcile');
 });
 
@@ -222,7 +222,7 @@ it('accepts at-cap client address fields', function (): void {
         ],
     ]));
 
-    expect($purchase->id)->toBe('purchase_123');
+    expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
 });
 
 it('reconciles subtotal_override against per-product total price overrides', function (): void {
@@ -240,7 +240,7 @@ it('reconciles subtotal_override against per-product total price overrides', fun
         ],
     ]));
 
-    expect($purchase->id)->toBe('purchase_123');
+    expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
 });
 
 it('reports the override-based subtotal on mismatch', function (): void {
@@ -274,7 +274,7 @@ it('treats a null per-product total price override as absent', function (): void
         ],
     ]));
 
-    expect($purchase->id)->toBe('purchase_123');
+    expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
 });
 
 it('rejects a negative per-product total price override', function (): void {
@@ -296,7 +296,7 @@ it('accepts a per-line discount above the unit price', function (): void {
         ],
     ]));
 
-    expect($purchase->id)->toBe('purchase_123');
+    expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
 });
 
 it('accepts a discount equal to a fractional line gross', function (): void {
@@ -310,7 +310,7 @@ it('accepts a discount equal to a fractional line gross', function (): void {
         ],
     ]));
 
-    expect($purchase->id)->toBe('purchase_123');
+    expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
 });
 
 it('rejects a discount above the line gross', function (): void {
@@ -329,7 +329,7 @@ it('rejects client and client_id set together', function (): void {
             'currency' => 'MYR',
             'products' => [['name' => 'Item', 'price' => 1000]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ]))->toThrow(ChipValidationException::class, 'Only one of client or client_id may be provided');
 });
 
@@ -341,7 +341,7 @@ it('rejects client paired with an empty client_id', function (): void {
             'currency' => 'MYR',
             'products' => [['name' => 'Item', 'price' => 1000]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ]))->toThrow(ChipValidationException::class, 'Only one of client or client_id may be provided');
 });
 
@@ -353,7 +353,7 @@ it('rejects client_id paired with an empty client array', function (): void {
             'currency' => 'MYR',
             'products' => [['name' => 'Item', 'price' => 1000]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ]))->toThrow(ChipValidationException::class, 'Only one of client or client_id may be provided');
 });
 
@@ -369,10 +369,10 @@ it('treats an explicit null client_id as absent', function (): void {
             'currency' => 'MYR',
             'products' => [['name' => 'Item', 'price' => 1000]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ]);
 
-    expect($purchase->id)->toBe('purchase_123');
+    expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
 });
 
 it('rejects a response total that differs from total_override', function (): void {
@@ -390,7 +390,7 @@ it('rejects a response total that differs from total_override', function (): voi
             'total_tax_override' => 0,
             'total_override' => 1000,
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ]))->toThrow(ChipValidationException::class, 'unexpected total');
 });
 
@@ -405,10 +405,10 @@ it('ignores a differing response total when no total_override is set', function 
             'currency' => 'MYR',
             'products' => [['name' => 'Item', 'price' => 1000]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ]);
 
-    expect($purchase->id)->toBe('purchase_123');
+    expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
 });
 
 it('rejects purchase.total on the create path', function (): void {
@@ -419,7 +419,7 @@ it('rejects purchase.total on the create path', function (): void {
             'products' => [['name' => 'Item', 'price' => 1000]],
             'total' => 1000,
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000200',
     ]))->toThrow(ChipValidationException::class, 'server-calculated');
 });
 
@@ -431,20 +431,20 @@ describe('Collect Purchases API', function (): void {
                 'currency' => 'MYR',
                 'products' => [['name' => 'Item', 'price' => 1000]],
             ],
-            'brand_id' => 'brand_123',
+            'brand_id' => '018f0000-0000-7000-8000-000000000200',
         ];
 
         $this->client->shouldReceive('post')
             ->once()
             ->with('purchases/', Mockery::on(function ($payload) {
-                return $payload['brand_id'] === 'brand_123'
+                return $payload['brand_id'] === '018f0000-0000-7000-8000-000000000200'
                     && $payload['client']['email'] === 'buyer@example.com';
             }))
             ->andReturn(chipPurchaseResponse());
 
         $purchase = $this->apiWithoutCache->create($requestData);
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
         expect($purchase->client->email)->toBe('buyer@example.com');
     });
 
@@ -458,7 +458,7 @@ describe('Collect Purchases API', function (): void {
                 'currency' => 'MYR',
                 'products' => [['name' => 'Item', 'price' => 1000]],
             ],
-            'brand_id' => 'brand_123',
+            'brand_id' => '018f0000-0000-7000-8000-000000000200',
             'reference' => 'checkout-session-123',
         ];
 
@@ -486,7 +486,7 @@ describe('Collect Purchases API', function (): void {
                 'currency' => 'MYR',
                 'products' => [['name' => 'Item', 'price' => 1000]],
             ],
-            'brand_id' => 'brand_123',
+            'brand_id' => '018f0000-0000-7000-8000-000000000200',
             'idempotency_key' => 'checkout-session-123',
         ];
 
@@ -518,7 +518,7 @@ describe('Collect Purchases API', function (): void {
                 'currency' => 'MYR',
                 'products' => [['name' => 'Item', 'price' => 1000]],
             ],
-            'brand_id' => 'brand_123',
+            'brand_id' => '018f0000-0000-7000-8000-000000000200',
         ];
 
         $this->client->shouldReceive('post')
@@ -528,7 +528,7 @@ describe('Collect Purchases API', function (): void {
 
         $purchase = $this->apiWithoutCache->create($requestData, 'explicit-key-1');
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
     });
 
     it('sends no idempotency header for keyless creates', function (): void {
@@ -538,7 +538,7 @@ describe('Collect Purchases API', function (): void {
                 'currency' => 'MYR',
                 'products' => [['name' => 'Item', 'price' => 1000]],
             ],
-            'brand_id' => 'brand_123',
+            'brand_id' => '018f0000-0000-7000-8000-000000000200',
         ];
 
         $this->client->shouldReceive('post')
@@ -548,38 +548,38 @@ describe('Collect Purchases API', function (): void {
 
         $purchase = $this->apiWithoutCache->create($requestData);
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
     });
 
     it('sends the key as a header on purchase mutations', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/cancel/', [], ['Idempotency-Key' => 'cancel-key-1'])
-            ->andReturn(chipPurchaseResponse(['id' => 'purchase_123']));
+            ->with('purchases/018f0000-0000-7000-8000-000000000203/cancel/', [], ['Idempotency-Key' => 'cancel-key-1'])
+            ->andReturn(chipPurchaseResponse(['id' => '018f0000-0000-7000-8000-000000000203']));
 
-        $purchase = $this->apiWithoutCache->cancel('purchase_123', 'cancel-key-1');
+        $purchase = $this->apiWithoutCache->cancel('018f0000-0000-7000-8000-000000000203', 'cancel-key-1');
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
     });
 
     it('rejects a blank mutation idempotency key', function (): void {
         $this->client->shouldNotReceive('post');
 
-        expect(fn () => $this->apiWithoutCache->cancel('purchase_123', '  '))
+        expect(fn () => $this->apiWithoutCache->cancel('018f0000-0000-7000-8000-000000000203', '  '))
             ->toThrow(ChipValidationException::class, 'non-empty string');
     });
 
     it('fills brand id from client when missing', function (): void {
         $this->client->shouldReceive('getBrandId')
             ->once()
-            ->andReturn('brand_999');
+            ->andReturn('018f0000-0000-7000-8000-000000000201');
 
         $this->client->shouldReceive('post')
             ->once()
             ->with('purchases/', Mockery::on(function ($payload) {
-                return $payload['brand_id'] === 'brand_999';
+                return $payload['brand_id'] === '018f0000-0000-7000-8000-000000000201';
             }))
-            ->andReturn(chipPurchaseResponse(['brand_id' => 'brand_999']));
+            ->andReturn(chipPurchaseResponse(['brand_id' => '018f0000-0000-7000-8000-000000000201']));
 
         $purchase = $this->apiWithoutCache->create([
             'client' => ['email' => 'buyer@example.com'],
@@ -589,7 +589,7 @@ describe('Collect Purchases API', function (): void {
             ],
         ]);
 
-        expect($purchase->brand_id)->toBe('brand_999');
+        expect($purchase->brand_id)->toBe('018f0000-0000-7000-8000-000000000201');
     });
 
     it('rejects malformed effective brand identifiers', function (mixed $brandId): void {
@@ -648,12 +648,12 @@ describe('Collect Purchases API', function (): void {
         $products = [ProductData::from(['name' => 'Service', 'price' => 2000, 'quantity' => '1'])];
 
         $this->client->shouldReceive('getBrandId')
-            ->andReturn('brand_checkout');
+            ->andReturn('018f0000-0000-7000-8000-000000000202');
 
         $this->client->shouldReceive('post')
             ->once()
             ->with('purchases/', Mockery::on(function ($payload) {
-                return $payload['brand_id'] === 'brand_checkout'
+                return $payload['brand_id'] === '018f0000-0000-7000-8000-000000000202'
                     && $payload['send_receipt'] === false
                     && $payload['payment_method_whitelist'] === ['fpx', 'grabpay']
                     && $payload['success_redirect'] === 'https://example.com/success';
@@ -661,7 +661,7 @@ describe('Collect Purchases API', function (): void {
                 return ($headers['Idempotency-Key'] ?? null) !== null
                     && str_starts_with($headers['Idempotency-Key'], 'checkout-');
             }))
-            ->andReturn(chipPurchaseResponse(['brand_id' => 'brand_checkout']));
+            ->andReturn(chipPurchaseResponse(['brand_id' => '018f0000-0000-7000-8000-000000000202']));
 
         $purchase = $this->apiWithoutCache->createCheckoutPurchase(
             $products,
@@ -672,7 +672,7 @@ describe('Collect Purchases API', function (): void {
             ]
         );
 
-        expect($purchase->brand_id)->toBe('brand_checkout');
+        expect($purchase->brand_id)->toBe('018f0000-0000-7000-8000-000000000202');
     });
 
     it('omits null product fields from checkout payloads', function (): void {
@@ -680,7 +680,7 @@ describe('Collect Purchases API', function (): void {
         $products = [ProductData::from(['name' => 'Service', 'price' => 2000, 'quantity' => '1'])];
 
         $this->client->shouldReceive('getBrandId')
-            ->andReturn('brand_checkout');
+            ->andReturn('018f0000-0000-7000-8000-000000000202');
 
         $this->client->shouldReceive('post')
             ->once()
@@ -690,7 +690,7 @@ describe('Collect Purchases API', function (): void {
             }), Mockery::on(function ($headers) {
                 return str_starts_with($headers['Idempotency-Key'] ?? '', 'checkout-');
             }))
-            ->andReturn(chipPurchaseResponse(['brand_id' => 'brand_checkout']));
+            ->andReturn(chipPurchaseResponse(['brand_id' => '018f0000-0000-7000-8000-000000000202']));
 
         $this->apiWithoutCache->createCheckoutPurchase($products, $client);
     });
@@ -711,36 +711,36 @@ describe('Collect Purchases API', function (): void {
 
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_999/delete_recurring_token/')
+            ->with('purchases/018f0000-0000-7000-8000-000000000214/delete_recurring_token/')
             ->andThrow(new RuntimeException('API failure'));
 
-        expect(fn () => $this->apiWithoutCache->deleteRecurringToken('purchase_999'))
+        expect(fn () => $this->apiWithoutCache->deleteRecurringToken('018f0000-0000-7000-8000-000000000214'))
             ->toThrow(RuntimeException::class);
 
         Log::shouldHaveLogged('error', function ($message, $context) {
             return str_contains($message, 'Failed to delete CHIP recurring token')
-                && $context['purchase_id'] === 'purchase_999';
+                && $context['purchase_id'] === '018f0000-0000-7000-8000-000000000214';
         });
     });
 
     it('retrieves an existing purchase', function (): void {
         $this->client->shouldReceive('get')
             ->once()
-            ->with('purchases/purchase_find/')
-            ->andReturn(chipPurchaseResponse(['id' => 'purchase_find']));
+            ->with('purchases/018f0000-0000-7000-8000-000000000206/')
+            ->andReturn(chipPurchaseResponse(['id' => '018f0000-0000-7000-8000-000000000206']));
 
-        $purchase = $this->apiWithoutCache->find('purchase_find');
+        $purchase = $this->apiWithoutCache->find('018f0000-0000-7000-8000-000000000206');
 
-        expect($purchase->id)->toBe('purchase_find');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000206');
     });
 
     it('cancels a purchase and returns updated status', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_cancel/cancel/')
+            ->with('purchases/018f0000-0000-7000-8000-000000000207/cancel/')
             ->andReturn(chipPurchaseResponse(['status' => 'cancelled']));
 
-        $purchase = $this->apiWithoutCache->cancel('purchase_cancel');
+        $purchase = $this->apiWithoutCache->cancel('018f0000-0000-7000-8000-000000000207');
 
         expect($purchase->status)->toBe('cancelled');
     });
@@ -748,10 +748,10 @@ describe('Collect Purchases API', function (): void {
     it('charges a purchase using recurring token payload', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_charge/charge/', ['recurring_token' => 'token_123'])
+            ->with('purchases/018f0000-0000-7000-8000-000000000208/charge/', ['recurring_token' => 'token_123'])
             ->andReturn(chipPurchaseResponse(['status' => 'paid']));
 
-        $purchase = $this->apiWithoutCache->charge('purchase_charge', 'token_123');
+        $purchase = $this->apiWithoutCache->charge('018f0000-0000-7000-8000-000000000208', 'token_123');
 
         expect($purchase->status)->toBe('paid');
     });
@@ -759,28 +759,28 @@ describe('Collect Purchases API', function (): void {
     it('captures a purchase with and without amount', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_capture/capture/', ['amount' => 250])
+            ->with('purchases/018f0000-0000-7000-8000-000000000209/capture/', ['amount' => 250])
             ->andReturn(chipPurchaseResponse(['refundable_amount' => 750]));
 
-        $partialCapture = $this->apiWithoutCache->capture('purchase_capture', 250);
+        $partialCapture = $this->apiWithoutCache->capture('018f0000-0000-7000-8000-000000000209', 250);
         expect($partialCapture->getRefundableAmountInCents())->toBe(750);
 
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_capture/capture/', [])
+            ->with('purchases/018f0000-0000-7000-8000-000000000209/capture/', [])
             ->andReturn(chipPurchaseResponse(['status' => 'paid']));
 
-        $fullCapture = $this->apiWithoutCache->capture('purchase_capture');
+        $fullCapture = $this->apiWithoutCache->capture('018f0000-0000-7000-8000-000000000209');
         expect($fullCapture->status)->toBe('paid');
     });
 
     it('releases a purchase hold', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_release/release/')
+            ->with('purchases/018f0000-0000-7000-8000-000000000210/release/')
             ->andReturn(chipPurchaseResponse(['status' => 'released']));
 
-        $purchase = $this->apiWithoutCache->release('purchase_release');
+        $purchase = $this->apiWithoutCache->release('018f0000-0000-7000-8000-000000000210');
 
         expect($purchase->status)->toBe('released');
     });
@@ -788,10 +788,10 @@ describe('Collect Purchases API', function (): void {
     it('resends a purchase invoice', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_invoice/resend_invoice/')
+            ->with('purchases/018f0000-0000-7000-8000-000000000211/resend_invoice/')
             ->andReturn(chipPurchaseResponse(['status_history' => ['resent']]));
 
-        $purchase = $this->apiWithoutCache->resendInvoice('purchase_invoice');
+        $purchase = $this->apiWithoutCache->resendInvoice('018f0000-0000-7000-8000-000000000211');
 
         expect($purchase->status_history)->toContain('resent');
     });
@@ -799,33 +799,33 @@ describe('Collect Purchases API', function (): void {
     it('deletes a recurring token successfully', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_token/delete_recurring_token/')
+            ->with('purchases/018f0000-0000-7000-8000-000000000212/delete_recurring_token/')
             ->andReturn(chipPurchaseResponse([
-                'id' => 'purchase_token',
+                'id' => '018f0000-0000-7000-8000-000000000212',
                 'is_recurring_token' => false,
             ]));
 
-        $purchase = $this->apiWithoutCache->deleteRecurringToken('purchase_token');
+        $purchase = $this->apiWithoutCache->deleteRecurringToken('018f0000-0000-7000-8000-000000000212');
 
-        expect($purchase->id)->toBe('purchase_token');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000212');
         expect($purchase->is_recurring_token)->toBeFalse();
     });
 
     it('returns PaymentData for completed refund responses', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/refund/', ['amount' => 500])
+            ->with('purchases/018f0000-0000-7000-8000-000000000203/refund/', ['amount' => 500])
             ->andReturn(chipPaymentResponse([
-                'id' => 'payment_refund_123',
-                'related_to' => ['type' => 'purchase', 'id' => 'purchase_123'],
+                'id' => '018f0000-0000-7000-8000-000000000213',
+                'related_to' => ['type' => 'purchase', 'id' => '018f0000-0000-7000-8000-000000000203'],
                 'payment' => ['amount' => 500],
             ]));
 
-        $refund = $this->apiWithoutCache->refund('purchase_123', 500);
+        $refund = $this->apiWithoutCache->refund('018f0000-0000-7000-8000-000000000203', 500);
 
         expect($refund)->toBeInstanceOf(PaymentData::class);
-        expect($refund->getPaymentId())->toBe('payment_refund_123');
-        expect($refund->getRelatedPurchaseId())->toBe('purchase_123');
+        expect($refund->getPaymentId())->toBe('018f0000-0000-7000-8000-000000000213');
+        expect($refund->getRelatedPurchaseId())->toBe('018f0000-0000-7000-8000-000000000203');
         expect($refund->getAmountInCents())->toBe(500);
     });
 
@@ -835,10 +835,10 @@ describe('Collect Purchases API', function (): void {
 
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/refund/', ['amount' => 500])
+            ->with('purchases/018f0000-0000-7000-8000-000000000203/refund/', ['amount' => 500])
             ->andReturn($response);
 
-        $refund = $this->apiWithoutCache->refund('purchase_123', 500);
+        $refund = $this->apiWithoutCache->refund('018f0000-0000-7000-8000-000000000203', 500);
 
         expect($refund)->toBeInstanceOf(PurchaseData::class);
     });
@@ -849,42 +849,42 @@ describe('Collect Purchases API', function (): void {
 
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/refund/', ['amount' => 500])
+            ->with('purchases/018f0000-0000-7000-8000-000000000203/refund/', ['amount' => 500])
             ->andReturn($response);
 
-        $refund = $this->apiWithoutCache->refund('purchase_123', 500);
+        $refund = $this->apiWithoutCache->refund('018f0000-0000-7000-8000-000000000203', 500);
 
         expect($refund)->toBeInstanceOf(PurchaseData::class);
-        expect($refund->id)->toBe('purchase_123');
+        expect($refund->id)->toBe('018f0000-0000-7000-8000-000000000203');
     });
 
     it('rejects refund responses with no purchase key or known type', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/refund/', ['amount' => 500])
+            ->with('purchases/018f0000-0000-7000-8000-000000000203/refund/', ['amount' => 500])
             ->andReturn(['id' => 'unknown_1', 'status' => 'created']);
 
-        expect(fn () => $this->apiWithoutCache->refund('purchase_123', 500))
+        expect(fn () => $this->apiWithoutCache->refund('018f0000-0000-7000-8000-000000000203', 500))
             ->toThrow(ChipValidationException::class, 'unsupported resource type');
     });
 
     it('returns PurchaseData for pending refund responses and marks purchases as paid', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/refund/', ['amount' => 500])
-            ->andReturn(chipPurchaseResponse(['id' => 'purchase_123', 'status' => 'pending_refund', 'refundable_amount' => 500]));
+            ->with('purchases/018f0000-0000-7000-8000-000000000203/refund/', ['amount' => 500])
+            ->andReturn(chipPurchaseResponse(['id' => '018f0000-0000-7000-8000-000000000203', 'status' => 'pending_refund', 'refundable_amount' => 500]));
 
-        $purchase = $this->apiWithoutCache->refund('purchase_123', 500);
+        $purchase = $this->apiWithoutCache->refund('018f0000-0000-7000-8000-000000000203', 500);
         expect($purchase)->toBeInstanceOf(PurchaseData::class);
         expect($purchase->status)->toBe('pending_refund');
         expect($purchase->getRefundableAmountInCents())->toBe(500);
 
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/mark_as_paid/', ['paid_on' => 1704067200])
+            ->with('purchases/018f0000-0000-7000-8000-000000000203/mark_as_paid/', ['paid_on' => 1704067200])
             ->andReturn(chipPurchaseResponse(['status' => 'paid']));
 
-        $marked = $this->apiWithoutCache->markAsPaid('purchase_123', 1704067200);
+        $marked = $this->apiWithoutCache->markAsPaid('018f0000-0000-7000-8000-000000000203', 1704067200);
         expect($marked->status)->toBe('paid');
     });
 });
@@ -1013,7 +1013,7 @@ describe('PurchasesApi E4 shared validation', function (): void {
     it('rejects an empty platform from config on the checkout path', function (): void {
         config(['chip.defaults.platform' => '']);
 
-        $this->client->shouldReceive('getBrandId')->andReturn('brand_123');
+        $this->client->shouldReceive('getBrandId')->andReturn('018f0000-0000-7000-8000-000000000200');
 
         $client = ClientDetailsData::from(['email' => 'buyer@example.com']);
         $products = [ProductData::from(['name' => 'MYR item', 'price' => 1000, 'currency' => 'MYR'])];
@@ -1031,7 +1031,7 @@ describe('PurchasesApi E4 shared validation', function (): void {
             'purchase' => ['products' => [['name' => 'Frac', 'price' => 100, 'quantity' => '1.5000']]],
         ]));
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
     });
 
     it('rounds fractional line totals half-up in subtotal reconciliation', function (): void {
@@ -1049,7 +1049,7 @@ describe('PurchasesApi E4 shared validation', function (): void {
             ],
         ]));
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
     });
 
     it('accepts a zero-quantity line on the raw path', function (): void {
@@ -1064,7 +1064,7 @@ describe('PurchasesApi E4 shared validation', function (): void {
             ]],
         ]));
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
     });
 
     it('rejects non-numeric and negative quantities on the raw path', function (): void {
@@ -1098,9 +1098,9 @@ describe('PurchasesApi E4 shared validation', function (): void {
 it('sends every explicitly requested invoice resend even when a cache is configured', function (): void {
     $this->client->shouldReceive('post')
         ->twice()
-        ->with('purchases/purchase_invoice/resend_invoice/')
+        ->with('purchases/018f0000-0000-7000-8000-000000000211/resend_invoice/')
         ->andReturn(chipPurchaseResponse());
 
-    $this->apiWithCache->resendInvoice('purchase_invoice');
-    $this->apiWithCache->resendInvoice('purchase_invoice');
+    $this->apiWithCache->resendInvoice('018f0000-0000-7000-8000-000000000211');
+    $this->apiWithCache->resendInvoice('018f0000-0000-7000-8000-000000000211');
 });

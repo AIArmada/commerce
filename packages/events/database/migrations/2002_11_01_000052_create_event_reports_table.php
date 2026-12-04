@@ -13,7 +13,7 @@ return new class extends Migration
         Schema::create(config('events.database.tables.event_reports', 'event_reports'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('reportable_type')->index();
-            $table->string('reportable_id')->index();
+            $table->uuid('reportable_id')->index();
             $table->uuid('event_id')->nullable()->index();
             $table->uuid('event_occurrence_id')->nullable()->index();
             $table->uuid('event_session_id')->nullable()->index();

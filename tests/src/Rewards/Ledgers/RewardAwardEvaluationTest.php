@@ -51,7 +51,7 @@ it('awards a clean fact with frozen snapshots, entry, claim, and caps', function
         ->and($result->duplicate)->toBeFalse()
         ->and($result->award->status)->toBe(RewardAwardStatus::Approved)
         ->and($result->award->approved_at)->not->toBeNull()
-        ->and($result->award->amount_snapshot)->toBe(['type' => 'points', 'points' => 10, 'unit' => 'pts'])
+        ->and($result->award->amount_snapshot)->toEqual(['type' => 'points', 'points' => 10, 'unit' => 'pts'])
         ->and($result->award->policy_snapshot['policy_version'])->toBe(1)
         ->and($result->award->policy_snapshot['material_terms_hash'])->toBe((string) $version->material_terms_hash)
         ->and($result->award->consent_snapshot['acceptance_id'])->not->toBeEmpty()
@@ -454,7 +454,7 @@ it('records cash candidates as held prerequisites, never approved money', functi
 
     expect($result->outcome)->toBe(RewardEvaluationOutcome::Held)
         ->and($result->reasons)->toBe(['financial_readiness_pending'])
-        ->and($result->award->amount_snapshot)->toBe([
+        ->and($result->award->amount_snapshot)->toEqual([
             'type' => 'cash',
             'outcomes' => ['attendance'],
             'roles' => [RewardBeneficiaryRole::Recipient->value],
@@ -463,7 +463,7 @@ it('records cash candidates as held prerequisites, never approved money', functi
             'minor_units' => 250,
             'currency' => 'USD',
         ])
-        ->and($result->award->policy_snapshot['components'])->toBe([$result->award->amount_snapshot])
+        ->and($result->award->policy_snapshot['components'])->toEqual([$result->award->amount_snapshot])
         ->and($result->award->status)->toBe(RewardAwardStatus::Held);
 });
 
@@ -498,7 +498,7 @@ it('freezes a selected points variant in the held policy snapshot', function ():
 
     expect($result->outcome)->toBe(RewardEvaluationOutcome::Held)
         ->and($result->award->amount_snapshot['points'])->toBe(41)
-        ->and($result->award->policy_snapshot['components'])->toBe([$result->award->amount_snapshot])
+        ->and($result->award->policy_snapshot['components'])->toEqual([$result->award->amount_snapshot])
         ->and($result->award->policy_snapshot['components'][0]['roles'])->toBe([RewardBeneficiaryRole::Recipient->value]);
 });
 

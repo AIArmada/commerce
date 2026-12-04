@@ -25,12 +25,12 @@ function subscriptionRetryResponse(string $id, int $price): array
                 'tax_percent' => 0.0,
             ]],
         ],
-        'brand_id' => 'brand_retry',
+        'brand_id' => '018f0000-0000-7000-8000-000000000150',
         'issuer_details' => [],
         'transaction_data' => [],
         'status' => 'created',
         'status_history' => [],
-        'company_id' => 'company_123',
+        'company_id' => '018f0000-0000-7000-8000-000000000151',
         'is_test' => true,
         'refund_availability' => 'all',
         'refundable_amount' => $price,
@@ -55,7 +55,7 @@ it('returns the same two purchase ids when a keyed monthly subscription is retri
 
             $price = $data['purchase']['products'][0]['price'];
 
-            return subscriptionRetryResponse($price === 0 ? 'trial_purchase' : 'subscription_purchase', $price);
+            return subscriptionRetryResponse($price === 0 ? '018f0000-0000-7000-8000-000000000152' : '018f0000-0000-7000-8000-000000000153', $price);
         });
 
     $cache = Cache::store('array');
@@ -67,7 +67,7 @@ it('returns the same two purchase ids when a keyed monthly subscription is retri
         'client' => ['email' => 'retry@example.com'],
         'trial_days' => 14,
         'amount' => 4500,
-        'brand_id' => 'brand_retry',
+        'brand_id' => '018f0000-0000-7000-8000-000000000150',
         'currency' => 'MYR',
         'reference' => 'sub-retry-1',
     ];

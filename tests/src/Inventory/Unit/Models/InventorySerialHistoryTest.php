@@ -154,7 +154,7 @@ describe('InventorySerialHistory', function (): void {
                 'from_location_id' => $this->location->id,
                 'to_location_id' => $toLocation->id,
                 'reference' => 'ORDER-123',
-                'user_id' => 'user-456',
+                'user_id' => '018f0000-0000-7000-8000-000000000110',
                 'actor_name' => 'John Doe',
                 'notes' => 'Transferred for order fulfillment',
                 'metadata' => ['reason' => 'priority_shipment'],
@@ -168,7 +168,7 @@ describe('InventorySerialHistory', function (): void {
             expect($history->from_location_id)->toBe($this->location->id);
             expect($history->to_location_id)->toBe($toLocation->id);
             expect($history->reference)->toBe('ORDER-123');
-            expect($history->user_id)->toBe('user-456');
+            expect($history->user_id)->toBe('018f0000-0000-7000-8000-000000000110');
             expect($history->actor_name)->toBe('John Doe');
             expect($history->notes)->toBe('Transferred for order fulfillment');
             expect($history->metadata)->toBe(['reason' => 'priority_shipment']);

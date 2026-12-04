@@ -73,7 +73,7 @@ test('venue uses the configured addressables table throughout the shared address
 
         expect($venue->primaryAddress()?->line1)->toBe('123 Jalan Ampang')
             ->and(DB::table($pivotTable)->where('address_id', $address->id)->value('is_primary'))
-            ->toBe(1);
+            ->toBeTrue();
     } finally {
         Schema::dropIfExists($pivotTable);
         config()->set('addressing.database.tables.addressables', $originalPivotTable);
