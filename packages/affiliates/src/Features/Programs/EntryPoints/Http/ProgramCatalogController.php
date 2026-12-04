@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Programs\EntryPoints\Http;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Str;
 
 final class ProgramCatalogController extends Controller
 {
@@ -27,7 +28,7 @@ final class ProgramCatalogController extends Controller
             return response()->json(['message' => 'Catalog disabled'], 404);
         }
 
-        $snapshot = $this->catalog->snapshotById($id);
+        $snapshot = Str::isUuid($id) ? $this->catalog->snapshotById($id) : null;
 
         return $snapshot === null
             ? response()->json(['message' => 'Program not found'], 404)

@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Programs\Api\MembershipRecord;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use Illuminate\Support\Str;
 
 final readonly class ProgramMembershipQuery implements ProgramMembershipReader
 {
@@ -29,6 +30,10 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
 
     public function programIds(string $affiliateId): array
     {
+        if (! Str::isUuid($affiliateId)) {
+            return [];
+        }
+
         return array_values(AffiliateProgramMembership::query()
             ->where('affiliate_id', $affiliateId)
             ->whereIn('program_id', AffiliateProgram::query()->select('id'))

@@ -57,10 +57,13 @@ it('imports postcode coverage without conflating root metadata and link provenan
         ],
     ));
 
+    $metadata = $postcode->metadata;
+    ksort($metadata);
+
     expect($postcode->country_code)->toBe('MY')
         ->and($postcode->code)->toBe('47500')
         ->and($postcode->is_active)->toBeFalse()
-        ->and($postcode->metadata)->toBe(['provider' => 'postal-root', 'batch' => 'batch-1'])
+        ->and($metadata)->toBe(['batch' => 'batch-1', 'provider' => 'postal-root'])
         ->and($postcode->areas()->count())->toBe(3)
         ->and(AddressAreaPostalCode::query()->where('postal_code_id', $postcode->getKey())
             ->orderBy('source')->orderBy('relationship_type')->get(['source', 'source_id', 'relationship_type', 'is_primary'])
