@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_series', 'event_series'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_series', 'event_series'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('owner_type')->nullable()->index();
             $table->uuid('owner_id')->nullable()->index();
@@ -23,8 +21,8 @@ return new class extends Migration
             $table->string('status')->index();
             $table->string('visibility')->index();
             $table->boolean('is_dynamic')->default(false);
-            $table->{$jsonType}('dynamic_rule_json')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('dynamic_rule_json')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

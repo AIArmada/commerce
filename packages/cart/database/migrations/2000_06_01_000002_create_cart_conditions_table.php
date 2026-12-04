@@ -12,9 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('cart.database.conditions_table', 'conditions');
-        $jsonType = (string) commerce_json_column_type('cart', 'jsonb');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('owner_scope')->default('global');
 
@@ -24,7 +22,7 @@ return new class extends Migration
 
             $table->string('type');
             $table->string('target');
-            $table->{$jsonType}('target_definition');
+            $table->jsonb('target_definition');
             $table->string('value');
 
             $table->string('operator')->nullable();
@@ -35,8 +33,8 @@ return new class extends Migration
             $table->string('parsed_value')->nullable();
 
             $table->integer('order')->default(0);
-            $table->{$jsonType}('attributes')->nullable();
-            $table->{$jsonType}('rules')->nullable();
+            $table->jsonb('attributes')->nullable();
+            $table->jsonb('rules')->nullable();
 
             $table->boolean('is_global')->default(false);
             $table->boolean('is_active')->default(false);
@@ -59,10 +57,8 @@ return new class extends Migration
             $table->index('deactivated_at');
         });
 
-        if ($jsonType === 'jsonb') {
-            DB::statement("CREATE INDEX {$tableName}_attributes_gin_index ON \"{$tableName}\" USING GIN (\"attributes\")");
-            DB::statement("CREATE INDEX {$tableName}_rules_gin_index ON \"{$tableName}\" USING GIN (\"rules\")");
-            DB::statement("CREATE INDEX {$tableName}_target_definition_gin_index ON \"{$tableName}\" USING GIN (\"target_definition\")");
-        }
+        DB::statement("CREATE INDEX {$tableName}_attributes_gin_index ON \"{$tableName}\" USING GIN (\"attributes\")");
+        DB::statement("CREATE INDEX {$tableName}_rules_gin_index ON \"{$tableName}\" USING GIN (\"rules\")");
+        DB::statement("CREATE INDEX {$tableName}_target_definition_gin_index ON \"{$tableName}\" USING GIN (\"target_definition\")");
     }
 };

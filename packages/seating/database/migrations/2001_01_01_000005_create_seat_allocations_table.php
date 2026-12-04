@@ -10,10 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('seating', 'json');
         $tableName = (string) config('seating.database.tables.seat_allocations', 'seat_allocations');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->uuid('seat_id')->nullable();
@@ -28,7 +27,7 @@ return new class extends Migration
             $table->string('released_by_type')->nullable();
             $table->string('released_by_id')->nullable();
             $table->string('status')->default('active')->index();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['seat_id', 'status']);

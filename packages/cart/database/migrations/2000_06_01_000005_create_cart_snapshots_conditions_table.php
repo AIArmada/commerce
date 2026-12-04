@@ -11,17 +11,14 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = (string) config('cart.database.tables.snapshot_conditions', 'cart_snapshot_conditions');
-        $jsonType = (string) commerce_json_column_type('cart', config('cart.database.json_column_type', 'jsonb'));
-        $usePostgresGin = $jsonType === 'jsonb';
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType, $tableName, $usePostgresGin): void {
+        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('cart_id');
             $table->foreignUuid('cart_item_id')->nullable()->index();
             $table->string('name');
             $table->string('type');
             $table->string('target');
-            $table->{$jsonType}('target_definition');
+            $table->jsonb('target_definition');
             $table->string('value');
             $table->string('operator')->nullable();
             $table->boolean('is_charge')->default(false);
@@ -30,9 +27,9 @@ return new class extends Migration
             $table->boolean('is_percentage')->default(false);
             $table->boolean('is_global')->default(false);
             $table->string('parsed_value')->nullable();
-            $table->{$jsonType}('rules')->nullable();
+            $table->jsonb('rules')->nullable();
             $table->integer('order')->default(0);
-            $table->{$jsonType}('attributes')->nullable();
+            $table->jsonb('attributes')->nullable();
             $table->string('item_id')->nullable()->index();
             $table->timestampsTz();
 
@@ -50,10 +47,8 @@ return new class extends Migration
             $table->index('created_at');
             $table->index('updated_at');
 
-            if ($usePostgresGin) {
-                $table->index('rules', $tableName . '_rules_gin_index', 'gin');
-                $table->index('attributes', $tableName . '_attributes_gin_index', 'gin');
-            }
+            $table->index('rules', $tableName . '_rules_gin_index', 'gin');
+            $table->index('attributes', $tableName . '_attributes_gin_index', 'gin');
         });
     }
 };

@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_management_assignment_requests', 'event_management_assignment_requests'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_management_assignment_requests', 'event_management_assignment_requests'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('manageable_type')->index();
             $table->uuid('manageable_id')->index();
@@ -26,7 +24,7 @@ return new class extends Migration
             $table->text('reviewer_note')->nullable();
             $table->timestampTz('reviewed_at')->nullable();
             $table->timestampTz('cancelled_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['manageable_type', 'manageable_id']);

@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_change_logs', 'event_change_logs'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_change_logs', 'event_change_logs'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_id')->index();
             $table->uuid('event_occurrence_id')->nullable()->index();
@@ -22,8 +20,8 @@ return new class extends Migration
             $table->index(['subject_type', 'subject_id']);
             $table->string('change_type')->index();
             $table->string('change_category')->index();
-            $table->{$jsonType}('old_value')->nullable();
-            $table->{$jsonType}('new_value')->nullable();
+            $table->jsonb('old_value')->nullable();
+            $table->jsonb('new_value')->nullable();
             $table->text('reason')->nullable();
             $table->text('internal_notes')->nullable();
             $table->string('impact_level')->index();
@@ -33,7 +31,7 @@ return new class extends Migration
             $table->uuid('changed_by_id')->nullable()->index();
             $table->index(['changed_by_type', 'changed_by_id']);
             $table->timestampTz('changed_at')->index();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampTz('created_at')->useCurrent();
         });
     }

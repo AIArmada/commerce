@@ -10,13 +10,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('feedback', 'jsonb');
         $tableName = (string) config('feedback.database.table_prefix', '') . (string) config('feedback.database.tables.responses', 'feedback_responses');
         $indexName = str_replace(['.', '-', ' '], '_', (string) $tableName)
             . '_form_respondent_unique';
 
-        $addJsonColumn = function (Blueprint $table, string $column) use ($jsonColumnType): void {
-            $table->{$jsonColumnType}($column)->nullable();
+        $addJsonColumn = function (Blueprint $table, string $column): void {
+            $table->jsonb($column)->nullable();
         };
 
         $schema = Schema::connection($this->getConnection());

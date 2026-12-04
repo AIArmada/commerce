@@ -10,16 +10,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('ticketing', 'json');
-
-        Schema::create(config('ticketing.database.tables.ticket_type_seating_options', 'ticket_type_seating_options'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('ticketing.database.tables.ticket_type_seating_options', 'ticket_type_seating_options'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('ticket_type_id')->index();
             $table->uuid('seat_section_id')->nullable()->index();
             $table->string('seat_category')->nullable()->index();
             $table->integer('included_quantity')->nullable();
             $table->integer('allowed_quantity')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
         });

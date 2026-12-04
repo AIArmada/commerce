@@ -11,18 +11,15 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = (string) config('cart.database.tables.snapshot_items', 'cart_snapshot_items');
-        $jsonType = (string) commerce_json_column_type('cart', config('cart.database.json_column_type', 'jsonb'));
-        $usePostgresGin = $jsonType === 'jsonb';
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType, $usePostgresGin, $tableName): void {
+        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('cart_id');
             $table->string('item_id')->index();
             $table->string('name');
             $table->unsignedInteger('price');
             $table->unsignedInteger('quantity');
-            $table->{$jsonType}('attributes')->nullable();
-            $table->{$jsonType}('conditions')->nullable();
+            $table->jsonb('attributes')->nullable();
+            $table->jsonb('conditions')->nullable();
             $table->string('associated_model')->nullable();
             $table->timestampsTz();
 
@@ -35,10 +32,8 @@ return new class extends Migration
             $table->index('created_at');
             $table->index('updated_at');
 
-            if ($usePostgresGin) {
-                $table->index('attributes', $tableName . '_attributes_gin_index', 'gin');
-                $table->index('conditions', $tableName . '_conditions_gin_index', 'gin');
-            }
+            $table->index('attributes', $tableName . '_attributes_gin_index', 'gin');
+            $table->index('conditions', $tableName . '_conditions_gin_index', 'gin');
         });
     }
 };

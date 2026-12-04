@@ -14,17 +14,15 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('cart.database.table', 'carts');
-        $jsonType = (string) commerce_json_column_type('cart', 'jsonb');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType, $tableName): void {
+        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->string('identifier')->index();
             $table->string('owner_scope')->default('global');
             $table->nullableUuidMorphs('owner');
             $table->string('instance')->default('default')->index();
-            $table->{$jsonType}('items')->nullable();
-            $table->{$jsonType}('conditions')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('items')->nullable();
+            $table->jsonb('conditions')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->integer('version')->default(1)->index();
             $table->timestampTz('expires_at')->nullable()->index();
             $table->timestampTz('expired_at')->nullable();
@@ -41,16 +39,14 @@ return new class extends Migration
             $table->index('merged_into_id');
         });
 
-        if ($jsonType === 'jsonb') {
-            DB::statement("CREATE INDEX {$tableName}_items_gin_index ON \"{$tableName}\" USING GIN (\"items\")");
-            DB::statement("CREATE INDEX {$tableName}_conditions_gin_index ON \"{$tableName}\" USING GIN (\"conditions\")");
-            DB::statement("CREATE INDEX {$tableName}_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
-        }
+        DB::statement("CREATE INDEX {$tableName}_items_gin_index ON \"{$tableName}\" USING GIN (\"items\")");
+        DB::statement("CREATE INDEX {$tableName}_conditions_gin_index ON \"{$tableName}\" USING GIN (\"conditions\")");
+        DB::statement("CREATE INDEX {$tableName}_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
 
-        $this->addPostgreSQLIndexes($tableName, $jsonType);
+        $this->addPostgreSQLIndexes($tableName);
     }
 
-    private function addPostgreSQLIndexes(string $tableName, string $jsonType): void
+    private function addPostgreSQLIndexes(string $tableName): void
     {
         DB::statement("
             CREATE INDEX {$tableName}_lookup_covering
@@ -69,18 +65,10 @@ return new class extends Migration
             WHERE expires_at IS NOT NULL
         ");
 
-        if ($jsonType === 'jsonb') {
-            DB::statement("
-                CREATE INDEX {$tableName}_analytics
-                ON \"{$tableName}\" (owner_type, owner_id, updated_at, instance)
-                WHERE items IS NOT NULL AND items != '[]'::jsonb
-            ");
-        } else {
-            DB::statement("
-                CREATE INDEX {$tableName}_analytics
-                ON \"{$tableName}\" (owner_type, owner_id, updated_at, instance)
-                WHERE items IS NOT NULL
-            ");
-        }
+        DB::statement("
+            CREATE INDEX {$tableName}_analytics
+            ON \"{$tableName}\" (owner_type, owner_id, updated_at, instance)
+            WHERE items IS NOT NULL AND items NOT IN ('[]'::jsonb, '{}'::jsonb, 'null'::jsonb)
+        ");
     }
 };

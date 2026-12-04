@@ -12,9 +12,7 @@ return new class extends Migration
     {
         $tableName = (string) config('events.database.tables.event_organizers', 'event_organizers');
 
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType, $tableName): void {
+        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->string('owner_type')->nullable()->index();
             $table->string('owner_id')->nullable()->index();
@@ -25,7 +23,7 @@ return new class extends Migration
             $table->string('status')->default('active')->index();
             $table->string('visibility')->default('public')->index();
             $table->unsignedInteger('sort_order')->default(0);
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
             $table->unique(['owner_scope', 'slug'], $tableName . '_owner_slug_unique');
         });

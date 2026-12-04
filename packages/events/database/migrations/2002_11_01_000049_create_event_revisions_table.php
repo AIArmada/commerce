@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_revisions', 'event_revisions'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_revisions', 'event_revisions'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('revisable_type')->index();
             $table->string('revisable_id')->index();
@@ -24,8 +22,8 @@ return new class extends Migration
             $table->string('status')->index();
             $table->string('title')->nullable();
             $table->text('summary')->nullable();
-            $table->{$jsonType}('payload');
-            $table->{$jsonType}('diff')->nullable();
+            $table->jsonb('payload');
+            $table->jsonb('diff')->nullable();
             $table->string('submitted_by_type')->nullable()->index();
             $table->uuid('submitted_by_id')->nullable()->index();
             $table->string('reviewed_by_type')->nullable()->index();
@@ -38,7 +36,7 @@ return new class extends Migration
             $table->timestampTz('archived_at')->nullable();
             $table->text('rejection_reason')->nullable();
             $table->text('internal_notes')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }
