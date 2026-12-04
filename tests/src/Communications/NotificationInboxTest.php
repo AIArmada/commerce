@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Enums\NotificationPriority;
 use AIArmada\Communications\Enums\NotificationTrigger;
@@ -276,7 +277,7 @@ test('stores data JSON correctly', function (): void {
     $inbox->save();
 
     $fresh = NotificationInbox::find($inbox->id);
-    expect($fresh->data)->toEqual($data);
+    expect(CanonicalJson::normalize($fresh->data))->toBe(CanonicalJson::normalize($data));
     expect($fresh->data['key'])->toBe('value');
     expect($fresh->data['nested']['foo'])->toBe('bar');
     expect($fresh->data['count'])->toBe(42);
