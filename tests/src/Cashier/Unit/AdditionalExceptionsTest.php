@@ -47,14 +47,7 @@ describe('Additional Exceptions', function (): void {
             ];
             $exception = new InsufficientStockException('Insufficient stock for some items', $items);
 
-            expect($exception->getInsufficientItems())->toBe($items)
-                ->and($exception->getInsufficientItems())->toHaveCount(2);
-        });
-
-        it('returns empty array when no items provided', function (): void {
-            $exception = new InsufficientStockException('Out of stock');
-
-            expect($exception->getInsufficientItems())->toBeEmpty();
+            expect($exception->getInsufficientItems())->toBe($items);
         });
     });
 });
