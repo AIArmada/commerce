@@ -154,7 +154,7 @@ it('requires cart review when a direct order would use an outdated package price
     $package = createCompositeOrderPackage(createCompositeOrderProduct(), createCompositeOrderProduct());
     $cart = new Cart(new InMemoryStorage, 'stale-composite-order-cart');
     $cart->addBuyable($package);
-    $package->update(['price' => 3500]);
+    expect(OwnerContext::withOwner(null, fn (): bool => $package->update(['price' => 3500])))->toBeTrue();
 
     expect(fn () => (new CreateOrderFromCart(new CreateOrder))->execute($cart, User::factory()->create()))
         ->toThrow(InvalidArgumentException::class, 'The composite package price has changed.');
