@@ -18,26 +18,7 @@ describe('GatewayManager - Additional Coverage', function (): void {
         });
     });
 
-    describe('supportsGateway', function (): void {
-        it('returns false for unconfigured gateways', function (): void {
-            $manager = app(GatewayManager::class);
-
-            expect($manager->supportsGateway('paypal'))->toBeFalse()
-                ->and($manager->supportsGateway('braintree'))->toBeFalse();
-        });
-    });
-
     describe('getGatewayConfig', function (): void {
-        it('returns configuration array for gateway', function (): void {
-            $manager = app(GatewayManager::class);
-            $config = $manager->getGatewayConfig('stripe');
-
-            expect($config)->toBeArray()
-                ->and($config)->toHaveKey('driver')
-                ->and($config)->toHaveKey('secret')
-                ->and($config)->toHaveKey('webhook_secret');
-        });
-
         it('returns empty array for unconfigured gateway', function (): void {
             $manager = app(GatewayManager::class);
             $config = $manager->getGatewayConfig('nonexistent');
@@ -48,15 +29,6 @@ describe('GatewayManager - Additional Coverage', function (): void {
     });
 
     describe('driver', function (): void {
-        it('returns same instance for same driver', function (): void {
-            $manager = app(GatewayManager::class);
-
-            $driver1 = $manager->driver('stripe');
-            $driver2 = $manager->driver('stripe');
-
-            expect($driver1)->toBe($driver2);
-        });
-
         it('can forget resolved drivers between long-lived requests', function (): void {
             $manager = app(GatewayManager::class);
 

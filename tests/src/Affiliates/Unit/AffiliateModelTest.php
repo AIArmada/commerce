@@ -194,6 +194,7 @@ describe('Affiliate Model - Status Methods', function (): void {
             'currency' => 'USD',
         ]);
         expect($affiliate->isActive())->toBeFalse();
+        expect($affiliate->status->equals(Paused::class))->toBeTrue();
     });
 
     test('isActive returns false for disabled status', function (): void {
@@ -206,6 +207,7 @@ describe('Affiliate Model - Status Methods', function (): void {
             'currency' => 'USD',
         ]);
         expect($affiliate->isActive())->toBeFalse();
+        expect($affiliate->status->equals(Disabled::class))->toBeTrue();
     });
 });
 

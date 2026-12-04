@@ -199,6 +199,12 @@ describe('AffiliateProgram Model', function (): void {
         expect($program->isActive())->toBeTrue();
     });
 
+    it('isActive returns false for paused and archived programs', function (): void {
+        foreach ([ProgramStatus::Paused, ProgramStatus::Archived] as $status) {
+            expect((new AffiliateProgram(['status' => $status]))->isActive())->toBeFalse();
+        }
+    });
+
     it('isActive returns false when status is not active', function (): void {
         $program = AffiliateProgram::create([
             'name' => 'Test Program',

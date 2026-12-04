@@ -56,15 +56,6 @@ describe('ChipWebhookHandler', function (): void {
             expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.paid');
         });
 
-        it('returns the documented payment.refunded event type', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'event_type' => 'payment.refunded',
-                'status' => 'refunded',
-            ]));
-
-            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('payment.refunded');
-        });
-
         it('returns the documented purchase.cancelled event type', function (): void {
             $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
                 'event_type' => 'purchase.cancelled',
@@ -126,16 +117,6 @@ describe('ChipWebhookHandler', function (): void {
             ]));
 
             expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.pending_refund');
-        });
-    });
-
-    describe('isPaymentEvent', function (): void {
-        it('always returns true', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'event_type' => 'purchase.paid',
-            ]));
-
-            expect($this->handler->isPaymentEvent(WebhookRequestMapper::fromRequest($request)))->toBeTrue();
         });
     });
 

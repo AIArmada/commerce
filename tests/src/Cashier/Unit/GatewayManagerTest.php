@@ -54,6 +54,7 @@ describe('GatewayManager', function (): void {
         $config = $this->gatewayManager->getGatewayConfig('stripe');
 
         expect($config)->toBeArray()
+            ->and($config)->toHaveKey('driver')
             ->and($config)->toHaveKey('secret')
             ->and($config)->toHaveKey('webhook_secret');
     });
