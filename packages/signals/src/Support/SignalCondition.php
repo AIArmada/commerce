@@ -334,12 +334,13 @@ final class SignalCondition
         }
 
         [$typeExpression, $typeBindings] = self::jsonTextExpression('property_types', $propertySegments);
-        [$textExpression, $pathBindings] = self::jsonTextExpression('properties', $propertySegments);
-        $numericExpression = self::castNumericExpression($textExpression);
+        $postgresPath = '{' . implode(',', $propertySegments) . '}';
+        $jsonExpression = 'properties #> CAST(? AS text[])';
 
         $query
             ->whereRaw("{$typeExpression} = ?", [...$typeBindings, 'number'])
-            ->whereRaw("{$numericExpression} {$sqlOperator} ?", [...$pathBindings, $value]);
+            ->whereRaw("jsonb_typeof({$jsonExpression}) = 'number'", [$postgresPath])
+            ->whereRaw("({$jsonExpression}) {$sqlOperator} to_jsonb(CAST(? AS numeric))", [$postgresPath, $value]);
     }
 
     /**
@@ -369,15 +370,6 @@ final class SignalCondition
         $postgresPath = '{' . implode(',', $propertySegments) . '}';
 
         return ["{$column} #>> CAST(? AS text[])", [$postgresPath]];
-    }
-
-    /**
-     * @param  literal-string  $expression
-     * @return literal-string
-     */
-    private static function castNumericExpression(string $expression): string
-    {
-        return "CAST({$expression} AS NUMERIC)";
     }
 
     private static function failClosed(Builder $query): Builder
