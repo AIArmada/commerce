@@ -22,13 +22,13 @@ describe('ReceiveInventory', function (): void {
     it('receives inventory and creates movement', function (): void {
         Event::fake();
 
-        $movement = $this->action->handle($this->item, $this->location->id, 10, 'restock', 'Test note', 'user-1');
+        $movement = $this->action->handle($this->item, $this->location->id, 10, 'restock', 'Test note', '018f0000-0000-7000-8000-000000000620');
 
         expect($movement->getMovementType())->toBe(MovementType::Receipt);
         expect($movement->quantity)->toBe(10);
         expect($movement->reason)->toBe('restock');
         expect($movement->note)->toBe('Test note');
-        expect($movement->user_id)->toBe('user-1');
+        expect($movement->user_id)->toBe('018f0000-0000-7000-8000-000000000620');
 
         Event::assertDispatched(InventoryReceived::class);
     });

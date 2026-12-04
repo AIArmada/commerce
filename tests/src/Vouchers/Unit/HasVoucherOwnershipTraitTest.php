@@ -9,6 +9,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -24,7 +25,7 @@ class VoucherOwnerModel extends Model
 
 describe('HasVoucherOwnership Trait', function (): void {
     it('returns vouchers owned by the model', function (): void {
-        $ownerId = 'test-owner-' . uniqid();
+        $ownerId = (string) Str::uuid();
         $ownerType = VoucherOwnerModel::class;
 
         $voucher1 = Voucher::create([
@@ -50,7 +51,7 @@ describe('HasVoucherOwnership Trait', function (): void {
             'name' => 'Other Voucher',
             'type' => VoucherType::Fixed,
             'value' => 300,
-            'owner_id' => 'other-owner',
+            'owner_id' => '018f0000-0000-7000-8000-000000000624',
             'owner_type' => 'OtherModel',
         ]);
 
@@ -65,7 +66,7 @@ describe('HasVoucherOwnership Trait', function (): void {
     });
 
     it('can create voucher for owner', function (): void {
-        $ownerId = 'creator-owner-' . uniqid();
+        $ownerId = (string) Str::uuid();
         $ownerType = VoucherOwnerModel::class;
 
         $voucher = Voucher::create([
@@ -82,7 +83,7 @@ describe('HasVoucherOwnership Trait', function (): void {
     });
 
     it('returns empty collection when no vouchers owned', function (): void {
-        $ownerId = 'no-vouchers-owner-' . uniqid();
+        $ownerId = (string) Str::uuid();
         $ownerType = VoucherOwnerModel::class;
 
         $ownedVouchers = Voucher::where('owner_id', $ownerId)

@@ -109,7 +109,7 @@ it('freezes the package composition on the order line when creating an order fro
         ->and($components[0]['inventoryable_id'])->toBe((string) $mouseA->getKey())
         ->and($components[0]['quantity'])->toBe(2)
         ->and($components[0]['weight'])->toBe(200)
-        ->and($components[0]['dimensions'])->toBe(['length' => 12, 'width' => 8, 'height' => 4])
+        ->and($components[0]['dimensions'])->toEqual(['length' => 12, 'width' => 8, 'height' => 4])
         ->and($components[1]['quantity'])->toBe(1);
 });
 

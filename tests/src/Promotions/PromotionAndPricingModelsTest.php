@@ -173,7 +173,7 @@ describe('Price Model', function (): void {
         $price = Price::create([
             'price_list_id' => $priceList->id,
             'priceable_type' => 'AIArmada\Products\Models\Product',
-            'priceable_id' => 'fake-product-id',
+            'priceable_id' => '018f0000-0000-7000-8000-000000000621',
             'amount' => 5000,
             'currency' => 'MYR',
         ]);
@@ -194,7 +194,7 @@ describe('Price Model', function (): void {
         $price = Price::create([
             'price_list_id' => $priceList->id,
             'priceable_type' => 'AIArmada\Products\Models\Product',
-            'priceable_id' => 'fake-product-id-2',
+            'priceable_id' => '018f0000-0000-7000-8000-000000000622',
             'amount' => 4000,
             'compare_amount' => 5000,
             'currency' => 'MYR',
@@ -217,7 +217,7 @@ describe('PriceTier Model', function (): void {
         $tier1 = PriceTier::create([
             'price_list_id' => $priceList->id,
             'tierable_type' => 'AIArmada\Products\Models\Product',
-            'tierable_id' => 'fake-product-id',
+            'tierable_id' => '018f0000-0000-7000-8000-000000000621',
             'min_quantity' => 1,
             'max_quantity' => 9,
             'amount' => 1000,
@@ -227,7 +227,7 @@ describe('PriceTier Model', function (): void {
         $tier2 = PriceTier::create([
             'price_list_id' => $priceList->id,
             'tierable_type' => 'AIArmada\Products\Models\Product',
-            'tierable_id' => 'fake-product-id',
+            'tierable_id' => '018f0000-0000-7000-8000-000000000621',
             'min_quantity' => 10,
             'max_quantity' => 49,
             'amount' => 900,
@@ -237,7 +237,7 @@ describe('PriceTier Model', function (): void {
         $tier3 = PriceTier::create([
             'price_list_id' => $priceList->id,
             'tierable_type' => 'AIArmada\Products\Models\Product',
-            'tierable_id' => 'fake-product-id',
+            'tierable_id' => '018f0000-0000-7000-8000-000000000621',
             'min_quantity' => 50,
             'max_quantity' => null,
             'amount' => 800,

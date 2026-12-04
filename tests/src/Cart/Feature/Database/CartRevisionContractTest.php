@@ -409,8 +409,8 @@ describe('cart guarded cleanup contract', function (): void {
     });
 
     it('refuses guarded cleanup for a missing row and a creation revision', function (): void {
-        expect($this->storage->forgetIfUnchanged('guard-missing', 'default', CartRevision::of('missing-id', 1)))->toBeFalse()
-            ->and($this->storage->clearAllIfUnchanged('guard-missing', 'default', CartRevision::of('missing-id', 1)))->toBeFalse();
+        expect($this->storage->forgetIfUnchanged('guard-missing', 'default', CartRevision::of('018f0000-0000-7000-8000-000000000610', 1)))->toBeFalse()
+            ->and($this->storage->clearAllIfUnchanged('guard-missing', 'default', CartRevision::of('018f0000-0000-7000-8000-000000000610', 1)))->toBeFalse();
 
         $this->storage->putItems('guard-creation', 'default', [
             'a' => ($this->item)('a'),
