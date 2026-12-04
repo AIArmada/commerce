@@ -25,13 +25,13 @@ describe('StoreWebhookData Listener', function (): void {
             $initialPurchaseCount = Purchase::count();
 
             $event = WebhookReceived::fromPayload([
-                ...WebhookFactory::payoutSuccess(['id' => 'payout-123']),
+                ...WebhookFactory::payoutSuccess(['id' => '018f0000-0000-7000-8000-000000000360']),
             ]);
 
             $this->listener->handle($event);
 
             expect(Purchase::count())->toBe($initialPurchaseCount);
-            expect(Purchase::find('payout-123'))->toBeNull();
+            expect(Purchase::find('018f0000-0000-7000-8000-000000000360'))->toBeNull();
         });
 
         it('skips when no id in payload', function (): void {
@@ -80,10 +80,10 @@ describe('StoreWebhookData Listener', function (): void {
             $event = new WebhookReceived(
                 eventType: 'purchase.paid',
                 payload: [
-                    'id' => 'purchase-config-test',
+                    'id' => '018f0000-0000-7000-8000-000000000361',
                     'type' => 'purchase',
                     'status' => 'paid',
-                    'brand_id' => 'brand-123',
+                    'brand_id' => '018f0000-0000-7000-8000-000000000368',
                     'created_on' => time(),
                     'updated_on' => time(),
                 ],
@@ -93,20 +93,20 @@ describe('StoreWebhookData Listener', function (): void {
             $this->listener->handle($event);
 
             expect(Purchase::count())->toBe($initialCount);
-            expect(Purchase::find('purchase-config-test'))->toBeNull();
+            expect(Purchase::find('018f0000-0000-7000-8000-000000000361'))->toBeNull();
         });
     });
 
     describe('persistence regressions', function (): void {
         it('stores purchases with default refund availability when the payload omits it', function (): void {
             $payload = WebhookFactory::purchasePaid([
-                'id' => 'purchase-missing-refund-availability',
+                'id' => '018f0000-0000-7000-8000-000000000362',
             ]);
             unset($payload['refund_availability']);
 
             $this->listener->handle(WebhookReceived::fromPayload($payload));
 
-            $purchase = Purchase::find('purchase-missing-refund-availability');
+            $purchase = Purchase::find('018f0000-0000-7000-8000-000000000362');
 
             expect($purchase)->not->toBeNull()
                 ->and($purchase?->refund_availability)->toBe('all');
@@ -114,7 +114,7 @@ describe('StoreWebhookData Listener', function (): void {
 
         it('does not regress a newer paid purchase or its client from an older snapshot', function (): void {
             $paid = WebhookFactory::purchasePaid([
-                'id' => 'purchase-stale-snapshot',
+                'id' => '018f0000-0000-7000-8000-000000000363',
                 'client_id' => 'client-stale-snapshot',
                 'updated_on' => 1704070800,
                 'client' => ['email' => 'new@example.com', 'full_name' => 'New Name'],
@@ -129,7 +129,7 @@ describe('StoreWebhookData Listener', function (): void {
             $this->listener->handle(WebhookReceived::fromPayload($paid));
             $this->listener->handle(WebhookReceived::fromPayload($stale));
 
-            $purchase = Purchase::findOrFail('purchase-stale-snapshot');
+            $purchase = Purchase::findOrFail('018f0000-0000-7000-8000-000000000363');
             expect($purchase->status)->toBe('paid')
                 ->and($purchase->getRawOriginal('updated_on'))->toBe(1704070800)
                 ->and(Client::findOrFail('client-stale-snapshot')->email)->toBe('new@example.com');
@@ -137,7 +137,7 @@ describe('StoreWebhookData Listener', function (): void {
 
         it('does not create duplicate payment rows when the same webhook is stored twice', function (): void {
             $payload = WebhookFactory::purchasePaid([
-                'id' => 'purchase-payment-repeat',
+                'id' => '018f0000-0000-7000-8000-000000000364',
                 'client_id' => 'client-payment-repeat',
             ]);
 
@@ -147,7 +147,7 @@ describe('StoreWebhookData Listener', function (): void {
             $this->listener->handle($event);
 
             $payments = Payment::query()
-                ->where('purchase_id', 'purchase-payment-repeat')
+                ->where('purchase_id', '018f0000-0000-7000-8000-000000000364')
                 ->get();
 
             expect($payments)->toHaveCount(1)
@@ -155,7 +155,7 @@ describe('StoreWebhookData Listener', function (): void {
         });
 
         it('stores distinct completed refunds by remote payment id', function (): void {
-            $purchaseId = 'purchase-refund-repeat';
+            $purchaseId = '018f0000-0000-7000-8000-000000000365';
             $firstPaymentId = (string) Str::uuid();
             $secondPaymentId = (string) Str::uuid();
 
@@ -226,7 +226,7 @@ describe('StoreWebhookData Listener', function (): void {
             $sharedEmail = 'shared-client@example.com';
 
             $payloadOne = WebhookFactory::purchasePaid([
-                'id' => 'purchase-owner-one',
+                'id' => '018f0000-0000-7000-8000-000000000366',
                 'client_id' => 'client-owner-one',
                 'client' => [
                     'email' => $sharedEmail,
@@ -235,7 +235,7 @@ describe('StoreWebhookData Listener', function (): void {
             ]);
 
             $payloadTwo = WebhookFactory::purchasePaid([
-                'id' => 'purchase-owner-two',
+                'id' => '018f0000-0000-7000-8000-000000000367',
                 'client_id' => 'client-owner-two',
                 'client' => [
                     'email' => $sharedEmail,

@@ -98,6 +98,6 @@ it('applies owner-safe segment filters to event, session, and identity queries',
     expect($filter->applyToEventQuery(SignalEvent::query(), $segment->id)->count())->toBe(1)
         ->and($filter->applyToSessionQuery(SignalSession::query(), $segment->id)->pluck('id')->all())->toBe([$matchingSession->id])
         ->and($filter->applyToIdentityQuery(SignalIdentity::query(), $segment->id)->pluck('id')->all())->toBe([$matchingIdentity->id])
-        ->and($filter->applyToEventQuery(SignalEvent::query(), 'missing-segment')->count())->toBe(0)
+        ->and($filter->applyToEventQuery(SignalEvent::query(), '018f0000-0000-7000-8000-000000000454')->count())->toBe(0)
         ->and(app(SegmentOptions::class)->getSegmentOptions())->toBe([$segment->id => 'Pricing Visitors']);
 });

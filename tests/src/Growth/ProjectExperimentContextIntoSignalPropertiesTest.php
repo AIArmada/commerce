@@ -93,12 +93,12 @@ it('projects a single experiment context into checkout properties', function ():
     $owner = growthProjectionOwner();
     $trackedProperty = growthProjectionTrackedProperty($owner);
     [$experiment, $variant] = growthProjectionExperiment($owner, $trackedProperty, 'sales_page_test', 'a');
-    $identity = growthProjectionIdentity($owner, $trackedProperty, 'customer-projection-1', 'cart-projection-1');
-    $assignment = growthProjectionAssignment($owner, $experiment, $variant, $identity, 'cart-projection-1');
+    $identity = growthProjectionIdentity($owner, $trackedProperty, '018f0000-0000-7000-8000-000000000400', '018f0000-0000-7000-8000-000000000401');
+    $assignment = growthProjectionAssignment($owner, $experiment, $variant, $identity, '018f0000-0000-7000-8000-000000000401');
 
     $checkoutSession = OwnerContext::withOwner($owner, fn (): CheckoutSession => CheckoutSession::query()->create([
-        'cart_id' => 'cart-projection-1',
-        'customer_id' => 'customer-projection-1',
+        'cart_id' => '018f0000-0000-7000-8000-000000000401',
+        'customer_id' => '018f0000-0000-7000-8000-000000000400',
         'grand_total' => 29900,
         'currency' => 'MYR',
     ]));
@@ -124,12 +124,12 @@ it('does not throw when strict missing-attribute protection is enabled for check
         $owner = growthProjectionOwner();
         $trackedProperty = growthProjectionTrackedProperty($owner);
         [$experiment, $variant] = growthProjectionExperiment($owner, $trackedProperty, 'sales_page_test', 'strict');
-        $identity = growthProjectionIdentity($owner, $trackedProperty, 'customer-projection-strict', 'cart-projection-strict');
-        $assignment = growthProjectionAssignment($owner, $experiment, $variant, $identity, 'cart-projection-strict');
+        $identity = growthProjectionIdentity($owner, $trackedProperty, '018f0000-0000-7000-8000-000000000402', '018f0000-0000-7000-8000-000000000403');
+        $assignment = growthProjectionAssignment($owner, $experiment, $variant, $identity, '018f0000-0000-7000-8000-000000000403');
 
         $checkoutSession = OwnerContext::withOwner($owner, fn (): CheckoutSession => CheckoutSession::query()->create([
-            'cart_id' => 'cart-projection-strict',
-            'customer_id' => 'customer-projection-strict',
+            'cart_id' => '018f0000-0000-7000-8000-000000000403',
+            'customer_id' => '018f0000-0000-7000-8000-000000000402',
             'grand_total' => 19900,
             'currency' => 'MYR',
         ]));
@@ -152,18 +152,18 @@ it('projects multiple experiment contexts into order properties when the same bu
     $trackedProperty = growthProjectionTrackedProperty($owner);
     [$experimentA, $variantA] = growthProjectionExperiment($owner, $trackedProperty, 'sales_page_test', 'a');
     [$experimentB, $variantB] = growthProjectionExperiment($owner, $trackedProperty, 'pricing_test', 'b');
-    $identity = growthProjectionIdentity($owner, $trackedProperty, 'customer-projection-2', 'cart-projection-2');
+    $identity = growthProjectionIdentity($owner, $trackedProperty, '018f0000-0000-7000-8000-000000000404', '018f0000-0000-7000-8000-000000000405');
 
-    growthProjectionAssignment($owner, $experimentA, $variantA, $identity, 'cart-projection-2');
-    growthProjectionAssignment($owner, $experimentB, $variantB, $identity, 'cart-projection-2');
+    growthProjectionAssignment($owner, $experimentA, $variantA, $identity, '018f0000-0000-7000-8000-000000000405');
+    growthProjectionAssignment($owner, $experimentB, $variantB, $identity, '018f0000-0000-7000-8000-000000000405');
 
     $order = OwnerContext::withOwner($owner, fn (): Order => Order::query()->create([
-        'customer_id' => 'customer-projection-2',
+        'customer_id' => '018f0000-0000-7000-8000-000000000404',
         'grand_total' => 49900,
         'currency' => 'MYR',
         'metadata' => [
             'checkout_session_id' => 'checkout-projection-2',
-            'cart_id' => 'cart-projection-2',
+            'cart_id' => '018f0000-0000-7000-8000-000000000405',
         ],
         'paid_at' => now(),
     ]));
@@ -182,11 +182,11 @@ it('skips newer invalid assignments when projecting experiment contexts for a so
     $owner = growthProjectionOwner();
     $trackedProperty = growthProjectionTrackedProperty($owner);
     [$experiment, $variant] = growthProjectionExperiment($owner, $trackedProperty, 'sales_page_test', 'fallback');
-    $identity = growthProjectionIdentity($owner, $trackedProperty, 'customer-projection-fallback', 'cart-projection-fallback');
-    $assignment = growthProjectionAssignment($owner, $experiment, $variant, $identity, 'cart-projection-fallback');
+    $identity = growthProjectionIdentity($owner, $trackedProperty, '018f0000-0000-7000-8000-000000000406', '018f0000-0000-7000-8000-000000000407');
+    $assignment = growthProjectionAssignment($owner, $experiment, $variant, $identity, '018f0000-0000-7000-8000-000000000407');
 
     OwnerContext::withOwner($owner, function () use ($assignment): void {
-        $assignment->subject_key = 'identity-only:cart-projection-fallback';
+        $assignment->subject_key = 'identity-only:018f0000-0000-7000-8000-000000000407';
         $assignment->save();
     });
 
@@ -198,7 +198,7 @@ it('skips newer invalid assignments when projecting experiment contexts for a so
         'variant_id' => (string) Str::uuid(),
         'signal_identity_id' => null,
         'signal_session_id' => null,
-        'subject_key' => 'anonymous:cart-projection-fallback',
+        'subject_key' => 'anonymous:018f0000-0000-7000-8000-000000000407',
         'bucket' => 1,
         'metadata' => json_encode([]),
         'owner_type' => $owner->getMorphClass(),
@@ -211,8 +211,8 @@ it('skips newer invalid assignments when projecting experiment contexts for a so
     ]);
 
     $checkoutSession = OwnerContext::withOwner($owner, fn (): CheckoutSession => CheckoutSession::query()->create([
-        'cart_id' => 'cart-projection-fallback',
-        'customer_id' => 'customer-projection-fallback',
+        'cart_id' => '018f0000-0000-7000-8000-000000000407',
+        'customer_id' => '018f0000-0000-7000-8000-000000000406',
         'grand_total' => 29900,
         'currency' => 'MYR',
     ]));
@@ -232,13 +232,13 @@ it('does not enrich properties when the growth signals integration is disabled',
     $owner = growthProjectionOwner();
     $trackedProperty = growthProjectionTrackedProperty($owner);
     [$experiment, $variant] = growthProjectionExperiment($owner, $trackedProperty, 'sales_page_test', 'c');
-    $identity = growthProjectionIdentity($owner, $trackedProperty, 'customer-projection-3', 'cart-projection-3');
+    $identity = growthProjectionIdentity($owner, $trackedProperty, '018f0000-0000-7000-8000-000000000408', '018f0000-0000-7000-8000-000000000409');
 
-    growthProjectionAssignment($owner, $experiment, $variant, $identity, 'cart-projection-3');
+    growthProjectionAssignment($owner, $experiment, $variant, $identity, '018f0000-0000-7000-8000-000000000409');
 
     $checkoutSession = OwnerContext::withOwner($owner, fn (): CheckoutSession => CheckoutSession::query()->create([
-        'cart_id' => 'cart-projection-3',
-        'customer_id' => 'customer-projection-3',
+        'cart_id' => '018f0000-0000-7000-8000-000000000409',
+        'customer_id' => '018f0000-0000-7000-8000-000000000408',
         'grand_total' => 39900,
         'currency' => 'MYR',
     ]));
@@ -260,13 +260,13 @@ it('preserves existing null-valued properties while enriching experiment context
     $owner = growthProjectionOwner();
     $trackedProperty = growthProjectionTrackedProperty($owner);
     [$experiment, $variant] = growthProjectionExperiment($owner, $trackedProperty, 'sales_page_test', 'null-preservation');
-    $identity = growthProjectionIdentity($owner, $trackedProperty, 'customer-projection-null', 'cart-projection-null');
+    $identity = growthProjectionIdentity($owner, $trackedProperty, '018f0000-0000-7000-8000-000000000410', '018f0000-0000-7000-8000-000000000411');
 
-    growthProjectionAssignment($owner, $experiment, $variant, $identity, 'cart-projection-null');
+    growthProjectionAssignment($owner, $experiment, $variant, $identity, '018f0000-0000-7000-8000-000000000411');
 
     $checkoutSession = OwnerContext::withOwner($owner, fn (): CheckoutSession => CheckoutSession::query()->create([
-        'cart_id' => 'cart-projection-null',
-        'customer_id' => 'customer-projection-null',
+        'cart_id' => '018f0000-0000-7000-8000-000000000411',
+        'customer_id' => '018f0000-0000-7000-8000-000000000410',
         'grand_total' => 39900,
         'currency' => 'MYR',
     ]));
@@ -288,13 +288,13 @@ it('rejects enrichment when the tracked property is outside the current owner sc
     $ownerB = growthProjectionOwner();
     $trackedProperty = growthProjectionTrackedProperty($ownerA);
     [$experiment, $variant] = growthProjectionExperiment($ownerA, $trackedProperty, 'sales_page_test', 'd');
-    $identity = growthProjectionIdentity($ownerA, $trackedProperty, 'customer-projection-4', 'cart-projection-4');
+    $identity = growthProjectionIdentity($ownerA, $trackedProperty, '018f0000-0000-7000-8000-000000000412', '018f0000-0000-7000-8000-000000000413');
 
-    growthProjectionAssignment($ownerA, $experiment, $variant, $identity, 'cart-projection-4');
+    growthProjectionAssignment($ownerA, $experiment, $variant, $identity, '018f0000-0000-7000-8000-000000000413');
 
     $checkoutSession = OwnerContext::withOwner($ownerB, fn (): CheckoutSession => CheckoutSession::query()->create([
-        'cart_id' => 'cart-projection-4',
-        'customer_id' => 'customer-projection-4',
+        'cart_id' => '018f0000-0000-7000-8000-000000000413',
+        'customer_id' => '018f0000-0000-7000-8000-000000000412',
         'grand_total' => 29900,
         'currency' => 'MYR',
     ]));
@@ -312,13 +312,13 @@ it('rejects enrichment when growth owner scoping is disabled but the tracked pro
     $ownerB = growthProjectionOwner();
     $trackedProperty = growthProjectionTrackedProperty($ownerA);
     [$experiment, $variant] = growthProjectionExperiment($ownerA, $trackedProperty, 'sales_page_test', 'tracked-property-only-scope');
-    $identity = growthProjectionIdentity($ownerA, $trackedProperty, 'customer-projection-4b', 'cart-projection-4b');
+    $identity = growthProjectionIdentity($ownerA, $trackedProperty, '018f0000-0000-7000-8000-000000000414', '018f0000-0000-7000-8000-000000000415');
 
-    growthProjectionAssignment($ownerA, $experiment, $variant, $identity, 'cart-projection-4b');
+    growthProjectionAssignment($ownerA, $experiment, $variant, $identity, '018f0000-0000-7000-8000-000000000415');
 
     $checkoutSession = OwnerContext::withOwner($ownerB, fn (): CheckoutSession => CheckoutSession::query()->create([
-        'cart_id' => 'cart-projection-4b',
-        'customer_id' => 'customer-projection-4b',
+        'cart_id' => '018f0000-0000-7000-8000-000000000415',
+        'customer_id' => '018f0000-0000-7000-8000-000000000414',
         'grand_total' => 29900,
         'currency' => 'MYR',
     ]));
@@ -369,8 +369,8 @@ it('rejects enrichment from global tracked properties when include_global is dis
 
     $identity = OwnerContext::withOwner(null, fn (): SignalIdentity => SignalIdentity::query()->create([
         'tracked_property_id' => $trackedProperty->getKey(),
-        'external_id' => 'customer-projection-global',
-        'anonymous_id' => 'cart-projection-global',
+        'external_id' => '018f0000-0000-7000-8000-000000000416',
+        'anonymous_id' => '018f0000-0000-7000-8000-000000000417',
         'email' => 'projection-global-' . Str::lower(Str::random(8)) . '@example.com',
         'owner_type' => null,
         'owner_id' => null,
@@ -380,7 +380,7 @@ it('rejects enrichment from global tracked properties when include_global is dis
         'experiment_id' => $experiment->getKey(),
         'variant_id' => $variant->getKey(),
         'signal_identity_id' => $identity->getKey(),
-        'subject_key' => 'anonymous:cart-projection-global',
+        'subject_key' => 'anonymous:018f0000-0000-7000-8000-000000000417',
         'bucket' => 0,
         'assigned_at' => now(),
         'first_exposed_at' => now(),
@@ -390,8 +390,8 @@ it('rejects enrichment from global tracked properties when include_global is dis
     ]));
 
     $checkoutSession = OwnerContext::withOwner($owner, fn (): CheckoutSession => CheckoutSession::query()->create([
-        'cart_id' => 'cart-projection-global',
-        'customer_id' => 'customer-projection-global',
+        'cart_id' => '018f0000-0000-7000-8000-000000000417',
+        'customer_id' => '018f0000-0000-7000-8000-000000000416',
         'grand_total' => 29900,
         'currency' => 'MYR',
     ]));
@@ -445,8 +445,8 @@ it('enriches signals from global tracked properties when include_global is enabl
 
     $identity = OwnerContext::withOwner(null, fn (): SignalIdentity => SignalIdentity::query()->create([
         'tracked_property_id' => $trackedProperty->getKey(),
-        'external_id' => 'customer-projection-global-include',
-        'anonymous_id' => 'cart-projection-global-include',
+        'external_id' => '018f0000-0000-7000-8000-000000000418',
+        'anonymous_id' => '018f0000-0000-7000-8000-000000000419',
         'email' => 'projection-global-include-' . Str::lower(Str::random(8)) . '@example.com',
         'owner_type' => null,
         'owner_id' => null,
@@ -456,7 +456,7 @@ it('enriches signals from global tracked properties when include_global is enabl
         'experiment_id' => $experiment->getKey(),
         'variant_id' => $variant->getKey(),
         'signal_identity_id' => $identity->getKey(),
-        'subject_key' => 'anonymous:cart-projection-global-include',
+        'subject_key' => 'anonymous:018f0000-0000-7000-8000-000000000419',
         'bucket' => 0,
         'assigned_at' => now(),
         'first_exposed_at' => now(),
@@ -466,8 +466,8 @@ it('enriches signals from global tracked properties when include_global is enabl
     ]));
 
     $checkoutSession = OwnerContext::withOwner($owner, fn (): CheckoutSession => CheckoutSession::query()->create([
-        'cart_id' => 'cart-projection-global-include',
-        'customer_id' => 'customer-projection-global-include',
+        'cart_id' => '018f0000-0000-7000-8000-000000000419',
+        'customer_id' => '018f0000-0000-7000-8000-000000000418',
         'grand_total' => 29900,
         'currency' => 'MYR',
     ]));
@@ -487,7 +487,7 @@ it('replays explicit experiment contexts that were already persisted on the sour
     $trackedProperty = growthProjectionTrackedProperty($owner);
 
     $order = OwnerContext::withOwner($owner, fn (): Order => Order::query()->create([
-        'customer_id' => 'customer-replay-explicit',
+        'customer_id' => '018f0000-0000-7000-8000-000000000420',
         'grand_total' => 29900,
         'currency' => 'MYR',
         'metadata' => [
@@ -517,8 +517,8 @@ it('merges explicit experiment contexts from payment and billing payloads withou
 
     $checkoutSession = OwnerContext::withOwner($owner, function (): CheckoutSession {
         $session = CheckoutSession::query()->create([
-            'cart_id' => 'cart-replay-nested',
-            'customer_id' => 'customer-replay-nested',
+            'cart_id' => '018f0000-0000-7000-8000-000000000421',
+            'customer_id' => '018f0000-0000-7000-8000-000000000422',
             'grand_total' => 39900,
             'currency' => 'MYR',
             'billing_data' => [

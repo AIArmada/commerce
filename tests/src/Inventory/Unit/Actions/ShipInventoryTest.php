@@ -39,7 +39,7 @@ describe('ShipInventory', function (): void {
             'sale',
             'ORDER-123',
             'Shipped to customer',
-            'user-1'
+            '018f0000-0000-7000-8000-000000000351'
         );
 
         expect($movement->getMovementType())->toBe(MovementType::Shipment);
@@ -47,7 +47,7 @@ describe('ShipInventory', function (): void {
         expect($movement->reason)->toBe('sale');
         expect($movement->reference)->toBe('ORDER-123');
         expect($movement->note)->toBe('Shipped to customer');
-        expect($movement->user_id)->toBe('user-1');
+        expect($movement->user_id)->toBe('018f0000-0000-7000-8000-000000000351');
 
         Event::assertDispatched(InventoryShipped::class);
     });
