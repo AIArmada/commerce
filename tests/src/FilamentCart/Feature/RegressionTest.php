@@ -42,6 +42,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\RoutesNotifications;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
@@ -463,9 +464,12 @@ describe('queued condition removal', function (): void {
         $context = OwnerJobContext::explicitGlobal();
         $job = new RemoveConditionFromAllCartsJob('missing-condition-id', $context);
 
-        $job->handle();
+        Log::shouldReceive('warning')->once()->with(
+            'RemoveConditionFromAllCartsJob skipped: condition no longer exists.',
+            ['condition_id' => 'missing-condition-id'],
+        );
 
-        expect(true)->toBeTrue();
+        $job->handle();
     });
 });
 

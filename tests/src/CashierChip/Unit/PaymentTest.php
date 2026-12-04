@@ -10,25 +10,16 @@ use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 uses(CashierChipTestCase::class);
 
 describe('Payment', function (): void {
-    it('can get id', function (): void {
+    it('exposes successful payment details and validates the payment', function (): void {
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
         $payment = new Payment($purchase);
 
-        $this->assertEquals('pur_123', $payment->id());
-    });
+        $payment->validate();
 
-    it('can get status', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $this->assertEquals('paid', $payment->status());
-    });
-
-    it('is succeeded', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $this->assertTrue($payment->isSucceeded());
+        expect($payment->id())->toBe('pur_123')
+            ->and($payment->status())->toBe('paid')
+            ->and($payment->isSucceeded())->toBeTrue()
+            ->and($payment->asChipPurchase())->toBe($purchase);
     });
 
     it('is pending', function (): void {
@@ -154,7 +145,7 @@ describe('Payment', function (): void {
         $this->assertEquals('tok_123', $payment->recurringToken());
     });
 
-    it('get currency', function (): void {
+    it('exposes currency and integer raw amount', function (): void {
         $purchase = PurchaseData::from([
             'id' => 'pur_123',
             'status' => 'paid',
@@ -162,25 +153,8 @@ describe('Payment', function (): void {
         ]);
         $payment = new Payment($purchase);
 
-        $this->assertEquals('MYR', $payment->currency());
-    });
-
-    it('get raw amount', function (): void {
-        $purchase = PurchaseData::from([
-            'id' => 'pur_123',
-            'status' => 'paid',
-            'payment' => ['amount' => 1000, 'currency' => 'MYR'],
-        ]);
-        $payment = new Payment($purchase);
-
-        $this->assertIsInt($payment->rawAmount());
-    });
-
-    it('as chip purchase', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $this->assertSame($purchase, $payment->asChipPurchase());
+        expect($payment->currency())->toBe('MYR')
+            ->and($payment->rawAmount())->toBeInt();
     });
 
     it('set customer', function (): void {
@@ -242,14 +216,6 @@ describe('Payment', function (): void {
 
         $payment->validate();
     })->throws(IncompletePayment::class);
-
-    it('validate passes on success', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $payment->validate();
-        $this->assertTrue(true);
-    });
 
     it('capture returns self when not held', function (): void {
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);

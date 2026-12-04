@@ -260,7 +260,7 @@ describe('CartMerged Event Updates', function (): void {
         $listener = new CleanupSnapshotOnCartMerged;
         $listener->handle($event);
 
-        expect(true)->toBeTrue();
+        expect(CartSnapshot::where('identifier', 'non_existent_session')->exists())->toBeFalse();
     });
 
     it('moves a global guest snapshot into the current owner scope when owner mode is enabled', function (): void {
