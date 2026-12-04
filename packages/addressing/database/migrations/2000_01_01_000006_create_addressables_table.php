@@ -11,10 +11,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('addressing', 'jsonb');
         $tableName = AddressingTableResolver::resolve('addressables');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('address_id')->index();
@@ -25,7 +24,7 @@ return new class extends Migration
             $table->unsignedTinyInteger('primary_guard')->nullable()->storedAs('CASE WHEN is_primary THEN 1 ELSE NULL END');
             $table->timestampTz('valid_from')->nullable();
             $table->timestampTz('valid_until')->nullable();
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamps();
             $table->unique(['address_id', 'addressable_type', 'addressable_id', 'type'], 'addrbl_link_unique');
             $table->unique(['addressable_type', 'addressable_id', 'type', 'owner_type', 'owner_id', 'primary_guard'], 'addrbl_single_primary_unique');

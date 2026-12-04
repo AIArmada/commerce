@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
-        Schema::create(config('rewards.database.tables.benefit_grants', 'reward_benefit_grants'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('rewards.database.tables.benefit_grants', 'reward_benefit_grants'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->string('grant_key', 191)->unique();
@@ -25,7 +23,7 @@ return new class extends Migration
             $table->string('status', 16)->index();
             $table->string('fulfillment_adapter', 16);
             $table->string('external_ref', 191)->nullable();
-            $table->{$jsonType}('evidence')->nullable();
+            $table->jsonb('evidence')->nullable();
             $table->string('actor_type', 32);
             $table->string('actor_id', 191)->nullable();
             $table->string('actor_role', 16);

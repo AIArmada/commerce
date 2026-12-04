@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
-        Schema::create(config('rewards.database.tables.funding_sources', 'reward_funding_sources'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('rewards.database.tables.funding_sources', 'reward_funding_sources'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->nullableMorphs('owner');
@@ -20,7 +18,7 @@ return new class extends Migration
             $table->string('source_ref', 191);
             $table->char('currency', 3)->index();
             $table->unsignedBigInteger('amount_minor');
-            $table->{$jsonType}('evidence')->nullable();
+            $table->jsonb('evidence')->nullable();
             $table->string('funded_by_type', 32);
             $table->string('funded_by_id', 191)->nullable();
             $table->string('funded_by_role', 16);

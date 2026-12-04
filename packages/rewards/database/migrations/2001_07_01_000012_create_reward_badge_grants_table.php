@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
-        Schema::create(config('rewards.database.tables.badge_grants', 'reward_badge_grants'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('rewards.database.tables.badge_grants', 'reward_badge_grants'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->string('recipient_type', 64)->index();
@@ -26,7 +24,7 @@ return new class extends Migration
             $table->string('granted_by_type', 64);
             $table->string('granted_by_id', 64)->nullable();
             $table->string('grant_reason', 191);
-            $table->{$jsonType}('evidence')->nullable();
+            $table->jsonb('evidence')->nullable();
             $table->timestampTz('granted_at');
             $table->string('revoked_by_type', 64)->nullable();
             $table->string('revoked_by_id', 64)->nullable();

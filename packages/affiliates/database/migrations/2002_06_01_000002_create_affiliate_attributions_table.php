@@ -11,9 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('affiliates.database.tables.attributions', 'affiliate_attributions');
-        $jsonType = commerce_json_column_type('affiliates');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id')->index();
             $table->string('affiliate_code', 64)->index();
@@ -33,8 +31,8 @@ return new class extends Migration
             $table->uuid('sharer_user_id')->nullable()->index();
             $table->string('cookie_value', 120)->nullable()->unique();
             $table->string('voucher_code', 64)->nullable()->index();
-            $table->{$jsonType}('commission_override')->nullable();
-            $table->{$jsonType}('upline_levels')->nullable();
+            $table->jsonb('commission_override')->nullable();
+            $table->jsonb('upline_levels')->nullable();
             $table->string('source', 64)->nullable();
             $table->string('medium', 64)->nullable();
             $table->string('campaign', 64)->nullable();
@@ -47,7 +45,7 @@ return new class extends Migration
             $table->uuid('user_id')->nullable()->index();
             $table->string('fingerprint', 128)->nullable()->index();
             $table->nullableUuidMorphs('owner');
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampTz('first_seen_at')->nullable();
             $table->timestampTz('last_referred_at')->nullable();
             $table->timestampTz('last_seen_at')->nullable();

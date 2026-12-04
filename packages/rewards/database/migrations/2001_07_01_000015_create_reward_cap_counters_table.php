@@ -10,8 +10,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
         Schema::create(config('rewards.database.tables.cap_counters', 'reward_cap_counters'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();

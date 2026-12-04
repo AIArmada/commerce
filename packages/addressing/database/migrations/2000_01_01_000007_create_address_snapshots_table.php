@@ -11,10 +11,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('addressing', 'jsonb');
         $tableName = AddressingTableResolver::resolve('snapshots');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('address_id')->nullable()->index();
@@ -30,8 +29,8 @@ return new class extends Migration
             $table->string('country')->nullable();
             $table->string('country_code', 2)->nullable()->index();
             $table->text('formatted_address')->nullable();
-            $table->{$jsonColumnType}('formatted_lines')->nullable();
-            $table->{$jsonColumnType}('components')->nullable();
+            $table->jsonb('formatted_lines')->nullable();
+            $table->jsonb('components')->nullable();
             $table->decimal('latitude', 10, 7)->nullable();
             $table->decimal('longitude', 10, 7)->nullable();
             $table->string('google_place_id')->nullable()->index();
@@ -40,8 +39,8 @@ return new class extends Migration
             $table->string('google_entity_id')->nullable()->index();
             $table->text('google_maps_url')->nullable();
             $table->text('waze_url')->nullable();
-            $table->{$jsonColumnType}('navigation_links')->nullable();
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('navigation_links')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamps();
         });
     }

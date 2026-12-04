@@ -11,9 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('affiliates.database.tables.links', 'affiliate_links');
-        $jsonType = commerce_json_column_type('affiliates');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
             $table->foreignUuid('program_id')->nullable()->index();
@@ -30,7 +28,7 @@ return new class extends Migration
             $table->uuid('subject_id')->nullable();
             $table->string('subject_instance', 64)->nullable();
             $table->string('subject_title_snapshot', 200)->nullable();
-            $table->{$jsonType}('subject_metadata')->nullable();
+            $table->jsonb('subject_metadata')->nullable();
             $table->string('origin', 32)->nullable()->index();
             $table->unsignedBigInteger('clicks')->default(0);
             $table->unsignedBigInteger('conversions')->default(0);

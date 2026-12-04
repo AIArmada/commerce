@@ -11,9 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('addressing', 'jsonb');
-
-        Schema::create(AddressingTableResolver::resolve('area_relationships'), function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create(AddressingTableResolver::resolve('area_relationships'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('parent_address_area_id')->index();
             $table->foreignUuid('child_address_area_id')->index();
@@ -22,7 +20,7 @@ return new class extends Migration
             $table->string('source')->default('manual')->index();
             $table->date('valid_from')->nullable();
             $table->date('valid_until')->nullable();
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamps();
             $table->unique(['parent_address_area_id', 'child_address_area_id', 'relationship_type', 'hierarchy_type', 'source'], 'address_area_relationship_unique');
             $table->index(['parent_address_area_id', 'hierarchy_type'], 'address_area_relationship_parent_hierarchy_index');
