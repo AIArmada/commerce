@@ -13,17 +13,20 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 describe('site lifecycle actions', function (): void {
     test('validates normalized domain uniqueness and catalog URL storage length', function (): void {
         $site = AffiliateSite::factory()->create(['domain' => 'merchant.example']);
 
-        expect(fn () => app(CreateSite::class)->execute([
+        expect(fn () => DB::transaction(fn () => app(CreateSite::class)->execute([
             'name' => 'Duplicate',
             'domain' => ' MERCHANT.EXAMPLE ',
-        ]))->toThrow(QueryException::class);
+        ])))->toThrow(UniqueConstraintViolationException::class);
+
+        expect(AffiliateSite::query()->where('domain', 'merchant.example')->count())->toBe(1);
 
         expect(fn () => app(UpdateSite::class)->execute($site, [
             'name' => $site->name,
