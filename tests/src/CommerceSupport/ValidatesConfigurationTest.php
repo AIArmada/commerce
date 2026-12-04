@@ -5,8 +5,9 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 
 it('skips validation in production console when validate_config is disabled', function (): void {
-    putenv('APP_ENV=production');
-    $this->refreshApplication();
+    $environment = app()->environment();
+    app()->instance('env', 'production');
+    config()->set('chip.validate_config', false);
 
     $validator = new class
     {
@@ -21,10 +22,11 @@ it('skips validation in production console when validate_config is disabled', fu
         }
     };
 
-    expect(fn () => $validator->validate('chip', ['collect.api_key']))->not->toThrow(RuntimeException::class);
-
-    putenv('APP_ENV');
-    $this->refreshApplication();
+    try {
+        expect(fn () => $validator->validate('chip', ['unit_test_missing_key']))->not->toThrow(RuntimeException::class);
+    } finally {
+        app()->instance('env', $environment);
+    }
 });
 
 it('validates missing configuration in production console when validate_config is enabled', function (): void {

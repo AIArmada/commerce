@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\SupportServiceProvider;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Filament\Widgets\Widget;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\WebhookClient\Models\WebhookCall;
@@ -30,21 +31,30 @@ it('configures live column managers for filament tables', function (): void {
 
 it('binds OwnerResolverInterface using commerce-support config', function (): void {
     putenv('COMMERCE_OWNER_RESOLVER=' . SupportTestOwnerResolver::class);
-    $this->refreshApplication();
 
-    expect(app(OwnerResolverInterface::class))
-        ->toBeInstanceOf(SupportTestOwnerResolver::class);
+    try {
+        DB::rollBack(0);
+        DB::disconnect();
+        $this->refreshApplication();
 
-    putenv('COMMERCE_OWNER_RESOLVER');
+        expect(app(OwnerResolverInterface::class))
+            ->toBeInstanceOf(SupportTestOwnerResolver::class);
+    } finally {
+        putenv('COMMERCE_OWNER_RESOLVER');
+    }
 });
 
 it('throws when configured owner resolver is invalid', function (): void {
     putenv('COMMERCE_OWNER_RESOLVER=' . stdClass::class);
 
-    expect(fn () => $this->refreshApplication())
-        ->toThrow(InvalidArgumentException::class);
-
-    putenv('COMMERCE_OWNER_RESOLVER');
+    try {
+        DB::rollBack(0);
+        DB::disconnect();
+        expect(fn () => $this->refreshApplication())
+            ->toThrow(InvalidArgumentException::class);
+    } finally {
+        putenv('COMMERCE_OWNER_RESOLVER');
+    }
 });
 
 it('allows the null owner resolver when commerce owner mode is disabled', function (): void {
@@ -52,6 +62,8 @@ it('allows the null owner resolver when commerce owner mode is disabled', functi
     putenv('COMMERCE_OWNER_RESOLVER=' . NullOwnerResolver::class);
 
     try {
+        DB::rollBack(0);
+        DB::disconnect();
         $this->refreshApplication();
 
         expect(config('commerce-support.owner.enabled'))->toBeFalse()
@@ -67,6 +79,8 @@ it('fails closed when commerce owner mode uses the null owner resolver', functio
     putenv('COMMERCE_OWNER_RESOLVER=' . NullOwnerResolver::class);
 
     try {
+        DB::rollBack(0);
+        DB::disconnect();
         expect(fn () => $this->refreshApplication())
             ->toThrow(RuntimeException::class, 'NullOwnerResolver is configured while commerce-support owner mode is enabled');
     } finally {

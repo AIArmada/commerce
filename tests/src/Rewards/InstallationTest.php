@@ -65,7 +65,7 @@ test('program table carries the uuid owner morph', function (): void {
     $column = collect(Schema::getColumns('reward_programs'))->firstWhere('name', 'owner_id');
 
     expect($column)->not->toBeNull()
-        ->and((string) $column['type_name'])->toContain('varchar');
+        ->and($column['type_name'])->toBe('uuid');
 });
 
 test('payout requests use generic external refs, not affiliate columns', function (): void {

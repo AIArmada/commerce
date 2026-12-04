@@ -26,6 +26,7 @@ use AIArmada\Persons\Features\Titles\Models\TitleIssuer;
 use AIArmada\Persons\Models\Person;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
     persons_register_morph_map('person');
@@ -509,19 +510,16 @@ describe('person identity models', function (): void {
         }
     });
 
-    it('has uuid primary keys in all create table migrations', function (): void {
-        $dir = __DIR__ . '/../../../packages/persons/database/migrations/';
-        $files = glob($dir . '*.php');
-        expect($files)->not->toBeEmpty();
+    it('has uuid primary keys in all migrated person tables', function (): void {
+        $tables = config('persons.database.tables');
+        expect($tables)->not->toBeEmpty();
 
-        foreach ($files as $file) {
-            $content = file_get_contents($file);
+        foreach ($tables as $table) {
+            $id = collect(Schema::getColumns($table))->firstWhere('name', 'id');
+            $primary = collect(Schema::getIndexes($table))->firstWhere('primary', true);
 
-            if (! str_contains($content, 'Schema::create')) {
-                continue;
-            }
-
-            expect($content)->toContain("\$table->uuid('id')->primary()");
+            expect($id['type_name'] ?? null)->toBe('uuid')
+                ->and($primary['columns'] ?? null)->toBe(['id']);
         }
     });
 

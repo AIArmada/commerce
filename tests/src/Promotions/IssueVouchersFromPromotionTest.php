@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -14,19 +15,11 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 it('issues one-time vouchers linked to the source promotion', function (): void {
-    $owner = new class extends Model
-    {
-        public $incrementing = false;
-
-        protected $keyType = 'string';
-    };
-    $owner->id = '01920000-0000-7000-8000-000000000805';
-    $owner->setTable('stores');
+    $owner = User::factory()->create();
 
     $promotion = OwnerContext::withOwner($owner, function () use ($owner): Promotion {
         $promotion = new Promotion([
@@ -56,7 +49,7 @@ it('issues one-time vouchers linked to the source promotion', function (): void 
 
     /** @var VoucherData $firstVoucher */
     $firstVoucher = $issued->first();
-    $storedVoucher = Voucher::query()->where('code', $firstVoucher->code)->firstOrFail();
+    $storedVoucher = OwnerContext::withOwner($owner, fn (): Voucher => Voucher::query()->where('code', $firstVoucher->code)->firstOrFail());
 
     expect($firstVoucher->type)->toBe(VoucherType::Percentage)
         ->and($firstVoucher->promotionId)->toBe($promotion->id)
@@ -166,20 +159,8 @@ it('does not impersonate another promotion owner when promotion scoping is disab
     config()->set('promotions.owner.enabled', false);
     config()->set('vouchers.owner.enabled', true);
 
-    $owner = new class extends Model
-    {
-        public $incrementing = false;
-
-        protected $keyType = 'string';
-    };
-    $owner->setAttribute('id', '01920000-0000-7000-8000-000000000825');
-    $other = new class extends Model
-    {
-        public $incrementing = false;
-
-        protected $keyType = 'string';
-    };
-    $other->setAttribute('id', '01920000-0000-7000-8000-000000000826');
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
 
     $promotion = OwnerContext::withOwner($owner, function () use ($owner): Promotion {
         $promotion = new Promotion([

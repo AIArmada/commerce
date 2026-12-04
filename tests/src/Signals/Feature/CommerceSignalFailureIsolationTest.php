@@ -1263,10 +1263,11 @@ it('marks a lost connection thrown from rollback during ingestion', function ():
 
 function useIsolatedWeakConnection(): void
 {
-    config()->set('database.connections.testing_weak', config('database.connections.testing'));
+    config()->set('database.connections.testing_weak', PostgresTestDatabase::isolatedConfiguration());
 
     DB::purge('testing_weak');
     DB::setDefaultConnection('testing_weak');
+    Schema::clearResolvedInstance('db.schema');
 
     Schema::create(config('signals.database.tables.tracked_properties', 'signal_tracked_properties'), function (Blueprint $table): void {
         $table->uuid('id')->primary();
@@ -1289,7 +1290,9 @@ function useIsolatedWeakConnection(): void
 
 function restoreDefaultConnection(): void
 {
+    DB::purge('testing_weak');
     DB::setDefaultConnection('testing');
+    Schema::clearResolvedInstance('db.schema');
 }
 
 it('detects a released connection replaced with matching nesting and presence', function (): void {

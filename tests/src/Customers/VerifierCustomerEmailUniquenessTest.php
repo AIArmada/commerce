@@ -43,14 +43,16 @@ it('adds owner-aware customer email indexes to canonical contact methods', funct
         $ownerB = (string) Str::uuid();
 
         $insert = static function (array $attributes) use ($customerMorph, $tableName): void {
-            DB::table($tableName)->insert(array_merge([
-                'id' => (string) Str::uuid(),
-                'contactable_type' => $customerMorph,
-                'contactable_id' => (string) Str::uuid(),
-                'type' => 'email',
-                'value' => 'shared@example.com',
-                'normalized_value' => null,
-            ], $attributes));
+            DB::transaction(static function () use ($attributes, $customerMorph, $tableName): void {
+                DB::table($tableName)->insert(array_merge([
+                    'id' => (string) Str::uuid(),
+                    'contactable_type' => $customerMorph,
+                    'contactable_id' => (string) Str::uuid(),
+                    'type' => 'email',
+                    'value' => 'shared@example.com',
+                    'normalized_value' => null,
+                ], $attributes));
+            });
         };
 
         $insert(['owner_type' => $ownerType, 'owner_id' => $ownerA]);

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\Communications\Contracts\CommunicationRecorder;
 use AIArmada\Communications\Data\CommunicationContextData;
 use AIArmada\Communications\Data\PlannedDeliveryData;
@@ -178,13 +179,13 @@ test('delivery attempt payloads are redacted before persistence', function (): v
         responsePayload: ['authorization' => 'response-secret', 'status' => 'ok'],
     );
 
-    expect($attempt->fresh()->request_payload)->toBe([
+    expect(CanonicalJson::normalize($attempt->fresh()->request_payload))->toBe(CanonicalJson::normalize([
         'token' => '**[REDACTED]**',
         'message' => 'safe',
-    ])->and($attempt->fresh()->response_payload)->toBe([
+    ]))->and(CanonicalJson::normalize($attempt->fresh()->response_payload))->toBe(CanonicalJson::normalize([
         'authorization' => '**[REDACTED]**',
         'status' => 'ok',
-    ]);
+    ]));
 });
 
 test('RecordDeliveryOutcome marks sending and sent', function (): void {

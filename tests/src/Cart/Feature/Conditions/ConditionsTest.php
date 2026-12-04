@@ -236,7 +236,7 @@ describe('Condition Calculations', function (): void {
             value: '-50%',
             maxDiscount: 1500,
         ));
-        Cart::addTax('VAT', '10%');
+        Cart::addTax('VAT', '10%', 'cart@grand_total/aggregate');
 
         expect(Cart::total()->getAmount())->toBe(9350);
     });

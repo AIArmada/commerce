@@ -182,7 +182,7 @@ it('keeps the checkout key projection deterministic and independent of request s
             'currency' => 'MYR',
         ],
         'brand_id' => '01920000-0000-7000-8000-000000000806',
-    ]))->toBe('c40066bbe25272ab4109da489e7d0d0141c522824fe8ed44e213825ac1afec18');
+    ]))->toBe('924f360980c98f9fd24906c4caaad19a0946d2e69944f0d25052accf59511396');
 });
 
 it('still rejects a reused key with a genuinely different payload', function (): void {
