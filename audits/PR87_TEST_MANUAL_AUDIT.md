@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **849/2411** files; 1562 pending. Full coverage is not claimed.
+Reviewed **869/2411** files; 1542 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -77,11 +77,11 @@ Reviewed **849/2411** files; 1562 pending. Full coverage is not claimed.
 | FilamentVouchers | 14 | 31 | In progress |
 | Growth | 3 | 36 | In progress |
 | Inventory | 15 | 98 | In progress |
-| Jnt | 2 | 57 | In progress |
+| Jnt | 8 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
-| Membership | 0 | 24 | Pending |
+| Membership | 4 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 1 | 72 | In progress |
+| Orders | 11 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 0 | 18 | Pending |
@@ -1022,6 +1022,27 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Inventory/Unit/OutOfInventoryTest.php` | `51bf668c880f5303e850abc6d853c1e61404f177` | Consolidate | One in-memory event fixture verifies payload and exact location identifier. |
 | `tests/src/Inventory/Unit/ReorderUrgencyTest.php` | `ec375f0a8a6995ec6f8c6095bc4dd7b08acf3e73` | Keep | Null and stockout threshold boundaries. |
 | `tests/src/Inventory/Unit/TemperatureZoneTest.php` | `7320c6a9f423da8c5b516d6d4778315e5ce5fcf7` | Keep | Distinct compatible and incompatible temperature pairs. |
+
+| `tests/src/Jnt/Feature/Commands/OrderCreateCommandTest.php` | `0f39e4e065c62035704651795d77d1c3c61ab0a7` | Keep | Independent success and API rejection through actual command invocation. |
+| `tests/src/Jnt/Feature/Events/OrderCreatedEventTest.php` | `091978b760a7ed4722f2bdc4bbbcdc90a5222864` | Consolidate | Combine identical event payload and serialization fixture; retain null tracking and exact dispatch payload. |
+| `tests/src/Jnt/Feature/WebhookScopeTest.php` | `85992cf57244b91a94df1ee823aceab9f32aaa49` | Strengthen | Single exact webhook ID query plus proof other provider row exists. |
+| `tests/src/Jnt/Unit/Models/ModelsAuditingAndActivityCoverageTest.php` | `9941e5853e455ad81828008ada427e8d55626a3e` | Keep | Distinct auditable versus activity-only model categories. |
+| `tests/src/Jnt/Unit/Services/JntClientLoggingTest.php` | `ed2c7540fb08d5261ad6d0c18e1a1cd35134c27e` | Keep | Actual nested sensitive field redaction in emitted log. |
+| `tests/src/Jnt/Unit/SignatureTest.php` | `1b023e558911bf56206d18181ccfeedd4edc9e73` | Strengthen | Replace credential-like fixtures and duplicated digest formula with synthetic fixed expected digest. |
+| `tests/src/Membership/Unit/InstallationTest.php` | `ca1cf2a8c8e23b5a3f4086a6321b850af2cbf5b4` | Consolidate | One schema fixture covers both tables, owner columns and unique index. |
+| `tests/src/Membership/Unit/MembershipInvitationMigrationTest.php` | `6a4184f5ff6c000f2576f5509265cc915f960b8f` | Keep | Owning migration invocation, exact invitation schema, removed email field and persisted SMS recipient. |
+| `tests/src/Membership/Unit/MembershipSubjectGuardTest.php` | `66a5887829bf036c698f7915060abbfab0547b5c` | Consolidate | Direct non-throw assertion replaces manual exception capture. |
+| `tests/src/Membership/Unit/MembershipUniqueViolationTest.php` | `9b90f2265e287a7815ff2c9bb46d9508b6d89962` | Strengthen | Use PostgreSQL SQLSTATE fixtures; preserve foreign-key and not-null negative cases and both duplicate exception forms. |
+| `tests/src/Orders/Arch/PackageArchTest.php` | `4ff9b660952123c65e122cdc077fdd25a6ea6e78` | Keep | Package-specific architectural and dependency boundaries. |
+| `tests/src/Orders/CheckoutDerivedKeyWarningTest.php` | `48f6f0a72e8ecdd8dea97464674387bd214c93f0` | Keep | Exact idempotency fallback warning and unchanged payload; relocation to Checkout is a separate final organization pass. |
+| `tests/src/Orders/CompleteOrderTest.php` | `4e1a75cd319bc04065b9d29b12eb2c7a35a943fb` | Consolidate | Single completion verifies exact persisted state, existing metadata, timestamp and new metadata. |
+| `tests/src/Orders/ContextualCartSnapshotTest.php` | `0a65859138f233288afb846b24449c273004a71b` | Keep | Different purchase contexts change content fingerprints and are retained in metadata. |
+| `tests/src/Orders/ItemDiscountFoldedTest.php` | `be2becf793517bf86297ec8e8f4a7833094430fe` | Keep | Distinct excessive discount rejection and valid folded amount. |
+| `tests/src/Orders/OrderConnectionTest.php` | `35805c3d0c6e2ff69bd732b76c645deba3feac77` | Keep | Separate configured package, explicit model and default connection precedence. |
+| `tests/src/Orders/OrderDefaultStateTest.php` | `2e3e128c185bd50c14ffd0af4b0097846738722c` | Consolidate | Verify initial Created state before payment transition in one persisted order. |
+| `tests/src/Orders/OwnerContextAfterCommitTest.php` | `d8e460cd2c2a389c52c99e833c8ed28e4d458d17` | Keep | Actual post-commit timing and original owner restoration. |
+| `tests/src/Orders/PaymentIdentityConflictTest.php` | `174cdbf60a4a63110e77a8ad18226eb0b8d7a60a` | Keep | Raced uniqueness mapped to domain exception; unrelated integrity error preserved. |
+| `tests/src/Orders/PaymentIdentityMigrationTest.php` | `d38ac8d015f0ac9bd03ccc4d36bf9e4f31c6bfa0` | Consolidate | Direct owning create migration and actual index checks subsume source text assertions; clean up table/config in finally. |
 
 ## Resume procedure
 

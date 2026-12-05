@@ -14,24 +14,7 @@ beforeEach(function (): void {
 });
 
 describe('CompleteOrder', function (): void {
-    it('can complete an order and record metadata', function (): void {
-        $order = Order::create([
-            'order_number' => 'ORD-CMP-ACT-' . uniqid(),
-            'status' => Processing::class,
-            'currency' => 'MYR',
-            'subtotal' => 10000,
-            'grand_total' => 10000,
-        ]);
-
-        $result = OwnerContext::withOwner(null, fn (): Order => (new OrderCompleted($order, ['source' => 'manual']))->handle());
-
-        expect($result)->toBe($order);
-        expect($order->status)->toBeInstanceOf(Completed::class);
-        expect($order->metadata)->toHaveKey('completion');
-        expect($order->metadata['completion'])->toHaveKey('completed_at');
-    });
-
-    it('merges completion metadata with existing metadata', function (): void {
+    it('completes an order and merges persisted completion metadata', function (): void {
         $order = Order::create([
             'order_number' => 'ORD-CMP-META-' . uniqid(),
             'status' => Processing::class,
@@ -43,7 +26,13 @@ describe('CompleteOrder', function (): void {
 
         $result = OwnerContext::withOwner(null, fn (): Order => (new OrderCompleted($order, ['note' => 'All good']))->handle());
 
-        expect($result->metadata)->toHaveKey('existing');
-        expect($result->metadata['completion']['metadata']['note'])->toBe('All good');
+        expect($result)->toBe($order);
+
+        $order->refresh();
+
+        expect($order->status)->toBeInstanceOf(Completed::class)
+            ->and($order->metadata['existing'])->toBe('value')
+            ->and($order->metadata['completion'])->toHaveKey('completed_at')
+            ->and($order->metadata['completion']['metadata']['note'])->toBe('All good');
     });
 });
