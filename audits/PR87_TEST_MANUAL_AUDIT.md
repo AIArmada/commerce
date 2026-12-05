@@ -3247,6 +3247,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `38f47fad245edcc73dab4480c26604b4fa19da1f`: two full-source reviews, 15 fewer declarations and 126 net test lines removed. Runtime verification pending.
 
+| `tests/src/FilamentAffiliateNetwork/Feature/PowerFeatureAdminSurfacesTest.php` | `5a5876a354e2db37d752acde7a889120eda0d1c5` | Consolidate | Share the cache-cleared stats card fixture for both widget and merchant dashboard; preserve independent mounted editor, commission, restriction, postback authorization, encryption and statement transitions. |
+| `tests/src/Rewards/Ledgers/RewardAwardEvaluationTest.php` | `728bebb2885552fd88a7b472fdb9ba57685465b4` | Keep | Distinct eligibility variant, monetary readiness, frozen evidence, cap and replay, actor-role, correction, preview and source-change branches; no consolidation justified without changing independence. |
+
+- Follow-up at baseline `a7fa913aa3afb2fa2dd14207189b747a87842496`: two full-source reviews, one fewer declaration and 2 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

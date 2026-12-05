@@ -657,7 +657,7 @@ describe('offer metrics and network stats', function (): void {
             ->and($stats['openStatementsCount'])->toBeGreaterThanOrEqual(1);
     });
 
-    test('network stats widget surfaces the new cards', function (): void {
+    test('network stats widget and merchant dashboard surface the new cards', function (): void {
         OwnerCache::forget(null, 'affiliate-network.network-stats');
 
         $widget = new NetworkStatsWidget;
@@ -671,15 +671,13 @@ describe('offer metrics and network stats', function (): void {
 
         expect($labels)->toContain('Pending Lock Legs')
             ->and($labels)->toContain('Issued Statements');
-    });
 
-    test('merchant dashboard surfaces the new cards', function (): void {
-        $labels = array_map(
+        $dashboardLabels = array_map(
             fn ($stat): string => (string) $stat->getLabel(),
             app(MerchantDashboardPage::class)->getStats(),
         );
 
-        expect($labels)->toContain('Pending Lock Legs')
-            ->and($labels)->toContain('Issued Statements');
+        expect($dashboardLabels)->toContain('Pending Lock Legs')
+            ->and($dashboardLabels)->toContain('Issued Statements');
     });
 });
