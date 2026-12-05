@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **959/2411** files; 1452 pending. Full coverage is not claimed.
+Reviewed **973/2410** files; 1437 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -91,12 +91,12 @@ Reviewed **959/2411** files; 1452 pending. Full coverage is not claimed.
 | Referrals | 2 | 3 | In progress |
 | Rewards | 0 | 36 | Pending |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 20 | 73 | In progress |
-| Signals | 2 | 70 | In progress |
-| Tax | 0 | 31 | Pending |
+| Shipping | 21 | 73 | In progress |
+| Signals | 4 | 70 | In progress |
+| Tax | 4 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
-| Ticketing | 3 | 26 | In progress |
-| Vouchers | 0 | 56 | Pending |
+| Ticketing | 7 | 25 | In progress |
+| Vouchers | 3 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -1140,6 +1140,23 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/FilamentSignals/Unit/SignalAlertRuleResourceTest.php` | `4e8ddea96354cb7f9128a09a06b450a789f927d5` | Keep | Rule owner query and projected property-name contract. |
 | `tests/src/FilamentSignals/Unit/SignalsStateAndMutationGuardsTest.php` | `be9c62e5352f11a61bc0ba3051b8973f45cf1de8` | Strengthen | Independently exercise inaccessible property and segment validation; prior combined payload threw before checking segment. Retain goal and state sanitization guards. |
 | `tests/src/FilamentSignals/Unit/Widgets/SignalsStatsWidgetTest.php` | `b1d88fe6c7ef5f7b8b6fb28006272c19198df8c9` | Keep | Owner-scoped stats and chart labels/values, dashboard registrations and missing-owner failure. |
+
+| `tests/src/Signals/Unit/NominatimGeocoderTest.php` | `315a13bcc493fc46460e3228c4bc73d46c10ea73` | Keep | Invalid coordinate transport rejection and successful response without an address. |
+| `tests/src/Tax/Arch/PackageArchTest.php` | `8b3633d01a7c8e38cae3bfeae397309bd71d052a` | Keep | Package-specific architectural constraints, including public contracts and data dependency boundaries. |
+| `tests/src/Signals/Feature/SignalEventIdempotencyIndexTest.php` | `c0b56b29daad1ca2586e1e0465bbf220b39fe873` | Consolidate | Assert the actual named unique schema index and indexed columns rather than lengths of literal or hypothetical strings. |
+| `tests/src/Tax/TaxModelsTest.php` | `9ce1e324144362d44c1219fecf5ccb34b667469d` | Keep | Canonical addressing references and persisted district association. |
+| `tests/src/Vouchers/Unit/VoucherSchemaDefaultsTest.php` | `a7b306d352485b2dffd5ad3ba8e070f70930ea3e` | Keep | Raw database status default and actual global unique constraint. |
+| `tests/src/Tax/Unit/Models/TaxAuditingCoverageTest.php` | `ba40a7563fa1bb4e8a0aa4892e8a8073ef437b45` | Consolidate | One audit model contract checks all four model traits and interfaces. |
+| `tests/src/Ticketing/Feature/TransferExpiryTest.php` | `ec3724e7b2ba40d501599069a2d4cf434d6bb252` | Keep | Exact deadline rejection through service/action and independent null deadline eligibility. |
+| `tests/src/Ticketing/Feature/SeatingModeCastTest.php` | `bacbc43a1411b2bfcc2abccfa0a16efd673cd0b7` | Consolidate | Assigned mode is already covered by the complete enum case loop; assert hydrated persisted values including null. |
+| `tests/src/Vouchers/Unit/StackingPoliciesTest.php` | `28db3964b4449a9ef82f81ce4fdffe8ea2580eb0` | Consolidate | Reuse denied decision for serialization while keeping allowed/denied predicates and nullable fields. |
+| `tests/src/Tax/Unit/Services/ExactRateApplierTest.php` | `5b09ef21536b92d09e40fa75019e75d6565a3045` | Keep | Positive/negative rounding ties and overflow rejection for both integer extremes. |
+| `tests/src/Ticketing/Unit/PassDataTest.php` | `2d9badd1eaba1104c57d3a379ec478ed069c3c52` | Keep | Default, populated named fields and immutable issuance timestamp contracts. |
+| `tests/src/Vouchers/Unit/Models/VoucherAuditingAndActivityTest.php` | `e101895aa493178f11b64ca514e187a6a4e7a348` | Consolidate | One model matrix checks auditing and activity traits for all three models. |
+| `tests/src/Shipping/Unit/Support/DestinationAddressValidatorTest.php` | `d43215b72be2b22f0ccdfbb0b0d682818198e740` | Keep | Complete destination, missing field, malformed postcode and unavailable optional integration. |
+| `tests/src/Ticketing/Feature/TransferPassTest.php` | `c6e72b44530da69683d994b3580dde5980a679ca` | Consolidate | Successful transfer also checks persisted pass number, QR and barcode; retain used-pass rejection and disabled owner mode. |
+
+Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCodesTest.php` (blob `2e3aeb91c7798dfbac4501e67962ce7a70f2f7c8`); all three identity assertions retained in `tests/src/Ticketing/Feature/TransferPassTest.php`.
 
 ## Resume procedure
 

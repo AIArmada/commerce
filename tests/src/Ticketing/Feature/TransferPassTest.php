@@ -8,13 +8,21 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use Illuminate\Database\Eloquent\Model;
 
-it('transfers a pass to a new holder', function (): void {
+it('transfers a pass to a new holder without changing its codes', function (): void {
     $pass = Pass::factory()->forHost(ticketingHost())->create();
+    $originalPassNo = $pass->pass_no;
+    $originalQr = $pass->qr_code;
+    $originalBarcode = $pass->barcode;
     $newHolder = PassHolder::factory()->make(['name' => 'Bob']);
 
     $result = app(TransferPassToHolderAction::class)->handle($pass, $newHolder);
 
-    expect($result->name)->toBe('Bob');
+    $pass->refresh();
+
+    expect($result->name)->toBe('Bob')
+        ->and($pass->pass_no)->toBe($originalPassNo)
+        ->and($pass->qr_code)->toBe($originalQr)
+        ->and($pass->barcode)->toBe($originalBarcode);
 });
 
 it('blocks transfer on used pass', function (): void {

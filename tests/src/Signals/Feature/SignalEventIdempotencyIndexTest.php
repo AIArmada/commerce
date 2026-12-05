@@ -12,13 +12,6 @@ it('uses a short explicit unique index for the idempotency scope', function (): 
     $table = (new SignalEvent)->getTable();
     $indexName = 'signal_events_idem_unique';
 
-    expect(mb_strlen($indexName))->toBeLessThanOrEqual(64)
-        ->and(Schema::hasIndex($table, $indexName))->toBeTrue();
-
-    $generated = $table . '_tracked_property_id_ingestion_source_idempotency_key_unique';
-
-    expect(mb_strlen($generated))->toBeGreaterThan(64);
-
     $indexes = Schema::getIndexes($table);
     $match = collect($indexes)->firstWhere('name', $indexName);
 
