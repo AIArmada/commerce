@@ -144,6 +144,8 @@
 
 - Targeted cleanup at baseline `eb468a8b0a9d6344062407fc8470edc7a3df2f2e`: in `tests/src/Checkout/PaymentFlowTest.php` (`7792e83c6eaaf45ea51b13d9dad2dd1acb80eba5`), merged cancel query aliases and redirect session/message checks into a two-case dataset, and removed a literal-renamed duplicate explicit purchasable-attribute test. Removed 3 declarations and 101 net lines; retained both aliases and all behavior checks. File still pending full-source review. Runtime verification pending.
 
+- Follow-up at baseline `8cd0342991bdcfff0a87312eaaf8b5f394a3e1ca`: one full-source review, retained all distinct payment-attempt fencing contracts. Current exact-blob coverage: 2,395/2,410; 15 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2803,6 +2805,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Checkout/CreateOrderStepTest.php` | `081c328dc59d3f195ae73a4568a2b0aadb0c7306` | Keep | Distinct live-cart and snapshot paths, voucher attribution, missing and mismatched payment values, order drift, free-order exceptions, metadata sanitization and frozen line taxes; preserve independent financial failure contracts. |
 
 | `tests/src/FilamentRewards/RewardAdminAdaptTest.php` | `e32d30fe525a54c8d38d2b9ba6d703a52464251a` | Consolidate | Standalone held-award approval duplicated approval preceding reversal; carry over held-state and table-visibility assertions. Preserve separate fraud, finance, eligibility, owner and payout lifecycle checks. |
+
+| `tests/src/Checkout/PaymentAttemptClaimFencingTest.php` | `d147ae9f114b073ea48be15144dab82edd932cbf` | Keep | Distinct stale replay, redirect, callback-before-create success and failure, cancelled claim, retry limits, free checkout and frozen request/billable contracts. Similar callback fixtures exercise opposite compensation behavior; retain. |
 
 ## Resume procedure
 
