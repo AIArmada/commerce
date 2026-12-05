@@ -87,3 +87,7 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Separate Seating attachment/detachment operations and Events orchestration replace destructive bulk selection changes. Attached maps cannot be silently transferred, detachment preserves rows and rejects live reservations, and reuse of maps with reservation history is rejected. Explicit transfer, ticket constraints, full reservation race and query-count review, and active layout protection remain open. No green verification claim.
 
 - Added real two-connection PostgreSQL contention tests for occurrence deletion guards and both directions of venue-space attachment versus deletion. These exercise the guard and FK protocol with isolated fixture deletion; full cascade rollback remains a separate integration gate. Seat-map reservation checks use bounded existence queries instead of per-seat lookups. Runtime verification pending.
+
+## Wave 5 — registration and attendance
+
+- Implemented package registration-tree preflight: exact event lock, unfiltered integrity scan limited to the authorized event and its child edges, deterministic leaf-first ordering, rejection of foreign/missing parents and cycles. Host integration, configured model deletion, participant-dependent cleanup and all execution gates remain outstanding.
