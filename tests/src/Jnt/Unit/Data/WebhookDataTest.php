@@ -251,16 +251,6 @@ describe('WebhookData', function (): void {
                 ->and(TrackingData::make('JT001', [$invalid])->getLatestDetail())->toBeNull();
         });
 
-        it('returns null when no details exist', function (): void {
-            $webhook = new WebhookData(
-                billCode: 'JT001',
-                txlogisticId: null,
-                details: []
-            );
-
-            expect($webhook->getLatestDetail())->toBeNull();
-        });
-
         it('returns only detail when single detail exists', function (): void {
             $detail = TrackingDetailData::fromApiArray([
                 'scanType' => '收件',
@@ -314,7 +304,7 @@ describe('WebhookData', function (): void {
                 ->and($array['details'][0])->toBeArray();
         });
 
-        it('handles null txlogisticId', function (): void {
+        it('serializes null order identity and empty details', function (): void {
             $webhook = new WebhookData(
                 billCode: 'JT002',
                 txlogisticId: null,
@@ -324,19 +314,9 @@ describe('WebhookData', function (): void {
             $array = $webhook->toArray();
 
             expect($array['txlogisticId'])->toBeNull();
-        });
-
-        it('handles empty details array', function (): void {
-            $webhook = new WebhookData(
-                billCode: 'JT003',
-                txlogisticId: 'ORDER789',
-                details: []
-            );
-
-            $array = $webhook->toArray();
-
             expect($array['details'])->toBeArray()->toBeEmpty();
         });
+
     });
 
     describe('helper methods', function (): void {
@@ -370,7 +350,8 @@ describe('WebhookData', function (): void {
                 details: []
             );
 
-            expect($webhook->getLatestStatus())->toBeNull()
+            expect($webhook->getLatestDetail())->toBeNull()
+                ->and($webhook->getLatestStatus())->toBeNull()
                 ->and($webhook->getLatestLocation())->toBeNull();
         });
     });

@@ -485,7 +485,6 @@ it('throws exception for non-finite condition values', function (): void {
         target: 'cart@grand_total/aggregate',
         value: 'NAN'
     ))->toThrow(InvalidCartConditionException::class);
-
 });
 
 it('can get rules and check isDynamic', function (): void {

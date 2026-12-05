@@ -69,16 +69,18 @@
 
 - Follow-up at baseline `75ee87e10e912cdf4d82750249f523433841e711`: six full-source reviews, four consolidated files, 19 declarations and 107 net lines removed.
 
+- Follow-up at baseline `3a289ca3501cf5ce5eff8128409881004667161c`: fourteen full-source reviews, six consolidated files, 14 declarations and 146 net lines removed; one earlier reviewed cart test formatting correction. Completes the 100-file batch.
+
 ## Coverage
 
-Reviewed **2238/2410** files; 172 pending. Full coverage is not claimed.
+Reviewed **2252/2410** files; 158 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 327 | 337 | In progress |
+| Addressing | 328 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
-| AffiliateNetwork | 46 | 54 | In progress |
-| Affiliates | 121 | 135 | In progress |
+| AffiliateNetwork | 49 | 54 | In progress |
+| Affiliates | 123 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 93 | 101 | In progress |
 | Cashier | 46 | 47 | In progress |
@@ -88,7 +90,7 @@ Reviewed **2238/2410** files; 172 pending. Full coverage is not claimed.
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 31 | 34 | In progress |
+| Communications | 32 | 34 | In progress |
 | CompositeCheckout | 1 | 1 | Reviewed |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
@@ -96,7 +98,7 @@ Reviewed **2238/2410** files; 172 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
-| Events | 74 | 81 | In progress |
+| Events | 75 | 81 | In progress |
 | Feedback | 13 | 15 | In progress |
 | FilamentAddressing | 14 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
@@ -136,8 +138,8 @@ Reviewed **2238/2410** files; 172 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 85 | 98 | In progress |
-| Jnt | 54 | 57 | In progress |
+| Inventory | 87 | 98 | In progress |
+| Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -152,7 +154,7 @@ Reviewed **2238/2410** files; 172 pending. Full coverage is not claimed.
 | Rewards | 25 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 69 | 73 | In progress |
-| Signals | 62 | 70 | In progress |
+| Signals | 63 | 70 | In progress |
 | Tax | 29 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
@@ -2532,11 +2534,26 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Vouchers/Unit/VoucherOwnershipAndManualRedemptionTest.php` | `120db5cf87a23781e355fbfc9b5a7bac42ebf4fa` | Keep | Distinct owner override, order scope, redemption guard and batch deletion. |
 
 | `tests/src/Inventory/Unit/InventoryAllocationServiceTest.php` | `42af01a5849a20030fca894cb88f2624ca2719e3` | Consolidate | Shares stock fixture for allocation retrieval and availability; asserts exact identities. |
-| `tests/src/Cart/Unit/Models/CartConditionTest.php` | `0b54204f537ee6ab7e56381e4211ad5e902abe4c` | Consolidate | Removes repeated classification and discount-value checks and duplicate input key. |
+| `tests/src/Cart/Unit/Models/CartConditionTest.php` | `4a4d895889cba8f322ac01274d0d9de559fde94c` | Consolidate | Removes repeated classification and discount-value checks and duplicate input key. |
 | `tests/src/Jnt/Unit/Shipping/JntShippingDriverTest.php` | `963e8147f0538f667bb9945e322349a6f483cdd1` | Consolidate | Combines all carrier capability and identity checks, and method tracking assertions. |
 | `tests/src/References/ReferenceIntegrityTest.php` | `c2ff577347f85f354d3218ceb28968aa7b96ed06` | Consolidate | Direct publishing timestamp already asserted in direct draft transition test. |
 | `tests/src/Products/AttributeValueIntegrityTest.php` | `18dd24ae1512979d213c5822d0eb2c247e7f8bd6` | Keep | Distinct value constraints, owner boundaries and locale behavior. |
 | `tests/src/Jnt/Unit/Builders/OrderBuilderValidationTest.php` | `b5dbba1a01ef9497ce33ff4bf2335cfc270be363` | Keep | Distinct field and order validation boundaries. |
+
+| `tests/src/Affiliates/Unit/ProcessScheduledPayoutsCommandTest.php` | `b50292ee5947fd774ace779f9501cd19950e51c2` | Consolidate | Combines pending status, balance debit and audit event assertions; real command execution supersedes registration smoke. |
+| `tests/src/Inventory/Unit/Services/StockThresholdServiceTest.php` | `4531a2a3af63ab1a84dbd5634178ac8314ca9e33` | Consolidate | Shares identical alert dispatch and persistence fixture and maximum quantity boundary fixture. |
+| `tests/src/Communications/WebhookTest.php` | `d1f5d3ce636ad3051c28174773492e9c5e13e19d` | Consolidate | Combines accepted response and queued payload verification, plus null audit recorder contract. |
+| `tests/src/Affiliates/Unit/ProgramFeatureApisTest.php` | `48206c976549e93d260f649ed4a1572f504ce75f` | Consolidate | Applied timestamp shares approved enrollment; stronger retry test supersedes duplicate ID test. |
+| `tests/src/Events/EventSearchDocumentBuilderTest.php` | `d9796f1ae5d123baec2dfa2a700582c0b767c706` | Consolidate | Enabled indexing already proven by three more complete persistence tests. |
+| `tests/src/Jnt/Unit/Data/WebhookDataTest.php` | `459e1e014d43265fe705faf7991ad20ef0121021` | Consolidate | Combines empty details and null order ID serialization; empty detail helper assertions. |
+| `tests/src/Jnt/Unit/Cart/JntShippingCalculatorTest.php` | `0430322af3deb18b192910a28495c8f06b57fca8` | Keep | Distinct regional pricing, integer rounding, composite item trust and weight cases. |
+| `tests/src/AffiliateNetwork/Feature/CreatorPostbackPowerFeatureTest.php` | `82512d97ee8342a1e1bd6aef954240baf34ebfa5` | Keep | Distinct transport security, lease, retry and macro behavior. |
+| `tests/src/Inventory/Unit/Strategies/NearestLocationStrategyTest.php` | `cae034c9e77bb065b97b5681ff1e9bfc125b4535` | Keep | Distinct distance, capacity, preference, injection and selection contracts. |
+| `tests/src/Jnt/Unit/CarrierSafetyGuardsTest.php` | `28022ae09a91c89c91099bf9a63e800c5053543c` | Keep | Independent carrier security, payload, notification and query guards. |
+| `tests/src/AffiliateNetwork/Unit/Services/OfferLinkServiceTest.php` | `676260d105fccad315d2e10fcd54264b2d058298` | Keep | Distinct link options, authorization, identity, attribution and accounting. |
+| `tests/src/AffiliateNetwork/Unit/Services/NetworkBooksTest.php` | `5310fdedf62b687f08e0e3545e7b3404ddc4decb` | Keep | Independent ledger balance, reversal, idempotency, fee and cap conditions. |
+| `tests/src/Signals/Unit/Services/AcquisitionReportServiceTest.php` | `9107b942400771acb9768e6e9807a02e59824914` | Keep | Distinct owner safety, attribution configuration and historical search cases. |
+| `tests/src/Addressing/Models/StateReferenceIntegrityTest.php` | `68d260a68e76a6dcdc1dd2b9a3b298cba23979d5` | Keep | Distinct reference cleanup, owner bypass, snapshots and bounded query regression. |
 
 ## Resume procedure
 
