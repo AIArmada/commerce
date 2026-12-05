@@ -144,18 +144,24 @@ describe('CompoundVoucherCondition', function (): void {
     });
 
     describe('base methods', function (): void {
-        it('returns voucher data', function (): void {
+        it('exposes the voucher identity and canonical rule factory context', function (): void {
             $voucher = createCompoundVoucherData(VoucherType::BuyXGetY);
             $condition = CompoundVoucherCondition::create($voucher);
 
             expect($condition->getVoucher())->toBe($voucher);
-        });
-
-        it('returns voucher code', function (): void {
-            $voucher = createCompoundVoucherData(VoucherType::BuyXGetY);
-            $condition = CompoundVoucherCondition::create($voucher);
 
             expect($condition->getVoucherCode())->toBe($voucher->code);
+
+            expect($condition->getRuleFactoryKey())->toBe(VoucherRulesFactory::FACTORY_KEY);
+
+            $context = $condition->getRuleFactoryContext();
+
+            expect($context)->toHaveKey('voucher_code', $voucher->code);
+            expect($context)->toHaveKey('voucher_id', $voucher->id);
+            expect($context)->toHaveKey('voucher_type', VoucherType::BuyXGetY->value);
+            expect($context)->toHaveKey('voucher_data', $voucher->toArray());
+
+            expect($condition->getName())->toBe("voucher_{$voucher->code}");
         });
 
         it('returns value config', function (): void {
@@ -165,33 +171,6 @@ describe('CompoundVoucherCondition', function (): void {
 
             expect($condition->getValueConfig())->toBe($valueConfig);
         });
-
-        it('returns rule factory key', function (): void {
-            $voucher = createCompoundVoucherData(VoucherType::BuyXGetY);
-            $condition = CompoundVoucherCondition::create($voucher);
-
-            expect($condition->getRuleFactoryKey())->toBe(VoucherRulesFactory::FACTORY_KEY);
-        });
-
-        it('returns rule factory context', function (): void {
-            $voucher = createCompoundVoucherData(VoucherType::BuyXGetY);
-            $condition = CompoundVoucherCondition::create($voucher);
-
-            $context = $condition->getRuleFactoryContext();
-
-            expect($context)->toHaveKey('voucher_code', $voucher->code);
-            expect($context)->toHaveKey('voucher_id', $voucher->id);
-            expect($context)->toHaveKey('voucher_type', VoucherType::BuyXGetY->value);
-            expect($context)->toHaveKey('voucher_data', $voucher->toArray());
-        });
-
-        it('returns name with voucher code prefix', function (): void {
-            $voucher = createCompoundVoucherData(VoucherType::BuyXGetY);
-            $condition = CompoundVoucherCondition::create($voucher);
-
-            expect($condition->getName())->toBe("voucher_{$voucher->code}");
-        });
-
     });
 
     describe('toArray', function (): void {
@@ -215,18 +194,13 @@ describe('CompoundVoucherCondition', function (): void {
     });
 
     describe('toCartCondition', function (): void {
-        it('converts to cart condition', function (): void {
+        it('converts and caches the cart condition', function (): void {
             $voucher = createCompoundVoucherData(VoucherType::BuyXGetY);
             $condition = CompoundVoucherCondition::create($voucher);
 
             $cartCondition = $condition->toCartCondition();
 
             expect($cartCondition)->toBeInstanceOf(CartCondition::class);
-        });
-
-        it('caches cart condition on subsequent calls', function (): void {
-            $voucher = createCompoundVoucherData(VoucherType::BuyXGetY);
-            $condition = CompoundVoucherCondition::create($voucher);
 
             $cartCondition1 = $condition->toCartCondition();
             $cartCondition2 = $condition->toCartCondition();

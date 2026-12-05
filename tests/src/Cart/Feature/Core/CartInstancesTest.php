@@ -146,17 +146,6 @@ describe('Cart Identifier Management', function (): void {
         expect($identifier)->not()->toBeEmpty();
     });
 
-    it('can reset identifier to default with forgetIdentifier', function (): void {
-        $originalIdentifier = Cart::getIdentifier();
-
-        Cart::setIdentifier('custom-cart-id');
-        expect(Cart::getIdentifier())->toBe('custom-cart-id');
-
-        Cart::forgetIdentifier();
-        expect(Cart::getIdentifier())->toBe($originalIdentifier);
-        expect(Cart::getIdentifier())->not()->toBe('custom-cart-id');
-    });
-
     it('forgetIdentifier restores session/user identifier', function (): void {
         $defaultIdentifier = Cart::getIdentifier();
 
@@ -165,9 +154,11 @@ describe('Cart Identifier Management', function (): void {
 
         Cart::setIdentifier('temporary-cart');
         expect(Cart::isEmpty())->toBeTrue();
+        expect(Cart::getIdentifier())->toBe('temporary-cart');
 
         Cart::forgetIdentifier();
         expect(Cart::getIdentifier())->toBe($defaultIdentifier);
+        expect(Cart::getIdentifier())->not()->toBe('temporary-cart');
         expect(Cart::count())->toBe(1);
         expect(Cart::get('item-1'))->not()->toBeNull();
     });
