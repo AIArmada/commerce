@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1034/2410** files; 1376 pending. Full coverage is not claimed.
+Reviewed **1041/2410** files; 1369 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -22,13 +22,13 @@ Reviewed **1034/2410** files; 1376 pending. Full coverage is not claimed.
 | Authz | 2 | 18 | In progress |
 | Cart | 17 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 20 | 62 | In progress |
+| CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 28 | 94 | In progress |
-| CommerceSupport | 24 | 76 | In progress |
+| CommerceSupport | 25 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 6 | 34 | In progress |
+| Communications | 7 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
@@ -39,7 +39,7 @@ Reviewed **1034/2410** files; 1376 pending. Full coverage is not claimed.
 | Events | 51 | 81 | In progress |
 | Feedback | 2 | 15 | In progress |
 | FilamentAddressing | 6 | 16 | In progress |
-| FilamentAffiliateNetwork | 3 | 10 | In progress |
+| FilamentAffiliateNetwork | 4 | 10 | In progress |
 | FilamentAffiliates | 4 | 42 | In progress |
 | FilamentAuthz | 11 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
@@ -74,7 +74,7 @@ Reviewed **1034/2410** files; 1376 pending. Full coverage is not claimed.
 | FilamentSignals | 17 | 17 | Reviewed |
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
-| FilamentVouchers | 14 | 31 | In progress |
+| FilamentVouchers | 15 | 31 | In progress |
 | Growth | 6 | 36 | In progress |
 | Inventory | 22 | 98 | In progress |
 | Jnt | 11 | 57 | In progress |
@@ -93,9 +93,9 @@ Reviewed **1034/2410** files; 1376 pending. Full coverage is not claimed.
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 23 | 73 | In progress |
 | Signals | 9 | 70 | In progress |
-| Tax | 6 | 31 | In progress |
+| Tax | 7 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
-| Ticketing | 9 | 25 | In progress |
+| Ticketing | 10 | 25 | In progress |
 | Vouchers | 11 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
@@ -1222,6 +1222,14 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Affiliates/Unit/PayoutResultAndFacadeTest.php` | `3b4713f99303a8c4f6f7302ada3e16e00b4bc1d2` | Keep | Distinct success, failure, pending, explicit constructor and optional failure code contracts. |
 | `tests/src/Affiliates/Unit/CommissionCalculationResultTest.php` | `e8d45c0920636a7d24b59f426af48cf35c9a5a9a` | Consolidate | One populated DTO verifies exact serialization, totals, metadata and both bonus predicates; retain volume-only and zero bonus cases. |
 | `tests/src/Engagement/TraitDelegateParityTest.php` | `d7bba8a89c5eb6ed0dd8837118b825f46ccf6bbb` | Keep | Actual trait/manager parity and exact persisted follow identity and count. |
+
+| `tests/src/CashierChip/Feature/ChipGatewayTest.php` | `fdae35644e81366c8fff4cd8dbf8b8b55a5814d5` | Consolidate | Share URL and custom-panel route fixtures while preserving external redirect rejection and allow-list behavior. |
+| `tests/src/FilamentVouchers/Unit/UsageTimelineWidgetTest.php` | `33ad572e4a5d7a92bb3978ff0c96a65ca5ce1067` | Keep | Aggregation accuracy and bounded timeline are independent contracts. |
+| `tests/src/CommerceSupport/CurrencyConverterTest.php` | `aee70e746fbfc4d60fa68f989e47e667be91cfe7` | Consolidate | Reuse configured exchange rates for bidirectional conversions, missing rates, target currency totals and unconvertible legs. |
+| `tests/src/Ticketing/Feature/BulkTransferPassesTest.php` | `4952c0f738b6333307531d512cf10d023c455cdb` | Simplify | Size validation occurs before querying passes; remove unnecessary persisted pass fixtures while retaining scope and successful transfer coverage. |
+| `tests/src/Communications/PolicyTest.php` | `36ecf72829e341b788fe599996207fc6aa3ec3ca` | Keep | Same-owner, cross-owner, and global read-only authorization cases are distinct. |
+| `tests/src/FilamentAffiliateNetwork/Feature/MerchantDashboardPageTest.php` | `e34e1e26fb630e2b0dff9aef74ef8fd65493241c` | Keep | Owner scoping, pending companion exclusion and network widget absence are distinct contracts. |
+| `tests/src/Tax/Unit/Actions/BulkExemptionLockingTest.php` | `60f8c4f11504a16bcf10901b2403f74e5ecba228` | Keep | Approval/rejection locking, rollback and private method visibility exercise separate guarantees. |
 
 ## Resume procedure
 
