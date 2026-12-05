@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1179/2410** files; 1231 pending. Full coverage is not claimed.
+Reviewed **1187/2410** files; 1223 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -22,9 +22,9 @@ Reviewed **1179/2410** files; 1231 pending. Full coverage is not claimed.
 | Authz | 2 | 18 | In progress |
 | Cart | 34 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 21 | 62 | In progress |
-| Checkout | 12 | 57 | In progress |
-| Chip | 29 | 94 | In progress |
+| CashierChip | 25 | 62 | In progress |
+| Checkout | 14 | 57 | In progress |
+| Chip | 30 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -77,7 +77,7 @@ Reviewed **1179/2410** files; 1231 pending. Full coverage is not claimed.
 | FilamentVouchers | 16 | 31 | In progress |
 | Growth | 8 | 36 | In progress |
 | Inventory | 24 | 98 | In progress |
-| Jnt | 13 | 57 | In progress |
+| Jnt | 14 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 7 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -1384,6 +1384,15 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Chip/Unit/ChipOwnerTupleTest.php` | `d15282466da3e8a1cafc281a7193f9992a64dab9` | Consolidate | Consolidate owner embedding with preserved existing payload; retain every extraction and malformed tuple case. |
 | `tests/src/Jnt/Unit/Actions/TrackParcelPollingDebounceTest.php` | `c984498f85e2fe0c75ee3820326014d3966589d6` | Consolidate | Consolidate debounce and expiry into one clock-controlled lifecycle; verify exact tracking number and request counts before and after expiry. |
 | `tests/src/Jnt/Feature/Events/OrderCancelledEventTest.php` | `04125f36a0571cd791d112fa984ff013ddbfd6ac` | Consolidate | Consolidate successful response and missing-message assertions into existing event fixtures; retain failure and dispatch contracts. |
+
+| `tests/src/Checkout/CalculatePricingStepOwnerIsolationTest.php` | `59b29a2c7a2d79f75b5584bb5f87d88e449374a3` | Keep | Cross-tenant product cannot reach price calculator; exact persisted fallback pricing. |
+| `tests/src/CashierChip/Feature/CheckoutBuilderCouponTest.php` | `71fff263fcefa50f4ca262d1369b7298e9415832` | Strengthen | Repeated builder creation preserves coupon allocation and exact monetary totals. |
+| `tests/src/CashierChip/AdversaryFindInvoiceCrossTenantTest.php` | `f6f43be5c8c0b7e8491dd5e758ae420b7dba2986` | Keep | Foreign gateway purchase must not resolve to billable invoice. |
+| `tests/src/CashierChip/Unit/PaymentMethodTest.php` | `db7f567f7e0418f36b5101a39329f5ade1e5631b` | Keep | Default-token identity, serialization and exact deletion delegation are separate contracts. |
+| `tests/src/Checkout/ApplyDiscountsStepIsolationTest.php` | `7aa799ed0acf8b2c13fde5ab558aebe3006989ed` | Keep | Compensation token isolation and disabled provider execution are separate boundaries. |
+| `tests/src/CashierChip/Feature/PaymentMethodOwnerResolutionTest.php` | `3c0338e048cda141515ab1403c6f559cad7f6655` | Keep | Payment method and subscription write guards plus remote deletion denial. |
+| `tests/src/Chip/Unit/Data/ClientDataObjectTest.php` | `22252b9c4ab7855cf76062c8a7065b5e4475b296` | Strengthen | Full and minimal provider payloads and company timeline serialization are distinct. |
+| `tests/src/Jnt/Feature/TrackingReliabilityTest.php` | `b7f3b2b175130aace765bdfff8fd03d73bc52811` | Keep | Timestamp ordering, normalized storage and offset-independent hashes are separate contracts. |
 
 ## Resume procedure
 
