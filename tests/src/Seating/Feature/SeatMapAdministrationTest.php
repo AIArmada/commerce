@@ -67,7 +67,11 @@ it('protects occupied layouts and retains reservation history on explicit deleti
     $allocation->update(['status' => 'released', 'released_at' => now()]);
     expect(app(SaveSeatMap::class)->handle($data, $map)->layout_metadata)->toBe(['rows' => 4]);
 
-    expect(fn () => app(DeleteSeatMap::class)->handle($map))->toThrow(ValidationException::class)
+    expect(fn () => app(DeleteSeatMap::class)->handle($map))->toThrow(ValidationException::class);
+
+    expect(fn () => $map->fresh()->delete())->toThrow(ValidationException::class)
+        ->and($seat->fresh())->not->toBeNull()
+        ->and($section->fresh())->not->toBeNull()
         ->and($hold->fresh())->not->toBeNull()
         ->and($allocation->fresh())->not->toBeNull()
         ->and($map->fresh())->not->toBeNull();
