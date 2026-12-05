@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **332/2411** files; 2079 pending. Full coverage is not claimed.
+Reviewed **353/2411** files; 2058 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 0 | 337 | Pending |
+| Addressing | 21 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -474,6 +474,28 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Seating/Feature/SeatOwnershipTest.php` | `a80097a16b0b8ade31b8d474b522bf740a478f1e` | Keep | Independent tenant/global scope, authorization, cross-owner capacity, cache isolation, deletion and cleanup regressions. |
 | `tests/src/Seating/Feature/SeatingMorphKeyRoundTripTest.php` | `e0ecdce3b35a1ff3d2248d4a021f0dcdb33814e6` | Keep | Integer-like and UUID morph persistence and host lookup. |
 | `tests/src/Seating/Unit/AllocationResultTest.php` | `75df46f4576acf612d44cd59d897db6e5bbc1830` | Strengthen | Default null category is an explicit data contract. |
+
+| `tests/src/Addressing/Geography/AfghanistanGeographyProviderTest.php` | `eb4441ae0e2e459afe63325dee3631e81b126bbd` | Consolidate | Load area source once for province codes, names, district counts and parents; preserve postcode mappings. |
+| `tests/src/Addressing/Geography/AngolaGeographyProviderTest.php` | `86b539524abee2603503c00d62940ab4ad951196` | Consolidate | Share hierarchy source across province and municipality assertions; retain canonical names and retired slugs. |
+| `tests/src/Addressing/Geography/ArgentinaGeographyProviderTest.php` | `38b86ea268867f6e91df87187c3ebde60c5924a9` | Consolidate | Reuse area collection for hierarchy and name corrections; retain distinct postcode remaps. |
+| `tests/src/Addressing/Geography/ArmeniaGeographyProviderTest.php` | `e330e036221bcb8456e53d8290dcee2e3af83420` | Consolidate | Share area fixture for level totals, per-parent counts and identity; retain exact postal mapping. |
+| `tests/src/Addressing/Geography/AustraliaGeographyProviderTest.php` | `a7c52dc126381489f0b9f1e87f55fdec4f80055b` | Consolidate | Share area fixture for hierarchy and SA corrections; retain positive and negative postcode links. |
+| `tests/src/Addressing/Geography/AzerbaijanGeographyProviderTest.php` | `f6cc64d8cc3a91b287865391f243624b36179d1f` | Consolidate | Combine area, code, name, alias and role assertions into one geography contract; retain postal coverage. |
+| `tests/src/Addressing/Geography/BahamasGeographyProviderTest.php` | `d12ceb119567adb8c5a4f2e7706f7dfa0c20d3b2` | Consolidate | One collection checks unique subdivision count, exact codes, canonical names and aliases. |
+| `tests/src/Addressing/Geography/BelarusGeographyProviderTest.php` | `f33f443b481ac23cb8424b64bfc2faa22c6b0c97` | Consolidate | One hierarchy read and one postal read retain all exact parent, code, name, retarget and absence assertions. |
+| `tests/src/Addressing/Geography/AlgeriaGeographyProviderTest.php` | `5427c2480f15af71d134b99fd6b34693ce77d382` | Consolidate | Remove derived primary count already proved by total, all-primary and distinct-code assertions. |
+| `tests/src/Addressing/Geography/AddressGeographyResolverTest.php` | `56369537a28cc8b856494300067a1358cace36b9` | Keep | Canonical country/state IDs, contradiction rejection and no inferred areas from postcode. |
+| `tests/src/Addressing/Geography/AlandGeographyProviderTest.php` | `55b4c5efc9d3667ffbc4fd23204f75a981ba6910` | Keep | Unique municipality hierarchy, diacritics, exact AX links and PO box exclusions. |
+| `tests/src/Addressing/Geography/AlbaniaGeographyProviderTest.php` | `1582f27aac275934e9f216de8760812df0ab7761` | Keep | Exact county and municipality distribution, postal primaries and dual link. |
+| `tests/src/Addressing/Geography/AmericanSamoaGeographyProviderTest.php` | `ccfb4412849e12388c4d12df7dbd52617be0823c` | Keep | Territory-specific district, atoll and county hierarchy and code-only postal case. |
+| `tests/src/Addressing/Geography/AndorraGeographyProviderTest.php` | `0d4d0adf044bfc3f12a52cdd973de7eb0e135e71` | Keep | Seven parish code identities and all seven postal primary links. |
+| `tests/src/Addressing/Geography/AnguillaGeographyProviderTest.php` | `442b2aa24b278a4034bbfdd601f22d8b2ef9c1c3` | Keep | All fourteen synthetic district codes and territory-wide postcode. |
+| `tests/src/Addressing/Geography/AntiguaAndBarbudaGeographyProviderTest.php` | `5d7f7dff163f4e161081e7640b62e0de362854db` | Keep | Distinct parish/dependency codes. |
+| `tests/src/Addressing/Geography/ArubaGeographyProviderTest.php` | `0c6174cd8e505e708080c4a6ee70db97738e7b3f` | Keep | Eight region codes plus capital addressing identity. |
+| `tests/src/Addressing/Geography/AustriaGeographyProviderTest.php` | `da18e996dc0db771a64321da27e295cdbb849dc4` | Keep | Complete district and state codes, parent distribution, dual and triple postal links, exclusions and counts. |
+| `tests/src/Addressing/Geography/BahrainGeographyProviderTest.php` | `cf9cd41e4ba95d4ed3b4cc1727f6ebc3cfe402b8` | Keep | Governorate codes and exact postal format, mappings and distribution. |
+| `tests/src/Addressing/Geography/BangladeshGeographyProviderTest.php` | `a5524204999a0ac7919f05719c6149bc55ff0e05` | Keep | Division and district hierarchy, canonical names, postal fills and exclusions. |
+| `tests/src/Addressing/Geography/BarbadosGeographyProviderTest.php` | `2d66d500cc00842b39e325dd69aebd6f3a3d832a` | Keep | Parish codes and all nine secondary postcode assignments, relationship type and distribution. |
 
 ## Resume procedure
 

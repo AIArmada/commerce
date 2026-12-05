@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Armenia\ArmeniaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 10 regions plus Yerevan with 70 municipalities and 12 districts', function (): void {
+it('ships 11 first-level areas with exact municipality and district parent counts', function (): void {
     $areas = app(ArmeniaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -15,11 +15,6 @@ it('ships 10 regions plus Yerevan with 70 municipalities and 12 districts', func
         ->and($l2->where('type', 'district'))->toHaveCount(12)
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue()
         ->and($byId->get('am:city:yerevan')->type)->toBe('city');
-});
-
-it('pins the verified AM tree of 8/5/8/5/11/11/6/7/4/5/12', function (): void {
-    $areas = app(ArmeniaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('parentSourceId', 'am:region:aragatsotn'))->toHaveCount(8)
         ->and($areas->where('parentSourceId', 'am:region:ararat'))->toHaveCount(5)
