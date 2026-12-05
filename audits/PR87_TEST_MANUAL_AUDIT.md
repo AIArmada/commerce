@@ -114,6 +114,8 @@
 
 - Follow-up at baseline `53e333d08b1795240a307a76ea4c7082aca7a632`: one full-source review, one edited file, one redundant declaration and 16 net test lines removed. Current exact-blob coverage: 2,378/2,410; 32 pending. Runtime verification pending.
 
+- Follow-up at baseline `710ad8db10758261cbf27deef95c608126dc0e4d`: two full-source reviews, one edited file, 6 net test lines removed. Current exact-blob coverage: 2,380/2,410; 30 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2744,6 +2746,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Chip/Feature/WebhookProcessingTest.php` | `11ae7629c9b925fd49fe2c217990ff62c3691cee` | Consolidate | Parameterize ten purchase event dispatch cases preserving original event types, statuses and wire payloads. Independent refund, idempotency, payout, extraction and monitoring scenarios retained. |
 
 | `tests/src/Growth/AggregateExperimentMetricsTest.php` | `06569f64201b5e3d0f4d9c93b8f9e1cc2fede39e` | Consolidate | Reuse the zero-assignment fixture to check the no-outcome state after an assignment; remove a fixture-only variant ID assertion. Keep distinct conversion-rate, ownership, currency and nested-context cases. |
+
+| `tests/src/Chip/RegressionTest.php` | `7c7bb6ebe0fc6f3cb88cdee90ce017b7a9966182` | Keep | Distinct provider mutation semantics, signature ordering, durable reservation, reclaim, refund identity, owner isolation, money precision, rate limits and rollback. |
+| `tests/src/FilamentCart/Feature/Listeners/CleanupSnapshotOnCartMergedTest.php` | `8daf960763783979c0518389d230eb099e347fd2` | Strengthen | Remove repeated owner configuration and fixture-only checks; assert exact transferred item and condition identities and compare owned target snapshot ID against deleted global snapshot ID. Preserve listener and live migration boundaries. |
 
 ## Resume procedure
 
