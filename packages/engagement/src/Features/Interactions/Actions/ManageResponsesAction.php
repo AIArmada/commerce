@@ -11,6 +11,7 @@ use AIArmada\Engagement\Enums\ResponseStatus;
 use AIArmada\Engagement\Events\ResponseCancelled;
 use AIArmada\Engagement\Events\ResponseChanged;
 use AIArmada\Engagement\Events\ResponseCreated;
+use AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
@@ -173,11 +174,11 @@ final readonly class ManageResponsesAction
     }
 
     /** @param array<string, mixed> $options */
-    public function cancelResponse(CanInteract $actor, Respondable $subject, array $options = []): void
+    public function cancelResponse(CanInteract $actor, Respondable $subject, array $options = [], ?string $responseType = null): ?RemovedInteractionData
     {
         $this->assertModels($actor, $subject, Respondable::class);
 
-        (new Response)->getConnection()->transaction(function () use ($actor, $subject): void {
+        return (new Response)->getConnection()->transaction(function () use ($actor, $subject, $responseType): ?RemovedInteractionData {
             $actorIdentity = EngagementModelGuard::identity($actor, 'actor');
             $subjectIdentity = EngagementModelGuard::identity($subject, 'subject');
             $response = Response::query()->forOwner()
@@ -186,6 +187,7 @@ final readonly class ManageResponsesAction
                 ->where('respondable_type', $subjectIdentity['type'])
                 ->where('respondable_id', $subjectIdentity['id'])
                 ->where('status', 'active')
+                ->when($responseType !== null, fn ($query) => $query->where('response_type', $responseType))
                 ->lockForUpdate()
                 ->first();
 
@@ -204,7 +206,11 @@ final readonly class ManageResponsesAction
                     $response->owner_id,
                     $response->response_type,
                 ));
+
+                return new RemovedInteractionData((string) $response->getKey(), true);
             }
+
+            return null;
         });
     }
 

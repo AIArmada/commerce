@@ -20,7 +20,8 @@ it('creates a bookmark', function (): void {
 
 it('removes bookmark via status', function (): void {
     $this->manager->bookmark($this->actor, $this->subject);
-    $this->manager->removeBookmark($this->actor, $this->subject);
+    expect($this->manager->removeBookmark($this->actor, $this->subject)?->wasActive)->toBeTrue()
+        ->and($this->manager->removeBookmark($this->actor, $this->subject))->toBeNull();
 
     expect(Bookmark::query()->where('status', 'removed')->count())->toBe(1);
 });

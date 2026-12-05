@@ -28,7 +28,9 @@ it('changes response', function (): void {
 
 it('restores a cancelled response without creating a duplicate', function (): void {
     $this->manager->respond($this->actor, $this->subject, 'interested');
-    $this->manager->cancelResponse($this->actor, $this->subject);
+    expect($this->manager->cancelResponse($this->actor, $this->subject, responseType: 'going'))->toBeNull();
+    expect($this->manager->cancelResponse($this->actor, $this->subject)?->wasActive)->toBeTrue()
+        ->and($this->manager->cancelResponse($this->actor, $this->subject))->toBeNull();
     $restored = $this->manager->respond($this->actor, $this->subject, 'going');
 
     expect($restored->status)->toBe(ResponseStatus::Active)

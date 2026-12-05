@@ -93,3 +93,7 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Implemented package registration-tree preflight: exact event lock, unfiltered integrity scan limited to the authorized event and its child edges, deterministic leaf-first ordering, rejection of foreign/missing parents and cycles. Host integration, configured model deletion, participant-dependent cleanup and all execution gates remain outstanding.
 
 - Wave 5: existing registration and attendance cascade actions now own model-preserving leaf-first deletion. Added catalog preflight before scope cascades, scoped deletion batch state, participant-linked attendance/answer cleanup, and veto rollback. Register and component creation now lock the event before validation/write. Added a narrow checkout metadata merge that preserves unrelated data and rejects changes to existing batch or agreement evidence. Ilmu360 cutover and exact-candidate tests required; direct graph mutations and remaining Wave 5/6 gates are still open.
+
+## Wave 6 — engagement removal
+
+- Return an atomic typed removal result containing the interaction ID and whether it was active, preserving muted-follow removal without double-reversing active outcomes. Conditional response cancellation checks the expected response type under the same row lock. Sequential idempotency regressions added; full CI and consumer cutover pending.
