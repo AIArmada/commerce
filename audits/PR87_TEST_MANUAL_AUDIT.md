@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **869/2411** files; 1542 pending. Full coverage is not claimed.
+Reviewed **887/2411** files; 1524 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -85,7 +85,7 @@ Reviewed **869/2411** files; 1542 pending. Full coverage is not claimed.
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 0 | 18 | Pending |
-| Products | 0 | 53 | Pending |
+| Products | 18 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
@@ -1032,7 +1032,7 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Membership/Unit/InstallationTest.php` | `ca1cf2a8c8e23b5a3f4086a6321b850af2cbf5b4` | Consolidate | One schema fixture covers both tables, owner columns and unique index. |
 | `tests/src/Membership/Unit/MembershipInvitationMigrationTest.php` | `6a4184f5ff6c000f2576f5509265cc915f960b8f` | Keep | Owning migration invocation, exact invitation schema, removed email field and persisted SMS recipient. |
 | `tests/src/Membership/Unit/MembershipSubjectGuardTest.php` | `66a5887829bf036c698f7915060abbfab0547b5c` | Consolidate | Direct non-throw assertion replaces manual exception capture. |
-| `tests/src/Membership/Unit/MembershipUniqueViolationTest.php` | `9b90f2265e287a7815ff2c9bb46d9508b6d89962` | Strengthen | Use PostgreSQL SQLSTATE fixtures; preserve foreign-key and not-null negative cases and both duplicate exception forms. |
+| `tests/src/Membership/Unit/MembershipUniqueViolationTest.php` | `55399a2dff9f565d7b5a3d373f1b31206b2779df` | Strengthen | Add PostgreSQL SQLSTATE controls while preserving original SQLite-shaped exception cases; database engine policy belongs to PR #85. |
 | `tests/src/Orders/Arch/PackageArchTest.php` | `4ff9b660952123c65e122cdc077fdd25a6ea6e78` | Keep | Package-specific architectural and dependency boundaries. |
 | `tests/src/Orders/CheckoutDerivedKeyWarningTest.php` | `48f6f0a72e8ecdd8dea97464674387bd214c93f0` | Keep | Exact idempotency fallback warning and unchanged payload; relocation to Checkout is a separate final organization pass. |
 | `tests/src/Orders/CompleteOrderTest.php` | `4e1a75cd319bc04065b9d29b12eb2c7a35a943fb` | Consolidate | Single completion verifies exact persisted state, existing metadata, timestamp and new metadata. |
@@ -1043,6 +1043,25 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Orders/OwnerContextAfterCommitTest.php` | `d8e460cd2c2a389c52c99e833c8ed28e4d458d17` | Keep | Actual post-commit timing and original owner restoration. |
 | `tests/src/Orders/PaymentIdentityConflictTest.php` | `174cdbf60a4a63110e77a8ad18226eb0b8d7a60a` | Keep | Raced uniqueness mapped to domain exception; unrelated integrity error preserved. |
 | `tests/src/Orders/PaymentIdentityMigrationTest.php` | `d38ac8d015f0ac9bd03ccc4d36bf9e4f31c6bfa0` | Consolidate | Direct owning create migration and actual index checks subsume source text assertions; clean up table/config in finally. |
+
+| `tests/src/Products/AttributeGroupOwnerScopingContractTest.php` | `c793007bc80a32da32edd96053048eabbdae800f` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/AttributeOwnerScopingContractTest.php` | `0c49c12ffa4f36986de6de291857f3b043f6ac42` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/AttributeSetOwnerScopingContractTest.php` | `be0ecd5f4e5429af8fc718608f4d03dbe8aa4454` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/AttributeValueOwnerScopingContractTest.php` | `12eb0d3582253f76307796b887035893cf8f05bb` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/CategoryOwnerScopingContractTest.php` | `49e1a297403387500f666fb9dd838b67a0cd3184` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/CollectionOwnerScopingContractTest.php` | `8690ea0dfab3eafe5966c57548d50bc0bcc67055` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/OptionOwnerScopingContractTest.php` | `8e60902232a0724e7a4877d279bacd5a19f29832` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/OptionValueOwnerScopingContractTest.php` | `8112ddd87bab77d2957b74728b453ffafd54f99d` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/ProductOwnerScopingContractTest.php` | `d829c55f3ae09c9a0196630fa77167bd9735e335` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/VariantOwnerScopingContractTest.php` | `ae186639a411b3a684249631fdce8df089159c33` | Consolidate | Share read fixture across owner assignment, global visibility, explicit and contextual scopes, and foreign-owner rejection; keep three mutation guards separate. |
+| `tests/src/Products/OwnerScopingContractsTest.php` | `e26c3c6d51ce70bc4c090cd8271d679455253728` | Consolidate | Replace repeated owner-read setup with two owners and a global record; retain independent mutation guards and verify unsaved owner assignment before removal. |
+| `tests/src/Products/CustomAttributeValuesBatchTest.php` | `d9c8d9c2f66fc1bc03f0d3a962aae2d9a34a8697` | Keep | Distinct query-budget regression and resulting batch count. |
+| `tests/src/Products/Enums/ProductTypeTest.php` | `959587a03b6fabdc7ccee375c85c9b984af54d94` | Keep | Already consolidated type metadata and predicates. |
+| `tests/src/Products/MassAssignmentGuardTest.php` | `5b6d9b016ecdada205f95c55a7a44eb8c2056125` | Keep | Dataset covers forged ID protection across ten models. |
+| `tests/src/Products/ModelsAuditingAndActivityCoverageTest.php` | `04f42b8523d5ec9b1b85895594df9c697e752341` | Keep | Already consolidated audit and activity contracts. |
+| `tests/src/Products/PolicyOwnerScopingTest.php` | `b0653664cfb8b27c020523dbcd323858a7c3d6c4` | Keep | Distinct disabled, current-owner and foreign-owner authorization branches. |
+| `tests/src/Products/ProductDeleteCascadeTest.php` | `2743ac3ebb0ea76ef0cc29ad69019f540b1c5209` | Keep | Distinct product and option cascade boundaries. |
+| `tests/src/Products/ProductEventDispatchTest.php` | `6f9138db1c1a460421bcb9f753517b73d41667aa` | Keep | Independent create and update event dispatch guarantees. |
 
 ## Resume procedure
 
