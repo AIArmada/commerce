@@ -31,44 +31,46 @@
 
 - Final 32 full-source reviews from the selected 100-file batch; four files consolidated, seven declarations and 50 net lines removed. All 100 selected files reviewed in this run.
 
+- Continuation at baseline `cc0dc406c65552f3bd5a009d33474168ae4b571a`: fetched and preliminarily screened the next 100 pending files in smallest-blob/path order; completed full-source review and consolidation of nine selected files, removing 62 Pest declarations and 402 net test lines. The other 91 screens are not credited as manual reviews. No test files deleted or production/workflow changes. Runtime verification remains pending.
+
 ## Coverage
 
-Reviewed **2022/2410** files; 388 pending. Full coverage is not claimed.
+Reviewed **2031/2410** files; 379 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 315 | 337 | In progress |
-| AffiliateCashPosting | 0 | 2 | Pending |
-| AffiliateNetwork | 37 | 54 | In progress |
-| Affiliates | 89 | 135 | In progress |
-| Authz | 14 | 18 | In progress |
-| Cart | 79 | 101 | In progress |
-| Cashier | 38 | 47 | In progress |
-| CashierChip | 54 | 62 | In progress |
-| Checkout | 30 | 57 | In progress |
-| Chip | 70 | 94 | In progress |
+| Addressing | 319 | 337 | In progress |
+| AffiliateCashPosting | 1 | 2 | In progress |
+| AffiliateNetwork | 40 | 54 | In progress |
+| Affiliates | 101 | 135 | In progress |
+| Authz | 15 | 18 | In progress |
+| Cart | 85 | 101 | In progress |
+| Cashier | 43 | 47 | In progress |
+| CashierChip | 56 | 62 | In progress |
+| Checkout | 33 | 57 | In progress |
+| Chip | 77 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 23 | 34 | In progress |
+| Communications | 28 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 18 | 26 | In progress |
+| Customers | 19 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
-| Docs | 27 | 36 | In progress |
-| Engagement | 16 | 21 | In progress |
-| Events | 64 | 81 | In progress |
-| Feedback | 10 | 15 | In progress |
-| FilamentAddressing | 9 | 16 | In progress |
+| Docs | 32 | 36 | In progress |
+| Engagement | 18 | 21 | In progress |
+| Events | 68 | 81 | In progress |
+| Feedback | 11 | 15 | In progress |
+| FilamentAddressing | 10 | 16 | In progress |
 | FilamentAffiliateNetwork | 7 | 10 | In progress |
-| FilamentAffiliates | 27 | 42 | In progress |
-| FilamentAuthz | 18 | 20 | In progress |
+| FilamentAffiliates | 30 | 42 | In progress |
+| FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
-| FilamentCart | 25 | 31 | In progress |
-| FilamentCashier | 14 | 18 | In progress |
-| FilamentCashierChip | 7 | 10 | In progress |
-| FilamentChip | 5 | 9 | In progress |
+| FilamentCart | 26 | 31 | In progress |
+| FilamentCashier | 15 | 18 | In progress |
+| FilamentCashierChip | 9 | 10 | In progress |
+| FilamentChip | 6 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
@@ -86,7 +88,7 @@ Reviewed **2022/2410** files; 388 pending. Full coverage is not claimed.
 | FilamentOrganizations | 5 | 5 | Reviewed |
 | FilamentPersons | 4 | 4 | Reviewed |
 | FilamentPricing | 17 | 17 | Reviewed |
-| FilamentProducts | 16 | 18 | In progress |
+| FilamentProducts | 17 | 18 | In progress |
 | FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
 | FilamentReferrals | 2 | 2 | Reviewed |
@@ -97,28 +99,28 @@ Reviewed **2022/2410** files; 388 pending. Full coverage is not claimed.
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 29 | 31 | In progress |
-| Growth | 29 | 36 | In progress |
-| Inventory | 57 | 98 | In progress |
-| Jnt | 41 | 57 | In progress |
+| Growth | 32 | 36 | In progress |
+| Inventory | 63 | 98 | In progress |
+| Jnt | 43 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
-| Membership | 19 | 24 | In progress |
+| Membership | 22 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 54 | 72 | In progress |
+| Orders | 58 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 36 | 53 | In progress |
+| Products | 38 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 12 | 36 | In progress |
+| Rewards | 18 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 62 | 73 | In progress |
-| Signals | 47 | 70 | In progress |
-| Tax | 22 | 31 | In progress |
+| Shipping | 64 | 73 | In progress |
+| Signals | 54 | 70 | In progress |
+| Tax | 23 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 24 | 25 | In progress |
-| Vouchers | 33 | 56 | In progress |
+| Vouchers | 40 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2264,6 +2266,16 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Addressing/Geography/SouthAfricaGeographyProviderTest.php` | `d34dc208d4201092bdd81dbb03810ecf4af2d544` | Keep | exact hierarchy cardinalities, postal links and boundary mappings. |
 | `tests/src/Communications/CommandTest.php` | `1b5927bf98f143b464b5fcb3f7037fa6feb04d46` | Consolidated | five weaker dry-run success-only tests subsumed by specific existing assertions. |
 | `tests/src/FilamentCart/Feature/Models/CartTest.php` | `73011bb267b04b7d84ad3700cbdc56e860251aa7` | Keep | persisted default currency, money formatting, owner scope, conditions and instance resolution. |
+
+| `tests/src/Chip/Unit/Events/PurchaseEventTest.php` | `1e735962d2ab3c329475578ae8b0d229a1e3de82` | Consolidated | Shared payload for identifiers, amount, currency, customer, recurring token, metadata and absent optional fields; keep distinct status and payment fallback. |
+| `tests/src/Tax/Unit/Models/TaxClassTest.php` | `3bbacfbe59ec2247d83a1904787a2e48ad55d52f` | Consolidated | Combine slug lookup controls and default selection with exact default scope ID; preserve owner and rollback cases. |
+| `tests/src/Affiliates/Unit/AdditionalEnumsTest.php` | `70f16e6f4c4709260e5eea075922f4fe0c74e3e9` | Consolidated | Consolidate each enum's value and metadata contracts, retaining all original assertions and distinct performance and status rules. |
+| `tests/src/Jnt/Unit/Services/JntTrackingServiceTest.php` | `ea42a646836f6ff119e27121fecc78e35eec2fa7` | Consolidated | Remove constructor-only smoke test already exercised by every service behavior; keep provider mapping, batch failure and owner guards. |
+| `tests/src/Vouchers/Unit/Models/VoucherModelTest.php` | `f4f5a0e443849608a8ee59c793787bc1c646ae40` | Consolidated | Replace trait inspection with generated UUID assertion; consolidate affiliate, status and date predicates retaining all cases. |
+| `tests/src/Affiliates/Unit/AffiliateLinkModelTest.php` | `1b4e1ee40db3fd57c4fbeee6859119839164ac8c` | Consolidated | Combine persisted identity, required fields, default enabled and fallback URL; consolidate slug, campaign and sub IDs; preserve authorization and history guards. |
+| `tests/src/Checkout/CheckoutStepRegistryTest.php` | `9ddf0898b2681700f0c728a9883027803da785a6` | Consolidated | Combine registration and missing lookups, disabled order and identifier checks; preserve freeze and idempotent registration. |
+| `tests/src/Affiliates/Unit/AffiliateBalanceModelTest.php` | `0b64f4e81b08a04d43425b3a3e8b3646e959e3d2` | Consolidated | Combine persisted identity and total, plus formatting of all monetary balances; preserve financial boundaries and accounting transitions. |
+| `tests/src/Vouchers/Unit/CashbackVoucherConditionTest.php` | `486bd74691d3b9dcdb1830ffd9a729d4bd8ee0f7` | Consolidated | Consolidate identity and exact configuration getters plus configured and absent limits; retain discount and credit calculation scenarios. |
 
 ## Resume procedure
 

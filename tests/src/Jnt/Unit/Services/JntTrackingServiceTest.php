@@ -53,15 +53,6 @@ function createTrackingDetail(array $overrides = []): TrackingDetailData
 }
 
 describe('JntTrackingService', function (): void {
-    it('can be instantiated', function (): void {
-        $expressService = Mockery::mock(JntExpressService::class);
-        $statusMapper = Mockery::mock(JntStatusMapper::class);
-
-        $service = new JntTrackingService($expressService, $statusMapper);
-
-        expect($service)->toBeInstanceOf(JntTrackingService::class);
-    });
-
     it('gets normalized status from tracking detail', function (): void {
         $expressService = Mockery::mock(JntExpressService::class);
         $statusMapper = Mockery::mock(JntStatusMapper::class);

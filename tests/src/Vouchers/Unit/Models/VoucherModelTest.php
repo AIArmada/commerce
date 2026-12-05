@@ -10,19 +10,11 @@ use AIArmada\Vouchers\Features\Lifecycle\States\Depleted;
 use AIArmada\Vouchers\Features\Lifecycle\States\Expired;
 use AIArmada\Vouchers\Features\Lifecycle\States\Paused;
 use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 describe('Voucher Model', function (): void {
-    describe('class structure', function (): void {
-        it('uses HasUuids trait', function (): void {
-            $traits = class_uses_recursive(Voucher::class);
-            expect($traits)->toContain(HasUuids::class);
-        });
-    });
-
     describe('relationships', function (): void {
         it('defines usages relationship as HasMany', function (): void {
             $voucher = new Voucher;
@@ -33,20 +25,15 @@ describe('Voucher Model', function (): void {
         });
     });
 
-    describe('belongsToAffiliate', function (): void {
-        it('returns false when affiliate_id is null', function (): void {
-            $voucher = new Voucher;
-            $voucher->affiliate_id = null;
+    it('detects an affiliate association only when an affiliate ID is set', function (): void {
+        $voucher = new Voucher;
+        $voucher->affiliate_id = null;
 
-            expect($voucher->belongsToAffiliate())->toBeFalse();
-        });
+        expect($voucher->belongsToAffiliate())->toBeFalse();
 
-        it('returns true when affiliate_id is set', function (): void {
-            $voucher = new Voucher;
-            $voucher->affiliate_id = 'affiliate-123';
+        $voucher->affiliate_id = 'affiliate-123';
 
-            expect($voucher->belongsToAffiliate())->toBeTrue();
-        });
+        expect($voucher->belongsToAffiliate())->toBeTrue();
     });
 
     it('keeps first-class affiliate fields out of voucher metadata', function (): void {
@@ -63,7 +50,8 @@ describe('Voucher Model', function (): void {
             'metadata' => ['campaign' => 'spring'],
         ]);
 
-        expect($voucher->metadata)->toBe(['campaign' => 'spring']);
+        expect(Str::isUuid($voucher->getKey()))->toBeTrue()
+            ->and($voucher->metadata)->toBe(['campaign' => 'spring']);
     });
 
     describe('value label attribute', function (): void {
@@ -190,78 +178,38 @@ describe('Voucher Model', function (): void {
         });
     });
 
-    describe('status checks', function (): void {
-        it('isActive returns true for Active status', function (): void {
-            $voucher = new Voucher;
-            $voucher->status = Active::class;
+    it('recognizes only the Active voucher status as active', function (): void {
+        $voucher = new Voucher;
+        $voucher->status = Active::class;
 
-            expect($voucher->isActive())->toBeTrue();
-        });
+        expect($voucher->isActive())->toBeTrue();
 
-        it('isActive returns false for Paused status', function (): void {
-            $voucher = new Voucher;
-            $voucher->status = Paused::class;
+        foreach ([Paused::class, Expired::class, Depleted::class] as $status) {
+            $voucher->status = $status;
 
             expect($voucher->isActive())->toBeFalse();
-        });
-
-        it('isActive returns false for Expired status', function (): void {
-            $voucher = new Voucher;
-            $voucher->status = Expired::class;
-
-            expect($voucher->isActive())->toBeFalse();
-        });
-
-        it('isActive returns false for Depleted status', function (): void {
-            $voucher = new Voucher;
-            $voucher->status = Depleted::class;
-
-            expect($voucher->isActive())->toBeFalse();
-        });
+        }
     });
 
-    describe('time-based checks', function (): void {
-        it('hasStarted returns true when no start date', function (): void {
-            $voucher = new Voucher;
-            $voucher->starts_at = null;
+    it('checks start and expiry dates independently for absent, past, and future dates', function (): void {
+        $voucher = new Voucher;
+        $voucher->starts_at = null;
+        $voucher->expires_at = null;
 
-            expect($voucher->hasStarted())->toBeTrue();
-        });
+        expect($voucher->hasStarted())->toBeTrue()
+            ->and($voucher->isExpired())->toBeFalse();
 
-        it('hasStarted returns true when start date is in the past', function (): void {
-            $voucher = new Voucher;
-            $voucher->starts_at = now()->subDay();
+        $voucher->starts_at = now()->subDay();
+        $voucher->expires_at = now()->subDay();
 
-            expect($voucher->hasStarted())->toBeTrue();
-        });
+        expect($voucher->hasStarted())->toBeTrue()
+            ->and($voucher->isExpired())->toBeTrue();
 
-        it('hasStarted returns false when start date is in the future', function (): void {
-            $voucher = new Voucher;
-            $voucher->starts_at = now()->addDay();
+        $voucher->starts_at = now()->addDay();
+        $voucher->expires_at = now()->addDay();
 
-            expect($voucher->hasStarted())->toBeFalse();
-        });
-
-        it('isExpired returns false when no expires date', function (): void {
-            $voucher = new Voucher;
-            $voucher->expires_at = null;
-
-            expect($voucher->isExpired())->toBeFalse();
-        });
-
-        it('isExpired returns true when expires date is in the past', function (): void {
-            $voucher = new Voucher;
-            $voucher->expires_at = now()->subDay();
-
-            expect($voucher->isExpired())->toBeTrue();
-        });
-
-        it('isExpired returns false when expires date is in the future', function (): void {
-            $voucher = new Voucher;
-            $voucher->expires_at = now()->addDay();
-
-            expect($voucher->isExpired())->toBeFalse();
-        });
+        expect($voucher->hasStarted())->toBeFalse()
+            ->and($voucher->isExpired())->toBeFalse();
     });
 
     describe('usage limit checks', function (): void {
