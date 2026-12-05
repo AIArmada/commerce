@@ -55,22 +55,24 @@
 
 - Follow-up at baseline `acda42c9c1073c730c625199efcee35dd5cf37fb`: eight full-source reviews, four consolidated files, 16 declarations and 237 net lines removed; four retained.
 
+- Follow-up at baseline `543cdd516af77b97b93149365f1ec0e728106a0d`: eight full-source reviews, four consolidated files, 10 declarations and 145 net lines removed; four retained.
+
 ## Coverage
 
-Reviewed **2185/2410** files; 225 pending. Full coverage is not claimed.
+Reviewed **2193/2410** files; 217 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 324 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
-| AffiliateNetwork | 43 | 54 | In progress |
-| Affiliates | 118 | 135 | In progress |
+| AffiliateNetwork | 44 | 54 | In progress |
+| Affiliates | 119 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 92 | 101 | In progress |
 | Cashier | 44 | 47 | In progress |
 | CashierChip | 58 | 62 | In progress |
 | Checkout | 44 | 57 | In progress |
-| Chip | 85 | 94 | In progress |
+| Chip | 86 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -82,9 +84,9 @@ Reviewed **2185/2410** files; 225 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
-| Events | 73 | 81 | In progress |
+| Events | 74 | 81 | In progress |
 | Feedback | 13 | 15 | In progress |
-| FilamentAddressing | 13 | 16 | In progress |
+| FilamentAddressing | 14 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
 | FilamentAffiliates | 37 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
@@ -122,7 +124,7 @@ Reviewed **2185/2410** files; 225 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 30 | 31 | In progress |
 | Growth | 33 | 36 | In progress |
-| Inventory | 79 | 98 | In progress |
+| Inventory | 80 | 98 | In progress |
 | Jnt | 49 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
@@ -137,7 +139,7 @@ Reviewed **2185/2410** files; 225 pending. Full coverage is not claimed.
 | Referrals | 2 | 3 | In progress |
 | Rewards | 22 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 65 | 73 | In progress |
+| Shipping | 67 | 73 | In progress |
 | Signals | 60 | 70 | In progress |
 | Tax | 26 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
@@ -2463,6 +2465,15 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentAffiliates/Unit/UpdateAffiliateFraudSignalStatusActionTest.php` | `ac68cffda3a8ad07c6555c629c62cad05ef76cfb` | Keep | Distinct authorization permissions, cross-tenant denial, review metadata and payout accounting. |
 | `tests/src/Checkout/CheckoutCompensationTest.php` | `9166bad6fdb1a0540154c47de2ba07c8003cab51` | Keep | Reverse-order compensation, rollback audit and provider refund uncertainty/retry. |
 | `tests/src/Affiliates/Unit/OrderCommissionAttributionListenerTest.php` | `3d6d2b14b2d4b3e2e9cc2e8da230b3bf681a1682` | Keep | Distinct commission scope, key namespaces, frozen attribution, zero values and replay accounting. |
+
+| `tests/src/Affiliates/Unit/ServicesTest.php` | `d5903ae7a00e3286be868604551073c7f0f0daa9` | Consolidate | Join, read and leave share membership lifecycle fixture; remove unused writer lookup. |
+| `tests/src/Chip/Feature/CommandsFeatureTest.php` | `b45177e1ca5c60713698804b04eaaf0d840a8bb7` | Consolidate | Verify dry-run, declined confirmation and confirmed deletion in order on one persisted webhook. |
+| `tests/src/Shipping/Feature/Models/ShippingZoneTest.php` | `f3dbd74bf064ac6c28df73962e861330cfb681e1` | Consolidate | Include absent state, postcode and address coordinates in corresponding zone match tests. |
+| `tests/src/Inventory/Unit/Services/DemandForecastServiceTest.php` | `5d8cb270e54a62116d7e3779f9ada46520ce202b` | Consolidate | Share zero-loss accumulation, constant-history and insufficient-history fixtures; retain separate trend and variability assertions. |
+| `tests/src/AffiliateNetwork/Unit/Services/CreativeMirroringTest.php` | `44419cf3be82ff79da2b15efad1a0a78d400d5cc` | Keep | Distinct creative mirroring, atomic rollback, SSRF boundaries, local/remote assets and rate locks. |
+| `tests/src/FilamentAddressing/AddressAdminCapabilitiesTest.php` | `74bd94c35071f144a3df503f469eb4db42e0ee95` | Keep | Mounted actions, immutable identities, country validation, cross-owner and navigation safety. |
+| `tests/src/Events/SyncPrimaryEventOccurrenceActionTest.php` | `304293c19944220c83c00d5722a1b54213d4ad17` | Keep | Distinct lifecycle status, nullable end, timezone, audit, reschedule and forged-owner guard. |
+| `tests/src/Shipping/Feature/Services/ShipmentServiceTest.php` | `8af7062757754f49cd1bf50f075835693055d981` | Keep | Separate shipment creation, transition and carrier boundaries including negative guards. |
 
 ## Resume procedure
 
