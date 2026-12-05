@@ -77,20 +77,22 @@
 
 - Follow-up at baseline `68b0c1df2592ee87e4f73c15ffdd2ffdc176331d`: 10 full-source reviews, five edited files, five redundant declarations and 155 net lines removed. Runtime validation pending.
 
+- Follow-up at baseline `a9f662da895bfcd2507eeabf02c5a6b142e74c09`: 10 full-source reviews, five edited files, 10 redundant declarations and 118 net lines removed. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2282/2410** files; 128 pending. Full coverage is not claimed.
+Reviewed **2292/2410** files; 118 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 329 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
-| AffiliateNetwork | 50 | 54 | In progress |
+| AffiliateNetwork | 51 | 54 | In progress |
 | Affiliates | 128 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
-| Cart | 95 | 101 | In progress |
-| Cashier | 46 | 47 | In progress |
-| CashierChip | 59 | 62 | In progress |
+| Cart | 96 | 101 | In progress |
+| Cashier | 47 | 47 | Reviewed |
+| CashierChip | 60 | 62 | In progress |
 | Checkout | 44 | 57 | In progress |
 | Chip | 87 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
@@ -106,12 +108,12 @@ Reviewed **2282/2410** files; 128 pending. Full coverage is not claimed.
 | Engagement | 19 | 21 | In progress |
 | Events | 77 | 81 | In progress |
 | Feedback | 13 | 15 | In progress |
-| FilamentAddressing | 15 | 16 | In progress |
+| FilamentAddressing | 16 | 16 | Reviewed |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
 | FilamentAffiliates | 40 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 1 | 1 | Reviewed |
-| FilamentCart | 26 | 31 | In progress |
+| FilamentCart | 27 | 31 | In progress |
 | FilamentCashier | 17 | 18 | In progress |
 | FilamentCashierChip | 9 | 10 | In progress |
 | FilamentChip | 9 | 9 | Reviewed |
@@ -144,7 +146,7 @@ Reviewed **2282/2410** files; 128 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 90 | 98 | In progress |
+| Inventory | 92 | 98 | In progress |
 | Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
 | Membership | 24 | 24 | Reviewed |
@@ -159,8 +161,8 @@ Reviewed **2282/2410** files; 128 pending. Full coverage is not claimed.
 | Referrals | 2 | 3 | In progress |
 | Rewards | 27 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 69 | 73 | In progress |
-| Signals | 65 | 70 | In progress |
+| Shipping | 70 | 73 | In progress |
+| Signals | 66 | 70 | In progress |
 | Tax | 29 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
@@ -2593,6 +2595,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Cart/Feature/Engine/CartMergeSourceRaceTest.php` | `8e2d8c4486e7c21dcd6eb21452fb5b7f3333018d` | Keep | Independent real PostgreSQL races for source mutations, recreation and competing consumers. |
 | `tests/src/CashierChip/Unit/RenewSubscriptionsCommandTest.php` | `18ffa2e8b9f6a4e0f372bc9c5786f797c1dd8380` | Keep | Distinct charge quantities, zero and unknown prices, lease claims, token selection and transport recovery. |
 | `tests/src/Persons/PersonIntegrityGuardsTest.php` | `1019bc1b3cdccc21c6a1c7fcfc9c0b448f924129` | Keep | Independent validation, ownership, stale order, cancellation and atomic deletion guards. |
+
+| `tests/src/AffiliateNetwork/Feature/PowerFeatureEndToEndTest.php` | `e85d0d67096b4cc1a20ee73477bf3487b6e85555` | Consolidate | Corrected reversed test description; assertion explicitly expects no restriction violation when country is unspecified. |
+| `tests/src/Shipping/Unit/Services/ShippingZoneResolverTest.php` | `c961ba6534064708f406ca41ea3f79b60d073eea` | Consolidate | Combined identical matching-address and cache fixtures; retained identity, type, name and invalidation assertions. |
+| `tests/src/CashierChip/Integration/SubscriptionIntegrationTest.php` | `57243f9026115c84a4d3aa79f587080f9be7d3eb` | Consolidate | Consolidated swap, missing-coupon and empty-history checks while preserving every original API assertion. |
+| `tests/src/Inventory/Unit/Models/InventoryLocationTest.php` | `c67532a628cbe2a09306f90b8c943237973ed9a7` | Consolidate | Combined default identity, persisted idempotency and regular-location distinction. |
+| `tests/src/Inventory/Unit/Traits/HasSerialNumbersTest.php` | `30a1a6b62e66cf0aa1447eaeccbb19ff5a64b637` | Consolidate | Merged matching and absent serial lookups with corresponding boolean checks; retained independent inventory filters and accounting. |
+| `tests/src/Cart/Feature/Migration/MigrationTest.php` | `6dd8b39fab8337c4b6cbb3f6df0623057ea65868` | Keep | Distinct merge strategies, configuration fallback, event metadata, login listeners and owner boundaries. |
+| `tests/src/Signals/Unit/Services/ConversionFunnelReportServiceTest.php` | `3c58abb44df50daa098fdc09777d99f10b59d540` | Keep | Separate tenant isolation, segmentation, configurable primary outcome, saved definitions and sequential window cases. |
+| `tests/src/Cashier/Unit/OwnerScopedQueryTest.php` | `6e58e2f80c135bd40290b5cc064c60fd2923aec7` | Keep | Distinct scope configurations, native and billable mapping, tuple qualification and fail-closed paths. |
+| `tests/src/FilamentCart/Feature/RegressionTest.php` | `fde0f282de7dc34ccef4428a247ed464612104c1` | Keep | Independent UI access, URL security, notifications, caching, owner checks and query budgets. |
+| `tests/src/FilamentAddressing/PostalCodeAdminCapabilitiesTest.php` | `18bb05227d6cc318f9a6aeb82470e319e76e3f22` | Keep | Distinct importer, exporter, mounted UI, identity lock, authorization, read-only and model overrides. |
 
 ## Resume procedure
 
