@@ -179,8 +179,6 @@ describe('Computed Derived Fields', function (): void {
 });
 
 describe('Type Check Methods', function (): void {
-
-
     it('identifies fee type correctly', function (): void {
         $feeCondition = Condition::create([
             'name' => 'fee_check',
@@ -223,7 +221,6 @@ describe('Type Check Methods', function (): void {
         expect($condition->isShipping())->toBeTrue();
         expect($condition->isTax())->toBeFalse();
     });
-
 
     it('identifies global correctly', function (): void {
         $globalCondition = Condition::create([
@@ -378,7 +375,7 @@ describe('Normalize Rules Definition', function (): void {
         expect($result['context'])->toBe(['valid' => 'keep_this']);
     });
 
-    it('normalizes string boolean values in context', function (): void {
+    it('normalizes typed, encoded and nested context values', function (): void {
         $result = Condition::normalizeRulesDefinition([
             'factory_keys' => ['test'],
             'context' => [
@@ -386,113 +383,42 @@ describe('Normalize Rules Definition', function (): void {
                 'is_disabled' => 'false',
                 'is_TRUE' => 'TRUE',
                 'is_FALSE' => 'FALSE',
-            ],
-        ], true);
-
-        expect($result['context']['is_enabled'])->toBeTrue();
-        expect($result['context']['is_disabled'])->toBeFalse();
-        expect($result['context']['is_TRUE'])->toBeTrue();
-        expect($result['context']['is_FALSE'])->toBeFalse();
-    });
-
-    it('normalizes numeric strings in context', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'integer' => '42',
                 'float' => '3.14',
                 'exponent' => '1e5',
-            ],
-        ], true);
-
-        expect($result['context']['integer'])->toBe(42);
-        expect($result['context']['float'])->toBe(3.14);
-        expect($result['context']['exponent'])->toBe(100000.0);
-    });
-
-    it('normalizes JSON strings in context', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'array' => '["a", "b", "c"]',
                 'object' => '{"key": "value"}',
-            ],
-        ], true);
-
-        expect($result['context']['array'])->toBe(['a', 'b', 'c']);
-        expect($result['context']['object'])->toBe(['key' => 'value']);
-    });
-
-    it('normalizes comma-separated strings to arrays', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'list' => 'a, b, c',
                 'numbers' => '1, 2, 3',
-            ],
-        ], true);
-
-        expect($result['context']['list'])->toBe(['a', 'b', 'c']);
-        expect($result['context']['numbers'])->toBe([1, 2, 3]);
-    });
-
-    it('trims whitespace from string values', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'padded' => '  value  ',
-            ],
-        ], true);
-
-        expect($result['context']['padded'])->toBe('value');
-    });
-
-    it('returns null for empty trimmed strings', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'empty' => '   ',
-            ],
-        ], true);
-
-        expect($result['context'])->not->toHaveKey('empty');
-    });
-
-    it('preserves boolean values as-is', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'bool_true' => true,
                 'bool_false' => false,
-            ],
-        ], true);
-
-        expect($result['context']['bool_true'])->toBeTrue();
-        expect($result['context']['bool_false'])->toBeFalse();
-    });
-
-    it('preserves numeric values as-is', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'int' => 42,
-                'float' => 3.14,
-            ],
-        ], true);
-
-        expect($result['context']['int'])->toBe(42);
-        expect($result['context']['float'])->toBe(3.14);
-    });
-
-    it('recursively normalizes array values', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
+                'typed_float' => 3.14,
                 'nested' => ['value1', '42', 'true'],
             ],
         ], true);
 
-        expect($result['context']['nested'])->toBe(['value1', 42, true]);
+        expect($result['context'])->toBe([
+            'is_enabled' => true,
+            'is_disabled' => false,
+            'is_TRUE' => true,
+            'is_FALSE' => false,
+            'integer' => 42,
+            'float' => 3.14,
+            'exponent' => 100000.0,
+            'array' => ['a', 'b', 'c'],
+            'object' => ['key' => 'value'],
+            'list' => ['a', 'b', 'c'],
+            'numbers' => [1, 2, 3],
+            'padded' => 'value',
+            'bool_true' => true,
+            'bool_false' => false,
+            'int' => 42,
+            'typed_float' => 3.14,
+            'nested' => ['value1', 42, true],
+        ]);
     });
 });
 
@@ -669,43 +595,18 @@ describe('Model Scopes', function (): void {
         ]);
     });
 
-    it('filters active conditions', function (): void {
-        $active = Condition::query()->active()->get();
-
-        expect($active->count())->toBe(3);
-        expect($active->pluck('name')->toArray())->not->toContain('inactive_tax');
-    });
-
-    it('filters by type', function (): void {
-        $discounts = Condition::query()->ofType('discount')->get();
-
-        expect($discounts->count())->toBe(2);
-        expect($discounts->pluck('type')->unique()->toArray())->toBe(['discount']);
-    });
-
-    it('filters discounts', function (): void {
-        $discounts = Condition::query()->discounts()->get();
-
-        expect($discounts->pluck('name')->sort()->values()->all())->toBe(['active_discount', 'percentage_discount']);
-    });
-
-    it('filters charges', function (): void {
-        $charges = Condition::query()->charges()->get();
-
-        expect($charges->pluck('name')->sort()->values()->all())->toBe(['global_fee', 'inactive_tax']);
-    });
-
-    it('filters global conditions', function (): void {
-        $globals = Condition::query()->global()->get();
-
-        expect($globals->count())->toBe(1);
-        expect($globals->first()->name)->toBe('global_fee');
-    });
-
-    it('filters percentage-based conditions', function (): void {
-        $percentages = Condition::query()->percentageBased()->get();
-
-        expect($percentages->pluck('name')->sort()->values()->all())->toBe(['active_discount', 'inactive_tax', 'percentage_discount']);
+    it('filters active, type, discount, charge, global and percentage conditions', function (): void {
+        expect(Condition::query()->active()->pluck('name')->sort()->values()->all())
+            ->toBe(['active_discount', 'global_fee', 'percentage_discount']);
+        expect(Condition::query()->ofType('discount')->pluck('name')->sort()->values()->all())
+            ->toBe(['active_discount', 'percentage_discount']);
+        expect(Condition::query()->discounts()->pluck('name')->sort()->values()->all())
+            ->toBe(['active_discount', 'percentage_discount']);
+        expect(Condition::query()->charges()->pluck('name')->sort()->values()->all())
+            ->toBe(['global_fee', 'inactive_tax']);
+        expect(Condition::query()->global()->pluck('name')->all())->toBe(['global_fee']);
+        expect(Condition::query()->percentageBased()->pluck('name')->sort()->values()->all())
+            ->toBe(['active_discount', 'inactive_tax', 'percentage_discount']);
     });
 
     it('filters for items scope by item target DSL conditions', function (): void {

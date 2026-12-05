@@ -3242,6 +3242,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `de12086161c0942d8e91abef3adf82f098230b9f`: two full-source reviews, 1 fewer declarations and 14 net test lines removed. Runtime verification pending.
 
+| `tests/src/Chip/Feature/WebhookProcessingTest.php` | `c09185b6df29d460180d911fe2168e0e854096d5` | Consolidate | Parameterize payout dispatch fixtures with all three unchanged provider payloads and event classes; retain refunds, deduplication, monitor and purchase contracts. |
+| `tests/src/Cart/Unit/Models/ConditionModelTest.php` | `1670f2c2af619243d9d4fe114f3c158784fc1c0c` | Consolidate | Combine rule-context normalization and model scope fixtures; retain every input, exact normalized values, and exact scope membership; preserve independent operator, dynamic-rule and factory paths. |
+
+- Follow-up at baseline `38f47fad245edcc73dab4480c26604b4fa19da1f`: two full-source reviews, 15 fewer declarations and 126 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

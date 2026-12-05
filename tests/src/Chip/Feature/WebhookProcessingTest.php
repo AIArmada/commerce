@@ -143,8 +143,8 @@ describe('ProcessChipWebhook', function (): void {
         Event::assertNotDispatched(PurchaseCreated::class);
     });
 
-    it('dispatches PayoutSuccess event', function (): void {
-        $payload = WebhookFactory::payoutSuccess(['id' => '11111111-1111-4111-8111-000000000012']);
+    it('dispatches the matching payout event', function (string $factory, string $id, string $eventClass): void {
+        $payload = WebhookFactory::{$factory}(['id' => $id]);
 
         $webhookCall = WebhookCall::create([
             'name' => Webhook::WEBHOOK_NAME,
@@ -152,41 +152,14 @@ describe('ProcessChipWebhook', function (): void {
             'payload' => $payload,
         ]);
 
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
+        (new ProcessChipWebhook($webhookCall))->handle();
 
-        Event::assertDispatched(PayoutSuccess::class);
-    });
-
-    it('dispatches PayoutFailed event', function (): void {
-        $payload = WebhookFactory::payoutFailed(['id' => '11111111-1111-4111-8111-000000000013']);
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PayoutFailed::class);
-    });
-
-    it('dispatches PayoutPending event', function (): void {
-        $payload = WebhookFactory::payoutPending(['id' => '11111111-1111-4111-8111-000000000014']);
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PayoutPending::class);
-    });
+        Event::assertDispatched($eventClass);
+    })->with([
+        ['payoutSuccess', '11111111-1111-4111-8111-000000000012', PayoutSuccess::class],
+        ['payoutFailed', '11111111-1111-4111-8111-000000000013', PayoutFailed::class],
+        ['payoutPending', '11111111-1111-4111-8111-000000000014', PayoutPending::class],
+    ]);
 
     it('dispatches PaymentRefunded event', function (): void {
         $payload = [
