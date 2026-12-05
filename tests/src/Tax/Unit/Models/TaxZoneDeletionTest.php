@@ -367,3 +367,27 @@ it('rejects changed zone deletion identity without removing either record', func
         ->and(TaxZone::query()->whereKey($originalId)->exists())->toBeTrue()
         ->and(TaxZone::query()->whereKey($other->id)->exists())->toBeTrue();
 });
+
+it('rejects event-bypassing zone builder deletion while allowing model destruction', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    Schema::table($table, function (Blueprint $table): void {
+        $table->dropForeign(['tax_zone_id']);
+    });
+
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $zone = app(SaveTaxZoneAction::class)->execute(['name' => 'Bulk deletion guard', 'code' => 'BULK-ZONE-GUARD', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+
+    expect(fn () => TaxZone::query()->whereKey($zone->id)->delete())->toThrow(LogicException::class)
+        ->and(fn () => TaxZone::query()->whereKey($zone->id)->forceDelete())->toThrow(LogicException::class)
+        ->and(fn () => TaxZone::query()->truncate())->toThrow(LogicException::class)
+        ->and($zone->fresh())->not->toBeNull()
+        ->and($rate->fresh())->not->toBeNull()
+        ->and(DB::table($table)->where('tax_zone_id', $zone->id)->exists())->toBeTrue();
+
+    expect(TaxZone::destroy($zone->id))->toBe(1)
+        ->and($zone->fresh())->toBeNull()
+        ->and($rate->fresh())->toBeNull()
+        ->and(DB::table($table)->where('tax_zone_id', $zone->id)->exists())->toBeFalse();
+});

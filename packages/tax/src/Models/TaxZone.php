@@ -19,6 +19,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Actions\CascadeTaxZoneDeletionAction;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Database\Factories\TaxZoneFactory;
+use AIArmada\Tax\Persistence\TaxZoneBuilder;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -67,6 +68,8 @@ class TaxZone extends Model implements Auditable
     use HasUuids;
 
     protected static string $ownerScopeConfigKey = 'tax.owner';
+
+    protected static string $builder = TaxZoneBuilder::class;
 
     use LogsCommerceActivity;
 
