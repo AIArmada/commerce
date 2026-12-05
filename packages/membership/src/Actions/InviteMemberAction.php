@@ -87,7 +87,7 @@ final class InviteMemberAction
                 }
 
                 if ($candidate->isExpired()) {
-                    if (! $candidate->transitionStatusTo(InvitationStatus::Expired)->save()) {
+                    if ($candidate->transitionStatusTo(InvitationStatus::Expired)->save() === false) {
                         throw new RuntimeException('Membership invitation expiry was cancelled.');
                     }
 
@@ -114,8 +114,9 @@ final class InviteMemberAction
                 'invited_by' => $inviter->getKey(),
             ]);
             $invitation->issue($token, $deadline);
+
             try {
-                if (! $invitation->save()) {
+                if ($invitation->save() === false) {
                     throw new RuntimeException('Membership invitation save was cancelled.');
                 }
             } catch (QueryException $exception) {

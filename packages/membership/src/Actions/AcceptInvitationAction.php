@@ -7,6 +7,7 @@ namespace AIArmada\Membership\Actions;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationAccepted;
+use AIArmada\Membership\Exceptions\InvalidInvitationException;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationActorSnapshot;
 use AIArmada\Membership\Support\InvitationChannelManager;
@@ -34,7 +35,7 @@ final class AcceptInvitationAction
         $subject = $guardedInvitation->subject;
 
         if (! $subject instanceof Model) {
-            throw new RuntimeException('Cannot accept an invitation whose subject no longer exists.');
+            throw new InvalidInvitationException('Cannot accept an invitation whose subject no longer exists.');
         }
 
         LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($guardedInvitation, $token, $user): void {
@@ -48,15 +49,15 @@ final class AcceptInvitationAction
             $lockedInvitation = $this->guard->findInvitationOrFail((string) $guardedInvitation->getKey(), lockForUpdate: true);
 
             if ($lockedInvitation->getRawOriginal('subject_type') !== $lockedSubject->getMorphClass() || (string) $lockedInvitation->subject_id !== (string) $lockedSubject->getKey()) {
-                throw new RuntimeException('Membership request subject changed during processing.');
+                throw new InvalidInvitationException('Membership request subject changed during processing.');
             }
 
             if (! $lockedInvitation->isValid()) {
-                throw new RuntimeException('Invitation is no longer valid.');
+                throw new InvalidInvitationException('Invitation is no longer valid.');
             }
 
             if (mb_trim($token) === '' || ! $lockedInvitation->matchesToken($token)) {
-                throw new RuntimeException('Invitation token is invalid.');
+                throw new InvalidInvitationException('Invitation token is invalid.');
             }
 
             if ($user->getConnection() !== $lockedSubject->getConnection()) {
@@ -68,17 +69,17 @@ final class AcceptInvitationAction
             $actor = InvitationActorSnapshot::fromUser($user);
 
             if (! $this->channels->verifyRecipient((string) $lockedInvitation->channel, (string) $lockedInvitation->recipient, $actor)) {
-                throw new RuntimeException('Invitation recipient identity could not be verified.');
+                throw new InvalidInvitationException('Invitation recipient identity could not be verified.');
             }
 
             $role = MemberRole::fromSpatieRoleName($lockedInvitation->role);
 
             if ($role === null) {
-                throw new RuntimeException('Invitation contains an invalid membership role.');
+                throw new InvalidInvitationException('Invitation contains an invalid membership role.');
             }
 
             if ($role === MemberRole::Owner) {
-                throw new RuntimeException('Ownership invitations cannot be accepted through the standard flow.');
+                throw new InvalidInvitationException('Ownership invitations cannot be accepted through the standard flow.');
             }
 
             if (! $lockedInvitation->transitionStatusTo(InvitationStatus::Accepted, $user)->save()) {
