@@ -126,6 +126,8 @@
 
 - Follow-up at baseline `04581cbed87d8cbe967cf7f4ba592cc2e1b1879e`: one full-source review, one edited file, one redundant declaration and 47 net test lines removed. Current exact-blob coverage: 2,385/2,410; 25 pending. Runtime verification pending.
 
+- Follow-up at baseline `056b7544829173665480f3f8d068d61b2bbbc37c`: one full-source review, one edited file, four redundant declarations and 72 net test lines removed. Current exact-blob coverage: 2,386/2,410; 24 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2769,6 +2771,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Cart/Unit/Models/CartTest.php` | `4e1f8efc1f157ea7707ca8bdf5329162dd143f0d` | Consolidate | Reuse existing seeded cart for update/remove/clear, combine count contract with update and remove repeated zero-quantity assertion and item count. Rename sequential name-update case to accurately reflect behavior. Preserve stress, monetary, storage, condition and normalization scenarios. |
 
 | `tests/src/AffiliateCashPosting/RecordAffiliateAwardTest.php` | `71b59ad05ecfad803dbb5a10c7c83e906aa419ea` | Consolidate | Parameterize below/above commercial limits with exact amounts and full balance checks; replace manual empty-catch exception sentinels with typed assertions. Preserve denial, invalid input, idempotency, transaction, rollback and accounting scenarios. |
+
+| `tests/src/FilamentCart/Feature/Cart/GlobalConditionsTest.php` | `6e19b1ef50d777b27cafbe647cc161202fcb2989` | Consolidate | Merge global snapshot flag and activation checks, empty-cart check with clear/rebuild lifecycle, and parameterize minimum item counts 2/3/4. Preserve both queue sync modes for total-at-least, all distinct target, deactivation, boundary and multi-rule scenarios. |
 
 ## Resume procedure
 
