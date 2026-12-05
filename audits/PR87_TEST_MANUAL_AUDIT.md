@@ -3272,6 +3272,10 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `8fa3572559d0611b5fd15b5800878a40be84a2be`: two full-source reviews, strengthened configuration precondition, no declaration removed and three test lines added. Runtime verification pending.
 
+| `tests/src/Chip/Unit/Services/Collect/PurchasesApiTest.php` | `ced004cfde66e61c5db9f852ee2a425ed4f52b6b` | Consolidate | Fold duplicate unkeyed create DTO check into stricter exact transport assertion; reuse identical payload fixture; retain all currency, amount, validation, response-shape, idempotency and provider mutation cases. |
+
+- Follow-up at baseline `82f4add9a131bc98e33e1baef6f0530e2c72a23a`: one full-source review, 1 fewer declarations and 37 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

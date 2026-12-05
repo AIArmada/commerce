@@ -406,30 +406,6 @@ it('rejects purchase.total on the create path', function (): void {
 });
 
 describe('Collect Purchases API', function (): void {
-    it('creates a purchase with client payload', function (): void {
-        $requestData = [
-            'client' => ['email' => 'buyer@example.com'],
-            'purchase' => [
-                'currency' => 'MYR',
-                'products' => [['name' => 'Item', 'price' => 1000]],
-            ],
-            'brand_id' => '018f0000-0000-7000-8000-000000000200',
-        ];
-
-        $this->client->shouldReceive('post')
-            ->once()
-            ->with('purchases/', Mockery::on(function ($payload) {
-                return $payload['brand_id'] === '018f0000-0000-7000-8000-000000000200'
-                    && $payload['client']['email'] === 'buyer@example.com';
-            }))
-            ->andReturn(chipPurchaseResponse());
-
-        $purchase = $this->apiWithoutCache->create($requestData);
-
-        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203')
-            ->and($purchase->client->email)->toBe('buyer@example.com');
-    });
-
     it('reuses the original purchase for repeated idempotency references', function (): void {
         $cache = Cache::store('array');
         $cache->clear();
@@ -494,14 +470,7 @@ describe('Collect Purchases API', function (): void {
     });
 
     it('sends the explicit idempotency key as a header', function (): void {
-        $requestData = [
-            'client' => ['email' => 'buyer@example.com'],
-            'purchase' => [
-                'currency' => 'MYR',
-                'products' => [['name' => 'Item', 'price' => 1000]],
-            ],
-            'brand_id' => '018f0000-0000-7000-8000-000000000200',
-        ];
+        $requestData = chipValidCreatePayload();
 
         $this->client->shouldReceive('post')
             ->once()
@@ -513,15 +482,8 @@ describe('Collect Purchases API', function (): void {
         expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
     });
 
-    it('sends no idempotency header for keyless creates', function (): void {
-        $requestData = [
-            'client' => ['email' => 'buyer@example.com'],
-            'purchase' => [
-                'currency' => 'MYR',
-                'products' => [['name' => 'Item', 'price' => 1000]],
-            ],
-            'brand_id' => '018f0000-0000-7000-8000-000000000200',
-        ];
+    it('creates a purchase with the exact client payload and no idempotency header', function (): void {
+        $requestData = chipValidCreatePayload();
 
         $this->client->shouldReceive('post')
             ->once()
@@ -530,7 +492,8 @@ describe('Collect Purchases API', function (): void {
 
         $purchase = $this->apiWithoutCache->create($requestData);
 
-        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000203')
+            ->and($purchase->client->email)->toBe('buyer@example.com');
     });
 
     it('sends the key as a header on purchase mutations', function (): void {
