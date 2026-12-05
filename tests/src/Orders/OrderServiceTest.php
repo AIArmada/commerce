@@ -7,10 +7,9 @@ use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionPresets;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
-use AIArmada\CommerceSupport\Data\RecordReference;
-use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\Fixtures\TestOwner;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Orders\Contracts\OrderAdministration;
 use AIArmada\Orders\Enums\PaymentStatus;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
@@ -31,8 +30,6 @@ use AIArmada\Orders\States\Refunded;
 use AIArmada\Orders\States\Returned;
 use AIArmada\Orders\States\Shipped;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\Cart\InMemoryStorage;
 
@@ -47,27 +44,12 @@ describe('Order actions', function (): void {
             config()->set('orders.owner.enabled', true);
             config()->set('orders.owner.auto_assign_on_create', true);
 
-            Schema::dropIfExists('test_owners');
-            Schema::create('test_owners', function (Blueprint $table): void {
-                $table->uuid('id')->primary();
-                $table->string('name');
-                $table->timestamps();
-            });
+            $this->resetUuidTestOwners();
 
             $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
             $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
 
-            app()->instance(OwnerResolverInterface::class, new class($ownerA) implements OwnerResolverInterface
-            {
-                public function __construct(
-                    private readonly ?Model $owner,
-                ) {}
-
-                public function resolve(): ?RecordReference
-                {
-                    return EloquentRecordReference::fromModel($this->owner);
-                }
-            });
+            app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
             $order = app(CreateOrder::class)->execute([
                 'order_number' => 'ORD-SVC-OWNER-' . uniqid(),
@@ -385,13 +367,7 @@ describe('Order actions', function (): void {
         it('fails fast for createOrder when owner mode is enabled and no owner context exists', function (): void {
             config()->set('orders.owner.enabled', true);
 
-            app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
-            {
-                public function resolve(): ?RecordReference
-                {
-                    return null;
-                }
-            });
+            app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
 
             $orderData = [
                 'order_number' => 'ORD-SVC-NOCTX-' . Str::upper(Str::random(8)),
@@ -416,12 +392,7 @@ describe('Order actions', function (): void {
         it('fails fast for confirmPayment when owner mode is enabled and no owner context exists', function (): void {
             config()->set('orders.owner.enabled', false);
 
-            Schema::dropIfExists('test_owners');
-            Schema::create('test_owners', function (Blueprint $table): void {
-                $table->uuid('id')->primary();
-                $table->string('name');
-                $table->timestamps();
-            });
+            $this->resetUuidTestOwners();
 
             $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
 
@@ -437,13 +408,7 @@ describe('Order actions', function (): void {
 
             config()->set('orders.owner.enabled', true);
 
-            app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
-            {
-                public function resolve(): ?RecordReference
-                {
-                    return null;
-                }
-            });
+            app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
 
             expect(fn () => app(RegisterOrderPayment::class)->execute($order, 'txn_mut_ctx_1', 'stripe', 10000))
                 ->toThrow(RuntimeException::class, 'matching owner context is required');
@@ -452,12 +417,7 @@ describe('Order actions', function (): void {
         it('fails fast for cancel when owner mode is enabled and owner context mismatches', function (): void {
             config()->set('orders.owner.enabled', false);
 
-            Schema::dropIfExists('test_owners');
-            Schema::create('test_owners', function (Blueprint $table): void {
-                $table->uuid('id')->primary();
-                $table->string('name');
-                $table->timestamps();
-            });
+            $this->resetUuidTestOwners();
 
             $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
             $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
@@ -474,17 +434,7 @@ describe('Order actions', function (): void {
 
             config()->set('orders.owner.enabled', true);
 
-            app()->instance(OwnerResolverInterface::class, new class($ownerB) implements OwnerResolverInterface
-            {
-                public function __construct(
-                    private readonly ?Model $owner,
-                ) {}
-
-                public function resolve(): ?RecordReference
-                {
-                    return EloquentRecordReference::fromModel($this->owner);
-                }
-            });
+            app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
             expect(fn () => (new OrderCanceled($order, 'Cross owner test'))->handle())
                 ->toThrow(RuntimeException::class, 'Cross-owner mutation blocked');

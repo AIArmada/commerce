@@ -260,3 +260,12 @@ At `93a2d8cd8eba5b4a453f3d8e7f3e49c74aa80ec8`, inspected four Signals integratio
 | Path | Reviewed/final blob | Decision | Rationale |
 | --- | --- | --- | --- |
 | `tests/src/Signals/SignalsTestCase.php` | `c7259e0fe428033ff356ba019e68d822b0a003a2` | Simplify | Shared opt-in canonical Orders/Checkout migration fixture for four Signals integration files. |
+
+## Shared owner and permission fixture follow-up
+
+At `5c2cf7c9c9695462bddc191d4348f92d1f77a138`, compared the root and FilamentAuthz user and permission schemas, and seven identical UUID test_owners definitions in five order test files. Extracted opt-in shared UUID owner reset without changing the integer root fixture, and shared user/permission setup with the specialized authorization base. The authorization base still creates its dedicated authz_scopes table and does not invoke unrelated root setup; inherited teams configuration is true. Replaced thirteen equivalent inline fixed/null owner resolvers with FixedOwnerResolver. No production code or test declarations changed. Runtime validation required.
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/TestCase.php` | `4eafc70ec929757ca9dfb7950fa7a3dce0954fc5` | Simplify | Extract reusable schema resets; preserve root fixture behavior. |
+| `tests/src/FilamentAuthz/FilamentAuthzTestCase.php` | `e41a1c8e94215b5b321167820b67ae3b27002488` | Simplify | Reuse identical root user/permission schemas; preserve isolated authorization fixture. |

@@ -515,28 +515,8 @@ abstract class TestCase extends Orchestra
         $this->loadMigrationsFrom(__DIR__ . '/../../packages/links/database/migrations');
     }
 
-    protected function setUpDatabase(): void
+    protected function resetUsers(): void
     {
-        Schema::dropIfExists('media');
-        Schema::create('media', function (Blueprint $table): void {
-            $table->id();
-            $table->morphs('model');
-            $table->uuid()->nullable()->unique();
-            $table->string('collection_name');
-            $table->string('name');
-            $table->string('file_name');
-            $table->string('mime_type')->nullable();
-            $table->string('disk');
-            $table->string('conversions_disk')->nullable();
-            $table->unsignedBigInteger('size');
-            $table->jsonb('manipulations');
-            $table->jsonb('custom_properties');
-            $table->jsonb('generated_conversions');
-            $table->jsonb('responsive_images');
-            $table->unsignedInteger('order_column')->nullable()->index();
-            $table->nullableTimestamps();
-        });
-
         Schema::dropIfExists('users');
         Schema::create('users', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -545,16 +525,10 @@ abstract class TestCase extends Orchestra
             $table->string('password');
             $table->timestamps();
         });
+    }
 
-        Schema::create('notifications', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('type');
-            $table->uuidMorphs('notifiable');
-            $table->jsonb('data');
-            $table->timestamp('read_at')->nullable();
-            $table->timestamps();
-        });
-
+    protected function resetPermissions(): void
+    {
         Schema::dropIfExists('role_has_permissions');
         Schema::dropIfExists('model_has_roles');
         Schema::dropIfExists('model_has_permissions');
@@ -623,6 +597,52 @@ abstract class TestCase extends Orchestra
 
             $table->primary(['permission_id', 'role_id'], 'role_has_permissions_permission_id_role_id_primary');
         });
+    }
+
+    protected function resetUuidTestOwners(): void
+    {
+        Schema::dropIfExists('test_owners');
+        Schema::create('test_owners', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('name');
+            $table->timestamps();
+        });
+    }
+
+    protected function setUpDatabase(): void
+    {
+        Schema::dropIfExists('media');
+        Schema::create('media', function (Blueprint $table): void {
+            $table->id();
+            $table->morphs('model');
+            $table->uuid()->nullable()->unique();
+            $table->string('collection_name');
+            $table->string('name');
+            $table->string('file_name');
+            $table->string('mime_type')->nullable();
+            $table->string('disk');
+            $table->string('conversions_disk')->nullable();
+            $table->unsignedBigInteger('size');
+            $table->jsonb('manipulations');
+            $table->jsonb('custom_properties');
+            $table->jsonb('generated_conversions');
+            $table->jsonb('responsive_images');
+            $table->unsignedInteger('order_column')->nullable()->index();
+            $table->nullableTimestamps();
+        });
+
+        $this->resetUsers();
+
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->uuidMorphs('notifiable');
+            $table->jsonb('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+
+        $this->resetPermissions();
 
         Schema::dropIfExists('carts');
         Schema::create('carts', function (Blueprint $table): void {

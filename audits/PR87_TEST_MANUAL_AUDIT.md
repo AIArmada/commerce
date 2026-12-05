@@ -3314,3 +3314,13 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Signals/Feature/CommerceIntegrationTest.php` | `62e5477ef162fda20fbedebc30876143e3fd0955` | Simplify | Use shared canonical Orders/Checkout migration setup instead of copied local schemas; retain all behavioral cases. |
 | `tests/src/Signals/Feature/LifecycleIdempotencyTest.php` | `42fe4e273196483b14af24481191a42b9b02d712` | Simplify | Use shared canonical Orders/Checkout migration setup instead of copied local schemas; retain all behavioral cases. |
 | `tests/src/Cart/Unit/Models/ConditionModelTest.php` | `6bb6e98bd5c6eaf947fd3c89281b25f8fc4635ab` | Simplify | Remove unreachable fallback condition schema and inherited duplicate RefreshDatabase registration; exercise an actual custom table override. |
+
+## Shared order owner-fixture follow-up
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/Orders/OwnerScopingTest.php` | `02f288343e12ecad4a665edbc39645aec9db591a` | Simplify | Reuse identical UUID owner table setup and shared fixed/null owner resolver; retain existing owner identities, resets, test cases and assertions. |
+| `tests/src/FilamentOrders/Unit/OwnerScopingTest.php` | `5fd33723cfdabbeb21e044667459183b49fd86a6` | Simplify | Reuse identical UUID owner table setup and shared fixed/null owner resolver; retain existing owner identities, resets, test cases and assertions. |
+| `tests/src/FilamentOrders/Integration/OrderTimelineWidgetTest.php` | `171b43975715dfd10c7cdc90b4e41aafedca4e96` | Simplify | Reuse identical UUID owner table setup and shared fixed/null owner resolver; retain existing owner identities, resets, test cases and assertions. |
+| `tests/src/Orders/OrderServiceTest.php` | `5955019d146e3b57cc10af6f1710222e71dddf61` | Simplify | Reuse identical UUID owner table setup and shared fixed/null owner resolver; retain existing owner identities, resets, test cases and assertions. |
+| `tests/src/Orders/OrderIntakeTest.php` | `2f37813e61b20d4def10c91007ab72747326249c` | Simplify | Reuse identical UUID owner table setup; retain existing owner identities, resets, test cases and assertions. |
