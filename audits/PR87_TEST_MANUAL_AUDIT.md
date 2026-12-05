@@ -3237,6 +3237,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `5c6b75ab212c86e2ce1cd70864c03e398bfdc970`: two full-source reviews, 1 fewer declarations and 226 net test lines removed. Runtime verification pending.
 
+| `tests/src/Engagement/PostgresConcurrencyTest.php` | `aeb85505d13526a04b14da4f365c58d73c2ffb5d` | Keep | Independent PostgreSQL two-connection claim fencing, existing/missing counter locks, owner partitions, savepoint recovery, dispatch race and durable deduplication. Do not collapse race boundaries. |
+| `tests/src/Pricing/PriceCalculatorTest.php` | `dbb0061c06796de93d0eae82d7eae9d61823df35` | Consolidate | Share tier fixture while retaining bounded/open-ended results, strengthen unmatched batch results, remove unreachable installed-promotions skip and retain targeting, schedule and privacy cases. |
+
+- Follow-up at baseline `de12086161c0942d8e91abef3adf82f098230b9f`: two full-source reviews, 1 fewer declarations and 14 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

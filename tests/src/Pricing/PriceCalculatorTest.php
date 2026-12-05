@@ -111,8 +111,12 @@ describe('PriceCalculator Service', function (): void {
                 ->and($result->discountAmount)->toBe(0)
                 ->and($result->discountSource)->toBeNull();
 
-            expect($this->calculator->calculateMany([['item' => $item, 'quantity' => 10]], ['price_list_id' => 'some-id'])[0])->toBeInstanceOf(PriceResultData::class)
-                ->and(PriceList::query()->count())->toBeInt();
+            $batch = $this->calculator->calculateMany([['item' => $item, 'quantity' => 10]], ['price_list_id' => 'some-id'])[0];
+
+            expect($batch->originalPrice)->toBe(1000)
+                ->and($batch->finalPrice)->toBe(1000)
+                ->and($batch->discountAmount)->toBe(0)
+                ->and($batch->discountSource)->toBeNull();
         });
     });
 
@@ -230,28 +234,7 @@ describe('PriceCalculator Service', function (): void {
     });
 
     describe('tier pricing', function (): void {
-        it('returns tier price for qualifying quantity', function (): void {
-            $itemId = (string) Str::uuid();
-
-            PriceTier::create([
-                'tierable_type' => TestPriceableItem::class,
-                'tierable_id' => $itemId,
-                'min_quantity' => 10,
-                'max_quantity' => 49,
-                'amount' => 900,
-                'currency' => 'MYR',
-            ]);
-
-            $item = new TestPriceableItem($itemId, 1000);
-            $result = $this->calculator->calculate($item, 25);
-
-            expect($result->finalPrice)->toBe(900)
-                ->and($result->discountSource)->toBe('Tier Pricing')
-                ->and($result->tierDescription)->toBe('10-49 units')
-                ->and($result->breakdown[0]['type'])->toBe('tier');
-        });
-
-        it('returns highest matching tier for quantity', function (): void {
+        it('selects the qualifying tier across bounded and open-ended quantities', function (): void {
             $itemId = (string) Str::uuid();
 
             PriceTier::create([
@@ -273,6 +256,13 @@ describe('PriceCalculator Service', function (): void {
             ]);
 
             $item = new TestPriceableItem($itemId, 1000);
+            $bounded = $this->calculator->calculate($item, 25);
+
+            expect($bounded->finalPrice)->toBe(900)
+                ->and($bounded->discountSource)->toBe('Tier Pricing')
+                ->and($bounded->tierDescription)->toBe('10-49 units')
+                ->and($bounded->breakdown[0]['type'])->toBe('tier');
+
             $result = $this->calculator->calculate($item, 100);
 
             expect($result->finalPrice)->toBe(800)
@@ -301,10 +291,6 @@ describe('PriceCalculator Service', function (): void {
 
     describe('promotional pricing', function (): void {
         beforeEach(function (): void {
-            if (! class_exists('AIArmada\Promotions\Models\Promotion')) {
-                $this->markTestSkipped('Promotions package is not installed.');
-            }
-
             app()->instance(PromotionServiceInterface::class, new PromotionService(new TargetingEngine));
         });
 
