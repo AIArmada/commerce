@@ -95,9 +95,6 @@ it('exposes a valid hierarchy shape for every configured provider', function ():
 });
 
 it('parses valid provider area rows within storage limits without markup or orphans', function (): void {
-    // Mirrors 2000_01_01_000004_create_address_areas_table: string() defaults
-    // to 255 characters, country_code is 2. SQLite ignores these limits, so
-    // this invariant is what protects Postgres-backed seeds.
     $limits = [
         'source' => 255,
         'sourceId' => 255,
