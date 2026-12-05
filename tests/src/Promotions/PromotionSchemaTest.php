@@ -126,6 +126,31 @@ it('preserves promotion targets when deletion is cancelled', function (): void {
         ->and(DB::table('promotionables')->where('promotion_id', $promotion->id)->count())->toBe(1);
 });
 
+it('rolls back promotion deletion if application target cleanup fails', function (): void {
+    config()->set('promotions.owner.enabled', false);
+    Schema::table('promotionables', function (Blueprint $table): void {
+        $table->dropForeign(['promotion_id']);
+    });
+
+    $promotion = Promotion::factory()->automatic()->create();
+    DB::table('promotionables')->insert([
+        'promotion_id' => $promotion->id,
+        'promotionable_type' => 'product',
+        'promotionable_id' => (string) Str::uuid(),
+    ]);
+
+    config()->set('promotions.database.tables.promotionables', 'missing_promotion_targets');
+
+    try {
+        expect(fn () => app(DeletePromotion::class)->handle($promotion))->toThrow(QueryException::class);
+    } finally {
+        config()->set('promotions.database.tables.promotionables', 'promotionables');
+    }
+
+    expect(Promotion::query()->whereKey($promotion->id)->exists())->toBeTrue()
+        ->and(DB::table('promotionables')->where('promotion_id', $promotion->id)->count())->toBe(1);
+});
+
 it('rejects duplicate global promotion codes while allowing automatic promotions', function (): void {
     Promotion::factory()->create(['code' => null]);
     Promotion::factory()->create(['code' => null]);
