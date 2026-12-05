@@ -3212,6 +3212,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `485f38fccd134b2afae1804ed071e2427008f119`: one full-source review, 4 fewer declarations and 107 net test lines removed. Runtime verification pending.
 
+| `tests/src/Feedback/FeedbackSubmissionTest.php` | `fb17439fc635d2677ac3c580adfd59fc321b926c` | Consolidate | Share foreign form fixtures across invitation and question injection rejections, assert no persisted answers or responses; retain distinct respondent modes, real concurrency, morph alias, anonymity and persistence veto paths. |
+| `tests/src/FilamentRewards/RewardAdminAuthzTest.php` | `63fd3a57f3035b1f4390ade14c2e9b2bf3485b1d` | Keep | Distinct real Gate and permissive-host policy boundaries, action handler bypass, per-operation financial authorization, owner picker and projection isolation. No removal justified. |
+
+- Follow-up at baseline `2b4ac5ad511694ae7052c14d34955008a6884006`: two full-source reviews, one edited file, one fewer declaration and 1 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

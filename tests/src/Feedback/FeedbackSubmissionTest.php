@@ -24,9 +24,9 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
-it('rejects an invitation issued for another form', function (): void {
-    $formA = publishedFeedbackForm('Invitation Form A');
-    $formB = publishedFeedbackForm('Invitation Form B');
+it('rejects invitations and questions issued for another form without persisting a response', function (): void {
+    $formA = publishedFeedbackForm('Foreign Form A');
+    $formB = publishedFeedbackForm('Foreign Form B');
 
     $invitation = FeedbackInvitation::query()->create([
         'feedback_form_id' => $formA->id,
@@ -45,11 +45,7 @@ it('rejects an invitation issued for another form', function (): void {
 
     expect($invitation->fresh()->status)->toBe(FeedbackInvitationStatus::Pending)
         ->and(FeedbackResponse::query()->count())->toBe(0);
-});
 
-it('rejects question ids from another form', function (): void {
-    $formA = publishedFeedbackForm('Question Form A');
-    $formB = publishedFeedbackForm('Question Form B');
     $questionA = app(SaveFeedbackFormStructureAction::class)->saveQuestion($formA->id, [
         'key' => 'comment',
         'type' => 'short_text',
@@ -65,6 +61,9 @@ it('rejects question ids from another form', function (): void {
             isAnonymous: true,
         ),
     ))->toThrow(RuntimeException::class, 'outside the selected form');
+
+    expect(FeedbackResponse::query()->count())->toBe(0)
+        ->and(FeedbackAnswer::query()->count())->toBe(0);
 });
 
 it('submits and scores answers inside the current owner scope', function (): void {
