@@ -49,16 +49,18 @@
 
 - Follow-up at baseline `09b333e8505d4f21dad0501663f2b892b7647589`: seven full-source reviews of the outstanding selection, five test files consolidated, 24 net Pest declarations and 298 net test lines removed. Removed overwritten cart fixture keys and unrelated customer setup; permission denials now run under an allowed owner context. Preserved distinct financial, lifecycle and provider boundaries. Runtime verification pending.
 
+- Follow-up at baseline `89234c781238121ee07244440a2de2e0546940fa`: ten further full-source reviews, six files consolidated, 38 net Pest declarations and 298 net test lines removed. Strengthened exact inventory metrics, record identity and allocation priority; consolidated hierarchy and carrier response fixtures, removing a truly duplicated mirrored-offer case. Distinct authorization, lifecycle, fraud, rollback and wire-contract assertions retained. Runtime verification pending.
+
 ## Coverage
 
-Reviewed **2159/2410** files; 251 pending. Full coverage is not claimed.
+Reviewed **2169/2410** files; 241 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 324 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
-| AffiliateNetwork | 41 | 54 | In progress |
-| Affiliates | 115 | 135 | In progress |
+| AffiliateNetwork | 43 | 54 | In progress |
+| Affiliates | 116 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 92 | 101 | In progress |
 | Cashier | 44 | 47 | In progress |
@@ -76,7 +78,7 @@ Reviewed **2159/2410** files; 251 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
-| Events | 71 | 81 | In progress |
+| Events | 72 | 81 | In progress |
 | Feedback | 13 | 15 | In progress |
 | FilamentAddressing | 11 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
@@ -116,8 +118,8 @@ Reviewed **2159/2410** files; 251 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 30 | 31 | In progress |
 | Growth | 33 | 36 | In progress |
-| Inventory | 73 | 98 | In progress |
-| Jnt | 48 | 57 | In progress |
+| Inventory | 77 | 98 | In progress |
+| Jnt | 49 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -129,7 +131,7 @@ Reviewed **2159/2410** files; 251 pending. Full coverage is not claimed.
 | Promotions | 14 | 14 | Reviewed |
 | References | 5 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 21 | 36 | In progress |
+| Rewards | 22 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 65 | 73 | In progress |
 | Signals | 59 | 70 | In progress |
@@ -2428,6 +2430,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Cart/Unit/Collections/CartConditionCollectionTest.php` | `fbee2934d6117a88845c247f128a9b373d9fdb77` | Consolidate | Combine add/remove and discount/charge presence and filtering; remove overwritten duplicate fixture keys; preserve monetary and target cases. |
 | `tests/src/Rewards/Ledgers/RewardAwardLifecycleTest.php` | `0ff5461ee55d60a279b10f9169da1585ceccd1a4` | Keep | Distinct audit timestamps, actor authority, financial readiness, recognition, award reversals and dispute accounting. |
 | `tests/src/Events/EventSubmissionSessionLinkTest.php` | `fa37ac5e66f55d97db42b4027903e559a203a8d8` | Keep | Distinct target and occurrence ownership, global/disabled contexts, orphan deletion and session cascades. |
+
+| `tests/src/Inventory/Unit/Reports/InventoryKpiServiceTest.php` | `798b86f4816ce1d981de874b336f5d92796fe14a` | Consolidate | Share turnover and days-on-hand fixtures; assert exact 0.5 turnover, 60 days and location-specific depletion. Remove simple SKU counts covered by stronger combined classification. |
+| `tests/src/Inventory/Unit/Services/BackorderServiceTest.php` | `744710ce6444cad73da7c53c38aea5b9a3b06641` | Consolidate | Share open and global backorder query fixtures with a distinct other item, verify exact IDs and priority allocation amounts. |
+| `tests/src/Inventory/Unit/Traits/HasLocationHierarchyTest.php` | `d7170f9f16707441b6f9eb5109f8a286f833c05a` | Consolidate | Share persisted hierarchy fixtures across ancestry, sibling, leaf, root, breadcrumb and scope assertions; keep owner isolation and mutation tests. |
+| `tests/src/Jnt/Unit/Services/WebhookServiceTest.php` | `0856744f5db82a6ebbcf157df8bee6999e59aa80` | Consolidate | Verify response fields, UUID format and uniqueness together without changing carrier wire values or signature rejection cases. |
+| `tests/src/AffiliateNetwork/Unit/Services/OfferManagementServiceTest.php` | `a2004f5db220abddf133cecd51841074452eb245` | Consolidate | Assert default draft in required-data creation; identical mirrored-offer fixture already tests approved application with absent source program. |
+| `tests/src/Inventory/Unit/Services/SerialServiceTest.php` | `3d5e0a860877e0289e3fbe3411e7e4191547e78b` | Consolidate | Share serial lookup and history fixtures; retain unsellable conditions, stale state, rollback and separate lifecycle transitions. |
+| `tests/src/Events/SiblingSessionParentCapacityTest.php` | `8e0513eca6d56f6f6f14d2080065ad7ed1ce223e` | Keep | Separate aggregate capacity, direct bookings, null bounds, cancellation, rollback, owner and parent lock order. |
+| `tests/src/Rewards/Core/RewardPreviewTest.php` | `80990c124ce973a60aab2b977dee123896774c18` | Keep | Distinct rule eligibility, identity, enrollment, version, lookback, hold, and malformed-input cases. |
+| `tests/src/AffiliateNetwork/Feature/BugFixRegressionTest.php` | `be2d320249034d924e7bca252683dee56b09ae49` | Keep | Distinct pending reversals, reconciliation, coupon key partition, real SDK bridge, authentication order and deletion cascade. |
+| `tests/src/Affiliates/Feature/AffiliatePurposeExclusionTest.php` | `a2e6f8dac3e5507cb4bb982c93cab3dc870a14e5` | Keep | Independent payout, rank, upline, conversion maturity, bonus and leaderboard financial exclusion boundaries. |
 
 ## Resume procedure
 

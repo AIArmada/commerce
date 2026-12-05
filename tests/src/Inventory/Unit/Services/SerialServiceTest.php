@@ -46,8 +46,8 @@ describe('SerialService', function (): void {
         expect($serial->history)->toHaveCount(1);
     });
 
-    it('find by serial number', function (): void {
-        InventorySerial::factory()->create([
+    it('finds a known serial and returns null for an unknown serial', function (): void {
+        $serial = InventorySerial::factory()->create([
             'serial_number' => 'SN-FIND',
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -57,12 +57,8 @@ describe('SerialService', function (): void {
 
         expect($found)->not->toBeNull();
         expect($found->serial_number)->toBe('SN-FIND');
-    });
-
-    it('find by serial number returns null when not found', function (): void {
-        $found = app(SerialLookupService::class)->findBySerialNumber('NONEXISTENT');
-
-        expect($found)->toBeNull();
+        expect($found->id)->toBe($serial->id);
+        expect(app(SerialLookupService::class)->findBySerialNumber('NONEXISTENT'))->toBeNull();
     });
 
     it('get serials for model', function (): void {
@@ -271,7 +267,7 @@ describe('SerialService', function (): void {
         expect($updated->warranty_expires_at->toDateString())->toBe($newExpiry->toDateString());
     });
 
-    it('get history', function (): void {
+    it('returns complete history and respects its limit', function (): void {
         $serial = $this->service->register($this->item, 'SN-HISTORY', $this->location->id);
         $this->service->reserve($serial->fresh(), 'order-123');
         $this->service->release($serial->fresh());
@@ -279,17 +275,10 @@ describe('SerialService', function (): void {
         $history = app(SerialLookupService::class)->getHistory($serial, 10);
 
         expect($history)->toHaveCount(3);
-    });
 
-    it('get history with limit', function (): void {
-        $serial = $this->service->register($this->item, 'SN-LIMIT', $this->location->id);
-        $this->service->reserve($serial->fresh(), 'order-123');
-        $this->service->release($serial->fresh());
         $this->service->reserve($serial->fresh(), 'order-456');
 
-        $history = app(SerialLookupService::class)->getHistory($serial, 2);
-
-        expect($history)->toHaveCount(2);
+        expect(app(SerialLookupService::class)->getHistory($serial, 2))->toHaveCount(2);
     });
 });
 
