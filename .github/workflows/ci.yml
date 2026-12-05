@@ -321,6 +321,8 @@ jobs:
         run: python3 .github/scripts/test-dune-wrappers.py
       - name: Verify Dune boundary checker semantics
         run: python3 .github/scripts/test-dune-boundaries.py
+      - name: Verify Dune feature and write ownership semantics
+        run: python3 .github/scripts/test-dune-ownership.py
       - name: Verify Dune architecture
         env:
           CHANGED_PACKAGES: ${{ needs.changes.outputs.changed_packages }}
