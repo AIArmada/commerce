@@ -30,7 +30,7 @@ final readonly class ReverseAffiliateConversion
     public function handle(AffiliateConversion $conversion, string $reason): AffiliateConversion
     {
         return $conversion->getConnection()->transaction(function () use ($conversion, $reason): AffiliateConversion {
-            $locked = AffiliateConversion::query()
+            $locked = AffiliateConversion::forOwner()
                 ->whereKey($conversion->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -50,7 +50,9 @@ final readonly class ReverseAffiliateConversion
             $netCommission = (int) $locked->commission_minor + (int) AffiliateConversion::query()->where('parent_conversion_id', $locked->getKey())->where('conversion_type', 'adjustment')->sum('commission_minor');
 
             if ($netCommission === 0) {
-                $locked->update(['status' => ReversedConversion::class]);
+                if (! $locked->update(['status' => ReversedConversion::class])) {
+                    throw new \RuntimeException('Conversion reversal was cancelled.');
+                }
                 $this->accounting->handle($locked, $previousStatus);
                 $this->dispatchReversed($locked, $reason);
 

@@ -14,7 +14,7 @@ interface TrackingLinkAdministration
 
     public function delete(string $linkId): bool;
 
-    public function deleteForAffiliate(string $affiliateId): void;
+    public function deleteForAffiliate(string $affiliateId, bool $preservePublicLinks = false): void;
 
     public function setEnabled(string $linkId, bool $enabled): void;
 

@@ -36,7 +36,7 @@ final readonly class DeleteAffiliate implements AffiliateRemoval
         private MembershipRemovalGuard $memberships,
     ) {}
 
-    public function delete(string $affiliateId): bool
+    public function delete(string $affiliateId, bool $preservePublicLinks = false): bool
     {
         $connection = (new Affiliate)->getConnection();
 
@@ -48,7 +48,7 @@ final readonly class DeleteAffiliate implements AffiliateRemoval
 
         $this->fraud->assertConnection($connection->getName(), spl_object_id($connection));
 
-        return $connection->transaction(function () use ($affiliateId): bool {
+        return $connection->transaction(function () use ($affiliateId, $preservePublicLinks): bool {
             $affiliate = Affiliate::query()->forOwner()->lockForUpdate()->findOrFail($affiliateId);
 
             if ($affiliate->identity_sealed_at !== null
@@ -66,7 +66,7 @@ final readonly class DeleteAffiliate implements AffiliateRemoval
             $this->balances->remove($affiliateId);
             $this->payouts->removeUnusedConfiguration($affiliateId);
             $this->attributions->deleteForAffiliate($affiliateId);
-            $this->links->deleteForAffiliate($affiliateId);
+            $this->links->deleteForAffiliate($affiliateId, $preservePublicLinks);
             $this->fraud->deleteForAffiliate($affiliateId);
             $this->statistics->deleteForAffiliate($affiliateId);
             $this->upline->detachForDeletion($affiliateId);

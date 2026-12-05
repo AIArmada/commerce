@@ -25,7 +25,8 @@
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\MaintainAffiliateRank",
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\DeleteAffiliate",
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\ProvisionAffiliateVoucher",
-      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\MaintainAffiliateNetwork"
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\MaintainAffiliateNetwork",
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\EnsureOwnedAffiliate"
     ]
   },
   "extensions": {}

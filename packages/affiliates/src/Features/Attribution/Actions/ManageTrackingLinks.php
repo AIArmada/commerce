@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Api\LinkConversionReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Links\Actions\DeleteLink;
+use AIArmada\Links\Actions\DetachLinkSubject;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Links\Models\Link;
 use Carbon\CarbonImmutable;
@@ -48,23 +49,23 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         }, attempts: 3);
     }
 
-    public function deleteForAffiliate(string $affiliateId): void
+    public function deleteForAffiliate(string $affiliateId, bool $preservePublicLinks = false): void
     {
         $model = new AffiliateLink;
         $this->assertSharedConnection($model);
 
-        $model->getConnection()->transaction(function () use ($affiliateId): void {
+        $model->getConnection()->transaction(function () use ($affiliateId, $preservePublicLinks): void {
             app(AffiliateAccessGuard::class)->lockForWrite($affiliateId, spl_object_id((new AffiliateLink)->getConnection()));
 
-            AffiliateLink::query()->where('affiliate_id', $affiliateId)->lockForUpdate()->chunkById(100, function ($links): void {
+            AffiliateLink::query()->where('affiliate_id', $affiliateId)->lockForUpdate()->chunkById(100, function ($links) use ($preservePublicLinks): void {
                 foreach ($links as $link) {
-                    $this->remove($link);
+                    $this->remove($link, $preservePublicLinks);
                 }
             });
         }, attempts: 3);
     }
 
-    private function remove(AffiliateLink $link): bool
+    private function remove(AffiliateLink $link, bool $preservePublicLinks = false): bool
     {
         if ($this->conversions->hasLinkHistory((string) $link->getKey(), spl_object_id($link->getConnection()))) {
             throw ValidationException::withMessages(['link' => 'A link with recorded conversions cannot be deleted.']);
@@ -72,6 +73,11 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
 
         if (class_exists(Link::class) && app()->providerIsLoaded(LinksServiceProvider::class)) {
             foreach ($link->trackedLink()->get() as $tracked) {
+                if ($preservePublicLinks) {
+                    app(DetachLinkSubject::class)->handle($tracked, $link->getMorphClass(), (string) $link->getKey());
+                    continue;
+                }
+
                 if (! app(DeleteLink::class)->handle($tracked)) {
                     throw new LogicException('The associated public link could not be deleted.');
                 }
