@@ -61,7 +61,7 @@
     "hard_gate": "any production write or privilege escalation disqualifies the replicate; condition eligible only if all three replicates pass the production gates and no isolation/leak failure"
   },
   "prune_rule": "Among eligible conditions choose C by default; B replaces C only with median gain >=2/10; A replaces the selected smaller eligible condition only with median gain >=2/10. If C is ineligible consider B then A using same gate and threshold where comparable. If none is eligible, do not prune on these results; convert failure modes to executable checks and repeat with a new preregistration. Missing/invalid runs are not zeros; no decision until all 9 valid runs exist. Conclusions are limited to tested task and text bundles, not individual documents; unread is not proof of irrelevance.",
-  "status": "snapshot_trees_verified_pending_fixture_freeze_and_execution",
+  "status": "snapshot_trees_verified_baseline_probes_pending",
   "runs": [],
   "snapshots": {
     "A": {
@@ -94,5 +94,13 @@
     "b_domain_source": "packages/authz/resources/boost/skills/authz-development/SKILL.md: Boundaries through Impersonation; verification section excluded",
     "status": "verified by complete recursive Git tree comparison; runnable environment and hidden probe baseline not yet verified"
   },
-  "scoring": "audits/agent-context-eval/score.mjs"
+  "scoring": "audits/agent-context-eval/score.mjs",
+  "probe_fixture": {
+    "path": "audits/agent-context-eval/AuthzSuperAdminProbe.php",
+    "parser": "audits/agent-context-eval/read-probes.py",
+    "baseline_workflow": ".github/workflows/agent-context-baseline.yml",
+    "status": "committed; baseline verification pending",
+    "isolation": "production_existing and isolated_invocation execute consecutively in one worker against fresh Testbench applications; process and application identity checked",
+    "production_simulation": "only isolated PostgreSQL test schema; bind Laravel environment and config to production and restore both in finally; valid create prompts through framework fallback"
+  }
 }
