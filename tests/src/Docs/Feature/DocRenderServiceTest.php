@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Contracts\DocumentSharing;
 use AIArmada\Docs\Contracts\PdfRenderer;
@@ -26,16 +27,14 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+uses(FreshPostgresSchema::class);
+
 beforeEach(function (): void {
     $connection = DB::connection();
 
     while ($connection->transactionLevel() > 0) {
         $connection->commit();
     }
-});
-
-afterEach(function (): void {
-    $this->artisan('migrate:fresh');
 });
 
 it('renders tiptap json body with merge tags and sanitized text', function (): void {
