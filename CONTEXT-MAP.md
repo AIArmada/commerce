@@ -17,7 +17,7 @@ For the fastest AI-oriented entrypoint, start with `CONTEXT.md` (30 seconds), th
 3. `docs/ai/package-index.json`
 4. `docs/ai/package-manifests.json`
 5. `packages/<pkg>/CONTEXT.md`
-6. `packages/<pkg>/docs/01-overview.md`
+6. the package's indexed `overview` path
 7. the relevant installation, configuration, usage, and troubleshooting pages for the target package
 
 ## Monorepo shape
@@ -161,18 +161,7 @@ Use these routing rules before editing code or docs.
 
 ## Family map
 
-- **Foundation**: `commerce-support`, `authz`, `membership`, `organizations`, `addressing`, `contacting`, `filament-authz`, `filament-commerce-support`, `filament-organizations`, `filament-addressing`, `filament-contacting`, `filament-membership`
-- **Communications**: `communications`, `filament-communications`
-- **Governance and safety**: `moderation`
-- **Knowledge and references**: `references`, `filament-references`
-- **Catalog and identity**: `persons`, `filament-persons`, `customers`, `filament-customers`, `products`, `filament-products`, `inventory`, `filament-inventory`, `pricing`, `filament-pricing`, `tax`, `filament-tax`, `ticketing`, `filament-ticketing`
-- **Growth and incentives**: `promotions`, `filament-promotions`, `vouchers`, `filament-vouchers`, `affiliates`, `filament-affiliates`, `affiliate-network`, `filament-affiliate-network`, `growth`, `filament-growth`, `engagement`, `filament-engagement`, `links`, `filament-links`, `rewards`, `referrals`, `filament-rewards`, `filament-referrals`
-- **Checkout flow**: `cart`, `filament-cart`, `checkout`, `orders`, `filament-orders`, `shipping`, `filament-shipping`, `jnt`, `filament-jnt`
-- **Payments and documents**: `chip`, `filament-chip`, `cashier`, `filament-cashier`, `cashier-chip`, `filament-cashier-chip`, `docs`, `filament-docs`
-- **Analytics and events**: `events`, `filament-events`, `signals`, `filament-signals`
-- **Feedback**: `feedback`, `filament-feedback`
-- **Venue**: `seating`, `filament-seating`
-- **Bundle**: `csuite`
+See the `families` mapping in [package-manifests.json](docs/ai/package-manifests.json) or the grouped [package picker](PACKAGES.md). CI checks both against the Composer package inventory.
 
 ## Editing checklist
 

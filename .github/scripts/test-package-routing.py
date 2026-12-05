@@ -78,6 +78,31 @@ class ContextTests(unittest.TestCase):
         source = SOURCE[:SOURCE.index("1. docs/01-overview.md")] + "- Related package context.\n\n## Guardrails\nDomain policy.\n"
         self.assertEqual(routing.context_errors(source, "example", entry), [])
 
+    def test_picker_pair_family_and_exact_coverage(self):
+        entries = {
+            "example": {"family": "foundation", "paired_package": "filament-example"},
+            "filament-example": {"family": "foundation", "paired_package": "example"},
+            "single": {"family": "venue", "paired_package": None},
+        }
+        source = (
+            "## Foundation — shared, identity, tenancy\n"
+            "| `example` | Domain | example | `filament-example` |\n"
+            "| `filament-example` | UI | admin | `example` |\n"
+            "## Venue / seating\n"
+            "| `single` | Standalone | single | `—` |\n"
+        )
+        self.assertEqual(routing.picker_errors(source, entries), [])
+        for changed in (
+            source.replace("`filament-example` |", "`wrong` |", 1),
+            source.replace("## Venue / seating", "## Feedback"),
+            source.replace("| `single` | Standalone | single | `—` |\n", ""),
+            source + "| `single` | Duplicate | single | `—` |\n",
+            source.replace("| Domain | example |", "| Domain |"),
+            source.replace("| Standalone | single |", "| | single |"),
+        ):
+            self.assertTrue(routing.picker_errors(changed, entries))
+
+
     def test_documentation_index_exact_coverage(self):
         entries = {"example": ENTRY}
         link = "[Example](../packages/example/docs/01-overview.md)"

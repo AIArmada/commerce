@@ -106,6 +106,35 @@ def config_source_link_errors(root, doc, source):
     return errors
 
 
+def picker_errors(source, entries):
+    errors = []
+    packages = []
+    family = None
+    for line in source.splitlines():
+        if line.startswith("## "):
+            label = re.split(r" — | / ", line[3:], maxsplit=1)[0]
+            family = label.lower().replace(" ", "-")
+        if not line.startswith("| `"):
+            continue
+        fields = [field.strip() for field in line.split("|")[1:-1]]
+        if len(fields) != 4 or any(not field for field in fields):
+            errors.append(f"Invalid package picker row: {line}")
+            continue
+        package = fields[0].strip("`")
+        packages.append(package)
+        entry = entries.get(package)
+        if entry is None:
+            continue
+        pair = fields[3].strip("`")
+        if (None if pair == "—" else pair) != entry["paired_package"]:
+            errors.append(f"{package}: package picker pair drift")
+        if family != entry["family"]:
+            errors.append(f"{package}: package picker family drift")
+    if Counter(packages) != Counter(entries.keys()):
+        errors.append("PACKAGES.md picker differs from Composer packages")
+    return errors
+
+
 def validate(root):
     packages = {
         path.parent.name: json.loads(path.read_text(encoding="utf-8"))["name"]
@@ -156,9 +185,7 @@ def validate(root):
             errors.extend(context_errors(context.read_text(encoding="utf-8"), package, entry))
 
     errors.extend(overview_index_errors((root / "docs/index.md").read_text(encoding="utf-8"), entries))
-    picker = (root / "PACKAGES.md").read_text(encoding="utf-8").splitlines()
-    picker_names = [line.split("|")[1].strip().strip("`") for line in picker if line.startswith("| `")]
-    require(Counter(picker_names) == Counter(packages.keys()), "PACKAGES.md picker differs from Composer packages")
+    errors.extend(picker_errors((root / "PACKAGES.md").read_text(encoding="utf-8"), entries))
     bundle = root / "packages/csuite"
     bundle_manifest = json.loads((bundle / "composer.json").read_text(encoding="utf-8"))
     require(bundle_manifest.get("type") == "metapackage", "csuite must remain a Composer metapackage")
