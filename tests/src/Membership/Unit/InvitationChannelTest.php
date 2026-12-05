@@ -125,9 +125,9 @@ it('keeps pending invitations unique per channel and recipient', function (): vo
     ))->toThrow(PendingInvitationExistsException::class);
 
     expect(MembershipInvitation::query()
-            ->where('channel', FakeInvitationChannel::CHANNEL)
-            ->where('recipient', '+60123456789')
-            ->count())->toBe(1);
+        ->where('channel', FakeInvitationChannel::CHANNEL)
+        ->where('recipient', '+60123456789')
+        ->count())->toBe(1);
 
     Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });

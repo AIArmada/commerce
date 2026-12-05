@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Support;
 
-use AIArmada\Membership\Data\InvitationActorData;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Exceptions\AlreadyMemberException;
@@ -72,7 +71,7 @@ final readonly class MembershipRequestConflictGuard
 
     private function matches(Model $user, string $channel, string $recipient): bool
     {
-        return $this->channels->verifyRecipient($channel, $recipient, InvitationActorData::fromUser($user));
+        return $this->channels->verifyRecipient($channel, $recipient, InvitationActorSnapshot::fromUser($user));
     }
 
     private function assertConnections(Model $subject): void

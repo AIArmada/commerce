@@ -42,3 +42,6 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Implemented verified-email actor snapshot after locking, PostgreSQL pending invitation uniqueness, typed duplicate exceptions and shared subject-locked conflict guard. Candidate tests and consumer updates still pending.
 
 - Implemented explicit owner bootstrap and initial-owner approval, protected owner role changes/removals, generalized ownership transfer, and moved membership deletion/role cleanup into HasMembers. Organization create/transfer delegate to the authoritative membership actions. Consumer and candidate CI verification remain pending.
+
+- Candidate `9738bbb3` passed full CI (47516181132). Candidate `2432bc3f` passed PHPStan and Rector but failed Pint and Dune (actor DTO importing Eloquent). Moved actor construction into support and corrected identified formatting; subsequent CI required.
+- Added direct PostgreSQL uniqueness and bidirectional conflict regression tests. Configured invitation model resolver preserves host auditing in package writer and guarded reads; consumer wiring pending.

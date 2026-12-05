@@ -182,11 +182,9 @@ persisted, so an invalid recipient throws `InvalidArgumentException` and no
 invitation row or event is created. An unregistered channel also throws
 instead of silently falling back to email.
 
-Pending invitations are deduplicated within the current owner scope by subject,
-channel, normalized recipient, and role. Repeating the same invitation request returns the existing
-pending invitation without sending another `MembershipInvitationSent` event. A
-new invitation can be created after the previous invitation reaches a terminal
-status. Re-inviting after the expiry deadline transitions the stale row to
+Pending invitations are unique by subject, channel and normalized recipient,
+regardless of role. Duplicate live requests raise `PendingInvitationExistsException`.
+A new invitation can be created after the previous invitation reaches a terminal status. Re-inviting after the expiry deadline transitions the stale row to
 `expired` and creates a fresh invitation with a new event.
 
 After commit, `InvitationChannel::deliver()` receives the private delivery payload.

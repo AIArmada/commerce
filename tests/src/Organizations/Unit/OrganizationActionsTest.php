@@ -70,7 +70,7 @@ it('rejects an ownership transfer to a non-member target', function (): void {
     $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Guarded Circle']);
 
     expect(fn () => TransferOrganizationOwnershipAction::make()->handle($organization, $creator, $outsider))
-        ->toThrow(RuntimeException::class, 'already be an organization member');
+        ->toThrow(RuntimeException::class, 'already be a member');
 });
 
 it('does not allow a second owner through generic membership actions', function (): void {
@@ -79,7 +79,7 @@ it('does not allow a second owner through generic membership actions', function 
     $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Safe Circle']);
 
     expect(fn () => AddMemberAction::make()->handle($organization, $secondUser, MemberRole::Owner))
-        ->toThrow(AuthorizationException::class, 'second owner');
+        ->toThrow(AuthorizationException::class, 'initial ownership assignment or ownership transfer');
 });
 
 it('transitions visibility without changing lifecycle status', function (): void {

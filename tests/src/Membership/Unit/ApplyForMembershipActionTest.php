@@ -126,10 +126,10 @@ it('rejects a pending application for the same subject and applicant', function 
     ))->toThrow(PendingApplicationExistsException::class);
 
     expect(MembershipApplication::query()
-            ->where('subject_id', $this->subject->getKey())
-            ->where('applicant_id', $this->user->getKey())
-            ->where('status', ApplicationStatus::Pending)
-            ->count())->toBe(1);
+        ->where('subject_id', $this->subject->getKey())
+        ->where('applicant_id', $this->user->getKey())
+        ->where('status', ApplicationStatus::Pending)
+        ->count())->toBe(1);
 
     Event::assertDispatchedTimes(MembershipApplicationSubmitted::class, 1);
 });

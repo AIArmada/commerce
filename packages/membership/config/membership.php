@@ -10,6 +10,10 @@ return [
         ],
     ],
 
+    'models' => [
+        'invitation' => AIArmada\Membership\Models\MembershipInvitation::class,
+    ],
+
     'invitations' => [
         'token_length' => 64,
         'default_expiry_days' => 14,

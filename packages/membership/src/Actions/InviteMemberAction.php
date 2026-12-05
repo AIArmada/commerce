@@ -14,6 +14,7 @@ use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Persistence\MembershipUniqueViolation;
 use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Support\LockedMembershipSubject;
+use AIArmada\Membership\Support\MembershipInvitationModel;
 use AIArmada\Membership\Support\MembershipRequestConflictGuard;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
@@ -73,7 +74,7 @@ final class InviteMemberAction
             $subject = $locked->subject();
             $this->subjectGuard->validate($subject);
 
-            if ((new MembershipInvitation)->getConnection() !== $subject->getConnection()) {
+            if (MembershipInvitationModel::make()->getConnection() !== $subject->getConnection()) {
                 throw new InvalidArgumentException('Membership invitations and their subject must share a database connection.');
             }
 
@@ -103,7 +104,7 @@ final class InviteMemberAction
             }
 
             $token = Str::random($tokenLength);
-            $invitation = new MembershipInvitation;
+            $invitation = MembershipInvitationModel::make();
             $invitation->fill([
                 'subject_type' => $subject->getMorphClass(),
                 'subject_id' => $subject->getKey(),
@@ -118,8 +119,7 @@ final class InviteMemberAction
                     throw new RuntimeException('Membership invitation save was cancelled.');
                 }
             } catch (QueryException $exception) {
-                if (MembershipUniqueViolation::matches($exception)
-                    && str_contains(MembershipUniqueViolation::detail($exception), 'membership_invitations_pending_unique')) {
+                if (MembershipUniqueViolation::matches($exception) && str_contains(MembershipUniqueViolation::detail($exception), 'membership_invitations_pending_unique')) {
                     throw new PendingInvitationExistsException('There is already a pending invitation for this recipient.', previous: $exception);
                 }
 
@@ -130,7 +130,7 @@ final class InviteMemberAction
                 invitationId: (string) $invitation->getKey(),
                 channel: $channelName,
                 recipient: $recipient,
-                subjectType: (string) $invitation->subject_type,
+                subjectType: (string) $invitation->getRawOriginal('subject_type'),
                 subjectId: (string) $invitation->subject_id,
                 role: (string) $invitation->role,
                 token: $token,
@@ -159,7 +159,7 @@ final class InviteMemberAction
      */
     private function pendingInvitationQuery(Model $subject, string $channel, string $recipient): Builder
     {
-        return MembershipInvitation::query()
+        return MembershipInvitationModel::make()->newQuery()
             ->where('subject_type', $subject->getMorphClass())
             ->where('subject_id', $subject->getKey())
             ->where('channel', $channel)

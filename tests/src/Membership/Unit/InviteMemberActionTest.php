@@ -112,10 +112,10 @@ it('rejects a pending invitation regardless of requested role', function (): voi
     ))->toThrow(PendingInvitationExistsException::class);
 
     expect(MembershipInvitation::query()
-            ->where('subject_id', $this->subject->getKey())
-            ->where('recipient', 'pending@example.com')
-            ->where('role', MemberRole::Viewer->spatieRoleName())
-            ->count())->toBe(1);
+        ->where('subject_id', $this->subject->getKey())
+        ->where('recipient', 'pending@example.com')
+        ->where('role', MemberRole::Viewer->spatieRoleName())
+        ->count())->toBe(1);
 
     Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });

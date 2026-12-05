@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Actions;
 
-use AIArmada\Membership\Data\InvitationActorData;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationAccepted;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Support\InvitationActorSnapshot;
 use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
@@ -47,7 +47,7 @@ final class AcceptInvitationAction
 
             $lockedInvitation = $this->guard->findInvitationOrFail((string) $guardedInvitation->getKey(), lockForUpdate: true);
 
-            if ($lockedInvitation->subject_type !== $lockedSubject->getMorphClass() || (string) $lockedInvitation->subject_id !== (string) $lockedSubject->getKey()) {
+            if ($lockedInvitation->getRawOriginal('subject_type') !== $lockedSubject->getMorphClass() || (string) $lockedInvitation->subject_id !== (string) $lockedSubject->getKey()) {
                 throw new RuntimeException('Membership request subject changed during processing.');
             }
 
@@ -65,7 +65,7 @@ final class AcceptInvitationAction
 
             $user = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
-            $actor = InvitationActorData::fromUser($user);
+            $actor = InvitationActorSnapshot::fromUser($user);
 
             if (! $this->channels->verifyRecipient((string) $lockedInvitation->channel, (string) $lockedInvitation->recipient, $actor)) {
                 throw new RuntimeException('Invitation recipient identity could not be verified.');
