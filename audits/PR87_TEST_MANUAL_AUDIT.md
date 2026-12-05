@@ -11,21 +11,21 @@
 
 ## Coverage
 
-Reviewed **498/2411** files; 1913 pending. Full coverage is not claimed.
+Reviewed **518/2411** files; 1893 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 166 | 337 | In progress |
+| Addressing | 167 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
-| AffiliateNetwork | 0 | 54 | Pending |
-| Affiliates | 0 | 135 | Pending |
+| AffiliateNetwork | 1 | 54 | In progress |
+| Affiliates | 1 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
-| Cart | 0 | 101 | Pending |
+| Cart | 1 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 0 | 62 | Pending |
+| CashierChip | 1 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
-| Chip | 6 | 94 | In progress |
-| CommerceSupport | 1 | 76 | In progress |
+| Chip | 7 | 94 | In progress |
+| CommerceSupport | 5 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 0 | 34 | Pending |
@@ -34,14 +34,14 @@ Reviewed **498/2411** files; 1913 pending. Full coverage is not claimed.
 | Csuite | 1 | 1 | Reviewed |
 | Customers | 0 | 26 | Pending |
 | demo | 23 | 23 | Reviewed |
-| Docs | 0 | 36 | Pending |
-| Engagement | 0 | 21 | Pending |
+| Docs | 1 | 36 | In progress |
+| Engagement | 1 | 21 | In progress |
 | Events | 51 | 81 | In progress |
-| Feedback | 0 | 15 | Pending |
+| Feedback | 1 | 15 | In progress |
 | FilamentAddressing | 0 | 16 | Pending |
 | FilamentAffiliateNetwork | 0 | 10 | Pending |
 | FilamentAffiliates | 0 | 42 | Pending |
-| FilamentAuthz | 0 | 20 | Pending |
+| FilamentAuthz | 1 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
 | FilamentCart | 6 | 31 | In progress |
 | FilamentCashier | 0 | 18 | Pending |
@@ -74,9 +74,9 @@ Reviewed **498/2411** files; 1913 pending. Full coverage is not claimed.
 | FilamentSignals | 0 | 17 | Pending |
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
-| FilamentVouchers | 0 | 31 | Pending |
+| FilamentVouchers | 1 | 31 | In progress |
 | Growth | 0 | 36 | Pending |
-| Inventory | 0 | 98 | Pending |
+| Inventory | 1 | 98 | In progress |
 | Jnt | 2 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 0 | 24 | Pending |
@@ -92,10 +92,10 @@ Reviewed **498/2411** files; 1913 pending. Full coverage is not claimed.
 | Rewards | 0 | 36 | Pending |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 0 | 73 | Pending |
-| Signals | 0 | 70 | Pending |
+| Signals | 2 | 70 | In progress |
 | Tax | 0 | 31 | Pending |
 | tests/Feature | 1 | 1 | Reviewed |
-| Ticketing | 1 | 26 | In progress |
+| Ticketing | 3 | 26 | In progress |
 | Vouchers | 0 | 56 | Pending |
 | VouchersEngine | 1 | 1 | Reviewed |
 
@@ -656,6 +656,27 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/PapuaNewGuineaGeographyProviderTest.php` | `b78a0da140e0e8d2d4c4833890abfe02a1719cc4` | Consolidate | Consolidate repeated hierarchy and postal fixtures; retain exact single and multi-code checks. |
 | `tests/src/Addressing/Geography/ParaguayGeographyProviderTest.php` | `0ee7e6aa81a40e8f20be7fc63032e377a50d624e` | Consolidate | Consolidate area source fixtures; retain department role and spelling assertions. |
 | `tests/src/Addressing/Geography/PeruGeographyProviderTest.php` | `98d6b8a6e17a572ac6e621fe0de4227f3433d1f8` | Keep | Distinct province and dual postcode regression contracts. |
+
+| `tests/src/Ticketing/Architecture/TicketingArchitectureTest.php` | `6ea668108cb804c09f20df06b8afc087ac95c925` | Keep | Independent prohibition on dependency on Events. |
+| `tests/src/Chip/Arch/PackageArchTest.php` | `510d4b55eebb14b309d788090ece292c4ba56de6` | Keep | Package-specific strict types and host isolation. |
+| `tests/src/CashierChip/Arch/PackageArchTest.php` | `0b60f5c48e929574a837bd47842566b5f0661512` | Keep | Package-specific strict types and host isolation. |
+| `tests/src/Addressing/Support/AddressLineFilterTest.php` | `fee8316b4ab36c8d929c4fe8fd1fe4bfd2c09dd5` | Keep | Preserves zero string while removing blank and null lines. |
+| `tests/src/Cart/Unit/Exceptions/UnknownModelExceptionTest.php` | `a11c68eace92b31d257cb9c3f2a55a5887110d0a` | Keep | Default message and exception hierarchy. |
+| `tests/src/Engagement/EngagementReminderNotificationTest.php` | `9fee6a2d93bac338fa3a8ca5acf62c6bea14c12c` | Keep | Prevents double queue ownership in managed delivery. |
+| `tests/src/Affiliates/Unit/AffiliateNotFoundExceptionTest.php` | `6664702caa4a5c5f15a3b53c04ca6adcbed52617` | Keep | Factory message includes affiliate code and inactive condition. |
+| `tests/src/Ticketing/Feature/FulfillmentListenerRegistrationTest.php` | `7e5f729612e8921927b91128d13371c4fb418872` | Keep | Actual fulfillment listener registration. |
+| `tests/src/CommerceSupport/BoundedResponseBodyStreamTest.php` | `c6340ecd6f3abbe28f5851c604e414b71e9c2b35` | Keep | Exact response limit and rejection of additional bytes. |
+| `tests/src/FilamentAuthz/Unit/PluginTest.php` | `5961e4ceea61a8b0570862f3df2998ca4f3f3971` | Keep | Container scoped identity and lifecycle reset. |
+| `tests/src/CommerceSupport/Feature/PublishMigrationsCommandTest.php` | `a55332abb82f82a32c68f1ad08bc916b8105a6d5` | Keep | Distinct list and dry-run command paths. |
+| `tests/src/Feedback/QuestionTypeRegistryTest.php` | `1823dbe931c8e0033bf65695ddd99c0a2e29d22c` | Keep | Disabled type filtering and no static cache. |
+| `tests/src/Inventory/Unit/ReservationDataTest.php` | `e1e1b8227e2e5d2b1a96f042981a155a47336271` | Keep | Actual immutability of request and outcome snapshots. |
+| `tests/src/FilamentVouchers/Architecture/PackageArchTest.php` | `0a2197a0d969824b4f6c724602cb6418f817a665` | Keep | Package-specific strict types, forbidden helpers and host isolation. |
+| `tests/src/CommerceSupport/StringSimilarityTest.php` | `7f22a70fd24152789a98cdef9e449c8952f78040` | Keep | Independent normalization and similarity scoring boundaries. |
+| `tests/src/AffiliateNetwork/Unit/Support/DnsRecordResolverTest.php` | `f91f9173a41db18c693da1a1fc659daa2c2a3d34` | Keep | Invalid DNS input without leaked PHP warnings. |
+| `tests/src/Signals/Feature/AlertDestinationSchemaTest.php` | `a74fe845281216317cfa2c79a9563f7d9a66b471` | Keep | Actual encrypted destination schema types. |
+| `tests/src/CommerceSupport/SupportModelsUseUuidsTest.php` | `e286fe74c726d42196058cc7e6d043cb0d2d5094` | Keep | UUID model contract across distinct persisted models. |
+| `tests/src/Signals/Feature/AlertDeliveryRebindingTest.php` | `7394dca700cfaab30a600cf729fe4492f529fb5e` | Keep | Mixed public and loopback DNS rejection; retain pending cross-suite guard comparison. |
+| `tests/src/Docs/Unit/Models/DocPaymentTest.php` | `519c2504b2bb1d5276ad1797678d08b567e8d7a2` | Keep | Persisted payment status enum hydration. |
 
 ## Resume procedure
 
