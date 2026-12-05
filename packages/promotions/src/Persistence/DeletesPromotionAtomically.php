@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Auth\Access\AuthorizationException;
+use Throwable;
 
 trait DeletesPromotionAtomically
 {
@@ -30,26 +31,53 @@ trait DeletesPromotionAtomically
             throw new AuthorizationException('Promotion connection differs from the owner write connection.');
         }
 
-        return $connection->transaction(function () use ($connection, $promotionId, $ownerScoped): ?bool {
+        $connection->beginTransaction();
+
+        try {
             $locked = $ownerScoped
                 ? OwnerWriteGuard::findOrFailForOwner(Promotion::class, $promotionId, lockForUpdate: true)
                 : Promotion::on($this->getConnectionName())->whereKey($promotionId)->lockForUpdate()->first();
 
             if (! $locked instanceof Promotion) {
+                $connection->rollBack();
+
                 return false;
             }
 
             $deleted = parent::delete();
 
             if ($deleted !== true) {
+                $connection->rollBack();
+
                 return $deleted;
             }
 
-            $connection->table((string) config('promotions.database.tables.promotionables', 'promotionables'))
-                ->where('promotion_id', $promotionId)
-                ->delete();
+            $connection->commit();
 
             return true;
-        });
+        } catch (Throwable $exception) {
+            $connection->rollBack();
+            $this->exists = true;
+
+            throw $exception;
+        }
+    }
+
+    protected function performDeleteOnModel(): void
+    {
+        $promotionId = $this->getRawOriginal($this->getKeyName());
+
+        if (! is_string($promotionId) || $promotionId !== $this->getKey()) {
+            throw new AuthorizationException('Invalid promotion deletion identity.');
+        }
+
+        $this->setKeysForSaveQuery($this->newModelQuery())->toBase()->delete();
+
+        $this->getConnection()
+            ->table((string) config('promotions.database.tables.promotionables', 'promotionables'))
+            ->where('promotion_id', $promotionId)
+            ->delete();
+
+        $this->exists = false;
     }
 }

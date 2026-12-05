@@ -241,6 +241,24 @@ it('rejects deletion after changing the primary key of a persisted promotion', f
         ->and(Promotion::query()->whereKey($other->id)->exists())->toBeTrue();
 });
 
+it('rejects bulk promotion deletion that bypasses the model lifecycle', function (): void {
+    config()->set('promotions.owner.enabled', false);
+    Schema::table('promotionables', function (Blueprint $table): void {
+        $table->dropForeign(['promotion_id']);
+    });
+
+    $promotion = Promotion::factory()->automatic()->create();
+    $promotion->products()->attach((string) Str::uuid());
+
+    expect(fn () => Promotion::query()->whereKey($promotion->id)->delete())->toThrow(LogicException::class)
+        ->and(fn () => Promotion::query()->whereKey($promotion->id)->forceDelete())->toThrow(LogicException::class)
+        ->and(fn () => Promotion::query()->truncate())->toThrow(LogicException::class)
+        ->and(Promotion::query()->whereKey($promotion->id)->exists())->toBeTrue()
+        ->and(DB::table('promotionables')->where('promotion_id', $promotion->id)->count())->toBe(1)
+        ->and(Promotion::destroy($promotion->id))->toBe(1)
+        ->and(DB::table('promotionables')->where('promotion_id', $promotion->id)->exists())->toBeFalse();
+});
+
 it('rejects duplicate global promotion codes while allowing automatic promotions', function (): void {
     Promotion::factory()->create(['code' => null]);
     Promotion::factory()->create(['code' => null]);

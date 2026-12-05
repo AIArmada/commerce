@@ -15,6 +15,7 @@ use AIArmada\Promotions\Actions\IncrementPromotionUsage;
 use AIArmada\Promotions\Database\Factories\PromotionFactory;
 use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Persistence\DeletesPromotionAtomically;
+use AIArmada\Promotions\Persistence\PromotionBuilder;
 use AIArmada\Promotions\Persistence\PromotionTargetPivot;
 use AIArmada\Promotions\Support\IssuedVoucherTrackingState;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -73,6 +74,8 @@ class Promotion extends Model implements Auditable
     use HasOwnerScopeConfig;
     use HasUuids;
     use LogsCommerceActivity;
+
+    protected static string $builder = PromotionBuilder::class;
 
     protected static string $ownerScopeConfigKey = 'promotions.owner';
 
