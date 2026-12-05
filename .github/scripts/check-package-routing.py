@@ -5,7 +5,6 @@ import sys
 from collections import Counter
 
 
-
 CONTEXT_FIELDS = ("title", "package", "status", "surface", "family")
 CONTEXT_SECTIONS = ("Snapshot", "Read next", "Guardrails")
 DOC_ORDER = ("overview", "configuration", "usage", "troubleshooting", "installation")
@@ -61,6 +60,17 @@ def overview_index_errors(source, entries):
     return []
 
 
+def canonical_doc_errors(source, path):
+    lines = source.splitlines()
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        return [f"{path}: missing YAML frontmatter"]
+    end = lines.index("---", 1)
+    titles = [line.split(":", 1)[1].strip() for line in lines[1:end] if re.match(r"^title\s*:", line)]
+    if len(titles) != 1 or titles[0] in ("", '""', "''", "null", "~"):
+        return [f"{path}: expected exactly one nonempty frontmatter title"]
+    return []
+
+
 def validate(root):
     packages = {
         path.parent.name: json.loads(path.read_text(encoding="utf-8"))["name"]
@@ -97,6 +107,10 @@ def validate(root):
         require(item["overview"] == entry["canonical_docs"]["overview"], f"{package}: overview path drift")
         for path in [item["context"], *entry["canonical_docs"].values()]:
             require(path.startswith(f"packages/{package}/") and (root / path).is_file(), f"{package}: missing or misplaced document: {path}")
+        for path in entry["canonical_docs"].values():
+            doc = root / path
+            if doc.is_file():
+                errors.extend(canonical_doc_errors(doc.read_text(encoding="utf-8"), path))
         require(set(entry["related_packages"]) <= set(packages), f"{package}: unknown related package")
         require(isinstance(entry["owner_scoped"], bool), f"{package}: owner_scoped must be boolean")
         context = root / item["context"]

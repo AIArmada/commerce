@@ -77,13 +77,18 @@ class ContextTests(unittest.TestCase):
         source = SOURCE[:SOURCE.index("1. docs/01-overview.md")] + "- Related package context.\n\n## Guardrails\nDomain policy.\n"
         self.assertEqual(routing.context_errors(source, "example", entry), [])
 
-
     def test_documentation_index_exact_coverage(self):
         entries = {"example": ENTRY}
         link = "[Example](../packages/example/docs/01-overview.md)"
         self.assertEqual(routing.overview_index_errors(link, entries), [])
         for source in ("", link + "\n" + link, link.replace("example/docs", "unknown/docs")):
             self.assertTrue(routing.overview_index_errors(source, entries))
+
+
+    def test_canonical_doc_frontmatter(self):
+        self.assertEqual(routing.canonical_doc_errors("---\ntitle: Overview\n---\n# Overview\n", "overview.md"), [])
+        for source in ("# Overview", "---\nstatus: current\n---", "---\ntitle: \n---", "---\ntitle: A\ntitle: B\n---", "---\ntitle: null\n---", "---\ntitle: A"):
+            self.assertTrue(routing.canonical_doc_errors(source, "overview.md"))
 
 
 if __name__ == "__main__":

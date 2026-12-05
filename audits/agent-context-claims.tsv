@@ -1187,3 +1187,51 @@ demo/README.md	3-29	Demo scope, registered plugins, widgets, seeders and smoke c
 demo/README.md	31-45	Setup and dev commands	restates_code	demo/composer.json scripts	candidate
 demo/README.md	47-88	Seed order, example accounts and routes	restates_code	DatabaseSeeder, demo account seeders and routes; verify exact current facts before deleting consumer quickstart	candidate
 demo/README.md	90-99	Targeted verification and maintaining coverage for demo wiring changes	irreducible_judgment	Select affected behavioral checks by change impact	candidate
+packages/addressing/docs/01-overview.md	7-21,45-53,73-79	Address lineage and ownership, country reference responsibility and non-goals	irreducible_judgment	Domain boundaries and data provenance	candidate
+packages/addressing/docs/01-overview.md	22-25,39-43	Tenant isolation, transactional attachment and deterministic reference import	mechanically_enforceable	Owner isolation, attachment and seed regression coverage to verify	candidate
+packages/addressing/docs/01-overview.md	27-38,55-71	Model, trait, contract and filesystem catalog	restates_code	Source declarations and tree	candidate
+packages/affiliate-network/docs/01-overview.md	7-14,34-57,147-159	Standalone network versus merchant ledger and cross-package responsibilities	irreducible_judgment	Domain boundary and fulfillment semantics	candidate
+packages/affiliate-network/docs/01-overview.md	16-32	Consumer migration instructions for removed API and namespace	irreducible_judgment	Historical release guidance; check actual consumer obligations before pruning	candidate
+packages/affiliate-network/docs/01-overview.md	59-114,127-146,160-168	Feature, model, schema and requirement catalog	restates_code	Feature manifests, migration and Composer source	candidate
+packages/affiliate-network/docs/01-overview.md	89-94,115-126,147-159	Feature write ownership and enrollment/conversion constraints	mechanically_enforceable	Dune checks plus behavior tests; verify exact coverage	candidate
+packages/affiliates/docs/01-overview.md	7-37,44-54,55-94,95-123,133-149	Capability, architecture, integration and requirement inventory	restates_code	Source, config, migrations, Composer; verify unsupported claims before deleting	candidate
+packages/affiliates/docs/01-overview.md	18-22,38-42,124-132	Merchant-versus-network boundary and owner context policy	irreducible_judgment	Cross-package responsibilities and host integration decisions	candidate
+packages/affiliates/docs/01-overview.md	40-42,56-68,77-87,124-132	Owner scope, commission prohibition, payout and fraud constraints	mechanically_enforceable	Behavior and isolation regression tests; confirm coverage	candidate
+packages/authz/docs/01-overview.md	7-27,34-38	UUID roles, permissions, scope services and config catalog	restates_code	Public APIs, config and model declarations	candidate
+packages/authz/docs/01-overview.md	29-32	Authz scope versus owner tuple and UI boundary	irreducible_judgment	Domain identity and isolation model	candidate
+packages/authz/docs/01-overview.md	40-42	Global assignment isolation, scoped impersonation and scope deletion	mechanically_enforceable	Authz behavioral and tenancy tests; verify exact coverage	candidate
+packages/cart/docs/01-overview.md	7-16,25-36,43-51	Cart responsibilities and duplicated storage/event catalog	restates_code	First overview and actual API; duplicate paragraph and list removed	pruned duplicate
+packages/cart/docs/01-overview.md	18-23,55-63	Signals and checkout separation with optional integration setup	irreducible_judgment	Consumer integration choice and package boundary	candidate
+packages/cart/docs/01-overview.md	40-41,65-67	Owner tuple isolation and generated key non-authority	mechanically_enforceable	Owner scoping and cart write tests; repeated prose consolidated	pruned duplicate only
+packages/cashier-chip/docs/01-overview.md	7-17,25-58	Cashier CHIP billing API, persistence and source catalog	restates_code	Package source and config; no provider edits	candidate
+packages/cashier-chip/docs/01-overview.md	19-23,67-74	Billing adapter boundaries and provider-specific flow differences	irreducible_judgment	Verify official provider contract before changing	candidate
+packages/cashier-chip/docs/01-overview.md	60-65	Owner inheritance, webhook/renewal context and orphan isolation	mechanically_enforceable	Owner tests and renewal paths; verify coverage	candidate
+packages/cashier/docs/01-overview.md	7-15,24-35	Multi-gateway APIs, traits and integration catalog	restates_code	Contracts, actions and gateway implementations	candidate
+packages/cashier/docs/01-overview.md	17-22	Gateway-versus-billing boundaries	irreducible_judgment	Cross-package ownership	candidate
+packages/cashier/docs/01-overview.md	37-40	Billable owner validation	mechanically_enforceable	Charge and subscription authorization tests to verify	candidate
+packages/checkout/docs/01-overview.md	7-37,47-58,78-115	Capabilities, dependencies and architecture	restates_code	Composer, feature manifests and action APIs	candidate
+packages/checkout/docs/01-overview.md	18-23,59-77	Checkout orchestration boundary and payment lifecycle	irreducible_judgment	Cross-package sequencing and gateway semantics	candidate
+packages/checkout/docs/01-overview.md	39-46,59-77	Owner validation and safe lifecycle sequencing	mechanically_enforceable	Checkout integration tests and ownership probes; verify coverage	candidate
+packages/checkout/docs/01-overview.md	116-140	Consumer checkout usage example	mechanically_enforceable	Executable API example; compilation and behavior validation pending	candidate
+packages/commerce-support/docs/01-overview.md	9-22,31-119	Shared contract, dependency and architecture inventory	restates_code	Composer and shared API declarations	candidate
+packages/commerce-support/docs/01-overview.md	23-29,120-128	Shared foundation boundary and isolation requirements	irreducible_judgment	Host context and ownership decision	candidate
+packages/commerce-support/docs/01-overview.md	41-44,120-128,137-149	Uncached authorization verdicts and scoped raw reads/cache/filesystem	mechanically_enforceable	Owner context tests and Dune write checks; confirm coverage	candidate
+packages/commerce-support/docs/01-overview.md	129-206	Usage of owner, payment and targeting primitives	mechanically_enforceable	Compile examples and test behavior before pruning	candidate
+packages/communications/docs/01-overview.md	9-26,28-38,40-44,54-56	Domain vocabulary, delivery modes, drivers and contracts	restates_code	Models, enums, container bindings and config	candidate
+packages/communications/docs/01-overview.md	46-53	Notification/queue boundary and owner/DB schema invariants	mechanically_enforceable	Migrations, framework bindings and owner tests; verify exact coverage	candidate
+packages/communications/docs/01-overview.md	58-75	Token, encryption, delivery and policy API transition guidance	irreducible_judgment	Consumer upgrade and security impact; preserve until verified	candidate
+packages/communications/docs/01-overview.md	56,59-75	Webhook, token, encryption and mutation security behavior	mechanically_enforceable	Security behavior and contract tests; coverage pending	candidate
+packages/contacting/docs/01-overview.md	17-21,31-52,54-75	Channel and profile catalog, schema, actions and sample traits	restates_code	Enums, migrations and public APIs; preserve examples for consumers	candidate
+packages/contacting/docs/01-overview.md	9-15,23-29	Contacting versus addressing and engagement boundary	irreducible_judgment	Domain terminology and cross-package responsibilities	candidate
+packages/contacting/docs/01-overview.md	79	Owner context and raw query isolation	mechanically_enforceable	Owner query tests; verify coverage	candidate
+packages/csuite/docs/01-overview.md	9-13,24-43	Bundle dependencies, composition and absence of runtime	mechanically_enforceable	check-package-routing.py verifies metapackage runtime boundary and Composer manifest	existing CI enforcement; consumer overview retained
+packages/csuite/docs/01-overview.md	15-22,45-48	Curated suite intent and per-package owner setup	irreducible_judgment	Bundle selection rationale and host integration	candidate
+packages/customers/docs/01-overview.md	7-24,32-57	Customer identity versus person/organization and domain responsibilities	irreducible_judgment	Cross-package semantics; historical relocation plans need current verification	candidate
+packages/customers/docs/01-overview.md	26-30,66-90,91-134,143-165	Hard dependencies, class/features and integration catalog	restates_code	Composer, source and actions; confirm current provider ownership	candidate
+packages/customers/docs/01-overview.md	17-20,135-142	Explicit person linking and owner-safe customer operations	mechanically_enforceable	Link and owner tests; confirm exact coverage	candidate
+packages/docs/docs/01-overview.md	7-16,24-34	Document output, models, services and package catalog	restates_code	Source classes, migrations, config	candidate
+packages/docs/docs/01-overview.md	18-22	Document output versus upstream business domain	irreducible_judgment	Boundary of responsibilities	candidate
+packages/docs/docs/01-overview.md	36-40	Document owner validation and hashed share capability constraints	mechanically_enforceable	Share-link, download, approval and owner tests; verify coverage	candidate
+packages/engagement/docs/01-overview.md	5-20,28-39,53-103	Interaction concepts, contracts, models and traits	restates_code	Enums, source and bindings	candidate
+packages/engagement/docs/01-overview.md	22-26,50	Engagement versus subject ownership and event attendance	irreducible_judgment	Domain boundary	candidate
+packages/engagement/docs/01-overview.md	42-49,104-110	Duplicate prevention, lifecycle, marker contracts and requirements	mechanically_enforceable	Behavior tests and typed interfaces; confirm coverage	candidate
