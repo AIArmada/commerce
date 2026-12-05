@@ -64,17 +64,20 @@ final class SeatingDriver implements EventSeatingDriver
             return [];
         }
 
-        $holds = $this->ensureSeatHold->handle(
-            mapId: (string) $map->getKey(),
-            quantity: $quantity,
-            mode: $mode,
-            heldByType: $heldByType,
-            heldById: $heldById,
-        );
+        return $map->getConnection()->transaction(function () use ($map, $quantity, $mode, $heldByType, $heldById): array {
+            $map = $this->resolveSeatMap->lockUnchangedAttachment($map);
+            $holds = $this->ensureSeatHold->handle(
+                mapId: (string) $map->getKey(),
+                quantity: $quantity,
+                mode: $mode,
+                heldByType: $heldByType,
+                heldById: $heldById,
+            );
 
-        return array_values($holds
-            ->map(static fn (SeatHold $hold): string => (string) $hold->getKey())
-            ->all());
+            return array_values($holds
+                ->map(static fn (SeatHold $hold): string => (string) $hold->getKey())
+                ->all());
+        });
     }
 
     public function allocateSeats(
@@ -98,20 +101,23 @@ final class SeatingDriver implements EventSeatingDriver
             throw new SeatMapNotFoundException('No active seat map found for the event scope.');
         }
 
-        if ($mode === SeatingMode::GeneralAdmission) {
-            $section = $this->sectionFor(TicketType::query()->findOrFail($ticketTypeId), $map);
+        return $map->getConnection()->transaction(function () use ($map, $mode, $ticketTypeId, $allocatedToType, $allocatedToId, $reference): array {
+            $map = $this->resolveSeatMap->lockUnchangedAttachment($map);
 
-            $allocation = $this->ensureSectionAllocation->handle(
-                sectionId: (string) $section->getKey(),
-                allocToType: $allocatedToType,
-                allocToId: $allocatedToId,
-                reference: $reference,
-            );
+            if ($mode === SeatingMode::GeneralAdmission) {
+                $section = $this->sectionFor(TicketType::query()->findOrFail($ticketTypeId), $map);
 
-            return [(string) $allocation->getKey()];
-        }
+                $allocation = $this->ensureSectionAllocation->handle(
+                    sectionId: (string) $section->getKey(),
+                    allocToType: $allocatedToType,
+                    allocToId: $allocatedToId,
+                    reference: $reference,
+                );
 
-        return $map->getConnection()->transaction(function () use ($map, $mode, $allocatedToType, $allocatedToId, $reference): array {
+                return [(string) $allocation->getKey()];
+            }
+
+
             $holds = $this->ensureSeatHold->handle(
                 mapId: (string) $map->getKey(),
                 quantity: 1,
@@ -180,6 +186,12 @@ final class SeatingDriver implements EventSeatingDriver
             if ($map === null) {
                 throw new SeatMapNotFoundException('No active seat map found for the event scope.');
             }
+
+            if ($map->getConnection() !== $pass->getConnection()) {
+                throw new InvalidArgumentException('The pass and seat map must share a database connection.');
+            }
+
+            $map = $this->resolveSeatMap->lockUnchangedAttachment($map);
 
             if ($seatingMode === SeatingMode::GeneralAdmission) {
                 $this->ensureSectionAllocation->handle(

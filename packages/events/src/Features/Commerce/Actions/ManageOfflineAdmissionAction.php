@@ -313,8 +313,8 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
     private function settle(string $eventId, string $orderId): OfflineAdmissionReceipt
     {
         return $this->connection()->transaction(function () use ($eventId, $orderId): OfflineAdmissionReceipt {
-            $order = $this->lockOrder($orderId);
             EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+            $order = $this->lockOrder($orderId);
             $offline = $this->offlineMetadata($order, $eventId);
 
             $complimentary = (int) $order->grand_total === 0
@@ -326,9 +326,21 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
             }
 
             $registration = $this->registration($eventId, $orderId);
+            $this->registrationsApi->lock($registration->id);
+            $registration = $this->registration($eventId, $orderId);
 
-            if ($this->sync->handle($orderId, Order::class, 'paid', [$registration->id]) !== 1) {
-                throw new InvalidArgumentException('The paid offline admission registration was not synchronized.');
+            if (in_array($registration->status, ['checked_in', 'completed', 'no_show'], true) && $registration->paymentStatus === 'paid') {
+                return $this->receipt($order, $registration->id, $this->registrationsApi->passIdsForRegistration($registration->id));
+            }
+
+            if (! in_array($registration->status, ['pending', 'confirmed'], true)) {
+                throw new InvalidArgumentException('This admission registration cannot be settled in its current state.');
+            }
+
+            if ($registration->paymentStatus !== 'paid' || $registration->status === 'pending') {
+                if ($this->sync->handle($orderId, Order::class, 'paid', [$registration->id]) !== 1) {
+                    throw new InvalidArgumentException('The paid offline admission registration was not synchronized.');
+                }
             }
 
             return $this->receipt($order, $registration->id, $this->issuePasses->handle($registration->id));
@@ -337,6 +349,7 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
 
     private function lockOrder(string $orderId): Order
     {
+
         $order = Order::query()->forOwner(includeGlobal: false)->whereKey($orderId)->lockForUpdate()->firstOrFail();
 
         if ($order->status instanceof Canceled || $order->status instanceof Fraud || $order->status instanceof Refunded || $order->status instanceof Returned) {
