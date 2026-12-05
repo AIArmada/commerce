@@ -17,34 +17,17 @@ test('voucher rules factory creates rules for voucher key', function (): void {
     $rules = $factory->createRules('voucher', ['voucher_code' => 'TEST', 'voucher_id' => 'voucher-test', 'voucher_data' => $snapshot]);
 
     expect($rules)->toBeArray()
-        ->and(count($rules))->toBe(1);
+        ->and(count($rules))->toBe(1)
+        ->and($factory->canCreateRules('voucher'))->toBeTrue()
+        ->and($factory->canCreateRules('other'))->toBeFalse()
+        ->and($factory->getAvailableKeys())->toContain('voucher')
+        ->and($factory->getFallback())->toBeNull();
 });
 
 test('voucher rules factory throws for invalid voucher code', function (): void {
     $factory = new VoucherRulesFactory;
 
     expect(fn () => $factory->createRules('voucher', []))->toThrow(InvalidArgumentException::class);
-});
-
-test('voucher rules factory can create rules for voucher key', function (): void {
-    $factory = new VoucherRulesFactory;
-
-    expect($factory->canCreateRules('voucher'))->toBeTrue()
-        ->and($factory->canCreateRules('other'))->toBeFalse();
-});
-
-test('voucher rules factory get available keys', function (): void {
-    $factory = new VoucherRulesFactory;
-
-    $keys = $factory->getAvailableKeys();
-
-    expect($keys)->toContain('voucher');
-});
-
-test('voucher rules factory get fallback', function (): void {
-    $factory = new VoucherRulesFactory;
-
-    expect($factory->getFallback())->toBeNull();
 });
 
 test('voucher rules factory with fallback', function (): void {
