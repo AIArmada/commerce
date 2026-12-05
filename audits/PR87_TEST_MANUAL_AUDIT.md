@@ -146,6 +146,8 @@
 
 - Follow-up at baseline `8cd0342991bdcfff0a87312eaaf8b5f394a3e1ca`: one full-source review, retained all distinct payment-attempt fencing contracts. Current exact-blob coverage: 2,395/2,410; 15 pending. Runtime verification pending.
 
+- Follow-up at baseline `36306d53db4c3b5861f1af17408cf3424acc0cb3`: one full-source review, retained all distinct rewards authorization contracts. Current exact-blob coverage: 2,396/2,410; 14 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2807,6 +2809,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentRewards/RewardAdminAdaptTest.php` | `e32d30fe525a54c8d38d2b9ba6d703a52464251a` | Consolidate | Standalone held-award approval duplicated approval preceding reversal; carry over held-state and table-visibility assertions. Preserve separate fraud, finance, eligibility, owner and payout lifecycle checks. |
 
 | `tests/src/Checkout/PaymentAttemptClaimFencingTest.php` | `d147ae9f114b073ea48be15144dab82edd932cbf` | Keep | Distinct stale replay, redirect, callback-before-create success and failure, cancelled claim, retry limits, free checkout and frozen request/billable contracts. Similar callback fixtures exercise opposite compensation behavior; retain. |
+
+| `tests/src/Rewards/RewardOwnerScopingTest.php` | `0ecc13b1bc47f7f3df6fd69f37e3cabfe5b78b41` | Keep | Distinct owner contract wrappers, foreign program/award/adjustment/recovery/enrollment guards, refund and reservation replay, expiry, scoped directories, funding, payees and global-program balance isolation. Preserve each independent authorization boundary. |
 
 ## Resume procedure
 
