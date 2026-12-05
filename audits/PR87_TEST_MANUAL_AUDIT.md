@@ -11,14 +11,14 @@
 
 ## Coverage
 
-Reviewed **1057/2410** files; 1353 pending. Full coverage is not claimed.
+Reviewed **1064/2410** files; 1346 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 310 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 14 | 54 | In progress |
-| Affiliates | 23 | 135 | In progress |
+| Affiliates | 30 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
 | Cart | 17 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
@@ -1247,6 +1247,14 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Affiliates/Unit/ProgramCommissionAdministrationTest.php` | `4e91f30a002259639459daaf8e5b2beded11ca1a` | Keep | Program pinning, invalid rates, protected consumed promotion usage and cross-program deletion denial. |
 | `tests/src/Affiliates/Unit/ProgramMembershipControllerTest.php` | `07e430a9c307b93b963a9f991e5b4c1b2128ba35` | Keep | Independent join idempotence, approval/eligibility and membership-state endpoint contracts. |
 | `tests/src/Affiliates/Feature/WebhookRebindingTest.php` | `aafb16fdd69c46b89e077b792c82a4dde2bfc3fd` | Keep | SSRF mixed-DNS rejection with no transport, terminal queue state and concrete pin construction. |
+
+| `tests/src/Affiliates/Unit/EnumsTest.php` | `fa074765709c8e36c148433d5e88c263f7031780` | Keep | Distinct stored enum values, state labels, enum conversion and invalid state rejection. |
+| `tests/src/Affiliates/Unit/BonusConfigTest.php` | `804f09d5199ee7586b16f0a92d1f15dd51702b49` | Consolidate | Settings group assertion belongs with real migrated defaults; retain rule exclusions, unavailable settings and persisted precedence. |
+| `tests/src/Affiliates/Unit/GenerateAffiliateCodeTest.php` | `f18c1f007e02b93567260185e169d789d92b76a8` | Strengthen | Combine absent and empty normalized names, replace probabilistic noncollision check with deterministic case-insensitive collision and retry; reset random generator. |
+| `tests/src/Affiliates/Unit/AffiliateCommissionPromotionTest.php` | `ceb8f4a013ee95a7a27932760f6e9c2ab34e4f50` | Consolidate | Remove unused program and unnecessary affiliate fixtures; combine persisted JSON conditions and immutable date casts; keep negative financial predicates. |
+| `tests/src/Affiliates/Unit/HistoricalRatesTest.php` | `4bdac97c951dd32b3950628cac98c426d248aed5` | Keep | Separate historical stamping, stored rate preference and reporting aggregation; retain all financial cases. |
+| `tests/src/Affiliates/Unit/MultiCurrencyAccountingTest.php` | `4fd8749425da936fa748bef65ee3ef1a1fe0797c` | Consolidate | Duplicate currency query subsumed by real balance routing with exact currency set and amounts; retain same-currency and approved accounting. |
+| `tests/src/Affiliates/Unit/Models/ModelsAuditingAndActivityCoverageTest.php` | `21c45957dd7fe08ea59c0afc58443ff71aaef34f` | Keep | Explicit audit/activity requirements for financial models and exclusion of analytics and free text. |
 
 ## Resume procedure
 

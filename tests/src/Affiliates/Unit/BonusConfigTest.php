@@ -12,10 +12,6 @@ describe('BonusConfig', function (): void {
         Artisan::call('settings:clear-cache');
     });
 
-    it('uses the settings group name', function (): void {
-        expect(AffiliateBonusSettings::group())->toBe('affiliate-bonuses');
-    });
-
     it('excludes performance bonuses from program rule cases', function (): void {
         $cases = CommissionRuleType::programRuleCases();
 
@@ -32,6 +28,7 @@ describe('BonusConfig', function (): void {
     it('ships migration defaults through the normal migrate flow', function (): void {
         $settings = app(AffiliateBonusSettings::class);
 
+        expect(AffiliateBonusSettings::group())->toBe('affiliate-bonuses');
         expect($settings->topPerformerEnabled)->toBeTrue()
             ->and($settings->topPerformerPositions)->toBe([1 => 50000, 2 => 25000, 3 => 10000])
             ->and($settings->recruitmentMinRecruits)->toBe(3)
