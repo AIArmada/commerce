@@ -3,10 +3,12 @@
   "name": "RecipientRouting",
   "owns": {
     "table:communication_destinations": [
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientDestination"
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientDestination",
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SyncSystemEmailDestination"
     ],
     "table:communication_preferences": [
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientPreference"
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientPreference",
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\UpdateRecipientLocale"
     ]
   },
   "extensions": {}

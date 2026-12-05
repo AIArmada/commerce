@@ -10,6 +10,7 @@ use AIArmada\Communications\Features\RecipientRouting\Queries\RecipientReference
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class SaveRecipientDestination
 {
@@ -21,13 +22,15 @@ final readonly class SaveRecipientDestination
         $record = new CommunicationDestination;
 
         return $record->getConnection()->transaction(function () use ($recipient, $attributes, $record, $status): CommunicationDestination {
-            $recipient = $this->recipients->resolve($recipient);
+            $recipient = $this->recipients->resolve($recipient, lockForUpdate: true);
             $record->fill($this->attributes($attributes));
             $record->recipient()->associate($recipient);
             $record->status = $status;
 
             $this->validate($record);
-            $record->save();
+            if (! $record->save()) {
+                throw new RuntimeException('Recipient destination save was cancelled.');
+            }
 
             return $record;
         });
@@ -37,7 +40,7 @@ final readonly class SaveRecipientDestination
     public function update(Model $recipient, CommunicationDestination $record, array $attributes, ?string $status = null): CommunicationDestination
     {
         return $record->getConnection()->transaction(function () use ($recipient, $attributes, $record, $status): CommunicationDestination {
-            $recipient = $this->recipients->resolve($recipient);
+            $recipient = $this->recipients->resolve($recipient, lockForUpdate: true);
 
             if (! $record->exists || $record->getKey() === null) {
                 throw new InvalidArgumentException('Routing record must be persisted.');
@@ -59,7 +62,9 @@ final readonly class SaveRecipientDestination
             }
 
             $this->validate($locked);
-            $locked->save();
+            if (! $locked->save()) {
+                throw new RuntimeException('Recipient destination save was cancelled.');
+            }
 
             return $locked;
         });
