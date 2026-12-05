@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **391/2411** files; 2020 pending. Full coverage is not claimed.
+Reviewed **401/2411** files; 2010 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 59 | 337 | In progress |
+| Addressing | 69 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -538,6 +538,17 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/DenmarkGeographyProviderTest.php` | `e1d0a5f6ba720ae8e0c801f46eb819010d1fa95b` | Consolidate | Share region and municipality source; retain alias, codes and distribution. |
 | `tests/src/Addressing/Geography/DjiboutiGeographyProviderTest.php` | `8b42e0f64b3d69576ec642b73ac0584da886106a` | Consolidate | Share sub-prefecture source; preserve spelling, state seeding and postal coverage. |
 | `tests/src/Addressing/Geography/DominicanRepublicGeographyProviderTest.php` | `27100b6ee1cb75ec3a3e5cafebf1a82f2b96ecf8` | Consolidate | Share source and provider for hierarchy, roles, canonical codes and names; preserve postal duals and exclusions. |
+
+| `tests/src/Addressing/Geography/ElSalvadorGeographyProviderTest.php` | `cfe2b8003c0add6e67cce27ff6d1e2ca2a32e4fe` | Consolidate | Share area source for counts, names, codes and municipality parents; retain exact postal mappings. |
+| `tests/src/Addressing/Geography/EquatorialGuineaGeographyProviderTest.php` | `1b3129e850c84cce2d345f4fd116fa49cd09a601` | Consolidate | Share province source for ISO codes, parent counts and names. |
+| `tests/src/Addressing/Geography/EritreaGeographyProviderTest.php` | `92075a20aa06ac89090eca1c59ea6122e26307cd` | Consolidate | Share region/subregion source; retain all counts, codes, names and excluded IDs. |
+| `tests/src/Addressing/Geography/EswatiniGeographyProviderTest.php` | `1ef4424cab937af260a33804cbe33c47f5522e1a` | Consolidate | Share hierarchy source across four tests; preserve all renames, stable and retired IDs and postal checks. |
+| `tests/src/Addressing/Geography/EthiopiaGeographyProviderTest.php` | `01912e1aa8c2e75491b1368daf193cceb71e5590` | Consolidate | Share region/zone source for distribution, canonical names and excluded IDs. |
+| `tests/src/Addressing/Geography/FijiGeographyProviderTest.php` | `fb9d9cf258217e271baba8cd81f56733c8751261` | Consolidate | Share division and province source; preserve exact ISO identities, names and parent links. |
+| `tests/src/Addressing/Geography/FaroeIslandsGeographyProviderTest.php` | `a6352f1eb3441b7e0a1e6af9700f7a5408825962` | Keep | Distinct hierarchy codes, postal links, duals and exclusions. |
+| `tests/src/Addressing/Geography/FinlandGeographyProviderTest.php` | `a65fe9bb64153858c56eb4e0c31b767e741847aa` | Keep | Distinct municipality identity, retired IDs and post-merger postal links. |
+| `tests/src/Addressing/Geography/FranceGeographyProviderTest.php` | `b0b0bc1afd69ee7d049152de537d7e8a75037927` | Keep | Distinct alias, complete postal integrity and database seeding contracts. |
+| `tests/src/Addressing/Geography/FrenchGuianaGeographyProviderTest.php` | `6c7917e90ce832120cebc8a324931afc354cbdd8` | Keep | Distinct commune names and codes, postal primary mappings. |
 
 ## Resume procedure
 
