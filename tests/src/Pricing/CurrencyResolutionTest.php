@@ -66,7 +66,7 @@ function createCurrencyList(string $currency, bool $isDefault = true, array $ove
     ], $overrides));
 }
 
-it('ignores the default list when its currency differs', function (): void {
+it('applies default price lists only when their currency matches', function (): void {
     $itemId = 'currency-item-' . uniqid();
     $list = createCurrencyList('USD');
 
@@ -83,26 +83,12 @@ it('ignores the default list when its currency differs', function (): void {
 
     expect($result->finalPrice)->toBe(10000)
         ->and($result->discountSource)->toBeNull();
-});
 
-it('applies the default list when its currency matches', function (): void {
-    $itemId = 'currency-item-' . uniqid();
-    $list = createCurrencyList('USD');
+    $matching = $this->calculator->calculate($item, 1, ['currency' => 'USD']);
 
-    Price::create([
-        'price_list_id' => $list->id,
-        'priceable_type' => CurrencyResolutionItem::class,
-        'priceable_id' => $itemId,
-        'amount' => 500,
-        'currency' => 'USD',
-    ]);
-
-    $item = new CurrencyResolutionItem($itemId, 10000);
-    $result = $this->calculator->calculate($item, 1, ['currency' => 'USD']);
-
-    expect($result->finalPrice)->toBe(500)
-        ->and($result->discountSource)->toBe('Price List')
-        ->and($result->currency)->toBe('USD');
+    expect($matching->finalPrice)->toBe(500)
+        ->and($matching->discountSource)->toBe('Price List')
+        ->and($matching->currency)->toBe('USD');
 });
 
 it('ignores prices whose currency differs from their list', function (): void {

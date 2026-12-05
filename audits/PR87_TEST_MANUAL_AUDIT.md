@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **921/2411** files; 1490 pending. Full coverage is not claimed.
+Reviewed **929/2411** files; 1482 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -84,7 +84,7 @@ Reviewed **921/2411** files; 1490 pending. Full coverage is not claimed.
 | Orders | 18 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
-| Pricing | 0 | 18 | Pending |
+| Pricing | 8 | 18 | In progress |
 | Products | 18 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
@@ -1097,6 +1097,15 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Orders/OrderIntegrationListenerTest.php` | `89fffdf9d7a3355a8333f60b06f04c5c7c56f0e7` | Keep | After-commit queue and stale fulfillment suppression versus release. |
 | `tests/src/Orders/OrderTransitionMatrixTest.php` | `0978c507834fd78d737061880c1bef0d7b187739` | Keep | Explicit configured state transition matrix. |
 | `tests/src/Orders/PendingLedgerExerciseTest.php` | `a83e54d2e161d21873ba6cf70559b96fafa9f8c1` | Keep | Crash-reconciliation financial idempotency contract; suite ownership relocation candidate. |
+
+| `tests/src/Pricing/CartBuyablePriceResolverTest.php` | `e94c69cfc5407d9f7f6237ba9ed763268eebc636` | Keep | Calculator adapter forwards exact buyable, quantity and context and maps discount and currency fields. |
+| `tests/src/Pricing/PriceResultDTOTest.php` | `8d2f1259228bc66101787dc2d75585fc374ab243` | Consolidate | Discount predicates, savings formatting and populated/default DTO contracts share fixtures; retain final/original formatting, invalid currency and immutability. |
+| `tests/src/Pricing/TierResolverTest.php` | `964b67a0894fc534c532990b37d970973a2bcfac` | Keep | Active tier selection matrix, inactive list and segment eligibility boundaries. |
+| `tests/src/Pricing/OwnerScopedPricingReferenceTest.php` | `f065c4de78715395f935d049541ba3d0324d0469` | Keep | Invalid classes, abstract models, unresolved morph aliases and default owner-column authorization failures. |
+| `tests/src/Pricing/PricingSettingsTest.php` | `d97fbce0c806d5560f2a5dbc946dc5986cf029a3` | Consolidate | Remove reflection-only property existence checks that restate typed declarations; verify settings group names and public symbol/format methods, retaining each precision and amount case. |
+| `tests/src/Pricing/LifecycleHygieneTest.php` | `362796256bcbddeca0dbe18e0e1d3a7d3437b5b6` | Keep | Deactivation at model and calculator boundaries, application and database default uniqueness, effective-time parsing. |
+| `tests/src/Pricing/PriceListOwnerValidationTest.php` | `8e84a4bbe129f71b0796dbb3c448f374e919450b` | Keep | Distinct customer and segment cross-tenant guards, disabled owner scope enforcement, and independent stored owner defaults. |
+| `tests/src/Pricing/CurrencyResolutionTest.php` | `e2582336dfa55de21f8ad1e0ce261ce2ea984546` | Consolidate | Matching and mismatching default-list currencies use one fixture; retain separate mismatched price, customer, segment, tier, explicit list and per-currency default cases. |
 
 ## Resume procedure
 
