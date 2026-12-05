@@ -25,7 +25,7 @@ beforeEach(function (): void {
     $this->batch->save();
 });
 
-test('persists batch attributes and defaults', function (): void {
+test('persists batch attributes, defaults and metadata', function (): void {
     $this->batch->refresh();
 
     expect($this->batch->id)->toBeUuid();
@@ -44,6 +44,11 @@ test('persists batch attributes and defaults', function (): void {
     expect($this->batch->cancelled_at)->toBeNull();
     expect($this->batch->failed_at)->toBeNull();
     expect($this->batch->expires_at)->toBeNull();
+
+    $this->batch->update(['metadata' => ['campaign_id' => 'CAM-123', 'segment' => 'new-users']]);
+    $fresh = CommunicationBatch::find($this->batch->id);
+
+    expect(CanonicalJson::normalize($fresh->metadata))->toBe(CanonicalJson::normalize(['campaign_id' => 'CAM-123', 'segment' => 'new-users']));
 });
 
 test('relates communications and cascade deletes them', function (): void {
@@ -63,11 +68,4 @@ test('relates communications and cascade deletes them', function (): void {
     $this->batch->delete();
 
     expect(Communication::query()->count())->toBe(0);
-});
-
-test('stores metadata as array', function (): void {
-    $this->batch->update(['metadata' => ['campaign_id' => 'CAM-123', 'segment' => 'new-users']]);
-    $fresh = CommunicationBatch::find($this->batch->id);
-
-    expect(CanonicalJson::normalize($fresh->metadata))->toBe(CanonicalJson::normalize(['campaign_id' => 'CAM-123', 'segment' => 'new-users']));
 });

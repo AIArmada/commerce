@@ -2877,6 +2877,24 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Engagement/TraitDelegateParityTest.php` | `5f8e324c9976135c4f745e35dad85f201bfe3a7e` | Retain | Public trait and manager share persisted follow identity and follower count. |
 | `tests/src/Pricing/OwnerScopedPricingReferenceTest.php` | `13958eb7716603316efbf45dcecd3f3c741c70b1` | Consolidate | Parameterize invalid concrete/non-model/abstract references; preserve broken aliases and default-column authorization controls. |
 
+## Post-merge reconciliation — 10 additional files
+
+- Reviewed 10 additional full sources and refined the previously reviewed configuration test to preserve the original nonproduction enabled path. Six redundant test declarations removed, 38 net test lines removed; no whole-file removals or production/workflow changes. Current conventional inventory: 2,176/2,413 matching reviewed hashes; 237 remaining. CI pending.
+
+| File | Reviewed blob | Disposition | Reason |
+| --- | --- | --- | --- |
+| `tests/src/Checkout/ApplyDiscountsStepIsolationTest.php` | `ad7a0e97d0eb775b2b824fd9367aaedcb29a0478` | Retain | Session-specific compensation and disabled-provider isolation are distinct boundaries. |
+| `tests/src/Addressing/Support/GeoDistanceTest.php` | `c6c6034167506ad59e93d1b79e6669d906db3c44` | Retain | Retain independent spherical edge cases, radius clamping, pole reach and executed PostgreSQL haversine SQL. |
+| `tests/src/Affiliates/Unit/ProgramCatalogControllerTest.php` | `6ef4f99cfaa868b1ad51f9d1e6623cce09a9cf60` | Retain | Index/show contracts, resolved rate, draft/missing/malformed IDs and disabled catalog. |
+| `tests/src/Membership/Unit/MembershipUniqueViolationTest.php` | `9b90f2265e287a7815ff2c9bb46d9508b6d89962` | Consolidate | Remove mislabeled SQLite case duplicating identical PostgreSQL SQLSTATE and exception-class checks; retain normalized detail assertion. |
+| `tests/src/Ticketing/Feature/CreateTicketTypeTest.php` | `7a605341edf26619f3528b735161cf8dc6174615` | Retain | Creation and hidden/public query filtering with persisted identities. |
+| `tests/src/Communications/CommunicationBatchTest.php` | `1c4bbaf0b0b96ddaa2d5686a196789061c37432a` | Consolidate | Share persisted defaults and metadata update fixture; keep relationship and cascade lifecycle separate. |
+| `tests/src/Addressing/Actions/CreateAddressSnapshotNavigationLinksTest.php` | `490bcd4c4a2e03d865ea22481da44b901c2623bb` | Retain | Model and DTO source paths are distinct, including Google identifiers. |
+| `tests/src/Orders/OrderTaxAggregateTest.php` | `35a0d13e6d7bb13ac65048e262853a87dc551a80` | Consolidate | Single end-to-end taxed-cart fixture preserves all order, line, invoice and receipt monetary assertions. |
+| `tests/src/Moderation/InstallationTest.php` | `39f7b1014b70f5f20840a4be594f275c461642cb` | Consolidate | Group provider/config, model identity and physical schema checks while keeping singleton contract. |
+| `tests/src/Persons/Database/MigrationIndexesTest.php` | `20daabb1ebb6665dcc97d19b70ee11068ee25063` | Retain | Direct-write uniqueness violations, primary name action and PostgreSQL-generated affiliation UUIDs. |
+| `tests/src/CommerceSupport/ValidatesConfigurationTest.php` | `1b16c19c3b39f1a04a4720ae91ab3a109ce97a25` | Consolidate | Preserve original enabled nonproduction branch alongside explicit production enabled/disabled cases. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

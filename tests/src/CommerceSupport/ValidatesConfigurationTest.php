@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 
-it('respects configuration validation in the production console', function (bool $enabled): void {
+it('respects configuration validation in console environments', function (string $targetEnvironment, bool $enabled): void {
     $environment = app()->environment();
     $previous = config('chip.validate_config');
-    app()->instance('env', 'production');
+    app()->instance('env', $targetEnvironment);
     config()->set('chip.validate_config', $enabled);
 
     $validator = new class
@@ -36,6 +36,7 @@ it('respects configuration validation in the production console', function (bool
         config()->set('chip.validate_config', $previous);
     }
 })->with([
-    'disabled' => false,
-    'enabled' => true,
+    'production disabled' => ['production', false],
+    'production enabled' => ['production', true],
+    'testing enabled' => ['testing', true],
 ]);
