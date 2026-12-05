@@ -131,3 +131,23 @@ Follow-up at `67a8eb59fedf6a30a0247ffb43cb2fbde5ac91a8`: 50 additional complete 
 | `tests/src/Rewards/Ledgers/Support/FakeRewardBenefitCouponFulfillment.php` | `1cf2037234163ad27f9b0f410bee8aeeb70e815d` | Retain | Deterministic issue/usage/revoke boundary with independent negative cases. |
 | `tests/src/AffiliateCashPosting/Support/cash-post-race-worker.php` | `886d9f569d1bf53a7604f85986dd11b1b9a330a3` | Retain | Independent process performs real award posting behind start gate. |
 | `tests/src/FilamentInventory/Fixtures/TestOwnerResolver.php` | `5c22a55ba8f0b0cabd113eb49975c19ec6d0bdbd` | Remove | Identical implementation to shared FixedOwnerResolver; all three identified consumers migrated. |
+
+Follow-up at `8c3efbbfd6ab61ec9a55ca4d67fe544b14735080`: 15 additional complete support source reviews; 124/146 current files reviewed, 22 remain unread. Fixture usage checks remain outstanding. No conventional test declarations or production code changed.
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/Addressing/AddressingDatabaseTestCase.php` | `127e1a6966d14cff04d480552eaa389e3b2b662c` | Retain | Lean database harness with dedicated owner and model tables; distinct from geography data case. |
+| `tests/src/AffiliateNetwork/AffiliateNetworkTestCase.php` | `46fcdc55ad7de20ed1ddeb8dd67d542725abf1d4` | Retain | Isolated network migrations, media and owner fixture. |
+| `tests/src/Affiliates/AffiliatesTestCase.php` | `f9a9282d6d5423a8018b6e66b89b8e7fc1cfaae5` | Retain | Distinct affiliate, cart and order fixture scope. |
+| `tests/src/Cashier/CashierTestCase.php` | `b0e827f5f4a65c63de5a91c02f194c129816a726` | Retain | Wrapper gateway configuration and independent integer-key billing schema. |
+| `tests/src/Engagement/Fixtures/EngagementSubject.php` | `6b10eb9a6af49057ddc71b84ddbc36aea0602bbb` | Retain | Implements seven engagement contracts with distinct morph identity and policy controls. |
+| `tests/src/FilamentAuthz/FilamentAuthzTestCase.php` | `4a8122683adc1a942368a2db338a8bf481d638a3` | Retain | Scoped authorization schema and permission configuration. |
+| `tests/src/Fixtures/TaxGeography.php` | `364a72fafc717b6902c64bce32e08f745ba6df1b` | Retain | Real geographic reference subsets and special Malaysian territory links. |
+| `tests/src/Growth/PresentationTestSupport.php` | `03ce6e00f2cffc12c67057656fe6063c7835ef4b` | Retain | Owner-scoped experiment, identity and request/session fixtures. |
+| `tests/src/Signals/SignalsTestCase.php` | `ebd4a08dae14b48589307d292b0ef60418b804e3` | Retain | Lean signals integration with browser middleware and owner policies. |
+| `tests/src/Support/PostgresTestDatabase.php` | `ed1366805e029e603b34038f01948f4c44191986` | Retain | Critical disposable database guard, PostgreSQL 19 validation and worker schema isolation. |
+| `tests/src/Rewards/Core/RewardCoreRaceWorker.php` | `773bd346847b033cae86a089a95cebe124292680` | Retain | Independent process publishes, enrolls and reaccepts under contention. |
+| `tests/src/Rewards/Ledgers/RewardPayoutRaceWorker.php` | `86ea1fe1590cb4981ed429f9f11e80ff601222b7` | Retain | Independent payout request, confirmation and cancellation races. |
+| `tests/src/Rewards/Core/Support/RewardCoreWorkerDb.php` | `85d306ca5d6037c9b0079b70855b02774c304b81` | Retain | Similar to ledger harness, but separate database namespace and configuration; candidate for deliberate shared implementation, not deletion. |
+| `tests/src/Rewards/Ledgers/Support/RewardLedgerWorkerDb.php` | `c6916b454fbd3717392d92818e486fed6a333ede` | Retain | Distinct ledger namespace, suffix length and explicit timezone; preserve destructive-operation guards. |
+| `tests/src/CashierChip/CashierChipTestCase.php` | `ba8140e7b3a57f413f3d26ba9b5532809f834ce9` | Simplify | Use canonical FixedOwnerResolver instead of equivalent anonymous implementation; remove unreachable factory includes (wrong parent path), both factories are present and Composer PSR-4 autoloads them. |
