@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **401/2411** files; 2010 pending. Full coverage is not claimed.
+Reviewed **421/2411** files; 1990 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 69 | 337 | In progress |
+| Addressing | 89 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -549,6 +549,27 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/FinlandGeographyProviderTest.php` | `a65fe9bb64153858c56eb4e0c31b767e741847aa` | Keep | Distinct municipality identity, retired IDs and post-merger postal links. |
 | `tests/src/Addressing/Geography/FranceGeographyProviderTest.php` | `b0b0bc1afd69ee7d049152de537d7e8a75037927` | Keep | Distinct alias, complete postal integrity and database seeding contracts. |
 | `tests/src/Addressing/Geography/FrenchGuianaGeographyProviderTest.php` | `6c7917e90ce832120cebc8a324931afc354cbdd8` | Keep | Distinct commune names and codes, postal primary mappings. |
+
+| `tests/src/Addressing/Geography/EstoniaGeographyProviderTest.php` | `1ce12973d5876691a2ef1e609eccd26564800d62` | Consolidate | Share county and municipality source; preserve exact names, codes and postal duals. |
+| `tests/src/Addressing/Geography/GeorgiaGeographyProviderTest.php` | `ef85156594e27aab5d6a80134186c8b8a1966446` | Consolidate | Combine role search tests on one seeded database and postcode checks on one collection; preserve positive and negative role assertions. |
+| `tests/src/Addressing/Geography/GermanyGeographyProviderTest.php` | `15f22f4657f1d7f654f04a1e74c9615f022e672e` | Consolidate | Share hierarchy source; retain distinct rural/urban identities and names. |
+| `tests/src/Addressing/Geography/GhanaGeographyProviderTest.php` | `4508929cf1958979812f1e290dbec005fa46aae3` | Consolidate | Share hierarchy source and preserve both present and absent category IDs. |
+| `tests/src/Addressing/Geography/GuatemalaGeographyProviderTest.php` | `095627f85c91544b7bcca927907e9979680bf577` | Consolidate | Share hierarchy source; preserve exact county codes, names and parent identities. |
+| `tests/src/Addressing/Geography/GeographyProviderContractTest.php` | `7a13a9c2cd543a2bf891ecf5e974a29cd0069fdc` | Consolidate | Validate row shape, size, markup and parent references in one provider pass; preserve all failure diagnostics. |
+| `tests/src/Addressing/Geography/FrenchPolynesiaGeographyProviderTest.php` | `02c61c6402a2d941ddda5bc25b60a30ee84aa2dc` | Keep | Distinct hierarchy and multi-leg postal mapping contracts. |
+| `tests/src/Addressing/Geography/FrenchSouthernTerritoriesGeographyProviderTest.php` | `c0ef10a4983ed02d9a008182ba65c2e35a7e806b` | Keep | District codes and type/level cardinality. |
+| `tests/src/Addressing/Geography/GabonGeographyProviderTest.php` | `4cab1850beb53fa58528fc4700b42c6dc5283ac2` | Keep | Department distribution, exact names, codes and removed district. |
+| `tests/src/Addressing/Geography/GambiaGeographyProviderTest.php` | `57358964c6af6f8ddd7d232ae35f504820577794` | Keep | Region and city hierarchy, counts and parent IDs. |
+| `tests/src/Addressing/Geography/GeographyProviderSeedShard1Test.php` | `08c66adb8eb335d7e4f842317f9573a8e91ea2f4` | Keep | Distinct round-robin provider partition; retain parallel seed coverage. |
+| `tests/src/Addressing/Geography/GeographyProviderSeedShard2Test.php` | `a44a11b9336c81fcaad58d191290b619fa6391ac` | Keep | Distinct round-robin provider partition; retain parallel seed coverage. |
+| `tests/src/Addressing/Geography/GeographyProviderSeedShard3Test.php` | `85b148d91b1facca9710df600ecaceb89e567631` | Keep | Distinct round-robin provider partition; retain parallel seed coverage. |
+| `tests/src/Addressing/Geography/GeographyProviderSeedShard4Test.php` | `ee461e945d4b249a852ac350a0468ddd249f55bf` | Keep | Distinct round-robin provider partition; retain parallel seed coverage. |
+| `tests/src/Addressing/Geography/GreeceGeographyProviderTest.php` | `708c72eabb7f101d3f7be0f5d6b2f722b4f3246e` | Keep | Distinct hierarchy and postcode retargets. |
+| `tests/src/Addressing/Geography/GreenlandGeographyProviderTest.php` | `9ff06a4c59b0308831aed75c6cbda477ac6662c9` | Keep | Municipality identity, postal distribution and excluded codes. |
+| `tests/src/Addressing/Geography/GrenadaGeographyProviderTest.php` | `a9fd927a2cc5eac68137b3f196ae44c8b84044cb` | Keep | All parish and dependency code identities. |
+| `tests/src/Addressing/Geography/GuadeloupeGeographyProviderTest.php` | `8b5e92cd91cee2d2368e6fac00a4fef5431d3dab` | Keep | Distinct commune identity and postal mappings and exclusions. |
+| `tests/src/Addressing/Geography/GuamGeographyProviderTest.php` | `89040870a8ecc6666e1259a0d5fd629e48f28d6b` | Keep | Canonical village names and ZIP mappings and exclusions. |
+| `tests/src/Addressing/Geography/GuernseyGeographyProviderTest.php` | `096a6dedb23ff61e6c775d5445f345b9b83cebcb` | Keep | Parish and dependency identities; distinct multi-leg postal mappings. |
 
 ## Resume procedure
 
