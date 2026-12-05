@@ -146,3 +146,21 @@ it('renders expired pending invitations as expired', function (): void {
         ->and(InvitationsRelationManager::effectiveStatus($invitation))->toBe(InvitationStatus::Expired);
     expect(fn () => invitationAction('revoke', $manager)->record($invitation)->call())->toThrow(HttpException::class);
 });
+
+it('rejects duplicate pending invitations at the relation action boundary', function (): void {
+    [$org, $owner, $manager] = invitationOrganization();
+    $invitation = app(InviteMemberAction::class)->handle($org, 'duplicate@example.com', MemberRole::Viewer, $owner);
+
+    try {
+        invitationAction('invite', $manager)->call([
+            'data' => ['channel' => 'email', 'recipient' => 'DUPLICATE@example.com', 'role' => MemberRole::Admin->value],
+        ]);
+
+        $this->fail('Expected a controlled membership conflict.');
+    } catch (HttpException $exception) {
+        expect($exception->getStatusCode())->toBe(422);
+    }
+
+    expect($org->invitations()->where('recipient', 'duplicate@example.com')->count())->toBe(1)
+        ->and($invitation->fresh()->role)->toBe(MemberRole::Viewer->spatieRoleName());
+});

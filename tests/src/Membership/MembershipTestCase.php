@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\DefaultTeamResolver;
 use Spatie\Permission\PermissionRegistrar;
@@ -109,6 +110,10 @@ abstract class MembershipTestCase extends BaseTestCase
     {
         parent::setUpDatabase();
 
+        Schema::table('users', function (Blueprint $table): void {
+            $table->timestampTz('email_verified_at')->nullable();
+        });
+
         Schema::dropIfExists('membership_applications');
         Schema::create('membership_applications', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -165,6 +170,8 @@ abstract class MembershipTestCase extends BaseTestCase
             $table->index('token');
             $table->index('invited_by');
         });
+
+        DB::statement("CREATE UNIQUE INDEX membership_invitations_pending_unique ON membership_invitations (subject_type, subject_id, channel, recipient) WHERE status = 'pending'");
 
         Schema::dropIfExists('test_subjects');
         Schema::create('test_subjects', function (Blueprint $table): void {

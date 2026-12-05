@@ -13,6 +13,7 @@ use AIArmada\Engagement\Enums\ResponseStatus;
 use AIArmada\Engagement\Enums\ShareStatus;
 use AIArmada\Engagement\Enums\SubscriptionStatus;
 use AIArmada\Engagement\Features\Counters\Models\EngagementCounter;
+use AIArmada\Engagement\Features\Interactions\Actions\DeleteSubjectEngagementAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollection;
@@ -305,4 +306,48 @@ it('never reuses or removes a globally visible collection item from a tenant wri
     });
 
     expect($globalItem->newQueryWithoutScopes()->findOrFail($globalItem->id)->removed_at)->toBeNull();
+});
+
+it('deletes only the selected subject engagement and matching owner collection items', function (): void {
+    config(['engagement.owner.enabled' => true, 'engagement.owner.include_global' => true]);
+
+    $owner = User::factory()->create();
+    $actor = engagementActor();
+    $otherActor = engagementActor();
+    $subject = engagementSubject();
+    $otherSubject = engagementSubject();
+    $manager = app(ManageInteractionsAction::class);
+
+    [$globalBookmark, $globalResponse] = OwnerContext::withOwner(null, fn (): array => [
+        $manager->bookmark($actor, $subject),
+        $manager->respond($actor, $subject, 'going'),
+    ]);
+
+    OwnerContext::withOwner($owner, function () use ($manager, $actor, $otherActor, $subject, $otherSubject, $globalBookmark, $globalResponse): void {
+        $bookmark = $manager->bookmark($actor, $subject);
+        $going = $manager->respond($actor, $subject, 'going');
+        $archived = $manager->bookmark($otherActor, $subject);
+        $manager->archiveBookmark($otherActor, $subject);
+        $interested = $manager->respond($otherActor, $subject, 'interested');
+        $unrelated = $manager->bookmark($actor, $otherSubject);
+        $collection = BookmarkCollection::query()->create([
+            'name' => 'Subject cleanup',
+            'visibility' => 'private',
+            'status' => 'active',
+        ]);
+        $manager->addBookmarkToCollection($actor, $bookmark, $collection);
+        $item = BookmarkCollectionItem::query()->forOwner()->where('bookmark_id', $bookmark->id)->firstOrFail();
+
+        app(DeleteSubjectEngagementAction::class)->execute($subject, BookmarkStatus::Active, 'going');
+
+        expect($bookmark->fresh())->toBeNull()
+            ->and($going->fresh())->toBeNull()
+            ->and($item->fresh())->toBeNull()
+            ->and($collection->fresh())->not->toBeNull()
+            ->and($archived->fresh())->not->toBeNull()
+            ->and($interested->fresh())->not->toBeNull()
+            ->and($unrelated->fresh())->not->toBeNull()
+            ->and($globalBookmark->newQueryWithoutScopes()->find($globalBookmark->id))->not->toBeNull()
+            ->and($globalResponse->newQueryWithoutScopes()->find($globalResponse->id))->not->toBeNull();
+    });
 });

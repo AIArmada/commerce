@@ -2,15 +2,19 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
+use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Actions\ChangeMemberRoleAction;
 use AIArmada\Membership\Actions\RemoveMemberAction;
+use AIArmada\Membership\Actions\TransferOwnershipAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -311,3 +315,68 @@ final class VetoedMembershipPivot extends Pivot
         static::saving(static fn (): bool => false);
     }
 }
+
+it('protects initial ownership and transfers it only between existing members', function (): void {
+    $target = User::query()->create(['name' => 'New owner', 'email' => 'new-owner@example.com', 'password' => 'secret']);
+
+    expect(fn () => AddMemberAction::make()->handle($this->subject, $this->user, MemberRole::Owner))
+        ->toThrow(AuthorizationException::class);
+
+    AddMemberAction::make()->bootstrapOwner($this->subject, $this->user);
+    AddMemberAction::make()->handle($this->subject, $target, MemberRole::Viewer);
+
+    expect(fn () => AddMemberAction::make()->bootstrapOwner($this->subject, $target))->toThrow(AuthorizationException::class)
+        ->and(fn () => RemoveMemberAction::make()->handle($this->subject, $this->user))->toThrow(AuthorizationException::class)
+        ->and(fn () => ChangeMemberRoleAction::make()->handle($this->subject, $this->user, MemberRole::Admin))->toThrow(AuthorizationException::class)
+        ->and(fn () => ChangeMemberRoleAction::make()->handle($this->subject, $target, MemberRole::Owner))->toThrow(AuthorizationException::class);
+
+    TransferOwnershipAction::make()->handle($this->subject, $this->user, $target);
+
+    expect($this->subject->members()->wherePivot('role', MemberRole::Owner->spatieRoleName())->sole()->is($target))->toBeTrue()
+        ->and($this->subject->members()->whereKey($this->user->getKey())->sole()->pivot->role)->toBe(MemberRole::Admin->spatieRoleName())
+        ->and(fn () => TransferOwnershipAction::make()->handle($this->subject, $this->user, $target))->toThrow(AuthorizationException::class);
+});
+
+it('rolls back both ownership role changes when authz assignment fails', function (): void {
+    $target = User::query()->create(['name' => 'New owner', 'email' => 'new-owner@example.com', 'password' => 'secret']);
+
+    AddMemberAction::make()->bootstrapOwner($this->subject, $this->user);
+    AddMemberAction::run($this->subject, $target, MemberRole::Viewer);
+
+    $api = Mockery::mock(RoleAdministrationApi::class);
+    $api->shouldReceive('revokeRole')->once();
+    $api->shouldReceive('ensureRole')->once()->andReturn(new RoleRecord('role-id', 'admin', 'web', (string) $this->subject->getKey()));
+    $api->shouldReceive('assignRole')->once()->andThrow(new RuntimeException('Assignment failed'));
+    $this->app->instance(RoleAdministrationApi::class, $api);
+
+    expect(fn () => TransferOwnershipAction::run($this->subject, $this->user, $target))
+        ->toThrow(RuntimeException::class, 'Assignment failed')
+        ->and($this->subject->members()->whereKey($this->user->getKey())->sole()->pivot->role)->toBe(MemberRole::Owner->spatieRoleName())
+        ->and($this->subject->members()->whereKey($target->getKey())->sole()->pivot->role)->toBe(MemberRole::Viewer->spatieRoleName());
+});
+
+it('removes membership pivots and mapped roles during subject deletion but preserves users', function (): void {
+    AddMemberAction::make()->bootstrapOwner($this->subject, $this->user);
+
+    TestSubject::$vetoDeletion = true;
+
+    try {
+        expect($this->subject->delete())->toBeFalse()
+            ->and($this->subject->members()->count())->toBe(1);
+    } finally {
+        TestSubject::$vetoDeletion = false;
+    }
+
+    expect($this->subject->delete())->toBeTrue()
+        ->and($this->subject->members()->count())->toBe(0)
+        ->and(User::query()->whereKey($this->user->getKey())->exists())->toBeTrue();
+
+    setPermissionsTeamId($this->subject->getKey());
+
+    try {
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Owner->spatieRoleName()))->toBeFalse();
+    } finally {
+        setPermissionsTeamId(null);
+    }
+});

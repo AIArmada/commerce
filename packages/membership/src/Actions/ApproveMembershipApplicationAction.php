@@ -14,6 +14,7 @@ use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -28,6 +29,20 @@ final class ApproveMembershipApplicationAction
     ) {}
 
     public function handle(MembershipApplication $application, Model $reviewer, MemberRole $role, ?string $note = null): void
+    {
+        if ($role === MemberRole::Owner) {
+            throw new AuthorizationException('Use explicit initial ownership approval.');
+        }
+
+        $this->approve($application, $reviewer, $role, $note);
+    }
+
+    public function approveInitialOwner(MembershipApplication $application, Model $reviewer, ?string $note = null): void
+    {
+        $this->approve($application, $reviewer, MemberRole::Owner, $note);
+    }
+
+    private function approve(MembershipApplication $application, Model $reviewer, MemberRole $role, ?string $note): void
     {
         MembershipUserModel::assertPersisted($reviewer);
 
@@ -50,7 +65,7 @@ final class ApproveMembershipApplicationAction
 
             $lockedApplication = $this->guard->findApplicationOrFail((string) $guardedApplication->getKey(), lockForUpdate: true);
 
-            if ($lockedApplication->subject_type !== $lockedSubject->getMorphClass() || (string) $lockedApplication->subject_id !== (string) $lockedSubject->getKey()) {
+            if ($lockedApplication->getRawOriginal('subject_type') !== $lockedSubject->getMorphClass() || (string) $lockedApplication->subject_id !== (string) $lockedSubject->getKey()) {
                 throw new RuntimeException('Membership request subject changed during processing.');
             }
 
@@ -74,7 +89,11 @@ final class ApproveMembershipApplicationAction
                 throw new RuntimeException('Membership application approval was cancelled.');
             }
 
-            AddMemberAction::make()->handle($locked, $applicant, $role, requireNew: true);
+            if ($role === MemberRole::Owner) {
+                AddMemberAction::make()->bootstrapOwner($locked, $applicant);
+            } else {
+                AddMemberAction::make()->handle($locked, $applicant, $role, requireNew: true);
+            }
 
             $lockedSubject->getConnection()->afterCommit(static function () use ($lockedApplication): void {
                 MembershipApplicationApproved::dispatch($lockedApplication);

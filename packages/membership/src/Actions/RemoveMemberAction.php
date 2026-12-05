@@ -43,7 +43,7 @@ final class RemoveMemberAction
 
             $role = MemberRole::fromSpatieRoleName((string) $this->members->role($member));
 
-            if ($protectOwner && ($role === null || $role === MemberRole::Owner)) {
+            if ($role === MemberRole::Owner || ($protectOwner && $role === null)) {
                 throw new AuthorizationException('Protected membership role.');
             }
 
