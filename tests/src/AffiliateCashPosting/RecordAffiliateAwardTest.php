@@ -54,40 +54,27 @@ function cashPostBalanceFor(Affiliate $affiliate, string $currency): ?AffiliateB
         ->first();
 }
 
-test('posts the exact amount below the commercial minimum without clamping', function (): void {
+test('posts the exact amount outside commercial limits without clamping', function (int $amount, string $key): void {
     config()->set('affiliates.commissions.minimum_minor', 5000);
     config()->set('affiliates.commissions.maximum_minor', 10000);
     bindCashPostAllow();
     $recipient = $this->makeRecipient();
 
-    $result = app(RecordAffiliateAward::class)->post((string) $recipient->getKey(), $this->awardKey('below-min'), 100, 'MYR');
+    $result = app(RecordAffiliateAward::class)->post((string) $recipient->getKey(), $this->awardKey($key), $amount, 'MYR');
 
     expect($result->disposition)->toBe(AffiliateOutcomeDisposition::Created)
-        ->and($result->conversion?->commissionMinor)->toBe(100)
+        ->and($result->conversion?->commissionMinor)->toBe($amount)
         ->and($result->conversion?->commissionCurrency)->toBe('MYR');
 
     $balance = cashPostBalanceFor($recipient, 'MYR');
     expect($balance)->not->toBeNull()
-        ->and((int) $balance->available_minor)->toBe(100)
-        ->and((int) $balance->lifetime_earnings_minor)->toBe(100)
+        ->and((int) $balance->available_minor)->toBe($amount)
+        ->and((int) $balance->lifetime_earnings_minor)->toBe($amount)
         ->and((int) $balance->holding_minor)->toBe(0);
-});
-
-test('posts the exact amount above the commercial maximum without clamping', function (): void {
-    config()->set('affiliates.commissions.minimum_minor', 5000);
-    config()->set('affiliates.commissions.maximum_minor', 10000);
-    bindCashPostAllow();
-    $recipient = $this->makeRecipient();
-
-    $result = app(RecordAffiliateAward::class)->post((string) $recipient->getKey(), $this->awardKey('above-max'), 250000, 'MYR');
-
-    expect($result->disposition)->toBe(AffiliateOutcomeDisposition::Created)
-        ->and($result->conversion?->commissionMinor)->toBe(250000);
-
-    $balance = cashPostBalanceFor($recipient, 'MYR');
-    expect((int) $balance->available_minor)->toBe(250000)
-        ->and((int) $balance->lifetime_earnings_minor)->toBe(250000);
-});
+})->with([
+    'below minimum' => [100, 'below-min'],
+    'above maximum' => [250000, 'above-max'],
+]);
 
 test('approved awards credit available with a dedicated UTC approved timestamp', function (): void {
     bindCashPostAllow();
@@ -170,11 +157,7 @@ test('paid reversed unknown and non-string statuses are refused at creation', fu
     $action = app(RecordAffiliateAward::class);
 
     foreach ([PaidConversion::class, ReversedConversion::class, 'paid', 'reversed', 'nope', 42] as $status) {
-        try {
-            $action->post((string) $recipient->getKey(), $this->awardKey('bad-status'), 100, 'MYR', ['status' => $status]);
-            $this->fail('Status refusal expected.');
-        } catch (InvalidArgumentException) {
-        }
+        expect(fn () => $action->post((string) $recipient->getKey(), $this->awardKey('bad-status'), 100, 'MYR', ['status' => $status]))->toThrow(InvalidArgumentException::class);
     }
 
     expect(AffiliateConversion::query()->where('affiliate_id', $recipient->getKey())->count())->toBe(0)
@@ -187,11 +170,7 @@ test('non-positive amounts are refused with zero effects', function (): void {
     $action = app(RecordAffiliateAward::class);
 
     foreach ([0, -1, -999999] as $amount) {
-        try {
-            $action->post((string) $recipient->getKey(), $this->awardKey('bad-amount'), $amount, 'MYR');
-            $this->fail('Amount refusal expected.');
-        } catch (InvalidArgumentException) {
-        }
+        expect(fn () => $action->post((string) $recipient->getKey(), $this->awardKey('bad-amount'), $amount, 'MYR'))->toThrow(InvalidArgumentException::class);
     }
 
     expect(AffiliateConversion::query()->where('affiliate_id', $recipient->getKey())->count())->toBe(0);
@@ -203,11 +182,7 @@ test('malformed currencies are refused with zero effects', function (): void {
     $action = app(RecordAffiliateAward::class);
 
     foreach (['', 'US', 'USDD', '12$', 'M Y R'] as $currency) {
-        try {
-            $action->post((string) $recipient->getKey(), $this->awardKey('bad-ccy'), 100, $currency);
-            $this->fail('Currency refusal expected.');
-        } catch (InvalidArgumentException) {
-        }
+        expect(fn () => $action->post((string) $recipient->getKey(), $this->awardKey('bad-ccy'), 100, $currency))->toThrow(InvalidArgumentException::class);
     }
 
     expect(AffiliateConversion::query()->where('affiliate_id', $recipient->getKey())->count())->toBe(0);
@@ -219,11 +194,7 @@ test('malformed award keys are refused with zero effects', function (): void {
     $action = app(RecordAffiliateAward::class);
 
     foreach (['', '   ', str_repeat('k', 192), "bad\0key"] as $key) {
-        try {
-            $action->post((string) $recipient->getKey(), $key, 100, 'MYR');
-            $this->fail('Key refusal expected.');
-        } catch (InvalidArgumentException) {
-        }
+        expect(fn () => $action->post((string) $recipient->getKey(), $key, 100, 'MYR'))->toThrow(InvalidArgumentException::class);
     }
 
     expect(AffiliateConversion::query()->where('affiliate_id', $recipient->getKey())->count())->toBe(0);
@@ -249,11 +220,7 @@ test('unknown and attribution-bearing attributes are refused', function (): void
     ];
 
     foreach ($forbidden as $name => $value) {
-        try {
-            $action->post((string) $recipient->getKey(), $this->awardKey('bad-attr'), 100, 'MYR', [$name => $value]);
-            $this->fail("Attribute [{$name}] refusal expected.");
-        } catch (InvalidArgumentException) {
-        }
+        expect(fn () => $action->post((string) $recipient->getKey(), $this->awardKey('bad-attr'), 100, 'MYR', [$name => $value]))->toThrow(InvalidArgumentException::class);
     }
 
     expect(AffiliateConversion::query()->where('affiliate_id', $recipient->getKey())->count())->toBe(0);
@@ -279,11 +246,7 @@ test('malformed metadata references and occurred_at are refused', function (): v
     ];
 
     foreach ($badShapes as $attributes) {
-        try {
-            $action->post((string) $recipient->getKey(), $this->awardKey('bad-shape'), 100, 'MYR', $attributes);
-            $this->fail('Shape refusal expected.');
-        } catch (InvalidArgumentException) {
-        }
+        expect(fn () => $action->post((string) $recipient->getKey(), $this->awardKey('bad-shape'), 100, 'MYR', $attributes))->toThrow(InvalidArgumentException::class);
     }
 
     expect(AffiliateConversion::query()->where('affiliate_id', $recipient->getKey())->count())->toBe(0);
@@ -422,11 +385,8 @@ test('key recorded under another backing type cannot be reused as an award', fun
         'status' => PendingConversion::class,
     ]);
 
-    try {
-        app(RecordAffiliateAward::class)->post((string) $recipient->getKey(), $key, 1200, 'MYR');
-        $this->fail('Backing-type mismatch failure expected.');
-    } catch (InvalidArgumentException) {
-    }
+    expect(fn () => app(RecordAffiliateAward::class)->post((string) $recipient->getKey(), $key, 1200, 'MYR'))
+        ->toThrow(InvalidArgumentException::class);
 
     expect(AffiliateConversion::query()->where('idempotency_key', hash('sha256', $key))->count())->toBe(1)
         ->and(cashPostBalanceFor($recipient, 'MYR'))->toBeNull();
@@ -539,11 +499,8 @@ test('connection mismatch fails closed with zero effects', function (): void {
     ));
     $otherConnection = app('db')->connection('cashpost_other');
 
-    try {
-        app(AffiliateProfileReader::class)->lock((string) $recipient->getKey(), spl_object_id($otherConnection));
-        $this->fail('Connection failure expected.');
-    } catch (LogicException) {
-    }
+    expect(fn () => app(AffiliateProfileReader::class)->lock((string) $recipient->getKey(), spl_object_id($otherConnection)))
+        ->toThrow(LogicException::class);
 
     expect(AffiliateConversion::query()->where('affiliate_id', $recipient->getKey())->count())->toBe(0);
 });
@@ -668,11 +625,7 @@ test('award key hashes the exact identity and validates bounds', function (): vo
         ->and($key->idempotencyKey())->toBe(hash('sha256', 'cashpost:award:1'));
 
     foreach (['', str_repeat('k', 192), "nul\0key"] as $bad) {
-        try {
-            AffiliateAwardKey::parse($bad);
-            $this->fail('Key validation expected.');
-        } catch (InvalidArgumentException) {
-        }
+        expect(fn () => AffiliateAwardKey::parse($bad))->toThrow(InvalidArgumentException::class);
     }
 });
 
