@@ -22,7 +22,10 @@ use RuntimeException;
 
 final readonly class UpdateParticipantAttendanceAction
 {
-    public function __construct(private CatalogApi $catalog) {}
+    public function __construct(
+        private CatalogApi $catalog,
+        private ParticipantAttendancePass $passes,
+    ) {}
 
     public function handle(ParticipantAttendanceData $data, ParticipantAttendanceStatus $status): ParticipantAttendanceMutation
     {
@@ -65,7 +68,7 @@ final readonly class UpdateParticipantAttendanceAction
             }
 
             $passId = $status !== ParticipantAttendanceStatus::NotRecorded
-                ? ParticipantAttendancePass::resolve($participant, $occurrenceId, $data->sessionId)
+                ? $this->passes->resolve($data->participantId, $occurrenceId, $data->sessionId)
                 : null;
 
             if ($passId !== null) {
@@ -78,7 +81,7 @@ final readonly class UpdateParticipantAttendanceAction
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($status !== ParticipantAttendanceStatus::NotRecorded && ParticipantAttendancePass::resolve($participant, $occurrenceId, $data->sessionId) !== $passId) {
+            if ($status !== ParticipantAttendanceStatus::NotRecorded && $this->passes->resolve($data->participantId, $occurrenceId, $data->sessionId) !== $passId) {
                 throw new InvalidArgumentException('The participant pass changed during attendance recording.');
             }
 
