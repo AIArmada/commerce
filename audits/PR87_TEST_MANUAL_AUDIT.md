@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1105/2410** files; 1305 pending. Full coverage is not claimed.
+Reviewed **1113/2410** files; 1297 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -25,7 +25,7 @@ Reviewed **1105/2410** files; 1305 pending. Full coverage is not claimed.
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 28 | 94 | In progress |
-| CommerceSupport | 49 | 76 | In progress |
+| CommerceSupport | 57 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 7 | 34 | In progress |
@@ -1300,6 +1300,15 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/CommerceSupport/OwnerContextJobTest.php` | `1660e65dd359e57485acc7a92833cb5d06fa0f19` | Keep | Scoped job execution, exception restoration, missing owner, unspecified vs explicit global scope and invalid identity pairs. |
 | `tests/src/CommerceSupport/JsonColumnTypeConfigTest.php` | `64caa44f76343e7213e7d53e4613693b41a5b07a` | Keep pending sync | Obsolete JSON override compatibility checks include vacuous fallback assertions; main no longer contains this file after PostgreSQL-only consolidation. Resolve by adopting main deletion during synchronization, not duplicating PR 85 changes. |
 | `tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php` | `19cbfd720db218802c79cab73aee2fcadf5ca453` | Keep | Separate source namespace and Composer dependency boundaries for support and addressing packages; verify against architecture lints at final pass. |
+
+| `tests/src/CommerceSupport/CommerceNavigationTest.php` | `70d721d6420e99ff049ce2ec5844d993b0c6ff24` | Consolidate | Builder installation already asserted by per-panel idempotence; retain group ordering, visibility, plugin registration and request-local caching. |
+| `tests/src/CommerceSupport/Concerns/HasCommerceAuditTest.php` | `002e6d2069167cfcffe81b64b3d5084ea6e4a237` | Consolidate | Explicit include and default exclusion checks share their respective fixtures; retain redaction, sensitive fields, threshold and tags. |
+| `tests/src/CommerceSupport/CrossConnectionTransactionTest.php` | `737f99247cdf7aa769334b87b729e4b8fa222b6b` | Keep pending sync | Distinct commit and rollback callback ordering, outer transaction rejection and legitimate null return. Main already uses isolated PostgreSQL connections; adopt its version during synchronization. |
+| `tests/src/CommerceSupport/LikeSearchTest.php` | `f7e51c5beca1a260d93da1456c590b76b26b8a5b` | Keep pending sync | Preserve literal wildcard matching, prefix/suffix, bindings and nested identifier expression checks. Main removes obsolete MySQL and SQLite coverage; reconcile after synchronization. |
+| `tests/src/CommerceSupport/PinnedHttpClientTest.php` | `417a49602a564519bd126fe9a68b4ce56a728ca2` | Keep | Separate pinning bypass vectors, redirect policies and POST-to-GET body removal; security-sensitive transport contracts retained. |
+| `tests/src/CommerceSupport/PublicHttpUrlGuardTest.php` | `18bb4b5e3d8e4ce23301110e47340cbc84c181b9` | Keep | Distinct SSRF address ranges, resolver failure, mixed DNS results, IPv6 pin formatting and test opt-in lifecycle. |
+| `tests/src/CommerceSupport/SupportServiceProviderTest.php` | `8eb721899de0b956a73b4efd869510b304c1bc47` | Keep | Optional dependency and owner resolver configuration boundaries, runtime migration registration and webhook migration gating. |
+| `tests/src/CommerceSupport/OwnerWriteGuardTest.php` | `843dd7db285a24af8ff59946e26e1986b585927f` | Strengthen | Assert exact owned and explicitly allowed global record identities; retain cross-owner denial, disabled and unscoped models, pinned scope and malformed UUID rejection. |
 
 ## Resume procedure
 
