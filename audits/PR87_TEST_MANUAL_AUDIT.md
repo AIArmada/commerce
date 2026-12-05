@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **199/2420** files; 2221 pending. Full coverage is not claimed.
+Reviewed **214/2420** files; 2206 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -34,7 +34,7 @@ Reviewed **199/2420** files; 2221 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 0 | 36 | Pending |
 | Engagement | 0 | 21 | Pending |
-| Events | 14 | 81 | In progress |
+| Events | 29 | 81 | In progress |
 | Feedback | 0 | 15 | Pending |
 | FilamentAddressing | 0 | 16 | Pending |
 | FilamentAffiliateNetwork | 0 | 10 | Pending |
@@ -304,6 +304,22 @@ Reviewed **199/2420** files; 2221 pending. Full coverage is not claimed.
 | `tests/src/Events/Regression/FreeRegistrationIdempotencyTest.php` | `6b2e731b22a37c8aa39376b98faa2a644f500a6c` | Keep | Idempotent batch identity and single confirmation dispatch. |
 | `tests/src/Events/Regression/RefundScopeGuardTest.php` | `58aa4e5fb61365dc54d157dfca9bea0da71cc52b` | Keep | Cross-event refund rejected before authorization. |
 | `tests/src/Events/Regression/SelfReferencingTableAliasTest.php` | `83337395d17b6a3a5e0902731178a2a108f71f2e` | Consolidate | Keep per-model table override; duplicate eager-load assertion moved to stronger EventModeScopes keeper. |
+
+| `tests/src/Events/EventOccurrenceCapacityTest.php` | `0e43ea1cf521a7d586bfbfb80fb741ea0c11cb2e` | Keep | Capacity computation with pending, no-show and completed participant statuses. |
+| `tests/src/Events/Regression/ClassificationRaceAndUpcomingQueryTest.php` | `b0b73d194e746230025e577aca7e0966b5c5637f` | Keep | Transaction remains usable after duplicate sync and exact next occurrence ordering with exclusion. |
+| `tests/src/Events/EventMediaTest.php` | `15e7cc3933a9e49b24c6ed60f987489476089d3e` | Keep | Scope-specific collections, conversion profile, configurable replacement and structured media relationship. |
+| `tests/src/Events/MigrationLintTest.php` | `40e39ac56aac08eb9f892d3c3135cc7d3b0b28af` | Consolidate | Scan each migration once for UUID and prohibited schema patterns; retain dedicated index and inherited defaults assertions. |
+| `tests/src/Events/OwnershipExceptionsMachineCheckTest.php` | `d2b0a7e4accca2be4b9a4a9e260289051869df9a` | Keep | Exact allowlist of intentionally unscoped event models. |
+| `tests/src/Events/EventRegistrationScopeTest.php` | `ce3077e4c0bbcd62a0a2c6d090fcb07ad577b5d4` | Keep | Free/optional, open-door and required predicates plus persistence identity projection. |
+| `tests/src/Events/EventChangeChainTest.php` | `0aa9487ed7a756ee47cd5ff32afa82b31cef8395` | Keep | Cancellation log/update without recipients and actual communication dispatch with recipient are distinct. |
+| `tests/src/Events/EventTicketTypePricingConsistencyObserverTest.php` | `4a2e77f05e1b622fa891c9fa509379bdd7edce65` | Strengthen | Check exact persisted prices and absence after typed exceptions; retain event, occurrence, session and mixed-price boundaries. |
+| `tests/src/Events/Regression/SubmissionConversionAndModerationLockTest.php` | `7718e2a8336fe615cad99c4cc8916f7784fe0e11` | Keep | Duplicate conversion/approval and missing attached event failures. |
+| `tests/src/Events/EventLifecycleWorkflowTest.php` | `bf855caebbde4bd11fbd1eed4432e930aa1b5ac0` | Consolidate | Canonical publication keeper and one archive reload; retain all transition and error branches. |
+| `tests/src/Events/EventSessionRelationsTest.php` | `56bd87f66c77d80958af3a73a9b824b6223d8d80` | Strengthen | Assert exact relationship IDs and persisted demotion of former primary. |
+| `tests/src/Events/BatchCreateOccurrencesActionTest.php` | `f6bb24a797cfdc1348a37fbc1460305ee3f9b35c` | Consolidate | Single three-occurrence batch verifies omitted, explicit and blank ticket-code behavior. |
+| `tests/src/Events/Regression/TemplateScopeAndOverrideGuardTest.php` | `47c9699f28a21dea4f8a8606ad9e297e60917c45` | Strengthen | Assert unlisted override is ignored as well as normalized title; retain guarded and foreign-owner rejection. |
+| `tests/src/Events/EventCreationTest.php` | `f07b8279b0936231a592efa9dcefa8b7a41d6232` | Consolidate | Draft creation and occurrence identity in one test; duplicate publication moved to lifecycle keeper, cancellation retained. |
+| `tests/src/Events/Regression/PromotionAndWaitlistOrderingTest.php` | `14372af7316a523e1733a0a8a9ede098db819700` | Keep | Individual and scope promotion, ordering, capacity and cancelled lifecycle boundaries. |
 
 Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
 
