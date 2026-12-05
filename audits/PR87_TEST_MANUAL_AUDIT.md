@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1146/2410** files; 1264 pending. Full coverage is not claimed.
+Reviewed **1154/2410** files; 1256 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -32,10 +32,10 @@ Reviewed **1146/2410** files; 1264 pending. Full coverage is not claimed.
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 3 | 26 | In progress |
+| Customers | 4 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
-| Docs | 15 | 36 | In progress |
-| Engagement | 7 | 21 | In progress |
+| Docs | 16 | 36 | In progress |
+| Engagement | 10 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 2 | 15 | In progress |
 | FilamentAddressing | 6 | 16 | In progress |
@@ -85,7 +85,7 @@ Reviewed **1146/2410** files; 1264 pending. Full coverage is not claimed.
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 19 | 53 | In progress |
+| Products | 22 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
@@ -1347,6 +1347,15 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Orders/OrderProcessingCheckTest.php` | `67c66bfb9ecdb4530a679f33db35bb3e0e23c366` | Strengthen | Replace trivial method existence and result type assertions with real pending-order threshold changes and health result metadata. |
 | `tests/src/Orders/OrderTaxAggregateTest.php` | `2587e0ff15b7598643faf472bf41a54a8f92a161` | Keep | Financial total reconciliation and invoice/receipt integration exercise separate contracts. |
 | `tests/src/Orders/PaymentValidationTest.php` | `68591175fa15c143aa70a222e86b40c66e26be11` | Consolidate | Share payable order for nonpositive and excessive amount rejection; retain earlier-payment balance, replay and blank identity. |
+
+| `tests/src/Engagement/CounterReconciliationTest.php` | `dd92028dc1db93192945cba44f7761a1fda12db7` | Keep | Exact keyed and total counter reconciliation and rollback on canceled write are distinct. |
+| `tests/src/Engagement/PolicyEnforcementTest.php` | `c3cf96a3490d9f245708022fb3312955c65c760e` | Keep | Seven distinct authorization entry points with a common denying policy. |
+| `tests/src/Engagement/SubscriptionReminderServiceTest.php` | `8dffb3a98837e3e2bf9f2059029fe2715e3ba9f1` | Consolidate | Check active creation and persisted unsubscribe in one lifecycle; keep mute, renewal, and reminder cases. |
+| `tests/src/Customers/MassAssignmentGuardTest.php` | `4978db243b90892e5bdf9926a496f6b01871478e` | Consolidate | Exercise all forbidden and allowed customer fields together; retain identity guards on four related models. |
+| `tests/src/Docs/Unit/Models/DocApprovalTest.php` | `f9b973a404c725c564c3ac2867901d9fadf91d53` | Keep | Approval and rejection transitions, expiry boundaries, unauthorized and settled-decision rejection. |
+| `tests/src/Products/CollectionRulesTest.php` | `f8288200aadb2006fe35f402f88b712b252318f8` | Keep | Guarded field rejection, operator/value validation, allowed filters, rebuild and stale rules. |
+| `tests/src/Products/GlobalUniquenessTest.php` | `33bfe83e8a62d1c0fa673a4712b8815885976ef5` | Clarify | Global duplicate case actually checks slug uniqueness, not SKU; correct name without removing cross-owner SKU coverage. |
+| `tests/src/Products/IdentityIndexTest.php` | `8b0367741f8baeba9bbbe17d9d74363872bc9677` | Keep | Category hierarchy and null locale unique indexes plus final schema contract. |
 
 ## Resume procedure
 
