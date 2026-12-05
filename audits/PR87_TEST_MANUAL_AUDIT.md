@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1081/2410** files; 1329 pending. Full coverage is not claimed.
+Reviewed **1094/2410** files; 1316 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -25,7 +25,7 @@ Reviewed **1081/2410** files; 1329 pending. Full coverage is not claimed.
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 28 | 94 | In progress |
-| CommerceSupport | 25 | 76 | In progress |
+| CommerceSupport | 38 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 7 | 34 | In progress |
@@ -1274,6 +1274,20 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Cart/Feature/Core/InputValidationRegressionTest.php` | `0ef770b26dda63f152d75d55da85e1281d14f2c1` | Keep | Atomic invalid batch, quantity parsing, unit conversions, one-time conversion and owner-scoped write regression coverage. |
 | `tests/src/Cart/Feature/Conditions/ApplyCustomValidationTest.php` | `bc40ab004a96d9a394524a3419f4c890b8d7e229` | Consolidate | Dataset retains both nonnumeric and fractional order rejection, distinct from malformed target, nonscalar values and reserved identity fields. |
 | `tests/src/Cart/Feature/Money/MoneyIntegrationTest.php` | `8424aacb48b9c37a77df4c4570dc8b02c75d2520` | Simplify | Remove duplicate subtotal assertion and unused float demonstration; strengthen actual combined total while retaining rounding and currency cases. |
+
+| `tests/src/CommerceSupport/CanonicalSlugTest.php` | `18ae4a4d728245d30b2b00ebff7d3f5ded3d1ee8` | Consolidate | Changed slug and timestamp preservation share one persisted fixture; retain unchanged, dirty, new and recorder-failure paths. |
+| `tests/src/CommerceSupport/UniqueSlugTest.php` | `337f4df691dad8bbe4f8b4c28f35eec858b01f26` | Consolidate | Single lifecycle verifies base, first collision and second collision before suffixing; preserve truncation, key exclusion and scoped behavior. |
+| `tests/src/CommerceSupport/MoneyFormatterTest.php` | `941457ee244c6c17d730fef68dd41e76474d08c0` | Keep | Distinct currency precision, symbols, signed amounts, strict major/minor input types and large integer rounding contracts. |
+| `tests/src/CommerceSupport/ExchangeRateResolverTest.php` | `d49b8ba68a4e7a947ced18457aeeb051691927eb` | Keep | Pure financial resolution with nonfinite and unrepresentable cross-rate rejection, identity and historical snapshots. |
+| `tests/src/CommerceSupport/ConfigExchangeRateProviderTest.php` | `48c7d89932d0126ac68bd76b372cd2fb9b46e971` | Consolidate | Unlisted base inverse rate already asserted by cross-rate case; keep distinct configuration, invalid rates and dated partial overlays. |
+| `tests/src/CommerceSupport/PayloadDiffTest.php` | `920653fe1cd98f9f53c33b9cfc62094731bd4e2f` | Keep | Distinct semantic comparison of dates, enums, arrays, mappings, IDs and objects. |
+| `tests/src/CommerceSupport/SignatureValidatorTest.php` | `6d5f01b70a819b3d6b53408be29ed127ddb59f9a` | Keep | Actual HMAC validation, scheme normalization, malformed signatures and timestamp rejection. |
+| `tests/src/CommerceSupport/CommerceHealthCheckTest.php` | `8abe82c65bcf8cf24280b67f37989f04c76b0476` | Keep | Separate concrete success, exception translation and helper result metadata contracts. |
+| `tests/src/CommerceSupport/CommerceHealthWidgetTest.php` | `0b57b1dabb5c61d7e2f86f563774cbec39743136` | Keep | Explicit permission, alternate Filament auth guard and once-per-instance stored results retrieval. |
+| `tests/src/CommerceSupport/Concerns/LogsCommerceActivityTest.php` | `deca0a248eb9cc97fa266cccd56c82dbc7618b5b` | Keep | Event description customization and sensitive default attribute exclusion; options construction checked separately. |
+| `tests/src/CommerceSupport/CustomAuditDifferencesTest.php` | `09f1034ece04124c11278325eab7b1be9942f807` | Consolidate | Assert captured old/new payload and normal state restoration on one dispatch; keep listener failure and no-change cases. |
+| `tests/src/CommerceSupport/HasPaymentStatusTest.php` | `4760aa7fe86afbe252eda8d2012adfc8a7eb75e6` | Keep | Financial state transitions, refund, dispute, invalid-transition exception and status predicates. |
+| `tests/src/CommerceSupport/OwnerTupleParserTest.php` | `515c2323fb380082a0e81cd7257e4e285a931e80` | Consolidate | Assert explicit model column precedence with conflicting package and global settings; retain malformed and global/owner tuple parsing. |
 
 ## Resume procedure
 

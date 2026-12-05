@@ -42,14 +42,16 @@ beforeEach(function (): void {
     };
 });
 
-it('persists a changed slug and records the previous one', function (): void {
+it('persists a changed slug, records the previous one and preserves timestamps', function (): void {
     $class = $this->probe::class;
     $record = $class::query()->create(['slug' => 'old-slug']);
+    $record->forceFill(['updated_at' => CarbonImmutable::parse('2024-01-01 00:00:00')])->saveQuietly();
 
-    $changed = CanonicalSlug::persist($record, 'new-slug', $this->recorder);
+    $changed = CanonicalSlug::persist($record->fresh(), 'new-slug', $this->recorder);
 
     expect($changed)->toBeTrue()
         ->and($record->fresh()->getAttribute('slug'))->toBe('new-slug')
+        ->and($record->fresh()->updated_at->toDateTimeString())->toBe('2024-01-01 00:00:00')
         ->and($this->recorder->calls)->toBe([[(string) $record->getKey(), 'old-slug']]);
 });
 
@@ -84,18 +86,6 @@ it('persists slugs on new records', function (): void {
         ->and($record->exists)->toBeTrue()
         ->and($record->getAttribute('slug'))->toBe('first-slug')
         ->and($this->recorder->calls)->toBe([[(string) $record->getKey(), null]]);
-});
-
-it('preserves timestamps when persisting', function (): void {
-    $class = $this->probe::class;
-    $record = $class::query()->create(['slug' => 'old-slug']);
-    $record->forceFill(['updated_at' => CarbonImmutable::parse('2024-01-01 00:00:00')])->saveQuietly();
-
-    $changed = CanonicalSlug::persist($record->fresh(), 'new-slug', $this->recorder);
-
-    expect($changed)->toBeTrue()
-        ->and($record->fresh()->getAttribute('slug'))->toBe('new-slug')
-        ->and($record->fresh()->updated_at->toDateTimeString())->toBe('2024-01-01 00:00:00');
 });
 
 it('propagates the recorder result and syncs caller-changed slugs', function (): void {
