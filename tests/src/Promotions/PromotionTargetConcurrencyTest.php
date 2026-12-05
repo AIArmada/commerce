@@ -5,7 +5,9 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Promotions\Actions\DeletePromotion;
 use AIArmada\Promotions\Models\Promotion;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
@@ -117,3 +119,42 @@ it('serializes target attachment behind an in-flight promotion deletion', functi
     'commit' => true,
     'rollback' => false,
 ]);
+
+it('keeps deletion and target cleanup on the selected promotion connection', function (): void {
+    withPromotionTargetConnections(function (Connection $first, Connection $second): void {
+        $promotion = Promotion::factory()->automatic()->create();
+        $promotion->products()->attach((string) Str::uuid());
+        $selected = Promotion::on('promotion_second')->findOrFail($promotion->id);
+
+        $second->beginTransaction();
+
+        expect(app(DeletePromotion::class)->handle($selected))->toBeTrue()
+            ->and($second->table('promotions')->where('id', $promotion->id)->exists())->toBeFalse()
+            ->and($second->table('promotionables')->where('promotion_id', $promotion->id)->exists())->toBeFalse()
+            ->and($first->table('promotions')->where('id', $promotion->id)->exists())->toBeTrue()
+            ->and($first->table('promotionables')->where('promotion_id', $promotion->id)->exists())->toBeTrue();
+
+        $second->rollBack();
+
+        expect($second->table('promotions')->where('id', $promotion->id)->exists())->toBeTrue()
+            ->and($second->table('promotionables')->where('promotion_id', $promotion->id)->count())->toBe(1);
+
+        config()->set('promotions.owner.enabled', true);
+
+        expect(fn () => app(DeletePromotion::class)->handle($selected))->toThrow(AuthorizationException::class)
+            ->and($first->table('promotions')->where('id', $promotion->id)->exists())->toBeTrue();
+    });
+});
+
+it('rejects a deletion batch spanning different connections before mutating records', function (): void {
+    withPromotionTargetConnections(function (Connection $first, Connection $second): void {
+        $promotion = Promotion::factory()->automatic()->create();
+        $other = Promotion::factory()->automatic()->create();
+        $selected = Promotion::on('promotion_second')->findOrFail($other->id);
+
+        expect(fn () => app(DeletePromotion::class)->handleMany(new Collection([$promotion, $selected])))
+            ->toThrow(InvalidArgumentException::class)
+            ->and($first->table('promotions')->where('id', $promotion->id)->exists())->toBeTrue()
+            ->and($second->table('promotions')->where('id', $other->id)->exists())->toBeTrue();
+    });
+});

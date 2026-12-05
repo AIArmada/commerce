@@ -14,6 +14,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Promotions\Actions\IncrementPromotionUsage;
 use AIArmada\Promotions\Database\Factories\PromotionFactory;
 use AIArmada\Promotions\Enums\PromotionType;
+use AIArmada\Promotions\Persistence\PromotionTargetPivot;
 use AIArmada\Promotions\Support\IssuedVoucherTrackingState;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Carbon\CarbonImmutable;

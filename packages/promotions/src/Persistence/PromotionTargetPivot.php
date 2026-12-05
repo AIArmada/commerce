@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Promotions\Models;
+namespace AIArmada\Promotions\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
