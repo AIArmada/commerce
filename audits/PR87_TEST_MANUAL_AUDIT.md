@@ -3286,6 +3286,13 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `d14c6d05d793a20384c448815b79263b2dbcd04e`: two full-source reviews, 9 fewer declarations and 132 net test lines removed. Runtime verification pending.
 
+
+- Follow-up at baseline `67a8eb59fedf6a30a0247ffb43cb2fbde5ac91a8`: three FilamentInventory files use the shared fixed owner resolver rather than a duplicate implementation; all assertions retained.
+
+| `tests/src/FilamentInventory/Unit/InventoryOwnerScopeTest.php` | `d58381d9781704be21787ece272a3c568114ac27` | Simplify | Shared fixed owner resolver; identical owner-scope behavior, all assertions retained. |
+| `tests/src/FilamentInventory/Unit/InventoryStatsAggregatorTest.php` | `2c262a91a282f887af93ef52ddd013c735af4cf5` | Simplify | Shared fixed owner resolver; identical owner-scope behavior, all assertions retained. |
+| `tests/src/FilamentInventory/Unit/ResourcesTest.php` | `60d1fc2766eaad41775e0d091a1ae9ae1c19fa8d` | Simplify | Shared fixed owner resolver; identical owner-scope behavior, all assertions retained. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

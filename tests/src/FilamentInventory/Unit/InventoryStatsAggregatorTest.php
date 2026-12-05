@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwner;
-use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwnerResolver;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentInventory\Queries\InventoryStatsAggregator;
 use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
@@ -186,7 +186,7 @@ it('counts distinct skus under owner-scoped location relations without SQL alias
         ]);
     });
 
-    app()->bind(OwnerResolverInterface::class, fn () => new TestOwnerResolver($ownerA));
+    app()->bind(OwnerResolverInterface::class, fn () => new FixedOwnerResolver($ownerA));
 
     $stats = app(InventoryStatsAggregator::class)->getOverviewStats();
 

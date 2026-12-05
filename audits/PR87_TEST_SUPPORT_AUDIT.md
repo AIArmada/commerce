@@ -75,3 +75,59 @@ This pass read 38 complete source files. Seven redundant/empty Pest configuratio
 | `tests/src/FilamentTicketing/Fixtures/OwnedTicketable.php` | `5a04faba8ca8d29f12eafbc8f8b80b64fc011e4d` | Retain | Owner-scoped ticketable with real morph relations and pricing mode. |
 
 Follow-up at `134bc0d643efc97d20854b6bc5b19b7ee78d4ae2`: 29 additional complete source reviews; 87 support/configuration files remain unread. Retained fixtures and helpers still require usage verification unless a consumer has been identified. FixedOwnerResolver and FilamentInventory TestOwnerResolver are a concrete consolidation candidate; no deletion until all current-branch consumers are accounted for.
+
+Follow-up at `67a8eb59fedf6a30a0247ffb43cb2fbde5ac91a8`: 50 additional complete source reviews. Consolidated the duplicate fixed owner resolver after checking all 16 files in the FilamentInventory subtree and default-branch code search; only three suite consumers needed edits. Root composer autoload maps the shared resolver namespace. Removed three no-value setup fragments. No test assertions or production behavior changed. 37 support files remain unread; fixture usage verification remains pending (default branch search alone does not prove branch-wide absence).
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/Inventory/Fixtures/SerializedInventoryItem.php` | `1b905ecfac84678207b83f7c831229201585cdd1` | Retain | Serial-number trait distinguishes serialized inventory from plain item. |
+| `tests/src/Cashier/Fixtures/CustomTupleRecord.php` | `a762998a83248a781ee10fcd5294bdaef3975281` | Retain | Exercises custom owner tuple column configuration. |
+| `tests/src/Fixtures/Factories/UserFactory.php` | `8cd16dae0eba8430867f085ae792fc6705b5cafc` | Retain | Shared authenticated user factory with roles-compatible model. |
+| `tests/src/FilamentReferences/FilamentReferencesTestCase.php` | `e23ccc4233c4a7764abb15e99a4ff127b846fc3d` | Retain | Replaces default panel provider to register references. |
+| `tests/src/Membership/Fixtures/RegistersFakeInvitationChannel.php` | `9f53dfd887e84d86a49ea09c7c9719cd1eefdb09` | Retain | Installs both fake delivery and verifier boundaries. |
+| `tests/src/CashierChip/Fixtures/User.php` | `302143b016f99336dd5179008c5a5db990a46e85` | Retain | Factory-enabled UUID CHIP billable model. |
+| `tests/src/Membership/Fixtures/FakeInvitationRecipientVerifier.php` | `a6c5eb2982f39eb442df7b8779aded5d5c602753` | Retain | Distinct recipient identity verification and negative cases. |
+| `tests/src/CommerceSupport/SupportValidationHook.php` | `7072fc240291088857fb476a28d1d939328ea7a6` | Retain | Normalizes and restores Livewire view error bags; retain pending runtime validation. |
+| `tests/src/Jnt/JntTestCase.php` | `a350bbf9764e82af80dc7397d111897313847ba0` | Retain | Real carrier migrations and conditional webhook table bootstrap. |
+| `tests/src/Fixtures/Models/User.php` | `71c52c6dfb2f3bcd8b10f9d4d58c611140c3f735` | Retain | Shared role-enabled UUID authenticatable fixture. |
+| `tests/src/Organizations/OrganizationsTestCase.php` | `b1c60e5499bc05188c79d86da5494521b4936d66` | Retain | Organization/member provider and migration setup. |
+| `tests/database/migrations/create_stock_transactions_table.php` | `5a51b3acdc16b26e4161e7fda88071671112a8e8` | Retain | Dedicated fixture schema; check actual migration consumers before removing. |
+| `tests/src/VouchersEngine/VoucherSchemaEngineTestCase.php` | `f58715866110f19a107e10ba1b3dfbf7d5d4ae24` | Retain | Isolated real voucher/promotion migration harness. |
+| `tests/src/Feedback/FeedbackTestCase.php` | `063e717dddd6d8c35a90d36b5fe54003310d557e` | Retain | Feedback owner policy and migrations. |
+| `tests/src/LivewireTestingServiceProvider.php` | `2a884e4a4052ca111712a393ecb80c5893b1cf4b` | Retain | Initializes error bags on renders and islands; differs from view sharing hook. |
+| `tests/src/Membership/Fixtures/FakeInvitationChannel.php` | `d0d4937bfd7393b63dabb29b1c74df7449c570cb` | Retain | Validates E.164 input and records actual delivery requests. |
+| `tests/src/Addressing/Geography/Postal/PostalCsvCodeSampledSource.php` | `52464aff02d037e2ba200631a694d21d00886e5f` | Retain | Samples by complete postcode rather than truncating links; preserves primary-link invariant. |
+| `tests/src/FilamentAddressing/FilamentAddressingTestCase.php` | `5d6ff767b31c45cc2d1fe795a728974458857b21` | Retain | Enables address/snapshot resources and substitutes panel. |
+| `tests/src/FilamentSignals/FilamentSignalsTestCase.php` | `b91ea7c74b699a348bd89198c913b1720c6e0dd6` | Retain | Registers UI providers over signals harness. |
+| `tests/database/migrations/create_carts_table.php` | `8f89eab07d30fcca1657bb0c593f1ae7b43b632f` | Retain | Fixture storage schema including version and scope uniqueness; usage verification pending. |
+| `tests/src/Inventory/InventoryTestCase.php` | `95ea71889c85e4f8c3957fa981652b15745f09d8` | Simplify | Remove pass-through setUp override; retain actual provider, migrations and dedicated fixture table. |
+| `tests/Support/CreativeRaceFilesystemAdapter.php` | `14fb9d95a6a92ef463d4f8eadfe91068083c02ba` | Retain | Independent filesystem synchronization gate for race tests. |
+| `tests/src/CompositeCheckout/CompositeCheckoutTestCase.php` | `a1504d67638a4ffc8111d5da971b5c558da15a89` | Retain | Real provider integration including ordering-dependent action registration. |
+| `tests/src/CashierChip/CashierChipWithStripeTestCase.php` | `2f8e6da0250c031f788cdeb1859d1317463eaacc` | Retain | Dual-provider migration isolation; distinct from CHIP-only harness. |
+| `tests/src/Engagement/Fixtures/EngagementActor.php` | `8404510e4a73a894a1ccc2e5b72f0a055ebbffe6` | Retain | Distinct interaction actor and morph identity. |
+| `tests/src/Engagement/Fixtures/EngagementContextSubject.php` | `4a20733c9903bf07947b01d5baa54c1020f40c6b` | Retain | Explicit subscription matching context separate from simple subject. |
+| `tests/src/Addressing/AddressingGeographyDataTestCase.php` | `9adfe984901ce78051f999729399b70b9cb2c682` | Retain | Lean no-schema provider harness for data-only geography tests. |
+| `tests/src/Rewards/Ledgers/Support/FakeRewardReservationResolver.php` | `d3c28b68fe5b3662f29db372659f48c641f206d1` | Retain | Scripted attestation and key reads preserve reversal negative controls. |
+| `tests/src/Rewards/Ledgers/Support/ScriptedPayoutExecutor.php` | `d5764a18bea5f4128678cd622e8940069ccd98ef` | Retain | Queued strict payout outcomes, cancellation/status and settlement recording. |
+| `tests/src/Cashier/Fixtures/User.php` | `f09bc2eebc6679dc98761f20d1ad46a164ce29e0` | Retain | Real unified Billable trait with currency and CHIP accessors. |
+| `tests/src/Chip/Feature/FeatureTestCase.php` | `4410715bfc374f550c0df9b667a82542a8a7d5b8` | Retain | Provider config, webhook schema and payload signing helper. |
+| `tests/src/FilamentAffiliateNetwork/FilamentAffiliateNetworkTestCase.php` | `880f610f777d3ac573b3305d4755a44cd4e25e4f` | Retain | UI provider set and isolated network panel. |
+| `tests/src/FilamentReferrals/FilamentReferralsTestCase.php` | `b2d2e1cbfe531491f526d9e538532f77aff38f32` | Retain | Provider substitution, owner fixture binding and package autoload; retain pending autoload review. |
+| `tests/src/FilamentCashierChip/Fixtures/TestPanelProvider.php` | `b13462debba870aec1fa19a6fe6d7d1034f11cce` | Retain | Explicit billing feature and middleware setup. |
+| `tests/src/Rewards/Core/Support/RewardCoreTestFixtures.php` | `5a7faf7207587fb145f01372453beb31000c4807` | Retain | Valid preset rules/terms and real published version fixture. |
+| `tests/src/FilamentChip/Fixtures/TestPanelProvider.php` | `ccf4f3ca6b9f84bd4e3659b9e7ef1c05a559d214` | Simplify | Remove discovery calls to nonexistent test directories and empty widget registration; retain actual plugin, dashboard and middleware. |
+| `tests/src/Rewards/Ledgers/Support/InspectingPayoutExecutor.php` | `294145cd4c41e5dd0e0de31e9df1d187c9a3113c` | Retain | Records durable state at external cancel and settlement boundaries; distinct from strict scripted executor. |
+| `tests/src/Products/EnsureProductBySlugRaceWorker.php` | `fb1a89955308b7bc5859fd92de2258832b02f0b0` | Retain | Independent worker with validated schema and real concurrent action. |
+| `tests/src/Rewards/Support/RewardRaceWorkerBoot.php` | `b554f08f96a5b3864dbf08152bb6a553db6a5498` | Retain | Lean isolated worker providers and reward configuration. |
+| `tests/src/AffiliateCashPosting/Support/CashPostingFailureInjector.php` | `b6feb807150c820afde3d57a6d0830df25aec3f5` | Retain | Separate pre-write and post-mutation failure controls for money rollback. |
+| `tests/src/Rewards/Ledgers/Support/FakeRewardSourceFactReader.php` | `1aaee674f9e38b1412ee02b12514dd5de3d50ccc` | Retain | Scripted facts with batch/read-count observability. |
+| `tests/src/TestPanelProvider.php` | `49f995bd2788ef06526c2549a26bcf8a79ad1304` | Retain | Shared admin panel registration, plugins and middleware. |
+| `tests/src/Tax/TaxTestCase.php` | `d3c9d2d9d9c5d20dfe1569975699231453835c21` | Simplify | Seed geography and settings; remove duplicate assignment of the same database repository configuration. |
+| `tests/src/Chip/Fixtures/WebhookFixtures.php` | `d077df29f6cdb6e03c0062c283acca6bc41870b1` | Retain | Raw fixture decoding, payload override and event creation; usage verification pending. |
+| `tests/src/Support/PostgresOrderLockWorker.php` | `cb2365448a70800e16b9f71ff557bd2fb3b19b63` | Retain | Actual independent PDO transaction contention and timeout result. |
+| `tests/database/migrations/create_documents_tables.php` | `a903321c8a860290c1f145a6d2a1cbdc907b104f` | Retain | Dedicated document fixture schema; compare actual consumers before deleting. |
+| `tests/src/AffiliateCashPosting/Support/FixtureAffiliateAwardPolicy.php` | `79a2fd2ef7d0deab6ac266bdaa2366000f5d5d68` | Retain | Positive/negative host decisions and transaction lock observation. |
+| `tests/database/migrations/create_vouchers_tables.php` | `ae68d0a590a350287af6358b7ba87914922a49c3` | Retain | Fixture schema differs from canonical production money/ID layout; potential stale fixture, verify consumers before deletion. |
+| `tests/src/Rewards/Ledgers/Support/FakeRewardBenefitCouponFulfillment.php` | `1cf2037234163ad27f9b0f410bee8aeeb70e815d` | Retain | Deterministic issue/usage/revoke boundary with independent negative cases. |
+| `tests/src/AffiliateCashPosting/Support/cash-post-race-worker.php` | `886d9f569d1bf53a7604f85986dd11b1b9a330a3` | Retain | Independent process performs real award posting behind start gate. |
+| `tests/src/FilamentInventory/Fixtures/TestOwnerResolver.php` | `5c22a55ba8f0b0cabd113eb49975c19ec6d0bdbd` | Remove | Identical implementation to shared FixedOwnerResolver; all three identified consumers migrated. |

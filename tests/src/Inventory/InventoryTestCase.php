@@ -11,11 +11,6 @@ use Illuminate\Support\Facades\Schema;
 
 abstract class InventoryTestCase extends TestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-    }
-
     protected function getPackageProviders($app): array
     {
         $providers = parent::getPackageProviders($app);

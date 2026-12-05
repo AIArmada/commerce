@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwner;
-use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwnerResolver;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Database\Schema\Blueprint;
@@ -73,7 +73,7 @@ it('scopes to the resolved owner and optionally includes global rows', function 
     $locationA = OwnerContext::withOwner($ownerA, fn (): InventoryLocation => InventoryLocation::factory()->create());
     $locationB = OwnerContext::withOwner($ownerB, fn (): InventoryLocation => InventoryLocation::factory()->create());
 
-    app()->bind(OwnerResolverInterface::class, fn () => new TestOwnerResolver($ownerA));
+    app()->bind(OwnerResolverInterface::class, fn () => new FixedOwnerResolver($ownerA));
 
     $ownerOnlyIds = InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query())->pluck('id')->all();
 
