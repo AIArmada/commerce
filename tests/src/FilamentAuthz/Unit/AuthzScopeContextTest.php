@@ -9,29 +9,18 @@ describe('AuthzScopeContext', function (): void {
         AuthzScopeContext::clear();
     });
 
-    it('stores and resolves scope overrides', function (): void {
-        AuthzScopeContext::set('scope-a');
-
-        expect(AuthzScopeContext::resolve())->toBe('scope-a');
-    });
-
-    it('clears scope overrides', function (): void {
-        AuthzScopeContext::set('scope-a');
-        AuthzScopeContext::clear();
-
-        expect(AuthzScopeContext::resolve())->toBeNull();
-    });
-
-    it('tracks whether an override exists', function (): void {
+    it('stores, tracks and clears scope overrides', function (): void {
         expect(AuthzScopeContext::hasOverride())->toBeFalse();
 
         AuthzScopeContext::set('scope-a');
 
-        expect(AuthzScopeContext::hasOverride())->toBeTrue();
+        expect(AuthzScopeContext::resolve())->toBe('scope-a')
+            ->and(AuthzScopeContext::hasOverride())->toBeTrue();
 
         AuthzScopeContext::clear();
 
-        expect(AuthzScopeContext::hasOverride())->toBeFalse();
+        expect(AuthzScopeContext::resolve())->toBeNull()
+            ->and(AuthzScopeContext::hasOverride())->toBeFalse();
     });
 
     it('restores previous scope after withScope', function (): void {

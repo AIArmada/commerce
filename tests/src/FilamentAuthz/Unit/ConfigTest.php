@@ -7,33 +7,16 @@ use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 
 describe('config', function (): void {
-    it('has guards configured', function (): void {
-        expect(config('authz.guards'))->toBeArray();
-        expect(config('authz.guards'))->toContain('web');
-    });
-
-    it('keeps guard configuration in the core package', function (): void {
-        expect(config('filament-authz'))->not->toHaveKey('guards');
-    });
-
-    it('has super admin role configured', function (): void {
-        expect(config('authz.super_admin_role'))->toBeString();
-        expect(config('authz.super_admin_role'))->not->toBeEmpty();
-    });
-
-    it('has wildcard permissions setting', function (): void {
-        expect(config('authz.wildcard_permissions'))->toBeBool();
-    });
-
-    it('has navigation settings', function (): void {
-        expect(config('filament-authz.navigation.group'))->toBeString();
-        expect(config('filament-authz.navigation.sort'))->toBeInt();
-    });
-
-    it('has sync settings', function (): void {
-        expect(config('authz.sync'))->toBeArray();
-        expect(config('authz.sync.permissions'))->toBeArray();
-        expect(config('authz.sync.roles'))->toBeArray();
+    it('loads core authorization and Filament navigation configuration', function (): void {
+        expect(config('authz.guards'))->toBeArray()->toContain('web')
+            ->and(config('filament-authz'))->not->toHaveKey('guards')
+            ->and(config('authz.super_admin_role'))->toBeString()->not->toBeEmpty()
+            ->and(config('authz.wildcard_permissions'))->toBeBool()
+            ->and(config('filament-authz.navigation.group'))->toBeString()
+            ->and(config('filament-authz.navigation.sort'))->toBeInt()
+            ->and(config('authz.sync'))->toBeArray()
+            ->and(config('authz.sync.permissions'))->toBeArray()
+            ->and(config('authz.sync.roles'))->toBeArray();
     });
 
     it('configures UUID permission models and authz table names', function (): void {

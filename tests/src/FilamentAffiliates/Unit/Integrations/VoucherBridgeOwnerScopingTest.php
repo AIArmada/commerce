@@ -17,7 +17,6 @@ beforeEach(function (): void {
     config()->set('vouchers.owner.include_global', false);
 
     Voucher::query()->delete();
-
 });
 
 it('does not leak cross-tenant voucher urls by code', function (): void {

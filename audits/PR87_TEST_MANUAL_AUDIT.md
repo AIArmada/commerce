@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **760/2411** files; 1651 pending. Full coverage is not claimed.
+Reviewed **802/2411** files; 1609 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -38,22 +38,22 @@ Reviewed **760/2411** files; 1651 pending. Full coverage is not claimed.
 | Engagement | 4 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 2 | 15 | In progress |
-| FilamentAddressing | 4 | 16 | In progress |
-| FilamentAffiliateNetwork | 2 | 10 | In progress |
-| FilamentAffiliates | 3 | 42 | In progress |
-| FilamentAuthz | 1 | 20 | In progress |
+| FilamentAddressing | 6 | 16 | In progress |
+| FilamentAffiliateNetwork | 3 | 10 | In progress |
+| FilamentAffiliates | 4 | 42 | In progress |
+| FilamentAuthz | 11 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
-| FilamentCart | 6 | 31 | In progress |
-| FilamentCashier | 0 | 18 | Pending |
-| FilamentCashierChip | 0 | 10 | Pending |
+| FilamentCart | 9 | 31 | In progress |
+| FilamentCashier | 1 | 18 | In progress |
+| FilamentCashierChip | 3 | 10 | In progress |
 | FilamentChip | 5 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
-| FilamentCustomers | 0 | 21 | Pending |
-| FilamentDocs | 0 | 31 | Pending |
+| FilamentCustomers | 3 | 21 | In progress |
+| FilamentDocs | 8 | 31 | In progress |
 | FilamentEngagement | 4 | 4 | Reviewed |
-| FilamentEvents | 0 | 35 | Pending |
+| FilamentEvents | 10 | 35 | In progress |
 | FilamentFeedback | 5 | 5 | Reviewed |
 | FilamentGrowth | 1 | 6 | In progress |
 | FilamentInventory | 13 | 13 | Reviewed |
@@ -930,6 +930,49 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/FilamentAffiliates/Unit/AffiliatePayoutCreateTest.php` | `7e9b4a0817f4a24a14e1b97a42b2df625b08c8b3` | Keep | Permission gating and distinct payout route registration. |
 | `tests/src/FilamentAffiliates/Unit/CommissionRateInputTest.php` | `f9733f1a654af438a922c663675a15af48d65f45` | Keep | Exact fixed and percentage unit conversion, currency precision and invalid inputs. |
 | `tests/src/FilamentAffiliates/Unit/FilamentAffiliatesServiceProviderTest.php` | `5d78d00c3acfe85ea582d5a2565afa6ec0f8e512` | Strengthen | Replace class auto-resolution checks with actual model-to-policy Gate lookup; preserve singleton contracts. |
+
+| `tests/src/FilamentAddressing/AddressCountryResourceTest.php` | `e1b521747f50d92f459a1f4d18b55c49fa023d68` | Keep | Separate country editing opt-in and state/city route read-only gates. |
+| `tests/src/FilamentAddressing/OwnerScopingTest.php` | `5542b153078e91908d7b24d9b431753d4cb21979` | Keep | Two-owner exact resource and snapshot identities. |
+| `tests/src/FilamentAffiliateNetwork/Feature/NetworkAdminAccessTest.php` | `a68756daa6be052eaaef9f2fbd054118c6ab88b9` | Keep | Guest denial, admin access, non-admin and direct action guard. |
+| `tests/src/FilamentAffiliates/Unit/Integrations/VoucherBridgeOwnerScopingTest.php` | `1a38ea1581f5621d737a93a972990650e66568d8` | Strengthen | Preserve actual cross-tenant voucher denial; remove stray whitespace. |
+| `tests/src/FilamentAuthz/Arch/PackageArchTest.php` | `6fef3e056f80ca59a86e513dcde4d4422fcd69fd` | Keep | Package-specific architecture and dependency boundaries. |
+| `tests/src/FilamentAuthz/Unit/AuthzHelpersTest.php` | `c3f4f1f34fd2ce5b3c7c124870d74f9762f36c92` | Strengthen | Preserve canonical helper signature contract; remove stray whitespace. |
+| `tests/src/FilamentAuthz/Unit/AuthzScopeContextTest.php` | `937200d6d2098cd1ddba6d513bf0027dcc290f9a` | Consolidate | One scope lifecycle verifies set, resolve, override and clear; separate scoped restoration. |
+| `tests/src/FilamentAuthz/Unit/ConfigTest.php` | `2a45350df5c3f2f6562e601f9bdf29ee1fcec964` | Consolidate | One default configuration contract with separate model/table mapping and custom table prefix. |
+| `tests/src/FilamentAuthz/Unit/LeaveImpersonationActionTest.php` | `9bd09980269bb88a00908f0b48bfc1ff5e043848` | Keep | External and protocol-relative URL rejection with safe relative controls. |
+| `tests/src/FilamentAuthz/Unit/OwnerContextTeamResolverTest.php` | `533b35ec3b5acc4c161457b95c759b19fc0a5da4` | Keep | Distinct owner identity and scalar configuration resolution. |
+| `tests/src/FilamentAuthz/Unit/PermissionResourceTest.php` | `cf014c5755e0d4012ba0d2a69a5ab205111965c3` | Keep | Actual global scope retained on permission resource query. |
+| `tests/src/FilamentAuthz/Unit/TraitsTest.php` | `00d793579278368753e56f96a90b3ac3dbbbedb2` | Keep | Trait access method presence and actual page/widget permission overrides; retain security surface contract. |
+| `tests/src/FilamentAuthz/Unit/UserResourceExtensibilityTest.php` | `282e83990488002064d509c4d5f809ae79566a13` | Keep | Roles eager-load, relation-manager filtering and configured fields. |
+| `tests/src/FilamentAuthz/Unit/WildcardPermissionResolverTest.php` | `33dee9202f4d890f8aaa3a52cb296b40cee69b90` | Keep | Distinct exact, universal, prefix and suffix matching with negative controls. |
+| `tests/src/FilamentCart/Arch/PackageArchTest.php` | `a55e07b32dbfac4684d5a8b48cff06e339c133c0` | Keep | Package-specific architectural boundaries. |
+| `tests/src/FilamentCart/Feature/Cart/ScopesTest.php` | `b4170800bee58d146bec504df213262af40128bf` | Keep | Separate nonempty, recent, savings, abandoned and in-checkout query predicates. |
+| `tests/src/FilamentCart/Feature/Services/CartDownloadServiceTest.php` | `aa5fdffd57d73e1016204e3f8ec835830bf7feb1` | Keep | Stream payload and filename sanitization, owner-scope omission. |
+| `tests/src/FilamentCashier/Arch/PackageArchTest.php` | `c68cd06f35e0c2970fee6a84fd7b1e4ef78be48d` | Keep | Package-specific architecture boundaries. |
+| `tests/src/FilamentCashierChip/Arch/PackageArchTest.php` | `767058ddf836f83901706e62dd5f68e120fc137c` | Keep | Package-specific architecture boundaries. |
+| `tests/src/FilamentCashierChip/Unit/CustomerResourceTest.php` | `485efa6f30f84535743820d979e02b61151248ac` | Keep | Subscription relation variants and missing generic trial column regression. |
+| `tests/src/FilamentCashierChip/Unit/InvoiceResourceTest.php` | `011d0353537c8dfc02b396887e4c314b574738ce` | Keep | Panel-independent billing dashboard route guard. |
+| `tests/src/FilamentCustomers/Feature/PluginServiceProviderTest.php` | `764c22f6dbf8ba69c07f87b90f149ea99ff83179` | Keep | Distinct plugin registration and actual published view paths. |
+| `tests/src/FilamentCustomers/Feature/SegmentRebuildAuthorizationTest.php` | `77d16b8ac13c98a006e59f6c749605fa07d73cfa` | Keep | Actual rebuild action honors Gate interceptors. |
+| `tests/src/FilamentCustomers/Feature/SegmentStatusConditionTest.php` | `8424dea88a70b4014075b4756d0ab440d662f408` | Keep | Adapter value_status shape and competing boolean input regression. |
+| `tests/src/FilamentDocs/Arch/PackageArchTest.php` | `676f7580e265a407849dd1d8453276f3cd96d6bd` | Keep | Package-specific architecture boundaries. |
+| `tests/src/FilamentDocs/Unit/BulkMarkAsSentTest.php` | `ce17e71322712756eeb8f14e09d8c2c46af4840e` | Keep | Eligible versus skipped documents, persisted status and notification. |
+| `tests/src/FilamentDocs/Unit/CreateDocPageTest.php` | `676925c58fcaa781cfcd8d2aac4a35dcdedf57ff` | Keep | Separate invoice and receipt creation paths; retain disabled PDF assertion. |
+| `tests/src/FilamentDocs/Unit/DocStatusVisibilityGuardsTest.php` | `b2bea148bdcda19c60eb0483c273db7789396925` | Keep | Distinct view and table visibility, mark-sent and cancel controls. |
+| `tests/src/FilamentDocs/Unit/RecordPaymentActionBehaviorTest.php` | `da04df1fea370b3a6d30964dd0f239f8730fa8ec` | Keep | Partial and full payment transitions and persisted row counts. |
+| `tests/src/FilamentDocs/Unit/RecordPaymentOutstandingTest.php` | `3a7c03db364abdc49924921a3fb3c7b11c1b7456` | Keep | Paid-only same-currency totals and actual form max/default. |
+| `tests/src/FilamentDocs/Unit/ServiceProviderTest.php` | `89736ec40f2759abbd703a60080673dacb03a05d` | Keep | Package declaration and plugin singleton registration contracts. |
+| `tests/src/FilamentDocs/Unit/ViewDocPageTest.php` | `e76ad716299a864068a65259e27443b9bcd426b8` | Consolidate | One route-selector fixture verifies PDF-only and online access. |
+| `tests/src/FilamentEvents/ArchitectureTest.php` | `d05c002e4a6f230376b2e9a19eb85dcf4795af38` | Keep | Package-specific architecture boundaries. |
+| `tests/src/FilamentEvents/Integration/ClassificationWriteTest.php` | `c295875d1b97df5dec49ea328990a567e40b9a6f` | Keep | Actor authorization, taxonomy mismatch, persisted classification and deletion. |
+| `tests/src/FilamentEvents/Integration/EventImportScopeValidatorTest.php` | `57b3cefd2205a7292fbaacf9795249a349664098` | Keep | Foreign event, wrong occurrence, unauthorized actor and invalid occurrence. |
+| `tests/src/FilamentEvents/Integration/EventSessionImporterValidationTest.php` | `7b8b77ca15f907556c3ebaa69cf6cf1cbe97cebe` | Keep | Independent validation variants, absent row and timezone normalization. |
+| `tests/src/FilamentEvents/Integration/PluginSurfaceTest.php` | `7540eb6067c538ba7390ce4251f44ee5ce146848` | Keep | Distinct registered UI surfaces and configurable navigation group. |
+| `tests/src/FilamentEvents/Integration/RegistrationApprovalWorkflowTest.php` | `e147fddf1300704999c78b5c0467c72535bd247b` | Keep | Exact event registration resource isolation for two owners. |
+| `tests/src/FilamentEvents/Integration/ScheduleArchiveTest.php` | `0fb39dd127a6fc904ad49d1c0931e2223f311437` | Keep | Unauthorized archive, repeat operation, persisted children and log evidence. |
+| `tests/src/FilamentEvents/Unit/ConfiguredFormExtensionsTest.php` | `fce114bf5a0af1fcbb7fb99752509d71bccd1691` | Keep | Deduplicated configured extensions, invalid class filtering and fresh components. |
+| `tests/src/FilamentEvents/Unit/EventResourceExtensibilityTest.php` | `5f2e045e7d9e8fd54f52eb483c2b8ce70bc42aa8` | Consolidate | Successful subclass declaration proves non-final class; keep extension hook and relation contract. |
+| `tests/src/FilamentEvents/Unit/EventsRelationManagerTest.php` | `8780566a21cba82b72f6cb1fb3b022e2af323704` | Keep | Relationship name, title, related resource and adapter type contract. |
 
 ## Resume procedure
 
