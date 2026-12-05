@@ -49,15 +49,15 @@ class CommandTests(unittest.TestCase):
 
 def main():
     root = pathlib.Path(__file__).resolve().parents[2]
-    paths = sorted(root.glob("packages/*/resources/boost/skills/*/SKILL.md"))
+    paths = sorted({*root.glob("packages/*/resources/boost/skills/*/SKILL.md"), *root.glob(".ai/skills/*/SKILL.md"), *root.glob(".github/copilot/skills/commerce-*/SKILL.md")})
     if not paths:
-        raise RuntimeError("No first-party package skills found")
+        raise RuntimeError("No first-party skills found")
     failed = False
     for path in paths:
         for line in violations(path.read_text(encoding="utf-8")):
             print(f"{path.relative_to(root)}:{line}: use the configured PHPStan level; remove the command-line override", file=sys.stderr)
             failed = True
-    print(f"Checked {len(paths)} first-party package skill entrypoints")
+    print(f"Checked {len(paths)} first-party skill entrypoints")
     return int(failed)
 
 

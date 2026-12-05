@@ -5,7 +5,7 @@ description: Create or run a Layer 3 runtime verification harness for a Laravel 
 
 # Laravel Dune — Runtime Verification & Feature Map
 
-> **Monorepo root:** Package tests live under `tests/src/<Namespace>/` (run via `./vendor/bin/pest --parallel <path>` and `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`) and the local Laravel host app is `demo/`.
+> **Monorepo root:** Package tests live under `tests/src/<Namespace>/` (run via `./vendor/bin/pest --parallel <path>` and `./vendor/bin/phpstan analyse packages/<pkg>/src`) and the local Laravel host app is `demo/`.
 
 "It compiles" is not evidence. This skill builds and operates Layer 3 of the Poteto Trust Pyramid for Laravel apps—giving coding agents a repeatable, low-token way to drive the real application like a user, inspect side effects via **Laravel Boost MCP**, and capture durable proof artifacts.
 
