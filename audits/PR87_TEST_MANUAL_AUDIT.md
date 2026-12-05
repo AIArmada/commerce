@@ -27,9 +27,11 @@
 
 - 40 full-source reviews from the next 100 selected files; 10 test files consolidated, 22 declarations and 116 net lines removed. Remaining selected files are pending full-source review.
 
+- 28 additional full-source reviews from the selected batch; 7 test files consolidated, 11 declarations and 132 net lines removed.
+
 ## Coverage
 
-Reviewed **1962/2410** files; 448 pending. Full coverage is not claimed.
+Reviewed **1990/2410** files; 420 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -2198,6 +2200,35 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Inventory/Unit/Models/InventoryDemandHistoryTest.php` | `6d5c7d5d1367d5d7701314f674e3987c9d5b215d` | Consolidated | Combine period scope fixture while retaining three independent queries. |
 | `tests/src/Communications/CommunicationTest.php` | `e580759f13823897cc783d530889678718afd0e7` | Consolidated | Combine persisted enum and recipient/delivery assertions. |
 | `tests/src/Vouchers/Unit/Compound/Matchers/CompositeMatcherTest.php` | `ce6b901330bee8a5e987a24ca87e9152f7f69602` | Consolidated | Combine addMatcher fluent identity and count; correct empty OR description. |
+
+| `tests/src/Chip/Unit/Http/HttpTest.php` | `4a7f8008fb4318af011d774d906c36cc6718ff76` | Keep | purchase/payout/unknown/malformed webhook handling, signatures, replay and middleware. |
+| `tests/src/Customers/RebuildAllSegmentsActionTest.php` | `19220c5ecccfc147ffb041bf0f668fb2a8a74781` | Keep | owner, automatic/manual memberships, bounded batches, events and orphan rejection. |
+| `tests/src/Engagement/ReminderCommandTest.php` | `db36bb8bf7d645d8c3b1ce4acd53f899cead5999` | Consolidated | sent status and timestamp already covered by terminal transition test. |
+| `tests/src/Engagement/ReminderClaimTest.php` | `b3f1048d03de5ed1e76d05f89df92e0a24e2e2ac` | Keep | claim fencing, cancellation, attempt limit, retry and foreign owner. |
+| `tests/src/Membership/Unit/SyncMembershipRolesActionTest.php` | `6c14a51e629c6237b6256d0b1056724bf8268ace` | Consolidated | role creation and idempotent identity share a test; retain team failures and managed scope guards. |
+| `tests/src/Signals/Feature/RecognizedRevenueTest.php` | `13eeb5bb6f2c48b3eabc10c1600ff22677399166` | Keep | abandonment, actual payments, partials, retries, refunds and cart amounts. |
+| `tests/src/Inventory/Unit/Exports/ValuationExportTest.php` | `fcb43f66aab8f9846de4af373558ad890172e7e3` | Consolidated | costing label and location already verified by complete export row. |
+| `tests/src/Communications/CommunicationDeliveryTest.php` | `8e71da6b14dadf0f8ef82c312e5c6caafc909896` | Keep | delivery relations, provider metadata, privacy, event replay and rollback. |
+| `tests/src/Shipping/Feature/Models/ShipmentTest.php` | `177ca2980a3d3bd251dd877357d7c4409b9de1ae` | Consolidated | ULID validation in creation/default test; retain casts, relations and transitions. |
+| `tests/src/FilamentAuthz/Unit/ImpersonateControllerTest.php` | `aeb5bf699ed3d442572d9509b11b0e6983898b67` | Keep | routes, authorization, redirect sanitization, cross-guard password and recovery. |
+| `tests/src/FilamentAddressing/AddressAreaResourceTest.php` | `ba9670e89ebab5d3f716f605b4d43bc816d66047` | Keep | navigation/read-only settings, cyclic parent guard and hierarchy choices. |
+| `tests/src/FilamentCashierChip/Feature/CustomerOwnerScopingTest.php` | `fffbe951f8284b0cf8e5ace767df3c3b5228af63` | Keep | list/access across direct, linked, owned and explicit global customers. |
+| `tests/src/Rewards/Ledgers/RewardAppealAdjustmentTest.php` | `7c4ab7258e76f70be323913234fc3569fa3efc13` | Keep | deadlines, identity separation, immutable decisions and idempotency. |
+| `tests/src/Shipping/Unit/Cart/ShippingConditionProviderTest.php` | `3ba2555a4f8b020474d4e813f711acc7d50a5241` | Keep | missing/invalid address, rate selection, shipping eligibility and package weight. |
+| `tests/src/Inventory/Unit/Services/StandardCostServiceTest.php` | `b039e2af790fca25d76f7fda1f12d2a0d7976783` | Keep | currency timelines, effective periods, variance, scheduling, rollback. |
+| `tests/src/Inventory/Unit/Services/BatchServiceOwnerScopeTest.php` | `aad8ed126a8fd8375d27b9c44e8e9772953fbc6c` | Keep | lookup visibility versus exact allocation/write owner and transfer. |
+| `tests/src/Affiliates/Unit/AffiliateRankHistoryModelTest.php` | `b32b0a556828631106a2355d355ead4cbf4b182b` | Keep | relationship identity, first/lost rank, directional transitions and casts. |
+| `tests/src/Signals/Unit/Services/JourneyReportServiceTest.php` | `e6ae415b39c61e658b91c56afc33bf04498c6375` | Keep | owner isolation, segment filter and saved dimension grouping. |
+| `tests/src/Vouchers/Unit/VoucherModelScopesTest.php` | `22a931b7371ae85cb16ff622726eeeda95a82ea7` | Keep | inclusive time window, usage, filtered relation, statistics and stacking. |
+| `tests/src/Cashier/Unit/StripeOwnerWebhookTest.php` | `23f3e9a713b6904e2597cd87cf8eaa0599453ae3` | Keep | customer ownership, global/missing context, event type and fetched replay. |
+| `tests/src/Checkout/DocumentsDispatchedEventTest.php` | `865582c4531bda3a9a3e1e42d73a3e0fa9def1d2` | Keep | routed issuance, disabled configuration, rollback, owner and payment guards. |
+| `tests/src/Feedback/FeedbackInvitationTokenTest.php` | `82c16afaadaf246490b3c50c04986a349325e41d` | Keep | raw token/hash security, throttling, expiry, idempotency, events and rollback. |
+| `tests/src/Affiliates/Unit/AffiliateDiscountConditionProviderTest.php` | `99546821c5750d211c053782afbe8ded23e832a3` | Consolidated | provider type and priority share a test; retain discount and tampering scenarios. |
+| `tests/src/AffiliateCashPosting/RecordAffiliateAwardRaceTest.php` | `959c58d0e0a17be04b5fd0f06f4bb325cdcfc6cc` | Keep | actual concurrent same/rival recipient and locked deactivation regressions. |
+| `tests/src/Addressing/Support/AddressAreaStateBridgeTest.php` | `960de30eb0a5eed3bff3a171d0b8a07680306455` | Consolidated | typed relationship reverse mapping with explicit null parent; retain cache invalidation. |
+| `tests/src/Affiliates/Feature/OpenRegistrationApprovalTest.php` | `6541a78994c704ed7812185ed8b5357600832d30` | Keep | conversion/approval modes, fraud age, rejected/zero values and repeat events. |
+| `tests/src/Docs/Unit/Models/DocTest.php` | `53352bf6a5cbd9985c42772c62b65a5bf2fbffb0` | Consolidated | paid/sent/cancelled/overdue transitions assert state and history together. |
+| `tests/src/Orders/Engine/OrderRefundAllocationRaceTest.php` | `dfe1b44f4145dc4111dedeb13d1f16500cddedaa` | Keep | concurrent over-allocation, idempotent split and payment capacity races. |
 
 ## Resume procedure
 

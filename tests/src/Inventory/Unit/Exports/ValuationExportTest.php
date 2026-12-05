@@ -98,32 +98,6 @@ describe('ValuationExport', function (): void {
         expect($rows[0][8])->toBeNull();
     });
 
-    it('displays costing method label', function (): void {
-        InventoryValuationSnapshot::factory()->create([
-            'location_id' => $this->location->id,
-            'costing_method' => CostingMethod::Fifo,
-            'snapshot_date' => CarbonImmutable::now(),
-        ]);
-
-        $export = new ValuationExport;
-        $rows = iterator_to_array($export->getRows());
-
-        expect($rows[0][1])->toBe(CostingMethod::Fifo->label());
-    });
-
-    it('displays location name', function (): void {
-        InventoryValuationSnapshot::factory()->create([
-            'location_id' => $this->location->id,
-            'costing_method' => CostingMethod::WeightedAverage,
-            'snapshot_date' => CarbonImmutable::now(),
-        ]);
-
-        $export = new ValuationExport;
-        $rows = iterator_to_array($export->getRows());
-
-        expect($rows[0][2])->toBe($this->location->name);
-    });
-
     it('uses default date range of 12 months when not specified', function (): void {
         InventoryValuationSnapshot::factory()->create([
             'location_id' => $this->location->id,

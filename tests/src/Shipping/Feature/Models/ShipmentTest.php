@@ -43,26 +43,13 @@ describe('Shipment Model', function (): void {
         expect($shipment)->toBeInstanceOf(Shipment::class);
         expect($shipment->id)->toBeString();
         expect($shipment->ulid)->toBeString();
+        expect(Str::isUlid($shipment->ulid))->toBeTrue();
         expect($shipment->reference)->toBe('TEST-001');
         expect($shipment->carrier_code)->toBe('test-carrier');
         expect($shipment->status)->toBeInstanceOf(Draft::class);
         expect($shipment->package_count)->toBe(1);
         expect($shipment->total_weight)->toBe(0);
         expect($shipment->currency)->toBe('MYR');
-    });
-
-    it('generates ULID automatically on creation', function (): void {
-        $shipment = Shipment::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'reference' => 'TEST-002',
-            'carrier_code' => 'test-carrier',
-            'origin_address' => ['name' => 'Origin'],
-            'destination_address' => ['name' => 'Dest'],
-        ]);
-
-        expect($shipment->ulid)->toBeString();
-        expect(Str::isUlid($shipment->ulid))->toBeTrue();
     });
 
     it('casts attributes correctly', function (): void {
