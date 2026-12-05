@@ -317,7 +317,7 @@ describe('startCheckout customer validation', function (): void {
 });
 
 describe('mass assignment guard', function (): void {
-    it('ignores server-computed fields on create', function (): void {
+    it('ignores server-computed fields on create and update', function (): void {
         $session = CheckoutSession::create([
             'cart_id' => 'mass-assign-guard',
             'customer_id' => '01920000-0000-7000-8000-000000000812',
@@ -344,14 +344,8 @@ describe('mass assignment guard', function (): void {
             ->and($session->owner_id)->toBeNull()
             ->and($session->payment_data)->toBeNull()
             ->and($session->order_id)->toBeNull();
-    });
 
-    it('ignores server-computed fields on update', function (): void {
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => 'mass-update-guard',
-            'subtotal' => 5000,
-            'grand_total' => 5000,
-        ]);
+        $session->forceFill(['subtotal' => 5000, 'grand_total' => 5000])->save();
 
         $session->update([
             'grand_total' => 0,

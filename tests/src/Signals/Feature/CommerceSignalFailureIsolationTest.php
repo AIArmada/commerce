@@ -422,8 +422,6 @@ it('dispatches normally when the exception reporter itself throws', function ():
 });
 
 it('preserves host writes in an outer transaction around a recording failure', function (): void {
-    $owner = User::query()->firstOrFail();
-
     DB::transaction(function (): void {
         Affiliate::query()->create([
             'code' => 'HOST-WRITE-ALI',

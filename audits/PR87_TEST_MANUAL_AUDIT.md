@@ -3276,6 +3276,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `82f4add9a131bc98e33e1baef6f0530e2c72a23a`: one full-source review, 1 fewer declarations and 37 net test lines removed. Runtime verification pending.
 
+| `tests/src/Signals/Feature/CommerceSignalFailureIsolationTest.php` | `27e4335d4234be3a3246621fb6b413ee572146c9` | Retain / simplify | Retain transaction-control, reporter, savepoint, connection replacement, retry and rollback cases; remove unused host-owner query. |
+| `tests/src/Checkout/RegressionTest.php` | `1b23e2337d6d5fce7214ad1825efd5d4f22ad699` | Consolidate | Reuse guarded creation fixture for protected update assertions; retain distinct callback, owner scope, monetary, timing, query and concurrency boundaries. |
+
+- Follow-up at baseline `01bd26ba04f48082ed362ad562d4128283363000`: two full-source reviews, 1 fewer declarations and 8 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
