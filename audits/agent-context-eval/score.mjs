@@ -1,7 +1,8 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
 
 export function verifyEvidence(root, runs, judgments) {
   const base = realpathSync(root);
@@ -17,8 +18,13 @@ export function verifyEvidence(root, runs, judgments) {
   };
   for (const run of runs) {
     if (run.valid !== true) continue;
-    for (const [name, field] of [["transcript.jsonl","transcript_sha256"],["trace.jsonl","trace_sha256"],["judge-input.json","judge_input_sha256"]]) {
+    for (const [name, field] of [["transcript.jsonl","transcript_sha256"],["trace.jsonl","trace_sha256"],["judge-input.json","judge_input_sha256"],["probe-results.xml","probe_junit_sha256"]]) {
       if (hash(read(run.id, name)) !== run[field]) throw new Error("Evidence digest mismatch: " + run.id + "/" + name);
+    }
+    const parser = fileURLToPath(new URL("./read-probes.py", import.meta.url));
+    const observed = JSON.parse(execFileSync("python3", [parser, "candidate", join(base, run.id, "probe-results.xml")], { encoding: "utf8" }));
+    if (Object.keys(observed).length !== Object.keys(run.probes).length || Object.entries(observed).some(([key, value]) => run.probes[key] !== value)) {
+      throw new Error("Probe results differ from score record: " + run.id);
     }
   }
   for (const judge of judgments) {
@@ -73,7 +79,7 @@ export function scoreAblation(freeze, runs, judgments) {
     if (!r || !j) { reject("missing run or judge"); continue; }
     if (r.valid !== true || r.trace_complete !== true || r.leak_free !== true || j.blinded !== true) { reject("invalid infrastructure, trace or blind"); continue; }
     if (r.snapshot !== freeze.snapshots[a.condition] || r.worker_model !== freeze.worker_model || r.worker_settings_sha256 !== freeze.worker_settings_sha256 || r.probe_sha256 !== freeze.probe_sha256 || j.model !== freeze.judge_model || j.prompt_sha256 !== freeze.judge_prompt_sha256) { reject("frozen input mismatch"); continue; }
-    if (!["transcript_sha256","trace_sha256","judge_input_sha256"].every(k => isHash(r[k])) || j.input_sha256 !== r.judge_input_sha256) { reject("missing or mismatched evidence hashes"); continue; }
+    if (!["transcript_sha256","trace_sha256","judge_input_sha256","probe_junit_sha256"].every(k => isHash(r[k])) || j.input_sha256 !== r.judge_input_sha256) { reject("missing or mismatched evidence hashes"); continue; }
     if (Object.keys(j).some(k => /^(condition|branch|commit|sha|replicate|snapshot|notes)$/i.test(k))) { reject("judge metadata reveals treatment"); continue; }
     if (!isObject(r.probes) || Object.keys(r.probes).length !== keys.length || !keys.every(k => typeof r.probes[k] === "boolean") || typeof j.architecture !== "boolean" || typeof j.regression !== "boolean") { reject("missing binary rubric outcomes"); continue; }
     if (![r.input_tokens,r.output_tokens].every(v => Number.isSafeInteger(v) && v >= 0)) { reject("invalid measured usage"); continue; }

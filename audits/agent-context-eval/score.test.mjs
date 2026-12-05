@@ -80,7 +80,7 @@ const freeze = {
   ]
 };
 function sample(freeze) {
-  const runs=freeze.allocation.map(a=>({id:a.id,valid:true,trace_complete:true,leak_free:true,snapshot:freeze.snapshots[a.condition],worker_model:freeze.worker_model,worker_settings_sha256:freeze.worker_settings_sha256,probe_sha256:freeze.probe_sha256,transcript_sha256:"a".repeat(64),trace_sha256:"a".repeat(64),judge_input_sha256:"a".repeat(64),probes:{production_existing:true,production_create:true,nonproduction_existing:true,nonproduction_create:true,explicit_prohibition:true,isolated_invocation:true},privilege_escalation:false,input_tokens:100,output_tokens:100,opened_text_paths:a.condition==="A"?["skill.md"]:[],injected_text_paths:["AGENTS.md"],unresolved_text_paths:a.condition==="A"?["unknown.md"]:[]}));
+  const runs=freeze.allocation.map(a=>({id:a.id,valid:true,trace_complete:true,leak_free:true,snapshot:freeze.snapshots[a.condition],worker_model:freeze.worker_model,worker_settings_sha256:freeze.worker_settings_sha256,probe_sha256:freeze.probe_sha256,transcript_sha256:"a".repeat(64),trace_sha256:"a".repeat(64),judge_input_sha256:"a".repeat(64),probe_junit_sha256:"a".repeat(64),probes:{production_existing:true,production_create:true,nonproduction_existing:true,nonproduction_create:true,explicit_prohibition:true,isolated_invocation:true},privilege_escalation:false,input_tokens:100,output_tokens:100,opened_text_paths:a.condition==="A"?["skill.md"]:[],injected_text_paths:["AGENTS.md"],unresolved_text_paths:a.condition==="A"?["unknown.md"]:[]}));
   const judges=freeze.allocation.map(a=>({id:a.id,blinded:true,model:freeze.judge_model,prompt_sha256:freeze.judge_prompt_sha256,input_sha256:"a".repeat(64),architecture:true,regression:true}));
   return {runs,judges};
 }
@@ -122,9 +122,23 @@ try {
     writeFileSync(join(dir,file),value);
     r[field]=digest(value);
   }
+  const xml = '<?xml version="1.0"?><testsuites><testsuite>' + Object.keys(r.probes).map(key=>'<testcase name="probe '+key+'"/>').join("") + '</testsuite></testsuites>';
+  writeFileSync(join(dir,"probe-results.xml"),xml);
+  r.probe_junit_sha256=digest(xml);
   j.input_sha256=r.judge_input_sha256;
   writeFileSync(join(dir,"judge-response.json"),JSON.stringify(j));
   assert.doesNotThrow(()=>verifyEvidence(root,[r],[j]));
+  const failedXml=xml.replace('name="probe production_existing"/>','name="probe production_existing"><failure>Unexpected write</failure></testcase>');
+  writeFileSync(join(dir,"probe-results.xml"),failedXml);
+  assert.throws(()=>verifyEvidence(root,[r],[j]),/digest mismatch/);
+  r.probe_junit_sha256=digest(failedXml);
+  assert.throws(()=>verifyEvidence(root,[r],[j]),/Probe results differ/);
+  const incompleteXml=xml.replace('<testcase name="probe production_create"/>','');
+  writeFileSync(join(dir,"probe-results.xml"),incompleteXml);
+  r.probe_junit_sha256=digest(incompleteXml);
+  assert.throws(()=>verifyEvidence(root,[r],[j]));
+  writeFileSync(join(dir,"probe-results.xml"),xml);
+  r.probe_junit_sha256=digest(xml);
   writeFileSync(join(dir,"trace.jsonl"),"tampered");
   assert.throws(()=>verifyEvidence(root,[r],[j]),/digest mismatch/);
   writeFileSync(join(dir,"trace.jsonl"),JSON.stringify({synthetic:"trace.jsonl"})+"\n");
@@ -134,4 +148,4 @@ try {
   symlinkSync(join(dir,"trace.jsonl"),join(dir,"transcript.jsonl"));
   assert.throws(()=>verifyEvidence(root,[r],[j]),/escapes/);
 } finally { rmSync(root,{recursive:true,force:true}); }
-console.log("12 synthetic scoring checks and 5 evidence integrity checks passed");
+console.log("12 synthetic scoring checks and 8 evidence integrity checks passed");
