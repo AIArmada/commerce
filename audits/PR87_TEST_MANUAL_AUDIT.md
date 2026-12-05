@@ -97,13 +97,15 @@
 
 - Follow-up at baseline `342e7a4378aace98061f94af94b6a1be09e77284`: all 55 remaining files fetched and screened by exact source blob for repeated closure bodies, shared setup and literal-success assertions. No exact duplicate bodies were detected by the lightweight closure scan; it is not a PHP parser or full manual review. Four files fully reviewed, three edited, 18 redundant declarations and 177 net test lines removed. Strengthened funded payout eligibility negative controls. The other 51 screens are not credited toward manual coverage. CI pending.
 
+- Follow-up at baseline `5ea65ead2b315f7eeceaa2982593a4e8a1f91c66`: six further full-source reviews, one redundant declaration and 10 net lines removed. All 409 country formatter dataset rows across four shards are distinct; retained all. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2359/2410** files; 51 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
+Reviewed **2365/2410** files; 45 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 329 | 337 | In progress |
+| Addressing | 333 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 54 | 54 | Reviewed |
 | Affiliates | 134 | 135 | In progress |
@@ -123,7 +125,7 @@ Reviewed **2359/2410** files; 51 pending. Four reviewed CommerceSupport files al
 | Customers | 25 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 36 | 36 | Reviewed |
-| Engagement | 20 | 21 | In progress |
+| Engagement | 21 | 21 | Reviewed |
 | Events | 79 | 81 | In progress |
 | Feedback | 14 | 15 | In progress |
 | FilamentAddressing | 16 | 16 | Reviewed |
@@ -177,7 +179,7 @@ Reviewed **2359/2410** files; 51 pending. Four reviewed CommerceSupport files al
 | Promotions | 14 | 14 | Reviewed |
 | References | 7 | 7 | Reviewed |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 31 | 36 | In progress |
+| Rewards | 32 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 73 | 73 | Reviewed |
 | Signals | 68 | 70 | In progress |
@@ -2700,6 +2702,13 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Inventory/Unit/Reports/StockLevelReportTest.php` | `8a180eb340f5bf351a9be44e35156e9f326ea690` | Consolidate | Shares identical report fixtures and validates exact location quantities, item identity and report shape. Retains separate valuation, currency, expiry, thresholds and zero-limit contracts. |
 | `tests/src/Cart/Unit/Models/CartItemTest.php` | `12cdb8ceb998aac66cbc79c70c18a22003d21cb6` | Consolidate | Combines discount arithmetic, both JSON APIs and associated object identity. Preserves distinct input normalization, immutable mutation, money and validation cases. |
 | `tests/src/Affiliates/Unit/AffiliateModelTest.php` | `490ea77790318fd939d31a9470e3413b1819755d` | Consolidate | Combines empty feature readers, parent-child relation contracts, casts and hold transitions. Funded payout scenarios prove active-hold and inactive-state restrictions; preserves no/zero balance and positive eligibility. |
+
+| `tests/src/Engagement/RegressionTest.php` | `6004e5f6af15cbe8f37ea3a66d967fc2f05fde06` | Consolidate | Explicit token override already tested with encoded special characters; generated tokens, query preservation, policy boundaries and reminder/event contracts stay independent. |
+| `tests/src/Rewards/Ledgers/RewardCorrectionClosureTest.php` | `7e0b7a413b67dfb3f374cd0d68fefae3d4aeca1a` | Keep | Distinct full/partial refund netting, cross-award attribution, reservation submission, void, expiry, replay and atomic milestone invalidation. |
+| `tests/src/Addressing/GeographyData/CountryAddressFormatterShard1Test.php` | `6268c2df4433d8db12334ef71a22e8053564584f` | Keep | Exact country-specific format and optional field variants; compared all 409 input/expected rows across four shards with no identical input or exact row; preserve parallel execution. |
+| `tests/src/Addressing/GeographyData/CountryAddressFormatterShard2Test.php` | `843075d16b8e4b9944db67481b19ee40d98d3599` | Keep | Exact country-specific format and optional field variants; compared all 409 input/expected rows across four shards with no identical input or exact row; preserve parallel execution. |
+| `tests/src/Addressing/GeographyData/CountryAddressFormatterShard3Test.php` | `916e49b401521d56aab74569b9b438b1cd5f245e` | Keep | Exact country-specific format and optional field variants; compared all 409 input/expected rows across four shards with no identical input or exact row; preserve parallel execution. |
+| `tests/src/Addressing/GeographyData/CountryAddressFormatterShard4Test.php` | `d92f5fecbc077066317c3166e127ceada61520e6` | Keep | Exact country-specific format and optional field variants; compared all 409 input/expected rows across four shards with no identical input or exact row; preserve parallel execution. |
 
 ## Resume procedure
 
