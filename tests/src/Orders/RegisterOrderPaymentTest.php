@@ -14,7 +14,7 @@ beforeEach(function (): void {
 });
 
 describe('RegisterOrderPayment', function (): void {
-    it('can register a payment and transition order', function (): void {
+    it('registers payment metadata and transitions the order', function (): void {
         $order = Order::create([
             'order_number' => 'ORD-PAY-ACT-' . uniqid(),
             'status' => PendingPayment::class,
@@ -25,7 +25,8 @@ describe('RegisterOrderPayment', function (): void {
 
         $action = new RegisterOrderPayment;
 
-        $result = OwnerContext::withOwner(null, fn (): Order => $action->execute($order, 'txn_action_1', 'stripe', 10000));
+        $metadata = ['source' => 'api', 'notes' => 'auto-charge'];
+        $result = OwnerContext::withOwner(null, fn (): Order => $action->execute($order, 'txn_action_1', 'stripe', 10000, $metadata));
 
         expect($result)->toBeInstanceOf(Order::class)
             ->and($result->getKey())->toBe($order->getKey());
@@ -33,23 +34,7 @@ describe('RegisterOrderPayment', function (): void {
         expect($result->paid_at)->not->toBeNull();
         expect($result->payments)->toHaveCount(1);
         expect($result->payments->first()->transaction_id)->toBe('txn_action_1');
-    });
-
-    it('records payment with metadata', function (): void {
-        $order = Order::create([
-            'order_number' => 'ORD-PAY-META-' . uniqid(),
-            'status' => PendingPayment::class,
-            'currency' => 'MYR',
-            'subtotal' => 5000,
-            'grand_total' => 5000,
-        ]);
-
-        $action = new RegisterOrderPayment;
-        $metadata = ['source' => 'api', 'notes' => 'auto-charge'];
-
-        $result = OwnerContext::withOwner(null, fn (): Order => $action->execute($order, 'txn_meta_1', 'chip', 5000, $metadata));
-
-        expect($result->payments->first()->metadata)->toBe($metadata);
+        expect($result->payments()->sole()->metadata)->toBe($metadata);
     });
 
     it('does not duplicate a repeated gateway transaction', function (): void {

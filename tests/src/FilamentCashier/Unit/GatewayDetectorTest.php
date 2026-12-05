@@ -22,72 +22,22 @@ beforeEach(function (): void {
     ]);
 });
 
-it('can be instantiated', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector)->toBeInstanceOf(GatewayDetector::class);
+it('returns available gateways as a collection', function (): void {
+    expect((new GatewayDetector)->availableGateways())->toBeInstanceOf(Collection::class);
 });
 
-it('returns collection for available gateways', function (): void {
+it('resolves gateway presentation metadata and unknown defaults', function (): void {
     $detector = new GatewayDetector;
 
-    $gateways = $detector->availableGateways();
-
-    expect($gateways)->toBeInstanceOf(Collection::class);
-});
-
-it('provides gateway label for stripe', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector->getLabel('stripe'))->toBe('Stripe');
-});
-
-it('provides gateway label for chip', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector->getLabel('chip'))->toBe('CHIP');
-});
-
-it('provides unknown label for unknown gateway', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector->getLabel('unknown'))->toBe('Unknown');
-});
-
-it('provides gateway color for stripe', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector->getColor('stripe'))->toBe('indigo');
-});
-
-it('provides gateway color for chip', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector->getColor('chip'))->toBe('emerald');
-});
-
-it('provides default color for unknown gateway', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector->getColor('unknown'))->toBe('gray');
-});
-
-it('provides gateway icon for stripe', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector->getIcon('stripe'))->toBe('heroicon-o-credit-card');
-});
-
-it('provides gateway icon for chip', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector->getIcon('chip'))->toBe('heroicon-o-cube');
-});
-
-it('provides default icon for unknown gateway', function (): void {
-    $detector = new GatewayDetector;
-
-    expect($detector->getIcon('unknown'))->toBe('heroicon-o-cube');
+    expect($detector->getLabel('stripe'))->toBe('Stripe')
+        ->and($detector->getColor('stripe'))->toBe('indigo')
+        ->and($detector->getIcon('stripe'))->toBe('heroicon-o-credit-card')
+        ->and($detector->getLabel('chip'))->toBe('CHIP')
+        ->and($detector->getColor('chip'))->toBe('emerald')
+        ->and($detector->getIcon('chip'))->toBe('heroicon-o-cube')
+        ->and($detector->getLabel('unknown'))->toBe('Unknown')
+        ->and($detector->getColor('unknown'))->toBe('gray')
+        ->and($detector->getIcon('unknown'))->toBe('heroicon-o-cube');
 });
 
 it('returns gateway options as array', function (): void {

@@ -15,13 +15,9 @@ describe('GatewayManager', function (): void {
 
         expect($gateway)->toBeInstanceOf(StripeGateway::class)
             ->and(Cashier::gateway())->toBe($gateway)
-            ->and($this->gatewayManager->name())->toBe('stripe');
-    });
-
-    it('can get stripe gateway by name', function (): void {
-        $gateway = $this->gatewayManager->gateway('stripe');
-
-        expect($gateway)->toBeInstanceOf(StripeGateway::class)
+            ->and($this->gatewayManager->name())->toBe('stripe')
+            ->and($this->gatewayManager->getDefaultDriver())->toBe('stripe')
+            ->and($this->gatewayManager->gateway('stripe'))->toBe($gateway)
             ->and($gateway->name())->toBe('stripe');
     });
 
@@ -31,12 +27,6 @@ describe('GatewayManager', function (): void {
         expect($gateway)->toBeInstanceOf(ChipGateway::class)
             ->and($gateway->name())->toBe('chip')
             ->and(Cashier::gateway('chip'))->toBe($gateway);
-    });
-
-    it('returns the default driver name', function (): void {
-        $driver = $this->gatewayManager->getDefaultDriver();
-
-        expect($driver)->toBe('stripe');
     });
 
     it('can list supported gateways', function (): void {

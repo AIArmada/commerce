@@ -22,40 +22,21 @@ describe('UpdateOffer', function (): void {
         ]);
     });
 
-    test('updates offer fields', function (): void {
+    test('persists permitted fields, ignores unknown fields and dispatches an update', function (): void {
+        Event::fake();
+
         $updated = $this->action->execute($this->offer, [
             'name' => 'Updated Name',
             'description' => 'Updated description',
-        ]);
-
-        expect($updated->name)->toBe('Updated Name');
-        expect($updated->description)->toBe('Updated description');
-    });
-
-    test('returns fresh model instance', function (): void {
-        $updated = $this->action->execute($this->offer, [
-            'name' => 'Updated',
-        ]);
-
-        expect($updated->name)->toBe('Updated');
-        expect($updated->isDirty())->toBeFalse();
-    });
-
-    test('dispatches OfferUpdated event', function (): void {
-        Event::fake();
-
-        $this->action->execute($this->offer, ['name' => 'Event Test']);
-
-        Event::assertDispatched(OfferUpdated::class);
-    });
-
-    test('drops unknown fields instead of mass assigning them', function (): void {
-        $updated = $this->action->execute($this->offer, [
-            'name' => 'Updated Name',
             'not_a_column' => 'ignored',
         ]);
 
         expect($updated->name)->toBe('Updated Name');
+        expect($updated->description)->toBe('Updated description');
+        expect($updated->isDirty())->toBeFalse();
+        expect($updated->getAttributes())->not->toHaveKey('not_a_column');
+        expect($this->offer->fresh()->name)->toBe('Updated Name');
+        Event::assertDispatched(OfferUpdated::class);
     });
 
     test('moves offer to another accessible site', function (): void {
