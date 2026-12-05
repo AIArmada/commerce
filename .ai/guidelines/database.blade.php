@@ -32,9 +32,8 @@
 - Do not write data backfills or migrations that reinterpret legacy semantics; new columns start clean with no legacy null meaning.
 
 ## JSON Columns
-- Use PostgreSQL JSONB for all JSON columns in Commerce migrations and test schemas (`$table->jsonb(...)`). Do not add JSON type configuration or conditional JSON indexes.
+- Use JSONB for raw SQL, dynamic schema calls and test schemas outside migration files. Do not add JSON type configuration or conditional JSON indexes.
 
 ## Verification
 - Ensure no constraints or cascades slipped in: `rg -n -- "constrained\(|cascadeOnDelete\(" packages/*/database`
 - Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
-- Reject plain JSON columns: `rg -n -- '->json\s*\(' packages/*/database demo/database tests/database`

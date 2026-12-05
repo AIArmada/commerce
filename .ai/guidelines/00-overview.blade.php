@@ -28,8 +28,6 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Runtime Baseline
 
-- Target PHP 8.5+ only.
-- Use Filament v5 APIs.
 - Assume long-lived workers. Avoid request-leaking static mutable state, prefer request-scoped or container-scoped state, and keep code safe under Laravel Octane.
 
 ## Verification Baseline

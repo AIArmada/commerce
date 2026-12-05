@@ -31,8 +31,6 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Runtime Baseline
 
-- Target PHP 8.5+ only.
-- Use Filament v5 APIs.
 - Assume long-lived workers. Avoid request-leaking static mutable state, prefer request-scoped or container-scoped state, and keep code safe under Laravel Octane.
 
 ## Verification Baseline
@@ -79,10 +77,6 @@ These files are intentionally split by concern for easier maintenance. Read and 
 - Core packages: Database -> Credentials/API -> Defaults -> Features/Behavior -> Integrations -> HTTP -> Webhooks -> Cache -> Logging.
 - Filament packages: Navigation -> Tables -> Features -> Resources.
 
-## JSON Columns
-
-- JSONB is mandatory for database JSON columns; do not expose a configurable JSON column type.
-
 ## Verification
 
 - Find config reads: `rg -n -- "config\('" packages/*/src packages/*/config`
@@ -125,13 +119,12 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## JSON Columns
 
-- Use PostgreSQL JSONB for all JSON columns in Commerce migrations and test schemas (`$table->jsonb(...)`). Do not add JSON type configuration or conditional JSON indexes.
+- Use JSONB for raw SQL, dynamic schema calls and test schemas outside migration files. Do not add JSON type configuration or conditional JSON indexes.
 
 ## Verification
 
 - Ensure no constraints or cascades slipped in: `rg -n -- "constrained\(|cascadeOnDelete\(" packages/*/database`
 - Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
-- Reject plain JSON columns: `rg -n -- "->json\(" packages/*/database`
 
 === .ai/development rules ===
 
@@ -183,7 +176,6 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Platform Rules
 
-- Filament v5 is the target surface. If v5 documentation is thin, the equivalent v4 examples are acceptable because the APIs are compatible.
 - Use the official Filament plugins for Tags, Settings, Media, and Fonts when those capabilities are needed.
 - Use the built-in `Import` and `Export` actions only.
 
@@ -339,7 +331,6 @@ final readonly class CancelOrderController
 
 - **No hidden Observer/model-hook mutations:** Keep write side effects in named `Actions`; observers/listeners may only delegate to an Action.
 - **No cross-feature mutable Eloquent leaks:** Never return an Eloquent `Model`, `Builder`, or `Illuminate\*` runtime type from `Api/` or `app/Shared/Contracts/`. Use `final readonly` DTOs, IDs, or backed enums.
-- **No explicit `$table` omissions:** Every concrete feature Eloquent model MUST declare a literal `protected $table = '...';`.
 - **No imperative timing hacks:** Never call `sleep()`, `usleep()`, `time_nanosleep()`, or `Sleep::sleep()` as synchronization workarounds.
 - **No `env()` outside `config/`:** Always read via `config()`.
 - **No `Model::unguard()` or mass-assignment bypasses** and **no inline `@phpstan-ignore` / `phpcs:ignore` suppressions**.

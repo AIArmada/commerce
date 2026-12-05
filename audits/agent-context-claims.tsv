@@ -3,3 +3,103 @@ AGENTS.md	361,548,563	PHPStan level 6 and explicit override	restates_code	phpsta
 .ai/guidelines/phpstan.blade.php	4,16	PHPStan level 6 and explicit override	restates_code	phpstan.neon level 8	removed stale numeric override
 .ai/guidelines/laravel-dune.blade.php	73	Explicit PHPStan level 6 override	restates_code	phpstan.neon level 8	removed stale numeric override
 .ai/rules/verification-and-hygiene.md	11	Explicit PHPStan level 6 override	restates_code	phpstan.neon level 8	removed stale numeric override
+.ai/guidelines/00-overview.blade.php	3,7-22	Instruction index and unconditional read-all	mechanically_enforceable	Generate routing index from scoped manifests; measure read-all in ablation	candidate
+.ai/guidelines/00-overview.blade.php	26-27	Security priority and conflict resolution	irreducible_judgment	Keep candidate only after measured value	candidate
+.ai/guidelines/00-overview.blade.php	31-32	PHP and Filament versions	restates_code	composer.json PHP ^8.5 and Filament ^5.11.1; removed	pruned
+.ai/guidelines/00-overview.blade.php	33	Long-lived worker state isolation	mechanically_enforceable	Scoped container bindings and cross-request regression probes; incomplete	candidate
+.ai/guidelines/00-overview.blade.php	37-38	Scope verification and disclose skipped checks	irreducible_judgment	CI verifies code, not agent disclosure	candidate
+.ai/guidelines/00-overview.blade.php	42-43	GitHub issues and canonical triage labels	mechanically_enforceable	GitHub labels and issue automation; verify actual config	candidate
+.ai/guidelines/00-overview.blade.php	44,49-51,61	Package routing and context selection	irreducible_judgment	Test discovery cost and relevance in ablation	candidate
+.ai/guidelines/00-overview.blade.php	48,52-56,58	Context file presence, frontmatter and links/order	mechanically_enforceable	Generate from Composer and paths or validate using parser	candidate
+.ai/guidelines/00-overview.blade.php	57,59	Package roles, related packages and boundary summaries	mechanically_enforceable	Extract dependencies/ownership from feature manifests; preserve semantic exceptions	candidate
+.ai/guidelines/00-overview.blade.php	60	Filament adapters do not own domain	mechanically_enforceable	Package import and write-owner checks; coverage not established	candidate
+.ai/guidelines/00-overview.blade.php	62	Canonical consumer docs and same-change updates	irreducible_judgment	Contract/doc snippet tests can partially automate	candidate
+.ai/guidelines/config.blade.php	4	Remove unused config keys	mechanically_enforceable	Literal key use analysis with dynamic-key coverage; no blind deletion	candidate
+.ai/guidelines/config.blade.php	5	Restrict environment variables to deploy-time values	irreducible_judgment	AST catches location, not operational necessity	candidate
+.ai/guidelines/config.blade.php	6,9-10	Comment and section formatting	mechanically_enforceable	Token-aware config formatting check; not implemented	candidate
+.ai/guidelines/config.blade.php	13	JSONB and no configurable JSON type	mechanically_enforceable	CI verifies direct migration calls; configuration and raw SQL not yet covered; duplicate section removed	partial
+.ai/guidelines/config.blade.php	16-17	Manual config search	mechanically_enforceable	Replace with config-key analysis; not implemented	candidate
+.ai/guidelines/database.blade.php	4	PostgreSQL-only runtime	restates_code	CI PostgreSQL and ext-pdo_pgsql; supported engine policy extends beyond dependencies	candidate
+.ai/guidelines/database.blade.php	5	No driver compatibility branches	mechanically_enforceable	Driver condition and dialect lint; not implemented	candidate
+.ai/guidelines/database.blade.php	6	Disposable DB schemas, pure units	mechanically_enforceable	PostgresTestDatabase harness and unit isolation checks; verify coverage	candidate
+.ai/guidelines/database.blade.php	9,12	UUID primary and foreign column types	mechanically_enforceable	Schema catalog assertions; not implemented here	candidate
+.ai/guidelines/database.blade.php	13,16	No database FK/cascades	mechanically_enforceable	Migration AST plus PostgreSQL catalog; candidate	candidate
+.ai/guidelines/database.blade.php	17	Application-level cascade and integrity	mechanically_enforceable	Integration deletion and orphan probes; per-domain coverage needed	candidate
+.ai/guidelines/database.blade.php	18	No soft deletes/columns	mechanically_enforceable	Trait AST and schema checks; candidate	candidate
+.ai/guidelines/database.blade.php	21	Status naming with geographic/external exceptions	mechanically_enforceable	Schema lint with typed domain exceptions; not implemented	candidate
+.ai/guidelines/database.blade.php	22-26	Lifecycle timestamp semantics	irreducible_judgment	Choose business transitions; enforce each via state-transition tests	candidate
+.ai/guidelines/database.blade.php	29	Migration idempotence	mechanically_enforceable	Run migrations twice in disposable database	candidate
+.ai/guidelines/database.blade.php	30-32	Base migration evolution and no legacy backfills	mechanically_enforceable	Diff-aware migration ownership and SQL mutation checks; not implemented	candidate
+.ai/guidelines/database.blade.php	35	JSONB direct calls and remaining dynamic/raw/config surfaces	mechanically_enforceable	JSONB migration lint passed; retain uncovered policy	candidate
+.ai/guidelines/database.blade.php	38-39	Manual cascade and soft-delete scans	mechanically_enforceable	Replace once targeted CI checks pass	candidate
+.ai/guidelines/database.blade.php	40	Manual plain JSON migration scan	mechanically_enforceable	CI check-schema-jsonb.php passed run 47500685619; manual grep removed	pruned
+.ai/guidelines/development.blade.php	4-7	Scoped verification tooling and local binaries	irreducible_judgment	CI/composer scripts cover canonical commands; choice of scope remains task-specific	candidate
+.ai/guidelines/development.blade.php	8-10	No local launchers, credentials or machine paths	mechanically_enforceable	Tracked-file and secret/path lint; not implemented	candidate
+.ai/guidelines/development.blade.php	13	Immutable dates	mechanically_enforceable	Type/AST check for mutable date creation with explicit reviewed exceptions	candidate
+.ai/guidelines/development.blade.php	16-17	No compatibility code by default	irreducible_judgment	Deprecation/alias lint only catches subsets	candidate
+.ai/guidelines/docs.blade.php	4-6	Documentation paths and frontmatter	mechanically_enforceable	Manifest-derived structure check; not implemented	candidate
+.ai/guidelines/docs.blade.php	9	Executable examples	mechanically_enforceable	Compile/run examples against owning API; not implemented	candidate
+.ai/guidelines/docs.blade.php	10	Relative links	mechanically_enforceable	Markdown link validator; not implemented	candidate
+.ai/guidelines/docs.blade.php	11,14	Breaking-change explanation and useful callouts	irreducible_judgment	Consumer-facing value must be reviewed separately	candidate
+.ai/guidelines/docs.blade.php	15	Supported callout variants	mechanically_enforceable	Parser/schema check; not verified	candidate
+.ai/guidelines/filament.blade.php	4	Filament target major and v4 examples	restates_code	Composer requires v5.11.1; do not assume v4 API compatibility	candidate
+.ai/guidelines/filament.blade.php	5-6	Official plugin and action choices	irreducible_judgment	Dependency constraints and API lint can enforce specific choices	candidate
+.ai/guidelines/filament.blade.php	9	Tenant enforcement at UI boundaries	mechanically_enforceable	Owner isolation integration probes required	candidate
+.ai/guidelines/filament.blade.php	14-23,26-33,36-43	Navigation config and getters	mechanically_enforceable	AST/config check; not yet verified	candidate
+.ai/guidelines/filament.blade.php	46	CommerceNavigation runtime override semantics	restates_code	Inspect implementation and tests before deletion; consumer guidance distinct	candidate
+.ai/guidelines/filament.blade.php	49-50	Manual navigation grep	mechanically_enforceable	Replace with config/AST check	candidate
+.ai/guidelines/general.blade.php	3,7-8,11-13	Interaction, planning and ambiguity	irreducible_judgment	Conversation-specific; ablate	candidate
+.ai/guidelines/general.blade.php	16-18,21-26	Architecture-first and surgical change shape	irreducible_judgment	Diff scope and design tradeoffs; ablate	candidate
+.ai/guidelines/general.blade.php	29-35	Evidence and regression-first change process	irreducible_judgment	Automate behavioral checks where specified; intent remains contextual	candidate
+.ai/guidelines/general.blade.php	39-42	Destructive Git operations and stash handling	mechanically_enforceable	Runner permission/command policy, not source lint; no enforcement added	candidate
+.ai/guidelines/laravel-dune.blade.php	3,5,9	Architecture strategy and concrete Actions	irreducible_judgment	Evaluate task outcomes	candidate
+.ai/guidelines/laravel-dune.blade.php	10-11,13	Boundary/ownership checks and exceptions	mechanically_enforceable	Package checker and OwnedWriteRule; verify exception coverage	candidate
+.ai/guidelines/laravel-dune.blade.php	12,17-18,20-21	Discovery layouts, directional imports and extensions	mechanically_enforceable	FeatureCatalog, manifests, AST checks; root text describes standalone host, not all packages	candidate
+.ai/guidelines/laravel-dune.blade.php	19,25-48	Thin authorized entry point pattern and example	mechanically_enforceable	Write-owner rule plus authorization tests; example candidate for ablation	candidate
+.ai/guidelines/laravel-dune.blade.php	52-53	Observer write delegation and immutable API	mechanically_enforceable	Package checker contract-shape and write ownership; verify coverage	candidate
+.ai/guidelines/laravel-dune.blade.php	54	Literal table rule	mechanically_enforceable	Conflicts with package getTable guidance; package-check.php permits explicit table or getter; remove unqualified monorepo copy, keep consumer template	candidate
+.ai/guidelines/laravel-dune.blade.php	55-57	Sleep, env, unguard and suppressions	mechanically_enforceable	Package checker banned-footgun/no-suppression in 74 packages; coverage not universal	candidate
+.ai/guidelines/laravel-dune.blade.php	58-59	No legacy wrappers and narrative comments	irreducible_judgment	Some syntactic patterns mechanically detectable, semantic remainder	candidate
+.ai/guidelines/laravel-dune.blade.php	63-67	Read rule index, MCP, skills and verification workflow	irreducible_judgment	Measure actual usage; canonical CI commands exist	candidate
+.ai/guidelines/laravel-dune.blade.php	71	Monorepo locations	restates_code	Verified Git tree and composer.json paths	candidate
+.ai/guidelines/laravel-dune.blade.php	72	Package-specific model/scoping contracts	mechanically_enforceable	Package model and ownership checks; not all conditions enforced	candidate
+.ai/guidelines/laravel-dune.blade.php	73	Boost regeneration and verification	mechanically_enforceable	Composer post-install/update and root CI; stale PHPStan override removed earlier	candidate
+.ai/guidelines/model.blade.php	4-5	HasUuids and config-backed model table	mechanically_enforceable	AST and migration/catalog tests; checker currently permits literal table too	candidate
+.ai/guidelines/model.blade.php	6	Self-referencing aliases must honor setTable	mechanically_enforceable	Self-join existence regression probe; verify coverage	candidate
+.ai/guidelines/model.blade.php	9	Generic relation and collection types	mechanically_enforceable	PHPStan checks; root missingType.generics ignored	candidate
+.ai/guidelines/model.blade.php	12-13	Application cascades	mechanically_enforceable	Behavioral deletion tests and FK catalog assertions	candidate
+.ai/guidelines/model.blade.php	16-18	Lifecycle enum/transition/timestamp consistency	mechanically_enforceable	State-machine and timestamp tests; per-domain	candidate
+.ai/guidelines/model.blade.php	19	Reference to database lifecycle rules	irreducible_judgment	Routing only; ablate	candidate
+.ai/guidelines/multitenancy.blade.php	4,6-7	Explicit tenant boundary and server-side validation	mechanically_enforceable	Owner contract plus behavioral cross-tenant checks	candidate
+.ai/guidelines/multitenancy.blade.php	5	Location of shared owner primitives	restates_code	commerce-support source paths verified	candidate
+.ai/guidelines/multitenancy.blade.php	10-12,14	Owner config, resolver, context and middleware APIs	mechanically_enforceable	OwnerContext/NeedsOwner/guardrail tests exist; check exact semantics before pruning	candidate
+.ai/guidelines/multitenancy.blade.php	13	SetForRequest restriction	mechanically_enforceable	AST caller boundary check; not implemented	candidate
+.ai/guidelines/multitenancy.blade.php	17-20	Tenant tuple and model trait shape	mechanically_enforceable	Schema and trait/contract checks; distinguish non-tenant semantics	candidate
+.ai/guidelines/multitenancy.blade.php	23-30	Resolved/global reads, immutable tuples, auto-assignment, default scope	mechanically_enforceable	OwnerScopeTest, OwnerContextTest, OwnerScopeConfigurationGuardrailTest; inspect full coverage	candidate
+.ai/guidelines/multitenancy.blade.php	31-32,35-42	Explicit cross-tenant access and inbound query/write guards	mechanically_enforceable	Static scope checks and cross-tenant regression coverage; cannot assume complete	candidate
+.ai/guidelines/multitenancy.blade.php	45-54	HTTP, Filament, routes, jobs and commands	mechanically_enforceable	OwnerRouteBindingTest, OwnerUiScopeTest, OwnerContextJobTest and per-package probes; verify coverage	candidate
+.ai/guidelines/multitenancy.blade.php	57-59	Tenant cache/file key infrastructure	mechanically_enforceable	OwnerCacheTest and OwnerFilesystemTest; detect bypasses	candidate
+.ai/guidelines/multitenancy.blade.php	62-63	Cross-tenant regression contract tests	mechanically_enforceable	Coverage inventory plus shared contract tests	candidate
+.ai/guidelines/multitenancy.blade.php	64-71	Manual query and ownership scans	mechanically_enforceable	Replace with targeted AST checks and probes; not implemented	candidate
+.ai/guidelines/no-comments.blade.php	5,11,18	Banned comments and suppressions	mechanically_enforceable	Package checker no-suppression/comment-hygiene partial; no full-language coverage	candidate
+.ai/guidelines/no-comments.blade.php	9-10,12-13,17	Legitimate commentary and surprising own code	irreducible_judgment	External constraint accuracy and semantic naming	candidate
+.ai/guidelines/no-comments.blade.php	19	Manual comment diff review	mechanically_enforceable	Token-aware comment change audit; still needs judgment for exceptions	candidate
+.ai/guidelines/no-leftovers.blade.php	5,11,15-17	Remove obsolete code without deleting supported surfaces	irreducible_judgment	Symbol/link/deprecation checks cover subsets	candidate
+.ai/guidelines/no-leftovers.blade.php	6	No scratch, backup, handoff and agent memory files	mechanically_enforceable	Tracked-path policy; active experimental evidence temporary exception	candidate
+.ai/guidelines/no-leftovers.blade.php	7-9	Issue tracking, retire old audits, keep host-specific material out	irreducible_judgment	Reconcile unresolved issues and public contracts first	candidate
+.ai/guidelines/no-leftovers.blade.php	10	Single source and generated copies	mechanically_enforceable	Blob duplicate inventory and reproducible generator check	candidate
+.ai/guidelines/packages.blade.php	4-5	Standalone install and optional integration	mechanically_enforceable	Composer dependency isolation matrix; optional integration semantics need probes	candidate
+.ai/guidelines/packages.blade.php	8-12	Shared abstractions, extension seams and providers	irreducible_judgment	Architecture rules catch import direction but not quality of abstractions	candidate
+.ai/guidelines/packages.blade.php	15-18	Reusable orchestration and no needless extraction	irreducible_judgment	Ablate design guidance	candidate
+.ai/guidelines/packages.blade.php	21	Integer minor units and currency	mechanically_enforceable	Typed money API and rounding/money probes	candidate
+.ai/guidelines/packages.blade.php	22	Use shared money primitives	mechanically_enforceable	Static boundary check and existing MoneyNormalizerTest/MoneyFormatterTest; not comprehensive	candidate
+.ai/guidelines/phpstan.blade.php	5,16	Scoped analysis command	mechanically_enforceable	Composer test:phpstan and CI; no hardcoded override	candidate
+.ai/guidelines/phpstan.blade.php	8	Avoid new ignoreErrors	mechanically_enforceable	Diff-aware config lint; not implemented	candidate
+.ai/guidelines/phpstan.blade.php	11-13	Runtime extensions and root cause diagnosis	irreducible_judgment	PHPStan stubs/extension tests where available	candidate
+.ai/guidelines/spatie.blade.php	4-10	Preferred vendor package selection	irreducible_judgment	Composer lock encodes existing choices, not future architectural selection	candidate
+.ai/guidelines/test.blade.php	4-6,18-20,23-24	Parallel test commands and coverage	mechanically_enforceable	composer test:pest and CI already invoke Pest --parallel; local invocations not controlled	candidate
+.ai/guidelines/test.blade.php	9-14	External Filament docs URLs	irreducible_judgment	Measure discovery usefulness	candidate
+.ai/guidelines/test.blade.php	17	Scope tests by change	irreducible_judgment	CI sharding and selection automate subset	candidate
+.ai/guidelines/test.blade.php	25	Coverage targets	mechanically_enforceable	Coverage workflow thresholds need verification	candidate
+.ai/guidelines/test.blade.php	26	Capture test output	mechanically_enforceable	Runner log capture; not repository semantics	candidate
+AGENTS.md	34-35,84,128,134,186,342	Generated copies of version pins, JSONB grep, contradictory literal table and v4 compatibility claim	mechanically_enforceable	Composer version pins and JSONB CI; package model checker and consumer template separation	pruned or narrowed
