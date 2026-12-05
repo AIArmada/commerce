@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **438/2411** files; 1973 pending. Full coverage is not claimed.
+Reviewed **445/2411** files; 1966 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 106 | 337 | In progress |
+| Addressing | 113 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -588,6 +588,14 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/JordanGeographyProviderTest.php` | `b934bc3e7963a014774dde1feb9a109dd9d8cbfd` | Keep | Distinct hierarchy, postal dual and linkless localities. |
 | `tests/src/Addressing/Geography/KuwaitGeographyProviderTest.php` | `7740dbc81ec2504a832ffc1d3b08f510168d06a4` | Keep | Exact governorate and area identity, nullable code and parent counts. |
 | `tests/src/Addressing/Geography/ItalyGeographyProviderTest.php` | `7ddf038772b8e18ddfb96f1ebc340bc25a0ceae5` | Keep | Distinct Sardinian hierarchy, postcode split, removals and retargets. |
+
+| `tests/src/Addressing/Geography/HaitiGeographyProviderTest.php` | `1ad46495472153e1a61ec1d0305c8feb5f57e018` | Consolidate | Share hierarchy source; exact Cap-Haitien and Port-au-Prince postcode sets subsume five repeated mappings. |
+| `tests/src/Addressing/Geography/IndonesiaGeographyProviderTest.php` | `1ec22235b31d5fcc01ea414a3d786149c7606988` | Consolidate | Share enabled-village fixture and hierarchy source; preserve disabled flag, seeding and ancestor relationship boundaries. |
+| `tests/src/Addressing/Geography/IranGeographyProviderTest.php` | `251d0060c9c35575b15b88b6e12db63bae7036cc` | Consolidate | Share province/county hierarchy source while preserving all codes, names, counts and postal flags. |
+| `tests/src/Addressing/Geography/IrelandGeographyProviderTest.php` | `07aaaea780ee63c379eb356c7ec9349e0268e17e` | Consolidate | Share hierarchy source; two exact dual mappings plus total and unique counts subsume duplicate multi-code list. |
+| `tests/src/Addressing/Geography/KazakhstanGeographyProviderTest.php` | `06fddaa12837995ece6b2b09cc2875d6b4461c2c` | Consolidate | Exact Shymkent singleton code set subsumes repeated individual mapping and count. |
+| `tests/src/Addressing/Geography/IraqGeographyProviderTest.php` | `70c91c81a51e326c6d5d1a7f92394d8f04d7fc62` | Keep | Distinct governorate identities and district/postcode distribution and boundary retargets. |
+| `tests/src/Addressing/Geography/KenyaGeographyProviderTest.php` | `be0fcae700572d9fc8e913d8c5d80a65a874b1ec` | Keep | Distinct county and constituency identities, postcode retargets, fills and exclusions. |
 
 ## Resume procedure
 
