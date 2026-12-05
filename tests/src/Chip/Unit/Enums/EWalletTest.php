@@ -19,18 +19,14 @@ describe('EWallet Enum', function (): void {
             ->and(EWallet::fromPreferred('invalid_wallet'))->toBeNull();
     });
 
-    it('builds razer URL params with a bank code', function (): void {
+    it('builds wallet URL params with bank codes only where required', function (): void {
         expect(EWallet::GRABPAY->urlParams())->toBe([
             'preferred' => 'razer_grabpay',
             'razer_bank_code' => 'GrabPay',
         ])->and(EWallet::ATOME->urlParams())->toBe([
             'preferred' => 'razer_atome',
             'razer_bank_code' => 'Atome',
-        ]);
-    });
-
-    it('builds ShopeePay URL params without a bank code', function (): void {
-        expect(EWallet::SHOPEEPAY->urlParams())->toBe(['preferred' => 'shopee_pay']);
+        ])->and(EWallet::SHOPEEPAY->urlParams())->toBe(['preferred' => 'shopee_pay']);
     });
 
     it('maps Atome through every accessor', function (): void {
@@ -47,5 +43,4 @@ describe('EWallet Enum', function (): void {
             ->and($wallets['SHOPEEPAY']['preferred'])->toBe('shopee_pay')
             ->and($wallets['ATOME']['code'])->toBe('Atome');
     });
-
 });

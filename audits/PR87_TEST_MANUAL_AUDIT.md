@@ -11,21 +11,21 @@
 
 ## Coverage
 
-Reviewed **685/2411** files; 1726 pending. Full coverage is not claimed.
+Reviewed **734/2411** files; 1677 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 310 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
-| AffiliateNetwork | 1 | 54 | In progress |
-| Affiliates | 8 | 135 | In progress |
+| AffiliateNetwork | 5 | 54 | In progress |
+| Affiliates | 13 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
 | Cart | 10 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 9 | 62 | In progress |
+| CashierChip | 16 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
-| Chip | 7 | 94 | In progress |
-| CommerceSupport | 5 | 76 | In progress |
+| Chip | 23 | 94 | In progress |
+| CommerceSupport | 22 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 0 | 34 | Pending |
@@ -853,6 +853,56 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/CashierChip/Unit/HandlesPaymentFailuresTest.php` | `92f66c1110f81ddfb3dfb99e5036d7f822dc998b` | Keep | Incomplete payment propagation and one-shot ignore behavior. |
 | `tests/src/CashierChip/Unit/InteractsWithChipTest.php` | `7a5c362d9f9f180383c0bba8de7cc0cd59f87603` | Consolidate | Assert resolved fake type and repeated service identity in one fixture. |
 | `tests/src/CashierChip/Unit/ProratesTest.php` | `8e2be73b23b37cc6289c9c22daed35945bc8ed79` | Consolidate | One subscription exercises default and all explicit proration transitions. |
+
+| `tests/src/CashierChip/Feature/ManagesInvoicesTest.php` | `21f9d7ab99b04d48f5aa23a15d777db13a407571` | Keep | Distinct one-off lookup, subscription exclusion, and same versus different idempotency keys. |
+| `tests/src/CashierChip/Unit/ManagesInvoicesTest.php` | `69b404f0ea96f54760a5c1c43723c70c62414e3b` | Consolidate | Share billable setup for missing and upcoming invoice lookup; keep missing identity, tabs and no-items rejection. |
+| `tests/src/CashierChip/Unit/CashierChipTest.php` | `17a2061b8fdf848db1720b7803d4de1df54cc0af` | Keep | Explicit mutation and reset of all static configuration and fake service. |
+| `tests/src/CashierChip/Unit/InteractsWithPaymentBehaviorTest.php` | `64daf564b1f1a6ac27a472538a49cb6f5e6e9393` | Consolidate | Single subscription exercises default and each explicit payment behavior transition. |
+| `tests/src/CashierChip/Unit/InvoiceLineItemTest.php` | `b39a84f63d20edf5e63f288a00e73139a4160d91` | Keep | Separate nondefault and default index, minor-unit totals and serialization. |
+| `tests/src/CashierChip/Feature/CancelChipSubscriptionTest.php` | `87573e9e4d3783ccd33fe7ee23543f003b5043df` | Keep | Independent cancellation and past-due persistence and event contracts. |
+| `tests/src/CashierChip/AdversaryFindBillableOwnerBlindTest.php` | `5df93118d40263fb9d00e67dd19a9d2d7e2369ec` | Keep | Ownerless cross-tenant lookup regression against actual directory. |
+| `tests/src/Chip/Feature/CollectOperationBindingsTest.php` | `426d2b8ebead2e4cb0d881782510723a5d4bd8e0` | Keep | Distinct feature-specific operation container bindings. |
+| `tests/src/Chip/Feature/DuneFeatureCatalogTest.php` | `2b1cd146d577e922bb80b45dc909f93f50f670e8` | Consolidate | One feature scan preserves payout write, collect table and cache ownership checks. |
+| `tests/src/Chip/Unit/ChipPaymentStatusMapperTest.php` | `4fafc0d7c26b0f09a8e483204b381501cf547859` | Keep | Unknown statuses, recognized webhook precedence and fallback. |
+| `tests/src/Chip/Unit/Data/CompanyStatementDataObjectTest.php` | `262510083911f0e84eb87884356abe31079cc4bb` | Keep | Exact external payload fields, timestamp conversion, readiness and serialization. |
+| `tests/src/Chip/Unit/Data/CurrencyConversionDataObjectTest.php` | `a8b274a99fb219236240f656d43fb33cad1266c3` | Keep | Distinct major-unit conversion and direct constructor serialization. |
+| `tests/src/Chip/Unit/Data/IssuerDetailsDataObjectTest.php` | `d2fe293cbe010b387632c84f894ad8db31913b59` | Keep | Full and absent issuer metadata round-trip. |
+| `tests/src/Chip/Unit/Data/SendLimitDataObjectTest.php` | `f415890ae0dc03c5261c54b7bb4e7e5ce81b7002` | Keep | Numeric string normalization, approval counts and dates. |
+| `tests/src/Chip/Unit/Data/SendWebhookDataObjectTest.php` | `9f386ab71cc78ac92467cad2854b35c909329b84` | Keep | Documented callback key, event allowlist and mixed timestamp formats. |
+| `tests/src/Chip/Unit/Data/TransactionDataObjectTest.php` | `c7006d315222e2faf2df2bf55b43e2ddff4a9556` | Keep | Successful and failed attempt ordering, empty input and serialization. |
+| `tests/src/Chip/Unit/Enums/EWalletTest.php` | `90b5bc77767b551b54116612ebe68b494fd30c25` | Consolidate | Combine wallet URL parameter contracts while preserving explicit no-bank-code case. |
+| `tests/src/Chip/Unit/Enums/PurchaseStatusTest.php` | `141e54a65c8ac287187cf879f54cb834e47ce34d` | Keep | Distinct cancel, capture, release, refund predicates and unsupported vocabulary. |
+| `tests/src/Chip/Unit/Listeners/ListenersTest.php` | `01403d5ac6c240df9e53cf3fdaadf1b11e023a7f` | Keep | Disabled mirror and unrelated webhook negative controls. |
+| `tests/src/Chip/Unit/Models/ChipBaseLoggingCoverageTest.php` | `f5ddc26f2f1f4625f2efc57dcc9bfbaf5d69e2d9` | Keep | Different audit contract for integer versus regular base models. |
+| `tests/src/Chip/Unit/Support/TaxPercentTest.php` | `0c9c76780f10a6b89b8cc707dd87c24db176d9a2` | Keep | Precision and range boundaries, scientific notation and long zero payload. |
+| `tests/src/Chip/Unit/Webhooks/HandlersTest.php` | `c1a1fe02f10280c40c9e3e873b554d487b0195d5` | Keep | All four missing-local-purchase branches with empty and partial payload. |
+| `tests/src/Chip/Unit/Webhooks/ProcessChipWebhookTest.php` | `d0593c34edff6cd15ea153e6433a56894a2451ed` | Keep | Malformed nonscalar event identity regression and unknown event rejection. |
+| `tests/src/AffiliateNetwork/Arch/PackageArchTest.php` | `7af9cc8eb05b25577ac7da0eb270243f5860eb2f` | Keep | Package-specific dependency, strict type and driver boundaries. |
+| `tests/src/AffiliateNetwork/SiteContentFetcherRebindingTest.php` | `ead9ba3f55785bcc275da97c6c384e5ccbf458f0` | Keep | Mixed DNS rejection, HTTPS fallback, response size cap. |
+| `tests/src/AffiliateNetwork/Unit/Models/AffiliateSiteTokenTest.php` | `e7369365ce205e0698cdfd12cba2e30986f7ba8b` | Keep | Issuance encryption, rotation and invalid/null/corrupt token rejection. |
+| `tests/src/AffiliateNetwork/Unit/Models/ModelsAuditingAndActivityCoverageTest.php` | `4653b284c7aedd633302ccda5bb30ae0ade5e44f` | Keep | Consolidated model-specific audit and activity contracts. |
+| `tests/src/Affiliates/Feature/IdentityProofApiTest.php` | `d88d5efc78fcb400f4bd3833f1ac8e2b7251e65a` | Keep | Immutable credentials, sealing and foreign credential rejection. |
+| `tests/src/Affiliates/Unit/AffiliateStatusTest.php` | `fdae0035ad50bbda06a6a83fdc6100717a5d4899` | Keep | Exact labels, descriptions and distinct state predicates. |
+| `tests/src/Affiliates/Unit/AffiliateTouchpointTest.php` | `3cc28915049847d48afd0618119ab9cc7678d19d` | Consolidate | Combine attribution relation and absent cross-feature ORM relation on one model. |
+| `tests/src/Affiliates/Unit/AttributionModelTest.php` | `8a5ad97ae631da287ae5e830920ddfed0e2eb2ba` | Keep | Distinct first, last, linear and no-touch financial attribution. |
+| `tests/src/Affiliates/Unit/EnsureApiAuthorizedMiddlewareTest.php` | `ac43e4f936e3fc30c592353f6a4ed1c4fbfdb90d` | Keep | Missing configuration, correct token, incorrect and absent token authorization. |
+| `tests/src/CommerceSupport/AbsoluteHttpUrlTest.php` | `4f40a3fbdcce3ff8b768bde64311d290935330a6` | Keep | HTTP scheme, host and credential rejection boundaries. |
+| `tests/src/CommerceSupport/Arch/PackageArchTest.php` | `9ab36903dbb0ddfaf76837081bab5c35c5ae87d5` | Keep | Package-specific architecture and public contract decoupling. |
+| `tests/src/CommerceSupport/ExactMoneyNormalizationTest.php` | `784129450d2f7524821da21f86a7dcbe5b166e26` | Keep | Rounding, precision beyond floating-point exactness, signed integer boundary. |
+| `tests/src/CommerceSupport/Feature/CommerceInstallCommandTest.php` | `6df3b7a82d4700e17919b17ebd2fd8af5fdd7a35` | Keep | Distinct list and dry-run option combinations; exit-code smoke contract. |
+| `tests/src/CommerceSupport/HelpersAndMigrationStubsTest.php` | `54cc4deec0e35ae18772a50cb9c4707bda266c9b` | Keep | Actual nullable morph column type checks for three configuration variants; helper usage needs final infrastructure audit. |
+| `tests/src/CommerceSupport/JsonDisplayTest.php` | `b90400cdd39c131119490ef44250a17c48e5522d` | Consolidate | Equivalent array and string formatting in one test; separate XSS escape case. |
+| `tests/src/CommerceSupport/MoneyNormalizerTest.php` | `262305da578e96c4c24aa7e1c37b4517514b4a0c` | Keep | Distinct minor units, invalid input, conversion and minimum integer formatting. |
+| `tests/src/CommerceSupport/OwnerScopeConfigurationGuardrailTest.php` | `f0643118707b5e0e3caba516d2123d24a1d116ff` | Keep | Repository-wide centralized owner configuration enforcement. |
+| `tests/src/CommerceSupport/PublicHandleTest.php` | `638b007c4636aea8bd3f9376983510dcb0b28774` | Keep | Normalization, rejected handles, generated validity and deterministic identities. |
+| `tests/src/CommerceSupport/ReferenceDataTest.php` | `d6c832afd3d7cff4711d532e2788f1ceea4d6839` | Consolidate | One seed lifecycle verifies catalogue contents and idempotent reseeding. |
+| `tests/src/CommerceSupport/SetExplicitGlobalOwnerContextMiddlewareTest.php` | `08e0f864f9d9f58d5d71a1ff25cfa77b53b10fd5` | Keep | Actual middleware callback and explicit global context behavior. |
+| `tests/src/CommerceSupport/SetupWizardEnvKeysTest.php` | `a1e856e01cf78177eb93fb0f978429d3e5447be5` | Keep | Cross-package setup and configuration drift guard. |
+| `tests/src/CommerceSupport/StableModelOrderTest.php` | `d812214f557525ecdbaa6ed31cafe924d3d63884` | Keep | Stable sort, change reporting, no-change and sequence lookup. |
+| `tests/src/CommerceSupport/TagTablesTest.php` | `34c697ac147c506476c158a0ca77f43414547d1c` | Keep | Real schema morph type variants and configurable table names. |
+| `tests/src/CommerceSupport/UserPreferencesPersistenceTest.php` | `7b197dc4fe0237f6e5313f2ea9c988fbb2ef0d90` | Keep | Three unpersisted-user mutation rejection contracts. |
+| `tests/src/CommerceSupport/ValidatesConfigurationTest.php` | `e50da318bc66dbccc310d894e2551b7738bb5525` | Keep | Disabled console validation and enabled missing configuration rejection. |
+| `tests/src/CommerceSupport/WebhookRequestDataTest.php` | `dcf6125feda613e21681b50980fc123672d69785` | Keep | DTO rejection and request mapper filtering of malformed headers. |
 
 ## Resume procedure
 
