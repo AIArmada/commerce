@@ -17,6 +17,15 @@ DIRECT_WRITE = [
     "--autoload-file=tools/Architecture/PackageOwnedWriteRule.php",
     "--no-progress",
 ]
+REQUIRED_ANTI_SLOP = (
+    "banAppImports",
+    "banHostGlobalMutations",
+    "banSleep",
+    "banEnvOutsideConfig",
+    "banModelUnguard",
+    "banInlineSuppressions",
+    "commentHygiene",
+)
 BOUNDARY = ["@php", "tools/package-check.php"]
 WRAPPER = ["@php", "tools/arch-writes.php"]
 
@@ -65,6 +74,37 @@ def architecture_invocations(package, scripts):
     return invocations, errors
 
 
+def architecture_config_errors(package, manifest):
+    path = package / "tools/architecture.json"
+    if not path.is_file():
+        return []
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{package.name}: invalid architecture config: {error}"]
+    if not isinstance(config, dict):
+        return [f"{package.name}: expected architecture config object"]
+    errors = []
+    if type(config.get("schema")) is not int or config["schema"] != 1 or config.get("kind") != "package":
+        errors.append(f"{package.name}: invalid package architecture schema")
+    if config.get("sourceDir") != "src" or config.get("layout") not in ("single", "modular"):
+        errors.append(f"{package.name}: architecture must scan canonical src with a valid layout")
+    namespace = config.get("namespace")
+    autoload = manifest.get("autoload", {})
+    psr4 = autoload.get("psr-4", {}) if isinstance(autoload, dict) else {}
+    if not isinstance(namespace, str) or not namespace or not isinstance(psr4, dict) or psr4.get(namespace + "\\") != "src/":
+        errors.append(f"{package.name}: architecture namespace must match Composer src PSR-4 mapping")
+    if config.get("layout") == "single" and any((package / "src/Features").glob("*/feature.json")):
+        errors.append(f"{package.name}: feature manifests require modular architecture enforcement")
+    anti_slop = config.get("antiSlop")
+    for key in REQUIRED_ANTI_SLOP:
+        if not isinstance(anti_slop, dict) or anti_slop.get(key) is not True:
+            errors.append(f"{package.name}: architecture antiSlop.{key} must be true")
+    if not isinstance(config.get("exceptions"), list):
+        errors.append(f"{package.name}: architecture exceptions must be a list")
+    return errors
+
+
 def coverage_errors(package, manifest):
     errors = []
     scripts = manifest.get("scripts", {})
@@ -81,6 +121,7 @@ def coverage_errors(package, manifest):
     for path in REQUIRED_FILES:
         if not (package / path).is_file():
             errors.append(f"{package.name}: missing {path}")
+    errors.extend(architecture_config_errors(package, manifest))
     return errors
 
 
