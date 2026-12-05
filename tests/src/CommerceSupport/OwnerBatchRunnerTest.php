@@ -168,7 +168,7 @@ it('skips owner iteration when owner is disabled', function (): void {
     expect($callCount)->toBe(1);
 });
 
-it('reduces integer results into a sum via run()', function (): void {
+it('reduces integer and mixed array results across distinct owners', function (): void {
     $ownerA = User::query()->create([
         'name' => 'Reduce A',
         'email' => 'reduce-a@example.com',
@@ -195,43 +195,25 @@ it('reduces integer results into a sum via run()', function (): void {
     $result = $runner->run(fn (): int => 10);
 
     expect($result)->toBe(20);
-});
 
-it('reduces array results into a merged sum via run()', function (): void {
-    $ownerA = User::query()->create([
-        'name' => 'Array A',
-        'email' => 'array-a@example.com',
-        'password' => 'secret',
-    ]);
-
-    $ownerB = User::query()->create([
-        'name' => 'Array B',
-        'email' => 'array-b@example.com',
-        'password' => 'secret',
-    ]);
-
-    DB::table('batch_runner_fixtures')->insert([
-        ['owner_type' => $ownerA->getMorphClass(), 'owner_id' => $ownerA->getKey(), 'label' => 'a'],
-        ['owner_type' => $ownerB->getMorphClass(), 'owner_id' => $ownerB->getKey(), 'label' => 'b'],
-    ]);
-
-    batchRunnerWithoutOwner();
-
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
-
-    config()->set('batch_runner_test.owner.enabled', true);
-
-    $result = $runner->run(fn (): array => [
-        'processed' => 5,
-        'skipped' => 2,
-        'errors' => 0,
-    ]);
-
-    expect($result)->toBe([
+    expect($runner->run(fn (): array => ['processed' => 5, 'skipped' => 2, 'errors' => 0]))->toBe([
         'processed' => 10,
         'skipped' => 4,
         'errors' => 0,
     ]);
+    expect($runner->run(fn (): array => ['processed' => 5, 'labels' => 'kept']))->toBe([
+        'processed' => 10,
+        'labels' => 'kept',
+    ]);
+
+    $call = 0;
+    $mixed = $runner->run(function () use (&$call): array {
+        $call++;
+
+        return $call === 1 ? ['value' => 'text'] : ['value' => 7];
+    });
+
+    expect($mixed)->toBe(['value' => 7]);
 });
 
 it('runs in explicit global when callback is invoked with null owner', function (): void {
@@ -253,7 +235,7 @@ it('runs in explicit global when callback is invoked with null owner', function 
     expect($foundCount)->toBe(0);
 });
 
-it('honors an explicit global run without iterating tenant owners', function (): void {
+it('honors explicit global run and forEach unless an across-owner sweep is requested', function (): void {
     $owner = User::query()->create([
         'name' => 'Explicit Global A',
         'email' => 'explicit-global-a@example.com',
@@ -284,25 +266,6 @@ it('honors an explicit global run without iterating tenant owners', function ():
 
     expect($callCount)->toBe(1)
         ->and($result)->toBe(7);
-});
-
-it('honors an explicit global forEach without iterating tenant owners', function (): void {
-    $owner = User::query()->create([
-        'name' => 'Explicit Global B',
-        'email' => 'explicit-global-b@example.com',
-        'password' => 'secret',
-    ]);
-
-    DB::table('batch_runner_fixtures')->insert([
-        ['owner_type' => null, 'owner_id' => null, 'label' => 'global'],
-        ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(), 'label' => 'owner'],
-    ]);
-
-    OwnerContext::setForRequest(null);
-
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
-
-    config()->set('batch_runner_test.owner.enabled', true);
 
     $results = $runner->forEach(function (): string {
         expect(OwnerContext::isExplicitGlobal())->toBeTrue()
@@ -394,8 +357,8 @@ it('suppresses include_global during iteration without touching config', functio
         return 0;
     });
 
-    expect($seenCounts->every(fn ($v): bool => $v === 1))->toBeTrue()
-        ->and($seenConfig->every(fn ($v): bool => $v === true))->toBeTrue()
+    expect($seenCounts->all())->toBe([1, 1])
+        ->and($seenConfig->all())->toBe([true, true])
         ->and(config('batch_runner_include_test.owner.include_global'))->toBe(true);
 
     OwnerContext::withOwner($owner, function (): void {
@@ -511,7 +474,7 @@ it('falls back to the model scope config for include-global suppression', functi
         return 0;
     });
 
-    expect($seenCounts->every(fn ($value): bool => $value === 1))->toBeTrue();
+    expect($seenCounts->all())->toBe([1, 1]);
 
     OwnerContext::withOwner($owner, function (): void {
         expect(BatchRunnerIncludeFixture::query()->count())->toBe(2);
@@ -540,76 +503,6 @@ it('falls back to the model scope config for the disabled state', function (): v
     });
 
     expect($callCount)->toBe(1);
-});
-
-it('sums only numeric array values without throwing on non-numeric values', function (): void {
-    $ownerA = User::query()->create([
-        'name' => 'Numeric A',
-        'email' => 'numeric-a@example.com',
-        'password' => 'secret',
-    ]);
-
-    $ownerB = User::query()->create([
-        'name' => 'Numeric B',
-        'email' => 'numeric-b@example.com',
-        'password' => 'secret',
-    ]);
-
-    DB::table('batch_runner_fixtures')->insert([
-        ['owner_type' => $ownerA->getMorphClass(), 'owner_id' => $ownerA->getKey(), 'label' => 'a'],
-        ['owner_type' => $ownerB->getMorphClass(), 'owner_id' => $ownerB->getKey(), 'label' => 'b'],
-    ]);
-
-    batchRunnerWithoutOwner();
-
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
-
-    config()->set('batch_runner_test.owner.enabled', true);
-
-    $result = $runner->run(fn (): array => [
-        'processed' => 5,
-        'labels' => 'kept',
-    ]);
-
-    expect($result)->toBe([
-        'processed' => 10,
-        'labels' => 'kept',
-    ]);
-});
-
-it('replaces non-numeric carry values with numeric results instead of throwing', function (): void {
-    $ownerA = User::query()->create([
-        'name' => 'Carry A',
-        'email' => 'carry-a@example.com',
-        'password' => 'secret',
-    ]);
-
-    $ownerB = User::query()->create([
-        'name' => 'Carry B',
-        'email' => 'carry-b@example.com',
-        'password' => 'secret',
-    ]);
-
-    DB::table('batch_runner_fixtures')->insert([
-        ['owner_type' => $ownerA->getMorphClass(), 'owner_id' => $ownerA->getKey(), 'label' => 'a'],
-        ['owner_type' => $ownerB->getMorphClass(), 'owner_id' => $ownerB->getKey(), 'label' => 'b'],
-    ]);
-
-    batchRunnerWithoutOwner();
-
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
-
-    config()->set('batch_runner_test.owner.enabled', true);
-
-    $call = 0;
-
-    $result = $runner->run(function () use (&$call): array {
-        $call++;
-
-        return $call === 1 ? ['value' => 'text'] : ['value' => 7];
-    });
-
-    expect($result)->toBe(['value' => 7]);
 });
 
 final class BatchRunnerDisabledFixture extends Model

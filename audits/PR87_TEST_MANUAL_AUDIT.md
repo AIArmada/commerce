@@ -3208,6 +3208,10 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `80bf7d237ed7010295a9c159e4297f5edb19f2d0`: one full-source review, 8 net test lines removed. Runtime verification pending.
 
+| `tests/src/CommerceSupport/OwnerBatchRunnerTest.php` | `16058e0516ad284fed70e22b0c1934d259ae41f0` | Consolidate | Share the two-owner fixtures for four distinct reduction cases and the explicit-global run/forEach cases; strengthen include-global suppression to assert the exact number and values of callback results, not vacuous every predicates. Preserve fail-closed orphan, malformed tuple, and mixed-model cases. |
+
+- Follow-up at baseline `485f38fccd134b2afae1804ed071e2427008f119`: one full-source review, 4 fewer declarations and 107 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
