@@ -321,41 +321,23 @@ it('rejects a discount above the line gross', function (): void {
     ])))->toThrow(ChipValidationException::class, 'discount no greater than price times quantity');
 });
 
-it('rejects client and client_id set together', function (): void {
-    expect(fn () => $this->apiWithoutCache->create([
-        'client' => ['email' => 'buyer@example.com'],
-        'client_id' => 'client_123',
-        'purchase' => [
-            'currency' => 'MYR',
-            'products' => [['name' => 'Item', 'price' => 1000]],
-        ],
-        'brand_id' => 'brand_123',
-    ]))->toThrow(ChipValidationException::class, 'Only one of client or client_id may be provided');
-});
+it('rejects client and client_id set together even when either is empty', function (array $client, string $clientId): void {
+    $this->client->shouldNotReceive('post');
 
-it('rejects client paired with an empty client_id', function (): void {
     expect(fn () => $this->apiWithoutCache->create([
-        'client' => ['email' => 'buyer@example.com'],
-        'client_id' => '',
+        'client' => $client,
+        'client_id' => $clientId,
         'purchase' => [
             'currency' => 'MYR',
             'products' => [['name' => 'Item', 'price' => 1000]],
         ],
         'brand_id' => 'brand_123',
     ]))->toThrow(ChipValidationException::class, 'Only one of client or client_id may be provided');
-});
-
-it('rejects client_id paired with an empty client array', function (): void {
-    expect(fn () => $this->apiWithoutCache->create([
-        'client' => [],
-        'client_id' => 'client_123',
-        'purchase' => [
-            'currency' => 'MYR',
-            'products' => [['name' => 'Item', 'price' => 1000]],
-        ],
-        'brand_id' => 'brand_123',
-    ]))->toThrow(ChipValidationException::class, 'Only one of client or client_id may be provided');
-});
+})->with([
+    'both populated' => [['email' => 'buyer@example.com'], 'client_123'],
+    'empty client id' => [['email' => 'buyer@example.com'], ''],
+    'empty client array' => [[], 'client_123'],
+]);
 
 it('treats an explicit null client_id as absent', function (): void {
     $this->client->shouldReceive('post')
@@ -444,8 +426,8 @@ describe('Collect Purchases API', function (): void {
 
         $purchase = $this->apiWithoutCache->create($requestData);
 
-        expect($purchase->id)->toBe('purchase_123');
-        expect($purchase->client->email)->toBe('buyer@example.com');
+        expect($purchase->id)->toBe('purchase_123')
+            ->and($purchase->client->email)->toBe('buyer@example.com');
     });
 
     it('reuses the original purchase for repeated idempotency references', function (): void {

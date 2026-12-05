@@ -2815,6 +2815,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Events/VenueFacilitiesTest.php` | `a400bd63b2ed6afec63a4c5f07d4aa1b5a8c4a35` | Consolidate | Share a catalog across all three facility shapes and combine seeding idempotency with customized reseeding; assert deleted wide and template rows are absent. Preserve independent owner deletion, scope, remapped tables, invalid IDs and rollback boundaries. |
 | `tests/src/Customers/RegressionTest.php` | `e71d467ef95194ffad408fee57d0fadfce647db4` | Consolidate | Combine default consent with opt-in/out lifecycle; require exact matching count, clarify sequential profile reuse (not a race). Preserve independent owner, authorization, uniqueness, veto and transaction rollback cases. |
 
+| `tests/src/FilamentAuthz/Unit/RegressionTest.php` | `09d0fb8d4d6c194ec99caaddce0ddfa7cd4b62f6` | Consolidate | Parameterize exact permission key variants, combine JS escape assertions, config-only badge behavior and central eager-load toggle; retain independent guard, authorization, scope, query budget and escaping boundaries. |
+| `tests/src/Chip/Unit/Services/Collect/PurchasesApiTest.php` | `86c5e685feae891f371ea81228cd58ea3ed3ba11` | Consolidate | Parameterize identical client/client_id exclusivity failures, preserving both empty variants and exact payloads; explicitly forbid remote POST on validation failure. All provider, monetary, idempotency and refund contracts retained without wire changes. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

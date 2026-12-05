@@ -368,10 +368,10 @@ describe('tenant sync middleware', function (): void {
 });
 
 describe('panel permission key', function (): void {
-    it('uses the key builder for hyphenated panel ids', function (): void {
+    it('uses the key builder for hyphenated panel ids with configured separators and prefixes', function (string $separator, string $prefix, string $expected): void {
         config()->set('authz.permissions.case', 'camel');
-        config()->set('authz.permissions.separator', '.');
-        config()->set('filament-authz.panels.prefix', 'panel');
+        config()->set('authz.permissions.separator', $separator);
+        config()->set('filament-authz.panels.prefix', $prefix);
 
         $user = RepairPanelAuthzUser::query()->create([
             'name' => 'Panel User',
@@ -389,32 +389,11 @@ describe('panel permission key', function (): void {
         $panel = Panel::make()->id('app-admin');
 
         expect($user->canAccessPanel($panel))->toBeTrue()
-            ->and($checked)->toBe('panel.appAdmin');
-    });
-
-    it('honors custom separators and prefixes', function (): void {
-        config()->set('authz.permissions.case', 'camel');
-        config()->set('authz.permissions.separator', ':');
-        config()->set('filament-authz.panels.prefix', 'access');
-
-        $user = RepairPanelAuthzUser::query()->create([
-            'name' => 'Panel User Two',
-            'email' => 'panel-user-two-' . uniqid() . '@example.com',
-            'password' => 'secret',
-        ]);
-
-        $checked = null;
-        Gate::before(function ($actor, string $ability) use (&$checked) {
-            $checked = $ability;
-
-            return true;
-        });
-
-        $panel = Panel::make()->id('app-admin');
-
-        expect($user->canAccessPanel($panel))->toBeTrue()
-            ->and($checked)->toBe('access:appAdmin');
-    });
+            ->and($checked)->toBe($expected);
+    })->with([
+        'default separator and prefix' => ['.', 'panel', 'panel.appAdmin'],
+        'custom separator and prefix' => [':', 'access', 'access:appAdmin'],
+    ]);
 });
 
 describe('seeder escaping', function (): void {
@@ -793,13 +772,11 @@ describe('user password rule', function (): void {
 });
 
 describe('visibleJs escaping', function (): void {
-    it('escapes quotes and backslashes', function (): void {
+    it('escapes quotes, backslashes, control, line separator, and markup characters', function (): void {
         expect(PermissionTabFactory::escapeForVisibleJs("l'ami"))->toBe("l\\'ami")
             ->and(PermissionTabFactory::escapeForVisibleJs('a\\b'))->toBe('a\\\\b')
             ->and(PermissionTabFactory::escapeForVisibleJs('plain'))->toBe('plain');
-    });
 
-    it('escapes control, line separator, and markup characters', function (): void {
         expect(PermissionTabFactory::escapeForVisibleJs("a\rb"))->toBe('a\\rb')
             ->and(PermissionTabFactory::escapeForVisibleJs("a\nb"))->toBe('a\\nb')
             ->and(PermissionTabFactory::escapeForVisibleJs("a\u{2028}b"))->toBe('a\\u2028b')
@@ -934,8 +911,8 @@ describe('policy escaping', function (): void {
     });
 });
 
-describe('AUD#B2 config-only navigation', function (): void {
-    it('reads the badge from config', function (): void {
+describe('config-only navigation', function (): void {
+    it('reads the badge from config and ignores fluent plugin navigation', function (): void {
         config()->set('filament-authz.navigation.badge', '5');
 
         expect(RoleResource::getNavigationBadge())->toBe('5');
@@ -943,16 +920,16 @@ describe('AUD#B2 config-only navigation', function (): void {
         config()->set('filament-authz.navigation.badge', null);
 
         expect(RoleResource::getNavigationBadge())->toBeNull();
-    });
 
-    it('ignores fluent plugin navigation on the resource', function (): void {
         $panel = Panel::make()->id('badge-test');
         $panel->plugin(FilamentAuthzPlugin::make()->navigationBadge('X'));
         Filament::setCurrentPanel($panel);
 
-        config()->set('filament-authz.navigation.badge', null);
-
         expect(RoleResource::getNavigationBadge())->toBeNull();
+
+        config()->set('filament-authz.navigation.badge', '5');
+
+        expect(RoleResource::getNavigationBadge())->toBe('5');
     });
 });
 
@@ -1053,16 +1030,13 @@ describe('role resource scope checks', function (): void {
 });
 
 describe('role resource central query', function (): void {
-    it('eager-loads the authz scope relation when scopes and the central app are enabled', function (): void {
+    it('eager-loads the authz scope relation only when scopes are enabled in the central app', function (): void {
         config()->set('authz.scopes.enabled', true);
         config()->set('filament-authz.central_app', true);
 
         expect(RoleResource::getEloquentQuery()->getEagerLoads())->toHaveKey('authzScope');
-    });
 
-    it('does not eager-load the authz scope relation when scopes are disabled', function (): void {
         config()->set('authz.scopes.enabled', false);
-        config()->set('filament-authz.central_app', true);
 
         expect(RoleResource::getEloquentQuery()->getEagerLoads())->not->toHaveKey('authzScope');
     });
