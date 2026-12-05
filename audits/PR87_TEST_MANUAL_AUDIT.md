@@ -33,22 +33,24 @@
 
 - Continuation at baseline `cc0dc406c65552f3bd5a009d33474168ae4b571a`: fetched and preliminarily screened the next 100 pending files in smallest-blob/path order; completed full-source review and consolidation of nine selected files, removing 62 Pest declarations and 402 net test lines. The other 91 screens are not credited as manual reviews. No test files deleted or production/workflow changes. Runtime verification remains pending.
 
+- Completed 15 additional full-source reviews of the same selected 100-file batch. Four files consolidated, seven Pest declarations and 108 net test lines removed. Total for selected batch so far: 24 full reviews, 13 files consolidated, 69 declarations and 510 net test lines removed; 76 preliminary screens remain uncredited. No production/workflow changes.
+
 ## Coverage
 
-Reviewed **2031/2410** files; 379 pending. Full coverage is not claimed.
+Reviewed **2046/2410** files; 364 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 319 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 40 | 54 | In progress |
-| Affiliates | 101 | 135 | In progress |
+| Affiliates | 104 | 135 | In progress |
 | Authz | 15 | 18 | In progress |
-| Cart | 85 | 101 | In progress |
+| Cart | 86 | 101 | In progress |
 | Cashier | 43 | 47 | In progress |
 | CashierChip | 56 | 62 | In progress |
-| Checkout | 33 | 57 | In progress |
-| Chip | 77 | 94 | In progress |
+| Checkout | 34 | 57 | In progress |
+| Chip | 78 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -61,14 +63,14 @@ Reviewed **2031/2410** files; 379 pending. Full coverage is not claimed.
 | Docs | 32 | 36 | In progress |
 | Engagement | 18 | 21 | In progress |
 | Events | 68 | 81 | In progress |
-| Feedback | 11 | 15 | In progress |
+| Feedback | 12 | 15 | In progress |
 | FilamentAddressing | 10 | 16 | In progress |
 | FilamentAffiliateNetwork | 7 | 10 | In progress |
 | FilamentAffiliates | 30 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
 | FilamentCart | 26 | 31 | In progress |
-| FilamentCashier | 15 | 18 | In progress |
+| FilamentCashier | 16 | 18 | In progress |
 | FilamentCashierChip | 9 | 10 | In progress |
 | FilamentChip | 6 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
@@ -100,27 +102,27 @@ Reviewed **2031/2410** files; 379 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 29 | 31 | In progress |
 | Growth | 32 | 36 | In progress |
-| Inventory | 63 | 98 | In progress |
+| Inventory | 64 | 98 | In progress |
 | Jnt | 43 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 22 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 58 | 72 | In progress |
+| Orders | 60 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 38 | 53 | In progress |
+| Products | 39 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 18 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 64 | 73 | In progress |
-| Signals | 54 | 70 | In progress |
-| Tax | 23 | 31 | In progress |
+| Signals | 55 | 70 | In progress |
+| Tax | 24 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 24 | 25 | In progress |
-| Vouchers | 40 | 56 | In progress |
+| Vouchers | 41 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2276,6 +2278,22 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Checkout/CheckoutStepRegistryTest.php` | `9ddf0898b2681700f0c728a9883027803da785a6` | Consolidated | Combine registration and missing lookups, disabled order and identifier checks; preserve freeze and idempotent registration. |
 | `tests/src/Affiliates/Unit/AffiliateBalanceModelTest.php` | `0b64f4e81b08a04d43425b3a3e8b3646e959e3d2` | Consolidated | Combine persisted identity and total, plus formatting of all monetary balances; preserve financial boundaries and accounting transitions. |
 | `tests/src/Vouchers/Unit/CashbackVoucherConditionTest.php` | `486bd74691d3b9dcdb1830ffd9a729d4bd8ee0f7` | Consolidated | Consolidate identity and exact configuration getters plus configured and absent limits; retain discount and credit calculation scenarios. |
+
+| `tests/src/Inventory/Unit/Services/SerialServiceOwnerScopeTest.php` | `bcb370814d3ae4aa77428bfae7cdd87e460be2fd` | Keep | Distinct read visibility, foreign/global mutation denial, uniqueness, shipped history and owner controls. |
+| `tests/src/Signals/Feature/ProcessSignalAlertsCommandTest.php` | `6ab3b816c42ab11d0a5a7179110e846462b4ab60` | Keep | Scoped versus fan-out processing, property filtering and delivery outcomes. |
+| `tests/src/Products/VariantSkuLengthTest.php` | `4b195f44734601c9e7f5857825c7ae50e04006dc` | Keep | Exact prefix, max length, multibyte and collision limits, queued paths and atomic rejection. |
+| `tests/src/Feedback/FeedbackDeletionTest.php` | `bf7cfbf7f80931262e23d0ca5438c71df025684d` | Keep | Aggregate deletion, query budget, nullable references, disabled owner mode and veto rollback. |
+| `tests/src/Orders/OrderAddresslessInvoiceTest.php` | `a25ef99a6bd8436d86392aeda44a5ea34ec8ee70` | Keep | Digital persistence, canonical address rendering and detachment, shipping fallback and owner authorization. |
+| `tests/src/FilamentCashier/Unit/CashierOwnerScopeTest.php` | `8cb2c564fe58d4bda32495e9a42154ee4568d1ac` | Keep | Distinct billable and target-model scope modes, no-owner denial and cross-tenant UI authorization. |
+| `tests/src/Cart/Feature/Concurrency/CartEmptyCleanupGuardTest.php` | `8979ffca7514c1cdf63b52a9089a1d3fe52b6709` | Keep | Independent event-listener and postcommit interleavings, clear/destroy/preserve and recreated rows. |
+| `tests/src/Affiliates/Unit/AffiliateProgramTierTest.php` | `c1f21b6a64a3205411234f2eae289793e6cc4929` | Keep | Membership, eligibility thresholds, revenue semantics, deduplicated and scoped conversion volume. |
+| `tests/src/Affiliates/Unit/AffiliateApiControllerTest.php` | `95210e6c11a6f7c93bf5278b21757ea3dff9048f` | Keep | Separate endpoint response, owner, link options and creative normalization paths. |
+| `tests/src/Orders/OrderRefundTest.php` | `5bc3090d3990c5beeeccf2b719873484c89a2481` | Consolidated | Persist refund fields and verify order relationship in one case; preserve payment association, state actions, currency and negative amount accounting. |
+| `tests/src/Checkout/PersistCustomerStepTest.php` | `a5b778ff2e2a688aea18f722d0bebb72a3bc469c` | Keep | Post-payment customer creation, merge, billable preservation, owner isolation and stored actor identity. |
+| `tests/src/Affiliates/Unit/AffiliatesServiceProviderTest.php` | `d8d6ec6a85dac53406d9efe582c9646ebf1f83a7` | Keep | Independent feature flag, real listener conversion and middleware registration/order contracts. |
+| `tests/src/Vouchers/Unit/HasVouchersTest.php` | `2246a65427a410db082cf5f42d8a14f9c4eee608` | Consolidated | Combine apply/remove lifecycle and cart identity assertions; preserve static condition, stacking, expiration and invalid code scenarios. |
+| `tests/src/Tax/Unit/Models/TaxZoneTest.php` | `6a17368dd4f36af5d5d28e0e7718e8a2988e50d0` | Consolidated | Reuse country match for negative country and retain exact state match with wrong-state and missing-state controls. |
+| `tests/src/Chip/Unit/Services/WebhookEventDispatcherTest.php` | `cdc5b70f2c3d4690696bf0c9b79fffee66936bc2` | Consolidated | Remove identical purchase extraction payload, verify exact ID, combine pending/success payout extraction; retain event/payload rejection and dispatch assertions. |
 
 ## Resume procedure
 

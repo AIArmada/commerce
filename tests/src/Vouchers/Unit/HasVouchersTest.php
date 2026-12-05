@@ -59,7 +59,8 @@ it('retrieves applied vouchers from cart conditions', function (): void {
     expect($appliedVoucher->getVoucherCode())->toBe('STACK10')
         ->and($wrapper->getAppliedVoucherCodes())->toBe(['STACK10']);
 
-    expect($wrapper->getIdentifier())->toBe('vouchers-test-user');
+    expect($wrapper->getIdentifier())->toBe('vouchers-test-user')
+        ->and($wrapper->getCart())->toBe($cart);
 });
 
 it('collects voucher conditions from cart conditions', function (): void {
@@ -111,7 +112,7 @@ it('collects voucher conditions from cart conditions', function (): void {
     expect($applied)->toHaveCount(1);
 });
 
-it('applies voucher successfully', function (): void {
+it('applies and removes a voucher through its case-insensitive code', function (): void {
     $storage = new InMemoryStorage;
 
     $cart = new Cart(
@@ -138,6 +139,11 @@ it('applies voucher successfully', function (): void {
 
     expect($result)->toBe($wrapper)
         ->and($wrapper->hasVoucher('APPLYTEST'))->toBeTrue();
+
+    $result = $wrapper->removeVoucher('applytest');
+
+    expect($result)->toBe($wrapper)
+        ->and($wrapper->hasVoucher('APPLYTEST'))->toBeFalse();
 });
 
 it('fails to apply invalid voucher code', function (): void {
@@ -155,39 +161,6 @@ it('fails to apply invalid voucher code', function (): void {
     $wrapper = new CartWithVouchers($cart);
 
     expect(fn () => $wrapper->applyVoucher('INVALID'))->toThrow(InvalidVoucherException::class);
-});
-
-it('removes voucher successfully', function (): void {
-    $storage = new InMemoryStorage;
-
-    $cart = new Cart(
-        storage: $storage,
-        identifier: 'remove-test',
-        events: null,
-        instanceName: 'default',
-        eventsEnabled: false,
-        conditionResolver: new CartConditionResolver
-    );
-
-    $wrapper = new CartWithVouchers($cart);
-
-    $voucher = Voucher::create([
-        'code' => 'REMOVETEST',
-        'name' => 'Remove Test',
-        'type' => 'percentage',
-        'value' => 10,
-        'currency' => 'MYR',
-        'status' => 'active',
-    ]);
-
-    $wrapper->applyVoucher('removetest');
-
-    expect($wrapper->hasVoucher('REMOVETEST'))->toBeTrue();
-
-    $result = $wrapper->removeVoucher('removetest');
-
-    expect($result)->toBe($wrapper)
-        ->and($wrapper->hasVoucher('REMOVETEST'))->toBeFalse();
 });
 
 it('removes non-existent voucher gracefully', function (): void {
@@ -388,23 +361,6 @@ it('calculates voucher discount with stacking', function (): void {
     $discount = $wrapper->getVoucherDiscount();
 
     expect($discount)->toBe(50.0);
-});
-
-it('tests cart with vouchers get underlying cart', function (): void {
-    $storage = new InMemoryStorage;
-
-    $cart = new Cart(
-        storage: $storage,
-        identifier: 'underlying-test',
-        events: null,
-        instanceName: 'default',
-        eventsEnabled: false,
-        conditionResolver: new CartConditionResolver
-    );
-
-    $wrapper = new CartWithVouchers($cart);
-
-    expect($wrapper->getCart())->toBe($cart);
 });
 
 it('removes static voucher condition', function (): void {

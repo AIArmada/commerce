@@ -17,24 +17,14 @@ beforeEach(function (): void {
 });
 
 describe('WebhookEventDispatcher::extractPurchase', function (): void {
-    it('extracts PurchaseData for purchase type', function (): void {
+    it('extracts PurchaseData for the matching purchase type and event', function (): void {
         $dispatcher = new WebhookEventDispatcher;
         $payload = createMinimalPurchasePayload();
-        $payload['type'] = 'purchase';
 
         $result = $dispatcher->extractPurchase($payload);
 
-        expect($result)->toBeInstanceOf(PurchaseData::class);
-    });
-
-    it('extracts PurchaseData for purchase.* events', function (): void {
-        $dispatcher = new WebhookEventDispatcher;
-        $payload = createMinimalPurchasePayload();
-        $payload['event_type'] = 'purchase.paid';
-
-        $result = $dispatcher->extractPurchase($payload);
-
-        expect($result)->toBeInstanceOf(PurchaseData::class);
+        expect($result)->toBeInstanceOf(PurchaseData::class)
+            ->and($result?->id)->toBe($payload['id']);
     });
 
     it('returns null for payment.* events', function (): void {
@@ -57,24 +47,15 @@ describe('WebhookEventDispatcher::extractPurchase', function (): void {
 });
 
 describe('WebhookEventDispatcher::extractPayout', function (): void {
-    it('extracts PayoutData for payout type', function (): void {
+    it('extracts PayoutData for pending and successful payout events', function (): void {
         $dispatcher = new WebhookEventDispatcher;
         $payload = createMinimalPayoutPayload();
-        $payload['type'] = 'payout';
 
-        $result = $dispatcher->extractPayout($payload);
+        expect($dispatcher->extractPayout($payload))->toBeInstanceOf(PayoutData::class);
 
-        expect($result)->toBeInstanceOf(PayoutData::class);
-    });
-
-    it('extracts PayoutData for payout.* events', function (): void {
-        $dispatcher = new WebhookEventDispatcher;
-        $payload = createMinimalPayoutPayload();
         $payload['event_type'] = 'payout.success';
 
-        $result = $dispatcher->extractPayout($payload);
-
-        expect($result)->toBeInstanceOf(PayoutData::class);
+        expect($dispatcher->extractPayout($payload))->toBeInstanceOf(PayoutData::class);
     });
 
     it('returns null for non-payout payloads', function (): void {

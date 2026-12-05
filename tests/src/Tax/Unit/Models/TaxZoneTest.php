@@ -81,7 +81,7 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
         $this->assertEquals('Default Zone', $defaultZone->name);
     });
 
-    it('for address scope country match', function (): void {
+    it('matches a national zone only for its country', function (): void {
         $zone = TaxZone::create([
             'name' => 'Malaysia',
             'code' => 'MY',
@@ -90,39 +90,12 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
             'is_active' => true,
         ]);
 
-        $matchingZones = TaxZone::forGeography(app(AddressGeographyResolver::class)->resolve(new AddressData(countryCode: 'MY')))->get();
+        $resolver = app(AddressGeographyResolver::class);
+        $matchingZones = TaxZone::forGeography($resolver->resolve(new AddressData(countryCode: 'MY')))->get();
 
         $this->assertCount(1, $matchingZones);
         $this->assertEquals($zone->id, $matchingZones->first()->id);
-    });
-
-    it('for address scope state match', function (): void {
-        $zone = TaxZone::create([
-            'name' => 'California',
-            'code' => 'CA',
-            'country_id' => TaxGeography::country('US')->id,
-            'state_id' => TaxGeography::state('US', 'CA')->id,
-            'priority' => 10,
-            'is_active' => true,
-        ]);
-
-        $matchingZones = TaxZone::forGeography(app(AddressGeographyResolver::class)->resolve(new AddressData(countryCode: 'US', state: 'CA')))->get();
-
-        $this->assertCount(1, $matchingZones);
-        $this->assertEquals($zone->id, $matchingZones->first()->id);
-    });
-
-    it('for address scope no match', function (): void {
-        TaxZone::create([
-            'name' => 'Malaysia',
-            'code' => 'MY',
-            'country_id' => TaxGeography::country('MY')->id,
-            'is_active' => true,
-        ]);
-
-        $matchingZones = TaxZone::forGeography(app(AddressGeographyResolver::class)->resolve(new AddressData(countryCode: 'US')))->get();
-
-        $this->assertCount(0, $matchingZones);
+        $this->assertFalse(TaxZone::forGeography($resolver->resolve(new AddressData(countryCode: 'US')))->exists());
     });
 
     it('does not match a state jurisdiction to another state or a country-only address', function (): void {
@@ -135,7 +108,7 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
 
         $resolver = app(AddressGeographyResolver::class);
 
-        expect(TaxZone::forGeography($resolver->resolve(new AddressData(countryCode: 'US', state: 'CA')))->first()?->id)->toBe($zone->id)
+        expect(TaxZone::forGeography($resolver->resolve(new AddressData(countryCode: 'US', state: 'CA')))->pluck('id')->all())->toBe([$zone->id])
             ->and(TaxZone::forGeography($resolver->resolve(new AddressData(countryCode: 'US', state: 'NY')))->exists())->toBeFalse()
             ->and(TaxZone::forGeography($resolver->resolve(new AddressData(countryCode: 'US')))->exists())->toBeFalse();
     });
