@@ -116,6 +116,8 @@
 
 - Follow-up at baseline `710ad8db10758261cbf27deef95c608126dc0e4d`: two full-source reviews, one edited file, 6 net test lines removed. Current exact-blob coverage: 2,380/2,410; 30 pending. Runtime verification pending.
 
+- Follow-up at baseline `48c29eeceaaae1d1e8a01fba0c755abe55fb082f`: one full-source review, one edited file, two redundant declarations and 30 net test lines removed. Current exact-blob coverage: 2,381/2,410; 29 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2749,6 +2751,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Chip/RegressionTest.php` | `7c7bb6ebe0fc6f3cb88cdee90ce017b7a9966182` | Keep | Distinct provider mutation semantics, signature ordering, durable reservation, reclaim, refund identity, owner isolation, money precision, rate limits and rollback. |
 | `tests/src/FilamentCart/Feature/Listeners/CleanupSnapshotOnCartMergedTest.php` | `8daf960763783979c0518389d230eb099e347fd2` | Strengthen | Remove repeated owner configuration and fixture-only checks; assert exact transferred item and condition identities and compare owned target snapshot ID against deleted global snapshot ID. Preserve listener and live migration boundaries. |
+
+| `tests/src/Events/EventCloneActionsTest.php` | `930875646490cd292df281b8935187f58970b51b` | Consolidate | Merge the misleading runtime-data test (which created no registrations or attendances) into the default event-level clone case; retain actual occurrence exclusion. Service location smoke subsumed by the stronger scoped-location case with persisted clone identity. Preserve direct/service boundaries, template and media rollback, configured models and tenant checks. |
 
 ## Resume procedure
 
