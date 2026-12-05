@@ -21,8 +21,6 @@ final readonly class DeleteSeatMap
                 throw new AuthorizationException('The seat map does not belong to this host.');
             }
 
-            app(SeatMapReservationGuard::class)->assertUnused($map, includeHistory: true);
-
             return (bool) $map->delete();
         });
     }
