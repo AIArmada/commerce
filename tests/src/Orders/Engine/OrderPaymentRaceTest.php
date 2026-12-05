@@ -16,7 +16,6 @@ use AIArmada\Orders\States\PendingPayment;
 use AIArmada\Orders\States\Processing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Spatie\ModelStates\Exceptions\TransitionNotFound;
 use Tests\Support\EngineRace;
 
 uses(OrdersEngineTestCase::class);
@@ -335,7 +334,8 @@ it('records a single cancellation reservation when two cancels race', function (
 
         $loser = array_values($rejected)[0];
 
-        expect($loser['error'])->toBe(TransitionNotFound::class);
+        expect($loser['error'])->toBe(RuntimeException::class)
+            ->and($loser['message'])->toBe("Order {$order->order_number} cannot be canceled in its current state.");
 
         $order->refresh();
 
