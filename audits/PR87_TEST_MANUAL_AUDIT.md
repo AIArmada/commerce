@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1162/2410** files; 1248 pending. Full coverage is not claimed.
+Reviewed **1176/2410** files; 1234 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -51,9 +51,9 @@ Reviewed **1162/2410** files; 1248 pending. Full coverage is not claimed.
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
 | FilamentCustomers | 8 | 21 | In progress |
-| FilamentDocs | 8 | 31 | In progress |
+| FilamentDocs | 10 | 31 | In progress |
 | FilamentEngagement | 4 | 4 | Reviewed |
-| FilamentEvents | 10 | 35 | In progress |
+| FilamentEvents | 14 | 35 | In progress |
 | FilamentFeedback | 5 | 5 | Reviewed |
 | FilamentGrowth | 1 | 6 | In progress |
 | FilamentInventory | 13 | 13 | Reviewed |
@@ -64,7 +64,7 @@ Reviewed **1162/2410** files; 1248 pending. Full coverage is not claimed.
 | FilamentOrganizations | 5 | 5 | Reviewed |
 | FilamentPersons | 4 | 4 | Reviewed |
 | FilamentPricing | 17 | 17 | Reviewed |
-| FilamentProducts | 4 | 18 | In progress |
+| FilamentProducts | 5 | 18 | In progress |
 | FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
 | FilamentReferrals | 2 | 2 | Reviewed |
@@ -74,8 +74,8 @@ Reviewed **1162/2410** files; 1248 pending. Full coverage is not claimed.
 | FilamentSignals | 17 | 17 | Reviewed |
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
-| FilamentVouchers | 15 | 31 | In progress |
-| Growth | 6 | 36 | In progress |
+| FilamentVouchers | 16 | 31 | In progress |
+| Growth | 8 | 36 | In progress |
 | Inventory | 24 | 98 | In progress |
 | Jnt | 11 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
@@ -89,14 +89,14 @@ Reviewed **1162/2410** files; 1248 pending. Full coverage is not claimed.
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 0 | 36 | Pending |
+| Rewards | 2 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 29 | 73 | In progress |
 | Signals | 9 | 70 | In progress |
-| Tax | 7 | 31 | In progress |
+| Tax | 8 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 10 | 25 | In progress |
-| Vouchers | 11 | 56 | In progress |
+| Vouchers | 12 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -1365,6 +1365,21 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentCustomers/Feature/PageClassesTest.php` | `f4e9cf9112efb617ca60eec6abaee992631b61c4` | Keep | Separate action sets for each page; retain UI contract pending cross-file action review. |
 | `tests/src/FilamentCustomers/Feature/RelationManagerCustomActionsAuthTest.php` | `2a806cbaeda4bcabc49d6b075213ae5e1022dda5` | Keep | Real billing and note-pin callbacks reject unauthenticated calls. |
 | `tests/src/FilamentCustomers/Feature/SegmentResourceManualCustomersTest.php` | `c0e13e50f4fca469a8319d2f8fad8786628ff2b0` | Keep | Distinct foreign-segment and automatic-membership mutation denials with retained pivot. |
+
+| `tests/src/FilamentDocs/Unit/DocEmailTemplateResourceTest.php` | `01137b7c7d96bc7b62e71e3f061eb8a9720008ca` | Keep | Actual form trigger option and label; verifies due-date reminder configuration. |
+| `tests/src/FilamentDocs/Unit/DocResourceTest.php` | `fbc4cf3445d2cb70f93e3bbf42d1cb7ceaafe84f` | Keep | Resource integration registration and database-backed pending/overdue badge contract are distinct. |
+| `tests/src/FilamentEvents/Integration/ConfiguredExporterModelsTest.php` | `616aa280f8f780b654e7d64eea13a63c7fab12c1` | Keep | Five exporter bindings resolve live model configuration; incompatible model classes fail closed. |
+| `tests/src/FilamentEvents/Integration/EventAdministrationStatsTest.php` | `1cc4970b7eb09742275ec1c76d5e93dbd9fa026f` | Keep | Owner-specific aggregates and orphan exclusion without owner scoping. |
+| `tests/src/FilamentEvents/Integration/PublishedTemplateSelectionTest.php` | `964b27361ed02d3130663f6ed1f0de98bb0094bc` | Keep | Published/type/owner selection and transaction-local reauthorization. |
+| `tests/src/FilamentEvents/Integration/VenueExporterContactTest.php` | `a6f018954a5a37b2513f9e77fd4f6cf820055a34` | Keep | Real eager-loaded contacts match model accessors with zero extra queries. |
+| `tests/src/FilamentProducts/Unit/ProductFormCustomerSearchTest.php` | `f83339d50c4aa3cc2047386565ceb2838fe6c42f` | Keep | Actual schema search callback matches customer name and excludes unrelated customer. |
+| `tests/src/FilamentVouchers/Unit/VoucherCodeAlphabetTest.php` | `a04393fd32085a09d59ce78a09d146804bd13467` | Keep | Distinct single voucher code and bulk prefix validation entry points. |
+| `tests/src/Growth/BladeVariantDirectiveTest.php` | `a22238a51fecde8758f0f65d7ab021c44fb702e0` | Keep | Enabled matching, disabled fallback and nested Blade control-flow compilation. |
+| `tests/src/Growth/ExperimentTransitionTest.php` | `9f3d9279ffd2f3f2a7a716af0d37e74991835345` | Keep | Full persisted transition lifecycle with original timestamps and repeated archive stability. |
+| `tests/src/Rewards/OutcomeRegistryTest.php` | `11fa78e66c95c09766e624e9ad1e7f154d19b39f` | Keep | Rule validation, recipient rejection, empty allowlists, enum wire vocabulary and package isolation. |
+| `tests/src/Rewards/Ledgers/RewardAdminRecipientLabelPostgresTest.php` | `ccd6e33d9e0018547b00ecaae3a763d276a6ddd8` | Keep | Real PostgreSQL varchar-to-UUID recipient lookup and one-query preload budget. |
+| `tests/src/Tax/Unit/Facades/TaxFacadeTest.php` | `70d19cf173c6d5707dfce56a9b279b3cbf7da8fe` | Keep | Standard tax, shipping tax, disabled config and context-based zone calculation are distinct. |
+| `tests/src/Vouchers/Unit/IncrementVoucherAppliedCountTest.php` | `1afd9d35776cdf9827fad3f4d99a8139fa1c6a7c` | Keep | Dataset guards exact voucher identity and malformed persisted or event owner tuples. |
 
 ## Resume procedure
 
