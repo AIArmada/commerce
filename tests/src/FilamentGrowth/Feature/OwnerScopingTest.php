@@ -271,7 +271,7 @@ it('includes global variants when growth owner include_global is enabled', funct
         ->and($codes)->not->toContain($variantB->code);
 });
 
-it('does not expose global tracked properties or experiments as writable create targets when signals include_global is enabled and growth owner scoping is disabled', function (): void {
+it('does not expose global tracked properties or experiments as writable create targets when signals include_global is enabled', function (): void {
     config()->set('growth.owner.enabled', true);
     config()->set('signals.owner.include_global', true);
 
@@ -287,36 +287,26 @@ it('does not expose global tracked properties or experiments as writable create 
         }
     });
 
-    [$globalExperiment, $globalVariant] = filamentGrowth_createGlobalExperiment('Signals Include Global Experiment', 'GI');
+    filamentGrowth_createGlobalExperiment('Signals Include Global Experiment', 'GI');
 
     expect(ExperimentResource::canCreate())->toBeFalse()
         ->and(VariantResource::canCreate())->toBeFalse();
 });
 
-it('treats global experiments as read-only unless the current context is explicitly global', function (): void {
+it('treats global experiments and variants as read-only unless the current context is explicitly global', function (): void {
     config()->set('growth.owner.include_global', true);
 
-    [$globalExperiment] = filamentGrowth_createGlobalExperiment('Read Only Global Experiment', 'G');
+    [$globalExperiment, $globalVariant] = filamentGrowth_createGlobalExperiment('Read Only Global Experiment', 'G');
 
     expect(ExperimentResource::canEdit($globalExperiment))->toBeFalse()
-        ->and(ExperimentResource::canDelete($globalExperiment))->toBeFalse();
-
-    OwnerContext::withOwner(null, function () use ($globalExperiment): void {
-        expect(ExperimentResource::canEdit($globalExperiment))->toBeTrue()
-            ->and(ExperimentResource::canDelete($globalExperiment))->toBeTrue();
-    });
-});
-
-it('treats global variants as read-only unless the current context is explicitly global', function (): void {
-    config()->set('growth.owner.include_global', true);
-
-    [, $globalVariant] = filamentGrowth_createGlobalExperiment('Read Only Global Variant', 'G');
-
-    expect(VariantResource::canEdit($globalVariant))->toBeFalse()
+        ->and(ExperimentResource::canDelete($globalExperiment))->toBeFalse()
+        ->and(VariantResource::canEdit($globalVariant))->toBeFalse()
         ->and(VariantResource::canDelete($globalVariant))->toBeFalse();
 
-    OwnerContext::withOwner(null, function () use ($globalVariant): void {
-        expect(VariantResource::canEdit($globalVariant))->toBeTrue()
+    OwnerContext::withOwner(null, function () use ($globalExperiment, $globalVariant): void {
+        expect(ExperimentResource::canEdit($globalExperiment))->toBeTrue()
+            ->and(ExperimentResource::canDelete($globalExperiment))->toBeTrue()
+            ->and(VariantResource::canEdit($globalVariant))->toBeTrue()
             ->and(VariantResource::canDelete($globalVariant))->toBeTrue();
     });
 });
@@ -661,8 +651,7 @@ it('uses distinct selected experiment module type cache keys for unresolved and 
     );
 
     expect($unresolvedKey)->toBe(OwnerScopeKey::GLOBAL . '::unresolved')
-        ->and($explicitGlobalKey)->toBe(OwnerScopeKey::GLOBAL . '::explicit')
-        ->and($explicitGlobalKey)->not->toBe($unresolvedKey);
+        ->and($explicitGlobalKey)->toBe(OwnerScopeKey::GLOBAL . '::explicit');
 });
 
 it('counts only owner-matched child rows for readable global experiments in the experiment resource query', function (): void {
