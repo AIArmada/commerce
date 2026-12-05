@@ -140,6 +140,8 @@
 
 - Follow-up at baseline `24ff8b7f0142cabaa05d84669dbb03fbf2829d21`: one full-source review, one redundant declaration and 13 net test lines removed. Current exact-blob coverage: 2,394/2,410; 16 pending. Runtime verification pending.
 
+- Targeted cleanup at baseline `988a1f21e031a0b010194b301aaee8fec74234f7`: normalized-line similarity screening of all 16 remaining files identified repeated Malaysian postal-code fixture loads. In `tests/src/Addressing/Geography/MalaysiaGeographyProviderTest.php` (`2b9b4bcffab3e57880c5c83400131d6040dbe781`), consolidated 11 equivalent primary-lookup declarations into one loop, preserving all 104 unique exact postcode-to-area expectations; removed one repeated assertion for 73400 and 135 net lines. Secondary-area checks remain unchanged. The file remains pending full-source review; no increase in audited-file count. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
