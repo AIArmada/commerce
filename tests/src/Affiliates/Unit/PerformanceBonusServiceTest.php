@@ -35,27 +35,6 @@ beforeEach(function (): void {
 });
 
 describe('PerformanceBonusQueries', function (): void {
-    describe('calculateBonuses', function (): void {
-        test('method signature accepts nullable Carbon parameters', function (): void {
-            $reflection = new ReflectionMethod(PerformanceBonusQueries::class, 'calculateBonuses');
-            $params = $reflection->getParameters();
-
-            expect($params)->toHaveCount(2);
-            expect($params[0]->getName())->toBe('from');
-            expect($params[0]->allowsNull())->toBeTrue();
-            expect($params[1]->getName())->toBe('to');
-            expect($params[1]->allowsNull())->toBeTrue();
-        });
-
-        test('method returns array', function (): void {
-            $reflection = new ReflectionMethod(PerformanceBonusQueries::class, 'calculateBonuses');
-            $returnType = $reflection->getReturnType();
-
-            expect($returnType)->not->toBeNull();
-            expect($returnType->getName())->toBe('array');
-        });
-    });
-
     describe('awardBonuses', function (): void {
         test('does not award the same bonus period twice', function (): void {
             $bonuses = [
@@ -74,67 +53,13 @@ describe('PerformanceBonusQueries', function (): void {
                 ->and(AffiliateConversion::where('affiliate_id', $this->affiliate->id)->count())->toBe(1);
         });
 
-        test('increments affiliate balance available amount', function (): void {
-            AffiliateBalance::create([
+        test('credits available and lifetime balances and persists an approved bonus conversion', function (): void {
+            $balance = AffiliateBalance::create([
                 'affiliate_id' => $this->affiliate->id,
                 'currency' => 'USD',
                 'holding_minor' => 0,
                 'available_minor' => 1000,
-                'lifetime_earnings_minor' => 1000,
-                'minimum_payout_minor' => 5000,
-            ]);
-
-            $bonuses = [
-                [
-                    'affiliate_id' => $this->affiliate->id,
-                    'affiliate_name' => $this->affiliate->name,
-                    'bonus_type' => 'test',
-                    'amount_minor' => 2500,
-                    'reason' => 'Test bonus',
-                    'metrics' => [],
-                ],
-            ];
-
-            app(PerformanceBonusPosting::class)->award($bonuses);
-
-            $balance = AffiliateBalance::where('affiliate_id', $this->affiliate->id)->first();
-            expect($balance->available_minor)->toBe(3500);
-        });
-
-        test('increments lifetime_earnings_minor', function (): void {
-            AffiliateBalance::create([
-                'affiliate_id' => $this->affiliate->id,
-                'currency' => 'USD',
-                'holding_minor' => 0,
-                'available_minor' => 0,
                 'lifetime_earnings_minor' => 5000,
-                'minimum_payout_minor' => 5000,
-            ]);
-
-            $bonuses = [
-                [
-                    'affiliate_id' => $this->affiliate->id,
-                    'affiliate_name' => $this->affiliate->name,
-                    'bonus_type' => 'test',
-                    'amount_minor' => 1000,
-                    'reason' => 'Test bonus',
-                    'metrics' => [],
-                ],
-            ];
-
-            app(PerformanceBonusPosting::class)->award($bonuses);
-
-            $balance = AffiliateBalance::where('affiliate_id', $this->affiliate->id)->first();
-            expect($balance->lifetime_earnings_minor)->toBe(6000);
-        });
-
-        test('creates bonus conversion record', function (): void {
-            AffiliateBalance::create([
-                'affiliate_id' => $this->affiliate->id,
-                'currency' => 'USD',
-                'holding_minor' => 0,
-                'available_minor' => 0,
-                'lifetime_earnings_minor' => 0,
                 'minimum_payout_minor' => 5000,
             ]);
 
@@ -149,7 +74,11 @@ describe('PerformanceBonusQueries', function (): void {
                 ],
             ];
 
-            app(PerformanceBonusPosting::class)->award($bonuses);
+            expect(app(PerformanceBonusPosting::class)->award($bonuses))->toBe(1);
+
+            $balance->refresh();
+            expect($balance->available_minor)->toBe(6000)
+                ->and($balance->lifetime_earnings_minor)->toBe(10000);
 
             $conversion = AffiliateConversion::where('affiliate_id', $this->affiliate->id)
                 ->where('commission_minor', 5000)

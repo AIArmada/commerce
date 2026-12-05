@@ -3195,6 +3195,10 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `a5a3cb3f1d177b6e69a28468f36ad162b0a39904`: one additional full-source review and one previously reviewed file revisited; 8 fewer test declarations and 98 net test lines removed. Runtime verification pending.
 
+| `tests/src/Affiliates/Unit/PerformanceBonusServiceTest.php` | `f0d17420d7e110472cf3197e4676357354590b79` | Consolidate | Remove two reflection-only tests that restate the typed PerformanceBonusQueries interface. Consolidate balance credit and conversion assertions with exact financial values. Preserve idempotency, missing balance, inactive/missing affiliate, adjustment and leaderboard cases. |
+
+- Follow-up at baseline `a33449ef5151fe5cfc8bad665615bb20dc1023c5`: one full-source review, 4 fewer declarations and 71 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
