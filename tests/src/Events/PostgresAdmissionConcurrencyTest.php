@@ -70,7 +70,6 @@ it('serializes seat holds and detachment in both directions on PostgreSQL', func
 
         $second->statement("SET lock_timeout = '1s'");
 
-
         OwnerContext::withOwner(null, function () use ($first): void {
             $event = Event::factory()->free()->published()->create();
             $map = SeatMap::factory()->create(['seatable_type' => $event->getMorphClass(), 'seatable_id' => $event->id, 'status' => 'active']);
@@ -79,7 +78,9 @@ it('serializes seat holds and detachment in both directions on PostgreSQL', func
 
             $detach = fn () => app(ManageSeatMapAttachment::class)->detach(Event::query()->findOrFail($event->id), $map->id);
             $reserve = fn () => DB::transaction(function () use ($map): void {
-                app(ResolveSeatMapForHostAction::class)->lockUnchangedAttachment($map);
+                $snapshot = clone $map;
+                $snapshot->setConnection(DB::getDefaultConnection());
+                app(ResolveSeatMapForHostAction::class)->lockUnchangedAttachment($snapshot);
                 expect(app(EnsureSeatHoldAction::class)->handle($map->id, 1, SeatingMode::Assigned))->toHaveCount(1);
             });
 
