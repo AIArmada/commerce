@@ -60,3 +60,10 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 
 - Verified exact sibling `composer.lock` revisions previously recorded: none installs membership, organizations, filament-membership or filament-organizations; no installed dependency declares those packages. Earlier default-branch source searches found no direct changed membership APIs. This establishes no dependency on the Wave 1 packages for the audited sibling revisions, not a complete scan of all Wave 2–6 contracts.
 - Rejecting a pending application after account detachment retains the rejection event and terminal history but skips recipient notification when applicant attribution is null. Regression covers the configured notifier path without relaxing the recipient DTO.
+
+## Wave 2 — implementation in progress
+
+- Venue facility replacement locks the venue in the package transaction; checks connection consistency and model persistence vetoes.
+- Event language replacement locks the exact event/occurrence/session scope inside the package transaction and rejects changed scope identity and persistence vetoes.
+- Passive landing touch uses a caller transaction, strict owner guard, active landing restriction, and does not change expiry or acquire affiliate/link locks.
+- Dedicated PostgreSQL scope-lock regressions and passive expiry regression added. Consumer delegation and reference lifecycle consolidation remain to complete. Full final CI required before merge.

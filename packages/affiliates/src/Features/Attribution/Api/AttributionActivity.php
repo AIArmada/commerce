@@ -10,4 +10,6 @@ interface AttributionActivity
 {
     /** @param array<string, mixed> $context */
     public function touch(string $cookieValue, array $context = []): ?AffiliateAttributionData;
+
+    public function touchPassiveLanding(string $attributionId): void;
 }
