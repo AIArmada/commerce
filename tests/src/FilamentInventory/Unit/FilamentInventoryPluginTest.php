@@ -13,10 +13,6 @@ use AIArmada\FilamentInventory\Widgets\InventoryStatsWidget;
 use AIArmada\FilamentInventory\Widgets\LowInventoryAlertsWidget;
 use Filament\Panel;
 
-it('exposes a stable plugin id', function (): void {
-    expect((new FilamentInventoryPlugin)->getId())->toBe('filament-inventory');
-});
-
 it('registers resources and widgets based on feature toggles', function (): void {
     config()->set('filament-inventory.features.batch_resource', false);
     config()->set('filament-inventory.features.serial_resource', false);
@@ -30,8 +26,10 @@ it('registers resources and widgets based on feature toggles', function (): void
 
     $panel = Panel::make();
 
-    (new FilamentInventoryPlugin)->register($panel);
+    $plugin = new FilamentInventoryPlugin;
+    $plugin->register($panel);
 
+    expect($plugin->getId())->toBe('filament-inventory');
     expect($panel->getResources())->toBe([
         InventoryLocationResource::class,
         InventoryLevelResource::class,

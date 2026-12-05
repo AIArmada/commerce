@@ -48,13 +48,17 @@ it('builds inventory stats widget stats', function (): void {
     /** @var array $stats */
     $stats = $method->invoke($widget);
 
-    expect($stats)->not()->toBeEmpty();
+    expect($stats)->toHaveCount(6)
+        ->and($stats[0]->getLabel())->toBe('Active Locations')
+        ->and($stats[0]->getValue())->toBe('1')
+        ->and($stats[2]->getLabel())->toBe('Total On Hand')
+        ->and($stats[2]->getValue())->toBe('10');
 });
 
 it('builds low inventory alerts widget table', function (): void {
     $location = InventoryLocation::factory()->create(['is_active' => true]);
 
-    InventoryLevel::create([
+    $low = InventoryLevel::create([
         'inventoryable_type' => 'Product',
         'inventoryable_id' => 'sku-low',
         'location_id' => $location->id,
@@ -69,7 +73,8 @@ it('builds low inventory alerts widget table', function (): void {
     $table = $widget->table(Table::make($livewire));
 
     expect(LowInventoryAlertsWidget::canView())->toBeTrue();
-    expect($table->getColumns())->not()->toBeEmpty();
+    expect(array_keys($table->getColumns()))->toContain('location.name', 'quantity_on_hand', 'quantity_reserved', 'available', 'reorder_point', 'deficit')
+        ->and($table->getQuery()->pluck('id')->all())->toBe([$low->id]);
 });
 
 it('builds movement trends chart data', function (): void {
@@ -93,8 +98,9 @@ it('builds movement trends chart data', function (): void {
     $data = $method->invoke($widget);
 
     expect(MovementTrendsChart::canView())->toBeTrue();
-    expect($data)->toHaveKey('datasets');
-    expect($data)->toHaveKey('labels');
+    expect($data)->toHaveKeys(['datasets', 'labels'])
+        ->and(array_column($data['datasets'], 'label'))->toBe(['Receipts', 'Shipments', 'Adjustments', 'Transfers'])
+        ->and(array_sum($data['datasets'][0]['data']))->toBe(5);
 });
 
 it('builds abc analysis chart description and data without crashing', function (): void {

@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **302/2411** files; 2109 pending. Full coverage is not claimed.
+Reviewed **315/2411** files; 2096 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -54,7 +54,7 @@ Reviewed **302/2411** files; 2109 pending. Full coverage is not claimed.
 | FilamentEvents | 0 | 35 | Pending |
 | FilamentFeedback | 5 | 5 | Reviewed |
 | FilamentGrowth | 1 | 6 | In progress |
-| FilamentInventory | 0 | 13 | Pending |
+| FilamentInventory | 13 | 13 | Reviewed |
 | FilamentJnt | 11 | 11 | Reviewed |
 | FilamentLinks | 2 | 2 | Reviewed |
 | FilamentMembership | 3 | 3 | Reviewed |
@@ -442,6 +442,20 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShipmentResourceT
 Removed after full review: `tests/src/FilamentShipping/Feature/ShippingRateResourceTest.php` (blob `8a44ebcb8f8f9487f87587ac629cb1890a12f5cd`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
 
 Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResourceTest.php` (blob `87a878d11a9349c5cc0c5663f09202a15df93766`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
+
+| `tests/src/FilamentInventory/Unit/ActionsTest.php` | `62a0d0ca763df5c3ad44e3e77a70b1cd555c8461` | Strengthen | Verify actual insufficient stock and foreign stock preservation; relocate cycle counts to dedicated coverage. |
+| `tests/src/FilamentInventory/Unit/CycleCountServerQuantityTest.php` | `2d76c7843e48ba249f60d03d2aa4b6a6f0a4e15e` | Consolidate | Dataset covers increase, unchanged, decrease, forged quantity, exact movement direction and balances. |
+| `tests/src/FilamentInventory/Unit/FilamentInventoryPluginTest.php` | `eb33b27e5382854366523fbc03c2c6fa38c676d8` | Consolidate | Combine plugin identity and real registration assertions. |
+| `tests/src/FilamentInventory/Unit/InventoryOwnerScopeTest.php` | `ad8c1fd958a83df525722c9999afb0f06439b6d9` | Strengthen | Independent owner queries and exact scoped identities prevent false negatives. |
+| `tests/src/FilamentInventory/Unit/InventoryStatsAggregatorTest.php` | `58ca4ab6bb1354321c1e3bc5d15b2336ed76d956` | Consolidate | Combine overview assertions; retain owner-specific quantities and distinct SKU counts. |
+| `tests/src/FilamentInventory/Unit/LocationInfolistAggregatesTest.php` | `11e267e928aa0b827ad5f1260bc66284fb7da4d5` | Strengthen | Verify reserved aggregate exists and equals zero. |
+| `tests/src/FilamentInventory/Unit/LocationSelectSearchTest.php` | `a0d6e145040876e75490cc817256c7353ecd8f15` | Strengthen | Assert actual scoped search results across stock action selectors. |
+| `tests/src/FilamentInventory/Unit/ResourcePolicyAccessTest.php` | `bb162b105dae6b4c7cfabd53d4c389f6a3afb66f` | Strengthen | Authenticated authorized actor isolates owner boundary checks from guest rejection. |
+| `tests/src/FilamentInventory/Unit/TraceabilityLevelSelectTest.php` | `e6fb47ec80fc931896fcc88ca03ef0a702831cd4` | Strengthen | Exact traceability level identity. |
+| `tests/src/FilamentInventory/Unit/WidgetsTest.php` | `b69a256001c397e9baa56a2d29b4157048f83fa2` | Strengthen | Actual widget values, low-stock identity and movement chart data instead of shape-only checks. |
+| `tests/src/FilamentInventory/Unit/NavigationBadgeCacheTest.php` | `e7891f5dcfcef03b01a73a6f3ebc13b0a3c88ed0` | Keep | Distinct repeat-query cache behavior. |
+| `tests/src/FilamentInventory/Unit/ResourcesTest.php` | `be62ce832c5c8877a338370a5db0c06ce058c922` | Keep | Resource rendering, route wiring, persisted serial state and tenant batch visibility. |
+| `tests/src/FilamentInventory/Unit/WidgetPaginationTest.php` | `d5f2db836016a76b2098ab2517bc101b51aa853d` | Keep | Distinct pagination and unbounded query contract. |
 
 ## Resume procedure
 
