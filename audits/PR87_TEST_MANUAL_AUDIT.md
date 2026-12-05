@@ -136,6 +136,8 @@
 
 - Follow-up at baseline `d3d6a37070d767f5fc496873297dc4584b1af706`: one full-source review, one edited file, one redundant declaration and 11 net test lines removed. Current exact-blob coverage: 2,392/2,410; 18 pending. Runtime verification pending.
 
+- Follow-up at baseline `c55ca5f7fd9345970ebbf1fa70ebc73aeaf520df`: one full-source review, retained all distinct order/payment checks. All 28 files outstanding at the start of this continuation were retrieved and screened for identical test bodies and literal-success assertions; screening alone does not count as manual review. Current exact-blob coverage: 2,393/2,410; 17 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2791,6 +2793,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Checkout/UncertainPaymentRecoveryTest.php` | `d8f0bee2a1a6ecc3c80e211410381067ae6e0b81` | Consolidate | Parameterize identical real CHIP/CashierChip timeout and recovery fixtures, retaining both processors, exact frozen keys, gateway and remote identities. Distinct retry-limit, callback, known processing, competing recovery and concrete Cashier paths retained. |
 
 | `tests/src/FilamentGrowth/Feature/OwnerScopingTest.php` | `56704a4f3fe6e603c37cad66ba1ff8d2db4d1dd4` | Consolidate | Share a global experiment/variant fixture across explicit global and tenant mutation gates; remove inequality implied by exact cache key assertions and correct title to match enabled growth scope. Preserve separate tracked-property, drift, bulk delete, and query-budget safeguards. |
+
+| `tests/src/Checkout/CreateOrderStepTest.php` | `081c328dc59d3f195ae73a4568a2b0aadb0c7306` | Keep | Distinct live-cart and snapshot paths, voucher attribution, missing and mismatched payment values, order drift, free-order exceptions, metadata sanitization and frozen line taxes; preserve independent financial failure contracts. |
 
 ## Resume procedure
 
