@@ -252,3 +252,11 @@ At `879a1d7152478d3c46eb974fc8d79c19a6b6163d`, compared all five Cart, five Orde
 | `tests/src/TestCase.php` | `99ca8c1d037d70356393366d9c25b35957c3d8d5` | Simplify | Remove obsolete collaboration/fraud columns and indexes from the cart fixtures. |
 
 Reference evidence is indexed source plus PR patch review, not complete checkout-wide grep. Runtime validation required.
+
+## Shared Signals integration schema follow-up
+
+At `93a2d8cd8eba5b4a453f3d8e7f3e49c74aa80ec8`, inspected four Signals integration test files, the isolated Signals base, the full canonical Orders/Checkout base migrations, and Cart condition model test setup. The four Signals fixtures duplicated eight table definitions, with differing subsets of canonical columns. Their tested writes use the common canonical fields; the base loads only Signals migrations. Moved the setup to an opt-in shared method invoking the real two base migrations, preserving local schema reset semantics and leaving unrelated Signals tests unaffected. The Cart condition test already inherits root RefreshDatabase and root creates the conditions table; removed the unused fallback and strengthened the custom table config assertion. All existing test declarations retained; no production files changed. Runtime validation required.
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/Signals/SignalsTestCase.php` | `c7259e0fe428033ff356ba019e68d822b0a003a2` | Simplify | Shared opt-in canonical Orders/Checkout migration fixture for four Signals integration files. |

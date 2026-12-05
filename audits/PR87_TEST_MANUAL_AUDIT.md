@@ -3304,3 +3304,13 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | Path | Reviewed/final blob | Decision | Rationale |
 | --- | --- | --- | --- |
 | `tests/src/FilamentAffiliates/Unit/BridgesTest.php` | `71f5ac52dd0ec6a753c50aa820d7375a7ef365b2` | Simplify | Reuse shared snapshot schema with owner columns; remove obsolete local schema override, six inline owner-resolver duplicates and one immediately overwritten binding. Retain all six bridge tests and assertions. |
+
+## Shared Signals and Cart fixture follow-up
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/Signals/Feature/RecordingConfigTest.php` | `9e857607fa8a3659c9ea844867893c9e6899ffda` | Simplify | Use shared canonical Orders/Checkout migration setup instead of copied local schemas; retain all behavioral cases. |
+| `tests/src/Signals/Feature/RecognizedRevenueTest.php` | `4e31fcd469d0056c87188a22b99e1fd78ada859a` | Simplify | Use shared canonical Orders/Checkout migration setup instead of copied local schemas; retain all behavioral cases. |
+| `tests/src/Signals/Feature/CommerceIntegrationTest.php` | `62e5477ef162fda20fbedebc30876143e3fd0955` | Simplify | Use shared canonical Orders/Checkout migration setup instead of copied local schemas; retain all behavioral cases. |
+| `tests/src/Signals/Feature/LifecycleIdempotencyTest.php` | `42fe4e273196483b14af24481191a42b9b02d712` | Simplify | Use shared canonical Orders/Checkout migration setup instead of copied local schemas; retain all behavioral cases. |
+| `tests/src/Cart/Unit/Models/ConditionModelTest.php` | `6bb6e98bd5c6eaf947fd3c89281b25f8fc4635ab` | Simplify | Remove unreachable fallback condition schema and inherited duplicate RefreshDatabase registration; exercise an actual custom table override. |

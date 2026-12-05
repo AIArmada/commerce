@@ -49,6 +49,15 @@ abstract class SignalsTestCase extends Orchestra
         app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
     }
 
+    protected function setUpCommerceSchema(): void
+    {
+        Schema::dropIfExists('orders');
+        Schema::dropIfExists('checkout_sessions');
+
+        (require __DIR__ . '/../../../packages/orders/database/migrations/2002_04_01_000001_create_orders_table.php')->up();
+        (require __DIR__ . '/../../../packages/checkout/database/migrations/2002_12_01_000001_create_checkout_sessions_table.php')->up();
+    }
+
     protected function defineEnvironment($app): void
     {
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));

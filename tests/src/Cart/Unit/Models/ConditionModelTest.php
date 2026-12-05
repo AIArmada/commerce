@@ -6,41 +6,7 @@ use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
 use AIArmada\CommerceSupport\Support\CanonicalJson;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-
-uses(RefreshDatabase::class);
-
-beforeEach(function (): void {
-    if (! Schema::hasTable('conditions')) {
-        Schema::create('conditions', function ($table): void {
-            $table->uuid('id')->primary();
-            $table->string('owner_scope')->default('global');
-            $table->string('name');
-            $table->string('display_name')->nullable();
-            $table->text('description')->nullable();
-            $table->string('type');
-            $table->string('target');
-            $table->jsonb('target_definition')->nullable();
-            $table->string('value');
-            $table->string('operator')->nullable();
-            $table->boolean('is_charge')->default(false);
-            $table->boolean('is_dynamic')->default(false);
-            $table->boolean('is_discount')->default(false);
-            $table->boolean('is_percentage')->default(false);
-            $table->string('parsed_value')->nullable();
-            $table->integer('order')->default(0);
-            $table->jsonb('attributes')->nullable();
-            $table->jsonb('rules')->nullable();
-            $table->boolean('is_active')->default(true);
-            $table->boolean('is_global')->default(false);
-            $table->nullableUuidMorphs('owner');
-            $table->timestamps();
-            $table->unique(['owner_scope', 'name']);
-        });
-    }
-});
 
 describe('Condition Model Instantiation', function (): void {
     it('can be instantiated with required fields', function (): void {
@@ -64,9 +30,9 @@ describe('Condition Model Instantiation', function (): void {
     });
 
     it('uses custom table name from config', function (): void {
-        $condition = new Condition;
+        config()->set('cart.database.conditions_table', 'custom_conditions');
 
-        expect($condition->getTable())->toBe(config('cart.database.conditions_table', 'conditions'));
+        expect((new Condition)->getTable())->toBe('custom_conditions');
     });
 });
 
