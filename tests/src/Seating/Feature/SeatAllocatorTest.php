@@ -43,6 +43,8 @@ it('allocates requested quantity of seats', function (): void {
 
     expect($results)->toHaveCount(3);
     expect(collect($results)->pluck('sectionCode')->all())->each->toBe('A');
+    expect(SeatHold::query()->pluck('id')->sort()->values()->all())
+        ->toBe(collect($results)->pluck('holdId')->sort()->values()->all());
 });
 
 it('throws when insufficient seats', function (): void {
@@ -65,14 +67,6 @@ it('does not create holds for general admission mode', function (): void {
         ->and(SeatHold::count())->toBe(0);
 });
 
-it('creates holds for allocated seats', function (): void {
-    app(SeatAllocatorInterface::class)->allocate(
-        mapId: $this->map->id,
-        quantity: 2,
-    );
-
-    expect(SeatHold::count())->toBe(2);
-});
 
 it('stores the held by morph relation', function (): void {
     $holder = User::query()->create([

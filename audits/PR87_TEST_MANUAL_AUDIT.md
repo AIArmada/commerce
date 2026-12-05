@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **315/2411** files; 2096 pending. Full coverage is not claimed.
+Reviewed **332/2411** files; 2079 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -88,7 +88,7 @@ Reviewed **315/2411** files; 2096 pending. Full coverage is not claimed.
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 0 | 36 | Pending |
-| Seating | 0 | 17 | Pending |
+| Seating | 17 | 17 | Reviewed |
 | Shipping | 0 | 73 | Pending |
 | Signals | 0 | 70 | Pending |
 | Tax | 0 | 31 | Pending |
@@ -456,6 +456,24 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/FilamentInventory/Unit/NavigationBadgeCacheTest.php` | `e7891f5dcfcef03b01a73a6f3ebc13b0a3c88ed0` | Keep | Distinct repeat-query cache behavior. |
 | `tests/src/FilamentInventory/Unit/ResourcesTest.php` | `be62ce832c5c8877a338370a5db0c06ce058c922` | Keep | Resource rendering, route wiring, persisted serial state and tenant batch visibility. |
 | `tests/src/FilamentInventory/Unit/WidgetPaginationTest.php` | `d5f2db836016a76b2098ab2517bc101b51aa853d` | Keep | Distinct pagination and unbounded query contract. |
+
+| `tests/src/Seating/Architecture/SeatingArchitectureTest.php` | `aacf689ca4bf9ffcc3efb090c60bc91402b3aec7` | Keep | Distinct module boundaries, contracts, action entry points, immutability and dependency rules. |
+| `tests/src/Seating/Feature/ConvertHoldsToAllocationsActionTest.php` | `6c7d83d77fa86c28f19d52c6d867d336ff44c03a` | Consolidate | Merge section denormalization into persisted allocation identity and conversion; retain all capacity, conflict, veto and expiry regressions. |
+| `tests/src/Seating/Feature/EnsureSeatHoldActionTest.php` | `ae19d18ae29a604490cf956a1ece806a65e16f73` | Keep | Direct action contract includes both nonassigned modes, zero, and insufficient-seat atomicity independently of allocator adapter. |
+| `tests/src/Seating/Feature/EnsureSectionAllocationActionTest.php` | `6ec13bef989ce4cec00fd4067aea90695012254a` | Strengthen | Verify persisted section identity, active and released counts instead of instance type. |
+| `tests/src/Seating/Feature/NullSeatAllocatorTest.php` | `2ed6aac2d730094329e1ab1fa8f996c540010e65` | Keep | Null implementation returns empty regardless of requested seats. |
+| `tests/src/Seating/Feature/ReleaseAllocationsActionTest.php` | `fa70a6f4dfd7de35209f53924c033cc9c3d40806` | Consolidate | Merge single release and reason-preservation test; retain batch and inactive-state cases. |
+| `tests/src/Seating/Feature/ReleaseExpiredHoldsTest.php` | `c03b9a0530b493659e08dbd839f95acb95badbac` | Strengthen | Verify exact expired deletion and live hold survival. |
+| `tests/src/Seating/Feature/SeatAllocatorTest.php` | `90ff801a1233a8f8e5acdcc0f31fa83040e46e5e` | Consolidate | Assert returned hold IDs equal persisted IDs; remove duplicate hold count test. |
+| `tests/src/Seating/Feature/SeatHoldCreationTest.php` | `44f44a25a3a5ed44a7f66d23b756fa96f2e7426f` | Keep | Category ordering, adapter parity, competing holds, half-specified identities and explicit owner behavior. |
+| `tests/src/Seating/Feature/SeatLayoutRendererTest.php` | `7d1c3c6e225ea18acc669dd612770a9732063eeb` | Keep | Standalone layout bounds and seat count on uneven grid. |
+| `tests/src/Seating/Feature/SeatMaintenanceTest.php` | `ae3711cb23d9c56db9b2543ca87b799b29f4a04c` | Keep | Chunk normalization, cascading deletion and fixed query budget. |
+| `tests/src/Seating/Feature/SeatMapAdministrationTest.php` | `4c78c7f56bd6b928e12d63df3d0a1682ebcd8beb` | Keep | Structured metadata persistence and validation, update preservation and action deletion. |
+| `tests/src/Seating/Feature/SeatMapInteractionTest.php` | `0a4015e722cb7b6ec298133996c72807ec27ddca` | Keep | Selection cap, rate limit, section restriction, cache invalidation, real morph lookup and inactive map behavior. |
+| `tests/src/Seating/Feature/SeatMapLivewireTest.php` | `5871e7af865e23560d6ebbb78a1377e05979c7ee` | Consolidate | Combine pick and deselect lifecycle; assert exact rendered view name. |
+| `tests/src/Seating/Feature/SeatOwnershipTest.php` | `a80097a16b0b8ade31b8d474b522bf740a478f1e` | Keep | Independent tenant/global scope, authorization, cross-owner capacity, cache isolation, deletion and cleanup regressions. |
+| `tests/src/Seating/Feature/SeatingMorphKeyRoundTripTest.php` | `e0ecdce3b35a1ff3d2248d4a021f0dcdb33814e6` | Keep | Integer-like and UUID morph persistence and host lookup. |
+| `tests/src/Seating/Unit/AllocationResultTest.php` | `75df46f4576acf612d44cd59d897db6e5bbc1830` | Strengthen | Default null category is an explicit data contract. |
 
 ## Resume procedure
 

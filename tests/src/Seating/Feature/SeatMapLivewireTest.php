@@ -27,28 +27,23 @@ it('renders the seat map', function (): void {
     $component = new SeatMap;
     $component->mount(seatMapId: $this->map->id);
 
-    expect($component->render())->not->toBeNull();
+    expect($component->render()->name())->toBe('seating::livewire.seat-map');
 });
 
-it('allows picking available seats', function (): void {
+it('picks and deselects an available seat', function (): void {
     $component = new SeatMap;
     $component->mount(seatMapId: $this->map->id, selectable: true);
 
-    $component->toggleSeat(Seat::first()->id);
-
-    expect($component->picked)->toBe([Seat::first()->id]);
-});
-
-it('deselects on second click', function (): void {
-    $seatId = Seat::first()->id;
-
-    $component = new SeatMap;
-    $component->mount(seatMapId: $this->map->id, selectable: true);
+    $seatId = Seat::firstOrFail()->id;
     $component->toggleSeat($seatId);
+
+    expect($component->picked)->toBe([$seatId]);
+
     $component->toggleSeat($seatId);
 
     expect($component->picked)->toBe([]);
 });
+
 
 it('clears selection', function (): void {
     $seatId = Seat::first()->id;

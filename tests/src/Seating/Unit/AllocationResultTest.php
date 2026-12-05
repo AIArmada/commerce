@@ -16,6 +16,7 @@ it('can be created with required data', function (): void {
     expect($result->sectionCode)->toBe('A');
     expect($result->rowLabel)->toBe('1');
     expect($result->seatLabel)->toBe('5');
+    expect($result->category)->toBeNull();
 });
 
 it('can be created with category', function (): void {
