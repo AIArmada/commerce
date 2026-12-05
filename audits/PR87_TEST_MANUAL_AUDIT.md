@@ -47,9 +47,11 @@
 
 - Follow-up on the same 100-file selection: three additional full-source reviews, consolidating 11 Pest declarations and removing 124 net test lines. Replaced deliberate failing sentinels with typed exception assertions plus persisted identity checks. Preserved distinct expiry, stock and state transition boundaries. Total selected batch: six full reviews, five test files changed, 26 redundant declarations and 327 net test lines removed; 94 preliminary screens remain uncredited. CI remains pending.
 
+- Follow-up at baseline `09b333e8505d4f21dad0501663f2b892b7647589`: seven full-source reviews of the outstanding selection, five test files consolidated, 24 net Pest declarations and 298 net test lines removed. Removed overwritten cart fixture keys and unrelated customer setup; permission denials now run under an allowed owner context. Preserved distinct financial, lifecycle and provider boundaries. Runtime verification pending.
+
 ## Coverage
 
-Reviewed **2152/2410** files; 258 pending. Full coverage is not claimed.
+Reviewed **2159/2410** files; 251 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -58,10 +60,10 @@ Reviewed **2152/2410** files; 258 pending. Full coverage is not claimed.
 | AffiliateNetwork | 41 | 54 | In progress |
 | Affiliates | 115 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
-| Cart | 89 | 101 | In progress |
+| Cart | 92 | 101 | In progress |
 | Cashier | 44 | 47 | In progress |
 | CashierChip | 57 | 62 | In progress |
-| Checkout | 41 | 57 | In progress |
+| Checkout | 42 | 57 | In progress |
 | Chip | 85 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
@@ -70,11 +72,11 @@ Reviewed **2152/2410** files; 258 pending. Full coverage is not claimed.
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 22 | 26 | In progress |
+| Customers | 23 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
-| Events | 70 | 81 | In progress |
+| Events | 71 | 81 | In progress |
 | Feedback | 13 | 15 | In progress |
 | FilamentAddressing | 11 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
@@ -127,7 +129,7 @@ Reviewed **2152/2410** files; 258 pending. Full coverage is not claimed.
 | Promotions | 14 | 14 | Reviewed |
 | References | 5 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 20 | 36 | In progress |
+| Rewards | 21 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 65 | 73 | In progress |
 | Signals | 59 | 70 | In progress |
@@ -2418,6 +2420,14 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Events/ScopedSyncActionsTest.php` | `25adbf69fef919ee7f460274ba53dd0bdcce396e` | Consolidated | Combine empty and out-of-filter role rejection on one existing involvement; assert typed failures and unchanged row identity after each. |
 | `tests/src/Inventory/Unit/InventoryBatchTest.php` | `34e08f1f87099d99cee3881e73a90c7a0f9d1f6e` | Consolidated | Share relation, expiry accessor/method and null expiry fixtures; retain exact expiry and stock mutation boundaries. |
 | `tests/src/Inventory/Unit/InventoryBackorderTest.php` | `4cfec3caba1c69e8ad56bbdf099a785836b63489` | Consolidated | Share relation and open/pending scope fixtures, assert exact IDs and combine closed/fulfillable predicates; preserve separate lifecycle transitions. |
+
+| `tests/src/Cart/Unit/Traits/ManagesBuyablesTest.php` | `248fcea42c709255f67e03fed255af83020006f9` | Consolidate | Share add/get/remove and explicit quantity/attribute fixtures; retain stock, currency, owner and canonical attribute failures. |
+| `tests/src/Checkout/ProcessCheckoutPaymentNotificationTest.php` | `ef18f6f0c01e1c6569ab4851d8134de917a5f0a8` | Consolidate | Share the never-invoked callback mock for missing and unknown references; retain status, provider and replay boundaries. |
+| `tests/src/Customers/AddressPolicyTest.php` | `71d48af7e9f9d087e9ae687ce9e7265c9ef7669d` | Consolidate | Remove unrelated customer fixtures and combine permission controls in explicit global scope so denial cannot be masked by missing owner context. |
+| `tests/src/Cart/Unit/Services/BuiltInRulesFactoryTest.php` | `931ca77f1a94a385757ff438c17fa725aac368e8` | Consolidate | Share complementary rule setups and remove redundant item-level quantity predicate; preserve flat metadata context and total threshold. |
+| `tests/src/Cart/Unit/Collections/CartConditionCollectionTest.php` | `fbee2934d6117a88845c247f128a9b373d9fdb77` | Consolidate | Combine add/remove and discount/charge presence and filtering; remove overwritten duplicate fixture keys; preserve monetary and target cases. |
+| `tests/src/Rewards/Ledgers/RewardAwardLifecycleTest.php` | `0ff5461ee55d60a279b10f9169da1585ceccd1a4` | Keep | Distinct audit timestamps, actor authority, financial readiness, recognition, award reversals and dispute accounting. |
+| `tests/src/Events/EventSubmissionSessionLinkTest.php` | `fa37ac5e66f55d97db42b4027903e559a203a8d8` | Keep | Distinct target and occurrence ownership, global/disabled contexts, orphan deletion and session cascades. |
 
 ## Resume procedure
 

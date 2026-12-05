@@ -134,8 +134,11 @@ describe('ManagesBuyables Trait', function (): void {
         $this->cart = new Cart($this->storage, 'user-buyable');
     });
 
-    it('adds a buyable product to cart', function (): void {
+    it('adds, retrieves and removes a default-quantity buyable', function (): void {
         $buyable = createTestBuyable();
+
+        expect($this->cart->hasBuyable($buyable))->toBeFalse();
+        expect($this->cart->getBuyable($buyable))->toBeNull();
 
         $item = $this->cart->addBuyable($buyable);
 
@@ -143,60 +146,23 @@ describe('ManagesBuyables Trait', function (): void {
             ->and($item->name)->toBe('Test Product')
             ->and($item->price)->toBe(1000)
             ->and($item->quantity)->toBe(1);
-    });
-
-    it('adds buyable with quantity', function (): void {
-        $buyable = createTestBuyable();
-
-        $item = $this->cart->addBuyable($buyable, 3);
-
-        expect($item->quantity)->toBe(3);
-    });
-
-    it('adds buyable with extra attributes', function (): void {
-        $buyable = createTestBuyable();
-
-        $item = $this->cart->addBuyable($buyable, 1, ['color' => 'red']);
-
-        expect($item->getAttribute('color'))->toBe('red')
-            ->and($item->getAttribute('sku'))->toBe('TEST-SKU');
-    });
-
-    it('checks if buyable exists in cart', function (): void {
-        $buyable = createTestBuyable();
-
-        expect($this->cart->hasBuyable($buyable))->toBeFalse();
-
-        $this->cart->addBuyable($buyable);
 
         expect($this->cart->hasBuyable($buyable))->toBeTrue();
-    });
-
-    it('gets buyable from cart', function (): void {
-        $buyable = createTestBuyable();
-        $this->cart->addBuyable($buyable);
-
-        $item = $this->cart->getBuyable($buyable);
-
-        expect($item)->not->toBeNull()
-            ->and($item->id)->toBe('product-1');
-    });
-
-    it('returns null for non-existent buyable', function (): void {
-        $buyable = createTestBuyable();
-
-        expect($this->cart->getBuyable($buyable))->toBeNull();
-    });
-
-    it('removes buyable from cart', function (): void {
-        $buyable = createTestBuyable();
-        $this->cart->addBuyable($buyable);
-
-        expect($this->cart->hasBuyable($buyable))->toBeTrue();
+        expect($this->cart->getBuyable($buyable)?->id)->toBe('product-1');
 
         $this->cart->removeBuyable($buyable);
 
         expect($this->cart->hasBuyable($buyable))->toBeFalse();
+    });
+
+    it('adds a buyable with explicit quantity and extra attributes', function (): void {
+        $buyable = createTestBuyable();
+
+        $item = $this->cart->addBuyable($buyable, 3, ['color' => 'red']);
+
+        expect($item->quantity)->toBe(3)
+            ->and($item->getAttribute('color'))->toBe('red')
+            ->and($item->getAttribute('sku'))->toBe('TEST-SKU');
     });
 
     it('updates buyable quantity', function (): void {
@@ -274,20 +240,13 @@ describe('ManagesBuyables Trait', function (): void {
         expect($this->cart->getTotalWeight())->toBe(2500);
     });
 
-    it('skips refresh for non-buyable items', function (): void {
+    it('skips price refresh and validation for non-buyable items', function (): void {
         $this->cart->add('item-1', 'Regular Item', 500, 1);
 
         $changes = $this->cart->refreshBuyablePrices(fn () => createTestBuyable());
 
         expect($changes)->toBeEmpty();
-    });
-
-    it('skips validation for non-buyable items', function (): void {
-        $this->cart->add('item-1', 'Regular Item', 500, 1);
-
-        $errors = $this->cart->validateAllBuyables(fn () => createTestBuyable());
-
-        expect($errors)->toBeEmpty();
+        expect($this->cart->validateAllBuyables(fn () => createTestBuyable()))->toBeEmpty();
     });
 
     it('validates the accumulated quantity before writing a repeated add', function (): void {
