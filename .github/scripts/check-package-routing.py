@@ -46,6 +46,15 @@ def validate(root):
     picker = (root / "PACKAGES.md").read_text(encoding="utf-8").splitlines()
     picker_names = [line.split("|")[1].strip().strip("`") for line in picker if line.startswith("| `")]
     require(Counter(picker_names) == Counter(packages.keys()), "PACKAGES.md picker differs from Composer packages")
+    bundle = root / "packages/csuite"
+    bundle_manifest = json.loads((bundle / "composer.json").read_text(encoding="utf-8"))
+    require(bundle_manifest.get("type") == "metapackage", "csuite must remain a Composer metapackage")
+    for directory in ("src", "config", "routes", "database"):
+        require(not (bundle / directory).exists(), f"csuite must not own runtime {directory}")
+    require(not bundle_manifest.get("autoload") and not bundle_manifest.get("extra", {}).get("laravel", {}).get("providers"), "csuite must not declare runtime autoload or Laravel providers")
+    for name, version in bundle_manifest["require"].items():
+        if name.startswith("aiarmada/"):
+            require(name in packages.values() and name != bundle_manifest["name"] and version == "self.version", f"Invalid csuite bundle dependency: {name}")
     return errors, len(packages)
 
 
