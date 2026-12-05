@@ -103,6 +103,30 @@ function migrationPolicyIsBlocking(string $path, string $source, string $rule, a
     return ($baseline[$path] ?? null) !== $blob;
 }
 
+function frozenMigrationDebt(): array
+{
+    return [
+        'packages/promotions/database/migrations/2001_06_01_000001_create_promotions_table.php' => 'ac4a8a84de907a1f3b4d198b91c31c5cdd622ad0',
+        'packages/tax/database/migrations/2001_05_01_000001_create_tax_zones_table.php' => 'e0cb7e410cc1df1cf82f951fc6c07740cb59beda',
+        'packages/vouchers/database/migrations/2002_05_01_000002_create_voucher_usage_table.php' => '4d273c26ab1bce6d9f7f8f0ed8da5b86dc9f5760',
+        'packages/vouchers/database/migrations/2002_05_01_000003_create_voucher_wallets_table.php' => '7e3766b1b863da559a399709560ee7623df4a858',
+    ];
+}
+
+function migrationDebtErrors(array $baseline): array
+{
+    $frozen = frozenMigrationDebt();
+    $errors = [];
+
+    foreach ($baseline as $path => $blob) {
+        if (! is_string($path) || ! is_string($blob) || ($frozen[$path] ?? null) !== $blob) {
+            $errors[] = $path;
+        }
+    }
+
+    return $errors;
+}
+
 function checkMigrationPolicy(string $root, bool $strict = false): int
 {
     $process = proc_open(
@@ -132,10 +156,9 @@ function checkMigrationPolicy(string $root, bool $strict = false): int
     if (! is_array($baseline)) {
         throw new RuntimeException('Invalid migration policy debt snapshot.');
     }
-    foreach ($baseline as $path => $blob) {
-        if (! is_string($path) || ! migrationPolicyPath($path) || ! is_string($blob) || preg_match('/^[a-f0-9]{40}$/D', $blob) !== 1) {
-            throw new RuntimeException('Invalid migration policy debt entry.');
-        }
+    $invalidDebt = migrationDebtErrors($baseline);
+    if ($invalidDebt !== []) {
+        throw new RuntimeException('Migration debt may only shrink from the frozen source: ' . implode(', ', $invalidDebt));
     }
 
     $remainingDebt = [];

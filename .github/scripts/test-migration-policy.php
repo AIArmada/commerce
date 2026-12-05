@@ -75,6 +75,24 @@ foreach ($ratchet as [$path, $contents, $rule, $debt, $strict, $expected]) {
     }
 }
 
+$frozen = frozenMigrationDebt();
+$frozenPath = array_key_first($frozen);
+$debtCases = [
+    [$frozen, []],
+    [[], []],
+    [array_slice($frozen, 1, 2, true), []],
+    [[$frozenPath => str_repeat('0', 40)], [$frozenPath]],
+    [[$package => $frozen[$frozenPath]], [$package]],
+    [[$frozenPath => null], [$frozenPath]],
+    [[0 => $frozen[$frozenPath]], [0]],
+];
+
+foreach ($debtCases as [$debt, $expected]) {
+    if (migrationDebtErrors($debt) !== $expected) {
+        throw new RuntimeException('Unexpected frozen debt validation result.');
+    }
+}
+
 $runtimeCases = [
     ['<?php use Illuminate\Database\Eloquent\SoftDeletes;', 1],
     ['<?php use Illuminate\Database\Eloquent\SoftDeletes as DeletesSoftly;', 1],
@@ -108,4 +126,4 @@ foreach ($runtimePaths as $path => $expected) {
     }
 }
 
-fwrite(STDOUT, sprintf('%d migration policy fixture checks passed.%s', count($cases) + count($paths) + count($ratchet) + count($runtimeCases) + count($runtimePaths), PHP_EOL));
+fwrite(STDOUT, sprintf('%d migration policy fixture checks passed.%s', count($cases) + count($paths) + count($ratchet) + count($debtCases) + count($runtimeCases) + count($runtimePaths), PHP_EOL));
