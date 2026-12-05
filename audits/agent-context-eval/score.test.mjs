@@ -118,7 +118,14 @@ try {
   mkdirSync(dir);
   const digest=value=>createHash("sha256").update(value).digest("hex");
   for (const [file,field] of [["transcript.jsonl","transcript_sha256"],["trace.jsonl","trace_sha256"],["judge-input.json","judge_input_sha256"]]) {
-    const value=JSON.stringify({synthetic:file})+"\n";
+    const trace = [
+      {type:"start",id:r.id,snapshot:r.snapshot,worker_model:r.worker_model,worker_settings_sha256:r.worker_settings_sha256},
+      ...r.opened_text_paths.map(path=>({type:"text",access:"opened",path})),
+      ...r.injected_text_paths.map(path=>({type:"text",access:"injected",path,sha256:"a".repeat(64),bytes:123})),
+      ...r.unresolved_text_paths.map(path=>({type:"text",access:"unresolved",path})),
+      {type:"end",id:r.id,trace_complete:r.trace_complete,leak_free:r.leak_free,input_tokens:r.input_tokens,output_tokens:r.output_tokens}
+    ].map(record=>JSON.stringify(record)).join("\n")+"\n";
+    const value=file==="trace.jsonl"?trace:JSON.stringify({synthetic:file})+"\n";
     writeFileSync(join(dir,file),value);
     r[field]=digest(value);
   }
@@ -141,11 +148,31 @@ try {
   r.probe_junit_sha256=digest(xml);
   writeFileSync(join(dir,"trace.jsonl"),"tampered");
   assert.throws(()=>verifyEvidence(root,[r],[j]),/digest mismatch/);
-  writeFileSync(join(dir,"trace.jsonl"),JSON.stringify({synthetic:"trace.jsonl"})+"\n");
+  const trace = [
+    {type:"start",id:r.id,snapshot:r.snapshot,worker_model:r.worker_model,worker_settings_sha256:r.worker_settings_sha256},
+    ...r.opened_text_paths.map(path=>({type:"text",access:"opened",path})),
+    ...r.injected_text_paths.map(path=>({type:"text",access:"injected",path,sha256:"a".repeat(64),bytes:123})),
+    ...r.unresolved_text_paths.map(path=>({type:"text",access:"unresolved",path})),
+    {type:"end",id:r.id,trace_complete:true,leak_free:true,input_tokens:r.input_tokens,output_tokens:r.output_tokens}
+  ].map(record=>JSON.stringify(record)).join("\n")+"\n";
+  for (const altered of [
+    trace.replace('"path":"skill.md"','"path":"other.md"'),
+    trace.replace('"input_tokens":100','"input_tokens":999'),
+    trace.replace('"bytes":123','"bytes":0'),
+    trace.replace('"type":"end"','"type":"text"'),
+    trace.replace('"path":"skill.md"','"path":"../skill.md"'),
+    "not JSON\n"
+  ]) {
+    writeFileSync(join(dir,"trace.jsonl"),altered);
+    r.trace_sha256=digest(altered);
+    assert.throws(()=>verifyEvidence(root,[r],[j]),/Trace evidence mismatch|Invalid trace record/);
+  }
+  writeFileSync(join(dir,"trace.jsonl"),trace);
+  r.trace_sha256=digest(trace);
   assert.throws(()=>verifyEvidence(root,[r],[{...j,architecture:false}]),/Judge response differs/);
   rmSync(join(dir,"transcript.jsonl"));
   assert.throws(()=>verifyEvidence(root,[r],[j]));
   symlinkSync(join(dir,"trace.jsonl"),join(dir,"transcript.jsonl"));
   assert.throws(()=>verifyEvidence(root,[r],[j]),/escapes/);
 } finally { rmSync(root,{recursive:true,force:true}); }
-console.log("12 synthetic scoring checks and 8 evidence integrity checks passed");
+console.log("12 synthetic scoring checks and 14 evidence integrity checks passed");

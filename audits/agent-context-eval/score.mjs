@@ -4,6 +4,42 @@ import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 
+export function verifyTrace(bytes, run) {
+  const records = bytes.toString("utf8").trimEnd().split("\n").map((line, index) => {
+    try {
+      const record = JSON.parse(line);
+      if (!record || typeof record !== "object" || Array.isArray(record)) throw new Error("Not an object");
+      return record;
+    } catch {
+      throw new Error("Invalid trace record at line " + (index + 1));
+    }
+  });
+  const fail = reason => { throw new Error("Trace evidence mismatch: " + run.id + ": " + reason); };
+  const first = records[0], last = records.at(-1);
+  if (records.length < 2 || first.type !== "start" || last.type !== "end") fail("missing start/end");
+  for (const key of ["id", "snapshot", "worker_model", "worker_settings_sha256"]) {
+    if (first[key] !== run[key]) fail("start " + key);
+  }
+  for (const key of ["id", "trace_complete", "leak_free", "input_tokens", "output_tokens"]) {
+    if (last[key] !== run[key]) fail("end " + key);
+  }
+  if (last.trace_complete !== true || last.leak_free !== true) fail("incomplete or leaking run");
+  const paths = { opened: new Set(), injected: new Set(), unresolved: new Set() };
+  for (const event of records.slice(1, -1)) {
+    if (event.type !== "text" || !Object.hasOwn(paths, event.access) || typeof event.path !== "string" ||
+        !event.path || event.path.startsWith("/") || event.path.includes("\\") ||
+        event.path.split("/").some(part => !part || part === "." || part === "..")) fail("invalid text event");
+    if (event.access === "injected" && (!/^[0-9a-f]{64}$/.test(event.sha256 ?? "") ||
+        !Number.isSafeInteger(event.bytes) || event.bytes < 1)) fail("injection missing byte evidence");
+    paths[event.access].add(event.path);
+  }
+  for (const [access, observed] of Object.entries(paths)) {
+    const claimed = run[access + "_text_paths"];
+    if (!Array.isArray(claimed) || claimed.length !== observed.size ||
+        new Set(claimed).size !== claimed.length || claimed.some(path => !observed.has(path))) fail(access + " paths");
+  }
+}
+
 export function verifyEvidence(root, runs, judgments) {
   const base = realpathSync(root);
   const hash = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -21,6 +57,7 @@ export function verifyEvidence(root, runs, judgments) {
     for (const [name, field] of [["transcript.jsonl","transcript_sha256"],["trace.jsonl","trace_sha256"],["judge-input.json","judge_input_sha256"],["probe-results.xml","probe_junit_sha256"]]) {
       if (hash(read(run.id, name)) !== run[field]) throw new Error("Evidence digest mismatch: " + run.id + "/" + name);
     }
+    verifyTrace(read(run.id, "trace.jsonl"), run);
     const parser = fileURLToPath(new URL("./read-probes.py", import.meta.url));
     const observed = JSON.parse(execFileSync("python3", [parser, "candidate", join(base, run.id, "probe-results.xml")], { encoding: "utf8" }));
     if (Object.keys(observed).length !== Object.keys(run.probes).length || Object.entries(observed).some(([key, value]) => run.probes[key] !== value)) {
