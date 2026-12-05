@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **973/2410** files; 1437 pending. Full coverage is not claimed.
+Reviewed **989/2410** files; 1421 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -20,7 +20,7 @@ Reviewed **973/2410** files; 1437 pending. Full coverage is not claimed.
 | AffiliateNetwork | 5 | 54 | In progress |
 | Affiliates | 13 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
-| Cart | 11 | 101 | In progress |
+| Cart | 13 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
 | CashierChip | 16 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
@@ -28,14 +28,14 @@ Reviewed **973/2410** files; 1437 pending. Full coverage is not claimed.
 | CommerceSupport | 22 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 4 | 34 | In progress |
+| Communications | 5 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
 | Customers | 2 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 10 | 36 | In progress |
-| Engagement | 4 | 21 | In progress |
+| Engagement | 5 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 2 | 15 | In progress |
 | FilamentAddressing | 6 | 16 | In progress |
@@ -79,7 +79,7 @@ Reviewed **973/2410** files; 1437 pending. Full coverage is not claimed.
 | Inventory | 22 | 98 | In progress |
 | Jnt | 8 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
-| Membership | 4 | 24 | In progress |
+| Membership | 6 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
 | Orders | 18 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
@@ -91,12 +91,12 @@ Reviewed **973/2410** files; 1437 pending. Full coverage is not claimed.
 | Referrals | 2 | 3 | In progress |
 | Rewards | 0 | 36 | Pending |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 21 | 73 | In progress |
-| Signals | 4 | 70 | In progress |
-| Tax | 4 | 31 | In progress |
+| Shipping | 23 | 73 | In progress |
+| Signals | 8 | 70 | In progress |
+| Tax | 5 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
-| Ticketing | 7 | 25 | In progress |
-| Vouchers | 3 | 56 | In progress |
+| Ticketing | 8 | 25 | In progress |
+| Vouchers | 5 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -1157,6 +1157,23 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Ticketing/Feature/TransferPassTest.php` | `c6e72b44530da69683d994b3580dde5980a679ca` | Consolidate | Successful transfer also checks persisted pass number, QR and barcode; retain used-pass rejection and disabled owner mode. |
 
 Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCodesTest.php` (blob `2e3aeb91c7798dfbac4501e67962ce7a70f2f7c8`); all three identity assertions retained in `tests/src/Ticketing/Feature/TransferPassTest.php`.
+
+| `tests/src/Signals/Feature/TrackedPropertyGrowthCascadeTest.php` | `509a2c92812418c9c7c214796b0b7813cc38409c` | Keep | Optional growth schema removed after priming and property deletion succeeds without stale table detection. |
+| `tests/src/Signals/Feature/BrowserPagePropertyContributorTest.php` | `be71ddc41d51861addef51f49ad215354fa3b5ab` | Strengthen | Verify replacement of a distinct contributor of the same class and exact invocation count; prior identical-object assertion passed even for duplicate calls. |
+| `tests/src/Signals/Unit/Support/DuplicateKeyViolationTest.php` | `a93965bdfe2a793e2240325fcfb40497abe948ec` | Keep | Distinct unique and nonunique driver error classifications; database policy changes are outside this test-only pass. |
+| `tests/src/Shipping/Unit/Services/LimiterOwnerSegmentTest.php` | `ea9100d631fb4832b9dd2fced349f6bc026a2450` | Keep | Owner A exhausted budget and owner B independently successful. |
+| `tests/src/Tax/Unit/Queries/TaxReferenceLockTest.php` | `8aeec35ddd8bdab417fcac3bf94c9d7e248a75a1` | Keep | Separate sorted query budgets and reserved/missing class validation. |
+| `tests/src/Engagement/ModelFactoryTest.php` | `7c65abbb829127d8e4ce210c136e36a7d1f82c00` | Keep | All six distinct public factories persist required polymorphic models; revisit overlap with model integration tests in later pass. |
+| `tests/src/Signals/Feature/GlobalUniquenessTest.php` | `f3dc85246c9114b92422bdd7945fbbcfd212e00b` | Keep | Database global slug uniqueness and owner scope key generation for identical tenant slugs. |
+| `tests/src/Vouchers/Unit/VoucherEnumsTest.php` | `7ea55d694e0a6a07d86392fbb1572ef524fa4542` | Consolidate | Status label, description and usability matrix uses one state instance; move voucher type descriptions into owning enum suite. |
+| `tests/src/Shipping/Unit/States/ShipmentStatusTest.php` | `437dafc1c338bab8876e89276cf445e195596af4` | Consolidate | One shipment fixture checks pending, delivered, in-transit normalization and cancelled terminal behavior. |
+| `tests/src/Cart/Unit/Support/CartMoneyTest.php` | `610b29f539e89760f4b659566fb8c094b50f17c2` | Keep | Currency normalization, independent rounding modes, JPY precision, invalid mode and snapshot default. |
+| `tests/src/Membership/Unit/MembershipInvitationOwnerScopingContractTest.php` | `6c477d554148ecb748fa0e1c4f9cb255011ede26` | Keep | Shared owner contract applied to distinct invitation model; do not remove tenant isolation cases. |
+| `tests/src/Membership/Unit/MembershipApplicationOwnerScopingContractTest.php` | `7df0c6c25c0079ce22a828c4b9d97ff1b3f81ba7` | Keep | Shared owner contract applied to distinct application model; do not remove tenant isolation cases. |
+| `tests/src/Cart/Unit/Listeners/HandleUserLoginAttemptTest.php` | `3efdda18b71e263bc1143f41bc122c88bf978661` | Consolidate | Guest login and shared-cache leak assertion share the same credential fixture; retain missing credential shape and authenticated path. |
+| `tests/src/Communications/CommunicationsManagerTest.php` | `81913d984ea1cf89e4adc02a67a460e949cd533d` | Keep | Real notification manager creates a persisted record; custom table mapping contract. |
+| `tests/src/Ticketing/PassTransferOwnerScopeTest.php` | `b9cd779bde94368a3d813fbd0b8850bea47ffb58` | Keep | Model-disabled scope and custom owner-column authorization guard with positive and negative controls. |
+| `tests/src/Vouchers/Unit/VoucherTypeEnumTest.php` | `0f5f97c505f469fcdefa0dbbae5397291af91280` | Consolidate | Canonical type matrix now includes exact descriptions for all seven values, retaining partition and execution semantics. |
 
 ## Resume procedure
 
