@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\Vouchers\Data\VoucherType;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDeletion;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
@@ -130,5 +134,87 @@ describe('VoucherUsage with Voucher Relationship', function (): void {
 
         expect($voucher->usages)->toHaveCount(5)
             ->and($voucher->usages->sum('discount_amount'))->toBe(1500);
+    });
+});
+
+describe('Voucher deletion usage lifecycle', function (): void {
+    beforeEach(function (): void {
+        config()->set('vouchers.owner.enabled', false);
+
+        Schema::table((new VoucherUsage)->getTable(), function (Blueprint $table): void {
+            $table->dropForeign(['voucher_id']);
+        });
+    });
+
+    it('cleans only the deleted voucher usage without a database cascade', function (): void {
+        $deleted = createVoucherForUsageTest('DELETE-USAGE');
+        $retained = createVoucherForUsageTest('RETAIN-USAGE');
+
+        foreach ([$deleted, $deleted, $retained] as $voucher) {
+            VoucherUsage::create([
+                'voucher_id' => $voucher->id,
+                'discount_amount' => 100,
+                'currency' => 'MYR',
+                'used_at' => now(),
+            ]);
+        }
+
+        expect(app(VoucherDeletion::class)->handle($deleted->id))->toBeTrue()
+            ->and(Voucher::query()->whereKey($deleted->id)->exists())->toBeFalse()
+            ->and(VoucherUsage::query()->where('voucher_id', $deleted->id)->exists())->toBeFalse()
+            ->and(VoucherUsage::query()->where('voucher_id', $retained->id)->count())->toBe(1)
+            ->and(app(VoucherDeletion::class)->handle($deleted->id))->toBeFalse();
+    });
+
+    it('preserves usage when voucher deletion is cancelled', function (): void {
+        $voucher = createVoucherForUsageTest('CANCEL-USAGE');
+        $usage = VoucherUsage::create([
+            'voucher_id' => $voucher->id,
+            'discount_amount' => 100,
+            'currency' => 'MYR',
+            'used_at' => now(),
+        ]);
+
+        Voucher::deleting(static fn (Voucher $record): bool => $record->id !== $voucher->id);
+
+        expect(app(VoucherDeletion::class)->handle($voucher->id))->toBeFalse()
+            ->and(Voucher::query()->whereKey($voucher->id)->exists())->toBeTrue()
+            ->and(VoucherUsage::query()->whereKey($usage->id)->exists())->toBeTrue();
+    });
+
+    it('rolls back voucher deletion if usage cleanup fails', function (): void {
+        $voucher = createVoucherForUsageTest('ROLLBACK-USAGE');
+        $usage = VoucherUsage::create([
+            'voucher_id' => $voucher->id,
+            'discount_amount' => 100,
+            'currency' => 'MYR',
+            'used_at' => now(),
+        ]);
+        $original = config('vouchers.database.tables.voucher_usage');
+        config()->set('vouchers.database.tables.voucher_usage', 'missing_voucher_usage_cleanup');
+
+        try {
+            expect(fn () => app(VoucherDeletion::class)->handle($voucher->id))->toThrow(QueryException::class);
+        } finally {
+            config()->set('vouchers.database.tables.voucher_usage', $original);
+        }
+
+        expect(Voucher::query()->whereKey($voucher->id)->exists())->toBeTrue()
+            ->and(VoucherUsage::query()->whereKey($usage->id)->exists())->toBeTrue();
+    });
+
+    it('rolls back deleted vouchers and usage when a later batch member fails', function (): void {
+        $voucher = createVoucherForUsageTest('BATCH-USAGE');
+        $usage = VoucherUsage::create([
+            'voucher_id' => $voucher->id,
+            'discount_amount' => 100,
+            'currency' => 'MYR',
+            'used_at' => now(),
+        ]);
+
+        expect(fn () => app(VoucherDeletion::class)->handleMany([$voucher->id, 'ffffffff-ffff-ffff-ffff-ffffffffffff']))
+            ->toThrow(RuntimeException::class)
+            ->and(Voucher::query()->whereKey($voucher->id)->exists())->toBeTrue()
+            ->and(VoucherUsage::query()->whereKey($usage->id)->exists())->toBeTrue();
     });
 });
