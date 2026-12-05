@@ -2818,6 +2818,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentAuthz/Unit/RegressionTest.php` | `09d0fb8d4d6c194ec99caaddce0ddfa7cd4b62f6` | Consolidate | Parameterize exact permission key variants, combine JS escape assertions, config-only badge behavior and central eager-load toggle; retain independent guard, authorization, scope, query budget and escaping boundaries. |
 | `tests/src/Chip/Unit/Services/Collect/PurchasesApiTest.php` | `86c5e685feae891f371ea81228cd58ea3ed3ba11` | Consolidate | Parameterize identical client/client_id exclusivity failures, preserving both empty variants and exact payloads; explicitly forbid remote POST on validation failure. All provider, monetary, idempotency and refund contracts retained without wire changes. |
 
+| `tests/src/Communications/RegressionTest.php` | `cfe7ae68c70083c6575058e1e9051d66be6a1ee0` | Strengthen | Eliminate repeated tracking token queries and a tautological array-size assertion; verify attachment persistence and vetoed parent survival. Clarify sequential thread reuse; retain distinct actual unique-race, provider, fencing, owner, security, transaction and notification cases. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

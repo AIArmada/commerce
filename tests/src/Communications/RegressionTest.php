@@ -193,9 +193,12 @@ test('tracking token creation returns the plaintext token', function (): void {
     );
 
     expect($created)->toBeInstanceOf(CreatedTrackingTokenData::class);
-    expect(hash('sha256', $created->plaintextToken))->toBe(CommunicationTrackingToken::query()->findOrFail($created->trackingTokenId)->token_hash);
-    expect(CommunicationTrackingToken::query()->findOrFail($created->trackingTokenId)->target_url_ciphertext)->toBeNull();
-    expect(method_exists(CreateTrackingTokenAction::class, 'getToken'))->toBeFalse();
+
+    $token = CommunicationTrackingToken::query()->findOrFail($created->trackingTokenId);
+
+    expect($token->token_hash)->toBe(hash('sha256', $created->plaintextToken))
+        ->and($token->target_url_ciphertext)->toBeNull()
+        ->and(method_exists(CreateTrackingTokenAction::class, 'getToken'))->toBeFalse();
 });
 
 test('tracking target urls are validated and encrypted at rest', function (): void {
@@ -217,11 +220,12 @@ test('tracking target urls are validated and encrypted at rest', function (): vo
 
     $created = $action->handle($delivery->id, 'click', 'https://example.com/welcome?x=1');
 
-    expect(CommunicationTrackingToken::query()->findOrFail($created->trackingTokenId)->toArray())->not->toHaveKeys(['token_hash', 'target_url_ciphertext']);
-    expect(CommunicationTrackingToken::query()->findOrFail($created->trackingTokenId)->target_host)->toBe('example.com');
-    expect(CommunicationTrackingToken::query()->findOrFail($created->trackingTokenId)->target_url_ciphertext)->not->toBe('https://example.com/welcome?x=1');
-    expect(app(DestinationProtector::class)->decrypt(CommunicationTrackingToken::query()->findOrFail($created->trackingTokenId)->target_url_ciphertext))
-        ->toBe('https://example.com/welcome?x=1');
+    $token = CommunicationTrackingToken::query()->findOrFail($created->trackingTokenId);
+
+    expect($token->toArray())->not->toHaveKeys(['token_hash', 'target_url_ciphertext'])
+        ->and($token->target_host)->toBe('example.com')
+        ->and($token->target_url_ciphertext)->not->toBe('https://example.com/welcome?x=1')
+        ->and(app(DestinationProtector::class)->decrypt($token->target_url_ciphertext))->toBe('https://example.com/welcome?x=1');
 });
 
 test('tracking target hosts can be allowlisted', function (): void {
@@ -463,8 +467,7 @@ test('managed idempotency keys are isolated by tenant and global scope', functio
     $second = OwnerContext::withOwner($secondOwner, $notify);
     $global = OwnerContext::withOwner(null, $notify);
 
-    expect([$first, $second, $global])->toHaveCount(3)
-        ->and(array_unique([$first, $second, $global]))->toHaveCount(3)
+    expect(array_unique([$first, $second, $global]))->toHaveCount(3)
         ->and(fn () => OwnerContext::withOwner($firstOwner, $notify))->toThrow(RuntimeException::class, 'Duplicate communication detected')
         ->and(fn () => OwnerContext::withOwner($secondOwner, $notify))->toThrow(RuntimeException::class, 'Duplicate communication detected')
         ->and(fn () => OwnerContext::withOwner(null, $notify))->toThrow(RuntimeException::class, 'Duplicate communication detected');
@@ -742,7 +745,7 @@ test('invalid prune dates fail with a validation error', function (): void {
     expect(Artisan::output())->toContain('Invalid --before date');
 });
 
-test('concurrent thread resolution returns a single thread', function (): void {
+test('repeated thread resolution returns a single thread', function (): void {
     $action = app(ResolveCommunicationThreadAction::class);
 
     $first = $action->handle(channel: 'mail', externalThreadId: 'thread-repair-1');
@@ -1037,7 +1040,7 @@ test('attachment storage fields are validated server-side', function (): void {
     ]);
     $attachment->save();
 
-    expect($attachment->exists)->toBeTrue();
+    expect($attachment->fresh()?->storage_path)->toBe('attachments/invoice.pdf');
 });
 
 test('communication recorder cannot mutate a delivery belonging to another communication', function (): void {
@@ -1209,6 +1212,7 @@ test('bare communication deletion rolls back dependents when a later listener ve
     Communication::deleting(static fn (Communication $communication): ?bool => $communication->id === $parent->id ? false : null);
 
     expect($parent->delete())->toBeFalse()
+        ->and(Communication::query()->whereKey($parent->id)->exists())->toBeTrue()
         ->and($child->fresh()->parent_id)->toBe($parent->id);
 });
 
