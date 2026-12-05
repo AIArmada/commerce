@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **462/2411** files; 1949 pending. Full coverage is not claimed.
+Reviewed **474/2411** files; 1937 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 130 | 337 | In progress |
+| Addressing | 142 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -616,6 +616,19 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/MaldivesGeographyProviderTest.php` | `5b6a86e093409e006c620736818237f4fb18ff8a` | Consolidate | Exact primary/secondary leg maps subsume the two repeated primary assertions; retain country-specific mappings and unlinked areas. |
 | `tests/src/Addressing/Geography/MaliGeographyProviderTest.php` | `5bd65274e2089989d05cf0bba8f145fb7cf7ff47` | Consolidate | One hierarchy fixture checks national numbering, regional codes, cercle counts and parent links. |
 | `tests/src/Addressing/Geography/MaltaGeographyProviderTest.php` | `4252d1f811eafc708efa5faa3a283c466b70cccc` | Keep | Independent local council identities, exhaustive postcode shape, exact anchors and distribution. |
+
+| `tests/src/Addressing/Geography/MarshallIslandsGeographyProviderTest.php` | `6c57e6a7f40db0093f5d5377a606141abbf8c980` | Keep | Separate hierarchy and ZIP links. |
+| `tests/src/Addressing/Geography/MartiniqueGeographyProviderTest.php` | `8defc9c583299600e6bb10f5eb5a9f1974f9b4b3` | Keep | Distinct commune codes, postal cardinalities and primary mappings. |
+| `tests/src/Addressing/Geography/MauritaniaGeographyProviderTest.php` | `d1a9fb9864514818784ee67d428d21c3b63d5ada` | Keep | Region and department cardinalities and parent identity. |
+| `tests/src/Addressing/Geography/MauritiusGeographyProviderTest.php` | `de964f008d5a6cf2d955b26158b79795da8560af` | Keep | Distinct hierarchy and postcode uniqueness and dependency routing. |
+| `tests/src/Addressing/Geography/MayotteGeographyProviderTest.php` | `158bb062f2221625cb67425c5ed55a41cf9bd0a3` | Keep | Independent commune and postal-link cardinalities. |
+| `tests/src/Addressing/Geography/MexicoGeographyProviderTest.php` | `0880035ea25e30b9c8baf00248a5ef879edce8a4` | Keep | Distinct aliases, municipality corrections and postcode exclusions. |
+| `tests/src/Addressing/Geography/MicronesiaGeographyProviderTest.php` | `5dc533078a4695b4009410f302167e98d7886884` | Consolidate | Consolidate repeated hierarchy materialization; retain postal links. |
+| `tests/src/Addressing/Geography/MoldovaGeographyProviderTest.php` | `09e50beaa0437f3193d37e2403b7fc6c039a7bc0` | Keep | Separate parent links and corrected postal mappings. |
+| `tests/src/Addressing/Geography/MonacoGeographyProviderTest.php` | `6da153689e09c43e062465a2b70a462e42b2fc96` | Consolidate | Consolidate quarter cardinality and codes; retain unlinked postcode. |
+| `tests/src/Addressing/Geography/MongoliaGeographyProviderTest.php` | `5bbc245bef42783a348bdcc154bc851483386b56` | Consolidate | Consolidate hierarchy and retired-slug assertions; retain postcode. |
+| `tests/src/Addressing/Geography/MontenegroGeographyProviderTest.php` | `c8bda5776251c084808e1668fc8e53c55a8c2aee` | Consolidate | Consolidate municipality code and capital-name checks; retain raw postal exclusions. |
+| `tests/src/Addressing/Geography/MontserratGeographyProviderTest.php` | `fac807c7f1c7f13bdbb555915c8430f536b74b1e` | Keep | Independent parish hierarchy and eight primary postal links. |
 
 ## Resume procedure
 
