@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1119/2410** files; 1291 pending. Full coverage is not claimed.
+Reviewed **1124/2410** files; 1286 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -25,7 +25,7 @@ Reviewed **1119/2410** files; 1291 pending. Full coverage is not claimed.
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 28 | 94 | In progress |
-| CommerceSupport | 63 | 76 | In progress |
+| CommerceSupport | 68 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 7 | 34 | In progress |
@@ -1316,6 +1316,12 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/CommerceSupport/ReportWorkflowTest.php` | `5813ddba6e207a74c7ba394922f00cef6bd37c16` | Keep | Mass-assignment security for three models, authorized transitions, unauthorized denial and terminal idempotence. |
 | `tests/src/CommerceSupport/OwnerScopeConfigFactoryTest.php` | `69dff2d5b3f46f79bf82f434ab5f25c0ab97db63` | Keep | Distinct defaults, five-field inheritance, explicit overrides, null/blank and boolean normalization, live static config caching. |
 | `tests/src/CommerceSupport/OctaneLifecycleTest.php` | `87516420bc41ff8f7dbe766cf79e45dd99989df3` | Keep | Direct state flush, registry flush, provider independence, joint-provider idempotence and task/tick/queue event behavior. |
+
+| `tests/src/CommerceSupport/OwnerFilesystemTest.php` | `ce78f949b6a729435dc54f4fdd20b6c4576897aa` | Consolidate | Share typed owner fixture and file lifecycle put/get/exists/default/delete; preserve all traversal, cross-owner, copy, move and global isolation cases. |
+| `tests/src/CommerceSupport/OwnerUiScopeTest.php` | `9ec80303eed692850600d502f6754f3be24aaec8` | Consolidate | Reuse same owner/global records for query and access override checks; retain pinned, deleted owner, mutation and malformed lookup paths. |
+| `tests/src/CommerceSupport/UrlSanitizerCacheTimeAndHttpTest.php` | `6f662eff724e3b79d0ebf1ca3c4512a2fa15ef81` | Keep | Independent URL obfuscation, cache versions, timezone precedence, relative URLs, mapped IPs, redirect and bounded response cases. |
+| `tests/src/CommerceSupport/OwnerContextTest.php` | `ce9c2cac80edfd8969f4e1b791d8afa9ae1db071` | Consolidate | Reuse persisted owner for optional and strict tuple resolution; preserve malformed, orphaned, HTTP and non-HTTP state isolation and restoration. |
+| `tests/src/CommerceSupport/OwnerCacheTest.php` | `2ee07f08dd8d18f9e672b900ba420e482930084b` | Keep pending sync | Distinct lock failures, cached null, transaction bypass, version invalidation and cache isolation; reconcile SQLite fixture with PostgreSQL main before further editing. |
 
 ## Resume procedure
 
