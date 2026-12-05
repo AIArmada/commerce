@@ -242,3 +242,13 @@ At `9131ba161c2697452ff9cbb2415c211c55223c69`, inspected all 42 test-base source
 | `tests/src/FilamentAddressing/FilamentAddressingTestCase.php` | `a47b5a29635b4650cedbe7dc1e4e54c704ab04c6` | Simplify | Remove repeated NotificationsServiceProvider registration; inherited registration retained and panel substitution unchanged. |
 | `tests/src/Feedback/FeedbackTestCase.php` | `d14e9f7a91c5606824da5a19167788b01b93f564` | Simplify | Remove repeated feedback.owner.enabled setting inherited from root; retain explicit include_global and auto_assign_on_create policies. |
 | `tests/src/FilamentAuthz/FilamentAuthzTestCase.php` | `e3d26fd58433ff903641e52db0116b1e1ee9fcd9` | Simplify | Inherit identical permission model, team mode, table, column, cache and user settings; retain distinct AuthzScopeTeamResolver and scope/tenant flags. |
+
+## Cart fixture parity follow-up
+
+At `879a1d7152478d3c46eb974fc8d79c19a6b6163d`, compared all five Cart, five Orders and one Checkout canonical base migrations with the root copies. Eight obsolete Cart collaboration/fraud column names (nine declarations plus two indexes) exist only in test fixture definitions, not canonical migrations. Indexed repository searches at `db26f317f1f965f6c398aa796d23448fd60a9910` and all 958 PR file patches revealed no added code references; the sole missing patch was the large manual audit document. The indexed revision differs from the PR base only in six CI/configuration files. Removed obsolete fields and the affiliate bridge's redundant snapshot schema override. Retained other nonidentical schemas: UUID ownership, timezone/index differences, payment uniqueness and order foreign-key behavior need separate runtime validation. No production code or test declarations changed.
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/TestCase.php` | `99ca8c1d037d70356393366d9c25b35957c3d8d5` | Simplify | Remove obsolete collaboration/fraud columns and indexes from the cart fixtures. |
+
+Reference evidence is indexed source plus PR patch review, not complete checkout-wide grep. Runtime validation required.

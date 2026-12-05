@@ -3298,3 +3298,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
 2. Read pending files by suite, including each complete test body. Compare candidate duplicates against keeper bodies and relevant production contracts; record decision and reason per file. Batch safe changes, then update this ledger in the same commit.
 3. Review nonstandard test filenames and test infrastructure; verify all remaining paths are covered, every deletion has a keeper or explicit no-value rationale, and all required CI checks are green. Do not mark audit complete based on automated duplicate scans alone.
+
+## Affiliate bridge fixture follow-up
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/FilamentAffiliates/Unit/BridgesTest.php` | `71f5ac52dd0ec6a753c50aa820d7375a7ef365b2` | Simplify | Reuse shared snapshot schema with owner columns; remove obsolete local schema override, six inline owner-resolver duplicates and one immediately overwritten binding. Retain all six bridge tests and assertions. |

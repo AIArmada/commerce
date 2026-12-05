@@ -635,11 +635,6 @@ abstract class TestCase extends Orchestra
             $table->jsonb('items')->nullable();
             $table->jsonb('conditions')->nullable();
             $table->jsonb('metadata')->nullable();
-            $table->boolean('is_collaborative')->default(false);
-            $table->uuid('owner_user_id')->nullable();
-            $table->jsonb('collaborators')->nullable();
-            $table->integer('max_collaborators')->default(5);
-            $table->string('collaboration_mode', 20)->default('edit');
             $table->bigInteger('version')->default(1)->index();
             $table->timestamp('expires_at')->nullable()->index();
             $table->timestamp('expired_at')->nullable();
@@ -720,12 +715,6 @@ abstract class TestCase extends Orchestra
             $table->timestamp('checkout_started_at')->nullable();
             $table->timestamp('checkout_abandoned_at')->nullable();
 
-            $table->boolean('is_collaborative')->default(false);
-            $table->unsignedSmallInteger('collaborator_count')->default(0);
-
-            $table->string('fraud_risk_level', 10)->nullable();
-            $table->decimal('fraud_score', 5, 2)->nullable();
-
             $table->timestamps();
 
             $table->unique(['owner_scope', 'identifier', 'instance']);
@@ -736,8 +725,6 @@ abstract class TestCase extends Orchestra
             $table->index('last_activity_at');
             $table->index('checkout_started_at');
             $table->index('checkout_abandoned_at');
-            $table->index('is_collaborative');
-            $table->index('fraud_risk_level');
         });
 
         Schema::dropIfExists('cart_snapshot_items');
