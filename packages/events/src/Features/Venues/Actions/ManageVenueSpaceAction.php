@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Venues\Actions;
 
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
-use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -66,7 +65,6 @@ final readonly class ManageVenueSpaceAction
         return DB::transaction(function () use ($spaceId, $actor): bool {
             $space = $this->resolve($spaceId);
             $this->authorize($actor, 'delete', $space);
-            $this->assertDeletable($space);
 
             return (bool) $space->delete();
         });
@@ -97,7 +95,6 @@ final readonly class ManageVenueSpaceAction
 
             foreach ($spaces as $space) {
                 $this->authorize($actor, 'delete', $space);
-                $this->assertDeletable($space);
             }
 
             foreach ($spaces as $space) {
@@ -108,13 +105,6 @@ final readonly class ManageVenueSpaceAction
 
             return $spaces->count();
         });
-    }
-
-    private function assertDeletable(VenueSpace $space): void
-    {
-        if ($space->eventLocations()->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)->exists()) {
-            throw ValidationException::withMessages(['venue_space_id' => 'Remove event location assignments before deleting this space.']);
-        }
     }
 
     private function resolve(?string $spaceId): VenueSpace
