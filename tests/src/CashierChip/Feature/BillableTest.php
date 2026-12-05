@@ -21,11 +21,6 @@ it('can check if user has chip id', function (): void {
     $this->linkChipCustomer($this->user, 'test-chip-id');
 
     expect($this->user->hasChipId())->toBeTrue();
-});
-
-it('can get chip id', function (): void {
-    $this->linkChipCustomer($this->user, 'test-chip-id');
-
     expect($this->user->chipId())->toBe('test-chip-id');
 });
 
@@ -71,30 +66,10 @@ it('can check if subscribed', function (): void {
     $this->user->refresh();
 
     expect($this->user->subscribed('standard'))->toBeTrue();
-});
-
-it('can check if subscribed to specific price', function (): void {
-    $this->createTrustedSubscription($this->user, [
-        'type' => 'standard',
-        'chip_id' => 'test-sub-id',
-        'chip_status' => SubscriptionStatus::Active,
-        'chip_price' => 'price_monthly',
-    ]);
-
     expect($this->user->subscribedToPrice('price_monthly', 'standard'))->toBeTrue();
     expect($this->user->subscribedToPrice('price_yearly', 'standard'))->toBeFalse();
-});
-
-it('can get specific subscription', function (): void {
-    $this->createTrustedSubscription($this->user, [
-        'type' => 'standard',
-        'chip_id' => 'test-sub-id',
-        'chip_status' => SubscriptionStatus::Active,
-        'chip_price' => 'price_monthly',
-    ]);
 
     $subscription = $this->user->subscription('standard');
-
     expect($subscription)->toBeInstanceOf(Subscription::class);
     expect($subscription->type)->toBe('standard');
 });

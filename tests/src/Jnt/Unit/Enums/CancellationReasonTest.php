@@ -26,6 +26,7 @@ describe('CancellationReason Enum', function (): void {
         expect(CancellationReason::INCORRECT_PRICING->requiresCustomerContact())->toBeTrue();
         expect(CancellationReason::UNABLE_TO_FULFILL->requiresCustomerContact())->toBeTrue();
         expect(CancellationReason::PAYMENT_FAILED->requiresCustomerContact())->toBeTrue();
+        expect(CancellationReason::SYSTEM_ERROR->requiresCustomerContact())->toBeTrue();
         expect(CancellationReason::ADDRESS_NOT_SERVICEABLE->requiresCustomerContact())->toBeTrue();
 
         expect(CancellationReason::CUSTOMER_REQUEST->requiresCustomerContact())->toBeFalse();
@@ -130,48 +131,5 @@ describe('CancellationReason Enum', function (): void {
         expect(CancellationReason::fromString('out_of_stock'))->toBe(CancellationReason::OUT_OF_STOCK);
 
         expect(CancellationReason::fromString('unknown_reason'))->toBeNull();
-    });
-});
-
-describe('CancellationReason - Real-World Scenarios', function (): void {
-    it('handles out of stock scenario', function (): void {
-        $reason = CancellationReason::OUT_OF_STOCK;
-
-        expect($reason->getCategory())->toBe('Merchant-Initiated');
-        expect($reason->isMerchantResponsibility())->toBeTrue();
-        expect($reason->requiresCustomerContact())->toBeTrue();
-        expect($reason->getDescription())->toBe('Product is out of stock');
-    });
-
-    it('handles customer changed mind scenario', function (): void {
-        $reason = CancellationReason::CUSTOMER_CHANGED_MIND;
-
-        expect($reason->getCategory())->toBe('Customer-Initiated');
-        expect($reason->isCustomerResponsibility())->toBeTrue();
-        expect($reason->requiresCustomerContact())->toBeFalse();
-    });
-
-    it('handles incorrect address scenario', function (): void {
-        $reason = CancellationReason::INCORRECT_ADDRESS;
-
-        expect($reason->getCategory())->toBe('Delivery Issue');
-        expect($reason->isDeliveryIssue())->toBeTrue();
-        expect($reason->isCustomerResponsibility())->toBeTrue();
-    });
-
-    it('handles payment failed scenario', function (): void {
-        $reason = CancellationReason::PAYMENT_FAILED;
-
-        expect($reason->getCategory())->toBe('Payment Issue');
-        expect($reason->isPaymentIssue())->toBeTrue();
-        expect($reason->requiresCustomerContact())->toBeTrue();
-    });
-
-    it('handles system error scenario', function (): void {
-        $reason = CancellationReason::SYSTEM_ERROR;
-
-        expect($reason->getCategory())->toBe('System Error');
-        expect($reason->isMerchantResponsibility())->toBeTrue();
-        expect($reason->requiresCustomerContact())->toBeTrue();
     });
 });

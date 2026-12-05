@@ -40,68 +40,9 @@ describe('AffiliatePayoutEvent Model', function (): void {
         expect($event)->toBeInstanceOf(AffiliatePayoutEvent::class)
             ->and($event->getTable())->toBe('affiliate_payout_events')
             ->and($event->from_status)->toBeNull()
-            ->and($event->to_status)->toBe('pending');
-    });
-
-    it('belongs to a payout', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'EVENT-PAY-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $payout = AffiliatePayout::create([
-            'affiliate_id' => $affiliate->id,
-            'reference' => 'PAY-BELONG-' . uniqid(),
-            'payee_type' => 'App\\Models\\User',
-            'payee_id' => 'user-456',
-            'status' => 'pending',
-            'total_minor' => 5000,
-            'conversion_count' => 3,
-            'currency' => 'USD',
-        ]);
-
-        $event = AffiliatePayoutEvent::create([
-            'affiliate_payout_id' => $payout->id,
-            'from_status' => null,
-            'to_status' => 'pending',
-        ]);
-
-        expect($event->payout())->toBeInstanceOf(BelongsTo::class)
+            ->and($event->to_status)->toBe('pending')
+            ->and($event->payout())->toBeInstanceOf(BelongsTo::class)
             ->and($event->payout->id)->toBe($payout->id);
-    });
-
-    it('has status accessor for to_status', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'EVENT-STAT-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $payout = AffiliatePayout::create([
-            'affiliate_id' => $affiliate->id,
-            'reference' => 'PAY-STATUS-' . uniqid(),
-            'payee_type' => 'App\\Models\\User',
-            'payee_id' => 'user-789',
-            'status' => 'processing',
-            'total_minor' => 7500,
-            'conversion_count' => 4,
-            'currency' => 'USD',
-        ]);
-
-        $event = AffiliatePayoutEvent::create([
-            'affiliate_payout_id' => $payout->id,
-            'from_status' => 'pending',
-            'to_status' => 'processing',
-        ]);
-
-        expect($event->to_status)->toBe('processing');
     });
 
     it('tracks status transitions', function (): void {
@@ -219,36 +160,5 @@ describe('AffiliatePayoutEvent Model', function (): void {
         ]);
 
         expect($event->notes)->toBe('Payment gateway rejected the transaction');
-    });
-
-    it('casts metadata as array', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'EVENT-CAST-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $payout = AffiliatePayout::create([
-            'affiliate_id' => $affiliate->id,
-            'reference' => 'PAY-CAST-' . uniqid(),
-            'payee_type' => 'App\\Models\\User',
-            'payee_id' => 'user-cast',
-            'status' => 'pending',
-            'total_minor' => 5000,
-            'conversion_count' => 2,
-            'currency' => 'USD',
-        ]);
-
-        $event = AffiliatePayoutEvent::create([
-            'affiliate_payout_id' => $payout->id,
-            'from_status' => null,
-            'to_status' => 'pending',
-            'metadata' => ['test' => 'value'],
-        ]);
-
-        expect($event->metadata)->toBeArray();
     });
 });

@@ -106,18 +106,12 @@ describe('CustomerGroup Model', function (): void {
             expect(OwnerContext::withOwner($ownerB, fn (): bool => $group->hasMember($customer)))->toBeFalse();
         });
 
-        it('can create a group', function (): void {
-            $group = app(SaveCustomerGroup::class)->create([
-                'name' => 'Test Group ' . uniqid(),
-            ]);
-
-            expect($group)->toBeInstanceOf(CustomerGroup::class)
-                ->and($group->id)->not->toBeEmpty();
-        });
-
         it('updates and deletes groups through the lifecycle action', function (): void {
             $action = app(SaveCustomerGroup::class);
             $group = $action->create(['name' => 'Original']);
+            expect($group)->toBeInstanceOf(CustomerGroup::class)
+                ->and($group->id)->not->toBeEmpty();
+
 
             $updated = $action->update($group, ['name' => 'Updated', 'is_active' => false]);
 
@@ -146,21 +140,6 @@ describe('CustomerGroup Model', function (): void {
                 ->and($group->members->first()->id)->toBe($customer->id);
         });
 
-        it('can add a member', function (): void {
-            $group = CustomerGroup::create(['name' => 'Add Member ' . uniqid()]);
-
-            $customer = Customer::create([
-                'first_name' => 'Add',
-                'last_name' => 'Member',
-                'email' => 'add-member-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
-
-            app(ManageCustomerGroupMembership::class)->add($group, $customer);
-
-            expect($group->hasMember($customer))->toBeTrue();
-        });
-
         it('can remove a member', function (): void {
             $group = CustomerGroup::create(['name' => 'Remove Member ' . uniqid()]);
 
@@ -172,6 +151,8 @@ describe('CustomerGroup Model', function (): void {
             ]);
 
             app(ManageCustomerGroupMembership::class)->add($group, $customer);
+            expect($group->hasMember($customer))->toBeTrue();
+
             app(ManageCustomerGroupMembership::class)->remove($group, $customer);
 
             expect($group->hasMember($customer))->toBeFalse();

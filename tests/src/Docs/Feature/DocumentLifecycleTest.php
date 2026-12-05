@@ -130,15 +130,6 @@ it('rejects direct deletion of documents with a terminal financial status', func
     }
 });
 
-it('cascades dependent approvals through the document deletion action', function (): void {
-    $doc = Doc::factory()->create(['status' => Draft::class]);
-    $approval = DocApproval::factory()->create(['doc_id' => $doc->getKey()]);
-
-    $doc->delete();
-
-    expect(DocApproval::query()->find($approval->getKey()))->toBeNull();
-});
-
 it('protects e-invoice evidence on direct model deletion', function (): void {
     $doc = Doc::factory()->create(['status' => Draft::class]);
     $submission = DocEInvoiceSubmission::factory()->create(['doc_id' => $doc->getKey()]);

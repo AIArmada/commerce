@@ -83,14 +83,6 @@ test('AffiliateCommissionRule matches returns true when conditions are met', fun
     ]);
 
     expect($rule->matches(['product_id' => 'PROD_123']))->toBeTrue();
-});
-
-test('AffiliateCommissionRule matches returns false when conditions not met', function (): void {
-    $rule = new AffiliateCommissionRule([
-        'is_active' => true,
-        'conditions' => ['product_id' => 'PROD_123'],
-    ]);
-
     expect($rule->matches(['product_id' => 'PROD_456']))->toBeFalse();
 });
 
