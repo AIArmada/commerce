@@ -99,9 +99,11 @@
 
 - Follow-up at baseline `5ea65ead2b315f7eeceaa2982593a4e8a1f91c66`: six further full-source reviews, one redundant declaration and 10 net lines removed. All 409 country formatter dataset rows across four shards are distinct; retained all. Runtime validation pending.
 
+- Follow-up at baseline `8a19d768e59aa6c0f2f3bad2f3ac3f70b98cf221`: manually inspected both remaining FilamentAffiliateNetwork files, consolidated one test, strengthened zero aggregates and immutable endpoint identity. Two net test lines removed.
+
 ## Coverage
 
-Reviewed **2365/2410** files; 45 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
+Reviewed **2367/2410** files; 43 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -129,7 +131,7 @@ Reviewed **2365/2410** files; 45 pending. Four reviewed CommerceSupport files al
 | Events | 79 | 81 | In progress |
 | Feedback | 14 | 15 | In progress |
 | FilamentAddressing | 16 | 16 | Reviewed |
-| FilamentAffiliateNetwork | 8 | 10 | In progress |
+| FilamentAffiliateNetwork | 10 | 10 | Complete |
 | FilamentAffiliates | 42 | 42 | Reviewed |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 1 | 1 | Reviewed |
@@ -2709,6 +2711,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Addressing/GeographyData/CountryAddressFormatterShard2Test.php` | `843075d16b8e4b9944db67481b19ee40d98d3599` | Keep | Exact country-specific format and optional field variants; compared all 409 input/expected rows across four shards with no identical input or exact row; preserve parallel execution. |
 | `tests/src/Addressing/GeographyData/CountryAddressFormatterShard3Test.php` | `916e49b401521d56aab74569b9b438b1cd5f245e` | Keep | Exact country-specific format and optional field variants; compared all 409 input/expected rows across four shards with no identical input or exact row; preserve parallel execution. |
 | `tests/src/Addressing/GeographyData/CountryAddressFormatterShard4Test.php` | `d92f5fecbc077066317c3166e127ceada61520e6` | Keep | Exact country-specific format and optional field variants; compared all 409 input/expected rows across four shards with no identical input or exact row; preserve parallel execution. |
+
+| `tests/src/FilamentAffiliateNetwork/Feature/PowerFeatureAdminSurfacesTest.php` | `25dfea6f0034a53d97bb6d7ba4ecb2d473cf5f46` | Consolidate | Actual form dehydration feeds the commission integration; preserve the exact keyed map and blank-row check. Compare endpoint identity against pre-update affiliate ID. |
+| `tests/src/FilamentAffiliateNetwork/Feature/RegressionTest.php` | `43066448764ff2251b55fd720ed0c8aab5a1ead7` | Strengthen | Empty stats must be exactly zero, not merely integers; retain separate transitions, scope, validation, currency and UI behavior. |
 
 ## Resume procedure
 
