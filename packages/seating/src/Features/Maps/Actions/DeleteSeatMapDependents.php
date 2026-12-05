@@ -16,11 +16,13 @@ final readonly class DeleteSeatMapDependents
     public function handle(SeatMap $seatMap): void
     {
         $seatMap->getConnection()->transaction(function () use ($seatMap): void {
-            SeatMap::query()->whereKey($seatMap->getKey())->lockForUpdate()->firstOrFail();
+            $seatMap = SeatMap::query()->whereKey($seatMap->getKey())->lockForUpdate()->firstOrFail();
 
             if (SeatMap::ownerScopeConfig()->enabled) {
                 $this->assertSameOwner($seatMap);
             }
+
+            app(SeatMapReservationGuard::class)->assertUnused($seatMap, includeHistory: true);
 
             $sectionIds = SeatSection::query()
                 ->where('seat_map_id', $seatMap->getKey())
