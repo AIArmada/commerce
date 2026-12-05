@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Promotions\Actions\DeletePromotion;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\PromotionsServiceProvider;
 use AIArmada\Promotions\Support\IssuedVoucherTrackingState;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -79,6 +81,49 @@ it('cascades promotion target deletion at the database boundary', function (): v
         Schema::clearResolvedInstance('db.schema');
         DB::purge($connection);
     }
+});
+
+it('cleans promotion targets through the deletion action without a database cascade', function (): void {
+    config()->set('promotions.owner.enabled', false);
+    Schema::table('promotionables', function (Blueprint $table): void {
+        $table->dropForeign(['promotion_id']);
+    });
+
+    $deleted = Promotion::factory()->automatic()->create();
+    $retained = Promotion::factory()->automatic()->create();
+    $targetId = (string) Str::uuid();
+
+    DB::table('promotionables')->insert([
+        ['promotion_id' => $deleted->id, 'promotionable_type' => 'product', 'promotionable_id' => $targetId],
+        ['promotion_id' => $deleted->id, 'promotionable_type' => 'category', 'promotionable_id' => $targetId],
+        ['promotion_id' => $retained->id, 'promotionable_type' => 'product', 'promotionable_id' => $targetId],
+    ]);
+
+    expect(app(DeletePromotion::class)->handle($deleted))->toBeTrue()
+        ->and(Promotion::query()->whereKey($deleted->id)->exists())->toBeFalse()
+        ->and(DB::table('promotionables')->where('promotion_id', $deleted->id)->exists())->toBeFalse()
+        ->and(DB::table('promotionables')->where('promotion_id', $retained->id)->count())->toBe(1)
+        ->and(app(DeletePromotion::class)->handle($deleted))->toBeFalse();
+});
+
+it('preserves promotion targets when deletion is cancelled', function (): void {
+    config()->set('promotions.owner.enabled', false);
+    Schema::table('promotionables', function (Blueprint $table): void {
+        $table->dropForeign(['promotion_id']);
+    });
+
+    $promotion = Promotion::factory()->automatic()->create();
+    DB::table('promotionables')->insert([
+        'promotion_id' => $promotion->id,
+        'promotionable_type' => 'product',
+        'promotionable_id' => (string) Str::uuid(),
+    ]);
+
+    Promotion::deleting(static fn (Promotion $record): bool => $record->id !== $promotion->id);
+
+    expect(app(DeletePromotion::class)->handle($promotion))->toBeFalse()
+        ->and(Promotion::query()->whereKey($promotion->id)->exists())->toBeTrue()
+        ->and(DB::table('promotionables')->where('promotion_id', $promotion->id)->count())->toBe(1);
 });
 
 it('rejects duplicate global promotion codes while allowing automatic promotions', function (): void {

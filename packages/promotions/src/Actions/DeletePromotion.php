@@ -44,6 +44,15 @@ final readonly class DeletePromotion
             ? OwnerWriteGuard::findOrFailForOwner(Promotion::class, $promotionId, lockForUpdate: true)
             : Promotion::query()->whereKey($promotionId)->lockForUpdate()->first();
 
-        return $locked instanceof Promotion && $locked->delete() === true;
+        if (! $locked instanceof Promotion || $locked->delete() !== true) {
+            return false;
+        }
+
+        $locked->getConnection()
+            ->table((string) config('promotions.database.tables.promotionables', 'promotionables'))
+            ->where('promotion_id', $promotionId)
+            ->delete();
+
+        return true;
     }
 }
