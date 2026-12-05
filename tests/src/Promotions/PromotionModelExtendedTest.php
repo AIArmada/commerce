@@ -113,6 +113,25 @@ describe('Promotion Model - Extended Tests', function (): void {
             expect($promotion->calculateDiscount(1))->toBe(0);
         });
 
+        it('caps percentage discounts at the price', function (): void {
+            $promotion = new Promotion([
+                'type' => PromotionType::Percentage,
+                'discount_value' => 150,
+            ]);
+
+            expect($promotion->calculateDiscount(10000))->toBe(10000);
+        });
+
+        it('rounds percentage discounts with integer half-up math', function (): void {
+            $promotion = new Promotion([
+                'type' => PromotionType::Percentage,
+                'discount_value' => 10,
+            ]);
+
+            expect($promotion->calculateDiscount(5))->toBe(1)
+                ->and($promotion->calculateDiscount(999))->toBe(100);
+        });
+
         it('calculates fixed discount correctly', function (): void {
             $promotion = new Promotion([
                 'type' => PromotionType::Fixed,

@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **113/2421** files; 2308 pending. Full coverage is not claimed.
+Reviewed **135/2420** files; 2285 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -28,7 +28,7 @@ Reviewed **113/2421** files; 2308 pending. Full coverage is not claimed.
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 0 | 34 | Pending |
 | CompositeCheckout | 0 | 1 | Pending |
-| Contacting | 0 | 13 | Pending |
+| Contacting | 5 | 13 | In progress |
 | Csuite | 1 | 1 | Reviewed |
 | Customers | 0 | 26 | Pending |
 | demo | 23 | 23 | Reviewed |
@@ -44,16 +44,16 @@ Reviewed **113/2421** files; 2308 pending. Full coverage is not claimed.
 | FilamentCart | 0 | 31 | Pending |
 | FilamentCashier | 0 | 18 | Pending |
 | FilamentCashierChip | 0 | 10 | Pending |
-| FilamentChip | 0 | 9 | Pending |
+| FilamentChip | 4 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
-| FilamentContacting | 0 | 4 | Pending |
+| FilamentContacting | 3 | 4 | In progress |
 | FilamentCustomers | 0 | 21 | Pending |
 | FilamentDocs | 0 | 31 | Pending |
 | FilamentEngagement | 4 | 4 | Reviewed |
 | FilamentEvents | 0 | 35 | Pending |
 | FilamentFeedback | 5 | 5 | Reviewed |
-| FilamentGrowth | 0 | 6 | Pending |
+| FilamentGrowth | 1 | 6 | In progress |
 | FilamentInventory | 0 | 13 | Pending |
 | FilamentJnt | 0 | 11 | Pending |
 | FilamentLinks | 2 | 2 | Reviewed |
@@ -66,7 +66,7 @@ Reviewed **113/2421** files; 2308 pending. Full coverage is not claimed.
 | FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
 | FilamentReferrals | 2 | 2 | Reviewed |
-| FilamentRewards | 0 | 4 | Pending |
+| FilamentRewards | 1 | 4 | In progress |
 | FilamentSeating | 3 | 3 | Reviewed |
 | FilamentShipping | 0 | 12 | Pending |
 | FilamentSignals | 0 | 17 | Pending |
@@ -84,8 +84,8 @@ Reviewed **113/2421** files; 2308 pending. Full coverage is not claimed.
 | Persons | 4 | 6 | In progress |
 | Pricing | 0 | 18 | Pending |
 | Products | 0 | 53 | Pending |
-| Promotions | 0 | 15 | Pending |
-| References | 0 | 7 | Pending |
+| Promotions | 4 | 14 | In progress |
+| References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 0 | 36 | Pending |
 | Seating | 0 | 17 | Pending |
@@ -214,6 +214,31 @@ Reviewed **113/2421** files; 2308 pending. Full coverage is not claimed.
 | `demo/tests/Feature/PaymentSuccessWebhookSimulationTest.php` | `a2a0a7b8c470344f0d6f30da729c011c35de2eb0` | Keep | Simulated and real purchase replay, persistence and partial payment shipment guard. |
 | `demo/tests/Feature/ProductsCategoriesOwnerScopingTest.php` | `0ad1bc9c7febeb60dadae85cc9244f4786908e10` | Keep | Host catalog list, category filter and direct foreign slug access. |
 | `demo/tests/Feature/TrackingOwnerScopingTest.php` | `de9fa43e8f80fbfd21a72404a6aa298788a3e271` | Keep | Foreign shipment isolation, order ID search and event location rendering. |
+
+| `tests/src/FilamentContacting/ImporterAuthorizationTest.php` | `5e05a70b752f96edfdabb0ef5d7e16263dafb19e` | Keep | Separate read-only and policy-denial paths across both importers. |
+| `tests/src/FilamentContacting/ImporterOwnerIsolationTest.php` | `76b71f5c080b1ee3ebbc551e628947bc42ec93f8` | Keep | Foreign owner row rejection and persisted absence of forged contact. |
+| `tests/src/FilamentContacting/RepeaterSchemasTest.php` | `e9278f3898ed5ca888d779dbb249020788919230` | Keep | Phone fill/save/comparison semantics and actual profile link behavior. |
+| `tests/src/References/HasReferencePartsTest.php` | `0bb8d6db4f38206a00ac12aa3cb7993caa303ea5` | Consolidate | Single-part lifecycle retains enum/string retrieval, absence, overwrite and removal; multiple-part and label contracts separate. |
+| `tests/src/References/ReferencePostgresConcurrencyTest.php` | `84c2e3e4743dadf5e08bc3459bf888dd24f31f52` | Keep | Independent connections prove hierarchy locking without blocking ordinary edits. |
+| `tests/src/References/ReferenceTest.php` | `67d6962a0d4a7e19614c78225fe6188f9a9d9710` | Consolidate | Persisted attributes, UUID, strict integer/enum casts and slug lifecycle grouped; owner scope and full subtree media removal retained. |
+| `tests/src/FilamentRewards/FilamentRewardsTest.php` | `31d8e1bd0befd63e1f907b4ea2fdd9548b23a8b0` | Consolidate | Remove redundant class existence before page call; combine navigation configuration while retaining scope, authorization and financial APIs. |
+| `tests/src/Contacting/Arch/PackageArchTest.php` | `996a05cfe26d725680e8352116cc50d8d7b3be29` | Keep | Package-specific architecture constraints. |
+| `tests/src/Contacting/OtherTest.php` | `4081a7b3149dca1a9b8822e518d5573332dfe662` | Keep | Empty link result, migration constraints and mass assignment protections are separate contracts. |
+| `tests/src/Contacting/TraitTest.php` | `c82f8481c37a349088669bd431a874ef4e3c9dc3` | Keep | Explicit public trait method surface; defer removal until all method behavior keepers verified. |
+| `tests/src/Contacting/NormalizerTest.php` | `0bda8eef7b7fbf3b7608b1deef05a8924953ca6d` | Keep | Different input types, invalid/null and country-aware normalization. |
+| `tests/src/Contacting/DiscoverWebsiteSocialProfilesActionTest.php` | `04894c6671dd465d177014c4150ad5d620b8f560` | Keep | Direct/extracted/fetched URLs, driver substitution and credential rejection. |
+| `tests/src/FilamentChip/Arch/PackageArchTest.php` | `2af5286d83ae1ce172b6164c0003aad026d04327` | Keep | Package-specific architecture constraints. |
+| `tests/src/FilamentChip/Feature/ServiceProviderMacrosTest.php` | `cf8908b59e9180eec1cfb8f2e1d27fcbe9d816c0` | Consolidate | Registration and invocation checks share one provider boot; preserve all four macros. |
+| `tests/src/FilamentChip/Unit/BaseChipResourceTest.php` | `ce10d56b48bedda958fd7e287b1cf2b0f8625cc7` | Keep | Scoped badge data, config and polling behavior through base resource. |
+| `tests/src/FilamentChip/Unit/FilamentChipPluginTest.php` | `1e479782449ffe3bf58232fef7159ecc898a0840` | Keep | Default registration versus explicit developer-resource list are distinct. |
+| `tests/src/FilamentGrowth/DuneBoundaryTest.php` | `f2826c843f092d4a85c17ccba0e7043837858f59` | Keep | Package-specific strict types, host boundary and reverse dependency guard. |
+| `tests/src/Promotions/Architecture/PackageArchTest.php` | `cbc44073cd47dc514d2ba5a0c4ec4adb4678eece` | Keep | Package-specific architecture and dependency constraints. |
+| `tests/src/Promotions/PromotionTypeEnumTest.php` | `04b292f4b3d13d7c647e3046f6aa78750b376567` | Consolidate | One formatting contract preserves all six exact outputs. |
+| `tests/src/Promotions/PromotionModelTest.php` | `387961893609bf42f60c2db606d897d13f0fc969` | Keep | Auditing contract, creation, minimums, usage and stacking; compare remaining persistence cases in later suite pass. |
+| `tests/src/Promotions/PromotionModelExtendedTest.php` | `599eaa9e6be3a2d46e734b3c6e830bcecab986e7` | Consolidate | Move both discount rounding and cap regressions from separate file into calculateDiscount group; retain all owner and validation cases. |
+| `tests/src/References/ReferenceDeletionTest.php` | `58f0bc8977f61851d1ccbf79b14acc2869d4dd95` | Keep | Independent cancellation, rollback, deferred events, connection, owner context, media preservation and query-budget regressions. |
+
+Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
 
 ## Resume procedure
 

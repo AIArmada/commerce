@@ -51,24 +51,19 @@ describe('FilamentRewardsPlugin', function (): void {
             RewardRecoveryResource::class,
             RewardFraudResource::class,
         ] as $resource) {
-            expect(class_exists($resource))->toBeTrue();
             expect($resource::getPages())->toHaveKey('index');
         }
     });
 });
 
 describe('reward resource navigation', function (): void {
-    it('reads the navigation group from config', function (): void {
+    it('reads navigation group and sort order from config', function (): void {
         config()->set('filament-rewards.navigation.group', 'Loyalty');
-
-        expect(RewardProgramResource::getNavigationGroup())->toBe('Loyalty')
-            ->and(RewardAwardResource::getNavigationGroup())->toBe('Loyalty');
-    });
-
-    it('reads navigation sort order from config', function (): void {
         config()->set('filament-rewards.navigation.sort.awards', 42);
 
-        expect(RewardAwardResource::getNavigationSort())->toBe(42)
+        expect(RewardProgramResource::getNavigationGroup())->toBe('Loyalty')
+            ->and(RewardAwardResource::getNavigationGroup())->toBe('Loyalty')
+            ->and(RewardAwardResource::getNavigationSort())->toBe(42)
             ->and(RewardProgramResource::getNavigationSort())->toBe(1);
     });
 });
