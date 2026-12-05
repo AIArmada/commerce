@@ -44,21 +44,15 @@ describe('AffiliateOfferCategory Model', function (): void {
     });
 
     describe('cascading deletes', function (): void {
-        test('deleting category re-parents children', function (): void {
+        test('deleting category re-parents children and nullifies offer category', function (): void {
             $grandparent = AffiliateOfferCategory::factory()->create();
             $parent = AffiliateOfferCategory::factory()->forParent($grandparent)->create();
             $child = AffiliateOfferCategory::factory()->forParent($parent)->create();
+            $offer = AffiliateOffer::factory()->forCategory($parent)->create();
 
             $parent->delete();
 
             expect($child->fresh()->parent_id)->toBe($grandparent->id);
-        });
-
-        test('deleting category nullifies offer category_id', function (): void {
-            $category = AffiliateOfferCategory::factory()->create();
-            $offer = AffiliateOffer::factory()->forCategory($category)->create();
-
-            $category->delete();
 
             expect($offer->fresh()->category_id)->toBeNull();
         });

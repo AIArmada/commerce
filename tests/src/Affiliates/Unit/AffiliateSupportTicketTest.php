@@ -38,9 +38,10 @@ describe('AffiliateSupportTicket Model', function (): void {
             'status' => 'open',
         ]);
 
-        expect($technical->category)->toBe('technical');
-        expect($billing->category)->toBe('billing');
+        expect($technical->refresh()->category)->toBe('technical');
+        expect($billing->refresh()->category)->toBe('billing');
     });
+
     test('support API creates the initial message and reopens a replied ticket', function (): void {
         $api = app(SupportTicketApi::class);
         $id = $api->open((string) $this->affiliate->getKey(), 'Question', 'general', 'medium', 'Initial message', 'closed');

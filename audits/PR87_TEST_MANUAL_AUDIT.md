@@ -11,14 +11,14 @@
 
 ## Coverage
 
-Reviewed **1041/2410** files; 1369 pending. Full coverage is not claimed.
+Reviewed **1057/2410** files; 1353 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 310 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
-| AffiliateNetwork | 5 | 54 | In progress |
-| Affiliates | 16 | 135 | In progress |
+| AffiliateNetwork | 14 | 54 | In progress |
+| Affiliates | 23 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
 | Cart | 17 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
@@ -1230,6 +1230,23 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Communications/PolicyTest.php` | `36ecf72829e341b788fe599996207fc6aa3ec3ca` | Keep | Same-owner, cross-owner, and global read-only authorization cases are distinct. |
 | `tests/src/FilamentAffiliateNetwork/Feature/MerchantDashboardPageTest.php` | `e34e1e26fb630e2b0dff9aef74ef8fd65493241c` | Keep | Owner scoping, pending companion exclusion and network widget absence are distinct contracts. |
 | `tests/src/Tax/Unit/Actions/BulkExemptionLockingTest.php` | `60f8c4f11504a16bcf10901b2403f74e5ecba228` | Keep | Approval/rejection locking, rollback and private method visibility exercise separate guarantees. |
+
+| `tests/src/AffiliateNetwork/Unit/Models/AffiliateOfferCategoryModelTest.php` | `ef5f87afcf748b474feab27ef80595b41c84c846` | Consolidate | One category deletion verifies child reparenting and offer foreign-key nullification; preserve owner scoping and uniqueness. |
+| `tests/src/AffiliateNetwork/Unit/Models/AffiliateOfferCreativeModelTest.php` | `0fe88ba7ae613e8c00b5501466c818da80db7bb6` | Keep | Distinct creative type dimensions and HTML payloads, persisted metadata, removed URL column and SVG media restriction. |
+| `tests/src/AffiliateNetwork/Unit/MorphMapTest.php` | `e7cd0c9d332440038b64c43208651cc93cc1d5ef` | Keep | Thirteen persisted morph aliases and inverse mapping. |
+| `tests/src/AffiliateNetwork/Unit/Services/CreatorBalancesTest.php` | `4237e6b0b7390a5ab4cb14a5f3025fcedad1489d` | Keep | Distinct currency aggregation and posted versus pending or excluded financial states. |
+| `tests/src/AffiliateNetwork/Unit/Support/UserKeyAffiliateIdentityResolverTest.php` | `78655f2e0ca44c972933d97f9a5bfbc1232b43c5` | Consolidate | Share user and driver across same-owner, global and foreign-owner scope checks; preserve all outcomes. |
+| `tests/src/Affiliates/Unit/AffiliateProgramTierModelTest.php` | `c858ba0680cca147f79a0447c2f1f3f32358128c` | Consolidate | Reuse persisted tier for commission percentage while retaining exact basis-point casts, benefits and relationships. |
+| `tests/src/Affiliates/Unit/AffiliateSupportMessageModelTest.php` | `bb7abb66fa5c91d06e86a4684dea4058ec9f8c06` | Keep | Separate anonymous, affiliate and staff identities; no ORM identity boundary and nullable staff or affiliate IDs. |
+| `tests/src/Affiliates/Unit/AffiliateSupportTicketTest.php` | `3cea74d034f05999e7286c836eb4983d46e23776` | Strengthen | Read category values after persistence; keep unauthorized reply and transactional failure regressions. |
+| `tests/src/AffiliateNetwork/Unit/Actions/CreateOfferTest.php` | `2aa126282200e1e9cdd0b1ec22ecba18ba430783` | Consolidate | Default draft checked in required-data creation; retain explicit status, custom slug, currency normalization and validation. |
+| `tests/src/AffiliateNetwork/Unit/Actions/OfferLifecycleActionsTest.php` | `65a5ae9e1b28673f5bd10b2c91cb82c3b39553ea` | Keep | Separate form writes, dedicated publish/archive actions, timestamp preservation and verification/owner rejection. |
+| `tests/src/AffiliateNetwork/Unit/Actions/RecordNetworkConversionTest.php` | `d7232fd287b5a6b9fd1db7203d1d16091177f86d` | Keep | Real counter changes, zero-value conversion and separately faked event dispatch. |
+| `tests/src/AffiliateNetwork/Unit/Console/ReconcileNetworkLedgerCommandTest.php` | `259d9510cea65a156dd60c839a1be1e6e95cc6b0` | Consolidate | Reuse dirty ledger for default reporting and strict failure flags; retain clean and single-offer cases. |
+| `tests/src/Affiliates/Unit/ProgramCatalogControllerTest.php` | `6ad687d353db9ed49c387a0fee437df593cb5875` | Keep | Separate list and detail endpoint payloads, unavailable program and disabled feature paths. |
+| `tests/src/Affiliates/Unit/ProgramCommissionAdministrationTest.php` | `4e91f30a002259639459daaf8e5b2beded11ca1a` | Keep | Program pinning, invalid rates, protected consumed promotion usage and cross-program deletion denial. |
+| `tests/src/Affiliates/Unit/ProgramMembershipControllerTest.php` | `07e430a9c307b93b963a9f991e5b4c1b2128ba35` | Keep | Independent join idempotence, approval/eligibility and membership-state endpoint contracts. |
+| `tests/src/Affiliates/Feature/WebhookRebindingTest.php` | `aafb16fdd69c46b89e077b792c82a4dde2bfc3fd` | Keep | SSRF mixed-DNS rejection with no transport, terminal queue state and concrete pin construction. |
 
 ## Resume procedure
 

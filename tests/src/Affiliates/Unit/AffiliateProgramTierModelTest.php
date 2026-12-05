@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 describe('AffiliateProgramTier Model', function (): void {
-    it('can be created with required fields', function (): void {
+    it('persists tier data and calculates commission percentage', function (): void {
         $program = AffiliateProgram::create([
             'name' => 'Test Program',
             'slug' => 'test-prog-tier-' . uniqid(),
@@ -48,27 +48,7 @@ describe('AffiliateProgramTier Model', function (): void {
                 'dedicated_support' => true,
                 'priority_payouts' => true,
                 'exclusive_products' => ['SKU001', 'SKU002'],
-            ]);
-    });
-
-    it('calculates commission rate percentage', function (): void {
-        $program = AffiliateProgram::create([
-            'name' => 'Test Program',
-            'slug' => 'test-prog-tier4-' . uniqid(),
-            'status' => ProgramStatus::Active,
-            'default_commission_rate_basis_points' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $tier = AffiliateProgramTier::create([
-            'program_id' => $program->id,
-            'name' => 'Premium Tier',
-            'level' => 1,
-            'commission_rate_basis_points' => 2000,
-            'min_conversions' => 200,
-            'min_revenue' => 100000,
-        ]);
-
-        expect($tier->getCommissionRatePercentage())->toBe(20.0);
+            ])
+            ->and($tier->getCommissionRatePercentage())->toBe(15.0);
     });
 });
