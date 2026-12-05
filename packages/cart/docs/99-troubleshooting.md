@@ -274,16 +274,6 @@ if ($userId === null || $userId === '') {
 $action->execute(userId: $userId, instance: 'default', sessionId: $sessionId);
 ```
 
-## JSON Column Issues (SQLite)
-
-### JSON Queries Failing
-
-**Cause:** SQLite has limited JSON support.
-
-**Solution:**
-1. Use PostgreSQL for production
-2. Upgrade to SQLite 3.38+ for better JSON support
-
 ## Debugging Tools
 
 ### View Cart State

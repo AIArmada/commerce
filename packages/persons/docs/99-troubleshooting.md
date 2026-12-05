@@ -45,7 +45,7 @@ Each table name is configurable via `persons.database.tables.*` or env vars (`PE
 
 ## Slug and primary uniqueness indexes
 
-- `persons.slug` is unique when non-null using a partial `WHERE slug IS NOT NULL` unique index on PostgreSQL and SQLite (multiple `NULL` slugs remain valid).
-- `person_names` and `affiliations` enforce one primary per scope with partial unique indexes on PostgreSQL and SQLite.
+- `persons.slug` is unique when non-null using a partial `WHERE slug IS NOT NULL` unique index on PostgreSQL (multiple `NULL` slugs remain valid).
+- `person_names` and `affiliations` enforce one primary per scope with partial unique indexes on PostgreSQL.
 - Slug collisions resolve as `<slug>-<short-uuid>` with a numeric suffix; generation throws `LogicException` after 100 attempts.
 - Primary replacement keeps its `lockForUpdate` demotion in a transaction; the partial unique is the database backstop, so a unique-violation on concurrent writes means retry the write.

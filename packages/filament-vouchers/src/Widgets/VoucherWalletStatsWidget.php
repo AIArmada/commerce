@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Widgets;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -16,7 +15,6 @@ use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 
 final class VoucherWalletStatsWidget extends BaseWidget
@@ -35,7 +33,7 @@ final class VoucherWalletStatsWidget extends BaseWidget
             30,
             function (): array {
                 $wallets = $this->wallets();
-                $concat = $this->holderConcatExpression($wallets);
+                $concat = $this->holderConcatExpression();
 
                 /** @var object{total: int|string, claimed: int|string, redeemed: int|string, available: int|string, unique_vouchers: int|string, unique_holders: int|string} $counts */
                 $counts = (clone $wallets)
@@ -119,13 +117,7 @@ final class VoucherWalletStatsWidget extends BaseWidget
         $now = CarbonImmutable::now();
         $startDate = $now->copy()->subDays(6)->startOfDay();
 
-        /** @var Connection $connection */
-        $connection = $wallets->getConnection();
-        $driver = ConnectionDriver::name($connection);
-        $dateExpression = match ($driver) {
-            'sqlite' => 'date(created_at)',
-            default => 'DATE(created_at)',
-        };
+        $dateExpression = 'DATE(created_at)';
 
         /** @var array<string, int> $countsByDate */
         $countsByDate = (clone $wallets)
@@ -147,13 +139,9 @@ final class VoucherWalletStatsWidget extends BaseWidget
     }
 
     /** @return literal-string */
-    private function holderConcatExpression(Builder $wallets): string
+    private function holderConcatExpression(): string
     {
-        $driver = ConnectionDriver::name($wallets->getConnection());
-
-        return $driver === 'pgsql' || $driver === 'sqlite'
-            ? "holder_type || '-' || holder_id"
-            : "CONCAT(holder_type, '-', holder_id)";
+        return "holder_type || '-' || holder_id";
     }
 
     /**

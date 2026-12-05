@@ -173,9 +173,12 @@ it('never persists nested personal information from public identify traits', fun
         ->where('external_id', 'customer-nested-traits')
         ->firstOrFail();
 
-    expect($identity->traits)->toBe([
-        'context' => ['plan' => 'pro'],
+    $traits = $identity->traits;
+    ksort($traits);
+
+    expect($traits)->toBe([
         'billing' => ['country' => 'MY'],
+        'context' => ['plan' => 'pro'],
         'items' => [['sku' => 'sku-1']],
     ]);
 });
@@ -199,10 +202,13 @@ it('never persists nested personal information from public browser events', func
         ->where('event_name', 'custom.recursive')
         ->firstOrFail();
 
-    expect($event->properties)->toBe([
+    $properties = $event->properties;
+    ksort($properties);
+
+    expect($properties)->toBe([
+        'cart_id' => 'cart-4',
         'context' => ['plan' => 'pro'],
         'items' => [['sku' => 'sku-9']],
-        'cart_id' => 'cart-4',
     ]);
 });
 
@@ -218,7 +224,10 @@ it('filters nested traits on the direct untrusted identify action', function ():
         ],
     ]);
 
-    expect($identity->fresh()->traits)->toBe([
+    $traits = $identity->fresh()->traits;
+    ksort($traits);
+
+    expect($traits)->toBe([
         'customer' => ['tier' => 'gold'],
         'tags' => [['label' => 'vip']],
     ]);
@@ -233,7 +242,7 @@ it('keeps trusted recorder properties unfiltered by the recursive privacy filter
         'properties' => ['context' => ['email' => 'trusted@example.test', 'plan' => 'pro']],
     ], trusted: true);
 
-    expect($event->fresh()->properties)->toBe([
+    expect($event->fresh()->properties)->toEqual([
         'context' => ['email' => 'trusted@example.test', 'plan' => 'pro'],
     ]);
 });

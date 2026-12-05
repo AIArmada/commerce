@@ -66,7 +66,7 @@ final class InventoryReorderSuggestionFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'status' => ReorderSuggestionStatus::Approved,
-            'approved_by' => $this->faker->email(),
+            'approved_by' => $this->faker->uuid(),
             'approved_at' => now(),
         ]);
     }

@@ -34,7 +34,7 @@ function createTestEnrichedPayload(string $event, array $rawPayload = []): Enric
             ],
             'related_to' => [
                 'type' => 'purchase',
-                'id' => 'purchase-123',
+                'id' => '01920000-0000-7000-8000-000000000827',
             ],
         ]
         : [
@@ -55,7 +55,7 @@ function createTestEnrichedPayload(string $event, array $rawPayload = []): Enric
         localPurchaseId: null,
         owner: null,
         receivedAt: now(),
-        purchaseId: data_get($payload, 'related_to.id') ?? ($payload['id'] ?? 'purchase-123'),
+        purchaseId: data_get($payload, 'related_to.id') ?? ($payload['id'] ?? '01920000-0000-7000-8000-000000000827'),
         clientId: $payload['client_id'] ?? 'client-123',
     );
 }

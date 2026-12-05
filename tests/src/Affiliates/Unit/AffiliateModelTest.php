@@ -58,7 +58,7 @@ describe('Affiliate Model - Owner Scopes', function (): void {
 
             public function getKey()
             {
-                return 1;
+                return '01920000-0000-7000-8000-000000002401';
             }
         };
 
@@ -73,7 +73,7 @@ describe('Affiliate Model - Owner Scopes', function (): void {
             ]);
             $model->forceFill([
                 'owner_type' => 'User',
-                'owner_id' => 1,
+                'owner_id' => '01920000-0000-7000-8000-000000002401',
             ]);
             $model->save();
 
@@ -89,7 +89,7 @@ describe('Affiliate Model - Owner Scopes', function (): void {
 
             public function getKey()
             {
-                return 2;
+                return '01920000-0000-7000-8000-000000002402';
             }
         };
 
@@ -104,7 +104,7 @@ describe('Affiliate Model - Owner Scopes', function (): void {
             ]);
             $model->forceFill([
                 'owner_type' => 'User',
-                'owner_id' => 2,
+                'owner_id' => '01920000-0000-7000-8000-000000002402',
             ]);
             $model->save();
 

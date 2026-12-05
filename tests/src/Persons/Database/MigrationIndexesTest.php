@@ -6,7 +6,7 @@ use AIArmada\Persons\Enums\PersonNameType;
 use AIArmada\Persons\Features\Identity\Actions\SavePersonName;
 use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Models\Person;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -32,7 +32,7 @@ it('keeps primary application guards and rejects direct duplicate writes', funct
     expect($first->fresh()?->is_primary)->toBeFalse()
         ->and($second->fresh()?->is_primary)->toBeTrue();
 
-    expect(fn () => DB::table((new Person)->getTable())->insert([
+    expect(fn () => DB::transaction(fn () => DB::table((new Person)->getTable())->insert([
         'id' => (string) Str::uuid(),
         'name' => 'Direct duplicate slug',
         'slug' => $person->slug,
@@ -40,9 +40,9 @@ it('keeps primary application guards and rejects direct duplicate writes', funct
         'status' => 'active',
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(UniqueConstraintViolationException::class);
 
-    expect(fn () => DB::table((new PersonName)->getTable())->insert([
+    expect(fn () => DB::transaction(fn () => DB::table((new PersonName)->getTable())->insert([
         'id' => (string) Str::uuid(),
         'person_id' => $person->getKey(),
         'name_type' => PersonNameType::Display->value,
@@ -51,5 +51,27 @@ it('keeps primary application guards and rejects direct duplicate writes', funct
         'is_primary' => true,
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(UniqueConstraintViolationException::class);
+
+    expect($person->fresh())->not->toBeNull()
+        ->and($second->fresh()?->is_primary)->toBeTrue();
+});
+
+it('generates affiliation UUIDs directly in PostgreSQL and enforces primary uniqueness', function (): void {
+    $table = (string) config('persons.database.tables.affiliations', 'affiliations');
+    $attributes = [
+        'affiliatable_type' => (new Person)->getMorphClass(),
+        'affiliatable_id' => (string) Str::uuid(),
+        'is_primary' => true,
+    ];
+
+    DB::table($table)->insert($attributes);
+
+    $id = DB::table($table)->where('affiliatable_id', $attributes['affiliatable_id'])->value('id');
+
+    expect(Str::isUuid((string) $id))->toBeTrue();
+
+    expect(fn () => DB::transaction(fn () => DB::table($table)->insert($attributes)))->toThrow(UniqueConstraintViolationException::class);
+
+    expect(DB::table($table)->where('affiliatable_id', $attributes['affiliatable_id'])->count())->toBe(1);
 });

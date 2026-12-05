@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -11,9 +10,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('persons', 'jsonb');
         $tableName = (string) config('persons.database.tables.persons', 'persons');
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name');
             $table->string('family_name', 100)->nullable();
@@ -23,7 +21,7 @@ return new class extends Migration
             $table->uuid('nationality_country_id')->nullable()->index();
             $table->string('slug')->nullable();
             $table->string('searchable_name', 512)->nullable()->index();
-            $table->{$jsonType}('bio')->nullable();
+            $table->jsonb('bio')->nullable();
             $table->string('status', 50)->nullable()->index();
             $table->boolean('is_featured')->default(false)->index();
             $table->unsignedInteger('order_column')->nullable()->index();
@@ -41,14 +39,6 @@ return new class extends Migration
         });
 
         $connection = Schema::getConnection();
-        $driver = ConnectionDriver::name($connection);
-
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Person identity migration cannot run on unsupported database driver [%s].',
-                $driver,
-            ));
-        }
 
         $grammar = $connection->getQueryGrammar();
 

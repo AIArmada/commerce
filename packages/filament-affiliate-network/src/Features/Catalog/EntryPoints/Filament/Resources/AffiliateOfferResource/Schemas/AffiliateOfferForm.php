@@ -535,6 +535,8 @@ final class AffiliateOfferForm
             return array_values(array_filter($state, static fn (mixed $row): bool => is_array($row)));
         }
 
+        ksort($state, SORT_STRING);
+
         $rows = [];
 
         foreach ($state as $eventType => $rate) {

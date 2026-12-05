@@ -22,8 +22,7 @@ return new class extends Migration
             $table->string('severity', 20);
             $table->string('description');
 
-            $jsonType = commerce_json_column_type('affiliates', 'jsonb');
-            $table->addColumn($jsonType, 'evidence')->nullable();
+            $table->jsonb('evidence')->nullable();
 
             $table->string('status', 20)->default('detected');
             $table->timestampTz('detected_at');

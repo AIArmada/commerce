@@ -118,6 +118,30 @@ describe('in-memory storage revision contract', function (): void {
             ->and($store->getAllMetadata('mem-meta', 'default'))->toBeEmpty();
     })->with('in-memory storages');
 
+    it('treats reordered JSON object keys as unchanged but preserves list order and scalar types', function (callable $factory): void {
+        $store = $factory();
+        $payload = ['long_key' => ['long_nested' => true, 'z' => '1'], 'z' => [1, 2]];
+        $reordered = ['z' => [1, 2], 'long_key' => ['z' => '1', 'long_nested' => true]];
+
+        $store->putMetadata('mem-jsonb-meta', 'default', 'data', $payload);
+        $version = $store->getVersion('mem-jsonb-meta', 'default');
+
+        $store->mutateMetadata('mem-jsonb-meta', 'default', 'data', static fn (): array => $reordered);
+        $store->putMetadataBatch('mem-jsonb-meta', 'default', ['data' => $payload]);
+
+        expect($store->getVersion('mem-jsonb-meta', 'default'))->toBe($version);
+
+        $reordered['z'] = [2, 1];
+        $store->putMetadataBatch('mem-jsonb-meta', 'default', ['data' => $reordered]);
+
+        expect($store->getVersion('mem-jsonb-meta', 'default'))->toBe($version + 1);
+
+        $reordered['long_key']['z'] = 1;
+        $store->putMetadataBatch('mem-jsonb-meta', 'default', ['data' => $reordered]);
+
+        expect($store->getVersion('mem-jsonb-meta', 'default'))->toBe($version + 2);
+    })->with('in-memory storages');
+
     it('clears as a blind write that bumps the version and inserts when missing', function (callable $factory): void {
         $store = $factory();
 

@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
-        Schema::create(config('rewards.database.tables.awards', 'reward_awards'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('rewards.database.tables.awards', 'reward_awards'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->foreignUuid('program_id')->index();
@@ -26,10 +24,10 @@ return new class extends Migration
             $table->string('family_key', 64)->index();
             $table->string('component', 16)->index();
             $table->string('status', 16)->index();
-            $table->{$jsonType}('amount_snapshot');
-            $table->{$jsonType}('policy_snapshot');
-            $table->{$jsonType}('consent_snapshot');
-            $table->{$jsonType}('source_snapshot');
+            $table->jsonb('amount_snapshot');
+            $table->jsonb('policy_snapshot');
+            $table->jsonb('consent_snapshot');
+            $table->jsonb('source_snapshot');
             $table->unsignedInteger('obligation_epoch')->default(0);
             $table->unsignedBigInteger('obligated_minor')->default(0);
             $table->timestampTz('held_at')->nullable();

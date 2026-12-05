@@ -27,8 +27,7 @@ return new class extends Migration
             $table->unsignedInteger('quantity');
             $table->unsignedInteger('position')->default(0);
             $table->unsignedBigInteger('unit_price')->nullable();
-            $jsonColumnType = commerce_json_column_type('products', 'jsonb');
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestampsTz();
 

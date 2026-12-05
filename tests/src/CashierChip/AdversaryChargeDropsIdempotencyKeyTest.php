@@ -31,7 +31,7 @@ uses(CashierChipTestCase::class);
 function adversaryActionPurchaseResponse(array $overrides = []): array
 {
     return array_replace_recursive([
-        'id' => 'purchase_action_1',
+        'id' => '018f0000-0000-7000-8000-000000000612',
         'created_on' => 1704067200,
         'updated_on' => 1704070800,
         'client' => ['email' => 'billable@example.com'],
@@ -46,12 +46,12 @@ function adversaryActionPurchaseResponse(array $overrides = []): array
                 'tax_percent' => 0.0,
             ]],
         ],
-        'brand_id' => 'test_brand_id',
+        'brand_id' => '018f0000-0000-7000-8000-000000000611',
         'issuer_details' => [],
         'transaction_data' => [],
         'status' => 'created',
         'status_history' => [],
-        'company_id' => 'company_123',
+        'company_id' => '018f0000-0000-7000-8000-000000000613',
         'is_test' => true,
         'refund_availability' => 'all',
         'refundable_amount' => 1000,
@@ -61,6 +61,7 @@ function adversaryActionPurchaseResponse(array $overrides = []): array
 
 it('honours the idempotency_key option instead of posting twice', function (): void {
     Cashier::unfake();
+    config()->set('chip.collect.brand_id', '018f0000-0000-7000-8000-000000000611');
 
     $client = Mockery::mock(ChipCollectClient::class);
     $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();

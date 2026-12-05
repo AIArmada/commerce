@@ -32,6 +32,7 @@ use AIArmada\Cart\Traits\ManagesItems;
 use AIArmada\Cart\Traits\ManagesMetadata;
 use AIArmada\Cart\Traits\ManagesStorage;
 use AIArmada\CommerceSupport\Contracts\Payment\CheckoutableInterface;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -344,7 +345,7 @@ final class Cart implements CheckoutableInterface
                 }
             }
 
-            if ($conditions->toArray() === $original) {
+            if (CanonicalJson::normalize($conditions->toArray()) === CanonicalJson::normalize($original)) {
                 return null;
             }
 

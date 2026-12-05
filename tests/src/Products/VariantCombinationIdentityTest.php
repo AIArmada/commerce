@@ -242,12 +242,12 @@ it('enforces the combination identity boundary and recovers a concurrent insert'
     ]);
     $winner->optionValues()->sync([$black->id]);
 
-    expect(fn () => Variant::create([
+    expect(fn () => DB::transaction(fn () => Variant::create([
         'product_id' => $product->id,
         'name' => 'Concurrent Loser',
         'sku' => 'CONCURRENT-2',
         'combination_key' => $key,
-    ]))->toThrow(UniqueConstraintViolationException::class);
+    ])))->toThrow(UniqueConstraintViolationException::class);
 
     $variants = app(GenerateVariants::class)->execute($product->fresh());
 

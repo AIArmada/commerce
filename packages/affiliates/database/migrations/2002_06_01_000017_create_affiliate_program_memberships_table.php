@@ -25,8 +25,7 @@ return new class extends Migration
             $table->timestampTz('rejected_at')->nullable();
             $table->timestampTz('suspended_at')->nullable();
 
-            $jsonType = commerce_json_column_type('affiliates', 'jsonb');
-            $table->addColumn($jsonType, 'custom_terms')->nullable();
+            $table->jsonb('custom_terms')->nullable();
 
             $table->timestampsTz();
 

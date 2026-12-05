@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Cashier\CashierServiceProvider;
+use AIArmada\Cashier\Queries\FindCustomerSubscription;
+use AIArmada\Cashier\Queries\FindOwnerSubscription;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription as ChipSubscription;
@@ -88,7 +90,7 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
     CashierChip::useSubscriptionItemModel(ChipSubscriptionItem::class);
 
     $activeId = (string) Str::uuid();
-    ChipSubscription::query()->create([
+    ChipSubscription::query()->forceCreate([
         'id' => $activeId,
         'billable_type' => $user->getMorphClass(),
         'billable_id' => (string) $user->getKey(),
@@ -107,7 +109,7 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
     ]);
 
     $graceId = (string) Str::uuid();
-    ChipSubscription::query()->create([
+    ChipSubscription::query()->forceCreate([
         'id' => $graceId,
         'billable_type' => $user->getMorphClass(),
         'billable_id' => (string) $user->getKey(),
@@ -139,8 +141,17 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
     $page->cancelSubscription('chip', $activeId);
     $page->cancelSubscription('chip', 'missing');
 
+    expect(app(FindCustomerSubscription::class)->handle($user, 'chip', 'missing'))->toBeNull()
+        ->and(app(FindOwnerSubscription::class)->handle('chip', 'missing'))->toBeNull()
+        ->and(app(FindOwnerSubscription::class)->many([
+            ['gateway' => 'chip', 'id' => 'missing'],
+            ['gateway' => 'chip', 'id' => $activeId],
+        ])->keys()->all())->toBe(['chip:' . $activeId]);
+
     $page->resumeSubscription('chip', $activeId);
     $page->resumeSubscription('chip', $graceId);
+
+    expect(ChipSubscription::query()->findOrFail($activeId)->getKey())->toBe($activeId);
 
     $actionsMethod = new ReflectionMethod(ManageSubscriptions::class, 'getHeaderActions');
     expect($actionsMethod->invoke($page))->toBeArray();
@@ -203,7 +214,7 @@ it('limits customer portal subscriptions and can load more', function (): void {
         $id = (string) Str::uuid();
         $ids[] = $id;
 
-        ChipSubscription::query()->create([
+        ChipSubscription::query()->forceCreate([
             'id' => $id,
             'billable_type' => $user->getMorphClass(),
             'billable_id' => (string) $user->getKey(),

@@ -11,7 +11,6 @@ The package is configured via `config/affiliates.php`. This document reflects th
 ```php
 'database' => [
     'table_prefix' => env('AFFILIATES_TABLE_PREFIX', 'affiliate_'),
-    'json_column_type' => env('AFFILIATES_JSON_COLUMN_TYPE', 'jsonb'),
     'tables' => [
         'affiliates' => 'affiliate_affiliates',
         'attributions' => 'affiliate_attributions',
@@ -24,7 +23,6 @@ The package is configured via `config/affiliates.php`. This document reflects th
 | Key | Description |
 |-----|-------------|
 | `table_prefix` | Prefix for all affiliate tables |
-| `json_column_type` | Column type for JSON fields. Defaults to `jsonb`; `commerce_json_column_type('affiliates')` also honours `AFFILIATES_JSON_COLUMN_TYPE` and `COMMERCE_JSON_COLUMN_TYPE`. |
 | `tables` | Override individual table names |
 
 > **warning**: `tables.payout_operations` and `tables.webhook_deliveries` are read by their models

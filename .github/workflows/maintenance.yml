@@ -34,12 +34,12 @@ jobs:
     if: inputs.task == 'all' || inputs.task == 'tests'
     needs: dependencies
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -47,9 +47,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql:rw,size=1g
-          --shm-size=256m
-          --health-cmd pg_isready
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -73,6 +72,10 @@ jobs:
         with:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Configure PostgreSQL test locks
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/configure-postgres-tests.sh
       - name: Run Pest
         env:
           ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'

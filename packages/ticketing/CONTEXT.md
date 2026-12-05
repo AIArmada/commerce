@@ -43,7 +43,7 @@ keywords:
 - Models: `Pass`, `PassHolder`, `PassTransfer`, `TicketType`, `TicketTypeComponent`, `TicketTypeProduct`, `TicketTypeSeatingOption`
 - Actions/Services: `Features/TicketTypes/Actions/*`, `Features/Passes/Actions/*`, `Features/Passes/Persistence/PassIssuer`, `Features/Passes/Services/DefaultPassDeliveryService`
 - Feature APIs: `Features/TicketTypes/Api/TicketTypeApi`, `Features/Passes/Api/PassesApi`
-- Config `ticketing.php`: `database`, `table_prefix`, `json_column_type`, `tables`, `ticket_types`, `ticket_type_components`, `ticket_type_products`, `ticket_type_seating_options`, `passes`, `pass_holders`
+- Config `ticketing.php`: `database`, `table_prefix`, `tables`, `ticket_types`, `ticket_type_components`, `ticket_type_products`, `ticket_type_seating_options`, `passes`, `pass_holders`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

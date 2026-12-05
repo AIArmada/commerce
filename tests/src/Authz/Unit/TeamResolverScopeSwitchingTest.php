@@ -48,12 +48,12 @@ beforeEach(function (): void {
 it('switches and restores the team id of the default resolver', function (): void {
     $authz = app(Authz::class);
 
-    setPermissionsTeamId('team-a');
+    setPermissionsTeamId('11111111-1111-4111-8111-000000000018');
 
-    $observed = $authz->withScope('team-b', fn (): int | string | null => getPermissionsTeamId());
+    $observed = $authz->withScope('11111111-1111-4111-8111-000000000019', fn (): int | string | null => getPermissionsTeamId());
 
-    expect($observed)->toBe('team-b')
-        ->and(getPermissionsTeamId())->toBe('team-a');
+    expect($observed)->toBe('11111111-1111-4111-8111-000000000019')
+        ->and(getPermissionsTeamId())->toBe('11111111-1111-4111-8111-000000000018');
 
     $observedGlobal = 'unset';
 
@@ -62,30 +62,30 @@ it('switches and restores the team id of the default resolver', function (): voi
     });
 
     expect($observedGlobal)->toBeNull()
-        ->and(getPermissionsTeamId())->toBe('team-a');
+        ->and(getPermissionsTeamId())->toBe('11111111-1111-4111-8111-000000000018');
 });
 
 it('scopes gate verdicts to the requested team with the default resolver', function (): void {
     $user = az04User('az04-default-gate@example.com');
 
-    setPermissionsTeamId('team-a');
+    setPermissionsTeamId('11111111-1111-4111-8111-000000000018');
     az04GrantPermission($user, 'audit.write');
     setPermissionsTeamId(null);
 
     $authz = app(Authz::class);
 
-    expect($authz->userCanInScope($user, 'audit.write', 'team-a'))->toBeTrue()
-        ->and($authz->userCanInScope($user, 'audit.write', 'team-b'))->toBeFalse()
+    expect($authz->userCanInScope($user, 'audit.write', '11111111-1111-4111-8111-000000000018'))->toBeTrue()
+        ->and($authz->userCanInScope($user, 'audit.write', '11111111-1111-4111-8111-000000000019'))->toBeFalse()
         ->and(getPermissionsTeamId())->toBeNull();
 
-    $inside = $authz->withScope('team-a', function () use ($user): array {
+    $inside = $authz->withScope('11111111-1111-4111-8111-000000000018', function () use ($user): array {
         return [getPermissionsTeamId(), $user->can('audit.write')];
     }, $user);
 
-    expect($inside)->toBe(['team-a', true])
+    expect($inside)->toBe(['11111111-1111-4111-8111-000000000018', true])
         ->and(getPermissionsTeamId())->toBeNull();
 
-    $grantedInB = $authz->withScope('team-b', fn (): bool => (bool) $user->can('audit.write'), $user);
+    $grantedInB = $authz->withScope('11111111-1111-4111-8111-000000000019', fn (): bool => (bool) $user->can('audit.write'), $user);
 
     expect($grantedInB)->toBeFalse();
 });
@@ -95,14 +95,14 @@ it('scopes gate verdicts through a custom resolver team id', function (): void {
 
     $user = az04User('az04-custom-gate@example.com');
 
-    setPermissionsTeamId('custom-a');
+    setPermissionsTeamId('11111111-1111-4111-8111-000000000021');
     az04GrantPermission($user, 'audit.write');
     setPermissionsTeamId(null);
 
     $authz = app(Authz::class);
 
-    expect($authz->userCanInScope($user, 'audit.write', 'custom-a'))->toBeTrue()
-        ->and($authz->userCanInScope($user, 'audit.write', 'custom-b'))->toBeFalse();
+    expect($authz->userCanInScope($user, 'audit.write', '11111111-1111-4111-8111-000000000021'))->toBeTrue()
+        ->and($authz->userCanInScope($user, 'audit.write', '11111111-1111-4111-8111-000000000022'))->toBeFalse();
 });
 
 it('switches and restores a custom resolver through the spatie team api', function (): void {
@@ -134,7 +134,7 @@ it('fails explicitly before the callback when the resolver cannot honor the scop
     $executed = false;
 
     expect(function () use ($authz, &$executed): void {
-        $authz->withScope('team-b', function () use (&$executed): void {
+        $authz->withScope('11111111-1111-4111-8111-000000000019', function () use (&$executed): void {
             $executed = true;
         });
     })->toThrow(ScopeResolutionException::class);
@@ -144,7 +144,7 @@ it('fails explicitly before the callback when the resolver cannot honor the scop
 
     $user = az04User('az04-immovable@example.com');
 
-    expect($authz->userCanInScope($user, 'audit.write', 'team-b'))->toBeFalse()
+    expect($authz->userCanInScope($user, 'audit.write', '11111111-1111-4111-8111-000000000019'))->toBeFalse()
         ->and($executed)->toBeFalse();
 });
 
@@ -152,7 +152,7 @@ it('rejects invalid scope references without touching the previous team', functi
     $authz = app(Authz::class);
     $executed = false;
 
-    setPermissionsTeamId('team-a');
+    setPermissionsTeamId('11111111-1111-4111-8111-000000000018');
 
     foreach ([[], '', new User] as $invalid) {
         expect(function () use ($authz, $invalid, &$executed): void {
@@ -163,13 +163,13 @@ it('rejects invalid scope references without touching the previous team', functi
     }
 
     expect($executed)->toBeFalse()
-        ->and(getPermissionsTeamId())->toBe('team-a');
+        ->and(getPermissionsTeamId())->toBe('11111111-1111-4111-8111-000000000018');
 
     $user = az04User('az04-invalid@example.com');
 
     expect($authz->userCanInScope($user, 'audit.write', []))->toBeFalse()
         ->and($authz->userCanInScope($user, 'audit.write', ''))->toBeFalse()
-        ->and(getPermissionsTeamId())->toBe('team-a');
+        ->and(getPermissionsTeamId())->toBe('11111111-1111-4111-8111-000000000018');
 });
 
 it('restores the outer team after nested scopes and throwing callbacks', function (): void {

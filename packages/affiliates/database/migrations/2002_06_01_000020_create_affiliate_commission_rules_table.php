@@ -19,8 +19,7 @@ return new class extends Migration
             $table->string('rule_type');
             $table->integer('priority')->default(0);
 
-            $jsonType = commerce_json_column_type('affiliates', 'jsonb');
-            $table->addColumn($jsonType, 'conditions');
+            $table->jsonb('conditions');
 
             $table->string('commission_type');
             $table->integer('commission_value');
@@ -28,7 +27,7 @@ return new class extends Migration
             $table->timestampTz('ends_at')->nullable();
             $table->boolean('is_active')->default(true);
 
-            $table->addColumn($jsonType, 'metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestampsTz();
 

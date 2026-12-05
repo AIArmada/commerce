@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_approval_requests', 'event_approval_requests'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_approval_requests', 'event_approval_requests'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('approvable_type')->index();
             $table->uuid('approvable_id')->index();
@@ -27,7 +25,7 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->timestampTz('approved_at')->nullable();
             $table->timestampTz('rejected_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

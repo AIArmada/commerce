@@ -11,9 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_search_documents', 'event_search_documents'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_search_documents', 'event_search_documents'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('searchable_type')->index();
             $table->string('searchable_id')->index();
@@ -24,13 +22,13 @@ return new class extends Migration
             $table->string('title')->nullable();
             $table->text('summary')->nullable();
             $table->text('body')->nullable();
-            $table->{$jsonType}('keywords')->nullable();
-            $table->{$jsonType}('facets')->nullable();
-            $table->{$jsonType}('coordinates')->nullable();
+            $table->jsonb('keywords')->nullable();
+            $table->jsonb('facets')->nullable();
+            $table->jsonb('coordinates')->nullable();
             $table->timestampTz('indexed_at')->nullable();
             $table->timestampTz('stale_at')->nullable();
             $table->string('status')->index();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
             $table->unique(
                 ['searchable_type', 'searchable_id', 'document_type'],
@@ -38,9 +36,7 @@ return new class extends Migration
             );
         });
 
-        if (DB::getDriverName() === 'pgsql' && commerce_json_column_type('events', 'jsonb') === 'jsonb') {
-            $searchTable = config('events.database.tables.event_search_documents', 'event_search_documents');
-            DB::statement("CREATE INDEX {$searchTable}_facets_gin_default_idx ON {$searchTable} USING GIN (facets)");
-        }
+        $searchTable = config('events.database.tables.event_search_documents', 'event_search_documents');
+        DB::statement("CREATE INDEX {$searchTable}_facets_gin_default_idx ON {$searchTable} USING GIN (facets)");
     }
 };

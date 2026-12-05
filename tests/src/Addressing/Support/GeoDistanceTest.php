@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Addressing\Support\GeoDistance;
+use Illuminate\Support\Facades\DB;
 
 it('computes a symmetric bounding box for positive radius', function (): void {
     $box = GeoDistance::boundingBox(3.1390, 101.6869, 25.0);
@@ -32,24 +33,18 @@ it('clamps bounding box safely near poles and antimeridian', function (): void {
     ]);
 });
 
-it('builds driver-specific clamped haversine SQL and matching bindings', function (): void {
-    $sqliteSql = GeoDistance::haversineSql('addresses.latitude', 'addresses.longitude', 'sqlite');
-    $pgsqlSql = GeoDistance::haversineSql('addresses.latitude', 'addresses.longitude', 'pgsql');
+it('builds PostgreSQL clamped haversine SQL and matching bindings', function (): void {
+    $pgsqlSql = GeoDistance::haversineSql('addresses.latitude', 'addresses.longitude');
 
-    expect($sqliteSql)
-        ->toContain('min(1.0, max(-1.0,')
+    expect($pgsqlSql)
         ->toContain('acos(')
-        ->and($pgsqlSql)
         ->toContain('least(1.0, greatest(-1.0,')
         ->and(GeoDistance::haversineBindings(3.1390, 101.6869))
         ->toBe([3.1390, 101.6869, 3.1390]);
 
-    $pdo = new PDO('sqlite::memory:');
-    $literalSql = GeoDistance::haversineSql('3.1390', '101.6869', 'sqlite');
-    $stmt = $pdo->prepare("SELECT {$literalSql} AS distance_km");
-    $stmt->execute(GeoDistance::haversineBindings(3.1390, 101.6869));
+    $literalSql = GeoDistance::haversineSql('3.1390', '101.6869');
 
-    expect((float) $stmt->fetchColumn())->toBeLessThan(0.0001);
+    expect((float) DB::scalar("SELECT {$literalSql} AS distance_km", GeoDistance::haversineBindings(3.1390, 101.6869)))->toBeLessThan(0.0001);
 });
 
 it('includes all longitudes when a search circle reaches a pole', function (): void {

@@ -20,7 +20,6 @@ return new class extends Migration
         $statusTable = $tables['doc_status_histories'] ?? $tablePrefix . 'doc_status_histories';
 
         Schema::create($templatesTable, function (Blueprint $table) use ($templatesTable): void {
-            $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('owner_scope', 64)->default('global');
@@ -29,8 +28,8 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->string('doc_type')->default('invoice');
             $table->boolean('is_default')->default(false);
-            $table->{$jsonType}('layout');
-            $table->{$jsonType}('settings')->nullable();
+            $table->jsonb('layout');
+            $table->jsonb('settings')->nullable();
             $table->timestampsTz();
 
             $table->index('is_default', $templatesTable . '_is_default_index');
@@ -39,7 +38,6 @@ return new class extends Migration
         });
 
         Schema::create($docsTable, function (Blueprint $table) use ($docsTable): void {
-            $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('owner_scope', 64)->default('global');
@@ -60,13 +58,13 @@ return new class extends Migration
             $table->unsignedBigInteger('discount_amount_minor')->default(0);
             $table->unsignedBigInteger('total_minor')->default(0);
             $table->string('currency', 3)->default('MYR');
-            $table->{$jsonType}('body')->nullable();
+            $table->jsonb('body')->nullable();
             $table->text('notes')->nullable();
             $table->text('terms')->nullable();
-            $table->{$jsonType}('customer_data')->nullable();
-            $table->{$jsonType}('company_data')->nullable();
-            $table->{$jsonType}('items')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('customer_data')->nullable();
+            $table->jsonb('company_data')->nullable();
+            $table->jsonb('items')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->string('pdf_path')->nullable();
             $table->char('pdf_fingerprint', 64)->nullable();
             $table->timestampsTz();
@@ -82,12 +80,11 @@ return new class extends Migration
         });
 
         Schema::create($shareLinksTable, function (Blueprint $table) use ($shareLinksTable): void {
-            $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('doc_id');
             $table->string('token_hash', 64)->unique($shareLinksTable . '_token_hash_unique');
-            $table->{$jsonType}('allowed_actions');
+            $table->jsonb('allowed_actions');
             $table->timestampTz('expires_at')->nullable();
             $table->timestampTz('revoked_at')->nullable();
             $table->unsignedInteger('access_count')->default(0);

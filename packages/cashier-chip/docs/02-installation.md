@@ -31,7 +31,6 @@ return [
     // Database
     'database' => [
         'table_prefix' => env('CASHIER_CHIP_TABLE_PREFIX', 'cashier_chip_'),
-        'json_column_type' => env('CASHIER_CHIP_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'subscriptions' => 'cashier_chip_subscriptions',
             'subscription_items' => 'cashier_chip_subscription_items',

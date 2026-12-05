@@ -473,7 +473,7 @@ it('fails fast on orphaned owner tuples before running callbacks', function (): 
 
     DB::table('batch_runner_fixtures')->insert([
         ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(), 'label' => 'owner'],
-        ['owner_type' => $owner->getMorphClass(), 'owner_id' => 999999, 'label' => 'orphan'],
+        ['owner_type' => $owner->getMorphClass(), 'owner_id' => '018f0000-0000-7000-8000-000000000455', 'label' => 'orphan'],
     ]);
 
     batchRunnerWithoutOwner();

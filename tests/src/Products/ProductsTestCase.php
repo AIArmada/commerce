@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Products;
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -38,7 +39,7 @@ abstract class ProductsTestCase extends Orchestra
         Schema::dropIfExists('media');
         Schema::create('media', function (Blueprint $table): void {
             $table->id();
-            $table->morphs('model');
+            $table->uuidMorphs('model');
             $table->uuid()->nullable()->unique();
             $table->string('collection_name');
             $table->string('name');
@@ -47,10 +48,10 @@ abstract class ProductsTestCase extends Orchestra
             $table->string('disk');
             $table->string('conversions_disk')->nullable();
             $table->unsignedBigInteger('size');
-            $table->json('manipulations');
-            $table->json('custom_properties');
-            $table->json('generated_conversions');
-            $table->json('responsive_images');
+            $table->jsonb('manipulations');
+            $table->jsonb('custom_properties');
+            $table->jsonb('generated_conversions');
+            $table->jsonb('responsive_images');
             $table->unsignedInteger('order_column')->nullable()->index();
             $table->nullableTimestamps();
         });
@@ -60,8 +61,8 @@ abstract class ProductsTestCase extends Orchestra
 
         Schema::create('tags', function (Blueprint $table): void {
             $table->id();
-            $table->json('name');
-            $table->json('slug');
+            $table->jsonb('name');
+            $table->jsonb('slug');
             $table->string('type')->nullable();
             $table->integer('order_column')->nullable();
             $table->timestamps();
@@ -69,7 +70,7 @@ abstract class ProductsTestCase extends Orchestra
 
         Schema::create('taggables', function (Blueprint $table): void {
             $table->unsignedBigInteger('tag_id');
-            $table->morphs('taggable');
+            $table->uuidMorphs('taggable');
             $table->unique(['tag_id', 'taggable_id', 'taggable_type']);
         });
 
@@ -97,11 +98,7 @@ abstract class ProductsTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
 
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
 
         $app['config']->set('cache.default', 'array');
         $app['config']->set('session.driver', 'array');

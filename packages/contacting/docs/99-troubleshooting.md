@@ -70,16 +70,7 @@ This is by design. Snapshots are point-in-time historical copies. The `payload` 
 
 If the source contact changes, the existing snapshot remains unchanged. Create a new snapshot if you need an updated copy.
 
-## Config JSON Type Mismatch
+## JSONB column mismatch
 
-If you see column type errors in migrations, check the `json_column_type` config:
+Ensure the schema was created from the current PostgreSQL migrations.
 
-```php
-config('contacting.database.json_column_type') // 'json' or 'jsonb'
-```
-
-SQLite supports `json` but not `jsonb`. Set it in your `.env` or test config:
-
-```env
-CONTACTING_JSON_COLUMN_TYPE=json
-```

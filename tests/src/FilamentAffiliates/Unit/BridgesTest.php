@@ -29,9 +29,9 @@ beforeEach(function (): void {
         $table->string('owner_scope')->nullable();
         $table->string('identifier');
         $table->string('instance')->default('default');
-        $table->json('items')->nullable();
-        $table->json('conditions')->nullable();
-        $table->json('metadata')->nullable();
+        $table->jsonb('items')->nullable();
+        $table->jsonb('conditions')->nullable();
+        $table->jsonb('metadata')->nullable();
         $table->unsignedInteger('items_count')->default(0);
         $table->unsignedInteger('quantity')->default(0);
         $table->bigInteger('subtotal')->default(0);

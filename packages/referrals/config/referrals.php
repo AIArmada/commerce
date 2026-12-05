@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 return [
     'database' => [
-        'json_column_type' => env('REFERRALS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'programs' => 'referral_programs',
             'invites' => 'referral_invites',

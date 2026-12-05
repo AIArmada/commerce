@@ -178,19 +178,9 @@ The `address_areas` table has a unique constraint on `(source, source_id)`. If y
 
 When importing areas with a parent hierarchy, ensure parents are imported before their children, or use a `parent_source_id` that already exists in the database. The import action resolves parents by `source + parent_source_id` lookup.
 
-## JSON Column Type Issues
+## JSONB column issues
 
-If you get JSON encoding errors, ensure your database supports the configured column type. For PostgreSQL:
-
-```env
-ADDRESSING_JSON_COLUMN_TYPE=jsonb
-```
-
-For SQLite:
-
-```env
-ADDRESSING_JSON_COLUMN_TYPE=json
-```
+Ensure the schema was created from the current PostgreSQL migrations.
 
 ## Navigation URL Not Showing
 

@@ -92,7 +92,13 @@ describe('AffiliateCommissionTemplate Model', function (): void {
             $customTiers
         ));
 
-        expect($template->rules['volume_tiers'])->toBe($customTiers);
+        $sortKeys = static function (array $tier): array {
+            ksort($tier);
+
+            return $tier;
+        };
+
+        expect(array_map($sortKeys, $template->rules['volume_tiers']))->toBe(array_map($sortKeys, $customTiers));
     });
 
     it('creates MLM template with override percentages', function (): void {

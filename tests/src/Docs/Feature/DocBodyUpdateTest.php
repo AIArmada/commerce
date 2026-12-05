@@ -22,7 +22,7 @@ it('stores a rich content array body unchanged on update', function (): void {
 
     $updated = app(DocumentRecords::class)->update($doc, ['body' => $body]);
 
-    expect($updated->fresh()->body)->toBe($body);
+    expect($updated->fresh()->body)->toEqual($body);
 });
 
 it('normalizes an html string body to the stored array shape on update', function (): void {

@@ -15,6 +15,7 @@ use AIArmada\Cart\Facades\Cart;
 use AIArmada\Checkout\CheckoutServiceProvider;
 use AIArmada\Chip\ChipServiceProvider;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use AIArmada\CommerceSupport\SupportServiceProvider;
@@ -264,12 +265,7 @@ abstract class TestCase extends Orchestra
 
         $app['config']->set('affiliates.registration.approval_mode', 'admin');
 
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-            'foreign_key_constraints' => true,
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
 
         $app['config']->set('activitylog.default_auth_driver', null);
         $app['config']->set('activitylog.enabled', false);
@@ -533,10 +529,10 @@ abstract class TestCase extends Orchestra
             $table->string('disk');
             $table->string('conversions_disk')->nullable();
             $table->unsignedBigInteger('size');
-            $table->json('manipulations');
-            $table->json('custom_properties');
-            $table->json('generated_conversions');
-            $table->json('responsive_images');
+            $table->jsonb('manipulations');
+            $table->jsonb('custom_properties');
+            $table->jsonb('generated_conversions');
+            $table->jsonb('responsive_images');
             $table->unsignedInteger('order_column')->nullable()->index();
             $table->nullableTimestamps();
         });
@@ -554,7 +550,7 @@ abstract class TestCase extends Orchestra
             $table->uuid('id')->primary();
             $table->string('type');
             $table->uuidMorphs('notifiable');
-            $table->json('data');
+            $table->jsonb('data');
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });
@@ -636,12 +632,12 @@ abstract class TestCase extends Orchestra
             $table->string('owner_id')->nullable();
             $table->string('owner_scope')->default('global');
             $table->string('instance')->default('default')->index();
-            $table->json('items')->nullable();
-            $table->json('conditions')->nullable();
-            $table->json('metadata')->nullable();
+            $table->jsonb('items')->nullable();
+            $table->jsonb('conditions')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->boolean('is_collaborative')->default(false);
             $table->uuid('owner_user_id')->nullable();
-            $table->json('collaborators')->nullable();
+            $table->jsonb('collaborators')->nullable();
             $table->integer('max_collaborators')->default(5);
             $table->string('collaboration_mode', 20)->default('edit');
             $table->bigInteger('version')->default(1)->index();
@@ -666,7 +662,7 @@ abstract class TestCase extends Orchestra
 
             $table->string('type');
             $table->string('target');
-            $table->json('target_definition');
+            $table->jsonb('target_definition');
             $table->string('value');
 
             $table->string('operator')->nullable();
@@ -677,8 +673,8 @@ abstract class TestCase extends Orchestra
             $table->string('parsed_value')->nullable();
 
             $table->integer('order')->default(0);
-            $table->json('attributes')->nullable();
-            $table->json('rules')->nullable();
+            $table->jsonb('attributes')->nullable();
+            $table->jsonb('rules')->nullable();
 
             $table->boolean('is_global')->default(false);
             $table->boolean('is_active')->default(false);
@@ -716,9 +712,9 @@ abstract class TestCase extends Orchestra
             $table->unsignedBigInteger('savings')->default(0);
             $table->string('currency', 3)->default('USD');
 
-            $table->json('items')->nullable();
-            $table->json('conditions')->nullable();
-            $table->json('metadata')->nullable();
+            $table->jsonb('items')->nullable();
+            $table->jsonb('conditions')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestamp('last_activity_at')->nullable();
             $table->timestamp('checkout_started_at')->nullable();
@@ -752,8 +748,8 @@ abstract class TestCase extends Orchestra
             $table->string('name');
             $table->unsignedInteger('price');
             $table->unsignedInteger('quantity');
-            $table->json('attributes')->nullable();
-            $table->json('conditions')->nullable();
+            $table->jsonb('attributes')->nullable();
+            $table->jsonb('conditions')->nullable();
             $table->string('associated_model')->nullable();
             $table->timestamps();
 
@@ -772,7 +768,7 @@ abstract class TestCase extends Orchestra
             $table->string('name');
             $table->string('type');
             $table->string('target');
-            $table->json('target_definition');
+            $table->jsonb('target_definition');
             $table->string('value');
             $table->string('operator')->nullable();
             $table->boolean('is_charge')->default(false);
@@ -781,9 +777,9 @@ abstract class TestCase extends Orchestra
             $table->boolean('is_percentage')->default(false);
             $table->boolean('is_global')->default(false);
             $table->string('parsed_value')->nullable();
-            $table->json('rules')->nullable();
+            $table->jsonb('rules')->nullable();
             $table->integer('order')->default(0);
-            $table->json('attributes')->nullable();
+            $table->jsonb('attributes')->nullable();
             $table->string('item_id')->nullable()->index();
             $table->timestamps();
 
@@ -806,8 +802,8 @@ abstract class TestCase extends Orchestra
             $table->nullableUuidMorphs('owner');
             $table->string('event_type', 100)->index();
             $table->uuid('event_id')->unique();
-            $table->json('payload');
-            $table->json('metadata')->nullable();
+            $table->jsonb('payload');
+            $table->jsonb('metadata')->nullable();
             $table->unsignedBigInteger('aggregate_version');
             $table->unsignedBigInteger('stream_position');
             $table->timestamp('occurred_at')->index();
@@ -830,7 +826,7 @@ abstract class TestCase extends Orchestra
             $table->string('detector')->index();
             $table->unsignedSmallInteger('score')->index();
             $table->string('message');
-            $table->json('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamp('created_at')->nullable()->index();
         });
 
@@ -883,7 +879,7 @@ abstract class TestCase extends Orchestra
                 $table->timestampTz('marketing_revoked_at')->nullable();
                 $table->boolean('is_guest')->default(false)->index();
                 $table->nullableUuidMorphs('owner');
-                $table->json('metadata')->nullable();
+                $table->jsonb('metadata')->nullable();
                 $table->timestamps();
             });
         }
@@ -897,8 +893,8 @@ abstract class TestCase extends Orchestra
         if (! Schema::hasTable('tags')) {
             Schema::create('tags', function (Blueprint $table): void {
                 $table->id();
-                $table->json('name');
-                $table->json('slug');
+                $table->jsonb('name');
+                $table->jsonb('slug');
                 $table->string('type')->nullable();
                 $table->integer('order_column')->nullable();
                 $table->timestamps();
@@ -943,12 +939,12 @@ abstract class TestCase extends Orchestra
                 $table->string('slug')->unique();
                 $table->string('type')->nullable();
                 $table->text('description')->nullable();
-                $table->json('conditions')->nullable();
+                $table->jsonb('conditions')->nullable();
                 $table->boolean('is_active')->default(true);
                 $table->boolean('is_automatic')->default(true);
                 $table->integer('priority')->default(0);
                 $table->nullableUuidMorphs('owner');
-                $table->json('metadata')->nullable();
+                $table->jsonb('metadata')->nullable();
                 $table->timestamps();
             });
         }
@@ -962,7 +958,7 @@ abstract class TestCase extends Orchestra
                 $table->boolean('is_internal')->default(true);
                 $table->boolean('is_pinned')->default(false);
                 $table->nullableUuidMorphs('created_by');
-                $table->json('metadata')->nullable();
+                $table->jsonb('metadata')->nullable();
                 $table->timestamps();
             });
         }
@@ -1012,7 +1008,7 @@ abstract class TestCase extends Orchestra
             $table->string('currency', 3)->default('MYR');
             $table->text('notes')->nullable();
             $table->text('internal_notes')->nullable();
-            $table->json('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamp('paid_at')->nullable()->index();
             $table->timestamp('shipped_at')->nullable();
             $table->timestamp('delivered_at')->nullable();
@@ -1037,18 +1033,18 @@ abstract class TestCase extends Orchestra
             $table->string('name');
             $table->string('sku')->nullable();
             $table->integer('quantity')->default(1);
-            $table->integer('unit_price')->default(0);
-            $table->integer('discount_amount')->default(0);
-            $table->integer('tax_amount')->default(0);
-            $table->integer('total')->default(0);
+            $table->unsignedBigInteger('unit_price')->default(0);
+            $table->unsignedBigInteger('discount_amount')->default(0);
+            $table->unsignedBigInteger('tax_amount')->default(0);
+            $table->unsignedBigInteger('total')->default(0);
             $table->string('currency')->default('MYR');
             $table->string('status', 30)->default('active')->index();
             $table->timestampTz('shipped_at')->nullable();
             $table->timestampTz('delivered_at')->nullable();
             $table->timestampTz('returned_at')->nullable();
             $table->timestampTz('canceled_at')->nullable();
-            $table->json('options')->nullable();
-            $table->json('metadata')->nullable();
+            $table->jsonb('options')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamps();
         });
 
@@ -1058,11 +1054,11 @@ abstract class TestCase extends Orchestra
             $table->nullableUuidMorphs('owner');
             $table->string('gateway', 50);
             $table->string('transaction_id')->nullable();
-            $table->integer('amount')->default(0);
+            $table->unsignedBigInteger('amount')->default(0);
             $table->string('currency', 3)->default('MYR');
             $table->string('status', 20)->default('pending');
             $table->text('failure_reason')->nullable();
-            $table->json('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamp('paid_at')->nullable();
             $table->timestampTz('failed_at')->nullable();
             $table->timestampTz('refunded_at')->nullable();
@@ -1077,12 +1073,12 @@ abstract class TestCase extends Orchestra
             $table->string('gateway', 50);
             $table->string('transaction_id')->nullable();
             $table->string('allocation_key')->nullable();
-            $table->integer('amount')->default(0);
+            $table->unsignedBigInteger('amount')->default(0);
             $table->string('currency', 3)->default('MYR');
             $table->string('status', 20)->default('pending');
             $table->string('reason');
             $table->text('notes')->nullable();
-            $table->json('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamp('refunded_at')->nullable();
             $table->timestampTz('failed_at')->nullable();
             $table->timestampTz('provider_submission_started_at')->nullable();
@@ -1118,16 +1114,16 @@ abstract class TestCase extends Orchestra
             $table->string('current_step')->nullable();
             $table->string('error_message')->nullable();
 
-            $table->json('cart_snapshot')->nullable();
-            $table->json('step_states')->nullable();
+            $table->jsonb('cart_snapshot')->nullable();
+            $table->jsonb('step_states')->nullable();
 
-            $table->json('shipping_data')->nullable();
-            $table->json('billing_data')->nullable();
+            $table->jsonb('shipping_data')->nullable();
+            $table->jsonb('billing_data')->nullable();
 
-            $table->json('pricing_data')->nullable();
-            $table->json('discount_data')->nullable();
-            $table->json('tax_data')->nullable();
-            $table->json('payment_data')->nullable();
+            $table->jsonb('pricing_data')->nullable();
+            $table->jsonb('discount_data')->nullable();
+            $table->jsonb('tax_data')->nullable();
+            $table->jsonb('payment_data')->nullable();
 
             $table->string('payment_redirect_url', 2048)->nullable();
             $table->unsignedSmallInteger('payment_attempts')->default(0);

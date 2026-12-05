@@ -10,18 +10,16 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('links', 'jsonb');
-
-        Schema::create(config('links.database.tables.links', 'tracked_links'), function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create(config('links.database.tables.links', 'tracked_links'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('name');
             $table->string('slug')->unique();
             $table->string('slug_prefix', 40)->nullable();
             $table->text('destination_url');
-            $table->{$jsonColumnType}('utm_defaults')->nullable();
+            $table->jsonb('utm_defaults')->nullable();
             $table->nullableUuidMorphs('subject');
-            $table->{$jsonColumnType}('parameters')->nullable();
+            $table->jsonb('parameters')->nullable();
             $table->boolean('require_signature')->default(false);
             $table->unsignedInteger('max_clicks')->nullable();
             $table->unsignedBigInteger('total_clicks')->default(0);

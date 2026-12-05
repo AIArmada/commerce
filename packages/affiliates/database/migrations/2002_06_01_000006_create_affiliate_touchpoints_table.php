@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('affiliates');
-
-        Schema::create(config('affiliates.database.tables.touchpoints', 'affiliate_touchpoints'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('affiliates.database.tables.touchpoints', 'affiliate_touchpoints'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_attribution_id')->index();
             $table->foreignUuid('affiliate_id')->index();
@@ -40,7 +38,7 @@ return new class extends Migration
             $table->string('ip_address', 64)->nullable()->index();
             $table->string('user_agent', 512)->nullable();
             $table->string('fingerprint', 128)->nullable()->index();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampTz('touched_at')->nullable()->index();
             $table->timestampsTz();
 

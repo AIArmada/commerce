@@ -109,6 +109,8 @@ class AddressSnapshot extends Model
         return [
             'formatted_lines' => 'array',
             'components' => 'array',
+            'latitude' => 'float',
+            'longitude' => 'float',
             'metadata' => 'array',
             'navigation_links' => 'array',
         ];

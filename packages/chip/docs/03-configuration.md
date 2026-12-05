@@ -11,17 +11,14 @@ The `config/chip.php` file contains all package settings organized by concern.
 ```php
 'database' => [
     'table_prefix' => env('CHIP_TABLE_PREFIX', 'chip_'),
-    'json_column_type' => env('CHIP_JSON_COLUMN_TYPE', 'jsonb'),
 ],
 ```
 
 | Key | Description | Default |
 |-----|-------------|---------|
 | `table_prefix` | Prefix for all CHIP tables | `chip_` |
-| `json_column_type` | JSON column type for package JSON columns | `jsonb` |
 
-`commerce_json_column_type('chip')` resolves the column type from `CHIP_JSON_COLUMN_TYPE`, then
-`COMMERCE_JSON_COLUMN_TYPE`, then `chip.database.json_column_type`, defaulting to `jsonb`.
+All database JSON columns use PostgreSQL JSONB.
 
 ## Credentials / API
 

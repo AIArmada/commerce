@@ -86,7 +86,7 @@ class CustomChipStatsWidget extends StatsOverviewWidget
             ->whereIn('status', ['paid', 'cleared', 'settled'])
             ->where('is_test', false);
 
-        $revenueMinor = (int) $query->sum(DB::raw(PurchaseRevenueExpressions::totalMinor($query)));
+        $revenueMinor = (int) $query->sum(DB::raw(PurchaseRevenueExpressions::totalMinor()));
 
         return [
             Stat::make('Lifetime Revenue', MoneyFormatter::formatMinor(

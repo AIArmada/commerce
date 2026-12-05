@@ -9,7 +9,6 @@ $tablePrefix = env('DOCS_TABLE_PREFIX', 'docs_');
 return [
     'database' => [
         'table_prefix' => $tablePrefix,
-        'json_column_type' => env('DOCS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'docs' => env('DOCS_TABLE', $tablePrefix . 'docs'),
             'doc_templates' => env('DOC_TEMPLATES_TABLE', $tablePrefix . 'doc_templates'),

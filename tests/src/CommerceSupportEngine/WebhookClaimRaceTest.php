@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Features\Webhooks\Actions\ProcessWebhookCallAction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -41,22 +42,14 @@ function runWebhookRaceCall(WebhookCall $call): bool
 }
 
 it('atomically deduplicates concurrent PostgreSQL webhook claims and supersedes failed holders', function (): void {
-    if (getenv('DB_CONNECTION') !== 'pgsql' || ! function_exists('pcntl_fork')) {
-        $this->markTestSkipped('Run with DB_CONNECTION=pgsql and the pcntl extension.');
+    if (! function_exists('pcntl_fork')) {
+        $this->markTestSkipped('Run with the pcntl extension.');
     }
 
     $schema = 'webhook_race_' . bin2hex(random_bytes(8));
     $previousDefault = DB::getDefaultConnection();
 
-    config()->set('database.connections.webhook_race', [
-        'driver' => 'pgsql',
-        'host' => getenv('DB_HOST') ?: '127.0.0.1',
-        'port' => getenv('DB_PORT') ?: '5432',
-        'database' => getenv('DB_DATABASE') ?: 'commerce_test',
-        'username' => getenv('DB_USERNAME') ?: 'postgres',
-        'password' => getenv('DB_PASSWORD') ?: '',
-        'search_path' => 'public',
-    ]);
+    config()->set('database.connections.webhook_race', [...PostgresTestDatabase::configuration(), 'search_path' => $schema]);
 
     DB::connection('webhook_race')->statement("CREATE SCHEMA {$schema}");
 

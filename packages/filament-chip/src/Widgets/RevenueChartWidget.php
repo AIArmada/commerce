@@ -129,7 +129,7 @@ final class RevenueChartWidget extends ChartWidget
 
         $windowStart = (int) $startDate->getTimestamp();
         $offsetSql = 'FLOOR((created_on - ?) / 86400)';
-        $totalSql = PurchaseRevenueExpressions::totalMinor($query);
+        $totalSql = PurchaseRevenueExpressions::totalMinor();
 
         $rows = $query
             ->selectRaw("{$offsetSql} AS day_offset, SUM({$totalSql}) AS day_revenue", [$windowStart])

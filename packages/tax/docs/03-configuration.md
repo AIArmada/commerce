@@ -25,7 +25,6 @@ return [
     |--------------------------------------------------------------------------
     */
     'database' => [
-        'json_column_type' => env('TAX_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'tax_zones' => $tablePrefix . 'tax_zones',
             'tax_rates' => $tablePrefix . 'tax_rates',
@@ -90,7 +89,6 @@ return [
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `database.json_column_type` | string | `'jsonb'` | JSON column type used by tax migrations |
 | `database.table_prefix` | string | `''` | Prefix applied to tax table names |
 | `database.tables.tax_zones` | string | `'tax_zones'` (with `table_prefix` prepended) | Tax zones table name |
 | `database.tables.tax_rates` | string | `'tax_rates'` (with `table_prefix` prepended) | Tax rates table name |
@@ -150,11 +148,7 @@ TAX_ON_SHIPPING=true
 TAX_OWNER_ENABLED=false
 TAX_OWNER_AUTO_ASSIGN=true
 
-# Database (for PostgreSQL)
-TAX_JSON_COLUMN_TYPE=jsonb
 
-# Commerce-wide JSON type (fallback)
-COMMERCE_JSON_COLUMN_TYPE=json
 ```
 
 ## Runtime Settings (Spatie)

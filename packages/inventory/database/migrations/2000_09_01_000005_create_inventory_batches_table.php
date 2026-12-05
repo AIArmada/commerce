@@ -28,7 +28,7 @@ return new class extends Migration
 
             $table->date('manufactured_at')->nullable();
             $table->date('received_at');
-            $table->date('expires_at')->nullable()->index();
+            $table->timestampTz('expires_at')->nullable()->index();
 
             $table->string('status')->default('active');
 
@@ -44,8 +44,7 @@ return new class extends Migration
             $table->string('recall_reason')->nullable();
             $table->timestampTz('recalled_at')->nullable();
 
-            $jsonType = commerce_json_column_type('inventory', 'jsonb');
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->nullableUuidMorphs('owner');
 

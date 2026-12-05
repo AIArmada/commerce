@@ -964,13 +964,13 @@ describe('role resource scope checks', function (): void {
 
         try {
             $registrar->teams = true;
-            setPermissionsTeamId('tenant-a');
+            setPermissionsTeamId('01920000-0000-7000-8000-000000000901');
             config()->set('authz.scopes.enforce', true);
             config()->set('filament-authz.central_app', false);
 
-            $inScope = Role::create(['name' => 'tenant-in-scope', 'guard_name' => 'web', $teamsKey => 'tenant-a']);
-            $crossTenant = Role::create(['name' => 'tenant-cross', 'guard_name' => 'web', $teamsKey => 'tenant-b']);
-            $padded = Role::create(['name' => ' ' . (string) config('authz.super_admin_role') . ' ', 'guard_name' => 'web', $teamsKey => 'tenant-a']);
+            $inScope = Role::create(['name' => 'tenant-in-scope', 'guard_name' => 'web', $teamsKey => '01920000-0000-7000-8000-000000000901']);
+            $crossTenant = Role::create(['name' => 'tenant-cross', 'guard_name' => 'web', $teamsKey => '01920000-0000-7000-8000-000000000902']);
+            $padded = Role::create(['name' => ' ' . (string) config('authz.super_admin_role') . ' ', 'guard_name' => 'web', $teamsKey => '01920000-0000-7000-8000-000000000901']);
 
             $user = User::query()->create([
                 'name' => 'Tenant Scope Actor',
@@ -1078,7 +1078,7 @@ describe('user resource tenant scope', function (): void {
             config()->set('authz.scopes.enforce', true);
             config()->set('filament-authz.central_app', false);
 
-            setPermissionsTeamId('tenant-a');
+            setPermissionsTeamId('01920000-0000-7000-8000-000000000901');
             $inScopeRole = Role::create(['name' => 'user_scope_a', 'guard_name' => 'web']);
 
             $inScopeUser = User::query()->create([
@@ -1088,7 +1088,7 @@ describe('user resource tenant scope', function (): void {
             ]);
             $inScopeUser->syncRoles([$inScopeRole->getKey()]);
 
-            setPermissionsTeamId('tenant-b');
+            setPermissionsTeamId('01920000-0000-7000-8000-000000000902');
             $outOfScopeRole = Role::create(['name' => 'user_scope_b', 'guard_name' => 'web']);
 
             $outOfScopeUser = User::query()->create([
@@ -1098,7 +1098,7 @@ describe('user resource tenant scope', function (): void {
             ]);
             $outOfScopeUser->syncRoles([$outOfScopeRole->getKey()]);
 
-            setPermissionsTeamId('tenant-a');
+            setPermissionsTeamId('01920000-0000-7000-8000-000000000901');
 
             $actor = User::query()->create([
                 'name' => 'Scope Actor',

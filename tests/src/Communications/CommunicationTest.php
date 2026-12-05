@@ -295,6 +295,6 @@ test('stores and retrieves metadata', function (): void {
     $this->communication->update(['metadata' => $metadata]);
     $fresh = Communication::find($this->communication->id);
 
-    expect($fresh->metadata)->toBe($metadata);
+    expect($fresh->metadata)->toEqual($metadata);
     expect($fresh->metadata['source'])->toBe('api');
 });

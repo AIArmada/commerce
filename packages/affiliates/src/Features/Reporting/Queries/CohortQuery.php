@@ -11,7 +11,6 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateCohortMember;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\Affiliates\Features\Reporting\Api\CohortApi;
 use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -474,13 +473,7 @@ final class CohortQuery implements CohortApi
         }
 
         $conversionsTable = $this->conversionTable();
-        $driver = ConnectionDriver::name($this->connection());
-
-        $monthExpression = match ($driver) {
-            'pgsql' => "to_char(occurred_at, 'YYYY-MM')",
-            'sqlite' => "strftime('%Y-%m', occurred_at)",
-            default => throw new RuntimeException("Unsupported database driver [{$driver}] for affiliate cohorts."),
-        };
+        $monthExpression = "to_char(occurred_at, 'YYYY-MM')";
 
         $rangeStart = $cohortDate->copy()->startOfMonth();
         $rangeEnd = $cohortDate->copy()->addMonths($maxMonth - 1)->endOfMonth();

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -11,21 +10,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('communications', 'jsonb');
         $tableName = (string) config('communications.database.tables.communications', 'communications');
 
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
-        $driver = ConnectionDriver::name($connection);
 
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Communication idempotency requires PostgreSQL or SQLite; database driver [%s] is not supported.',
-                $driver,
-            ));
-        }
-
-        $schema->create($tableName, function (Blueprint $table) use ($jsonType): void {
+        $schema->create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('batch_id')->nullable()->index();
@@ -50,7 +40,7 @@ return new class extends Migration
             $table->timestampTz('cancelled_at')->nullable();
             $table->timestampTz('failed_at')->nullable();
             $table->timestampTz('expires_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['status', 'scheduled_at']);

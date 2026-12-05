@@ -64,7 +64,7 @@ function growthProjectionDecompositionFixture(): array
 
     $identity = OwnerContext::withOwner($owner, fn (): SignalIdentity => SignalIdentity::query()->create([
         'tracked_property_id' => $trackedProperty->getKey(),
-        'external_id' => 'customer-growth-decomposition',
+        'external_id' => '01920000-0000-7000-8000-000000000718',
         'anonymous_id' => 'cart-growth-decomposition',
         'email' => 'growth-decomposition-customer@example.com',
     ]));
@@ -82,7 +82,7 @@ function growthProjectionDecompositionFixture(): array
 
     $source = OwnerContext::withOwner($owner, fn (): CheckoutSession => CheckoutSession::query()->create([
         'cart_id' => 'cart-growth-decomposition',
-        'customer_id' => 'customer-growth-decomposition',
+        'customer_id' => '01920000-0000-7000-8000-000000000718',
         'grand_total' => 29900,
         'currency' => 'MYR',
     ]));

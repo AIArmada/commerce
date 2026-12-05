@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Support;
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
@@ -51,22 +50,8 @@ final class TraceabilityLevelSelect
     /** @param Builder<InventoryLevel> $query */
     private static function searchInventoryableId(Builder $query, string $search): void
     {
-        $driver = ConnectionDriver::name($query->getConnection());
-
-        $column = match ($driver) {
-            'mysql', 'mariadb' => 'CAST(inventoryable_id AS CHAR)',
-            'pgsql', 'sqlite' => 'CAST(inventoryable_id AS TEXT)',
-            'sqlsrv' => 'CAST(inventoryable_id AS NVARCHAR(255))',
-            default => 'inventoryable_id',
-        };
-
-        $operator = $driver === 'pgsql' ? 'ILIKE' : 'LIKE';
-        $escape = in_array($driver, ['pgsql', 'sqlite', 'sqlsrv'], true)
-            ? ' ' . LikeSearch::escapeClause($query)
-            : '';
-
         $query->whereRaw(
-            "{$column} {$operator} ?{$escape}",
+            'CAST(inventoryable_id AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(),
             [LikeSearch::contains($search)],
         );
     }

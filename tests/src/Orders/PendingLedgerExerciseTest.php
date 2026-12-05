@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 
 it('fails closed after a crash between reserve and record until reconciliation resolves the ledger', function (): void {
     $ledger = new PurchaseIdempotencyLedger;
-    $brandId = 'ledger-brand';
+    $brandId = '01920000-0000-7000-8000-000000000601';
     $idempotencyKey = 'ledger-key-' . uniqid();
     $fingerprint = hash('sha256', 'ledger-payload');
 
@@ -30,7 +30,7 @@ it('fails closed after a crash between reserve and record until reconciliation r
     )))->toThrow(ChipValidationException::class, 'requires reconciliation');
 
     $resolvedPurchase = PurchaseData::from([
-        'id' => 'purchase-reconciled',
+        'id' => '01920000-0000-7000-8000-000000000706',
         'brand_id' => $brandId,
         'status' => 'created',
         'reference_generated' => 'ref-reconciled',
@@ -52,5 +52,5 @@ it('fails closed after a crash between reserve and record until reconciliation r
     ));
 
     expect($found)->toBeInstanceOf(PurchaseData::class)
-        ->and($found?->id)->toBe('purchase-reconciled');
+        ->and($found?->id)->toBe('01920000-0000-7000-8000-000000000706');
 });

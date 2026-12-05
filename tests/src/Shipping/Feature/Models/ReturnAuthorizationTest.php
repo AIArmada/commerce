@@ -16,7 +16,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('can create a return authorization with required fields', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -25,7 +25,7 @@ describe('ReturnAuthorization Model', function (): void {
         expect($rma->id)->toBeString();
         expect($rma->rma_number)->toStartWith('RMA-');
         expect($rma->owner_type)->toBe('TestOwner');
-        expect($rma->owner_id)->toBe('test-owner-123');
+        expect($rma->owner_id)->toBe('11111111-1111-4111-8111-000000000001');
         expect($rma->type)->toBe('refund');
         expect($rma->reason)->toBe('defective');
         expect($rma->status)->toBeInstanceOf(RmaDraft::class);
@@ -34,14 +34,14 @@ describe('ReturnAuthorization Model', function (): void {
     it('generates unique RMA numbers', function (): void {
         $rma1 = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
 
         $rma2 = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'exchange',
             'reason' => 'wrong_item',
         ]);
@@ -54,16 +54,16 @@ describe('ReturnAuthorization Model', function (): void {
     it('can create return authorization with all fields', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'rma_number' => 'RMA-CUSTOM-001',
-            'original_shipment_id' => 'shipment-123',
+            'original_shipment_id' => '01920000-0000-7000-8000-000000000701',
             'order_reference' => 'ORDER-456',
-            'customer_id' => 'customer-789',
+            'customer_id' => '01920000-0000-7000-8000-000000000702',
             'status' => 'approved',
             'type' => 'refund',
             'reason' => 'defective',
             'reason_details' => 'Item arrived damaged',
-            'approved_by' => 'admin@example.com',
+            'approved_by' => '01920000-0000-7000-8000-000000000722',
             'approved_at' => now(),
             'received_at' => now()->addDay(),
             'completed_at' => now()->addDays(2),
@@ -72,14 +72,14 @@ describe('ReturnAuthorization Model', function (): void {
         ]);
 
         expect($rma->rma_number)->toBe('RMA-CUSTOM-001');
-        expect($rma->original_shipment_id)->toBe('shipment-123');
+        expect($rma->original_shipment_id)->toBe('01920000-0000-7000-8000-000000000701');
         expect($rma->order_reference)->toBe('ORDER-456');
-        expect($rma->customer_id)->toBe('customer-789');
+        expect($rma->customer_id)->toBe('01920000-0000-7000-8000-000000000702');
         expect($rma->status)->toBeInstanceOf(RmaApproved::class);
         expect($rma->type)->toBe('refund');
         expect($rma->reason)->toBe('defective');
         expect($rma->reason_details)->toBe('Item arrived damaged');
-        expect($rma->approved_by)->toBe('admin@example.com');
+        expect($rma->approved_by)->toBe('01920000-0000-7000-8000-000000000722');
         expect($rma->approved_at)->not->toBeNull();
         expect($rma->received_at)->not->toBeNull();
         expect($rma->completed_at)->not->toBeNull();
@@ -90,7 +90,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('has correct relationships', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'reference' => 'SHIP-001',
             'carrier_code' => 'fedex',
             'origin_address' => ['name' => 'Origin'],
@@ -99,7 +99,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'original_shipment_id' => $shipment->id,
             'type' => 'refund',
             'reason' => 'defective',
@@ -112,7 +112,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('has status helper methods', function (): void {
         $pending = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'pending',
             'type' => 'refund',
             'reason' => 'defective',
@@ -120,7 +120,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         $approved = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'approved',
             'type' => 'refund',
             'reason' => 'defective',
@@ -128,7 +128,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         $completed = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'completed',
             'type' => 'refund',
             'reason' => 'defective',
@@ -150,7 +150,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('checks if return authorization is expired', function (): void {
         $expired = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'pending',
             'type' => 'refund',
             'reason' => 'defective',
@@ -159,7 +159,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         $notExpired = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'pending',
             'type' => 'refund',
             'reason' => 'defective',
@@ -168,7 +168,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         $noExpiry = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'approved',
             'type' => 'refund',
             'reason' => 'defective',
@@ -183,14 +183,14 @@ describe('ReturnAuthorization Model', function (): void {
     it('returns reason enum', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
 
         $invalidRma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'invalid_reason',
         ]);
@@ -202,7 +202,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('has pending and approved scopes', function (): void {
         ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => RmaPending::class,
             'type' => 'refund',
             'reason' => 'defective',
@@ -210,7 +210,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => RmaApproved::class,
             'type' => 'refund',
             'reason' => 'exchange',
@@ -218,7 +218,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'damaged',
         ]);
@@ -236,7 +236,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('cascades delete to items', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -265,14 +265,14 @@ describe('ReturnAuthorization Model', function (): void {
     it('resolves the linked return shipment through its feature API', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
 
         $returnShipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'reference' => 'RETURN-001',
             'carrier_code' => 'fedex',
             'shippable_type' => ReturnAuthorization::class,
@@ -289,14 +289,14 @@ describe('ReturnAuthorization Model', function (): void {
     it('does not delete an authorization while its return shipment exists', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
 
         $returnShipment = Shipment::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'reference' => 'RETURN-DELETE-GUARD',
             'carrier_code' => 'fedex',
             'shippable_type' => ReturnAuthorization::class,
@@ -314,7 +314,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('returns null when no return shipment exists', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -325,7 +325,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('has isRejected status helper', function (): void {
         $rejected = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'rejected',
             'type' => 'refund',
             'reason' => 'defective',
@@ -333,7 +333,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         $pending = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'pending',
             'type' => 'refund',
             'reason' => 'defective',
@@ -346,7 +346,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('has isReceived status helper', function (): void {
         $received = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'received',
             'type' => 'refund',
             'reason' => 'defective',
@@ -354,7 +354,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         $pending = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'pending',
             'type' => 'refund',
             'reason' => 'defective',
@@ -367,7 +367,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('has isCancelled status helper', function (): void {
         $cancelled = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'cancelled',
             'type' => 'refund',
             'reason' => 'defective',
@@ -375,7 +375,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         $pending = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'pending',
             'type' => 'refund',
             'reason' => 'defective',
@@ -388,7 +388,7 @@ describe('ReturnAuthorization Model', function (): void {
     it('returns false for isExpired when expires_at is null', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'status' => 'pending',
             'type' => 'refund',
             'reason' => 'defective',

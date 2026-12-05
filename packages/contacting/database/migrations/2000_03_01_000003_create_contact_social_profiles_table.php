@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -12,8 +11,6 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('contacting.database.tables.social_profiles', 'social_profiles');
-        $jsonColumnType = commerce_json_column_type('contacting', 'jsonb');
-
         $connection = Schema::getConnection();
         $validityIndexName = str_replace(['.', '-', ' '], '_', $tableName) . '_socialable_validity_index';
         $validityIndexColumns = [
@@ -21,7 +18,7 @@ return new class extends Migration
             'is_primary', 'valid_from', 'valid_until', 'sort_order',
         ];
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonColumnType, $tableName, $validityIndexColumns, $validityIndexName): void {
+        Schema::create($tableName, function (Blueprint $table) use ($tableName, $validityIndexColumns, $validityIndexName): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -47,7 +44,7 @@ return new class extends Migration
 
             $table->unsignedInteger('sort_order')->default(0);
 
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestamps();
 
@@ -70,18 +67,9 @@ return new class extends Migration
     {
         $connection = Schema::getConnection();
         $grammar = $connection->getQueryGrammar();
-        $driver = ConnectionDriver::name($connection);
         $base = str_replace(['.', '-', ' '], '_', $tableName);
 
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Contacting primary index migration cannot run on unsupported database driver [%s].',
-                $driver,
-            ));
-        }
-        $isPrimary = $driver === 'pgsql'
-            ? $grammar->wrap('is_primary') . ' IS TRUE'
-            : $grammar->wrap('is_primary') . ' = 1';
+        $isPrimary = $grammar->wrap('is_primary') . ' IS TRUE';
         $socialablePresent = $grammar->wrap('socialable_type') . ' IS NOT NULL AND '
             . $grammar->wrap('socialable_id') . ' IS NOT NULL';
         $connection->statement(sprintf(

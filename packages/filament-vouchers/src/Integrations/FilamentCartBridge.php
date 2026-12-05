@@ -7,7 +7,6 @@ namespace AIArmada\FilamentVouchers\Integrations;
 use AIArmada\Cart\Cart as LiveCart;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\FilamentCart\Resources\CartResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Support\VoucherCartConditionQuery;
@@ -298,11 +297,7 @@ final class FilamentCartBridge
             /** @var Builder<Model> $query */
             $query = $model::query();
             $query = CartSnapshotAccess::scope($query);
-            $driver = ConnectionDriver::name($query->getConnection());
-            $condition = match ($driver) {
-                'pgsql' => 'conditions::text ILIKE ?',
-                default => 'conditions LIKE ?',
-            };
+            $condition = 'conditions::text ILIKE ?';
 
             $cartsWithVouchers = $query
                 ->whereNotNull('conditions')

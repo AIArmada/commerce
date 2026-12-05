@@ -284,7 +284,7 @@ describe('approve', function (): void {
             'status' => ReorderSuggestionStatus::Pending,
         ]);
 
-        $result = $this->service->approve($suggestion, 'admin@example.com');
+        $result = $this->service->approve($suggestion, '01920000-0000-7000-8000-000000001001');
 
         expect($result)->toBeTrue();
         expect($suggestion->fresh()->status)->toBe(ReorderSuggestionStatus::Approved);
@@ -297,7 +297,7 @@ describe('bulkApprove', function (): void {
             'status' => ReorderSuggestionStatus::Pending,
         ]);
 
-        $approved = $this->service->bulkApprove($suggestions, 'admin@example.com');
+        $approved = $this->service->bulkApprove($suggestions, '01920000-0000-7000-8000-000000001001');
 
         expect($approved)->toBe(3);
     });

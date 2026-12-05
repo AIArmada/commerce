@@ -88,7 +88,7 @@ it('rejects malformed swatches and suppresses unsafe legacy styles', function ()
         ->toThrow(InvalidArgumentException::class, 'swatch_image');
 
     $legacy = OptionValue::withoutEvents(fn (): OptionValue => OptionValue::query()->create([
-        'option_id' => $option->id, 'name' => 'Legacy', 'swatch_color' => 'javascript:alert(1)',
+        'option_id' => $option->id, 'name' => 'Legacy', 'swatch_color' => 'red; x',
     ]));
 
     expect($legacy->getSwatchStyle())->toBeNull();

@@ -60,7 +60,7 @@ class AddressArea extends TransactionalDeletionModel
     #[Scope]
     protected function coveringPoint(Builder $query, float $latitude, float $longitude): void
     {
-        SpatialLocation::requireEnabled($query->getModel()->getConnection(), 'postgis');
+        SpatialLocation::requireEnabled('postgis');
         SpatialLocation::validateCoordinates($latitude, $longitude);
 
         $query->whereRaw(new IdentifierExpression('ST_Covers(%s, ST_SetSRID(ST_MakePoint(?, ?), 4326))', [$query->qualifyColumn('boundary')]), [$longitude, $latitude]);

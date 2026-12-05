@@ -33,7 +33,6 @@ $tablePrefix = 'inventory_';
         'reservations' => $tablePrefix . 'reservations',
         'operations' => $tablePrefix . 'operations',
     ],
-    'json_column_type' => 'jsonb',
 ],
 ```
 
@@ -41,7 +40,6 @@ $tablePrefix = 'inventory_';
 |--------|---------|-------------|
 | `table_prefix` | `inventory_` | Prefix for all inventory tables |
 | `tables` | Array | Override individual table names |
-| `json_column_type` | `jsonb` | JSON column type used by the inventory migrations |
 
 ## Defaults
 

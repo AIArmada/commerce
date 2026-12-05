@@ -10,11 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = (string) commerce_json_column_type('membership', 'jsonb');
-
         $tableName = (string) config('membership.database.tables.applications', 'membership_applications');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('subject_type');
@@ -29,7 +27,7 @@ return new class extends Migration
             $table->timestampTz('reviewed_at')->nullable();
             $table->timestampTz('cancelled_at')->nullable();
             $table->foreignUuid('cancelled_by')->nullable();
-            $table->{$jsonType}('meta')->nullable();
+            $table->jsonb('meta')->nullable();
             $table->timestampsTz();
 
             $table->index(['subject_type', 'subject_id', 'status']);

@@ -300,7 +300,7 @@ test('auto-capture skips notifications with existing communication id', function
     };
 
     $notification->withCommunicationContext(
-        communicationId: 'managed-comm-1',
+        communicationId: '11111111-1111-4111-8111-000000000001',
         deliveryIdsByChannel: ['mail' => 'managed-del-1'],
     );
 

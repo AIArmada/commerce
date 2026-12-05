@@ -7,7 +7,6 @@ $tablePrefix = env('REWARDS_TABLE_PREFIX', 'reward_');
 return [
 
     'database' => [
-        'json_column_type' => env('REWARDS_JSON_COLUMN_TYPE', 'jsonb'),
 
         'tables' => [
             'programs' => env('REWARDS_TABLE_PROGRAMS', $tablePrefix . 'programs'),

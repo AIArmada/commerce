@@ -10,11 +10,102 @@ use AIArmada\Cart\Exceptions\ProductNotPurchasableException;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\Buyable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Tests\Support\Cart\InMemoryStorage;
 
-/**
- * Create a mock buyable product for testing.
- */
+final class CartUnitTestBuyable extends Model implements Buyable
+{
+    public $timestamps = false;
+
+    public $incrementing = false;
+
+    protected $table = 'cart_unit_test_buyables';
+
+    protected $keyType = 'string';
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'stock' => 'integer',
+            'max_qty' => 'integer',
+            'purchasable' => 'boolean',
+        ];
+    }
+
+    public function getBuyableIdentifier(): string
+    {
+        return (string) $this->getKey();
+    }
+
+    public function getBuyableCatalogIdentifier(): ?string
+    {
+        return $this->getAttribute('catalog_id');
+    }
+
+    public function getBuyableName(): string
+    {
+        return (string) $this->getAttribute('name');
+    }
+
+    public function getBuyablePrice(): int
+    {
+        return (int) $this->getAttribute('price');
+    }
+
+    public function getBuyableCurrency(): string
+    {
+        return (string) $this->getAttribute('currency');
+    }
+
+    public function getBuyableStock(): ?int
+    {
+        return $this->getAttribute('stock');
+    }
+
+    public function canBePurchased(?int $quantity = null): bool
+    {
+        if (! (bool) $this->getAttribute('purchasable')) {
+            return false;
+        }
+
+        if ($quantity !== null && $this->getAttribute('stock') !== null && $quantity > $this->getAttribute('stock')) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function getBuyableAttributes(): array
+    {
+        return [
+            'sku' => 'TEST-SKU',
+            'weight' => 500,
+            'dimensions' => ['length' => 10, 'width' => 10, 'height' => 5],
+            'requires_shipping' => true,
+            'is_taxable' => true,
+            'tax_class' => 'standard',
+        ];
+    }
+
+    public function getBuyableMinimumQuantity(): int
+    {
+        return (int) $this->getAttribute('min_qty');
+    }
+
+    public function getBuyableMaximumQuantity(): ?int
+    {
+        return $this->getAttribute('max_qty');
+    }
+
+    public function getBuyableQuantityIncrement(): int
+    {
+        return (int) $this->getAttribute('increment');
+    }
+}
+
 function createTestBuyable(
     string $id = 'product-1',
     string $name = 'Test Product',
@@ -29,107 +120,39 @@ function createTestBuyable(
     ?string $ownerType = null,
     string | int | null $ownerId = null,
 ): Buyable {
-    return new class($id, $name, $price, $stock, $minQty, $maxQty, $increment, $purchasable, $currency, $catalogId, $ownerType, $ownerId) extends Model implements Buyable
-    {
-        public $timestamps = false;
-
-        protected $guarded = [];
-
-        public function __construct(
-            private string $buyableId = 'test-buyable',
-            private string $buyableName = 'Test buyable',
-            private int $buyablePrice = 0,
-            private ?int $buyableStock = null,
-            private int $minQty = 1,
-            private ?int $maxQty = null,
-            private int $increment = 1,
-            private bool $purchasable = true,
-            private string $currency = 'MYR',
-            private ?string $catalogId = null,
-            ?string $ownerType = null,
-            string | int | null $ownerId = null,
-        ) {
-            parent::__construct([
-                'id' => $buyableId,
-                'owner_type' => $ownerType,
-                'owner_id' => $ownerId,
-            ]);
-        }
-
-        public function getBuyableIdentifier(): string
-        {
-            return $this->buyableId;
-        }
-
-        public function getBuyableCatalogIdentifier(): ?string
-        {
-            return $this->catalogId;
-        }
-
-        public function getBuyableName(): string
-        {
-            return $this->buyableName;
-        }
-
-        public function getBuyablePrice(): int
-        {
-            return $this->buyablePrice;
-        }
-
-        public function getBuyableCurrency(): string
-        {
-            return $this->currency;
-        }
-
-        public function getBuyableStock(): ?int
-        {
-            return $this->buyableStock;
-        }
-
-        public function canBePurchased(?int $quantity = null): bool
-        {
-            if (! $this->purchasable) {
-                return false;
-            }
-
-            if ($quantity !== null && $this->buyableStock !== null && $quantity > $this->buyableStock) {
-                return false;
-            }
-
-            return true;
-        }
-
-        public function getBuyableAttributes(): array
-        {
-            return [
-                'sku' => 'TEST-SKU',
-                'weight' => 500,
-                'dimensions' => ['length' => 10, 'width' => 10, 'height' => 5],
-                'requires_shipping' => true,
-                'is_taxable' => true,
-                'tax_class' => 'standard',
-            ];
-        }
-
-        public function getBuyableMinimumQuantity(): int
-        {
-            return $this->minQty;
-        }
-
-        public function getBuyableMaximumQuantity(): ?int
-        {
-            return $this->maxQty;
-        }
-
-        public function getBuyableQuantityIncrement(): int
-        {
-            return $this->increment;
-        }
-    };
+    return CartUnitTestBuyable::query()->create([
+        'id' => $id,
+        'name' => $name,
+        'price' => $price,
+        'stock' => $stock,
+        'min_qty' => $minQty,
+        'max_qty' => $maxQty,
+        'increment' => $increment,
+        'purchasable' => $purchasable,
+        'currency' => $currency,
+        'catalog_id' => $catalogId,
+        'owner_type' => $ownerType,
+        'owner_id' => $ownerId,
+    ]);
 }
 
 describe('ManagesBuyables Trait', function (): void {
     beforeEach(function (): void {
+        Schema::create('cart_unit_test_buyables', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->string('name');
+            $table->integer('price');
+            $table->integer('stock')->nullable();
+            $table->integer('min_qty');
+            $table->integer('max_qty')->nullable();
+            $table->integer('increment');
+            $table->boolean('purchasable');
+            $table->string('currency');
+            $table->string('catalog_id')->nullable();
+            $table->string('owner_type')->nullable();
+            $table->string('owner_id')->nullable();
+        });
+
         $this->storage = new InMemoryStorage;
         $this->cart = new Cart($this->storage, 'user-buyable');
     });

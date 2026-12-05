@@ -11,7 +11,7 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -69,13 +69,22 @@ it('rejects duplicate addressable pivots and second primaries at the database', 
 
     Addressable::query()->create($attributes);
 
-    expect(fn (): mixed => Addressable::query()->create($attributes))
-        ->toThrow(QueryException::class);
+    expect(fn (): mixed => DB::transaction(fn () => Addressable::query()->create([...$attributes, 'is_primary' => false])))
+        ->toThrow(UniqueConstraintViolationException::class, 'addrbl_link_unique');
 
-    expect(fn (): mixed => Addressable::query()->create([
+    expect(fn (): mixed => DB::transaction(fn () => Addressable::query()->create([
         ...$attributes,
         'address_id' => $other->id,
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(UniqueConstraintViolationException::class, 'addrbl_single_primary_unique');
+
+    $secondary = Addressable::query()->create([
+        ...$attributes,
+        'address_id' => $other->id,
+        'is_primary' => false,
+    ]);
+
+    expect($secondary->is_primary)->toBeFalse()
+        ->and(Addressable::query()->where('addressable_id', $host->getKey())->count())->toBe(2);
 });
 
 it('dedupes global resolution gaps through the dedupe hash', function (): void {
@@ -97,17 +106,12 @@ it('dedupes global resolution gaps through the dedupe hash', function (): void {
 });
 
 it('creates functional lower indexes for name lookups', function (): void {
-    $driver = DB::connection()->getDriverName();
-
-    if ($driver !== 'sqlite') {
-        $this->markTestSkipped('Functional index assertion is SQLite-specific.');
-    }
-
-    $sql = DB::selectOne(
-        "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'countries_name_lower_index'",
+    $index = DB::selectOne(
+        'SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?',
+        ['countries_name_lower_index'],
     );
 
-    expect($sql?->sql)->toContain('LOWER');
+    expect(mb_strtolower((string) $index?->indexdef))->toContain('lower(');
 });
 
 it('no longer persists dropped address columns', function (): void {

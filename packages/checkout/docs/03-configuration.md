@@ -18,7 +18,6 @@ return [
     */
     'database' => [
         'table_prefix' => env('CHECKOUT_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', '')),
-        'json_column_type' => env('CHECKOUT_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'checkout_sessions' => 'checkout_sessions',
         ],
@@ -290,7 +289,6 @@ Checkout document generation is disabled by default. The `dispatch_documents` st
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `database.table_prefix` | string | `''` | Prefix for database tables |
-| `database.json_column_type` | string | `jsonb` | JSON column type used by the checkout migrations |
 | `database.tables.checkout_sessions` | string | `checkout_sessions` | Sessions table name |
 
 ### Default Settings
@@ -496,9 +494,6 @@ The resolved actor must also be owner-consistent with the session: an actor owne
 ```env
 # Currency
 CHECKOUT_CURRENCY=MYR
-
-# Storage / schema
-CHECKOUT_JSON_COLUMN_TYPE=jsonb
 
 # Payment gateway
 CHECKOUT_DEFAULT_GATEWAY=chip

@@ -15,12 +15,12 @@ it('converts a raced identity write into a domain exception', function (): void 
 
     $convert = new ReflectionMethod(OrderPayment::class, 'convertIdentityConflict');
 
-    $duplicate = new UniqueConstraintViolationException('testing', 'insert into order_payments', [], new Exception('duplicate', 23000));
+    $duplicate = new UniqueConstraintViolationException('testing', 'insert into order_payments', [], new Exception('duplicate', 23505));
 
     expect(fn () => $convert->invoke($payment, $duplicate))
         ->toThrow(PaymentIdentityConflict::class, 'already exists');
 
-    $other = new QueryException('testing', 'insert into order_payments', [], new Exception('foreign key violation', 23000));
+    $other = new QueryException('testing', 'insert into order_payments', [], new Exception('foreign key violation', 23503));
 
     expect(fn () => $convert->invoke($payment, $other))
         ->toThrow(QueryException::class);

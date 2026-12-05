@@ -104,8 +104,6 @@ JNT_PRIVATE_KEY=your-private-key
 JNT_CUSTOMER_CODE=your-customer-code
 JNT_PASSWORD=your-password
 
-# Database (PostgreSQL users)
-COMMERCE_JSON_COLUMN_TYPE=jsonb
 ```
 
 ### 4. Register Filament Plugins
@@ -185,12 +183,7 @@ Ensure package discovery is enabled in `composer.json`:
 2. Clear component cache: `php artisan filament:cache-components`
 3. Clear config cache: `php artisan config:clear`
 
-### PostgreSQL JSONB Issues
+### PostgreSQL JSONB issues
 
-Set the environment variable before running migrations:
+Ensure the schema was created from the current PostgreSQL migrations.
 
-```env
-COMMERCE_JSON_COLUMN_TYPE=jsonb
-```
-
-If migrations already ran with `json`, create a migration to alter columns.

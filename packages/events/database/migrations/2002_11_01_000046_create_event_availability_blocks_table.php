@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_availability_blocks', 'event_availability_blocks'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_availability_blocks', 'event_availability_blocks'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('blockable_type')->index();
             $table->string('blockable_id')->index();
@@ -31,7 +29,7 @@ return new class extends Migration
             $table->timestampTz('released_at')->nullable();
             $table->timestampTz('expired_at')->nullable();
             $table->timestampTz('archived_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

@@ -7,7 +7,6 @@
  * @see https://github.com/aiarmada/engagement/docs
  */
 declare(strict_types=1);
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -16,17 +15,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('engagement', 'jsonb');
         $tableName = (string) config('engagement.database.tables.reminders', 'reminders');
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
-        $driver = ConnectionDriver::name($connection);
 
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf('Engagement reminder identity migration cannot run on unsupported database driver [%s].', $driver));
-        }
-
-        $schema->create($tableName, function (Blueprint $table) use ($jsonType): void {
+        $schema->create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('remindable_type')->index();
             $table->uuid('remindable_id')->index();
@@ -47,7 +40,7 @@ return new class extends Migration
             $table->timestampTz('failed_at')->nullable();
             $table->timestampTz('expires_at')->nullable();
             $table->text('failure_reason')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->uuid('claim_token')->nullable();
             $table->timestampTz('claimed_at')->nullable();
             $table->timestampTz('claim_expires_at')->nullable();

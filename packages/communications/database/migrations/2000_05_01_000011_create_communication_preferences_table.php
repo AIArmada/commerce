@@ -10,10 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('communications', 'jsonb');
         $tableName = config('communications.database.tables.preferences', 'communication_preferences');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('recipient_type');
@@ -33,7 +32,7 @@ return new class extends Migration
             $table->timestampTz('opted_out_at')->nullable();
             $table->timestampTz('verified_at')->nullable();
             $table->string('source')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['recipient_type', 'recipient_id']);

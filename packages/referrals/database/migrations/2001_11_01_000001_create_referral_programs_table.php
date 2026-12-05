@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = (string) commerce_json_column_type('referrals', (string) config('referrals.database.json_column_type', 'jsonb'));
-
-        Schema::create(config('referrals.database.tables.programs', 'referral_programs'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('referrals.database.tables.programs', 'referral_programs'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $ownerTypeColumn = (string) config('referrals.owner.owner_type_column', 'owner_type');
@@ -33,12 +31,12 @@ return new class extends Migration
             $table->unsignedInteger('invite_expiry_days')->nullable();
             $table->unsignedInteger('max_invites_per_referrer')->nullable();
             $table->unsignedInteger('max_qualified_per_referrer_per_month')->nullable();
-            $table->{$jsonType}('referrer_reward')->nullable();
-            $table->{$jsonType}('referee_reward')->nullable();
+            $table->jsonb('referrer_reward')->nullable();
+            $table->jsonb('referee_reward')->nullable();
             $table->char('currency', 3);
             $table->timestampTz('starts_at')->nullable();
             $table->timestampTz('ends_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

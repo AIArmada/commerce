@@ -21,6 +21,7 @@ use AIArmada\Pricing\Support\ResolvesEffectiveAt;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 
 final class PriceCalculator implements PriceCalculatorInterface
 {
@@ -51,9 +52,7 @@ final class PriceCalculator implements PriceCalculatorInterface
         $context['effective_at'] = $this->resolveEffectiveAt($context);
         $effectiveAt = $context['effective_at'];
         $priceListId = Arr::get($context, 'price_list_id');
-        $priceList = is_string($priceListId) && $priceListId !== ''
-            ? EligiblePriceLists::query($context, $context['effective_at'], $this->resolveCurrency($context))->whereKey($priceListId)->first()
-            : $this->resolveDefaultPriceList($context);
+        $priceList = $this->resolveRequestedPriceList($priceListId, $context, $effectiveAt, $this->resolveCurrency($context));
 
         $results = [];
 
@@ -157,9 +156,7 @@ final class PriceCalculator implements PriceCalculatorInterface
 
         if (! $listResolved) {
             $requestedListId = Arr::get($context, 'price_list_id');
-            $resolvedList = is_string($requestedListId) && $requestedListId !== ''
-                ? EligiblePriceLists::query($context, $effectiveAt, $currency)->whereKey($requestedListId)->first()
-                : $this->resolveDefaultPriceList($context);
+            $resolvedList = $this->resolveRequestedPriceList($requestedListId, $context, $effectiveAt, $currency);
             $listResolved = true;
         }
 
@@ -231,6 +228,22 @@ final class PriceCalculator implements PriceCalculatorInterface
         PriceCalculated::dispatch($item, $result, $quantity, $context);
 
         return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function resolveRequestedPriceList(mixed $id, array $context, CarbonImmutable $effectiveAt, string $currency): ?PriceList
+    {
+        if (! is_string($id) || $id === '') {
+            return $this->resolveDefaultPriceList($context);
+        }
+
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
+        return EligiblePriceLists::query($context, $effectiveAt, $currency)->whereKey($id)->first();
     }
 
     protected function getPriceableMorphType(Priceable $item): string

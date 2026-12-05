@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Enums\ReferenceType;
 use AIArmada\References\Models\Reference;
@@ -10,20 +11,8 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 test('serializes hierarchy moves without blocking ordinary child edits on PostgreSQL', function (): void {
-    if (getenv('DB_CONNECTION') !== 'pgsql') {
-        $this->markTestSkipped('Run with DB_CONNECTION=pgsql and PostgreSQL DB_* settings.');
-    }
-
     $schema = 'references_test_' . bin2hex(random_bytes(8));
-    $connection = [
-        'driver' => 'pgsql',
-        'host' => getenv('DB_HOST') ?: '127.0.0.1',
-        'port' => getenv('DB_PORT') ?: '5432',
-        'database' => getenv('DB_DATABASE') ?: 'commerce_test',
-        'username' => getenv('DB_USERNAME') ?: 'postgres',
-        'password' => getenv('DB_PASSWORD') ?: '',
-        'search_path' => $schema,
-    ];
+    $connection = [...PostgresTestDatabase::configuration(), 'search_path' => $schema];
 
     config([
         'database.connections.references_first' => $connection,

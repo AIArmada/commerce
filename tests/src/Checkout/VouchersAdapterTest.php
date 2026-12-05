@@ -313,7 +313,7 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
     $session = OwnerContext::withOwner($owner, function () use ($global, $owned, $owner): CheckoutSession {
         $order = Order::factory()->create(['currency' => 'MYR']);
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'voucher-identity-session',
+            'cart_id' => '01920000-0000-7000-8000-000000000801',
             'owner_type' => $owner->getMorphClass(),
             'owner_id' => $owner->getKey(),
             'order_id' => $order->getKey(),

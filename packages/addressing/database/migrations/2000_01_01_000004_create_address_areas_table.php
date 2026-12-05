@@ -12,10 +12,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('addressing', 'jsonb');
         $tableName = AddressingTableResolver::resolve('areas');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('country_id')->nullable()->index();
             $table->foreignUuid('parent_id')->nullable()->index();
@@ -32,9 +31,9 @@ return new class extends Migration
             $table->string('source_id')->index();
             $table->string('parent_source_id')->nullable()->index();
             $table->boolean('is_active')->default(true)->index();
-            $table->{$jsonColumnType}('source_payload')->nullable();
+            $table->jsonb('source_payload')->nullable();
             $table->timestampTz('synced_at')->nullable();
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamps();
 
             $table->unique(['source', 'source_id']);

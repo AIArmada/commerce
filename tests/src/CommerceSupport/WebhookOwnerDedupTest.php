@@ -276,8 +276,8 @@ it('avoids schema probes and redundant by-key selects while handling a webhook',
     $log = DB::getQueryLog();
     DB::disableQueryLog();
 
-    $schemaProbes = array_filter($log, static fn (array $entry): bool => str_contains((string) $entry['query'], 'information_schema')
-        || str_contains((string) $entry['query'], 'pragma_table_info'));
+    $schemaProbes = array_filter($log, static fn (array $entry): bool => str_contains((string) $entry['query'], 'pg_catalog')
+        || str_contains((string) $entry['query'], 'information_schema'));
 
     $byKeySelects = array_filter($log, static function (array $entry): bool {
         $sql = mb_strtolower(mb_ltrim((string) $entry['query']));

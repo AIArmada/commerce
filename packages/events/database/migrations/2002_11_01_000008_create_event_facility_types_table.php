@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.facility_types', 'facility_types'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.facility_types', 'facility_types'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('code')->unique();
             $table->string('name');
@@ -21,7 +19,7 @@ return new class extends Migration
             $table->string('icon')->nullable();
             $table->integer('sort_order')->default(0)->index();
             $table->boolean('is_active')->default(true)->index();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

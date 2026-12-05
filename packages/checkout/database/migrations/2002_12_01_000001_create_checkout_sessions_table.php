@@ -11,9 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = $this->getTableName();
-        $jsonType = commerce_json_column_type('checkout', 'jsonb');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $table->string('cart_id')->index();
@@ -28,16 +26,16 @@ return new class extends Migration
             $table->string('current_step')->nullable();
             $table->string('error_message')->nullable();
 
-            $table->{$jsonType}('cart_snapshot')->nullable();
-            $table->{$jsonType}('step_states')->nullable();
+            $table->jsonb('cart_snapshot')->nullable();
+            $table->jsonb('step_states')->nullable();
 
-            $table->{$jsonType}('shipping_data')->nullable();
-            $table->{$jsonType}('billing_data')->nullable();
+            $table->jsonb('shipping_data')->nullable();
+            $table->jsonb('billing_data')->nullable();
 
-            $table->{$jsonType}('pricing_data')->nullable();
-            $table->{$jsonType}('discount_data')->nullable();
-            $table->{$jsonType}('tax_data')->nullable();
-            $table->{$jsonType}('payment_data')->nullable();
+            $table->jsonb('pricing_data')->nullable();
+            $table->jsonb('discount_data')->nullable();
+            $table->jsonb('tax_data')->nullable();
+            $table->jsonb('payment_data')->nullable();
 
             $table->string('payment_redirect_url', 2048)->nullable();
             $table->unsignedSmallInteger('payment_attempts')->default(0);

@@ -188,7 +188,7 @@ it('appends idempotent adjustments and resolves them with separated identities',
         null,
         null,
         $key,
-        ['type' => 'points', 'points' => 5, 'unit' => 'pts'],
+        ['unit' => 'pts', 'points' => 5, 'type' => 'points'],
         'user',
         $staff,
         'staff',
@@ -199,6 +199,19 @@ it('appends idempotent adjustments and resolves them with separated identities',
 
     expect((string) $replay->getKey())->toBe((string) $first->getKey())
         ->and(RewardAdjustment::query()->count())->toBe(1);
+
+    expect(fn () => AppendRewardAdjustmentAction::run(
+        RewardAdjustmentKind::Adjustment,
+        (string) $award->getKey(),
+        null,
+        null,
+        $key,
+        ['unit' => 'pts', 'points' => 6, 'type' => 'points'],
+        'user',
+        $staff,
+        'staff',
+        'goodwill-topup',
+    ))->toThrow(InvalidArgumentException::class, 'different terms');
 
     expect(fn () => AppendRewardAdjustmentAction::run(RewardAdjustmentKind::Adjustment, null, null, null, 'op:free-float', null, 'user', $staff, 'staff', 'floating', null, CarbonImmutable::parse('2026-06-20T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'must attach');

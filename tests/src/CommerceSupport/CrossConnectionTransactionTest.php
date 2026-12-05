@@ -2,34 +2,20 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Support\CrossConnectionTransaction;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 
 /**
- * @return array{0: Connection, 1: Connection, 2: string, 3: string}
+ * @return array{0: Connection, 1: Connection}
  */
 function crossConnectionDatabases(): array
 {
-    $token = bin2hex(random_bytes(6));
-    $lockPath = sys_get_temp_dir() . '/commerce-cross-lock-' . $token . '.sqlite';
-    $childPath = sys_get_temp_dir() . '/commerce-cross-child-' . $token . '.sqlite';
-
-    touch($lockPath);
-    touch($childPath);
-
     config([
-        'database.connections.cross_lock' => [
-            'driver' => 'sqlite',
-            'database' => $lockPath,
-            'prefix' => '',
-        ],
-        'database.connections.cross_child' => [
-            'driver' => 'sqlite',
-            'database' => $childPath,
-            'prefix' => '',
-        ],
+        'database.connections.cross_lock' => PostgresTestDatabase::isolatedConfiguration(),
+        'database.connections.cross_child' => PostgresTestDatabase::isolatedConfiguration(),
     ]);
 
     DB::purge('cross_lock');
@@ -50,20 +36,17 @@ function crossConnectionDatabases(): array
         $table->string('name');
     });
 
-    return [$lock, $child, $lockPath, $childPath];
+    return [$lock, $child];
 }
 
-function crossConnectionTeardown(Connection $lock, Connection $child, string $lockPath, string $childPath): void
+function crossConnectionTeardown(): void
 {
     DB::purge('cross_lock');
     DB::purge('cross_child');
-
-    @unlink($lockPath);
-    @unlink($childPath);
 }
 
 it('commits child writes before releasing the lock and flushes callbacks afterwards', function (): void {
-    [$lock, $child, $lockPath, $childPath] = crossConnectionDatabases();
+    [$lock, $child] = crossConnectionDatabases();
 
     try {
         $observed = [];
@@ -93,12 +76,12 @@ it('commits child writes before releasing the lock and flushes callbacks afterwa
             ->and($lock->transactionLevel())->toBe(0)
             ->and($child->transactionLevel())->toBe(0);
     } finally {
-        crossConnectionTeardown($lock, $child, $lockPath, $childPath);
+        crossConnectionTeardown();
     }
 });
 
 it('rolls back the child and flushes rollback callbacks after releasing the lock', function (): void {
-    [$lock, $child, $lockPath, $childPath] = crossConnectionDatabases();
+    [$lock, $child] = crossConnectionDatabases();
 
     try {
         $observed = [];
@@ -124,12 +107,12 @@ it('rolls back the child and flushes rollback callbacks after releasing the lock
             ->and($lock->transactionLevel())->toBe(0)
             ->and($child->transactionLevel())->toBe(0);
     } finally {
-        crossConnectionTeardown($lock, $child, $lockPath, $childPath);
+        crossConnectionTeardown();
     }
 });
 
 it('fails closed when either connection already has an outer transaction', function (): void {
-    [$lock, $child, $lockPath, $childPath] = crossConnectionDatabases();
+    [$lock, $child] = crossConnectionDatabases();
 
     try {
         $lock->beginTransaction();
@@ -156,12 +139,12 @@ it('fails closed when either connection already has an outer transaction', funct
             $child->rollBack();
         }
     } finally {
-        crossConnectionTeardown($lock, $child, $lockPath, $childPath);
+        crossConnectionTeardown();
     }
 });
 
 it('preserves a legitimate null result from committed cross-connection work', function (): void {
-    [$lock, $child, $lockPath, $childPath] = crossConnectionDatabases();
+    [$lock, $child] = crossConnectionDatabases();
 
     try {
         $result = (new CrossConnectionTransaction)->run($lock, $child, function () use ($child): null {
@@ -175,6 +158,6 @@ it('preserves a legitimate null result from committed cross-connection work', fu
             ->and($lock->transactionLevel())->toBe(0)
             ->and($child->transactionLevel())->toBe(0);
     } finally {
-        crossConnectionTeardown($lock, $child, $lockPath, $childPath);
+        crossConnectionTeardown();
     }
 });

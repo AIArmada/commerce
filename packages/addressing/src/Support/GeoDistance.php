@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Support;
 
-use Illuminate\Support\Facades\DB;
-
 /**
  * Shared bounding-box and spherical Haversine SQL helpers for latitude/longitude proximity queries.
  */
@@ -58,16 +56,10 @@ final class GeoDistance
     }
 
     /**
-     * Build a driver-safe spherical distance SQL expression (in kilometers) with acos input clamped to [-1, 1].
+     * Build a PostgreSQL spherical distance SQL expression (in kilometers) with acos input clamped to [-1, 1].
      */
-    public static function haversineSql(string $latitudeExpression, string $longitudeExpression, ?string $driver = null): string
+    public static function haversineSql(string $latitudeExpression, string $longitudeExpression): string
     {
-        $resolvedDriver = $driver ?? (
-            function_exists('app') && app()->bound('db')
-                ? DB::connection()->getDriverName()
-                : 'pgsql'
-        );
-
         $cosExpression = sprintf(
             'cos(radians(?)) * cos(radians(%s)) * cos(radians(%s) - radians(?)) + sin(radians(?)) * sin(radians(%s))',
             $latitudeExpression,
@@ -75,9 +67,7 @@ final class GeoDistance
             $latitudeExpression,
         );
 
-        $clamped = $resolvedDriver === 'sqlite'
-            ? sprintf('min(1.0, max(-1.0, %s))', $cosExpression)
-            : sprintf('least(1.0, greatest(-1.0, %s))', $cosExpression);
+        $clamped = sprintf('least(1.0, greatest(-1.0, %s))', $cosExpression);
 
         return sprintf('(6371 * acos(%s))', $clamped);
     }

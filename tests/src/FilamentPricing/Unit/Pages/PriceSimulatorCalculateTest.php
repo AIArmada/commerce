@@ -119,12 +119,12 @@ it('passes customer_id in context when a customer is provided', function (): voi
     expect($page->result)->not->toBeNull();
 });
 
-it('returns null result when the priceable cannot be resolved', function (): void {
+it('returns null result when the priceable cannot be resolved', function (string $id): void {
     $page = app(PriceSimulator::class);
 
     $page->data = [
         'product_type' => 'product',
-        'product_id' => 'does-not-exist',
+        'product_id' => $id,
         'customer_id' => null,
         'quantity' => 1,
         'effective_date' => now(),
@@ -133,7 +133,7 @@ it('returns null result when the priceable cannot be resolved', function (): voi
     $page->calculate();
 
     expect($page->result)->toBeNull();
-});
+})->with(['11111111-1111-4111-8111-000000000001', 'does-not-exist']);
 
 it('calculates pricing for a variant', function (): void {
     $product = Product::factory()->create(['price' => 1500]);

@@ -333,13 +333,14 @@ it returns one submitted response when submissions race
 ```
 
 Reproducible 3/3 (not a flake). Confirmed **pre-existing**: fails identically on a clean
-`git stash push` of the command-cleanup work. It forks parallel processes against a copied
-SQLite database and expects 2 successful submissions; only 1 succeeds.
+`git stash push` of the command-cleanup work. The original failure occurred when parallel processes shared a copied database. The test now uses
+committed PostgreSQL fixtures and separate connections, and still requires two successful submissions
+with exactly one persisted response.
 
 Unrelated to the command cleanup, and left untouched.
 
 **Next action:** triage separately. Likely a real concurrency bug in
-`SubmitFeedbackResponseAction`, or a test-harness issue with the parallel SQLite copy.
+`SubmitFeedbackResponseAction`, or a test-harness issue. Reassess after the PostgreSQL CI matrix completes.
 
 ### 13. Four lifecycle events fire and have zero handlers
 
@@ -535,25 +536,6 @@ A staging endpoint therefore accepts forged payloads, and those payloads drive r
 
 **Next action:** gate on `app()->environment('local', 'testing')` instead of excluding only
 production, or require an explicit second opt-in for any shared environment.
-
-### 23. `CRITICAL` — the documented `json_column_type` env var does nothing
-
-**Package:** `commerce-support` (affects every package)
-
-`config/commerce-support.php:15` reads `COMMERCE_SUPPORT_JSON_COLUMN_TYPE`, but
-`commerce_json_column_type()` in `src/helpers.php:25-29` never consults that config value. It
-resolves in this order:
-
-1. `getenv('{PKG}_JSON_COLUMN_TYPE')`
-2. `getenv('COMMERCE_JSON_COLUMN_TYPE')`
-3. `config('{pkg}.database.json_column_type')`
-4. the caller's `$default`
-
-So setting `COMMERCE_SUPPORT_JSON_COLUMN_TYPE` — the name the config file and the docs both
-publish — has no effect on any migration. Only the per-package and global env vars work.
-
-**Next action:** either drop the misleading `env()` call from the config (steps 3 already read
-the key) or make the helper consult `COMMERCE_SUPPORT_JSON_COLUMN_TYPE` as well.
 
 ### 24. `HIGH` — `Order::canCancel()` returns true for a state that cannot be cancelled
 

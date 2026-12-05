@@ -23,7 +23,7 @@ describe('CancelOrder', function (): void {
             'grand_total' => 10000,
         ]);
 
-        $result = OwnerContext::withOwner(null, fn (): Order => (new OrderCanceled($order, 'Customer request', 'admin@test.com'))->handle());
+        $result = OwnerContext::withOwner(null, fn (): Order => (new OrderCanceled($order, 'Customer request', '018f0000-0000-7000-8000-000000000120'))->handle());
 
         expect($result)->toBe($order);
         expect($order->status)->toBeInstanceOf(Canceled::class);

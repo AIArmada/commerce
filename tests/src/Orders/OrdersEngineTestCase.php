@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Orders;
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\Orders\OrdersServiceProvider;
 use Illuminate\Foundation\Application;
@@ -19,8 +20,8 @@ use RuntimeException;
  * Opt-in PostgreSQL integration base case for Orders concurrency tests.
  *
  * Set `ORDERS_ENGINE_PGSQL_DATABASE` to a disposable `ordeng_` database;
- * host, port, and user can be set with the matching `_HOST`, `_PORT`, and
- * `_USER` variables. Tests skip when no database is configured.
+ * host, port, user, and password can be set with `_HOST`, `_PORT`,
+ * `_USER`, and `_PASSWORD` variables. Tests skip when no database is configured.
  *
  * Owner scoping, auditing, notifications, and the inventory/affiliates
  * integrations are disabled so the engine exercise covers the payment,
@@ -44,11 +45,7 @@ abstract class OrdersEngineTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
         $app['config']->set('app.timezone', 'UTC');
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
 
         $connection = $this->engineConnectionConfig($this->engineParams());
         $app['config']->set('database.connections.' . $this->engineConnection, $connection);
@@ -100,7 +97,6 @@ abstract class OrdersEngineTestCase extends Orchestra
         }
 
         $this->assertDisposableEngineDatabase($params['database']);
-        config()->set('orders.database.json_column_type', 'jsonb');
         config()->set('database.default', $this->engineConnection);
         DB::purge($this->engineConnection);
         $this->provisionEngineDatabase($params);
@@ -114,7 +110,7 @@ abstract class OrdersEngineTestCase extends Orchestra
         }
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params @return array<string, mixed> */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params @return array<string, mixed> */
     private function engineConnectionConfig(array $params): array
     {
         return [
@@ -123,7 +119,7 @@ abstract class OrdersEngineTestCase extends Orchestra
             'port' => $params['port'],
             'database' => $params['database'] !== '' ? $params['database'] : 'postgres',
             'username' => $params['user'],
-            'password' => '',
+            'password' => $params['password'],
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
@@ -133,7 +129,7 @@ abstract class OrdersEngineTestCase extends Orchestra
         ];
     }
 
-    /** @return array{host: string, port: string, user: string, database: string} */
+    /** @return array{host: string, port: string, user: string, password: string, database: string} */
     private function engineParams(): array
     {
         $prefix = 'ORDERS_ENGINE_PGSQL';
@@ -143,11 +139,12 @@ abstract class OrdersEngineTestCase extends Orchestra
             'host' => $read('HOST', '127.0.0.1'),
             'port' => $read('PORT', '5432'),
             'user' => $read('USER', 'postgres'),
+            'password' => $read('PASSWORD', ''),
             'database' => mb_trim($read('DATABASE', '')),
         ];
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params */
     private function provisionEngineDatabase(array $params): void
     {
         $database = $params['database'];
@@ -155,6 +152,7 @@ abstract class OrdersEngineTestCase extends Orchestra
         $pdo = new PDO(
             'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=postgres',
             $params['user'],
+            $params['password'],
         );
         $exists = $pdo->query("SELECT 1 FROM pg_database WHERE datname = '" . str_replace("'", "''", $database) . "'")->fetchColumn();
 
@@ -170,7 +168,7 @@ abstract class OrdersEngineTestCase extends Orchestra
         }
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params */
     private function migrateEngineOnce(array $params): void
     {
         $lockPath = sys_get_temp_dir() . '/ordeng-migrate-' . $params['database'] . '.lock';

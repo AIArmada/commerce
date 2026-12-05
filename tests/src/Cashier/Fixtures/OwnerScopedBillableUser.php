@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use RuntimeException;
 
-final class OwnerScopedBillableUser extends Authenticatable implements BillableContract
+class OwnerScopedBillableUser extends Authenticatable implements BillableContract
 {
     use HasOwner;
     use HasOwnerScopeConfig;

@@ -5,7 +5,6 @@ declare(strict_types=1);
 return [
     'database' => [
         'table_prefix' => '',
-        'json_column_type' => env('LINKS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'links' => 'tracked_links',
             'clicks' => 'tracked_link_clicks',

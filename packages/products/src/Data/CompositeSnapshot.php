@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Products\Data;
 
+use AIArmada\CommerceSupport\Support\CanonicalJson;
+
 /**
  * Canonical, immutable composition snapshot for a composite package.
  *
@@ -48,7 +50,7 @@ final readonly class CompositeSnapshot
         public array $entries,
         public int $discountBasisPoints = 0,
     ) {
-        $this->fingerprint = hash('sha256', json_encode($this->canonicalPayload(), JSON_THROW_ON_ERROR));
+        $this->fingerprint = hash('sha256', json_encode(CanonicalJson::normalize($this->canonicalPayload()), JSON_THROW_ON_ERROR));
     }
 
     /**

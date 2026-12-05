@@ -46,7 +46,7 @@ beforeEach(function (): void {
             return null;
         }
     };
-    $this->ticketable->id = 'test-id';
+    $this->ticketable->id = '11111111-1111-4111-8111-000000000001';
     $this->ticketable->save();
 });
 

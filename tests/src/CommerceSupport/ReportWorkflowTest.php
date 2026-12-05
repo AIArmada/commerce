@@ -36,7 +36,7 @@ beforeEach(function (): void {
         $table->timestampTz('archived_at')->nullable();
         $table->text('resolution')->nullable();
         $table->text('internal_notes')->nullable();
-        $table->json('metadata')->nullable();
+        $table->jsonb('metadata')->nullable();
         $table->timestampsTz();
     });
 });

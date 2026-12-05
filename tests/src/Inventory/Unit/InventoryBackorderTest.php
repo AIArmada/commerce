@@ -29,7 +29,7 @@ describe('InventoryBackorder', function (): void {
     it('scope open filters correctly', function (): void {
         InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '1',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000001',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -39,7 +39,7 @@ describe('InventoryBackorder', function (): void {
         ]);
         InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '2',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000002',
             'status' => PartiallyFulfilled::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -49,7 +49,7 @@ describe('InventoryBackorder', function (): void {
         ]);
         InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '3',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000003',
             'status' => Fulfilled::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -65,7 +65,7 @@ describe('InventoryBackorder', function (): void {
     it('scope pending filters correctly', function (): void {
         InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '4',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000004',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -75,7 +75,7 @@ describe('InventoryBackorder', function (): void {
         ]);
         InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '5',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000005',
             'status' => Fulfilled::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -92,7 +92,7 @@ describe('InventoryBackorder', function (): void {
     it('is closed', function (): void {
         $fulfilled = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '6',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000006',
             'status' => Fulfilled::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -103,7 +103,7 @@ describe('InventoryBackorder', function (): void {
 
         $pending = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '7',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000007',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -119,7 +119,7 @@ describe('InventoryBackorder', function (): void {
     it('is overdue', function (): void {
         $overdue = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '8',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000008',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -131,7 +131,7 @@ describe('InventoryBackorder', function (): void {
 
         $notOverdue = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '9',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000009',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -148,7 +148,7 @@ describe('InventoryBackorder', function (): void {
     it('can fulfill', function (): void {
         $canFulfill = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '10',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000010',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -159,7 +159,7 @@ describe('InventoryBackorder', function (): void {
 
         $cannotFulfill = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '11',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000011',
             'status' => Fulfilled::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -175,7 +175,7 @@ describe('InventoryBackorder', function (): void {
     it('can cancel', function (): void {
         $canCancel = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '12',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000012',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -186,7 +186,7 @@ describe('InventoryBackorder', function (): void {
 
         $cannotCancel = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '13',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000013',
             'status' => Cancelled::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -202,7 +202,7 @@ describe('InventoryBackorder', function (): void {
     it('fulfill partial', function (): void {
         $backorder = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '14',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000014',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -221,7 +221,7 @@ describe('InventoryBackorder', function (): void {
     it('fulfill complete', function (): void {
         $backorder = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '15',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000015',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -241,7 +241,7 @@ describe('InventoryBackorder', function (): void {
     it('fulfill returns false when cannot fulfill', function (): void {
         $backorder = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '16',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000016',
             'status' => Fulfilled::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -258,7 +258,7 @@ describe('InventoryBackorder', function (): void {
     it('cancel partial', function (): void {
         $backorder = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '17',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000017',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -277,7 +277,7 @@ describe('InventoryBackorder', function (): void {
     it('cancel full', function (): void {
         $backorder = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '18',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000018',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -297,7 +297,7 @@ describe('InventoryBackorder', function (): void {
     it('cancel returns false when cannot cancel', function (): void {
         $backorder = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '19',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000019',
             'status' => Cancelled::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -314,7 +314,7 @@ describe('InventoryBackorder', function (): void {
     it('expire', function (): void {
         $backorder = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '20',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000020',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -333,7 +333,7 @@ describe('InventoryBackorder', function (): void {
     it('expire returns false when not open', function (): void {
         $backorder = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '21',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000021',
             'status' => Fulfilled::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -350,7 +350,7 @@ describe('InventoryBackorder', function (): void {
     it('escalate', function (): void {
         $lowPriority = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '22',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000022',
             'status' => Pending::class,
             'priority' => BackorderPriority::Low,
             'quantity_requested' => 10,
@@ -368,7 +368,7 @@ describe('InventoryBackorder', function (): void {
     it('escalate from normal to high', function (): void {
         $normalPriority = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '23',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000023',
             'status' => Pending::class,
             'priority' => BackorderPriority::Normal,
             'quantity_requested' => 10,
@@ -385,7 +385,7 @@ describe('InventoryBackorder', function (): void {
     it('escalate from high to urgent', function (): void {
         $highPriority = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '24',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000024',
             'status' => Pending::class,
             'priority' => BackorderPriority::High,
             'quantity_requested' => 10,
@@ -402,7 +402,7 @@ describe('InventoryBackorder', function (): void {
     it('escalate stays at urgent', function (): void {
         $urgentPriority = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
-            'inventoryable_id' => '25',
+            'inventoryable_id' => '018f0000-0000-7000-8000-000000000025',
             'status' => Pending::class,
             'priority' => BackorderPriority::Urgent,
             'quantity_requested' => 10,

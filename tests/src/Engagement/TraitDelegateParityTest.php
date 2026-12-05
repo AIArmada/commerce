@@ -68,8 +68,8 @@ it('keeps actor and subject trait calls equivalent to manager calls', function (
         }
     };
 
-    $actor->setAttribute('id', 'trait-actor');
-    $subject->setAttribute('id', 'trait-subject');
+    $actor->setAttribute('id', '11111111-1111-4111-8111-000000000001');
+    $subject->setAttribute('id', '01920000-0000-7000-8000-000000000705');
 
     foreach ([$actor, $subject] as $record) {
         DB::table('users')->insert([

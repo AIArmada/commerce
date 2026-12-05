@@ -20,15 +20,14 @@ return new class extends Migration
             $table->string('bonus_type');
             $table->integer('bonus_value');
 
-            $jsonType = commerce_json_column_type('affiliates', 'jsonb');
-            $table->addColumn($jsonType, 'conditions')->nullable();
+            $table->jsonb('conditions')->nullable();
 
             $table->timestampTz('starts_at');
             $table->timestampTz('ends_at');
             $table->integer('max_uses')->nullable();
             $table->integer('current_uses')->default(0);
 
-            $table->addColumn($jsonType, 'affiliate_ids')->nullable();
+            $table->jsonb('affiliate_ids')->nullable();
 
             $table->timestampsTz();
 

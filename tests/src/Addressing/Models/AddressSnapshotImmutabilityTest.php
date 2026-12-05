@@ -6,13 +6,18 @@ use AIArmada\Addressing\Contracts\AddressSnapshotWriter;
 use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressSnapshot;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
+final class AddressSnapshotImmutabilityTestModel extends Model
+{
+    use HasUuids;
+
+    protected $table = 'test_models';
+}
+
 beforeEach(function (): void {
-    $this->snapshotable = new class extends Model
-    {
-        protected $table = 'test_models';
-    };
+    $this->snapshotable = new AddressSnapshotImmutabilityTestModel;
     $this->snapshotable->save();
 
     $this->action = app(AddressSnapshotWriter::class);

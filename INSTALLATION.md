@@ -9,6 +9,19 @@ For package-specific setup, configuration, webhooks, and Filament registration d
 - PHP 8.5+
 - Laravel 13+
 - Composer 2.7+
+- PostgreSQL 19 (latest minor release) with `pdo_pgsql`
+
+## Upgrade PostgreSQL 18 to 19
+
+For an existing PostgreSQL cluster, follow the [PostgreSQL 19 upgrade instructions](https://www.postgresql.org/docs/19/upgrading.html). A major-version upgrade requires a supported cluster migration method (such as `pg_upgrade` or dump/restore); replacing a server binary or container image is not sufficient.
+
+- Back up the cluster and rehearse the upgrade on a restored copy. Run `pg_upgrade --check` before an in-place cluster migration.
+- Install PostgreSQL 19 builds of every enabled extension before migrating. For optional Addressing spatial features, verify PostGIS and H3 on the actual target platform.
+- Review the [PostgreSQL 19 migration notes](https://www.postgresql.org/docs/19/release-19.html). PostgreSQL 19 changes lock allocation; review `max_locks_per_transaction` and double a tuned PostgreSQL 18 value if equivalent lock capacity is needed. Review analytical query plans because JIT is now disabled by default.
+- For databases using non-libc locales, follow the upstream guidance for rebuilding full-text and trigram indexes and recomputing stored search vectors when required. Check extension-specific index upgrade requirements as well.
+- Run application integration tests and compare critical query plans, row counts and constraints before switching traffic. Retain the original cluster or a restorable backup until verification succeeds.
+
+Commerce targets PostgreSQL 19 only. Its canonical migrations describe fresh installations; a cluster upgrade does not replay already-applied Laravel migrations or automatically reconcile a divergent application schema.
 
 ## Choose your install path
 
@@ -63,7 +76,6 @@ It helps with:
 
 - CHIP credentials
 - J&T credentials
-- JSON vs JSONB defaults for PostgreSQL
 - generated environment placeholders
 
 You can rerun it safely and use `--force` when you intentionally want to overwrite generated values.
@@ -88,8 +100,6 @@ JNT_ENVIRONMENT=testing
 JNT_CUSTOMER_CODE=your_customer_code
 JNT_PASSWORD=your_password
 
-# PostgreSQL JSON columns
-COMMERCE_JSON_COLUMN_TYPE=jsonb
 ```
 
 ## Publish config only when needed
@@ -112,7 +122,7 @@ For package-specific tags, check the package installation page in `packages/<pac
 php artisan migrate
 ```
 
-If you are using PostgreSQL and want `jsonb`, set the JSON column type before the first migration run.
+All database JSON columns use PostgreSQL JSONB.
 
 ## Register Filament plugins
 

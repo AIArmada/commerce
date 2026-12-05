@@ -94,8 +94,8 @@ final class PaymentMethodsWidget extends BaseWidget
             ->whereIn('status', ['paid', 'cleared', 'settled'])
             ->where('is_test', false);
 
-        $methodSql = PurchaseRevenueExpressions::paymentMethodKey($query);
-        $totalSql = PurchaseRevenueExpressions::totalMinor($query);
+        $methodSql = PurchaseRevenueExpressions::paymentMethodKey();
+        $totalSql = PurchaseRevenueExpressions::totalMinor();
 
         $rows = $query
             ->selectRaw("{$methodSql} AS method_key, COUNT(*) AS method_count, SUM({$totalSql}) AS method_amount")

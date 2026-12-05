@@ -76,7 +76,7 @@ it('returns empty rates when no zones exist', function (): void {
 it('returns rates from matching zone', function (): void {
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -102,7 +102,7 @@ it('returns rates from matching zone', function (): void {
         $this->origin,
         $this->destination,
         $packages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($rates)->toHaveCount(1);
@@ -118,7 +118,7 @@ it('returns rates from matching zone', function (): void {
 it('returns multiple rates from one zone', function (): void {
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -153,7 +153,7 @@ it('returns multiple rates from one zone', function (): void {
         $this->origin,
         $this->destination,
         $packages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($rates)->toHaveCount(2);
@@ -163,7 +163,7 @@ it('returns multiple rates from one zone', function (): void {
 it('excludes inactive rates', function (): void {
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -196,7 +196,7 @@ it('excludes inactive rates', function (): void {
         $this->origin,
         $this->destination,
         $packages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($rates)->toHaveCount(1);
@@ -206,7 +206,7 @@ it('excludes inactive rates', function (): void {
 it('filters rates by conditions', function (): void {
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -243,7 +243,7 @@ it('filters rates by conditions', function (): void {
         $this->origin,
         $this->destination,
         $lightPackages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($rates)->toHaveCount(1);
@@ -255,7 +255,7 @@ it('filters rates by conditions', function (): void {
         $this->origin,
         $this->destination,
         $heavyPackages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($heavyRates)->toHaveCount(2);
@@ -264,7 +264,7 @@ it('filters rates by conditions', function (): void {
 it('passes cart_total and item_count to conditions', function (): void {
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -292,7 +292,7 @@ it('passes cart_total and item_count to conditions', function (): void {
         $this->destination,
         $packages,
         [
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000201',
             'owner_type' => 'TestOwner',
             'cart_total' => 5000,
         ],
@@ -305,7 +305,7 @@ it('passes cart_total and item_count to conditions', function (): void {
         $this->destination,
         $packages,
         [
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '01920000-0000-7000-8000-000000000201',
             'owner_type' => 'TestOwner',
             'cart_total' => 15000,
         ],
@@ -317,7 +317,7 @@ it('passes cart_total and item_count to conditions', function (): void {
 it('uses carrier_code from rate when available', function (): void {
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -342,7 +342,7 @@ it('uses carrier_code from rate when available', function (): void {
         $this->origin,
         $this->destination,
         $packages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($rates[0]->carrier)->toBe('custom_carrier');
@@ -353,7 +353,7 @@ it('uses configured currency', function (): void {
 
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -377,7 +377,7 @@ it('uses configured currency', function (): void {
         $this->origin,
         $this->destination,
         $packages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($rates[0]->currency)->toBe('USD');
@@ -386,7 +386,7 @@ it('uses configured currency', function (): void {
 it('returns empty rates for unmatched destination', function (): void {
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'US Zone',
         'code' => 'US',
         'type' => 'country',
@@ -410,7 +410,7 @@ it('returns empty rates for unmatched destination', function (): void {
         $this->origin,
         $this->destination,
         $packages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($rates)->toBeEmpty();
@@ -419,7 +419,7 @@ it('returns empty rates for unmatched destination', function (): void {
 it('services destination with matching zone', function (): void {
     ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -446,7 +446,7 @@ it('does not service destination without matching zone', function (): void {
 it('validates address as valid for serviceable destination', function (): void {
     ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -509,7 +509,7 @@ it('tracks shipment with awaiting pickup status', function (): void {
 it('applies rate calculation types correctly', function (): void {
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -534,7 +534,7 @@ it('applies rate calculation types correctly', function (): void {
         $this->origin,
         $this->destination,
         $packages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($rates)->toHaveCount(1);
@@ -544,7 +544,7 @@ it('applies rate calculation types correctly', function (): void {
 it('includes rate description as note', function (): void {
     $zone = ShippingZone::create([
         'owner_type' => 'TestOwner',
-        'owner_id' => 'test-owner-123',
+        'owner_id' => '01920000-0000-7000-8000-000000000201',
         'name' => 'Malaysia Zone',
         'code' => 'MY',
         'type' => 'country',
@@ -569,7 +569,7 @@ it('includes rate description as note', function (): void {
         $this->origin,
         $this->destination,
         $packages,
-        ['owner_id' => 'test-owner-123', 'owner_type' => 'TestOwner'],
+        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
     );
 
     expect($rates[0]->note)->toBe('Delivery within 3-5 business days');

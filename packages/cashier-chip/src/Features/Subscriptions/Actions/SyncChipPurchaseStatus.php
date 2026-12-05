@@ -279,21 +279,7 @@ final class SyncChipPurchaseStatus
 
     private function isUniqueConstraintViolation(QueryException $exception): bool
     {
-        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
-
-        if ($sqlState === '23505') {
-            return true;
-        }
-
-        if ($sqlState !== '23000') {
-            return false;
-        }
-
-        $driverCode = (int) ($exception->errorInfo[1] ?? 0);
-        $message = mb_strtolower($exception->getMessage());
-
-        return in_array($driverCode, [19, 1062], true)
-            && (str_contains($message, 'unique constraint') || str_contains($message, 'duplicate entry'));
+        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 
     private function completeMatchingAttempt(?RenewalAttempt $attempt, string $purchaseId, int $actualAmount): void

@@ -113,7 +113,7 @@ Revenue trend visualization over time.
 - Two datasets: `MRR` and `New Revenue`
 - 12 months of history, `columnSpan = 'full'`, `pollingInterval = '120s'`
 - Loads one active-subscription dataset and one new-subscription dataset, then buckets by month
-  in PHP (`<= 4` queries cold on SQLite) instead of two queries per month
+  in PHP (`<= 4` queries cold) instead of two queries per month
 
 ### SubscriptionDistributionWidget
 

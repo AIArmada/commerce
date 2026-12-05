@@ -142,7 +142,7 @@ body:
       description: Any other relevant environment details
       placeholder: |
         - OS: Ubuntu 22.04
-        - Database: PostgreSQL 15
+        - Database: PostgreSQL 19
         - Cache driver: Redis
         - Queue driver: Redis
 

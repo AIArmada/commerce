@@ -116,7 +116,7 @@ describe('HasInventory trait', function (): void {
         });
 
         it('returns null for nonexistent location', function (): void {
-            expect($this->item->getInventoryAtLocation('nonexistent'))->toBeNull();
+            expect($this->item->getInventoryAtLocation('11111111-1111-4111-8111-000000000001'))->toBeNull();
         });
     });
 

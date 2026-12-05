@@ -116,7 +116,7 @@ describe('InventoryLevelResource', function (): void {
 
         InventoryLevel::create([
             'inventoryable_type' => 'Product',
-            'inventoryable_id' => 'sku-low',
+            'inventoryable_id' => '01920000-0000-7000-8000-000000000817',
             'location_id' => $location->id,
             'quantity_on_hand' => 5,
             'quantity_reserved' => 1,

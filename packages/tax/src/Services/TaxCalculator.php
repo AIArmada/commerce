@@ -32,6 +32,7 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -461,7 +462,7 @@ class TaxCalculator implements TaxCalculatorInterface
      */
     private function findZone(?string $zoneId, array $context): ?TaxZone
     {
-        if ($zoneId === null) {
+        if ($zoneId === null || ! Str::isUuid($zoneId)) {
             return null;
         }
 

@@ -50,7 +50,7 @@ keywords:
 ## Key surfaces
 - Models: `Affiliation`, `AffiliationRole`, `CredentialAssignment`, `CredentialDefinition`, `Person`, `PersonName`, `Title`, `TitleAssignment`, `TitleCategory`, `TitleIssuer`
 - Actions/Services: `Features/Identity/Actions/{CreatePersonAction,UpdatePersonAction,SavePersonName,ReorderFeaturedPersonsAction}`, `Features/Titles/Actions/{AssignTitleAction,ReorderTitleAction}`, `Features/Credentials/Actions/AssignCredentialAction`, `Features/Affiliations/Actions/SaveAffiliation`, `Support/ModelResolver`, `Support/PersonsModelReferenceGuard`
-- Config `persons.php`: `database` (`table_prefix`, `json_column_type`, and 10 `tables.*` keys: `persons`, `person_names`, `title_categories`, `titles`, `title_issuers`, `title_assignments`, `credential_definitions`, `credential_assignments`, `affiliations`, `affiliation_roles`), `models` (`person`, `country`, `institution`), `integrations.addressing.enabled`
+- Config `persons.php`: `database` (`table_prefix`, and 10 `tables.*` keys: `persons`, `person_names`, `title_categories`, `titles`, `title_issuers`, `title_assignments`, `credential_definitions`, `credential_assignments`, `affiliations`, `affiliation_roles`), `models` (`person`, `country`, `institution`), `integrations.addressing.enabled`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

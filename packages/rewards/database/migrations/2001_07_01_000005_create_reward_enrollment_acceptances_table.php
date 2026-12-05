@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
-        Schema::create(config('rewards.database.tables.enrollment_acceptances', 'reward_enrollment_acceptances'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('rewards.database.tables.enrollment_acceptances', 'reward_enrollment_acceptances'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->foreignUuid('enrollment_id')->index();
@@ -20,7 +18,7 @@ return new class extends Migration
             $table->foreignUuid('policy_version_id')->index();
             $table->string('material_terms_hash', 64);
             $table->string('terms_label', 191);
-            $table->{$jsonType}('accepted_snapshot');
+            $table->jsonb('accepted_snapshot');
             $table->timestampTz('accepted_at');
             $table->string('accepted_via', 32)->nullable();
             $table->timestampsTz();

@@ -44,7 +44,7 @@ keywords:
 - Models: `Seat`, `SeatAllocation`, `SeatHold`, `SeatMap`, `SeatSection`
 - Actions/Services: `Features/Reservations/Actions/*`, `Features/Maps/Actions/*`, `Features/Maps/Queries/ResolveSeatMapForHostAction`, `Services/DefaultSeatAllocator`, `Services/NullSeatAllocator`, `Services/SeatLayoutRenderer`
 - Feature APIs: `Features/Maps/Api/MapsApi`, `Features/Reservations/Api/ReservationsApi`
-- Config `seating.php`: `database`, `json_column_type`, `tables`, `seat_maps`, `seat_sections`, `seats`, `seat_holds`, `seat_allocations`, `holds`, `ttl_minutes`
+- Config `seating.php`: `database`, `tables`, `seat_maps`, `seat_sections`, `seats`, `seat_holds`, `seat_allocations`, `holds`, `ttl_minutes`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

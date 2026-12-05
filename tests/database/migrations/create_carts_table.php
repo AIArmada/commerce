@@ -17,9 +17,9 @@ return new class extends Migration
             $table->string('owner_id')->nullable();
             $table->string('owner_scope')->default('global');
             $table->string('instance')->default('default')->index();
-            $table->json('items')->nullable();
-            $table->json('conditions')->nullable();
-            $table->json('metadata')->nullable();
+            $table->jsonb('items')->nullable();
+            $table->jsonb('conditions')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->bigInteger('version')->default(1)->index();
             $table->timestamp('expires_at')->nullable()->index();
             $table->timestamps();

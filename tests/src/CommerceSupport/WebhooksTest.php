@@ -216,9 +216,7 @@ it('deduplicates concurrent same-event deliveries through the unique claim', fun
         ->and($second->fresh()?->status)->toBe('processed');
 });
 
-it('treats unique violations from any driver as duplicates', function (): void {
-    // SQLite can only produce 23000 end to end (covered above); Postgres
-    // reports 23505 for the same constraint, so pin the classifier directly.
+it('distinguishes PostgreSQL duplicate keys from other database errors', function (): void {
     $classify = function (array $errorInfo): bool {
         $previous = new PDOException('duplicate key value violates unique constraint');
         $previous->errorInfo = $errorInfo;
@@ -229,8 +227,8 @@ it('treats unique violations from any driver as duplicates', function (): void {
     };
 
     expect($classify(['23505', 0, 'duplicate key value violates unique constraint']))->toBeTrue()
-        ->and($classify(['23000', 19, 'UNIQUE constraint failed']))->toBeTrue()
-        ->and($classify(['HY000', 5, 'database is locked']))->toBeFalse();
+        ->and($classify(['23503', 7, 'foreign key constraint violation']))->toBeFalse()
+        ->and($classify(['55P03', 7, 'lock not available']))->toBeFalse();
 });
 
 it('stores only the exception class and truncated message on failure', function (): void {

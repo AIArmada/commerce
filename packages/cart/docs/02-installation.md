@@ -8,7 +8,7 @@ title: Installation
 
 - PHP 8.5+
 - Laravel 13+
-- PostgreSQL 14+ or SQLite 3.35+
+- PostgreSQL 19 (latest minor release)
 
 ## Installing via Composer
 
@@ -159,10 +159,4 @@ Ensure `akaunting/money` is installed and your currency code is valid.
 **3. "Class Cart not found"**
 
 Clear config cache: `php artisan config:clear`
-
-**4. JSON column errors on SQLite**
-
-`cart.database.json_column_type` defaults to `jsonb`. SQLite does not support
-`jsonb`, so set `CART_JSON_COLUMN_TYPE=json` (or `database.json_column_type => 'json'`)
-in `.env` before migrating on SQLite. PostgreSQL can use the default.
 

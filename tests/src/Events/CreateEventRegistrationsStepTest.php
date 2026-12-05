@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Customers\Models\Customer;
@@ -156,7 +157,7 @@ it('reuses snapshot participants and uses the purchaser when none were assigned'
 
         $capturedByTicketType = collect($captured)->groupBy('ticket_type_id');
 
-        expect($capturedByTicketType->get($snapshotTicketType->id)?->pluck('participant')->values()->all())->toBe([
+        expect(CanonicalJson::normalize($capturedByTicketType->get($snapshotTicketType->id)?->pluck('participant')->values()->all()))->toBe(CanonicalJson::normalize([
             [
                 'name' => 'Alice Example',
                 'email' => 'alice@example.com',
@@ -166,7 +167,7 @@ it('reuses snapshot participants and uses the purchaser when none were assigned'
                 'gender' => 'female',
                 'is_primary' => true,
             ],
-        ])->and($capturedByTicketType->get($purchaserTicketType->id)?->pluck('participant')->values()->all())->toBe([
+        ]))->and(CanonicalJson::normalize($capturedByTicketType->get($purchaserTicketType->id)?->pluck('participant')->values()->all()))->toBe(CanonicalJson::normalize([
             [
                 'name' => 'Maya Jones',
                 'email' => 'maya@example.com',
@@ -177,7 +178,7 @@ it('reuses snapshot participants and uses the purchaser when none were assigned'
                 'name' => 'Maya Jones #2',
                 'is_primary' => false,
             ],
-        ]);
+        ]));
     });
 });
 
@@ -260,12 +261,12 @@ it('uses the customer contact methods when purchaser participants are built', fu
 
         expect($result->isSuccessful())->toBeTrue()
             ->and($captured)->toHaveCount(1)
-            ->and($captured[0])->toBe([
+            ->and(CanonicalJson::normalize($captured[0]))->toBe(CanonicalJson::normalize([
                 'name' => 'Raw Source',
                 'email' => 'stale@example.com',
                 'phone' => '+60987654321',
                 'is_primary' => true,
-            ]);
+            ]));
     });
 });
 

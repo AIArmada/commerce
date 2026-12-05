@@ -161,12 +161,12 @@ describe('AffiliateFraudSignal Model', function (): void {
             'detected_at' => now(),
         ]);
 
-        app(ReviewFraudSignal::class)->execute((string) $signal->getKey(), FraudSignalStatus::Reviewed, 'admin@example.com');
+        app(ReviewFraudSignal::class)->execute((string) $signal->getKey(), FraudSignalStatus::Reviewed, '11111111-1111-4111-8111-000000000008');
 
         $signal->refresh();
         expect($signal->status)->toBe(FraudSignalStatus::Reviewed)
             ->and($signal->reviewed_at)->not->toBeNull()
-            ->and($signal->reviewed_by)->toBe('admin@example.com');
+            ->and($signal->reviewed_by)->toBe('11111111-1111-4111-8111-000000000008');
     });
 
     it('can dismiss signal', function (): void {
@@ -189,12 +189,12 @@ describe('AffiliateFraudSignal Model', function (): void {
             'detected_at' => now(),
         ]);
 
-        app(ReviewFraudSignal::class)->execute((string) $signal->getKey(), FraudSignalStatus::Dismissed, 'reviewer@example.com');
+        app(ReviewFraudSignal::class)->execute((string) $signal->getKey(), FraudSignalStatus::Dismissed, '11111111-1111-4111-8111-000000000009');
 
         $signal->refresh();
         expect($signal->status)->toBe(FraudSignalStatus::Dismissed)
             ->and($signal->reviewed_at)->not->toBeNull()
-            ->and($signal->reviewed_by)->toBe('reviewer@example.com');
+            ->and($signal->reviewed_by)->toBe('11111111-1111-4111-8111-000000000009');
     });
 
     it('can confirm signal', function (): void {
@@ -217,12 +217,12 @@ describe('AffiliateFraudSignal Model', function (): void {
             'detected_at' => now(),
         ]);
 
-        app(ReviewFraudSignal::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, 'security@example.com');
+        app(ReviewFraudSignal::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, '11111111-1111-4111-8111-000000000010');
 
         $signal->refresh();
         expect($signal->status)->toBe(FraudSignalStatus::Confirmed)
             ->and($signal->reviewed_at)->not->toBeNull()
-            ->and($signal->reviewed_by)->toBe('security@example.com');
+            ->and($signal->reviewed_by)->toBe('11111111-1111-4111-8111-000000000010');
     });
 
     it('casts evidence as array', function (): void {

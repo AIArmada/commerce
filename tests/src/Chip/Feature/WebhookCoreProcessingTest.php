@@ -64,7 +64,7 @@ describe('ProcessChipWebhook', function (): void {
             'created_on' => time(),
             'updated_on' => time(),
             'client' => ['email' => 'test@example.com'],
-            'related_to' => ['type' => 'purchase', 'id' => 'purchase-123'],
+            'related_to' => ['type' => 'purchase', 'id' => '01920000-0000-7000-8000-000000000827'],
             'payment' => [
                 'amount' => 10000,
                 'currency' => 'MYR',

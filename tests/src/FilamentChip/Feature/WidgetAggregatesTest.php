@@ -45,10 +45,10 @@ beforeEach(function (): void {
         $table->integer('created_on')->nullable();
         $table->string('payment_method')->nullable();
         $table->string('recurring_token')->nullable();
-        $table->json('purchase')->nullable();
-        $table->json('payment')->nullable();
-        $table->json('transaction_data')->nullable();
-        $table->json('metadata')->nullable();
+        $table->jsonb('purchase')->nullable();
+        $table->jsonb('payment')->nullable();
+        $table->jsonb('transaction_data')->nullable();
+        $table->jsonb('metadata')->nullable();
     });
 
     config()->set('chip.owner.enabled', true);

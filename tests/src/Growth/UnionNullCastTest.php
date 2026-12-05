@@ -25,21 +25,21 @@ function unionCastOwner(): User
     ]);
 }
 
-function unionNullCastsForDriver(?string $driver): array
+function unionNullCasts(): array
 {
     $method = new ReflectionMethod(AggregateExperimentMetrics::class, 'unionNullCasts');
     $method->setAccessible(true);
 
-    return $method->invoke(app(AggregateExperimentMetrics::class), $driver);
+    return $method->invoke(app(AggregateExperimentMetrics::class));
 }
 
 describe('Batch union null casts', function (): void {
-    it('emits bare nulls on sqlite and runs the batched union without casts', function (): void {
-        expect(unionNullCastsForDriver('sqlite'))->toBe([
-            'uuid' => 'NULL',
-            'timestamptz' => 'NULL',
-            'bigint' => 'NULL',
-            'json' => 'NULL',
+    it('emits PostgreSQL null casts and runs the batched union', function (): void {
+        expect(unionNullCasts())->toBe([
+            'uuid' => 'CAST(NULL AS uuid)',
+            'timestamptz' => 'CAST(NULL AS timestamptz)',
+            'bigint' => 'CAST(NULL AS bigint)',
+            'json' => 'CAST(NULL AS jsonb)',
         ]);
 
         $owner = unionCastOwner();
@@ -87,7 +87,7 @@ describe('Batch union null casts', function (): void {
         );
 
         expect($unionSql)->not->toBeEmpty()
-            ->and(implode("\n", $unionSql))->not->toContain('CAST(')
+            ->and(implode("\n", $unionSql))->toContain('CAST(')
             ->and($batch['results'])->toHaveKey((string) $experiment->getKey());
     });
 });

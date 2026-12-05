@@ -22,7 +22,7 @@ hardcoded to `false` in `config/promotions.php`:
 ```
 
 Set `'enabled' => true` in `config/promotions.php` (or publish the config and edit it) to turn
-it on. The package's only env var is `PROMOTIONS_JSON_COLUMN_TYPE`.
+it on.
 
 ## Owner columns
 

@@ -41,7 +41,6 @@ return [
     ],
 
     'database' => [
-        'json_column_type' => env('EVENTS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'events' => env('EVENTS_TABLE_EVENTS', $tablePrefix . 'events'),
             'event_occurrences' => env('EVENTS_TABLE_OCCURRENCES', $tablePrefix . 'event_occurrences'),

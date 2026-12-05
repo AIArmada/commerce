@@ -79,13 +79,13 @@ test('fraud review keeps dismissed and confirmed timestamps mutually exclusive',
     ]);
 
     $review = app(FraudReviewApi::class);
-    $review->execute((string) $signal->getKey(), FraudSignalStatus::Dismissed, 'operator');
+    $review->execute((string) $signal->getKey(), FraudSignalStatus::Dismissed, '11111111-1111-4111-8111-000000000014');
     $signal->refresh();
 
     expect($signal->dismissed_at)->not->toBeNull()
         ->and($signal->confirmed_at)->toBeNull();
 
-    $review->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, 'operator');
+    $review->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, '11111111-1111-4111-8111-000000000014');
     $signal->refresh();
 
     expect($signal->confirmed_at)->not->toBeNull()

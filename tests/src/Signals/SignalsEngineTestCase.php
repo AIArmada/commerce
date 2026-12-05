@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Signals;
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -24,8 +25,8 @@ use RuntimeException;
  * Opt-in PostgreSQL integration base case for Signals concurrency tests.
  *
  * Set `SIGNALS_ENGINE_PGSQL_DATABASE` to a disposable `sigeng_` database;
- * host, port, and user can be set with the matching `_HOST`, `_PORT`, and
- * `_USER` variables. Tests skip when no database is configured.
+ * host, port, user, and password can be set with `_HOST`, `_PORT`,
+ * `_USER`, and `_PASSWORD` variables. Tests skip when no database is configured.
  */
 abstract class SignalsEngineTestCase extends Orchestra
 {
@@ -48,11 +49,7 @@ abstract class SignalsEngineTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
         $app['config']->set('app.timezone', 'UTC');
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
 
         $params = $this->engineParams();
         $connection = $this->engineConnectionConfig($params);
@@ -84,7 +81,6 @@ abstract class SignalsEngineTestCase extends Orchestra
         }
 
         $this->assertDisposableEngineDatabase($params['database']);
-        config()->set('signals.database.json_column_type', 'jsonb');
         config()->set('database.default', $this->engineConnection);
         DB::purge($this->engineConnection);
         DB::purge($this->engineSecondConnection);
@@ -140,7 +136,7 @@ abstract class SignalsEngineTestCase extends Orchestra
         }
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params @return array<string, mixed> */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params @return array<string, mixed> */
     private function engineConnectionConfig(array $params): array
     {
         return [
@@ -149,7 +145,7 @@ abstract class SignalsEngineTestCase extends Orchestra
             'port' => $params['port'],
             'database' => $params['database'] !== '' ? $params['database'] : 'postgres',
             'username' => $params['user'],
-            'password' => '',
+            'password' => $params['password'],
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
@@ -159,7 +155,7 @@ abstract class SignalsEngineTestCase extends Orchestra
         ];
     }
 
-    /** @return array{host: string, port: string, user: string, database: string} */
+    /** @return array{host: string, port: string, user: string, password: string, database: string} */
     private function engineParams(): array
     {
         $prefix = 'SIGNALS_ENGINE_PGSQL';
@@ -169,11 +165,12 @@ abstract class SignalsEngineTestCase extends Orchestra
             'host' => $read('HOST', '127.0.0.1'),
             'port' => $read('PORT', '45432'),
             'user' => $read('USER', 'share_rewards_test'),
+            'password' => $read('PASSWORD', ''),
             'database' => mb_trim($read('DATABASE', '')),
         ];
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params */
     private function provisionEngineDatabase(array $params): void
     {
         $database = $params['database'];
@@ -181,6 +178,7 @@ abstract class SignalsEngineTestCase extends Orchestra
         $pdo = new PDO(
             'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=postgres',
             $params['user'],
+            $params['password'],
         );
         $exists = $pdo->query("SELECT 1 FROM pg_database WHERE datname = '" . str_replace("'", "''", $database) . "'")->fetchColumn();
 
@@ -196,7 +194,7 @@ abstract class SignalsEngineTestCase extends Orchestra
         }
     }
 
-    /** @param array{host: string, port: string, user: string, database: string} $params */
+    /** @param array{host: string, port: string, user: string, password: string, database: string} $params */
     private function migrateEngineOnce(array $params): void
     {
         $lockPath = sys_get_temp_dir() . '/sigeng-migrate-' . $params['database'] . '.lock';

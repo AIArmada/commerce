@@ -11,9 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('affiliates.database.tables.conversions', 'affiliate_conversions');
-        $jsonType = commerce_json_column_type('affiliates');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id')->index();
             $table->foreignUuid('affiliate_attribution_id')->nullable()->index();
@@ -26,8 +24,8 @@ return new class extends Migration
             $table->string('subject_instance')->nullable();
             $table->string('subject_title_snapshot', 200)->nullable();
             $table->string('voucher_code', 64)->nullable();
-            $table->{$jsonType}('commission_override')->nullable();
-            $table->{$jsonType}('upline_levels')->nullable();
+            $table->jsonb('commission_override')->nullable();
+            $table->jsonb('upline_levels')->nullable();
             $table->string('external_reference', 120)->nullable();
             $table->string('idempotency_key', 64)->nullable()->unique();
             $table->string('conversion_type', 64)->nullable();
@@ -49,7 +47,7 @@ return new class extends Migration
             $table->string('status', 32)->default(config('affiliates.commissions.default_status', 'pending'))->index();
             $table->string('channel')->nullable();
             $table->nullableUuidMorphs('owner');
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampTz('occurred_at')->nullable()->index();
             $table->timestampTz('approved_at')->nullable()->index();
             $table->timestampTz('rejected_at')->nullable();

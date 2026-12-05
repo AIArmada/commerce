@@ -6,8 +6,10 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
+use AIArmada\CommerceSupport\Support\PurchaseContext;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Products\Actions\CreateCompositeProduct;
 use AIArmada\Products\Actions\UpdateProductStatus;
 use AIArmada\Products\Enums\ProductStatus;
@@ -80,8 +82,10 @@ final class RevalidatorCartManager implements CartManagerInterface
 /**
  * @return array{0: Cart, 1: Product, 2: Product, 3: RevalidatorCartManager}
  */
-function revalidatorScenario(): array
+function revalidatorScenario(?PurchaseContext $context = null): array
 {
+    app()->register(InventoryServiceProvider::class);
+
     static $sequence = 0;
     $sequence++;
 
@@ -125,11 +129,15 @@ function revalidatorScenario(): array
         'currency' => 'USD',
         'status' => ProductStatus::Active,
     ], [
-        ['component_product_id' => (string) $mouse->getKey(), 'quantity' => 2],
+        [
+            'component_product_id' => (string) $mouse->getKey(),
+            'quantity' => 2,
+            'metadata' => ['long_key' => ['priority' => 1, 'x' => true], 'z' => [1, 2]],
+        ],
     ]);
 
     $cart = new Cart(new InMemoryStorage, 'revalidator-cart-' . $sequence);
-    $cart->addBuyable($package, 1);
+    $cart->addBuyable($package, 1, purchaseContext: $context);
 
     $manager = new RevalidatorCartManager;
     $manager->cart = $cart;
@@ -155,6 +163,15 @@ function revalidatorSession(Cart $cart): CheckoutSession
 it('accepts an unchanged composite cart', function (): void {
     [$cart, , , $manager] = revalidatorScenario();
     $session = revalidatorSession($cart);
+
+    expect((new CompositeCartRevalidator($manager))->validate($session))->toBe([]);
+});
+
+it('accepts an unchanged composite cart after a PostgreSQL JSONB round trip', function (): void {
+    $context = new PurchaseContext(['long_key' => ['nested_long' => [1, 2], 'z' => 'a'], 'z' => 1]);
+    [$cart, , , $manager] = revalidatorScenario($context);
+    $session = revalidatorSession($cart);
+    $session->refresh();
 
     expect((new CompositeCartRevalidator($manager))->validate($session))->toBe([]);
 });

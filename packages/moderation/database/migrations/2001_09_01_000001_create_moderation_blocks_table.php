@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('moderation', 'jsonb');
-
-        Schema::create(config('moderation.database.tables.blocks', 'moderation_blocks'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('moderation.database.tables.blocks', 'moderation_blocks'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->nullableUuidMorphs('blockable');
@@ -23,7 +21,7 @@ return new class extends Migration
             $table->timestampTz('lifted_at')->nullable();
             $table->nullableUuidMorphs('lifted_by');
             $table->text('notes')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index('status');

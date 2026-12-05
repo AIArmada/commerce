@@ -2,25 +2,17 @@
 
 declare(strict_types=1);
 
-use AIArmada\Products\Actions\EnsureProductBySlug;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Products\Models\Product;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\Process\Process;
 
 it('provisions one product under concurrent PostgreSQL writes', function (): void {
-    if (getenv('DB_CONNECTION') !== 'pgsql' || ! function_exists('pcntl_fork')) {
-        $this->markTestSkipped('Run with DB_CONNECTION=pgsql and the pcntl extension.');
-    }
-
     $schema = 'products_ensure_' . bin2hex(random_bytes(8));
     $connection = [
-        'driver' => 'pgsql',
-        'host' => getenv('DB_HOST') ?: '127.0.0.1',
-        'port' => getenv('DB_PORT') ?: '5432',
-        'database' => getenv('DB_DATABASE') ?: 'commerce_test',
-        'username' => getenv('DB_USERNAME') ?: 'postgres',
-        'password' => getenv('DB_PASSWORD') ?: '',
+        ...PostgresTestDatabase::configuration(),
         'search_path' => $schema,
     ];
 
@@ -33,21 +25,21 @@ it('provisions one product under concurrent PostgreSQL writes', function (): voi
 
     $setup = DB::connection('products_pg');
     $setup->statement("CREATE SCHEMA {$schema}");
-    $setup->getSchemaBuilder()->create('activity_log', function (Blueprint $table): void {
-        $table->id();
-        $table->string('log_name')->nullable()->index();
-        $table->text('description');
-        $table->nullableMorphs('subject', 'subject');
-        $table->string('event')->nullable();
-        $table->nullableMorphs('causer', 'causer');
-        $table->json('attribute_changes')->nullable();
-        $table->json('properties')->nullable();
-        $table->timestamps();
-    });
-
     $previousDefault = DB::getDefaultConnection();
 
     try {
+        $setup->getSchemaBuilder()->create('activity_log', function (Blueprint $table): void {
+            $table->id();
+            $table->string('log_name')->nullable()->index();
+            $table->text('description');
+            $table->nullableMorphs('subject', 'subject');
+            $table->string('event')->nullable();
+            $table->nullableMorphs('causer', 'causer');
+            $table->jsonb('attribute_changes')->nullable();
+            $table->jsonb('properties')->nullable();
+            $table->timestamps();
+        });
+
         expect(Artisan::call('migrate', [
             '--database' => 'products_pg',
             '--path' => dirname(__DIR__, 3) . '/packages/products/database/migrations',
@@ -61,62 +53,36 @@ it('provisions one product under concurrent PostgreSQL writes', function (): voi
         $directory = sys_get_temp_dir() . '/products-ensure-' . bin2hex(random_bytes(6));
         mkdir($directory);
 
-        $children = [];
+        $workers = [];
 
-        for ($index = 0; $index < 2; $index++) {
-            $pid = pcntl_fork();
+        try {
+            for ($index = 0; $index < 2; $index++) {
+                $worker = new Process([PHP_BINARY, __DIR__ . '/EnsureProductBySlugRaceWorker.php', $schema, $directory, (string) $index]);
+                $worker->setTimeout(60);
+                $worker->start();
+                $workers[] = $worker;
+            }
 
-            if ($pid === 0) {
-                DB::purge('products_pg');
+            $results = [];
 
-                while (! file_exists($directory . '/start')) {
-                    usleep(1000);
-                }
-
-                try {
-                    $product = app(EnsureProductBySlug::class)->execute('concurrent-ensure-slug', [
-                        'name' => 'Concurrent Product ' . $index,
-                        'price' => 1000,
-                    ]);
-
-                    file_put_contents($directory . '/result-' . $index . '.json', json_encode([
-                        'id' => (string) $product->getKey(),
-                        'slug' => $product->slug,
-                    ]));
-                    exit(0);
-                } catch (Throwable $throwable) {
-                    file_put_contents($directory . '/result-' . $index . '.json', json_encode([
-                        'error' => $throwable::class . ': ' . $throwable->getMessage(),
-                    ]));
-                    exit(1);
+            foreach ($workers as $worker) {
+                $worker->wait();
+                expect($worker->isSuccessful())->toBeTrue($worker->getOutput() . $worker->getErrorOutput());
+                $results[] = json_decode($worker->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+            }
+        } finally {
+            foreach ($workers as $worker) {
+                if ($worker->isRunning()) {
+                    $worker->stop();
                 }
             }
 
-            $children[] = $pid;
-        }
-
-        touch($directory . '/start');
-
-        $statuses = [];
-
-        foreach ($children as $pid) {
-            pcntl_waitpid($pid, $status);
-            $statuses[] = pcntl_wexitstatus($status);
-        }
-
-        $results = [];
-
-        for ($index = 0; $index < 2; $index++) {
-            $payload = json_decode((string) file_get_contents($directory . '/result-' . $index . '.json'), true);
-
-            if (isset($payload['error'])) {
-                $this->fail($payload['error']);
+            foreach (glob($directory . '/ready-*') ?: [] as $file) {
+                unlink($file);
             }
 
-            $results[] = $payload;
+            rmdir($directory);
         }
-
-        expect($statuses)->toBe([0, 0]);
 
         expect($results[0]['id'])->toBe($results[1]['id'])
             ->and($results[0]['slug'])->toBe('concurrent-ensure-slug')

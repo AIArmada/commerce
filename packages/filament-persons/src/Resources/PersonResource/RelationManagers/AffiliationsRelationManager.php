@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources\PersonResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -63,7 +62,7 @@ class AffiliationsRelationManager extends RelationManager
         $trimmedSearch = $search !== null ? mb_trim($search) : '';
 
         if ($trimmedSearch !== '') {
-            $operator = ConnectionDriver::name($query->getConnection()) === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $operator = 'ILIKE';
             $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $trimmedSearch) . '%';
 
             $query->where(static function (Builder $builder) use ($model, $operator, $pattern, $searchColumns): void {

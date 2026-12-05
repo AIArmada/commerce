@@ -6,8 +6,10 @@ namespace AIArmada\FilamentTax\Actions;
 
 use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 
 final readonly class ValidateExemptableEntityAction
 {
@@ -33,7 +35,7 @@ final readonly class ValidateExemptableEntityAction
         $id = (string) $id;
         $query = ExemptableEntityQuery::scope($class::query());
 
-        if (! $query->whereKey($id)->exists()) {
+        if ((in_array(HasUuids::class, class_uses_recursive($class), true) && ! Str::isUuid($id)) || ! $query->whereKey($id)->exists()) {
             throw new AuthorizationException('Exemptable entity is not accessible in the current owner scope.');
         }
 

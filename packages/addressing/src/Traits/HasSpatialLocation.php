@@ -18,7 +18,7 @@ trait HasSpatialLocation
     #[Scope]
     protected function withinRadius(Builder $query, float $latitude, float $longitude, float $meters): void
     {
-        SpatialLocation::requireEnabled($query->getModel()->getConnection(), 'postgis');
+        SpatialLocation::requireEnabled('postgis');
         SpatialLocation::validateCoordinates($latitude, $longitude);
 
         if (! is_finite($meters) || $meters < 0) {
@@ -38,7 +38,7 @@ trait HasSpatialLocation
     #[Scope]
     protected function inGeohash(Builder $query, string $prefix): void
     {
-        SpatialLocation::requireEnabled($query->getModel()->getConnection(), 'geohash');
+        SpatialLocation::requireEnabled('geohash');
 
         if (preg_match('/\\A[0123456789bcdefghjkmnpqrstuvwxyz]{1,12}\\z/', $prefix) !== 1) {
             throw new InvalidArgumentException('Expected a lowercase geohash prefix of 1 to 12 characters.');
@@ -54,7 +54,7 @@ trait HasSpatialLocation
     #[Scope]
     protected function inH3Cell(Builder $query, float $latitude, float $longitude): void
     {
-        SpatialLocation::requireEnabled($query->getModel()->getConnection(), 'h3');
+        SpatialLocation::requireEnabled('h3');
         SpatialLocation::validateCoordinates($latitude, $longitude);
 
         $query->whereRaw(new IdentifierExpression('%s = h3_latlng_to_cell(point(?, ?), 9)', [$query->qualifyColumn('h3_cell')]), [$longitude, $latitude]);

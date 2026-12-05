@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('ticketing', 'json');
-
-        Schema::create(config('ticketing.database.tables.ticket_type_products', 'ticket_type_products'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('ticketing.database.tables.ticket_type_products', 'ticket_type_products'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('ticket_type_id', 36)->nullable()->index();
             $table->string('product_type')->nullable();
@@ -22,7 +20,7 @@ return new class extends Migration
             $table->integer('quantity')->default(1);
             $table->string('inclusion_mode', 20)->default('required')->index();
             $table->integer('sort_order')->default(0);
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
 

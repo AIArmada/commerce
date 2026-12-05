@@ -15,8 +15,8 @@ use Tests\Support\Cart\InMemoryStorage;
 
 it('folds line tax and cart tax into the order aggregate without grand total drift', function (): void {
     $cart = new Cart(new InMemoryStorage, 'tax-aggregate-cart');
-    $cart->add('sku-1', 'Taxed Item', 100.00, 1);
-    $cart->addItemCondition('sku-1', new CartCondition(
+    $cart->add('11111111-1111-4111-8111-000000000001', 'Taxed Item', 100.00, 1);
+    $cart->addItemCondition('11111111-1111-4111-8111-000000000001', new CartCondition(
         name: 'Line Tax',
         type: 'tax',
         target: 'cart@cart_subtotal/aggregate',
@@ -36,8 +36,8 @@ it('folds line tax and cart tax into the order aggregate without grand total dri
 
 it('issues a paid invoice and receipt with the taxed line intact', function (): void {
     $cart = new Cart(new InMemoryStorage, 'tax-document-cart');
-    $cart->add('sku-1', 'Taxed Item', 100.00, 1);
-    $cart->addItemCondition('sku-1', new CartCondition(
+    $cart->add('11111111-1111-4111-8111-000000000001', 'Taxed Item', 100.00, 1);
+    $cart->addItemCondition('11111111-1111-4111-8111-000000000001', new CartCondition(
         name: 'Line Tax',
         type: 'tax',
         target: 'cart@cart_subtotal/aggregate',

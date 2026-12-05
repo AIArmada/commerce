@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 test('voucher has relations', function (): void {
     $voucher = Voucher::create([
@@ -77,7 +78,7 @@ test('voucher has uses left', function (): void {
             'discount_amount' => 100,
             'currency' => 'MYR',
             'used_at' => now(),
-            'redeemed_by_id' => $i + 1,
+            'redeemed_by_id' => (string) Str::uuid(),
             'redeemed_by_type' => 'User',
         ]);
     }

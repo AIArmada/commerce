@@ -55,7 +55,7 @@ describe('InventoryService', function (): void {
     it('receives inventory and records movement', function (): void {
         Event::fake();
 
-        $movement = $this->inventoryService->receive($this->item, $this->locationA->id, 15, 'restock', 'batch-1', 'user-1');
+        $movement = $this->inventoryService->receive($this->item, $this->locationA->id, 15, 'restock', 'batch-1', '11111111-1111-4111-8111-000000000001');
         $level = $this->inventoryService->getLevel($this->item, $this->locationA->id);
 
         expect($level)->not->toBeNull();

@@ -152,15 +152,9 @@ Event::listen(ItemAdded::class, function ($event) {
 });
 ```
 
-## JSON Column Type
+## JSONB columns
 
-Migrations default to `json` columns. For PostgreSQL with `jsonb`:
-
-```env
-COMMERCE_JSON_COLUMN_TYPE=jsonb
-# or per-package
-CART_JSON_COLUMN_TYPE=jsonb
-```
+All database JSON columns use PostgreSQL JSONB.
 
 ## Documentation
 

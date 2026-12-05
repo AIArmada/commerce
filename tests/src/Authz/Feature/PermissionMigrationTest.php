@@ -5,22 +5,17 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Authz\Feature;
 
 use AIArmada\Authz\AuthzServiceProvider;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase;
-use PDO;
-use PDOException;
 use RuntimeException;
 use Spatie\Permission\PermissionServiceProvider;
 
 final class PermissionMigrationTest extends TestCase
 {
-    private ?PDO $postgres = null;
-
-    private ?string $schema = null;
-
     protected function getPackageProviders($app): array
     {
         return [
@@ -42,76 +37,10 @@ final class PermissionMigrationTest extends TestCase
             'permission.cache.store' => 'default',
         ]);
 
-        if (env('DB_CONNECTION') === 'pgsql') {
-            $host = (string) env('DB_HOST', '127.0.0.1');
-            $port = (string) env('DB_PORT', '5432');
-            $database = (string) env('DB_DATABASE', 'commerce_test');
-            $username = (string) env('DB_USERNAME', 'postgres');
-            $password = (string) env('DB_PASSWORD', '');
-
-            try {
-                $this->postgres = new PDO(
-                    "pgsql:host={$host};port={$port};dbname={$database}",
-                    $username,
-                    $password,
-                    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
-                );
-            } catch (PDOException $exception) {
-                if (env('CI')) {
-                    throw $exception;
-                }
-
-                $this->postgres = null;
-            }
-
-            if ($this->postgres !== null) {
-                $schema = 'authz_mig_' . bin2hex(random_bytes(12));
-                $this->postgres->exec('CREATE SCHEMA "' . $schema . '"');
-                $this->schema = $schema;
-
-                $app['config']->set([
-                    'database.default' => 'authz_migration_pgsql',
-                    'database.connections.authz_migration_pgsql' => [
-                        'driver' => 'pgsql',
-                        'host' => $host,
-                        'port' => $port,
-                        'database' => $database,
-                        'username' => $username,
-                        'password' => $password,
-                        'charset' => 'utf8',
-                        'prefix' => '',
-                        'search_path' => $schema,
-                    ],
-                ]);
-
-                return;
-            }
-        }
-
         $app['config']->set([
-            'database.default' => 'authz_migration_sqlite',
-            'database.connections.authz_migration_sqlite' => [
-                'driver' => 'sqlite',
-                'database' => ':memory:',
-                'prefix' => '',
-                'foreign_key_constraints' => true,
-            ],
+            'database.default' => 'authz_migration_pgsql',
+            'database.connections.authz_migration_pgsql' => PostgresTestDatabase::isolatedConfiguration(),
         ]);
-    }
-
-    protected function tearDown(): void
-    {
-        try {
-            if ($this->postgres !== null && $this->schema !== null) {
-                DB::purge('authz_migration_pgsql');
-                $this->postgres->exec('DROP SCHEMA IF EXISTS "' . $this->schema . '" CASCADE');
-            }
-        } finally {
-            $this->postgres = null;
-            $this->schema = null;
-
-            parent::tearDown();
-        }
     }
 
     public function test_permission_migration_succeeds_with_database_cache_before_cache_table_exists(): void

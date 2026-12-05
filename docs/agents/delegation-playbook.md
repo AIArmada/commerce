@@ -64,8 +64,7 @@ by habit:
 
 ## 5. Environment constraints
 
-- No live database (local SQLite `:memory:`, prod unreachable). Every
-  migration step individually guarded and re-runnable.
+- Use an isolated disposable PostgreSQL database; never connect to production for verification.
 - Migrations are development-only: no production database exists, and
   dev databases are delete-and-rerun (see `migration-record.md`
   deployment gates). Both editing shipped migration files and adding

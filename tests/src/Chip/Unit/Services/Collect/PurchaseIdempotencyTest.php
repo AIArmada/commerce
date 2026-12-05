@@ -48,14 +48,14 @@ function idempotencyTestPayload(): array
             'total_tax_override' => 0,
             'total_override' => 1000,
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '01920000-0000-7000-8000-000000000806',
     ];
 }
 
 function idempotencyTestResponse(): array
 {
     return [
-        'id' => 'canonical_purchase_1',
+        'id' => '01920000-0000-7000-8000-000000000807',
         'created_on' => 1704067200,
         'updated_on' => 1704070800,
         'client' => ['email' => 'buyer@example.com'],
@@ -70,12 +70,12 @@ function idempotencyTestResponse(): array
                 'tax_percent' => 0.0,
             ]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '01920000-0000-7000-8000-000000000806',
         'issuer_details' => [],
         'transaction_data' => [],
         'status' => 'created',
         'status_history' => [],
-        'company_id' => 'company_123',
+        'company_id' => '01920000-0000-7000-8000-000000000808',
         'is_test' => true,
         'refund_availability' => 'all',
         'refundable_amount' => 1000,
@@ -102,9 +102,9 @@ it('does not reserve an idempotency stub until authentication is configured', fu
 
     $configured = new PurchasesApi(null, new ChipCollectClient('configured-key', ''));
 
-    expect($configured->create($payload, $key)->id)->toBe('canonical_purchase_1')
+    expect($configured->create($payload, $key)->id)->toBe('01920000-0000-7000-8000-000000000807')
         ->and(Purchase::query()->count())->toBe(1)
-        ->and($api->create($payload, $key)->id)->toBe('canonical_purchase_1');
+        ->and($api->create($payload, $key)->id)->toBe('01920000-0000-7000-8000-000000000807');
 
     Http::assertSentCount(1);
 });
@@ -115,7 +115,7 @@ it('preserves reconciliation for unresolved reservations even without credential
     $payload = idempotencyTestPayload();
     $key = 'unresolved-without-credentials';
     $ledger = new PurchaseIdempotencyLedger;
-    $ledger->reserve('brand_123', $key, canonicalTestFingerprint($payload), $payload);
+    $ledger->reserve('01920000-0000-7000-8000-000000000806', $key, canonicalTestFingerprint($payload), $payload);
 
     $api = new PurchasesApi(null, new ChipCollectClient('', ''));
 
@@ -131,14 +131,14 @@ it('replays the canonical cached purchase without another provider request', fun
     $api = new PurchasesApi($cache, $this->client);
     $payload = idempotencyTestPayload();
     $key = 'canonical-cache-1';
-    $cacheKey = (new ReflectionMethod($api, 'idempotencyCacheKey'))->invoke($api, 'brand_123', $key);
+    $cacheKey = (new ReflectionMethod($api, 'idempotencyCacheKey'))->invoke($api, '01920000-0000-7000-8000-000000000806', $key);
     $cache->put($cacheKey, [
         'fingerprint' => canonicalTestFingerprint($payload),
         'purchase' => idempotencyTestResponse(),
     ]);
     $this->client->shouldNotReceive('post');
 
-    expect($api->create($payload, $key)->id)->toBe('canonical_purchase_1');
+    expect($api->create($payload, $key)->id)->toBe('01920000-0000-7000-8000-000000000807');
 });
 
 it('replays a canonical durable purchase without another provider request', function (): void {
@@ -147,11 +147,11 @@ it('replays a canonical durable purchase without another provider request', func
     $api = new PurchasesApi($cache, $this->client);
     $payload = idempotencyTestPayload();
     $ledger = new PurchaseIdempotencyLedger;
-    $stub = $ledger->reserve('brand_123', 'canonical-ledger-1', canonicalTestFingerprint($payload), $payload);
+    $stub = $ledger->reserve('01920000-0000-7000-8000-000000000806', 'canonical-ledger-1', canonicalTestFingerprint($payload), $payload);
     $ledger->record($stub, PurchaseData::from(idempotencyTestResponse()));
     $this->client->shouldNotReceive('post');
 
-    expect($api->create($payload, 'canonical-ledger-1')->id)->toBe('canonical_purchase_1');
+    expect($api->create($payload, 'canonical-ledger-1')->id)->toBe('01920000-0000-7000-8000-000000000807');
 });
 
 it('fails closed on an incompatible stored fingerprint instead of creating another purchase', function (): void {
@@ -160,7 +160,7 @@ it('fails closed on an incompatible stored fingerprint instead of creating anoth
     $api = new PurchasesApi($cache, $this->client);
     $payload = idempotencyTestPayload();
     $key = 'incompatible-fingerprint';
-    $cacheKey = (new ReflectionMethod($api, 'idempotencyCacheKey'))->invoke($api, 'brand_123', $key);
+    $cacheKey = (new ReflectionMethod($api, 'idempotencyCacheKey'))->invoke($api, '01920000-0000-7000-8000-000000000806', $key);
     $cache->put($cacheKey, [
         'fingerprint' => hash('sha256', 'different payload'),
         'purchase' => idempotencyTestResponse(),
@@ -181,8 +181,8 @@ it('keeps the checkout key projection deterministic and independent of request s
             'products' => [['name' => 'Item', 'price' => 1000]],
             'currency' => 'MYR',
         ],
-        'brand_id' => 'brand_123',
-    ]))->toBe('c40066bbe25272ab4109da489e7d0d0141c522824fe8ed44e213825ac1afec18');
+        'brand_id' => '01920000-0000-7000-8000-000000000806',
+    ]))->toBe('924f360980c98f9fd24906c4caaad19a0946d2e69944f0d25052accf59511396');
 });
 
 it('still rejects a reused key with a genuinely different payload', function (): void {
@@ -216,12 +216,12 @@ it('still rejects a reused key with a genuinely different payload', function ():
 it('promotes the reservation to the provider purchase identity when the response is recorded', function (): void {
     $payload = idempotencyTestPayload();
     $ledger = new PurchaseIdempotencyLedger;
-    $stub = $ledger->reserve('brand_123', 'canonical-promote-1', canonicalTestFingerprint($payload), $payload);
+    $stub = $ledger->reserve('01920000-0000-7000-8000-000000000806', 'canonical-promote-1', canonicalTestFingerprint($payload), $payload);
     $stubId = (string) $stub->getKey();
 
     $ledger->record($stub, PurchaseData::from(idempotencyTestResponse()));
 
-    expect(Purchase::query()->whereKey('canonical_purchase_1')->exists())->toBeTrue()
+    expect(Purchase::query()->whereKey('01920000-0000-7000-8000-000000000807')->exists())->toBeTrue()
         ->and(Purchase::query()->whereKey($stubId)->exists())->toBeFalse()
         ->and(Purchase::query()->count())->toBe(1);
 });
@@ -249,7 +249,7 @@ it('adopts a webhook-first provider row instead of keeping a second purchase', f
     ])->save();
 
     $ledger = new PurchaseIdempotencyLedger;
-    $stub = $ledger->reserve('brand_123', 'canonical-adopt-1', canonicalTestFingerprint($payload), $payload);
+    $stub = $ledger->reserve('01920000-0000-7000-8000-000000000806', 'canonical-adopt-1', canonicalTestFingerprint($payload), $payload);
     $stubId = (string) $stub->getKey();
 
     $ledger->record($stub, PurchaseData::from($response));
@@ -261,5 +261,5 @@ it('adopts a webhook-first provider row instead of keeping a second purchase', f
         ->and($adopted->status)->toBe('paid')
         ->and($adopted->metadata['provider_note'])->toBe('kept')
         ->and($adopted->metadata['chip_idempotency']['response']['id'])->toBe($response['id'])
-        ->and($ledger->find('brand_123', 'canonical-adopt-1', canonicalTestFingerprint($payload))->id)->toBe($response['id']);
+        ->and($ledger->find('01920000-0000-7000-8000-000000000806', 'canonical-adopt-1', canonicalTestFingerprint($payload))->id)->toBe($response['id']);
 });

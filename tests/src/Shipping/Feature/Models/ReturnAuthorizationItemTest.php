@@ -9,7 +9,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('can create a return authorization item with required fields', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -31,14 +31,14 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('can create return authorization item with all fields', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
 
         $item = ReturnAuthorizationItem::create([
             'return_authorization_id' => $rma->id,
-            'original_item_id' => 'item-123',
+            'original_item_id' => '01920000-0000-7000-8000-000000000703',
             'original_item_type' => 'App\\Models\\Product',
             'sku' => 'TEST-SKU-001',
             'name' => 'Premium Widget',
@@ -50,7 +50,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
             'metadata' => ['notes' => 'Box was crushed'],
         ]);
 
-        expect($item->original_item_id)->toBe('item-123');
+        expect($item->original_item_id)->toBe('01920000-0000-7000-8000-000000000703');
         expect($item->original_item_type)->toBe('App\\Models\\Product');
         expect($item->sku)->toBe('TEST-SKU-001');
         expect($item->name)->toBe('Premium Widget');
@@ -65,7 +65,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('belongs to a return authorization', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -82,7 +82,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('checks if item is fully approved', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);
@@ -116,7 +116,7 @@ describe('ReturnAuthorizationItem Model', function (): void {
     it('checks if item is fully received', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
         ]);

@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_registration_questions', 'event_registration_questions'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_registration_questions', 'event_registration_questions'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_id')->index();
             $table->uuid('event_occurrence_id')->nullable()->index();
@@ -21,12 +19,12 @@ return new class extends Migration
             $table->string('question', 500);
             $table->text('description')->nullable();
             $table->string('type', 32);
-            $table->{$jsonType}('options')->nullable();
+            $table->jsonb('options')->nullable();
             $table->boolean('is_required')->default(false);
             $table->string('status', 32)->default('active')->index();
             $table->timestampTz('archived_at')->nullable();
             $table->unsignedInteger('order_column')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(

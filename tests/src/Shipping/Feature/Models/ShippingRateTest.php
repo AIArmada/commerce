@@ -11,7 +11,7 @@ describe('ShippingRate Model', function (): void {
     it('can create a shipping rate with required fields', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -40,7 +40,7 @@ describe('ShippingRate Model', function (): void {
     it('casts attributes correctly', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -80,7 +80,7 @@ describe('ShippingRate Model', function (): void {
     it('has correct relationships', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -103,7 +103,7 @@ describe('ShippingRate Model', function (): void {
     it('has active scope', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -138,7 +138,7 @@ describe('ShippingRate Model', function (): void {
     it('has forCarrier scope', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -174,7 +174,7 @@ describe('ShippingRate Model', function (): void {
     it('calculates flat rate correctly', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -201,7 +201,7 @@ describe('ShippingRate Model', function (): void {
     it('calculates per kg rate correctly', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -244,7 +244,7 @@ describe('ShippingRate Model', function (): void {
     it('applies free shipping threshold', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -275,7 +275,7 @@ describe('ShippingRate Model', function (): void {
     it('applies min and max charge constraints', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -307,7 +307,7 @@ describe('ShippingRate Model', function (): void {
     it('provides delivery estimate', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -353,7 +353,7 @@ describe('ShippingRate Model', function (): void {
     it('calculates table rate correctly for weight tiers', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -393,7 +393,7 @@ describe('ShippingRate Model', function (): void {
     it('returns last tier rate for weight exceeding all tiers', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -424,7 +424,7 @@ describe('ShippingRate Model', function (): void {
     it('returns base rate for empty rate table', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -452,7 +452,7 @@ describe('ShippingRate Model', function (): void {
     it('returns base rate for null rate table', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -480,7 +480,7 @@ describe('ShippingRate Model', function (): void {
     it('meets conditions when no conditions are set', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -504,7 +504,7 @@ describe('ShippingRate Model', function (): void {
     it('meets conditions when conditions array is empty', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -528,7 +528,7 @@ describe('ShippingRate Model', function (): void {
     it('evaluates min_weight condition', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -558,7 +558,7 @@ describe('ShippingRate Model', function (): void {
     it('evaluates max_weight condition', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -588,7 +588,7 @@ describe('ShippingRate Model', function (): void {
     it('evaluates min_order_total condition', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -616,7 +616,7 @@ describe('ShippingRate Model', function (): void {
     it('evaluates max_order_total condition', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -644,7 +644,7 @@ describe('ShippingRate Model', function (): void {
     it('evaluates min_items condition', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -672,7 +672,7 @@ describe('ShippingRate Model', function (): void {
     it('evaluates max_items condition', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -700,7 +700,7 @@ describe('ShippingRate Model', function (): void {
     it('requires ALL conditions to pass (AND logic)', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -731,7 +731,7 @@ describe('ShippingRate Model', function (): void {
     it('rejects unknown condition types', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -757,7 +757,7 @@ describe('ShippingRate Model', function (): void {
     it('sums weight across multiple packages for conditions', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -791,7 +791,7 @@ describe('ShippingRate Model', function (): void {
     it('handles table rate tier without rate key', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -821,7 +821,7 @@ describe('ShippingRate Model', function (): void {
     it('calculates per item rate correctly', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',
@@ -849,7 +849,7 @@ describe('ShippingRate Model', function (): void {
     it('handles unknown calculation type with base rate fallback', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
             'code' => 'TEST_ZONE',
             'type' => 'country',

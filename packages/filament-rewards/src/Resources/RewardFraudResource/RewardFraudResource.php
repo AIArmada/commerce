@@ -54,8 +54,7 @@ class RewardFraudResource extends StaffRewardResource
     public static function getEloquentQuery(): Builder
     {
         return RewardProgramScopeQuery::applyProgramColumn(parent::getEloquentQuery())
-            ->whereIn('status', ['held', 'pending_review'])
-            ->orderByDesc('decided_at');
+            ->whereIn('status', ['held', 'pending_review']);
     }
 
     #[Override]

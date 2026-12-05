@@ -21,13 +21,12 @@ return new class extends Migration
             $table->string('callback_url', 500);
             $table->string('email', 254);
 
-            $jsonType = (string) commerce_json_column_type('chip', 'jsonb');
-            $table->{$jsonType}('event_hooks');
+            $table->jsonb('event_hooks');
 
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
 
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
 
             $table->index('email');
             $table->index('created_at');

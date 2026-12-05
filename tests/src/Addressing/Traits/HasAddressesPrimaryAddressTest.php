@@ -8,6 +8,7 @@ use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -15,6 +16,7 @@ beforeEach(function (): void {
     $this->host = new class extends Model
     {
         use HasAddresses;
+        use HasUuids;
 
         protected $table = 'test_owners';
     };

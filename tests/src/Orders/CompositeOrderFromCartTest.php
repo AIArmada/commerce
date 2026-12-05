@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrderFromCart;
 use AIArmada\Orders\Support\PackageUnit;
@@ -24,7 +26,7 @@ function createCompositeOrderProduct(array $attributes = [], int $stock = 10): P
 
     $sequence++;
 
-    $product = Product::query()->create([
+    $product = OwnerContext::withOwner(null, fn (): Product => Product::query()->create([
         'name' => 'Composite Order Component ' . $sequence,
         'slug' => 'composite-order-component-' . $sequence,
         'sku' => 'COC-' . $sequence,
@@ -42,7 +44,7 @@ function createCompositeOrderProduct(array $attributes = [], int $stock = 10): P
         'height' => 4,
         'dimension_unit' => 'cm',
         ...$attributes,
-    ]);
+    ]));
 
     $location = InventoryLocation::query()->firstOrCreate(
         ['code' => 'COMPOSITE-ORDER-WH'],
@@ -50,13 +52,14 @@ function createCompositeOrderProduct(array $attributes = [], int $stock = 10): P
     );
 
     app(InventoryService::class)->receive($product, $location->id, $stock);
+    expect($product->getBuyableStock())->toBe($stock);
 
     return $product;
 }
 
 function createCompositeOrderPackage(Product $mouseA, Product $mouseB): Product
 {
-    return app(CreateCompositeProduct::class)->handle([
+    return OwnerContext::withOwner(null, fn (): Product => app(CreateCompositeProduct::class)->handle([
         'name' => 'Mouse Duo Package',
         'slug' => 'mouse-duo-package',
         'sku' => 'MDP-1',
@@ -66,8 +69,15 @@ function createCompositeOrderPackage(Product $mouseA, Product $mouseB): Product
     ], [
         ['component_product_id' => (string) $mouseA->getKey(), 'quantity' => 2],
         ['component_product_id' => (string) $mouseB->getKey(), 'quantity' => 1],
-    ]);
+    ]));
 }
+
+beforeEach(function (): void {
+    app()->register(InventoryServiceProvider::class);
+    config()->set('products.owner.auto_assign_on_create', false);
+    config()->set('products.owner.include_global', true);
+    config()->set('inventory.owner.enabled', false);
+});
 
 it('freezes the package composition on the order line when creating an order from a cart', function (): void {
     $mouseA = createCompositeOrderProduct();
@@ -75,6 +85,7 @@ it('freezes the package composition on the order line when creating an order fro
     $package = createCompositeOrderPackage($mouseA, $mouseB);
 
     $cart = new Cart(new InMemoryStorage, 'composite-order-cart');
+    expect($package->getBuyableStock())->toBe(5);
     $cart->addBuyable($package, 2);
 
     $order = (new CreateOrderFromCart(new CreateOrder))->execute($cart, User::factory()->create());
@@ -109,7 +120,7 @@ it('freezes the package composition on the order line when creating an order fro
         ->and($components[0]['inventoryable_id'])->toBe((string) $mouseA->getKey())
         ->and($components[0]['quantity'])->toBe(2)
         ->and($components[0]['weight'])->toBe(200)
-        ->and($components[0]['dimensions'])->toBe(['length' => 12, 'width' => 8, 'height' => 4])
+        ->and($components[0]['dimensions'])->toEqual(['length' => 12, 'width' => 8, 'height' => 4])
         ->and($components[1]['quantity'])->toBe(1);
 });
 
@@ -143,7 +154,7 @@ it('requires cart review when a direct order would use an outdated package price
     $package = createCompositeOrderPackage(createCompositeOrderProduct(), createCompositeOrderProduct());
     $cart = new Cart(new InMemoryStorage, 'stale-composite-order-cart');
     $cart->addBuyable($package);
-    $package->update(['price' => 3500]);
+    expect(OwnerContext::withOwner(null, fn (): bool => $package->update(['price' => 3500])))->toBeTrue();
 
     expect(fn () => (new CreateOrderFromCart(new CreateOrder))->execute($cart, User::factory()->create()))
         ->toThrow(InvalidArgumentException::class, 'The composite package price has changed.');

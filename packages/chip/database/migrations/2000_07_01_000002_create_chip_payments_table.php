@@ -35,7 +35,7 @@ return new class extends Migration
             $table->bigInteger('created_on');
             $table->bigInteger('updated_on');
 
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
 
             $table->timestampsTz();
 

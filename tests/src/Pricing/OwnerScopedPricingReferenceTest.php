@@ -81,7 +81,7 @@ it('rejects unresolved morph aliases', function (): void {
 it('falls back to default owner columns when a HasOwner model has no owner scope config', function (): void {
     expect(fn () => OwnerScopedPricingReference::assertAccessible(
         DefaultColumnPricingReferenceModel::class,
-        'missing-reference',
+        '11111111-1111-4111-8111-000000000001',
         null,
         null,
         'Priceable entity',

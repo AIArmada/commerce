@@ -25,7 +25,7 @@ class RewardFraudTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->defaultSort('decided_at', 'desc')
+            ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('component')->badge(),
                 TextColumn::make('recipient_label')
@@ -37,7 +37,8 @@ class RewardFraudTable
                     ->badge()
                     ->state(fn (RewardAward $record): string => self::fraudStatusFor($record)),
                 TextColumn::make('source_business_key')->label('Source key')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('decided_at')->dateTime(),
+                TextColumn::make('held_at')->dateTime(),
+                TextColumn::make('pending_review_at')->dateTime(),
             ])
             ->filters([
                 SelectFilter::make('component')->options([

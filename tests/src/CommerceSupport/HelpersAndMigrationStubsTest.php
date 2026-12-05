@@ -12,9 +12,9 @@ it('adds nullable morph IDs using Laravel default morph key types', function ():
 
     try {
         foreach ([
-            'int' => 'integer',
-            'uuid' => 'varchar',
-            'ulid' => 'varchar',
+            'int' => 'int8',
+            'uuid' => 'uuid',
+            'ulid' => 'bpchar',
         ] as $morphKeyType => $expectedColumnType) {
             Schema::dropIfExists($tableName);
             Schema::defaultMorphKeyType($morphKeyType);
@@ -27,12 +27,53 @@ it('adds nullable morph IDs using Laravel default morph key types', function ():
                 ->firstWhere('name', 'actor_id');
 
             expect($column)->toBeArray()
-                ->and($column['type'])->toBe($expectedColumnType)
+                ->and($column['type_name'])->toBe($expectedColumnType)
                 ->and($column['nullable'])->toBeTrue();
         }
     } finally {
         Schema::dropIfExists($tableName);
         Schema::defaultMorphKeyType($originalMorphKeyType);
+    }
+});
+
+it('defines JSONB columns in package, demo and test migrations and published stubs', function (): void {
+    $files = array_merge(
+        glob(helpersAndMigrationStubsRepoPath('packages/*/database/migrations/*.{php,stub}'), GLOB_BRACE) ?: [],
+        glob(helpersAndMigrationStubsRepoPath('demo/database/migrations/*.php')) ?: [],
+        glob(helpersAndMigrationStubsRepoPath('tests/database/migrations/*.php')) ?: [],
+        glob(helpersAndMigrationStubsRepoPath('tests/database/migrations/*/*.php')) ?: [],
+    );
+
+    expect($files)->not->toBeEmpty();
+
+    foreach ($files as $file) {
+        $contents = file_get_contents($file);
+
+        expect($contents)->toBeString()
+            ->not->toContain('commerce_json_column_type(')
+            ->not->toMatch('/->json\\s*\\(/');
+    }
+});
+
+it('creates the published support migration JSON columns as JSONB', function (): void {
+    foreach ([
+        '1970_01_01_000005_create_saved_searches_table.php.stub',
+        '1970_01_01_000006_create_reports_table.php.stub',
+        '1970_01_01_000007_create_notification_preferences_table.php.stub',
+    ] as $stub) {
+        (require helpersAndMigrationStubsRepoPath('packages/commerce-support/database/migrations/' . $stub))->up();
+    }
+
+    foreach ([
+        'tags' => ['name', 'slug', 'description'],
+        'webhook_calls' => ['headers', 'payload', 'attachments'],
+        'saved_searches' => ['query', 'filters', 'meta'],
+        'reports' => ['metadata'],
+        'notification_preferences' => ['channels_ordering', 'fallback_channels', 'meta'],
+    ] as $table => $columns) {
+        foreach ($columns as $column) {
+            expect(Schema::getColumnType($table, $column))->toBe('jsonb');
+        }
     }
 });
 

@@ -46,10 +46,10 @@ it('issues batches up to the configured maximum', function (): void {
 });
 
 it('regenerates colliding qr codes instead of failing', function (): void {
-    $existing = Pass::factory()->forHost(ticketingHost())->create(['qr_code' => 'QR-COLLIDE-VALUE']);
+    $existing = Pass::factory()->forHost(ticketingHost())->create(['qr_code' => '11111111-1111-4111-8111-000000000001']);
     $ticketType = createIssuanceTicketType();
 
-    Str::createUuidsUsingSequence(['QR-COLLIDE-VALUE', 'QR-FRESH-VALUE']);
+    Str::createUuidsUsingSequence(['11111111-1111-4111-8111-000000000001', '11111111-1111-4111-8111-000000000002']);
 
     try {
         $passes = app(PassIssuer::class)->issuePassesFor(new PassIssuanceContext(
@@ -60,8 +60,8 @@ it('regenerates colliding qr codes instead of failing', function (): void {
         Str::createUuidsNormally();
     }
 
-    expect(Pass::query()->findOrFail($passes[0])->qr_code)->toBe('QR-FRESH-VALUE')
-        ->and($existing->fresh()?->qr_code)->toBe('QR-COLLIDE-VALUE');
+    expect(Pass::query()->findOrFail($passes[0])->qr_code)->toBe('11111111-1111-4111-8111-000000000002')
+        ->and($existing->fresh()?->qr_code)->toBe('11111111-1111-4111-8111-000000000001');
 });
 
 it('rejects holder attributes with an invalid email', function (): void {

@@ -74,7 +74,7 @@ describe('ShipmentItem Model', function (): void {
             'declared_value' => 2500,
             'hs_code' => '1234.56.78',
             'origin_country' => 'US',
-            'shippable_item_id' => 'item-123',
+            'shippable_item_id' => '018f0000-0000-7000-8000-000000000130',
             'shippable_item_type' => 'Product',
         ]);
 
@@ -82,7 +82,7 @@ describe('ShipmentItem Model', function (): void {
         expect($item->description)->toBe('A premium test item');
         expect($item->hs_code)->toBe('1234.56.78');
         expect($item->origin_country)->toBe('US');
-        expect($item->shippable_item_id)->toBe('item-123');
+        expect($item->shippable_item_id)->toBe('018f0000-0000-7000-8000-000000000130');
         expect($item->shippable_item_type)->toBe('Product');
     });
 
@@ -173,7 +173,7 @@ describe('ShipmentItem Model', function (): void {
 
         $item = ShipmentItem::create([
             'shipment_id' => $shipment->id,
-            'shippable_item_id' => 'product-123',
+            'shippable_item_id' => '018f0000-0000-7000-8000-000000000131',
             'shippable_item_type' => 'App\\Models\\Product',
             'name' => 'Test Item',
             'quantity' => 1,
@@ -181,7 +181,7 @@ describe('ShipmentItem Model', function (): void {
             'declared_value' => 1000,
         ]);
 
-        expect($item->shippable_item_id)->toBe('product-123');
+        expect($item->shippable_item_id)->toBe('018f0000-0000-7000-8000-000000000131');
         expect($item->shippable_item_type)->toBe('App\\Models\\Product');
     });
 

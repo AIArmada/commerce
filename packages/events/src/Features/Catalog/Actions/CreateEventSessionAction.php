@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Events\Events\EventSessionCreated;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -145,18 +146,10 @@ final class CreateEventSessionAction
             ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
             ->where('event_id', $eventId);
 
-        if (str_contains($base, '\\')) {
-            // Backslash is the LIKE escape character on PostgreSQL but a
-            // literal on SQLite, so no LIKE pattern built from such a base is
-            // portable. Fall back to the full event-scoped set; candidacy is
-            // still decided by exact in-memory comparison below.
-            $existing = $query->pluck('slug')->all();
-        } else {
-            $existing = $query->where(function ($nested) use ($base): void {
-                $nested->where('slug', $base)
-                    ->orWhere('slug', 'like', $base . '-%');
-            })->pluck('slug')->all();
-        }
+        $existing = $query->where(function ($nested) use ($base): void {
+            $nested->where('slug', $base)
+                ->orWhere('slug', 'like', LikeSearch::escape($base) . '-%');
+        })->pluck('slug')->all();
 
         $taken = array_fill_keys($existing, true);
 
