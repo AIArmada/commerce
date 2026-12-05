@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **474/2411** files; 1937 pending. Full coverage is not claimed.
+Reviewed **480/2411** files; 1931 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 142 | 337 | In progress |
+| Addressing | 148 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -629,6 +629,13 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/MongoliaGeographyProviderTest.php` | `5bbc245bef42783a348bdcc154bc851483386b56` | Consolidate | Consolidate hierarchy and retired-slug assertions; retain postcode. |
 | `tests/src/Addressing/Geography/MontenegroGeographyProviderTest.php` | `c8bda5776251c084808e1668fc8e53c55a8c2aee` | Consolidate | Consolidate municipality code and capital-name checks; retain raw postal exclusions. |
 | `tests/src/Addressing/Geography/MontserratGeographyProviderTest.php` | `fac807c7f1c7f13bdbb555915c8430f536b74b1e` | Keep | Independent parish hierarchy and eight primary postal links. |
+
+| `tests/src/Addressing/Geography/MoroccoGeographyProviderTest.php` | `8f81bc494b890dd0bcca239a02cfac56b7eaa6d9` | Keep | Distinct hierarchy, postal completeness, multi-link and absence contracts. |
+| `tests/src/Addressing/Geography/MozambiqueGeographyProviderTest.php` | `92c3a2e3880a38ff7933c15e9481cd988d7217b1` | Keep | Distinct level/type checks and postcode mapping; retain total and level-specific parent counts. |
+| `tests/src/Addressing/Geography/MyanmarGeographyProviderTest.php` | `55d3e7a3059e3d90afd0842271f348f06e44be41` | Consolidate | Consolidate hierarchy and per-parent counts; retain distinct expansion and retirement scenarios. |
+| `tests/src/Addressing/Geography/NamibiaGeographyProviderTest.php` | `ea70b500a7fd256303d8231d092368030c704d76` | Consolidate | Consolidate region and constituency hierarchy; retain postcode routing. |
+| `tests/src/Addressing/Geography/NauruGeographyProviderTest.php` | `a0dc356fbdbd8a00739a821927bfa3a8bdc308fb` | Keep | Distinct district and island-wide postal contracts. |
+| `tests/src/Addressing/Geography/NepalGeographyProviderTest.php` | `32a4fca8271f8b70d600d5163771b7516cdb2f58` | Consolidate | Consolidate hierarchy; remove no-multis assertion implied by equal unique and total counts. |
 
 ## Resume procedure
 

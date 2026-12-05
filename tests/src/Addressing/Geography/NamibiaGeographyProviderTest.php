@@ -13,11 +13,7 @@ it('ships 14 regions with ISO codes and the gazetted ǁKaras name', function ():
         ->and($byId->get('na:region:karas')->name)->toBe('ǁKaras')
         ->and($byId->get('na:region:karas')->code)->toBe('KA')
         ->and($byId->get('na:region:zambezi')->code)->toBe('CA');
-});
 
-it('ships 121 constituencies with gazette spellings and parents', function (): void {
-    $areas = app(NamibiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(121)
