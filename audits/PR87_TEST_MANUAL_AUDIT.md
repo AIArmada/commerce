@@ -91,9 +91,11 @@
 
 - Follow-up at baseline `b927fd28800818fea44ba0bf7f050aa09f2ad109`: 10 full-source reviews, seven edited files, 11 redundant declarations and 178 net lines removed. Runtime validation pending.
 
+- Follow-up at baseline `2dc657a127d70d440fb61300144ff0d4c33cae7c`: two additional full-source reviews, five redundant declarations and 110 net test lines removed. Four previously reviewed CommerceSupport files remain pending synchronization with PostgreSQL-only main; no duplicate changes made. Runtime verification pending.
+
 ## Coverage
 
-Reviewed **2352/2410** files; 58 pending. Full coverage is not claimed.
+Reviewed **2354/2410** files; 56 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -137,7 +139,7 @@ Reviewed **2352/2410** files; 58 pending. Full coverage is not claimed.
 | FilamentEngagement | 4 | 4 | Reviewed |
 | FilamentEvents | 35 | 35 | Reviewed |
 | FilamentFeedback | 5 | 5 | Reviewed |
-| FilamentGrowth | 4 | 6 | In progress |
+| FilamentGrowth | 5 | 6 | In progress |
 | FilamentInventory | 13 | 13 | Reviewed |
 | FilamentJnt | 11 | 11 | Reviewed |
 | FilamentLinks | 2 | 2 | Reviewed |
@@ -173,7 +175,7 @@ Reviewed **2352/2410** files; 58 pending. Full coverage is not claimed.
 | Referrals | 2 | 3 | In progress |
 | Rewards | 31 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 72 | 73 | In progress |
+| Shipping | 73 | 73 | Reviewed |
 | Signals | 68 | 70 | In progress |
 | Tax | 30 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
@@ -2684,6 +2686,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Engagement/PostgresConcurrencyTest.php` | `ebe6b9f45aedeb3b97e2e5fee8e33ff60abbbd68` | Keep | Independent PostgreSQL locks, insert races, idempotency and notification fencing. |
 | `tests/src/Orders/OrderOutboxRelayTest.php` | `7f68853d4f63bee23ca7ad64cf3582c969a37b2b` | Keep | Distinct live commit, captured hooks, stale claim tokens, refunds, suppression, owner fences and real command execution. |
 | `tests/src/CashierChip/Feature/RegressionTest.php` | `006a687d060df0aa14d55215cd2aaeb445b5e750` | Keep | Distinct money, webhook idempotency, renewal recovery, token secrecy, ownership, redirect and voucher rollback contracts. |
+
+| `tests/src/Shipping/Feature/Models/ShippingRateTest.php` | `90f307a1f62c78045e7dc2122654a8574767af19` | Consolidate | Shared creation/relationship fixture, weight tier overflow, empty/null rate table and condition states; retain all distinct monetary and condition boundaries. |
+| `tests/src/FilamentGrowth/Feature/ResultsAndDashboardTest.php` | `f5607147427c8c37232b9cf6db67ca12d43f90d6` | Consolidate | Combines identical limited-dashboard fixtures; retains exact active count, sampling description and non-mixed currency check. |
 
 ## Resume procedure
 

@@ -35,6 +35,9 @@ describe('ShippingRate Model', function (): void {
         expect($rate->calculation_type)->toBe('flat');
         expect($rate->base_rate)->toBe(500);
         expect($rate->active)->toBeTrue();
+        expect($rate->zone())->toBeInstanceOf(BelongsTo::class);
+        expect($rate->zone->getKey())->toBe($zone->getKey());
+        expect($rate->zone->name)->toBe('Test Zone');
     });
 
     it('casts attributes correctly', function (): void {
@@ -75,29 +78,6 @@ describe('ShippingRate Model', function (): void {
         expect($rate->rate_table)->toBeArray();
         expect($rate->conditions)->toBeArray();
         expect($rate->active)->toBeBool();
-    });
-
-    it('has correct relationships', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
-        $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
-            'carrier_code' => 'test-carrier',
-            'method_code' => 'standard',
-            'name' => 'Test Rate',
-            'calculation_type' => 'flat',
-            'base_rate' => 500,
-        ]);
-
-        expect($rate->zone())->toBeInstanceOf(BelongsTo::class);
-        expect($rate->zone->name)->toBe('Test Zone');
     });
 
     it('has active scope', function (): void {
@@ -350,7 +330,7 @@ describe('ShippingRate Model', function (): void {
         expect($noEstimateRate->getDeliveryEstimate())->toBeNull();
     });
 
-    it('calculates table rate correctly for weight tiers', function (): void {
+    it('calculates table rates within and beyond weight tiers', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -388,40 +368,12 @@ describe('ShippingRate Model', function (): void {
             new PackageData(8000, 10, 5, 5, 1000, 'box', 1),
         ];
         expect($rate->calculateRate($heavyPackages))->toBe(900);
+
+        $oversizedPackages = [new PackageData(50000, 30, 30, 30, 2000, 'box', 1)];
+        expect($rate->calculateRate($oversizedPackages))->toBe(900);
     });
 
-    it('returns last tier rate for weight exceeding all tiers', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
-        $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
-            'carrier_code' => 'test-carrier',
-            'method_code' => 'standard',
-            'name' => 'Table Rate',
-            'calculation_type' => 'table',
-            'base_rate' => 500,
-            'rate_table' => [
-                ['min_weight' => 0, 'max_weight' => 1000, 'rate' => 300],
-                ['min_weight' => 1001, 'max_weight' => 5000, 'rate' => 600],
-            ],
-        ]);
-
-        $packages = [
-            new PackageData(50000, 30, 30, 30, 2000, 'box', 1),
-        ];
-
-        $calculated = $rate->calculateRate($packages);
-        expect($calculated)->toBe(600);
-    });
-
-    it('returns base rate for empty rate table', function (): void {
+    it('returns base rate for empty and null rate tables', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -447,37 +399,13 @@ describe('ShippingRate Model', function (): void {
 
         $calculated = $rate->calculateRate($packages);
         expect($calculated)->toBe(500);
+
+        $rate->update(['rate_table' => null]);
+
+        expect($rate->refresh()->calculateRate($packages))->toBe(500);
     });
 
-    it('returns base rate for null rate table', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
-        $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
-            'carrier_code' => 'test-carrier',
-            'method_code' => 'standard',
-            'name' => 'Table Rate',
-            'calculation_type' => 'table',
-            'base_rate' => 500,
-            'rate_table' => null,
-        ]);
-
-        $packages = [
-            new PackageData(1000, 10, 5, 5, 500, 'box', 1),
-        ];
-
-        $calculated = $rate->calculateRate($packages);
-        expect($calculated)->toBe(500);
-    });
-
-    it('meets conditions when no conditions are set', function (): void {
+    it('meets conditions when conditions are null or empty', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -499,30 +427,10 @@ describe('ShippingRate Model', function (): void {
         $packages = [new PackageData(weight: 1000)];
 
         expect($rate->meetsConditions($packages))->toBeTrue();
-    });
 
-    it('meets conditions when conditions array is empty', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
+        $rate->update(['conditions' => []]);
 
-        $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
-            'method_code' => 'standard',
-            'name' => 'Empty Conditions',
-            'calculation_type' => 'flat',
-            'base_rate' => 500,
-            'conditions' => [],
-        ]);
-
-        $packages = [new PackageData(weight: 1000)];
-
-        expect($rate->meetsConditions($packages))->toBeTrue();
+        expect($rate->refresh()->meetsConditions($packages))->toBeTrue();
     });
 
     it('evaluates min_weight condition', function (): void {
