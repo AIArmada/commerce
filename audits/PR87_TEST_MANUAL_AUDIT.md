@@ -2820,6 +2820,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Communications/RegressionTest.php` | `cfe7ae68c70083c6575058e1e9051d66be6a1ee0` | Strengthen | Eliminate repeated tracking token queries and a tautological array-size assertion; verify attachment persistence and vetoed parent survival. Clarify sequential thread reuse; retain distinct actual unique-race, provider, fencing, owner, security, transaction and notification cases. |
 
+| `tests/src/Checkout/CallbackIdentityFencingTest.php` | `2938bf254dc14e4c52b8393bb2ae88d3b8320dc5` | Consolidate | Parameterize stale failure and cancellation callbacks independently in recorded and pre-response phases; preserve exact payloads, generation evidence, no-compensation and no-event assertions. Keep distinct polling, token rotation, success, provider mismatch and inbound notification cases. |
+| `tests/src/Checkout/RegressionTest.php` | `25d4fc14d608121d2c1caa537e0b7cada067b311` | Consolidate | Parameterize payment ID resolution for Stripe and standalone payloads; remove unused fixture collection, clarify foreign priceable fallback and assert persisted global catalog subtotal. Retain owner validation, amount normalization, transaction, retry, callback security and performance contracts. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

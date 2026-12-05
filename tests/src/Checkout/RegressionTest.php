@@ -203,28 +203,25 @@ function regressionStubProcessor(
 }
 
 describe('cashier payment id', function (): void {
-    it('prefers the Stripe payment object id over the top-level event id', function (): void {
-        $result = app(CashierProcessor::class)->handleCallback([
+    it('resolves the payment id from the Stripe object or the standalone payload', function (array $payload, string $expectedId): void {
+        $result = app(CashierProcessor::class)->handleCallback($payload);
+
+        expect($result->paymentId)->toBe($expectedId);
+    })->with([
+        'Stripe object' => [[
             'id' => 'evt_test_123',
             'status' => 'completed',
             'amount' => 1000,
             'currency' => 'MYR',
             'data' => ['object' => ['id' => 'pi_test_456']],
-        ]);
-
-        expect($result->paymentId)->toBe('pi_test_456');
-    });
-
-    it('falls back to the top-level id for non-Stripe payloads', function (): void {
-        $result = app(CashierProcessor::class)->handleCallback([
+        ], 'pi_test_456'],
+        'standalone payment' => [[
             'id' => 'pay_standalone_1',
             'status' => 'completed',
             'amount' => 500,
             'currency' => 'MYR',
-        ]);
-
-        expect($result->paymentId)->toBe('pay_standalone_1');
-    });
+        ], 'pay_standalone_1'],
+    ]);
 });
 
 describe('startCheckout customer validation', function (): void {
@@ -693,7 +690,6 @@ describe('pricing priceable resolution', function (): void {
         config()->set('checkout.owner.enabled', false);
         config()->set('products.owner.enabled', false);
 
-        $products = [];
         $items = [];
 
         for ($i = 0; $i < 3; $i++) {
@@ -702,7 +698,6 @@ describe('pricing priceable resolution', function (): void {
                 'price' => 2500,
                 'currency' => 'MYR',
             ]);
-            $products[] = $product;
             $items[] = [
                 'id' => 'line-' . $i,
                 'price' => 2500,
@@ -738,7 +733,7 @@ describe('pricing priceable resolution', function (): void {
             ->and($session->fresh()->subtotal)->toBe(7500);
     });
 
-    it('rejects a definite cross-tenant priceable even with owner mode off', function (): void {
+    it('skips cross-tenant priceables and retains snapshot pricing even with owner mode off', function (): void {
         config()->set('checkout.owner.enabled', false);
         config()->set('products.owner.enabled', false);
 
@@ -820,7 +815,8 @@ describe('pricing priceable resolution', function (): void {
 
         $result = OwnerContext::withOwner($owner, fn () => app(CalculatePricingStep::class)->handle($session));
 
-        expect($result->isSuccessful())->toBeTrue();
+        expect($result->isSuccessful())->toBeTrue()
+            ->and($session->fresh()->subtotal)->toBe(3000);
     });
 
     it('validates priceable owner tuples without a database round trip', function (): void {
