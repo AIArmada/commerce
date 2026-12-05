@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Data\AffiliateAwardProposal;
 use AIArmada\Affiliates\Data\AwardRecipient;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -1783,4 +1784,28 @@ it('rejects acceptance after the program becomes inactive', function (): void {
         ->and(OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $invitee)->outcome))
         ->toBe(ReferralInviteLandingOutcome::ProgramInactive)
         ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+});
+
+it('serializes verified contact revocation and referral acceptance in both orders', function (): void {
+    ExtractionRaceDatabase::run('referrals', function (ExtractionRaceDatabase $race): void {
+        $owner = $this->newOwner();
+        $referrer = User::factory()->create();
+        $invitee = User::factory()->create(['email' => 'race-referral@example.test']);
+        $program = $this->newProgram($owner);
+        $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+        $token = (string) $created->token;
+        $target = fn (): User => User::query()->findOrFail($invitee->getKey());
+        $accept = fn () => OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $target()));
+        $unverify = fn () => $target()->forceFill(['email_verified_at' => null])->save();
+
+        $race->blocked($unverify, $accept);
+        expect($race->onSecond($accept)->outcome)->toBe(ReferralInviteLandingOutcome::NoVerifiedContact);
+        $target()->forceFill(['email_verified_at' => now()])->save();
+
+        $race->blocked($accept, $unverify);
+        $race->onSecond($unverify);
+
+        expect($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Accepted)
+            ->and($race->onSecond($accept)->outcome)->toBe(ReferralInviteLandingOutcome::AlreadyClaimed);
+    });
 });

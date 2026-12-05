@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\Persons\Enums\AffiliationType;
 use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Enums\CredentialType;
@@ -613,4 +614,62 @@ it('synchronizes institution affiliations through guarded writers and cleans rem
         ->and($original->fresh())->toBeNull()
         ->and($role->fresh())->toBeNull()
         ->and(Affiliation::query()->where('affiliatable_id', $person->id)->where('is_primary', true)->sole()->institution_id)->toBe($second->id);
+});
+
+it('serializes competing title name and affiliation replacements in both orders', function (): void {
+    config(['persons.models.institution' => Person::class]);
+
+    ExtractionRaceDatabase::run('persons', function (ExtractionRaceDatabase $race): void {
+        $person = Person::create(['name' => 'Concurrent Person']);
+        $institution = Person::create(['name' => 'Concurrent Institution']);
+        $category = TitleCategory::create(['code' => 'race', 'name' => 'Race']);
+        $title = Title::create([
+            'category_id' => $category->id,
+            'name' => 'Dr.',
+            'usage_position' => TitleUsagePosition::BeforeName,
+            'sort_order' => 1,
+        ]);
+        $target = fn (): Person => Person::query()->findOrFail($person->id);
+        $validator = new class implements AffiliationSubjectValidator
+        {
+            public function assertValid(string $subjectType, string $subjectId, array $institutionIds): void
+            {
+                if (Person::query()->whereKey($institutionIds)->count() !== count($institutionIds)) {
+                    throw new InvalidArgumentException('Unknown institution.');
+                }
+            }
+        };
+
+        $setTitles = fn () => app(SyncPersonTitleAssignmentsAction::class)->handleIds($target(), [$title->id]);
+        $clearTitles = fn () => app(SyncPersonTitleAssignmentsAction::class)->handleIds($target(), []);
+        $race->blocked($setTitles, $clearTitles);
+        expect($target()->titleAssignments()->count())->toBe(1);
+        $race->blocked($clearTitles, $setTitles);
+        expect($target()->titleAssignments()->count())->toBe(0);
+        $race->onSecond($setTitles);
+        expect($target()->titleAssignments()->count())->toBe(1);
+
+        $setNames = fn () => app(SyncPersonNamesAction::class)->handle($target(), [
+            new PersonNameData(nameType: PersonNameType::Display, fullName: 'Concurrent Name', isPrimary: true),
+        ], 'ms');
+        $clearNames = fn () => app(SyncPersonNamesAction::class)->handle($target(), [], 'ms');
+        $race->blocked($setNames, $clearNames);
+        expect($target()->names()->count())->toBe(1);
+        $race->blocked($clearNames, $setNames);
+        expect($target()->names()->count())->toBe(0);
+        $race->onSecond($setNames);
+        expect($target()->names()->sole()->full_name)->toBe('Concurrent Name');
+
+        $setAffiliations = fn () => app(SyncPersonAffiliationsAction::class)->handle($target(), [
+            new InstitutionAffiliationData($institution->id, AffiliationType::Member, null, true),
+        ], $validator);
+        $clearAffiliations = fn () => app(SyncPersonAffiliationsAction::class)->handle($target(), [], $validator);
+        $countAffiliations = fn (): int => Affiliation::query()->where('affiliatable_id', $person->id)->count();
+        $race->blocked($setAffiliations, $clearAffiliations);
+        expect($countAffiliations())->toBe(1);
+        $race->blocked($clearAffiliations, $setAffiliations);
+        expect($countAffiliations())->toBe(0);
+        $race->onSecond($setAffiliations);
+        expect($countAffiliations())->toBe(1);
+    });
 });

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Contracts\DestinationResolver;
 use AIArmada\Communications\Features\RecipientRouting\Actions\SaveRecipientDestination;
@@ -73,5 +74,26 @@ it('preserves manually managed email destinations when synchronizing account ema
         expect($manual->fresh())->not->toBeNull();
         $sync->handle($recipient, null, null);
         expect($manual->fresh()?->address)->toBe('manual@example.com');
+    });
+});
+
+it('serializes concurrent preference upsert and ensure without duplicate rows', function (): void {
+    ExtractionRaceDatabase::run('communications', function (ExtractionRaceDatabase $race): void {
+        $recipient = User::create(['name' => 'Recipient', 'email' => 'race@example.test', 'password' => 'secret']);
+        $target = fn (): User => User::query()->findOrFail($recipient->getKey());
+        $key = new RecipientPreferenceKey(scopeType: 'family', scopeKey: 'news');
+        $upsert = fn () => OwnerContext::withOwner(null, fn () => app(SaveRecipientPreference::class)->upsert($target(), $key, new RecipientPreferenceData(locale: 'en')));
+        $ensure = fn () => OwnerContext::withOwner(null, fn () => app(SaveRecipientPreference::class)->ensure($target(), $key, new RecipientPreferenceData(locale: 'ms')));
+
+        $race->blocked($upsert, $ensure);
+        $first = $race->onSecond($ensure);
+        expect($first->locale)->toBe('en');
+
+        $race->blocked($ensure, $upsert);
+        $updated = $race->onSecond($upsert);
+
+        expect($updated->getKey())->toBe($first->getKey())
+            ->and($updated->locale)->toBe('en')
+            ->and($updated->newQueryWithoutScopes()->count())->toBe(1);
     });
 });

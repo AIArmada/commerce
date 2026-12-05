@@ -450,6 +450,10 @@ jobs:
             tests/src/Membership/MembershipPostgresConcurrencyTest.php \
             tests/src/Engagement/PostgresConcurrencyTest.php \
             tests/src/References/ReferencePostgresConcurrencyTest.php \
+            tests/src/Persons/PersonIntegrityGuardsTest.php \
+            tests/src/Communications/RecipientRoutingActionsTest.php \
+            tests/src/Addressing/Traits/HasAddressesPrimaryAddressTest.php \
+            tests/src/Referrals/ReferralLifecycleTest.php \
             tests/src/Events/PostgresRegistrationConcurrencyTest.php \
             tests/src/Events/PostgresAdmissionConcurrencyTest.php \
             tests/src/Rewards/Core/RewardCoreRaceTest.php \
