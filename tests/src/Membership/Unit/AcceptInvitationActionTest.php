@@ -5,10 +5,13 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\AcceptInvitationAction;
+use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationAccepted;
+use AIArmada\Membership\Exceptions\InvalidInvitationException;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Queries\MembershipMembersQuery;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -241,4 +244,18 @@ it('rejects a matching email after verification is revoked', function (): void {
         ->toThrow(RuntimeException::class, 'Invitation recipient identity could not be verified.');
 
     expect($this->invitation->fresh()->status)->toBe(InvitationStatus::Pending);
+});
+
+it('rejects acceptance after the recipient becomes a member through another path', function (): void {
+    AddMemberAction::make()->handle($this->subject, $this->acceptor, MemberRole::Viewer);
+
+    expect(fn () => AcceptInvitationAction::make()->handle($this->invitation, $this->acceptor, 'known-invitation-token'))
+        ->toThrow(InvalidInvitationException::class, 'The invitation recipient is already a member.');
+
+    $members = app(MembershipMembersQuery::class);
+
+    expect($this->invitation->fresh()->status)->toBe(InvitationStatus::Pending)
+        ->and($members->role($members->find($this->subject, $this->acceptor)))->toBe(MemberRole::Viewer->spatieRoleName());
+
+    Event::assertNotDispatched(MembershipInvitationAccepted::class);
 });

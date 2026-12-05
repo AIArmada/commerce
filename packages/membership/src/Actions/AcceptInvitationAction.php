@@ -9,6 +9,7 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationAccepted;
 use AIArmada\Membership\Exceptions\InvalidInvitationException;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Queries\MembershipMembersQuery;
 use AIArmada\Membership\Support\InvitationActorSnapshot;
 use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Support\LockedMembershipSubject;
@@ -82,11 +83,15 @@ final class AcceptInvitationAction
                 throw new InvalidInvitationException('Ownership invitations cannot be accepted through the standard flow.');
             }
 
+            if (app(MembershipMembersQuery::class)->find($lockedSubject, $user) !== null) {
+                throw new InvalidInvitationException('The invitation recipient is already a member.');
+            }
+
             if (! $lockedInvitation->transitionStatusTo(InvitationStatus::Accepted, $user)->save()) {
                 throw new RuntimeException('Membership invitation acceptance was cancelled.');
             }
 
-            AddMemberAction::make()->handle($locked, $user, $role);
+            AddMemberAction::make()->handle($locked, $user, $role, requireNew: true);
 
             $lockedSubject->getConnection()->afterCommit(static function () use ($lockedInvitation): void {
                 MembershipInvitationAccepted::dispatch($lockedInvitation);
