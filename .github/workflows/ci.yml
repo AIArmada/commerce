@@ -437,6 +437,7 @@ jobs:
           SIGNALS_ENGINE_PGSQL_USER: postgres
           SIGNALS_ENGINE_PGSQL_PASSWORD: postgres
           REWARDS_ENGINE_PGSQL_PASSWORD: postgres
+          EVENTS_POSTGRES_CONCURRENCY: 'true'
         run: |
           status=0
           for suite in \
@@ -447,6 +448,8 @@ jobs:
             tests/src/Orders/Engine \
             tests/src/Signals/Feature/Engine \
             tests/src/Membership/MembershipPostgresConcurrencyTest.php \
+            tests/src/Events/PostgresRegistrationConcurrencyTest.php \
+            tests/src/Events/PostgresAdmissionConcurrencyTest.php \
             tests/src/Rewards/Core/RewardCoreRaceTest.php \
             tests/src/Rewards/Ledgers/RewardLedgerRaceTest.php \
             tests/src/Rewards/Ledgers/RewardPayoutPostgresRaceTest.php \

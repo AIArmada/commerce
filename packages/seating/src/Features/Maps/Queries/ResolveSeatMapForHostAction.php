@@ -19,6 +19,7 @@ final readonly class ResolveSeatMapForHostAction
 
         return SeatMap::forHost($host)->active()->orderBy('created_at')->orderBy('id')->first();
     }
+
     public function lockUnchangedAttachment(SeatMap $map): SeatMap
     {
         if ($map->getConnection()->transactionLevel() === 0) {

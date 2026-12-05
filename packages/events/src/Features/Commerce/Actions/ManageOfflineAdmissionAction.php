@@ -349,7 +349,6 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
 
     private function lockOrder(string $orderId): Order
     {
-
         $order = Order::query()->forOwner(includeGlobal: false)->whereKey($orderId)->lockForUpdate()->firstOrFail();
 
         if ($order->status instanceof Canceled || $order->status instanceof Fraud || $order->status instanceof Refunded || $order->status instanceof Returned) {

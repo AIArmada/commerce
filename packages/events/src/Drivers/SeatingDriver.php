@@ -117,7 +117,6 @@ final class SeatingDriver implements EventSeatingDriver
                 return [(string) $allocation->getKey()];
             }
 
-
             $holds = $this->ensureSeatHold->handle(
                 mapId: (string) $map->getKey(),
                 quantity: 1,
