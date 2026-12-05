@@ -11,7 +11,11 @@ title: Filament Addressing Installation
 
 ## Install Package
 
-Add the package according to the monorepo package workflow.
+Install the package in a consuming application:
+
+```bash
+composer require aiarmada/filament-addressing
+```
 
 If using Composer path repositories, make sure the package is registered in the root `composer.json`.
 
@@ -75,5 +79,5 @@ php artisan db:seed --class="AIArmada\Addressing\Database\Seeders\AddressCountry
 
 ```bash
 ./vendor/bin/pest --parallel tests/src/FilamentAddressing
-./vendor/bin/phpstan analyse packages/filament-addressing/src --level=6
+./vendor/bin/phpstan analyse packages/filament-addressing/src
 ```

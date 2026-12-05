@@ -1,3 +1,4 @@
+import json
 import pathlib
 import re
 import sys
@@ -30,6 +31,27 @@ def prose_violations(source):
     return [number for number, line in enumerate(source.splitlines(), 1) if PROSE_LEVEL.search(line)]
 
 
+REQUIREMENT = re.compile(r"^\s*(?:[-*]\s*|\|\s*)(Laravel|PostgreSQL)\s*(?:\|\s*)?\^?(\d+)\b", re.I)
+
+
+def installation_requirement_violations(source, expected):
+    result = []
+    for number, line in enumerate(source.splitlines(), 1):
+        match = REQUIREMENT.match(line)
+        if match and int(match.group(2)) != expected[match.group(1).lower()]:
+            result.append(number)
+    return result
+
+
+def installation_baseline(root):
+    composer = json.loads((root / "composer.json").read_text(encoding="utf-8"))
+    laravel = re.fullmatch(r"\^(\d+)(?:\.\d+)*", composer["require-dev"]["laravel/framework"])
+    postgres = set(re.findall(r"^\s*image:\s*postgres:(\d+)(?:[-\w.]*)\s*$", (root / ".github/workflows/ci.yml").read_text(encoding="utf-8"), re.M))
+    if laravel is None or len(postgres) != 1:
+        raise RuntimeError("Cannot resolve a single Laravel and PostgreSQL major baseline")
+    return {"laravel": int(laravel.group(1)), "postgresql": int(postgres.pop())}
+
+
 class CommandTests(unittest.TestCase):
     def test_reject_overrides(self):
         for command in (
@@ -45,6 +67,12 @@ class CommandTests(unittest.TestCase):
     def test_reject_duplicated_prose_level(self):
         self.assertEqual(prose_violations("Use PHPStan level 6."), [1])
         self.assertEqual(prose_violations("Use the configured PHPStan level."), [])
+
+    def test_installation_requirements(self):
+        expected = {"laravel": 13, "postgresql": 19}
+        self.assertEqual(installation_requirement_violations("- Laravel 10+\n| PostgreSQL | 13+ |", expected), [1, 2])
+        self.assertEqual(installation_requirement_violations("- Laravel ^13.0\n| PostgreSQL | 19+ |\nPostgreSQL 18 upgrade", expected), [])
+        self.assertEqual(installation_requirement_violations("- Laravel application\n- PostgreSQL (required)", expected), [])
 
     def test_allow_configured_level(self):
         for command in (
@@ -78,7 +106,19 @@ def main():
         for line in sorted(set(violations(source) + prose_violations(source))):
             print(f"{path.relative_to(root)}:{line}: use repository PHPStan configuration, not a duplicated numeric level", file=sys.stderr)
             failed = True
-    print(f"Checked {len(paths)} first-party skill entrypoints and {len(root_guidance)} root guidance files")
+    installation_docs = sorted(root.glob("packages/*/docs/02-installation.md"))
+    if not installation_docs:
+        raise RuntimeError("No package installation documents found")
+    baseline = installation_baseline(root)
+    for path in installation_docs:
+        source = path.read_text(encoding="utf-8")
+        for line in sorted(set(violations(source) + prose_violations(source))):
+            print(f"{path.relative_to(root)}:{line}: use repository PHPStan configuration, not a duplicated numeric level", file=sys.stderr)
+            failed = True
+        for line in installation_requirement_violations(source, baseline):
+            print(f"{path.relative_to(root)}:{line}: installation requirement differs from repository baseline {baseline}", file=sys.stderr)
+            failed = True
+    print(f"Checked {len(paths)} first-party skill entrypoints, {len(root_guidance)} root guidance files and {len(installation_docs)} installation documents")
     return int(failed)
 
 
