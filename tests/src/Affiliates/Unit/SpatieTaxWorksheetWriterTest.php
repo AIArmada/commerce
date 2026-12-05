@@ -62,13 +62,17 @@ describe('SpatieTaxWorksheetWriter', function (): void {
             $result = $this->generator->write(taxWorksheetRequest($data));
 
             expect($result)->toContain('tax-documents/2024/');
-            expect($result)->toContain('1099-NEC-2024-');
-            expect($result)->toContain($this->affiliate->id);
+            expect($result)->toContain('1099-NEC-2024-' . $this->affiliate->id . '-');
             expect($result)->toEndWith('.pdf');
 
             Storage::disk('local')->assertExists($result);
             expect(Storage::disk('local')->get($result))->toStartWith('%PDF-');
             expect(Storage::disk('local')->getVisibility($result))->toBe('private');
+
+            $second = $this->generator->write(taxWorksheetRequest($data));
+            expect($second)->not->toBe($result);
+            Storage::disk('local')->assertExists([$result, $second]);
+            expect(Storage::disk('local')->getVisibility($second))->toBe('private');
         });
 
         test('stores document in year-specific folder', function (): void {
@@ -88,29 +92,10 @@ describe('SpatieTaxWorksheetWriter', function (): void {
 
             expect($result)->toStartWith('tax-documents/2023/');
         });
-
-        test('creates a unique private worksheet for each generation', function (): void {
-            Storage::fake('local');
-
-            $data = [
-                'affiliate' => $this->affiliate,
-                'year' => 2024,
-                'total_amount' => 100000,
-                'tax_info' => [
-                    'legal_name' => 'Test User',
-                    'tin' => '111223333',
-                ],
-            ];
-
-            $result = $this->generator->write(taxWorksheetRequest($data));
-
-            expect($result)->toContain('1099-NEC-2024-' . $this->affiliate->id . '-')
-                ->and($this->generator->write(taxWorksheetRequest($data)))->not->toBe($result);
-        });
     });
 
     describe('Worksheet content generation', function (): void {
-        test('includes payer information from config', function (): void {
+        test('renders payer, recipient, amount and worksheet disclaimer', function (): void {
             Storage::fake('local');
 
             config([
@@ -124,48 +109,9 @@ describe('SpatieTaxWorksheetWriter', function (): void {
             $data = [
                 'affiliate' => $this->affiliate,
                 'year' => 2024,
-                'total_amount' => 500000,
-                'tax_info' => [
-                    'legal_name' => 'Recipient Name',
-                    'tin' => '123456789',
-                ],
-            ];
-
-            $result = $this->generator->write(taxWorksheetRequest($data));
-            $content = Storage::disk('local')->get($result);
-
-            expect($content)->toContain('Test Company Inc');
-            expect($content)->toContain('456 Business Blvd');
-        });
-
-        test('includes recipient legal name', function (): void {
-            Storage::fake('local');
-
-            $data = [
-                'affiliate' => $this->affiliate,
-                'year' => 2024,
-                'total_amount' => 100000,
+                'total_amount' => 1234567,
                 'tax_info' => [
                     'legal_name' => 'John Q. Public',
-                    'tin' => '123456789',
-                ],
-            ];
-
-            $result = $this->generator->write(taxWorksheetRequest($data));
-            $content = Storage::disk('local')->get($result);
-
-            expect($content)->toContain('John Q. Public');
-        });
-
-        test('includes recipient address when provided', function (): void {
-            Storage::fake('local');
-
-            $data = [
-                'affiliate' => $this->affiliate,
-                'year' => 2024,
-                'total_amount' => 100000,
-                'tax_info' => [
-                    'legal_name' => 'Affiliate Person',
                     'address' => '789 Affiliate Ave, Suite 100',
                     'tin' => '123456789',
                 ],
@@ -174,7 +120,8 @@ describe('SpatieTaxWorksheetWriter', function (): void {
             $result = $this->generator->write(taxWorksheetRequest($data));
             $content = Storage::disk('local')->get($result);
 
-            expect($content)->toContain('789 Affiliate Ave, Suite 100');
+            expect($content)->toContain('Test Company Inc');
+            expect($content)->toContain('456 Business Blvd', 'John Q. Public', '789 Affiliate Ave, Suite 100', '$12,345.67', 'not an official IRS filing', 'Tax Year: 2024');
         });
 
         test('handles missing address gracefully', function (): void {
@@ -194,45 +141,6 @@ describe('SpatieTaxWorksheetWriter', function (): void {
             $content = Storage::disk('local')->get($result);
 
             expect($content)->toContain('Address: </p>');
-        });
-
-        test('formats amount correctly in dollars', function (): void {
-            Storage::fake('local');
-
-            $data = [
-                'affiliate' => $this->affiliate,
-                'year' => 2024,
-                'total_amount' => 1234567,
-                'tax_info' => [
-                    'legal_name' => 'High Earner',
-                    'tin' => '123456789',
-                ],
-            ];
-
-            $result = $this->generator->write(taxWorksheetRequest($data));
-            $content = Storage::disk('local')->get($result);
-
-            expect($content)->toContain('$12,345.67');
-        });
-
-        test('includes form title and year', function (): void {
-            Storage::fake('local');
-
-            $data = [
-                'affiliate' => $this->affiliate,
-                'year' => 2024,
-                'total_amount' => 100000,
-                'tax_info' => [
-                    'legal_name' => 'Test',
-                    'tin' => '123456789',
-                ],
-            ];
-
-            $result = $this->generator->write(taxWorksheetRequest($data));
-            $content = Storage::disk('local')->get($result);
-
-            expect($content)->toContain('not an official IRS filing');
-            expect($content)->toContain('Tax Year: 2024');
         });
     });
 
