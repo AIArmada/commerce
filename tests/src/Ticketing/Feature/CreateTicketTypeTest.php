@@ -64,15 +64,6 @@ it('creates a ticket type', function (): void {
         ->and($ticketType->price)->toBe(50000);
 });
 
-it('validates ticket type status on creation', function (): void {
-    $ticketType = app(EnsureTicketTypeAction::class)->handle($this->ticketable, [
-        'name' => 'Default Status',
-        'code' => 'DS',
-    ]);
-
-    expect($ticketType->status)->toBe('active');
-});
-
 it('casts visibility and excludes hidden ticket types from public queries', function (): void {
     $hidden = app(EnsureTicketTypeAction::class)->handle($this->ticketable, [
         'name' => 'Hidden Ticket',
@@ -85,7 +76,8 @@ it('casts visibility and excludes hidden ticket types from public queries', func
         'visibility' => TicketTypeVisibility::Public,
     ]);
 
-    expect($hidden->visibility)->toBe(TicketTypeVisibility::Hidden)
+    expect($public->status)->toBe('active')
+        ->and($hidden->visibility)->toBe(TicketTypeVisibility::Hidden)
         ->and($hidden->isHidden())->toBeTrue()
         ->and(TicketType::public()->pluck('id'))->toContain($public->id)
         ->and(TicketType::public()->pluck('id'))->not->toContain($hidden->id);

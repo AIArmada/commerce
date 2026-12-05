@@ -10,21 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\DB;
 
-test('voucher has relations', function (): void {
-    $voucher = Voucher::create([
-        'code' => 'TEST',
-        'name' => 'Test Voucher',
-        'type' => 'percentage',
-        'value' => 10,
-        'currency' => 'MYR',
-        'status' => 'active',
-    ]);
-
-    expect($voucher->usages())->toBeInstanceOf(HasMany::class)
-        ->and($voucher->owner())->toBeInstanceOf(MorphTo::class);
-});
-
-test('voucher has uses left', function (): void {
+test('voucher exposes relationships and enforces its usage limit', function (): void {
     $voucher = Voucher::create([
         'code' => 'LIMITED',
         'name' => 'Limited Voucher',
@@ -35,7 +21,9 @@ test('voucher has uses left', function (): void {
         'usage_limit' => 5,
     ]);
 
-    expect($voucher->hasUsageLimitRemaining())->toBeTrue();
+    expect($voucher->usages())->toBeInstanceOf(HasMany::class)
+        ->and($voucher->owner())->toBeInstanceOf(MorphTo::class)
+        ->and($voucher->hasUsageLimitRemaining())->toBeTrue();
 
     for ($i = 0; $i < 5; $i++) {
         VoucherUsage::create([

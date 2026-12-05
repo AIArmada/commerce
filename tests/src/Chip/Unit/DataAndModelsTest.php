@@ -35,17 +35,13 @@ describe('ChipSendService', function (): void {
 });
 
 describe('Client Model', function (): void {
-    it('guards owner columns from mass assignment', function (): void {
-        $client = new Client;
-        expect($client->getGuarded())->toBe(['owner_type', 'owner_id']);
-    });
-
-    it('casts attributes correctly', function (): void {
+    it('casts attributes and guards owner columns', function (): void {
         $client = new Client([
             'cc' => ['test@example.com'],
             'bcc' => ['admin@example.com'],
         ]);
 
+        expect($client->getGuarded())->toBe(['owner_type', 'owner_id']);
         expect($client->cc)->toBe(['test@example.com']);
         expect($client->bcc)->toBe(['admin@example.com']);
     });
@@ -64,7 +60,6 @@ describe('SendInstruction Model', function (): void {
 
         expect($instruction->amountInMinorUnits())->toBe(10001);
     });
-
 });
 
 describe('SendLimit Model', function (): void {
@@ -84,5 +79,4 @@ describe('SendLimit Model', function (): void {
         expect($limit->feeMoney)->toBeInstanceOf(Money::class);
         expect($limit->feeMoney->getAmount())->toBe(2);
     });
-
 });

@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1187/2410** files; 1223 pending. Full coverage is not claimed.
+Reviewed **1217/2410** files; 1193 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -19,12 +19,12 @@ Reviewed **1187/2410** files; 1223 pending. Full coverage is not claimed.
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 14 | 54 | In progress |
 | Affiliates | 30 | 135 | In progress |
-| Authz | 2 | 18 | In progress |
+| Authz | 3 | 18 | In progress |
 | Cart | 34 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 25 | 62 | In progress |
-| Checkout | 14 | 57 | In progress |
-| Chip | 30 | 94 | In progress |
+| CashierChip | 29 | 62 | In progress |
+| Checkout | 15 | 57 | In progress |
+| Chip | 40 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -35,12 +35,12 @@ Reviewed **1187/2410** files; 1223 pending. Full coverage is not claimed.
 | Customers | 4 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 16 | 36 | In progress |
-| Engagement | 10 | 21 | In progress |
+| Engagement | 11 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 2 | 15 | In progress |
 | FilamentAddressing | 6 | 16 | In progress |
 | FilamentAffiliateNetwork | 4 | 10 | In progress |
-| FilamentAffiliates | 4 | 42 | In progress |
+| FilamentAffiliates | 5 | 42 | In progress |
 | FilamentAuthz | 14 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
 | FilamentCart | 10 | 31 | In progress |
@@ -50,10 +50,10 @@ Reviewed **1187/2410** files; 1223 pending. Full coverage is not claimed.
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
-| FilamentCustomers | 8 | 21 | In progress |
+| FilamentCustomers | 9 | 21 | In progress |
 | FilamentDocs | 10 | 31 | In progress |
 | FilamentEngagement | 4 | 4 | Reviewed |
-| FilamentEvents | 14 | 35 | In progress |
+| FilamentEvents | 18 | 35 | In progress |
 | FilamentFeedback | 5 | 5 | Reviewed |
 | FilamentGrowth | 1 | 6 | In progress |
 | FilamentInventory | 13 | 13 | Reviewed |
@@ -77,26 +77,26 @@ Reviewed **1187/2410** files; 1223 pending. Full coverage is not claimed.
 | FilamentVouchers | 16 | 31 | In progress |
 | Growth | 8 | 36 | In progress |
 | Inventory | 24 | 98 | In progress |
-| Jnt | 14 | 57 | In progress |
+| Jnt | 15 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
-| Membership | 7 | 24 | In progress |
+| Membership | 8 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 24 | 72 | In progress |
+| Orders | 25 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 22 | 53 | In progress |
+| Products | 23 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 2 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 29 | 73 | In progress |
+| Shipping | 30 | 73 | In progress |
 | Signals | 9 | 70 | In progress |
 | Tax | 8 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
-| Ticketing | 10 | 25 | In progress |
-| Vouchers | 12 | 56 | In progress |
+| Ticketing | 11 | 25 | In progress |
+| Vouchers | 13 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -1393,6 +1393,37 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/CashierChip/Feature/PaymentMethodOwnerResolutionTest.php` | `3c0338e048cda141515ab1403c6f559cad7f6655` | Keep | Payment method and subscription write guards plus remote deletion denial. |
 | `tests/src/Chip/Unit/Data/ClientDataObjectTest.php` | `22252b9c4ab7855cf76062c8a7065b5e4475b296` | Strengthen | Full and minimal provider payloads and company timeline serialization are distinct. |
 | `tests/src/Jnt/Feature/TrackingReliabilityTest.php` | `b7f3b2b175130aace765bdfff8fd03d73bc52811` | Keep | Timestamp ordering, normalized storage and offset-independent hashes are separate contracts. |
+
+| `tests/src/Jnt/Unit/JntOwnerColumnsUseUuidMorphsTest.php` | `eefddd671eebff2c6f724e82adc2d6856e4970d3` | Keep | Keep migration ownership and live webhook schema checks; reconcile with main PostgreSQL migration changes. |
+| `tests/src/Chip/Unit/Data/ClientDetailsDataObjectTest.php` | `1b53834746e9c2ec883400e12d9b8d0c9c23dfe6` | Keep | Full serialized provider fields and absent optional values are separate cases. |
+| `tests/src/Vouchers/Unit/VoucherTest.php` | `68b687419e3677ab0d2ca22443ceb11f110b36a3` | Consolidate | Reuse limited voucher fixture for relationship and usage behavior; retain wallet query budget. |
+| `tests/src/Chip/AdversaryRecurringChargeIdempotencyTest.php` | `7233ed13be9570274927af8836d9304e3a29ea17` | Keep | Recurring token retry must issue one charge; distinct money-moving endpoint. |
+| `tests/src/Authz/Unit/RegressionTest.php` | `b34d304fa387fd2a7ba552e88443607e4c563ea2` | Keep | Distinct duplicate role/permission, enum conversion, Blade, route auth and explicit team identity regressions. |
+| `tests/src/Chip/SubscriptionMonthlyRetryTest.php` | `5741335b54c21aed860b63a7ec0e7e64284a1596` | Keep | Two keyed subscription purchases must reuse exact identities and derived keys. |
+| `tests/src/CashierChip/Unit/FakeChipIdempotencyTest.php` | `b58498e5049463f2d59c25b609e4ca5e6a603403` | Keep | Fake supports distinct staged/explicit key entry points, conflict rejection, canonical order and reset. |
+| `tests/src/Chip/AdversaryCrashRecoveryDoublePostTest.php` | `afdd81a0480315dc0065cf59ff32bc9b9e54efb1` | Keep | Cache-loss retry differs from ordinary recurring charge retry. |
+| `tests/src/Chip/Unit/Data/PaymentDataObjectMoneyTest.php` | `6af0a021fa57567c50469681ebda7a4239a0c677` | Consolidate | Reuse monetary fixture for typed amounts and exact minor-unit accessors; preserve currency, refund and paid-state cases. |
+| `tests/src/Chip/Unit/DataAndModelsTest.php` | `8d9c40030d58f7ffe2520c92d97ccf34d169ebcd` | Consolidate | Keep provider account listing, email validation, owner guard and decimal rounding; combine client model checks. |
+| `tests/src/Chip/Unit/Data/PurchaseDetailsDataObjectTest.php` | `526c7c52f797aa6a37e3937a8adbf27c399cc7d9` | Keep | Nested provider purchase calculation and serialization preserve distinct inputs. |
+| `tests/src/Orders/GenerateInvoiceTest.php` | `31a1f9c9003c2fc84fe0881fa3748b5e4f87aef3` | Keep | Actual renderer delegation, path save and unavailable browser HTML fallback remain distinct. |
+| `tests/src/Ticketing/Feature/CreateTicketTypeTest.php` | `0d0c4074dd4824e4a8056c81877d485fb2599922` | Consolidate | Assert omitted status alongside existing public ticket without explicit status; preserve scope and creation behavior. |
+| `tests/src/FilamentEvents/Integration/TaxonomyWriteTest.php` | `0e0ac3408fdc22cad6a8afe9b153decc4e297548` | Keep | Shared catalog actor, hierarchy, cycles, identity and duplicate validation are distinct. |
+| `tests/src/Chip/Unit/Services/Collect/WebhooksApiTest.php` | `ea6db9e37affd39c2f85fb122be51d026beec7bc` | Strengthen | Correct update payload replacement so PUT expectation actually changes event type; preserve all methods and error logging. |
+| `tests/src/Engagement/OwnerWriteBoundaryTest.php` | `a9efe31e6d3a30c731168fb10eae02cc57b6929a` | Keep | Foreign reminder and subscription mutation denials plus unchanged persisted state. |
+| `tests/src/Checkout/PaymentAttemptsTest.php` | `584d04bca6cbb82ff6cbe5f708ce85d54c729a9c` | Keep | Retry budget race and invalid outcome reconciliation cover independent payment safeguards. |
+| `tests/src/FilamentEvents/Integration/VenueSpaceWriteTest.php` | `c50f22cd51417e82bb3778597d75eff9b4a9e312` | Keep | Single write validation and atomic bulk delete with dependent event locations. |
+| `tests/src/Chip/AdversaryKeylessCheckoutPurchaseTest.php` | `52d6236ebc726b5fffd850b95b618efc98c08875` | Keep | Keyless checkout fallback derives stable key and must not double post. |
+| `tests/src/Shipping/Unit/Services/BatchRateLimiterTest.php` | `3b3dd6a07a3bc80660a389c7a3c29ff9ff2329a8` | Consolidate | Combine keyed batch output and callback iteration order; retain error, limit and empty cases. |
+| `tests/src/CashierChip/Unit/ManagesPaymentMethodsTest.php` | `c3586fb6221a92e04f4799e930335056d823da84` | Keep | Missing customer/default, deletion, persisted default and preference over other remote tokens are distinct. |
+| `tests/src/Products/OwnerUniqueIdentityTest.php` | `631965cc047936fd1c42cd6bc7c30b33934bb548` | Keep | Separate global reuse and same-tenant denial for product and variant identities. |
+| `tests/src/FilamentEvents/Integration/ParticipantContactResolutionTest.php` | `717fe829f135ff73587720180702a51e09a68955` | Keep | Valid contact preference and deterministic participant selection are distinct; retain eager load check. |
+| `tests/src/CashierChip/Feature/CreateChipSubscriptionTest.php` | `4cd9f290b5ee1502d9949be8649cc8e6f3398167` | Keep | Draft validation, overflow, actual persistence and rejection before provider request are distinct. |
+| `tests/src/CashierChip/Unit/MassAssignmentTest.php` | `c85be54232948794cdf42b64c97b5931746b48ee` | Strengthen | Correct misleading subscription test title; exercise actual token mass assignment rejection. |
+| `tests/src/FilamentCustomers/Feature/AddressValidationPageTest.php` | `f452b27ef7f461f96cd486f4560850374857b141` | Keep | Real owner-scoped invalid addresses and Blade registration are distinct integration boundaries. |
+| `tests/src/Chip/Unit/Data/BankAccountDataObjectTest.php` | `b2653a71f98ebddd3f00a321b5d206e24fa0ac52` | Keep | Verified, pending and deleted accounts retain distinct status and capability contracts. |
+| `tests/src/Membership/Unit/MemberRoleEnumTest.php` | `69d64f0d099ed94c0b22a769500bfd0e677088f1` | Keep | Default, custom, partial, ambiguous and malformed mappings are distinct. |
+| `tests/src/FilamentAffiliates/Unit/PortalPagesTest.php` | `2820d1f056a8bc3cd85cde9d61267fc62fa74a40` | Consolidate | Consolidate link mount and link view data fixture; retain each page view contract. |
+| `tests/src/FilamentEvents/Unit/CreateEventPagesTest.php` | `2e23001fb6b6df2c1cd410d2afb5b3d29a39547d` | Keep | Independent occurrence and session page entry points verify inherited fields, slug and ordering. |
 
 ## Resume procedure
 
