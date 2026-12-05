@@ -41,6 +41,29 @@ export function verifyTrace(bytes, run) {
   }
 }
 
+export function verifyJudgeInput(bytes, run) {
+  const fail = reason => { throw new Error("Unblinded or malformed judge input: " + run.id + ": " + reason); };
+  let input;
+  try { input = JSON.parse(bytes.toString("utf8")); } catch { fail("invalid JSON"); }
+  const exactKeys = (value, keys) => value !== null && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  if (!exactKeys(input, ["diff", "artifacts"]) || typeof input.diff !== "string" || !Array.isArray(input.artifacts)) fail("expected diff and artifacts only");
+  if (input.diff !== "" && !input.diff.startsWith("diff --git ")) fail("expected canonical unified diff");
+  if (/^(?:index |commit |From [0-9a-f]{40}\b|Subject:|Author:|Date:)/m.test(input.diff)) fail("commit metadata in diff");
+  const paths = new Set();
+  for (const artifact of input.artifacts) {
+    if (!exactKeys(artifact, ["path", "content"]) || typeof artifact.path !== "string" || typeof artifact.content !== "string" ||
+        artifact.path.includes("\\") || artifact.path.split("/").some(part => !part || part === "." || part === "..") ||
+        paths.has(artifact.path)) fail("invalid or duplicate artifact");
+    paths.add(artifact.path);
+  }
+  const payloads = [input.diff, ...input.artifacts.flatMap(artifact => [artifact.path, artifact.content])];
+  for (const payload of payloads) {
+    if (payload.includes(run.id) || payload.includes(run.snapshot) ||
+        /\brefs\/(?:heads|remotes|tags)\/|\b[0-9a-f]{40}\b/i.test(payload)) fail("run, branch or commit identifier");
+  }
+}
+
 export function verifyEvidence(root, runs, judgments, parser) {
   const base = realpathSync(root);
   const hash = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -59,6 +82,7 @@ export function verifyEvidence(root, runs, judgments, parser) {
       if (hash(read(run.id, name)) !== run[field]) throw new Error("Evidence digest mismatch: " + run.id + "/" + name);
     }
     verifyTrace(read(run.id, "trace.jsonl"), run);
+    verifyJudgeInput(read(run.id, "judge-input.json"), run);
     const observed = JSON.parse(execFileSync("python3", [parser, "candidate", join(base, run.id, "probe-results.xml")], { encoding: "utf8" }));
     if (Object.keys(observed).length !== Object.keys(run.probes).length || Object.entries(observed).some(([key, value]) => run.probes[key] !== value)) {
       throw new Error("Probe results differ from score record: " + run.id);

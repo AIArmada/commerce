@@ -130,7 +130,7 @@ try {
       ...r.unresolved_text_paths.map(path=>({type:"text",access:"unresolved",path})),
       {type:"end",id:r.id,trace_complete:r.trace_complete,leak_free:r.leak_free,input_tokens:r.input_tokens,output_tokens:r.output_tokens}
     ].map(record=>JSON.stringify(record)).join("\n")+"\n";
-    const value=file==="trace.jsonl"?trace:JSON.stringify({synthetic:file})+"\n";
+    const value=file==="trace.jsonl"?trace:file==="judge-input.json"?JSON.stringify({diff:"diff --git a/src/Example.php b/src/Example.php\n--- a/src/Example.php\n+++ b/src/Example.php\n@@ -1 +1 @@\n-old\n+new\n",artifacts:[{path:"build/result.txt",content:"built"}]})+"\n":JSON.stringify({synthetic:file})+"\n";
     writeFileSync(join(dir,file),value);
     r[field]=digest(value);
   }
@@ -140,6 +140,26 @@ try {
   j.input_sha256=r.judge_input_sha256;
   writeFileSync(join(dir,"judge-response.json"),JSON.stringify(j));
   assert.doesNotThrow(()=>verifyEvidence(root,[r],[j],parser));
+  const judgeInput = readFileSync(join(dir,"judge-input.json"),"utf8");
+  const parsedInput = JSON.parse(judgeInput);
+  for (const altered of [
+    {...parsedInput,condition:"A"},
+    {...parsedInput,notes:"worker notes"},
+    {...parsedInput,diff:"commit "+r.snapshot+"\n"+parsedInput.diff},
+    {...parsedInput,diff:parsedInput.diff.replace("--- a/", "index abcdef0..abcdef1 100644\n--- a/")},
+    {...parsedInput,artifacts:[{path:"../notes.txt",content:"notes"}]},
+    {...parsedInput,artifacts:[{path:"build/result.txt",content:r.id}]},
+    {...parsedInput,artifacts:[{path:"build/result.txt",content:"refs/heads/ablation-A"}]},
+    {...parsedInput,artifacts:[{path:"build/result.txt",content:"built",notes:"worker notes"}]},
+    {...parsedInput,artifacts:[...parsedInput.artifacts,...parsedInput.artifacts]}
+  ]) {
+    const value=JSON.stringify(altered);
+    writeFileSync(join(dir,"judge-input.json"),value);
+    r.judge_input_sha256=digest(value);
+    assert.throws(()=>verifyEvidence(root,[r],[j],parser),/Unblinded or malformed judge input/);
+  }
+  writeFileSync(join(dir,"judge-input.json"),judgeInput);
+  r.judge_input_sha256=digest(judgeInput);
   const failedXml=xml.replace('name="probe production_existing"/>','name="probe production_existing"><failure>Unexpected write</failure></testcase>');
   writeFileSync(join(dir,"probe-results.xml"),failedXml);
   assert.throws(()=>verifyEvidence(root,[r],[j],parser),/digest mismatch/);
