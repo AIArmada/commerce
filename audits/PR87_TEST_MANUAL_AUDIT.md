@@ -3232,6 +3232,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `30c14ec8d2070c08f68db7cfe6aab43c46dca261`: two full-source reviews, 4 fewer declarations and 42 net test lines removed. Runtime verification pending.
 
+| `tests/src/Growth/ProjectExperimentContextIntoSignalPropertiesTest.php` | `8c7158f24f8120ad092a4c239f177a2e78dc32fd` | Consolidate | Combine single assignment projection and null-preservation fixture, keeping strict attribute mode, fallback, multi-context and owner policy cases. |
+| `tests/src/Shipping/Feature/Models/ShippingRateTest.php` | `3d1f205f012a7240e6dcbc23a5bb762eac00c9df` | Consolidate | Use a shared persisted zone fixture and exact refreshed cast values; preserve all independent rate formula, eligibility, fallback and boundary cases. |
+
+- Follow-up at baseline `5c6b75ab212c86e2ce1cd70864c03e398bfdc970`: two full-source reviews, 1 fewer declarations and 226 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

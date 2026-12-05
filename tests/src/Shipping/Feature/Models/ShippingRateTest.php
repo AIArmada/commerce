@@ -8,8 +8,8 @@ use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 describe('ShippingRate Model', function (): void {
-    it('can create a shipping rate with required fields', function (): void {
-        $zone = ShippingZone::create([
+    beforeEach(function (): void {
+        $this->zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => '018f0000-0000-7000-8000-000000000623',
             'name' => 'Test Zone',
@@ -17,9 +17,11 @@ describe('ShippingRate Model', function (): void {
             'type' => 'country',
             'countries' => ['US'],
         ]);
+    });
 
+    it('can create a shipping rate with required fields', function (): void {
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Standard Shipping',
@@ -28,7 +30,7 @@ describe('ShippingRate Model', function (): void {
         ]);
 
         expect($rate)->toBeInstanceOf(ShippingRate::class);
-        expect($rate->zone_id)->toBe($zone->id);
+        expect($rate->zone_id)->toBe($this->zone->id);
         expect($rate->carrier_code)->toBe('test-carrier');
         expect($rate->method_code)->toBe('standard');
         expect($rate->name)->toBe('Standard Shipping');
@@ -36,22 +38,13 @@ describe('ShippingRate Model', function (): void {
         expect($rate->base_rate)->toBe(500);
         expect($rate->active)->toBeTrue();
         expect($rate->zone())->toBeInstanceOf(BelongsTo::class);
-        expect($rate->zone->getKey())->toBe($zone->getKey());
+        expect($rate->zone->getKey())->toBe($this->zone->getKey());
         expect($rate->zone->name)->toBe('Test Zone');
     });
 
     it('casts attributes correctly', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Test Rate',
@@ -68,30 +61,24 @@ describe('ShippingRate Model', function (): void {
             'active' => false,
         ]);
 
-        expect($rate->base_rate)->toBeInt();
-        expect($rate->per_unit_rate)->toBeInt();
-        expect($rate->min_charge)->toBeInt();
-        expect($rate->max_charge)->toBeInt();
-        expect($rate->free_shipping_threshold)->toBeInt();
-        expect($rate->estimated_days_min)->toBeInt();
-        expect($rate->estimated_days_max)->toBeInt();
-        expect($rate->rate_table)->toBeArray();
-        expect($rate->conditions)->toBeArray();
-        expect($rate->active)->toBeBool();
+        $rate->refresh();
+
+        expect($rate->base_rate)->toBe(1000);
+        expect($rate->per_unit_rate)->toBe(50);
+        expect($rate->min_charge)->toBe(200);
+        expect($rate->max_charge)->toBe(5000);
+        expect($rate->free_shipping_threshold)->toBe(10000);
+        expect($rate->estimated_days_min)->toBe(2);
+        expect($rate->estimated_days_max)->toBe(5);
+        expect($rate->rate_table)->toHaveCount(1);
+        expect($rate->rate_table[0])->toMatchArray(['min_weight' => 0, 'max_weight' => 1000, 'rate' => 500]);
+        expect($rate->conditions)->toBe(['category' => 'electronics']);
+        expect($rate->active)->toBeFalse();
     });
 
     it('has active scope', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Active Rate',
@@ -101,7 +88,7 @@ describe('ShippingRate Model', function (): void {
         ]);
 
         ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'express',
             'name' => 'Inactive Rate',
@@ -116,17 +103,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('has forCarrier scope', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'fedex',
             'method_code' => 'standard',
             'name' => 'FedEx Rate',
@@ -135,7 +113,7 @@ describe('ShippingRate Model', function (): void {
         ]);
 
         ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => null,
             'method_code' => 'standard',
             'name' => 'Generic Rate',
@@ -152,17 +130,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('calculates flat rate correctly', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Flat Rate',
@@ -179,17 +148,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('calculates per kg rate correctly', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Per Kg Rate',
@@ -222,17 +182,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('applies free shipping threshold', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Free Shipping Rate',
@@ -253,17 +204,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('applies min and max charge constraints', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Constrained Rate',
@@ -285,17 +227,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('provides delivery estimate', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $singleDayRate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'express',
             'name' => 'Express',
@@ -306,7 +239,7 @@ describe('ShippingRate Model', function (): void {
         ]);
 
         $rangeRate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Standard',
@@ -317,7 +250,7 @@ describe('ShippingRate Model', function (): void {
         ]);
 
         $noEstimateRate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'ground',
             'name' => 'Ground',
@@ -331,17 +264,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('calculates table rates within and beyond weight tiers', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Table Rate',
@@ -374,17 +298,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('returns base rate for empty and null rate tables', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Table Rate',
@@ -406,17 +321,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('meets conditions when conditions are null or empty', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'standard',
             'name' => 'No Conditions',
             'calculation_type' => 'flat',
@@ -434,17 +340,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('evaluates min_weight condition', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'heavy',
             'name' => 'Heavy Only',
             'calculation_type' => 'flat',
@@ -464,17 +361,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('evaluates max_weight condition', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'light',
             'name' => 'Light Items Only',
             'calculation_type' => 'flat',
@@ -494,17 +382,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('evaluates min_order_total condition', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'free',
             'name' => 'Free Over RM100',
             'calculation_type' => 'flat',
@@ -522,17 +401,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('evaluates max_order_total condition', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'small_order',
             'name' => 'Small Orders Only',
             'calculation_type' => 'flat',
@@ -550,17 +420,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('evaluates min_items condition', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'bulk',
             'name' => 'Bulk Discount Shipping',
             'calculation_type' => 'flat',
@@ -578,17 +439,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('evaluates max_items condition', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'small',
             'name' => 'Small Order Shipping',
             'calculation_type' => 'flat',
@@ -606,17 +458,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('requires ALL conditions to pass (AND logic)', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'special',
             'name' => 'Special Rate',
             'calculation_type' => 'flat',
@@ -637,17 +480,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('rejects unknown condition types', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'standard',
             'name' => 'Unknown Condition',
             'calculation_type' => 'flat',
@@ -663,17 +497,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('sums weight across multiple packages for conditions', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'method_code' => 'heavy',
             'name' => 'Heavy Shipments',
             'calculation_type' => 'flat',
@@ -697,17 +522,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('handles table rate tier without rate key', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Table Rate',
@@ -727,17 +543,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('calculates per item rate correctly', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Per Item Rate',
@@ -755,17 +562,8 @@ describe('ShippingRate Model', function (): void {
     });
 
     it('handles unknown calculation type with base rate fallback', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '018f0000-0000-7000-8000-000000000623',
-            'name' => 'Test Zone',
-            'code' => 'TEST_ZONE',
-            'type' => 'country',
-            'countries' => ['US'],
-        ]);
-
         $rate = ShippingRate::create([
-            'zone_id' => $zone->id,
+            'zone_id' => $this->zone->id,
             'carrier_code' => 'test-carrier',
             'method_code' => 'standard',
             'name' => 'Unknown Type Rate',
