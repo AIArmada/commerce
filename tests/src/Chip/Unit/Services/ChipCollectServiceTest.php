@@ -127,9 +127,7 @@ describe('ChipCollectService Public Key', function (): void {
 
         $publicKey = $this->service->getPublicKey();
 
-        expect($publicKey)->toBeString();
-        expect($publicKey)->toContain('BEGIN PUBLIC KEY');
-        expect($publicKey)->toContain('END PUBLIC KEY');
+        expect($publicKey)->toBe($pemString);
     });
 });
 
@@ -486,7 +484,6 @@ describe('ChipCollectService Purchase Management', function (): void {
         $result = $this->service->getPaymentMethods(['brand_id' => 'test_brand', 'currency' => 'MYR']);
 
         expect($result)->toBe($paymentMethods);
-        expect($result['available_payment_methods'])->toContain('fpx');
     });
 
     it('automatically uses configured brand_id and currency for payment methods', function (): void {
@@ -506,7 +503,6 @@ describe('ChipCollectService Purchase Management', function (): void {
         $result = $this->service->getPaymentMethods();
 
         expect($result)->toBe($paymentMethods);
-        expect($result['available_payment_methods'])->toContain('fpx');
     });
 
     it('allows overriding brand_id and currency for payment methods', function (): void {
@@ -638,7 +634,6 @@ describe('ChipCollectService Client Management', function (): void {
         $clients = $this->service->listClients();
 
         expect($clients)->toBe($clientsData);
-        expect($clients)->toHaveCount(2);
     });
 });
 
