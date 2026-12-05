@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **949/2411** files; 1462 pending. Full coverage is not claimed.
+Reviewed **959/2411** files; 1452 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -71,7 +71,7 @@ Reviewed **949/2411** files; 1462 pending. Full coverage is not claimed.
 | FilamentRewards | 1 | 4 | In progress |
 | FilamentSeating | 3 | 3 | Reviewed |
 | FilamentShipping | 9 | 9 | Reviewed |
-| FilamentSignals | 7 | 17 | In progress |
+| FilamentSignals | 17 | 17 | Reviewed |
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 14 | 31 | In progress |
@@ -1129,6 +1129,17 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/FilamentOrders/Unit/Widgets/OrderStatsWidgetTest.php` | `6baae792e0a14fcd05fe0d120249fcecec65b9c9` | Keep | Scoped revenue and order count with currency, date and foreign-owner negative controls. |
 | `tests/src/FilamentOrders/Unit/Widgets/OrderStatusDistributionWidgetTest.php` | `2133008c43271bc0e9d602c41ace38d0fde5dd5f` | Keep | Exact chart values and labels for owner plus global records excluding foreign rows. |
 | `tests/src/FilamentOrders/Feature/InvoiceDownloadRouteTest.php` | `95b67383d0c47802a16f06f56a93b9a071b92d6d` | Keep | Distinct HTTP cross-tenant, permission, missing owner, explicit global, malformed ID and success paths. |
+
+| `tests/src/FilamentSignals/InteractionRuleScannerRebindingTest.php` | `fa5a9b72b33743ac559d8c2c52116236eef1a8ba` | Keep | Mixed DNS rejection before transport, ASCII byte cap and multibyte byte limit exercise distinct security cases. |
+| `tests/src/FilamentSignals/Unit/FilamentSignalsPluginTest.php` | `876c33c638c81db345bbc0865a0e806c46800b31` | Keep | Exact registered resource and report page lists via mock panel. |
+| `tests/src/FilamentSignals/Unit/InteractionRulePageGuardsTest.php` | `381636b5b8b764fcebb7ff840d0df51026befb58` | Keep | Guest permissions, page hook wiring, unique owner slug and scan allocation/query budget, preview operator isolation. |
+| `tests/src/FilamentSignals/Unit/ReportDateSanitizationTest.php` | `f3216debf8eeb320eac233398c9b91c028123533` | Consolidate | Valid, reversed, malformed and excessive ranges share one sanitizer contract; exact default and clamp boundaries; retain render query cache test. |
+| `tests/src/FilamentSignals/Unit/ReportPageSearchColumnsTest.php` | `d73424398c5f9464d5b3c93ee052b65ecd1ca4a0` | Consolidate | One configuration fixture verifies custom labels and search behavior across acquisition, content and live activity; keep journey and URL security independently. |
+| `tests/src/FilamentSignals/Unit/ScannerBoundsTest.php` | `33a6e57e26fa54731665bbfad161465728a47e45` | Keep | Local scan file count, root dedupe, byte limit and back-office route exclusion. |
+| `tests/src/FilamentSignals/Unit/SignalAlertLogResourceTest.php` | `0206793b1da77fc2375365f08642373a27d9c228` | Keep | Policy registration, widget permission, resource-level owner scope and alert deletion/cascade boundaries. |
+| `tests/src/FilamentSignals/Unit/SignalAlertRuleResourceTest.php` | `4e8ddea96354cb7f9128a09a06b450a789f927d5` | Keep | Rule owner query and projected property-name contract. |
+| `tests/src/FilamentSignals/Unit/SignalsStateAndMutationGuardsTest.php` | `be9c62e5352f11a61bc0ba3051b8973f45cf1de8` | Strengthen | Independently exercise inaccessible property and segment validation; prior combined payload threw before checking segment. Retain goal and state sanitization guards. |
+| `tests/src/FilamentSignals/Unit/Widgets/SignalsStatsWidgetTest.php` | `b1d88fe6c7ef5f7b8b6fb28006272c19198df8c9` | Keep | Owner-scoped stats and chart labels/values, dashboard registrations and missing-owner failure. |
 
 ## Resume procedure
 
