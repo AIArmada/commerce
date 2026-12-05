@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\WebhookClient\Models\WebhookCall;
+
+uses(FreshPostgresSchema::class);
 
 it('only registers filament views when filament is available', function (): void {
     $provider = new SupportServiceProvider(app());

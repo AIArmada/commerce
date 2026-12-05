@@ -27,6 +27,12 @@ trait RefreshPostgresDatabase
         parent::setUpDatabaseRequirements(function () use ($callback): void {
             $app = laravel_or_fail($this->app);
             $schema = (string) $app['config']->get('database.connections.testing.search_path');
+            if (! PostgresTestDatabase::ownsWorkerSchema(static::class, $schema)) {
+                $callback();
+
+                return;
+            }
+
             $databaseReady = false;
             $transactionIntact = false;
 
@@ -49,6 +55,10 @@ trait RefreshPostgresDatabase
             if (in_array('testing', $this->connectionsToTransact(), true)) {
                 $connection = $app['db']->connection('testing');
                 $pdo = $connection->getPdo();
+                if (! $pdo->inTransaction()) {
+                    return;
+                }
+
                 $transaction = $pdo->query('SELECT pg_current_xact_id()')->fetchColumn();
 
                 $this->beforeApplicationDestroyed(function () use ($app, $connection, $pdo, $transaction, &$transactionIntact): void {
@@ -59,7 +69,7 @@ trait RefreshPostgresDatabase
                     try {
                         $transactionIntact = $pdo->query('SELECT pg_current_xact_id_if_assigned()')->fetchColumn() === $transaction;
                     } catch (PDOException) {
-                        // An aborted transaction is still rolled back by RefreshDatabase, but its schema is not reused.
+                        $transactionIntact = false;
                     }
                 });
             }

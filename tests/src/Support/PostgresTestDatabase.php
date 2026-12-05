@@ -53,6 +53,11 @@ final class PostgresTestDatabase
         return self::configurationForSchema($configuration, self::$workerSchemas[$key]);
     }
 
+    public static function ownsWorkerSchema(string $scope, string $schema): bool
+    {
+        return (self::$workerSchemas[self::scopeKey(self::workerProcessId(), $scope)] ?? null) === $schema;
+    }
+
     public static function recordMigrationState(string $scope, string $schema, bool $migrated): void
     {
         $key = self::scopeKey(self::workerProcessId(), $scope);
