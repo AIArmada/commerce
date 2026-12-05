@@ -3281,6 +3281,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `01bd26ba04f48082ed362ad562d4128283363000`: two full-source reviews, 1 fewer declarations and 8 net test lines removed. Runtime verification pending.
 
+| `tests/src/Signals/Feature/AffiliateLifecycleIntegrationTest.php` | `a1990f99600db81f167a23378fc59123ae72649e` | Consolidate | Assert duplicate creation and membership events against the original persisted signal; verify initial real join in the leave/rejoin scenario; retain optional fraud-reference replay and owner boundaries. |
+| `tests/src/Checkout/PaymentFlowTest.php` | `3ab96577f06c559ee3e9a73f0c8d401e937085f9` | Consolidate | Failed confirmation already covered by stored-order retry, including incomplete status. Parameterize six state capability cases without losing distinct states; retain payment, callback, cart and inventory scenarios. |
+
+- Follow-up at baseline `d14c6d05d793a20384c448815b79263b2dbcd04e`: two full-source reviews, 9 fewer declarations and 132 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

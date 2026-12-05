@@ -212,19 +212,10 @@ it('records an affiliate created signal without visitor identity or PII', functi
             'affiliate_code' => 'LIFECYCLE-ALI',
             'registration_approval_mode' => 'admin',
         ]);
-});
-
-it('deduplicates repeated affiliate created dispatches', function (): void {
-    Event::listen(AffiliateCreated::class, RecordCommerceSignal::class);
-
-    $owner = User::query()->firstOrFail();
-    affiliateLifecycleProperty('lifecycle-created-dupe-property', 'Lifecycle Created Dupe Property');
-    $affiliate = affiliateLifecycleAffiliate($owner, 'DUPE-ALI');
 
     Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
-    Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
 
-    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
+    expect(SignalEvent::query()->withoutOwnerScope()->sole()->getKey())->toBe($event->getKey());
 });
 
 it('routes affiliate created signals to the affiliate owner property', function (): void {
@@ -290,26 +281,10 @@ it('records an affiliate program joined signal keyed by membership', function ()
             'affiliate_code' => 'JOINED-ALI',
             'program_id' => (string) $program->getKey(),
         ]);
-});
-
-it('counts one join per membership on repeated approval dispatches', function (): void {
-    Event::listen(AffiliateProgramJoined::class, RecordCommerceSignal::class);
-
-    $owner = User::query()->firstOrFail();
-    affiliateLifecycleProperty('lifecycle-joined-dupe-property', 'Lifecycle Joined Dupe Property');
-    $affiliate = affiliateLifecycleAffiliate($owner, 'REJOIN-ALI');
-
-    $program = AffiliateProgram::query()->create([
-        'name' => 'Evergreen Program',
-        'slug' => 'evergreen-program',
-    ]);
-
-    $membership = affiliateLifecycleMembership($affiliate, $program);
 
     Event::dispatch(new AffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)));
-    Event::dispatch(new AffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)));
 
-    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
+    expect(SignalEvent::query()->withoutOwnerScope()->sole()->getKey())->toBe($event->getKey());
 });
 
 it('rejects program joined calls with mismatched references', function (): void {
@@ -554,26 +529,6 @@ it('wires lifecycle listeners when explicitly enabled', function (): void {
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(3);
 });
 
-it('records joins through the real program service paths', function (): void {
-    Event::listen(AffiliateProgramJoined::class, RecordCommerceSignal::class);
-
-    $owner = User::query()->firstOrFail();
-    affiliateLifecycleProperty('lifecycle-service-join-property', 'Lifecycle Service Join Property');
-    $affiliate = affiliateLifecycleAffiliate($owner, 'SERVICE-JOIN-ALI');
-
-    $openProgram = AffiliateProgram::query()->create([
-        'name' => 'Open Service Program',
-        'slug' => 'open-service-program',
-        'status' => ProgramStatus::Active,
-        'visibility' => ProgramVisibility::Public,
-        'requires_approval' => false,
-    ]);
-
-    $membership = app(ProgramEnrollment::class)->join($affiliate->id, $openProgram->id);
-
-    expect(SignalEvent::query()->withoutOwnerScope()->sole()->source_event_id)->toBe($membership->id);
-});
-
 it('records pending approvals only when approved', function (): void {
     Event::listen(AffiliateProgramJoined::class, RecordCommerceSignal::class);
 
@@ -619,6 +574,9 @@ it('records a new join with a new identity after leave and rejoin', function ():
 
     $enrollment = app(ProgramEnrollment::class);
     $first = $enrollment->join($affiliate->id, $program->id);
+
+    expect(SignalEvent::query()->withoutOwnerScope()->sole()->source_event_id)->toBe($first->id);
+
     $enrollment->leave($affiliate->id, $program->id);
     $second = $enrollment->join($affiliate->id, $program->id);
 

@@ -475,59 +475,6 @@ describe('CreateOrderStep', function (): void {
             ->and($session->fresh()->order_id)->not->toBeNull();
     });
 
-    it('does not complete checkout when payment confirmation fails', function (): void {
-        config()->set('checkout.create_order.confirm_payment', true);
-
-        $orderService = mock(OrderServiceInterface::class);
-        $metadataWriter = mock(OrderMetadataWriter::class);
-        $metadataWriter->shouldReceive('merge')->byDefault()->andReturnNull();
-        app()->instance(OrderMetadataWriter::class, $metadataWriter);
-
-        $fulfillment = mock(OrderFulfillment::class);
-
-        $payments = mock(OrderPaymentConfirmation::class);
-
-        app()->instance(OrderFulfillment::class, $fulfillment);
-
-        app()->instance(OrderPaymentConfirmation::class, $payments);
-        $order = new Order;
-        $order->forceFill([
-            'id' => (string) Str::uuid(),
-            'order_number' => 'TEST-ORDER-PAYMENT-FAILED',
-            'grand_total' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $orderService->shouldReceive('createOrder')->once()->andReturn(intakeSnapshotForPaymentFlow($order));
-        $payments->shouldReceive('confirmCheckout')->once()->andThrow(new RuntimeException('gateway unavailable'));
-        app()->instance(OrderServiceInterface::class, $orderService);
-
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => '018f0000-0000-7000-8000-000000000313',
-            'cart_snapshot' => ['items' => []],
-            'payment_data' => [
-                'type' => 'card',
-                'status' => PaymentStatus::Completed->value,
-                'transaction_id' => 'tx-payment-failed',
-                'gateway' => 'chip',
-                'amount' => 1000,
-                'currency' => 'USD',
-            ],
-            'selected_payment_gateway' => 'chip',
-            'payment_id' => 'payment-failed',
-            'subtotal' => 1000,
-            'grand_total' => 1000,
-            'currency' => 'USD',
-        ]);
-        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
-
-        $result = app(CreateOrderStep::class)->handle($session);
-
-        expect($result->isSuccessful())->toBeFalse()
-            ->and($session->fresh()->order_id)->not->toBeNull()
-            ->and($session->fresh()->completed_at)->toBeNull();
-    });
-
     it('responds with the stored order on retry after a failed confirmation', function (): void {
         config()->set('checkout.create_order.confirm_payment', true);
 
@@ -1675,58 +1622,21 @@ describe('CheckoutService', function (): void {
 });
 
 describe('CheckoutState behavior methods', function (): void {
-    it('pending state allows cancellation', function (): void {
-        $session = new CheckoutSession;
+    it('exposes the correct capabilities for each checkout state', function (string $stateClass, bool $cancel, bool $modify, bool $retry, bool $terminal): void {
+        $state = new $stateClass(new CheckoutSession);
 
-        expect((new Pending($session))->canCancel())->toBeTrue()
-            ->and((new Pending($session))->canModify())->toBeTrue()
-            ->and((new Pending($session))->canRetryPayment())->toBeFalse()
-            ->and((new Pending($session))->isTerminal())->toBeFalse();
-    });
-
-    it('processing state allows cancellation and modification', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new Processing($session))->canCancel())->toBeTrue()
-            ->and((new Processing($session))->canModify())->toBeTrue()
-            ->and((new Processing($session))->canRetryPayment())->toBeFalse()
-            ->and((new Processing($session))->isTerminal())->toBeFalse();
-    });
-
-    it('awaiting payment state allows cancellation but not modification', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new AwaitingPayment($session))->canCancel())->toBeTrue()
-            ->and((new AwaitingPayment($session))->canModify())->toBeFalse()
-            ->and((new AwaitingPayment($session))->canRetryPayment())->toBeFalse()
-            ->and((new AwaitingPayment($session))->isTerminal())->toBeFalse();
-    });
-
-    it('payment failed state allows retry and cancellation but not completion', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new PaymentFailed($session))->canCancel())->toBeTrue()
-            ->and((new PaymentFailed($session))->canModify())->toBeTrue()
-            ->and((new PaymentFailed($session))->canRetryPayment())->toBeTrue()
-            ->and((new PaymentFailed($session))->isTerminal())->toBeFalse();
-    });
-
-    it('completed state is terminal and cannot be modified or cancelled', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new Completed($session))->canCancel())->toBeFalse()
-            ->and((new Completed($session))->canModify())->toBeFalse()
-            ->and((new Completed($session))->canRetryPayment())->toBeFalse()
-            ->and((new Completed($session))->isTerminal())->toBeTrue();
-    });
-
-    it('cancelled state is terminal', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new Cancelled($session))->canCancel())->toBeFalse()
-            ->and((new Cancelled($session))->canModify())->toBeFalse()
-            ->and((new Cancelled($session))->isTerminal())->toBeTrue();
-    });
+        expect($state->canCancel())->toBe($cancel)
+            ->and($state->canModify())->toBe($modify)
+            ->and($state->canRetryPayment())->toBe($retry)
+            ->and($state->isTerminal())->toBe($terminal);
+    })->with([
+        'pending' => [Pending::class, true, true, false, false],
+        'processing' => [Processing::class, true, true, false, false],
+        'awaiting payment' => [AwaitingPayment::class, true, false, false, false],
+        'payment failed' => [PaymentFailed::class, true, true, true, false],
+        'completed' => [Completed::class, false, false, false, true],
+        'cancelled' => [Cancelled::class, false, false, false, true],
+    ]);
 });
 
 function intakeSnapshotForPaymentFlow(Order $order): OrderIntakeData
