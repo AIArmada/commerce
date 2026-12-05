@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **887/2411** files; 1524 pending. Full coverage is not claimed.
+Reviewed **921/2411** files; 1490 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -76,12 +76,12 @@ Reviewed **887/2411** files; 1524 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 14 | 31 | In progress |
 | Growth | 3 | 36 | In progress |
-| Inventory | 15 | 98 | In progress |
+| Inventory | 22 | 98 | In progress |
 | Jnt | 8 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 4 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 11 | 72 | In progress |
+| Orders | 18 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 0 | 18 | Pending |
@@ -91,7 +91,7 @@ Reviewed **887/2411** files; 1524 pending. Full coverage is not claimed.
 | Referrals | 2 | 3 | In progress |
 | Rewards | 0 | 36 | Pending |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 0 | 73 | Pending |
+| Shipping | 20 | 73 | In progress |
 | Signals | 2 | 70 | In progress |
 | Tax | 0 | 31 | Pending |
 | tests/Feature | 1 | 1 | Reviewed |
@@ -1062,6 +1062,41 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Products/PolicyOwnerScopingTest.php` | `b0653664cfb8b27c020523dbcd323858a7c3d6c4` | Keep | Distinct disabled, current-owner and foreign-owner authorization branches. |
 | `tests/src/Products/ProductDeleteCascadeTest.php` | `2743ac3ebb0ea76ef0cc29ad69019f540b1c5209` | Keep | Distinct product and option cascade boundaries. |
 | `tests/src/Products/ProductEventDispatchTest.php` | `6f9138db1c1a460421bcb9f753517b73d41667aa` | Keep | Independent create and update event dispatch guarantees. |
+
+| `tests/src/Inventory/Unit/InventoryAdjustedTest.php` | `da0d719772df79a7f63af44e9c30e50a3e8ebb79` | Consolidate | Same positive adjustment fixture preserves payload and difference; negative remains separate. |
+| `tests/src/Inventory/Unit/InventoryTransferredTest.php` | `0ec215f0d4eb6593154a22b9a06b27b75217f048` | Keep | Distinct source and destination level payload identity. |
+| `tests/src/Inventory/Unit/LowInventoryDetectedTest.php` | `a0da5881406f1c92f277933a8036c941550f235b` | Consolidate | One event fixture verifies payload, available balance and reorder point; null default retained. |
+| `tests/src/Inventory/Unit/MaxStockExceededTest.php` | `d915c40203475df481d4a96af1ff098df2a45610` | Consolidate | One event fixture verifies payload and overage; null stock limit retained. |
+| `tests/src/Inventory/Unit/ReceiveInventoryTest.php` | `9fc6603a3d8710c053bfb6b79fd1b50ec1241266` | Consolidate | One receipt lifecycle verifies creation, same level update and uniqueness; movement event retained. |
+| `tests/src/Inventory/Unit/SerialStatusTest.php` | `43f3d05d5fa85fec016f13f322ea186916ea743c` | Keep | Persisted state vocabulary and allowed or forbidden transitions. |
+| `tests/src/Inventory/Unit/Services/DeleteTraceabilityRecordTest.php` | `996182852d8f5662d78c129cfcf8a51a2538ab4f` | Keep | Stale balance, serial history, sold record and unused deletion cases. |
+| `tests/src/Shipping/Feature/Actions/OperateShipmentBatchTest.php` | `e3000e160072caba765a59ed18657d3eabbeaa7a` | Keep | Authorization and duplicate batch identifier execution. |
+| `tests/src/Shipping/Feature/Actions/ShipmentCreationEventTest.php` | `b3836deb4aca16e08eeeb30c2358ef937e844a08` | Keep | Distinct commit and rollback dispatch boundaries. |
+| `tests/src/Shipping/Feature/Actions/WriteManualShipmentTest.php` | `3286f69cd86872f042b114107e4c2ade897cc601` | Keep | Lifecycle injection, invalid weight, deletion and explicit nullable service code. |
+| `tests/src/Shipping/Feature/Actions/WriteReturnAuthorizationTest.php` | `166d7ab48c067fb54e4c70511d861810a503bbe8` | Keep | Lifecycle injection and cross-return item authorization and quantity validation. |
+| `tests/src/Shipping/Feature/Models/RateConditionsAndRoundingTest.php` | `03167a812a9dc6795ce2e2ac9b478cf807ee4043` | Keep | Half-up percentage financial rounding regression. |
+| `tests/src/Shipping/Feature/Models/ShippingAuditingAndActivityCoverageTest.php` | `fb6c24ed82f0a40a0905a726ddfbf6f304d7836e` | Keep | Audited core models and distinct event logging-only contract. |
+| `tests/src/Shipping/Feature/Models/ZonePostcodeRangeTest.php` | `82c9bacede391d53ca4ac3c33baad594ab04f6d8` | Keep | Numeric variable-length and alphanumeric range comparison. |
+| `tests/src/Shipping/Feature/ShippingOwnerScopeConsolidationTest.php` | `aec99d26e78f117ed9739675e932950523a08336` | Keep | Real owner-scoped visibility and exclusion of global records. |
+| `tests/src/Shipping/GlobalZoneUniquenessTest.php` | `8e3c627b02e96e82b5a59379344ca6e8971afbcb` | Keep | Database uniqueness of global zone and canonical scope key. |
+| `tests/src/Shipping/Unit/Models/ShipmentOwnerFillableTest.php` | `980ffb488bf86659b0a4729084f2313149d3f86e` | Keep | Direct model mass-assignment owner spoofing boundary. |
+| `tests/src/Shipping/Unit/Services/FreeShippingResultTest.php` | `e0f282e6b82e21bc7a8280094aec60bd83349253` | Keep | Explicit and default fields, formatting and null remaining amount. |
+| `tests/src/Shipping/Unit/Services/GeoZoneCandidateTest.php` | `dc3246943fe389dd6ac2054d95bc6d53dfa2e397` | Keep | Exact state match and fallback without partial state matches. |
+| `tests/src/Shipping/Unit/Contracts/AddressValidationResultTest.php` | `1b8c523a6063c784371047795ae8962f873fc2ba` | Consolidate | Corrected address and warning predicates share one valid result; empty and error states retained. |
+| `tests/src/Shipping/Unit/Data/LabelDataTest.php` | `c531105c352458c8668b25bc0e1b7c025b99facc` | Keep | URL/content combinations, null defaults and decoding. |
+| `tests/src/Shipping/Unit/Data/ShipmentItemDataTest.php` | `4c303d6e78db819d51da342a3760c28e306e85f8` | Keep | Distinct full and default shipment item contract. |
+| `tests/src/Shipping/Unit/Data/ShipmentResultDataTest.php` | `1881a4ed17b6c343c58781449768f571a541ae07` | Keep | Successful and failed results and successful no-tracking case. |
+| `tests/src/Shipping/Feature/Actions/GenerateLabelTest.php` | `e9ad964d009cbe4be7daba5fd88891520e4bdff2` | Keep | Carrier label integration and missing tracking rejection. |
+| `tests/src/Shipping/Feature/Actions/ReturnAuthorizationStateTransitionTest.php` | `9b2ab0ac5e8102b1e4e61f9338cb97a4d6803b98` | Keep | Approve and reject audit transitions and nonpending rejection. |
+| `tests/src/Shipping/Feature/Actions/ShipmentWeightRecalculationTest.php` | `8676ee1b1893c7bcf94cb6e0c021980f1fa218c5` | Keep | Aggregate query budget and stale instance persisted metadata. |
+| `tests/src/Shipping/Feature/Drivers/TrackingReferenceEntropyTest.php` | `1e5c9d96adad6a80e4e204b812b42045b61d9e90` | Keep | Distinct driver tracking reference format and uniqueness. |
+| `tests/src/Orders/CancelOrderTest.php` | `c1099105db2b757615da6e33e1ba6a8d759ba5f1` | Keep | Success, already-canceled and stale concurrent cancellation controls. |
+| `tests/src/Orders/ChildInheritanceTest.php` | `c9b919970a3b96c6923aaa18ea34ae13c21ebf28` | Keep | Parent owner inheritance, unknown parent and required ID. |
+| `tests/src/Orders/InvoiceNumberTest.php` | `b958f541c90fb659624e04a623b42ea0eb7d2413` | Keep | Download reuse, distinct numbers and stale caller assignment. |
+| `tests/src/Orders/OrderAuditingAndActivityCoverageTest.php` | `660a059d51e5d93d18e0db0431db6931817c2953` | Consolidate | Shared model audit loop preserves note logging and separate address contract. |
+| `tests/src/Orders/OrderIntegrationListenerTest.php` | `89fffdf9d7a3355a8333f60b06f04c5c7c56f0e7` | Keep | After-commit queue and stale fulfillment suppression versus release. |
+| `tests/src/Orders/OrderTransitionMatrixTest.php` | `0978c507834fd78d737061880c1bef0d7b187739` | Keep | Explicit configured state transition matrix. |
+| `tests/src/Orders/PendingLedgerExerciseTest.php` | `a83e54d2e161d21873ba6cf70559b96fafa9f8c1` | Keep | Crash-reconciliation financial idempotency contract; suite ownership relocation candidate. |
 
 ## Resume procedure
 

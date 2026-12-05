@@ -24,22 +24,12 @@ describe('LowInventoryDetected', function (): void {
         ]);
     });
 
-    it('event stores properties correctly', function (): void {
+    it('exposes low stock payload, available quantity and reorder point', function (): void {
         $event = new LowInventoryDetected($this->item, $this->level);
 
         expect($event->inventoryable)->toBe($this->item);
         expect($event->level)->toBe($this->level);
-    });
-
-    it('get available returns correct quantity', function (): void {
-        $event = new LowInventoryDetected($this->item, $this->level);
-
         expect($event->getAvailable())->toBe(3);
-    });
-
-    it('get reorder point returns correct value', function (): void {
-        $event = new LowInventoryDetected($this->item, $this->level);
-
         expect($event->getReorderPoint())->toBe(10);
     });
 
