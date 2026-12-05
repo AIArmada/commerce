@@ -16,7 +16,7 @@ Verification from the commerce monorepo root:
 
 ```bash
 composer --working-dir=packages/filament-affiliate-network arch:check
-vendor/bin/phpstan analyse packages/filament-affiliate-network/src --level=6
+vendor/bin/phpstan analyse packages/filament-affiliate-network/src
 vendor/bin/pest --parallel tests/src/FilamentAffiliateNetwork
 ```
 
