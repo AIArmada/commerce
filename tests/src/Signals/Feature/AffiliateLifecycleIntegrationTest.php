@@ -227,18 +227,6 @@ it('deduplicates repeated affiliate created dispatches', function (): void {
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 });
 
-it('records nothing for affiliate created without a matching property', function (): void {
-    Event::listen(AffiliateCreated::class, RecordCommerceSignal::class);
-
-    $owner = User::query()->firstOrFail();
-    $affiliate = affiliateLifecycleAffiliate($owner, 'NOPROP-ALI');
-
-    Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
-
-    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0)
-        ->and(app(CommerceSignalsRecorder::class)->recordAffiliateCreated($affiliate->lifecycleReference()))->toBeNull();
-});
-
 it('routes affiliate created signals to the affiliate owner property', function (): void {
     config()->set('affiliates.owner.enabled', true);
 
@@ -862,20 +850,27 @@ it('ignores created dispatches for missing affiliate rows', function (): void {
         ->and(app(CommerceSignalsRecorder::class)->recordAffiliateCreated($ghost->lifecycleReference()))->toBeNull();
 });
 
-it('records nothing for joins and fraud without a matching property', function (): void {
+it('records nothing for lifecycle outputs without a unique matching property', function (int $propertyCount): void {
+    Event::listen(AffiliateCreated::class, RecordCommerceSignal::class);
     Event::listen(AffiliateProgramJoined::class, RecordCommerceSignal::class);
     Event::listen(FraudSignalDetected::class, RecordCommerceSignal::class);
 
     $owner = User::query()->firstOrFail();
-    $affiliate = affiliateLifecycleAffiliate($owner, 'NOPROP-JOIN-ALI');
+
+    for ($i = 0; $i < $propertyCount; $i++) {
+        affiliateLifecycleProperty('lifecycle-unmatched-property-' . $i, 'Lifecycle Unmatched Property ' . $i);
+    }
+
+    $affiliate = affiliateLifecycleAffiliate($owner, 'UNMATCHED-ALI');
 
     $program = AffiliateProgram::query()->create([
-        'name' => 'No Property Program',
-        'slug' => 'no-property-program',
+        'name' => 'Unmatched Property Program',
+        'slug' => 'unmatched-property-program',
     ]);
 
     $membership = affiliateLifecycleMembership($affiliate, $program);
 
+    Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
     Event::dispatch(new AffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)));
 
     $signal = AffiliateFraudSignal::query()->create([
@@ -883,28 +878,21 @@ it('records nothing for joins and fraud without a matching property', function (
         'rule_code' => 'velocity',
         'risk_points' => 10,
         'severity' => FraudSeverity::Low,
-        'description' => 'No property probe',
+        'description' => 'Unmatched property probe',
         'detected_at' => now(),
     ]);
 
-    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0)
-        ->and(app(CommerceSignalsRecorder::class)->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)))->toBeNull()
-        ->and(app(CommerceSignalsRecorder::class)->recordAffiliateFraudSignalDetected(fraudSignalReference($signal)))->toBeNull();
-});
-
-it('records nothing when the owner property is ambiguous', function (): void {
-    Event::listen(AffiliateCreated::class, RecordCommerceSignal::class);
-
-    $owner = User::query()->firstOrFail();
-    affiliateLifecycleProperty('lifecycle-ambiguous-one-property', 'Lifecycle Ambiguous One Property');
-    affiliateLifecycleProperty('lifecycle-ambiguous-two-property', 'Lifecycle Ambiguous Two Property');
-    $affiliate = affiliateLifecycleAffiliate($owner, 'AMBIGUOUS-ALI');
-
-    Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
+    $recorder = app(CommerceSignalsRecorder::class);
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0)
-        ->and(app(CommerceSignalsRecorder::class)->recordAffiliateCreated($affiliate->lifecycleReference()))->toBeNull();
-});
+        ->and($recorder->recordAffiliateCreated($affiliate->lifecycleReference()))->toBeNull()
+        ->and($recorder->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)))->toBeNull()
+        ->and($recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($signal)))->toBeNull()
+        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
+})->with([
+    'no property' => [0],
+    'ambiguous properties' => [2],
+]);
 
 it('uses the tracked property currency for lifecycle outputs', function (): void {
     Event::listen(AffiliateCreated::class, RecordCommerceSignal::class);
@@ -1150,38 +1138,6 @@ it('ignores joins for missing program rows', function (): void {
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0)
         ->and(app(CommerceSignalsRecorder::class)->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)))->toBeNull();
-});
-
-it('records nothing for joins and fraud under ambiguous properties', function (): void {
-    Event::listen(AffiliateProgramJoined::class, RecordCommerceSignal::class);
-    Event::listen(FraudSignalDetected::class, RecordCommerceSignal::class);
-
-    $owner = User::query()->firstOrFail();
-    affiliateLifecycleProperty('lifecycle-ambiguous-join-one-property', 'Lifecycle Ambiguous Join One Property');
-    affiliateLifecycleProperty('lifecycle-ambiguous-join-two-property', 'Lifecycle Ambiguous Join Two Property');
-    $affiliate = affiliateLifecycleAffiliate($owner, 'AMBIGUOUS-JOIN-ALI');
-
-    $program = AffiliateProgram::query()->create([
-        'name' => 'Ambiguous Program',
-        'slug' => 'ambiguous-program',
-    ]);
-
-    $membership = affiliateLifecycleMembership($affiliate, $program);
-
-    Event::dispatch(new AffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)));
-
-    $signal = AffiliateFraudSignal::query()->create([
-        'affiliate_id' => $affiliate->getKey(),
-        'rule_code' => 'velocity',
-        'risk_points' => 10,
-        'severity' => FraudSeverity::Low,
-        'description' => 'Ambiguous probe',
-        'detected_at' => now(),
-    ]);
-
-    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0)
-        ->and(app(CommerceSignalsRecorder::class)->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)))->toBeNull()
-        ->and(app(CommerceSignalsRecorder::class)->recordAffiliateFraudSignalDetected(fraudSignalReference($signal)))->toBeNull();
 });
 
 it('routes joins under affiliates enforcement', function (): void {

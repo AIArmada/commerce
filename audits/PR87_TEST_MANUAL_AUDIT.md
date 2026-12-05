@@ -2833,6 +2833,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Referrals/ReferralLifecycleTest.php` | `ba987a158f711aaf2e687b00012cae3ba788dc26` | Consolidate | Share invitation fixture for wrong-contact and referrer rejection with pending-state checks after each; remove single-owner expiry case subsumed by tenant/global due/future expiry coverage; remove redundant recipient alias. Retain all independent expiry, authorization, points, vouchers, persistence veto, idempotency and correction rollback cases. |
 
+| `tests/src/Signals/Feature/AffiliateLifecycleIntegrationTest.php` | `36df239e3960a9dcbf57dba3de57436dabb56e83` | Consolidate | Parameterize absent and ambiguous property routing with all three lifecycle outputs and strict recorder calls; preserve zero persisted events in both variants. Retain all distinct source, owner enforcement, privacy, deduplication, transaction timing and forged-reference regressions. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
