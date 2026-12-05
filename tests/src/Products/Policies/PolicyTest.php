@@ -20,7 +20,7 @@ describe('Policy Registration', function (): void {
 
 describe('Category Policy', function (): void {
     describe('viewAny', function (): void {
-        it('allows any user to view all categories', function (): void {
+        it('allows any user to list and create categories', function (): void {
             $policy = new CategoryPolicy;
 
             $ownerA = User::query()->create([
@@ -29,7 +29,8 @@ describe('Category Policy', function (): void {
                 'password' => 'secret',
             ]);
 
-            expect($policy->viewAny($ownerA))->toBeTrue();
+            expect($policy->viewAny($ownerA))->toBeTrue()
+                ->and($policy->create($ownerA))->toBeTrue();
         });
     });
 
@@ -106,20 +107,6 @@ describe('Category Policy', function (): void {
             $category = OwnerContext::withOwner(null, fn () => Category::create(['name' => 'Global Category 2']));
 
             expect($policy->view($ownerA, $category))->toBeTrue();
-        });
-    });
-
-    describe('create', function (): void {
-        it('allows any user to create categories', function (): void {
-            $policy = new CategoryPolicy;
-
-            $ownerA = User::query()->create([
-                'name' => 'Owner A',
-                'email' => 'owner-a-6@example.com',
-                'password' => 'secret',
-            ]);
-
-            expect($policy->create($ownerA))->toBeTrue();
         });
     });
 
@@ -228,7 +215,7 @@ describe('Category Policy', function (): void {
 
 describe('Product Policy', function (): void {
     describe('viewAny', function (): void {
-        it('allows any user to view all products', function (): void {
+        it('allows any user to list and create products', function (): void {
             $policy = new ProductPolicy;
 
             $ownerA = User::query()->create([
@@ -237,7 +224,8 @@ describe('Product Policy', function (): void {
                 'password' => 'secret',
             ]);
 
-            expect($policy->viewAny($ownerA))->toBeTrue();
+            expect($policy->viewAny($ownerA))->toBeTrue()
+                ->and($policy->create($ownerA))->toBeTrue();
         });
     });
 
@@ -330,20 +318,6 @@ describe('Product Policy', function (): void {
             ]));
 
             expect($policy->view($ownerA, $product))->toBeTrue();
-        });
-    });
-
-    describe('create', function (): void {
-        it('allows any user to create products', function (): void {
-            $policy = new ProductPolicy;
-
-            $ownerA = User::query()->create([
-                'name' => 'Owner A',
-                'email' => 'product-owner-a-6@example.com',
-                'password' => 'secret',
-            ]);
-
-            expect($policy->create($ownerA))->toBeTrue();
         });
     });
 

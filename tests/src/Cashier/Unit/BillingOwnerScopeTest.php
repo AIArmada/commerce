@@ -245,15 +245,8 @@ it('prefers the native scope of an explicitly overridden billable model', functi
         ->and(BillingOwnerScope::billableOwnerConfig(CustomTupleRecord::class)?->ownerTypeColumn)->toBe('tenant_type')
         ->and(BillingOwnerScope::billableOwnerConfig(CustomTupleRecord::class)?->ownerIdColumn)->toBe('tenant_id')
         ->and(BillingOwnerScope::billableOwnerConfig(User::class)?->ownerTypeColumn)->toBe('owner_type')
-        ->and(BillingOwnerScope::ownerModeEnabled(CustomTupleRecord::class))->toBeTrue();
-});
-
-it('does not let an unsaved gateway model override disable an enforced billable boundary', function (): void {
-    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
-    config()->set('cashier.tests.owner.enabled', true);
-    config()->set('commerce-support.owner.enabled', false);
-
-    expect(BillingOwnerScope::ownerModeEnabled(User::class))->toBeTrue()
+        ->and(BillingOwnerScope::ownerModeEnabled(CustomTupleRecord::class))->toBeTrue()
+        ->and(BillingOwnerScope::ownerModeEnabled(User::class))->toBeTrue()
         ->and(BillingOwnerScope::billableOwnerConfig(User::class)?->enabled)->toBeTrue();
 });
 

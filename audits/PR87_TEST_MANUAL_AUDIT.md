@@ -57,19 +57,21 @@
 
 - Follow-up at baseline `543cdd516af77b97b93149365f1ec0e728106a0d`: eight full-source reviews, four consolidated files, 10 declarations and 145 net lines removed; four retained.
 
+- Follow-up at baseline `b0e6ba7249c12d973dfb60bc93b81494489dd066`: nine full-source reviews, four consolidated files, seven declarations and 113 net lines removed; five retained.
+
 ## Coverage
 
-Reviewed **2193/2410** files; 217 pending. Full coverage is not claimed.
+Reviewed **2202/2410** files; 208 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 324 | 337 | In progress |
+| Addressing | 325 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 44 | 54 | In progress |
 | Affiliates | 119 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 92 | 101 | In progress |
-| Cashier | 44 | 47 | In progress |
+| Cashier | 45 | 47 | In progress |
 | CashierChip | 58 | 62 | In progress |
 | Checkout | 44 | 57 | In progress |
 | Chip | 86 | 94 | In progress |
@@ -125,7 +127,7 @@ Reviewed **2193/2410** files; 217 pending. Full coverage is not claimed.
 | FilamentVouchers | 30 | 31 | In progress |
 | Growth | 33 | 36 | In progress |
 | Inventory | 80 | 98 | In progress |
-| Jnt | 49 | 57 | In progress |
+| Jnt | 50 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -133,18 +135,18 @@ Reviewed **2193/2410** files; 217 pending. Full coverage is not claimed.
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 43 | 53 | In progress |
+| Products | 44 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 5 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 22 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 67 | 73 | In progress |
-| Signals | 60 | 70 | In progress |
-| Tax | 26 | 31 | In progress |
+| Shipping | 68 | 73 | In progress |
+| Signals | 61 | 70 | In progress |
+| Tax | 28 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
-| Vouchers | 46 | 56 | In progress |
+| Vouchers | 47 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2474,6 +2476,16 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentAddressing/AddressAdminCapabilitiesTest.php` | `74bd94c35071f144a3df503f469eb4db42e0ee95` | Keep | Mounted actions, immutable identities, country validation, cross-owner and navigation safety. |
 | `tests/src/Events/SyncPrimaryEventOccurrenceActionTest.php` | `304293c19944220c83c00d5722a1b54213d4ad17` | Keep | Distinct lifecycle status, nullable end, timezone, audit, reschedule and forged-owner guard. |
 | `tests/src/Shipping/Feature/Services/ShipmentServiceTest.php` | `8af7062757754f49cd1bf50f075835693055d981` | Keep | Separate shipment creation, transition and carrier boundaries including negative guards. |
+
+| `tests/src/Products/Policies/PolicyTest.php` | `137c12db1d1259941e9d0e4899ba4db392830e53` | Consolidate | Share user and policy fixtures for list/create, retain both permissions and record-level denials. |
+| `tests/src/Tax/Unit/Services/TaxCalculatorTest.php` | `0b6a2cdc08e1b8ec829189dd9fd5d774c68baf51` | Consolidate | Unknown-zone zero behavior is strictly subsumed by the earlier fallback test including null IDs. |
+| `tests/src/Cashier/Unit/BillingOwnerScopeTest.php` | `2248515903d7a4448b7a59cb2dccf7710166a8aa` | Consolidate | Share identical native-model and gateway override configuration while preserving enforcement assertions. |
+| `tests/src/Vouchers/Unit/ActionsTest.php` | `6d73f4ea0febb8dc352b52158c26cea3d35183a8` | Consolidate | Preserve action return contract in compound voucher test; claim metadata and code normalization in wallet test. |
+| `tests/src/Tax/Postgres/TaxReferenceLockConcurrencyTest.php` | `407fab2e25925ae5cfc22f012609ec5a96a43df6` | Keep | Distinct PostgreSQL two-connection lock/rollback/delete and lock order checks. |
+| `tests/src/Signals/Unit/Services/GoalsReportServiceTest.php` | `e98ef8d80ee206ee1e19e97d4b498533fdcc1f22` | Keep | Distinct owner safety, typed filters, write validation and malformed persisted condition handling. |
+| `tests/src/Jnt/Feature/WebhookHardeningTest.php` | `e77c8773adf6f932844680af2dbc367ace9c7441` | Keep | Distinct ASCII/multibyte payload boundaries, queue parsing, replay, owner and stale identity checks. |
+| `tests/src/Shipping/Feature/Integrations/PackageUnitWorkflowTest.php` | `8b98022ac084e2ca35ab50e28cdccefd0479acd4` | Keep | Independent package shipment, return/refund, idempotency, multi-payment and carrier uncertainty. |
+| `tests/src/Addressing/Support/AddressFormatRendererTest.php` | `17a82bfaa4b9652e397228149daef78f0a4f5cca` | Keep | Country-specific formatting, grammar errors and summary operation boundaries. |
 
 ## Resume procedure
 
