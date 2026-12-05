@@ -109,7 +109,7 @@ function createLinksIntegrationClick(array $overrides = []): array
     return [$link, $click];
 }
 
-it('records a link click as a signal event on the owner property', function (): void {
+it('records a link click on the owner property and deduplicates replay', function (): void {
     $property = createLinksIntegrationProperty();
     [$link, $click] = createLinksIntegrationClick();
 
@@ -135,6 +135,10 @@ it('records a link click as a signal event on the owner property', function (): 
             'is_bot' => false,
             'browser' => 'Chrome',
         ]);
+
+    Event::dispatch(new LinkClicked($link, $click));
+
+    expect(SignalEvent::query()->withoutOwnerScope()->sole()->getKey())->toBe($event->getKey());
 });
 
 it('auto-creates a links tracked property when none exists', function (): void {
@@ -145,16 +149,6 @@ it('auto-creates a links tracked property when none exists', function (): void {
     $property = TrackedProperty::query()->withoutOwnerScope()->sole();
 
     expect($property->slug)->toBe('commerce-links');
-    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
-});
-
-it('is idempotent when the same click is dispatched twice', function (): void {
-    createLinksIntegrationProperty();
-    [$link, $click] = createLinksIntegrationClick();
-
-    Event::dispatch(new LinkClicked($link, $click));
-    Event::dispatch(new LinkClicked($link, $click));
-
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 });
 

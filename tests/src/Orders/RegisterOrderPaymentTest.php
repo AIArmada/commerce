@@ -15,7 +15,7 @@ beforeEach(function (): void {
 });
 
 describe('RegisterOrderPayment', function (): void {
-    it('registers payment metadata and transitions the order', function (): void {
+    it('registers payment metadata, transitions the order and deduplicates replay', function (): void {
         $order = Order::create([
             'order_number' => 'ORD-PAY-ACT-' . uniqid(),
             'status' => PendingPayment::class,
@@ -36,25 +36,10 @@ describe('RegisterOrderPayment', function (): void {
         expect($result->payments)->toHaveCount(1);
         expect($result->payments->first()->transaction_id)->toBe('txn_action_1');
         expect(CanonicalJson::normalize($result->payments()->sole()->metadata))->toBe(CanonicalJson::normalize($metadata));
-    });
 
-    it('does not duplicate a repeated gateway transaction', function (): void {
-        $order = Order::create([
-            'order_number' => 'ORD-PAY-IDEMPOTENT-' . uniqid(),
-            'status' => PendingPayment::class,
-            'currency' => 'MYR',
-            'subtotal' => 10000,
-            'grand_total' => 10000,
-        ]);
+        OwnerContext::withOwner(null, fn (): Order => $action->execute($order, 'txn_action_1', 'stripe', 10000, $metadata));
 
-        $action = new RegisterOrderPayment;
-
-        OwnerContext::withOwner(null, function () use ($action, $order): void {
-            $action->execute($order, 'txn_idempotent', 'stripe', 10000);
-            $action->execute($order, 'txn_idempotent', 'stripe', 10000);
-        });
-
-        expect($order->payments()->where('transaction_id', 'txn_idempotent')->count())->toBe(1);
+        expect($order->payments()->where('transaction_id', 'txn_action_1')->count())->toBe(1);
     });
 
     it('rejects a repeated gateway transaction with a different amount', function (): void {

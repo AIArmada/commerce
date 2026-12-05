@@ -122,6 +122,9 @@ it('returns overview stats including active locations and allocations', function
         'total_available' => 17,
         'low_stock_count' => 1,
     ]);
+
+    expect($aggregator->lowInventoryCount())->toBe(1);
+    expect($aggregator->outOfStockCount())->toBe(0);
 });
 
 it('summarizes movement stats over a period', function (): void {
@@ -134,13 +137,6 @@ it('summarizes movement stats over a period', function (): void {
     expect($stats['transfers'])->toBe(2);
     expect($stats['adjustments'])->toBe(1);
     expect($stats['total'])->toBe(4);
-});
-
-it('counts low and out-of-stock items using thresholds', function (): void {
-    $aggregator = app(InventoryStatsAggregator::class);
-
-    expect($aggregator->lowInventoryCount())->toBe(1);
-    expect($aggregator->outOfStockCount())->toBe(0);
 });
 
 it('counts distinct skus under owner-scoped location relations without SQL alias errors', function (): void {

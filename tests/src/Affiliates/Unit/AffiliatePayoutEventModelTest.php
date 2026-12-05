@@ -10,7 +10,7 @@ use AIArmada\Affiliates\States\Active;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 describe('AffiliatePayoutEvent Model', function (): void {
-    it('can be created with required fields', function (): void {
+    it('persists required fields, payout relation and metadata', function (): void {
         $affiliate = Affiliate::create([
             'code' => 'EVENT-TEST-' . uniqid(),
             'name' => 'Test Affiliate',
@@ -35,14 +35,24 @@ describe('AffiliatePayoutEvent Model', function (): void {
             'affiliate_payout_id' => $payout->id,
             'from_status' => null,
             'to_status' => 'pending',
+            'metadata' => [
+                'initiated_by' => 'system',
+                'batch_id' => 'BATCH-001',
+                'ip_address' => '192.168.1.1',
+            ],
         ]);
+        $event->refresh();
 
         expect($event)->toBeInstanceOf(AffiliatePayoutEvent::class)
             ->and($event->getTable())->toBe('affiliate_payout_events')
             ->and($event->from_status)->toBeNull()
             ->and($event->to_status)->toBe('pending')
             ->and($event->payout())->toBeInstanceOf(BelongsTo::class)
-            ->and($event->payout->id)->toBe($payout->id);
+            ->and($event->payout->id)->toBe($payout->id)
+            ->and($event->metadata)->toBeArray()
+            ->and($event->metadata['initiated_by'])->toBe('system')
+            ->and($event->metadata['batch_id'])->toBe('BATCH-001')
+            ->and($event->metadata['ip_address'])->toBe('192.168.1.1');
     });
 
     it('tracks status transitions', function (): void {
@@ -92,43 +102,6 @@ describe('AffiliatePayoutEvent Model', function (): void {
             ->and($events[0]->to_status)->toBe('pending')
             ->and($events[1]->to_status)->toBe('processing')
             ->and($events[2]->to_status)->toBe('completed');
-    });
-
-    it('stores metadata', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'EVENT-META-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $payout = AffiliatePayout::create([
-            'affiliate_id' => $affiliate->id,
-            'reference' => 'PAY-META-' . uniqid(),
-            'payee_type' => 'App\\Models\\User',
-            'payee_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'pending',
-            'total_minor' => 8000,
-            'conversion_count' => 4,
-            'currency' => 'USD',
-        ]);
-
-        $event = AffiliatePayoutEvent::create([
-            'affiliate_payout_id' => $payout->id,
-            'from_status' => null,
-            'to_status' => 'pending',
-            'metadata' => [
-                'initiated_by' => 'system',
-                'batch_id' => 'BATCH-001',
-                'ip_address' => '192.168.1.1',
-            ],
-        ]);
-
-        expect($event->metadata)->toBeArray()
-            ->and($event->metadata['initiated_by'])->toBe('system')
-            ->and($event->metadata['batch_id'])->toBe('BATCH-001');
     });
 
     it('stores notes', function (): void {
