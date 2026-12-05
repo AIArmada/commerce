@@ -101,9 +101,11 @@
 
 - Follow-up at baseline `8a19d768e59aa6c0f2f3bad2f3ac3f70b98cf221`: manually inspected both remaining FilamentAffiliateNetwork files, consolidated one test, strengthened zero aggregates and immutable endpoint identity. Two net test lines removed.
 
+- Follow-up at baseline `dab3b6214fa5536e8af40ee6f6a7a68ca58bbaf2`: consolidated 67 repeated Order state test declarations into one persisted fixture per state, retaining every original assertion; 705 net test lines removed.
+
 ## Coverage
 
-Reviewed **2367/2410** files; 43 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
+Reviewed **2368/2410** files; 42 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -173,7 +175,7 @@ Reviewed **2367/2410** files; 43 pending. Four reviewed CommerceSupport files al
 | Links | 9 | 9 | Reviewed |
 | Membership | 24 | 24 | Reviewed |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 71 | 72 | In progress |
+| Orders | 72 | 72 | Complete |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 6 | 6 | Reviewed |
 | Pricing | 18 | 18 | Reviewed |
@@ -2714,6 +2716,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/FilamentAffiliateNetwork/Feature/PowerFeatureAdminSurfacesTest.php` | `25dfea6f0034a53d97bb6d7ba4ecb2d473cf5f46` | Consolidate | Actual form dehydration feeds the commission integration; preserve the exact keyed map and blank-row check. Compare endpoint identity against pre-update affiliate ID. |
 | `tests/src/FilamentAffiliateNetwork/Feature/RegressionTest.php` | `43066448764ff2251b55fd720ed0c8aab5a1ead7` | Strengthen | Empty stats must be exactly zero, not merely integers; retain separate transitions, scope, validation, currency and UI behavior. |
+
+| `tests/src/Orders/OrderStateMethodsTest.php` | `f888aca751b39157e36ba5f2020dc637d909aabe` | Consolidate | All 79 state assertions retained across 12 persisted state fixtures, plus separate default-state configuration test. |
 
 ## Resume procedure
 
