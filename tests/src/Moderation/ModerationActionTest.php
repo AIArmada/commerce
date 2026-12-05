@@ -5,7 +5,6 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Moderation\Enums\ModerationActionType;
 use AIArmada\Moderation\Models\ModerationAction;
-use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     $this->actionable = User::create([
@@ -46,11 +45,7 @@ test('creates with minimal attributes', function (): void {
     expect($minimal->reason)->toBe('Permanent ban');
     expect($minimal->actionable_type)->toBe($this->actionable->getMorphClass());
     expect($minimal->actionable_id)->toBe($this->actionable->id);
-});
-
-test('uses UUID primary key', function (): void {
-    expect($this->action->id)->toBeUuid();
-    expect(Str::isUuid($this->action->id))->toBeTrue();
+    expect($minimal->actionedBy)->toBeNull();
 });
 
 test('casts type enum correctly', function (): void {
@@ -76,18 +71,6 @@ test('has morphTo actionable relationship', function (): void {
 test('has morphTo actionedBy relationship', function (): void {
     expect($this->action->actionedBy)->toBeInstanceOf(User::class);
     expect($this->action->actionedBy->id)->toBe($this->moderator->id);
-});
-
-test('actionedBy is nullable', function (): void {
-    $action = ModerationAction::create([
-        'actionable_type' => $this->actionable->getMorphClass(),
-        'actionable_id' => $this->actionable->id,
-        'type' => ModerationActionType::Approve,
-        'reason' => 'Content approved',
-        'metadata' => '{}',
-    ]);
-
-    expect($action->actionedBy)->toBeNull();
 });
 
 test('uses config-driven table name', function (): void {

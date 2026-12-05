@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **64/2421** files; 2357 pending. Full coverage is not claimed.
+Reviewed **73/2421** files; 2348 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -78,7 +78,7 @@ Reviewed **64/2421** files; 2357 pending. Full coverage is not claimed.
 | Jnt | 0 | 57 | Pending |
 | Links | 0 | 9 | Pending |
 | Membership | 0 | 24 | Pending |
-| Moderation | 0 | 9 | Pending |
+| Moderation | 9 | 9 | Reviewed |
 | Orders | 0 | 72 | Pending |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
@@ -165,6 +165,15 @@ Reviewed **64/2421** files; 2357 pending. Full coverage is not claimed.
 | `tests/src/CommerceSupportMigration/SettingsMigrationPathTest.php` | `6ed72c9c03408c4b89c2027a4a3fedfa9c2cf4db` | Keep | Separate process provider ordering and config/route cache integration. |
 | `tests/src/Ticketing/Unit/PricingModeResolverTest.php` | `86ca83019054be9f7f4303c418047c8dce92ed2a` | Consolidate | Mixed-mode test now includes direct paid and free ticket assertions from unrelated migration suite. |
 | `tests/src/Events/EventModeScopesTest.php` | `6df376c199e4748f47d49b4fc53a191f0ef87c5d` | Relocate | Preserve preloaded-ticket derivation, including null and zero price, separate from persisted derivation. |
+| `tests/src/Moderation/BlockEntityActionTest.php` | `b0f1cd121be3a8b6b5016caa2f6da2469a36b35f` | Consolidate | Persisted explicit action and configurable defaults replace repeated status, metadata and existence checks; actual transaction rollback retained in regression suite where applicable. |
+| `tests/src/Moderation/BlockTest.php` | `94cc87a9d3e3212a6fab1f814c65434aeec11a1f` | Consolidate | UUID creation already covered by minimal model case; combine active and expired scope fixtures. |
+| `tests/src/Moderation/EnumsTest.php` | `4825882a2d56d0eb0a49835574d5cba27fa659ce` | Keep | Serialized enum values and nonempty labels are public contracts. |
+| `tests/src/Moderation/HasBlocksTraitTest.php` | `6889574facaf8097ccf0bc7d14b945e231358646` | Consolidate | Exact unblocked IDs replace duplicate scope query; re-query active relation to avoid false cached pass; retain lifecycle and cross-owner safeguards. |
+| `tests/src/Moderation/HasModerationActionsTraitTest.php` | `7995329088fc286f4d7a2e150f56d6e71837e62c` | Keep | Global moderation action and foreign actor rejection through public trait API. |
+| `tests/src/Moderation/InstallationTest.php` | `b32ae804ffdd180e91940fc579f57d80ee0bb0da` | Consolidate | Combine config/helper and singleton checks; retain provider boot, model key/table and physical schema/index contracts. |
+| `tests/src/Moderation/ModerationActionTest.php` | `b3aff0f6da2bf9f3bd27f507adfadd194e80ea2e` | Consolidate | Minimal persisted action covers generated UUID and nullable actor; retain casts, morphs and custom table. |
+| `tests/src/Moderation/OwnerIsolationTest.php` | `579db394a19232856fbfe919df548869c4f12e63` | Keep | Both owner contexts, guarded ownership and separate tenant/global block expiry. |
+| `tests/src/Moderation/RegressionTest.php` | `69ae4f9d997cfef64e6fa95dde08e7d1c6a17b32` | Strengthen | Verify only one record after extension; preserve changed reason idempotence, expiry, actor/target guards, cancellation and payload limits. |
 
 ## Resume procedure
 
