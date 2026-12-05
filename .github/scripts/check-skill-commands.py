@@ -4,6 +4,7 @@ import sys
 import unittest
 
 COMMAND = re.compile(r"\bphpstan(?:\.phar)?\s+(?:analyse|analyze)\b", re.I)
+PROSE_LEVEL = re.compile(r"\bPHPStan\s+level\s+\d+\b", re.I)
 LEVEL = re.compile(r"(?:^|\s)(?:--level(?:[=\s]+)|-l(?:[=\s]*))(?:\d+|max)(?=\s|$|[\x60;])", re.I)
 
 
@@ -25,6 +26,10 @@ def violations(source):
     return result
 
 
+def prose_violations(source):
+    return [number for number, line in enumerate(source.splitlines(), 1) if PROSE_LEVEL.search(line)]
+
+
 class CommandTests(unittest.TestCase):
     def test_reject_overrides(self):
         for command in (
@@ -36,6 +41,10 @@ class CommandTests(unittest.TestCase):
             "Run `phpstan analyse --level=6`",
         ):
             self.assertEqual(violations(command), [1], command)
+
+    def test_reject_duplicated_prose_level(self):
+        self.assertEqual(prose_violations("Use PHPStan level 6."), [1])
+        self.assertEqual(prose_violations("Use the configured PHPStan level."), [])
 
     def test_allow_configured_level(self):
         for command in (
@@ -57,7 +66,19 @@ def main():
         for line in violations(path.read_text(encoding="utf-8")):
             print(f"{path.relative_to(root)}:{line}: use the configured PHPStan level; remove the command-line override", file=sys.stderr)
             failed = True
-    print(f"Checked {len(paths)} first-party skill entrypoints")
+    root_guidance = [
+        root / "AGENTS.md",
+        root / "CONTRIBUTING.md",
+        root / ".github/pull_request_template.md",
+        *root.glob(".ai/guidelines/*.blade.php"),
+        *root.glob(".ai/rules/*.md"),
+    ]
+    for path in root_guidance:
+        source = path.read_text(encoding="utf-8")
+        for line in sorted(set(violations(source) + prose_violations(source))):
+            print(f"{path.relative_to(root)}:{line}: use repository PHPStan configuration, not a duplicated numeric level", file=sys.stderr)
+            failed = True
+    print(f"Checked {len(paths)} first-party skill entrypoints and {len(root_guidance)} root guidance files")
     return int(failed)
 
 

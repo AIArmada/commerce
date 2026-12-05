@@ -25,18 +25,7 @@ Fixes #
 
 ## Affected Packages
 
-<!-- Check all packages affected by this PR -->
-
-- [ ] aiarmada/commerce (meta-package)
-- [ ] aiarmada/cart
-- [ ] aiarmada/chip
-- [ ] aiarmada/vouchers
-- [ ] aiarmada/jnt
-- [ ] aiarmada/docs
-- [ ] aiarmada/filament-cart
-- [ ] aiarmada/filament-chip
-- [ ] aiarmada/filament-vouchers
-- [ ] aiarmada/commerce-support
+<!-- List behaviorally affected packages or consumers not apparent from the changed files. CI detects changed packages. -->
 
 ## Changes Made
 
@@ -61,24 +50,19 @@ Fixes #
 
 ```bash
 # Commands to test this change
-composer test
-# or
-vendor/bin/pest --filter=TestName
+vendor/bin/pest --parallel tests/src/<Area>
+vendor/bin/pint --test <changed-path>
+vendor/bin/rector --dry-run <changed-path>
+vendor/bin/phpstan analyse packages/<pkg>/src
 ```
 
 ## Screenshots (if applicable)
 
 <!-- Add screenshots for UI changes -->
 
-## Code Quality Checklist
+## Verification Evidence
 
-- [ ] Code follows the project's coding standards (run `composer format`)
-- [ ] Code passes static analysis (run `composer phpstan`)
-- [ ] Code passes Rector checks (run `composer rector-dry`)
-- [ ] All tests pass (run `composer test`)
-- [ ] Documentation has been updated (README, CHANGELOG, inline docs)
-- [ ] No breaking changes, or breaking changes are documented
-- [ ] Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
+<!-- Link CI results and disclose checks that were not run. Explain any remaining documentation or behavior changes. -->
 
 ## Breaking Changes
 

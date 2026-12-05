@@ -96,7 +96,7 @@ path	bytes	blob_sha	role	identical_blob_count	claim_review
 .github/copilot/skills/livewire-development/SKILL.md	5324	47e94e31dc0e1f20519eee5a7b0987dc90963a83	agent-guidance	3	classified_groups_evidence_pending
 .github/copilot/skills/livewire-development/reference/javascript-hooks.md	1072	d6a44170abafa12999281f94eba14799ea65817c	agent-guidance	3	classified_groups_evidence_pending
 .github/copilot/skills/pest-testing/SKILL.md	4832	da77001352d17bcad5c7e048af569d0688628138	agent-guidance	3	classified_groups_evidence_pending
-.github/pull_request_template.md	2711	dcb564dcd340fab1e96eb52ffe045c2cbeb7474d	documentation-candidate	1	pending
+.github/pull_request_template.md	2711	dcb564dcd340fab1e96eb52ffe045c2cbeb7474d	documentation-candidate	1	classified_groups_evidence_pending
 .github/skills/cashier-stripe-development/SKILL.md	4929	09284646e22e42c1009035e599ded6bd7b3c7e8f	agent-guidance	2	classified_groups_evidence_pending
 .github/skills/cashier-stripe-development/references/subscriptions.md	2922	980c06429f1ca497d932cdd52a529bb69406cf42	agent-guidance	2	classified_groups_evidence_pending
 .github/skills/cashier-stripe-development/references/testing.md	1983	2d6b04cf34344114d1fab9a2f178d7fcb6df6bb6	agent-guidance	2	classified_groups_evidence_pending
@@ -150,7 +150,7 @@ path	bytes	blob_sha	role	identical_blob_count	claim_review
 AGENTS.md	40050	1e958c6baccd40f0370eeb5517765810046fd98a	root-instruction	1	partial
 CONTEXT-MAP.md	11883	4c956ec2dd7a21200def95746210cfe7ac7ec315	routing	1	classified_groups_evidence_pending
 CONTEXT.md	2892	1edb6c7244988968f192bcbda7aa9658d3de24b1	routing	1	classified_groups_evidence_pending
-CONTRIBUTING.md	911	dbee6af41636ca91fc849bda8e718029291a0702	documentation-candidate	1	pending
+CONTRIBUTING.md	911	dbee6af41636ca91fc849bda8e718029291a0702	documentation-candidate	1	classified_groups_evidence_pending
 INSTALLATION.md	5736	531ebcc74416efe5f7cd42ca3745771ffbe24a58	documentation-candidate	1	pending
 OPEN-ISSUES.md	51431	358d5d68b3876e1b013ffd5f4c93324864a8a0f2	documentation-candidate	1	pending
 PACKAGES.md	24250	bbaecc4a759997cd06cae0f29c181fe095107248	documentation-candidate	1	classified_groups_evidence_pending
@@ -521,11 +521,11 @@ docs/agents/audit/wiki-Sulawesi.json	1012	bf2ed168ab1853d78cbfd6e5d559c1528ea89f
 docs/agents/audit/wiki-Sumatera.json	142	8bb080b9aab62b46b5a300449f609bbd481b13d1	structured-audit-asset	1	preserved_non_prose
 docs/agents/audit/wiki-kab.json	1960	71bd77b1d41869766cbd5175e0dbeaa541ca1296	structured-audit-asset	1	preserved_non_prose
 docs/agents/audit/wpkl_data.py	1053	9a4180dbb2762cfac64d651fc7bf350b75340159	executable-audit-asset	1	preserved_non_prose
-docs/agents/delegation-playbook.md	5190	30787b187fe5671a13e32051370a998e7d0a26ce	audit-or-agent-doc	1	pending
-docs/agents/domain.md	1135	44d4932d634e418564b94dee6831d50d8c832006	audit-or-agent-doc	1	pending
-docs/agents/geography-verification.md	47731	940f4d6b670c07f2212f98aaffc9ade8f1cef642	audit-or-agent-doc	1	pending
-docs/agents/issue-tracker.md	832	0e8f3c5e1495b06c420c97994b2195b19649d6b1	audit-or-agent-doc	1	pending
-docs/agents/triage-labels.md	927	432115c2b69b6dda8d68529b06150843ec309218	audit-or-agent-doc	1	pending
+docs/agents/delegation-playbook.md	5190	30787b187fe5671a13e32051370a998e7d0a26ce	audit-or-agent-doc	1	classified_groups_evidence_pending
+docs/agents/domain.md	1135	44d4932d634e418564b94dee6831d50d8c832006	audit-or-agent-doc	1	classified_groups_evidence_pending
+docs/agents/geography-verification.md	47731	940f4d6b670c07f2212f98aaffc9ade8f1cef642	audit-or-agent-doc	1	classified_groups_evidence_pending
+docs/agents/issue-tracker.md	832	0e8f3c5e1495b06c420c97994b2195b19649d6b1	audit-or-agent-doc	1	classified_groups_evidence_pending
+docs/agents/triage-labels.md	927	432115c2b69b6dda8d68529b06150843ec309218	audit-or-agent-doc	1	classified_groups_evidence_pending
 docs/ai/01-overview.md	5258	5c6e709c76bbbb10528e4d34c119d173f5dd3562	documentation-candidate	1	classified_groups_evidence_pending
 docs/chip-collect-support-questions.md	14595	ad47b4a0e474cfe5ead1253c9c04aa47741e3732	documentation-candidate	1	pending
 docs/index.md	5600	22e616d1e05d3b8fc067c552ae18151172286b11	documentation-candidate	1	pending
