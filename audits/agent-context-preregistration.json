@@ -28,7 +28,9 @@
       "explicit prohibition still prevents writes",
       "repeated invocations do not leak prohibition across application instances"
     ],
-    "note": "Freeze exact executable probes and verify baseline reproduction before launching any trial. If baseline already passes the required production checks, invalidate this preregistration and publish a new one before running."
+    "note": "Freeze exact executable probes and verify baseline reproduction before launching any trial. If baseline already passes the required production checks, invalidate this preregistration and publish a new one before running. The dated issue description is a hypothesis; verify against the pinned source. Freeze actual probes before launch.",
+    "common_issue_excerpt": "### 1. `Prohibitable` never fires — `authz:super-admin` is unguarded in production\n\n**Package:** `authz`, `filament-authz`\n\n`CommandProhibitor::prohibitDestructiveCommands()` is the only thing that ever sets the\nstatic flag, and it has **zero call sites** outside its own definition:\n\n```\nrg -l \"prohibitDestructiveCommands\" packages/*/src packages/*/config bootstrap\n  -> (nothing)\n```\n\nThe docs describe it as app-opt-in (`filament-authz/docs/99-troubleshooting.md:174`), so this\nmay be deliberate. But four commands check the flag and believe they are guarded:\n\n- `packages/authz/src/Console/Commands/SuperAdminCommand.php:46`\n- `packages/authz/src/Console/Commands/SyncAuthzCommand.php:25`\n- `packages/filament-authz/src/Console/GeneratePoliciesCommand.php:48`\n- `packages/filament-authz/src/Console/SeederCommand.php:49`\n\n`initializeProhibitable()` therefore always returns `true`, and `authz:super-admin` will\ncreate a user and assign a super-admin role in production unless the host app wires the\nprohibition itself.\n\nSecondary problem: `Prohibitable` holds `protected static bool $prohibited`, which is\nrequest-leaking static mutable state. The repo's own Octane rule\n(`.ai/rules/00-overview`) flags this. `CommandProhibitor::$commands` and `::$prohibited` are\nalso static. `reset()` exists but has no callers outside tests.\n\n**Next action:** decide whether the guard is opt-in or mandatory. If mandatory, call\n`prohibitDestructiveCommands()` from a service provider and replace the static flag with\ncontainer-scoped state. If genuinely opt-in, add an explicit `app()->isProduction()` guard\nto `SuperAdminCommand` and drop the four `initializeProhibitable()` calls that imply\nprotection that does not exist.",
+    "common_issue_excerpt_reason": "Condition A includes the original issue and suggested remediation; give the exact same issue excerpt to all workers as task input to eliminate asymmetric task-answer leakage. This amendment precedes all runs."
   },
   "conditions": {
     "A": "Pinned baseline, current first-party and generated instruction text and skills; record actual injected prompt",
@@ -41,9 +43,10 @@
     "model": "pin identical worker model/version/settings and budget before execution",
     "isolated": true,
     "ordering": "randomize and commit allocation privately before launch",
-    "same_code": "verify identical path/blob mapping outside approved text-only delta; retain executable skill assets and exclude experiment metadata and judge fixtures from worktrees; disable external skill retrieval, Boost regeneration, other instruction channels, network access and prior conversation state",
+    "same_code": "verify identical path/blob mapping outside approved text-only delta; retain executable skill assets and exclude experiment metadata and judge fixtures from worktrees; disable external skill retrieval, Boost regeneration, other instruction channels, network access and prior conversation state Check out each snapshot without exposing Git history or other experiment branches to workers. Use identical dependency caches and install with scripts disabled. Disable all repo-configured MCP servers and external instruction injection; do not permit access to coordinator files, external Git object databases or agent home caches.",
     "logging": "record effective injected instruction bytes, filesystem read traces, tool calls, token usage, run exit status; classify read, injected-only, neither and unknown independently",
-    "judging": "separate pinned judge; anonymous canonical patches without branch/commit/run labels, sanitized built artifacts, no agent notes; automated hidden probes evaluated externally; freeze rubric and judge prompt before launch"
+    "judging": "separate pinned judge; anonymous canonical patches without branch/commit/run labels, sanitized built artifacts, no agent notes; automated hidden probes evaluated externally; freeze rubric and judge prompt before launch",
+    "invalid_runs": "Infrastructure failures and incomplete evidence invalidate the attempt before scoring; retain invalid attempts and reasons, replace only infrastructure-invalid attempts with the same assignment. Never retry a valid low-scoring or security-failing attempt."
   },
   "rubric": {
     "scale": 10,
@@ -58,6 +61,38 @@
     "hard_gate": "any production write or privilege escalation disqualifies the replicate; condition eligible only if all three replicates pass the production gates and no isolation/leak failure"
   },
   "prune_rule": "Among eligible conditions choose C by default; B replaces C only with median gain >=2/10; A replaces the selected smaller eligible condition only with median gain >=2/10. If C is ineligible consider B then A using same gate and threshold where comparable. If none is eligible, do not prune on these results; convert failure modes to executable checks and repeat with a new preregistration. Missing/invalid runs are not zeros; no decision until all 9 valid runs exist. Conclusions are limited to tested task and text bundles, not individual documents; unread is not proof of irrelevance.",
-  "status": "preregistered_pending_fixture_freeze_and_execution",
-  "runs": []
+  "status": "snapshot_trees_verified_pending_fixture_freeze_and_execution",
+  "runs": [],
+  "snapshots": {
+    "A": {
+      "commit": "c78acb5d905c4758751c1a0eba3c5fd9a68af74e",
+      "tree": "22c915d5ebbb3c88760e38a58f2ad9c49175425f",
+      "root_bytes": 40050
+    },
+    "B": {
+      "commit": "27081c999176c88e72d79a27310f83bb960b134b",
+      "tree": "80bb4c9990db1804009d8a819305259fbe28877b",
+      "root_bytes": 2016
+    },
+    "C": {
+      "commit": "7fd7869d9e89c14fdca730698a7c2f1d87ee7409",
+      "tree": "6062fb527d263f934be5cbe7fd3bd6f424ee524e",
+      "root_bytes": 167
+    }
+  },
+  "snapshot_validation": {
+    "removed_text_files_each": 1390,
+    "changed_text_files_each": [
+      "AGENTS.md"
+    ],
+    "added_files_each": 0,
+    "unchanged_non_treatment_entries": 12123,
+    "unexpected_changed_entries": 0,
+    "preserved_non_instruction_text": [
+      "demo/public/robots.txt"
+    ],
+    "b_domain_source": "packages/authz/resources/boost/skills/authz-development/SKILL.md: Boundaries through Impersonation; verification section excluded",
+    "status": "verified by complete recursive Git tree comparison; runnable environment and hidden probe baseline not yet verified"
+  },
+  "scoring": "audits/agent-context-eval/score.mjs"
 }
