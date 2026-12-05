@@ -59,15 +59,17 @@
 
 - Follow-up at baseline `b0e6ba7249c12d973dfb60bc93b81494489dd066`: nine full-source reviews, four consolidated files, seven declarations and 113 net lines removed; five retained.
 
+- Follow-up at baseline `fe361112a21012a20831fc470fe0b6e8fb9e9df6`: six full-source reviews, three consolidated files, 20 redundant test declarations and 202 net test lines removed.
+
 ## Coverage
 
-Reviewed **2202/2410** files; 208 pending. Full coverage is not claimed.
+Reviewed **2208/2410** files; 202 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 325 | 337 | In progress |
+| Addressing | 326 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
-| AffiliateNetwork | 44 | 54 | In progress |
+| AffiliateNetwork | 45 | 54 | In progress |
 | Affiliates | 119 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 92 | 101 | In progress |
@@ -79,7 +81,7 @@ Reviewed **2202/2410** files; 208 pending. Full coverage is not claimed.
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 31 | 34 | In progress |
-| CompositeCheckout | 0 | 1 | Pending |
+| CompositeCheckout | 1 | 1 | Reviewed |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
 | Customers | 23 | 26 | In progress |
@@ -141,12 +143,12 @@ Reviewed **2202/2410** files; 208 pending. Full coverage is not claimed.
 | Referrals | 2 | 3 | In progress |
 | Rewards | 22 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 68 | 73 | In progress |
-| Signals | 61 | 70 | In progress |
+| Shipping | 69 | 73 | In progress |
+| Signals | 62 | 70 | In progress |
 | Tax | 28 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
-| Vouchers | 47 | 56 | In progress |
+| Vouchers | 48 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2486,6 +2488,13 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Jnt/Feature/WebhookHardeningTest.php` | `e77c8773adf6f932844680af2dbc367ace9c7441` | Keep | Distinct ASCII/multibyte payload boundaries, queue parsing, replay, owner and stale identity checks. |
 | `tests/src/Shipping/Feature/Integrations/PackageUnitWorkflowTest.php` | `8b98022ac084e2ca35ab50e28cdccefd0479acd4` | Keep | Independent package shipment, return/refund, idempotency, multi-payment and carrier uncertainty. |
 | `tests/src/Addressing/Support/AddressFormatRendererTest.php` | `17a82bfaa4b9652e397228149daef78f0a4f5cca` | Keep | Country-specific formatting, grammar errors and summary operation boundaries. |
+
+| `tests/src/Vouchers/Unit/BundleVoucherConditionTest.php` | `b97aab9bea244488c2d44f87c867c3e83a32d546` | Consolidate | Shared bundle fixtures retain value, eligibility, missing products, discount and description assertions. |
+| `tests/src/Addressing/Support/CountryAddressLabelTest.php` | `b9b01fa82d8c09fbdf2b455f862890a491364a0c` | Consolidate | Three standalone labels already asserted in request cache and scope tests. |
+| `tests/src/Shipping/Feature/Drivers/ZoneBasedShippingDriverTest.php` | `03fc7ef512a9fbf63c98dd8b2040c4d3513cc2ad` | Consolidate | Shared capability, rate and address validation fixtures retain all assertions. |
+| `tests/src/AffiliateNetwork/Unit/Services/OfferImportServiceTest.php` | `247bd7c71827de81b0d0e79326a0547679bd6fab` | Keep | Distinct remote precedence, partial import, locks and manual persistence. |
+| `tests/src/CompositeCheckout/CompositePackageCheckoutTest.php` | `0ddf70c63aee521fd4deadd733649c20c553b93b` | Keep | Distinct package inventory, shipping, price and payment boundaries. |
+| `tests/src/Signals/Feature/Engine/SignalsEngineSessionRaceTest.php` | `fe75aeced40a26921d2713075849dfd6a1fc5728` | Keep | Real concurrent session and lock regressions. |
 
 ## Resume procedure
 

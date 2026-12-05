@@ -74,11 +74,6 @@ beforeEach(function (): void {
     $link($putrajayaArea, $makeArea('precinct', 2, 'Precinct 9'), 'postal');
 });
 
-it('labels a single-type district scope precisely', function (): void {
-    expect(app(CountryAddressProfileResolver::class)->levelLabel('MY', 'administrative_district', (string) $this->johor->id))
-        ->toBe('District');
-});
-
 it('labels Kelantan districts with Jajahan overrides', function (): void {
     expect(app(CountryAddressProfileResolver::class)->levelLabel('MY', 'administrative_district', (string) $this->kelantan->id))
         ->toBe('Jajahan / Jajahan Kecil');
@@ -87,17 +82,6 @@ it('labels Kelantan districts with Jajahan overrides', function (): void {
 it('labels a precinct-only locality scope precisely', function (): void {
     expect(app(CountryAddressProfileResolver::class)->levelLabel('MY', 'postal_locality', (string) $this->putrajaya->id))
         ->toBe('Precinct');
-});
-
-it('joins mixed subdivision types in level order', function (): void {
-    expect(app(CountryAddressProfileResolver::class)->levelLabel('MY', 'administrative_subdivision', (string) $this->johor->id))
-        ->toBe('Mukim / Bandar');
-});
-
-it('narrows the label with the selected parent scope', function (): void {
-    expect(app(CountryAddressProfileResolver::class)->levelLabel('MY', 'administrative_subdivision', (string) $this->johor->id, [
-        'administrative_district' => (string) $this->batuPahat->id,
-    ]))->toBe('Mukim');
 });
 
 describe('request-scoped type lookups', function (): void {
