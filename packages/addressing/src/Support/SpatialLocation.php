@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Support;
 
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -12,14 +11,10 @@ use LogicException;
 
 final class SpatialLocation
 {
-    public static function requireEnabled(Connection $connection, string $feature): void
+    public static function requireEnabled(string $feature): void
     {
         if (config("addressing.features.spatial.{$feature}") !== true) {
             throw new LogicException("Enable [addressing.features.spatial.{$feature}] to use this spatial operation.");
-        }
-
-        if ($connection->getDriverName() !== 'pgsql') {
-            throw new LogicException('Addressing spatial operations require PostgreSQL.');
         }
     }
 

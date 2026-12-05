@@ -43,10 +43,6 @@ final class SpatialSchema
 
     private static function requireExtension(Connection $connection, string $extension): void
     {
-        if ($connection->getDriverName() !== 'pgsql') {
-            throw new LogicException('Addressing spatial migrations require PostgreSQL.');
-        }
-
         if ($connection->pretending()) {
             return;
         }
