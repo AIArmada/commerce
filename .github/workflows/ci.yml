@@ -397,6 +397,8 @@ jobs:
           extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, pcntl, posix'
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Verify Events without optional Commerce packages
+        run: bash .github/scripts/test-events-isolated.sh
       - name: Configure PostgreSQL test locks
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
@@ -448,6 +450,8 @@ jobs:
             tests/src/Orders/Engine \
             tests/src/Signals/Feature/Engine \
             tests/src/Membership/MembershipPostgresConcurrencyTest.php \
+            tests/src/Engagement/PostgresConcurrencyTest.php \
+            tests/src/References/ReferencePostgresConcurrencyTest.php \
             tests/src/Events/PostgresRegistrationConcurrencyTest.php \
             tests/src/Events/PostgresAdmissionConcurrencyTest.php \
             tests/src/Rewards/Core/RewardCoreRaceTest.php \
