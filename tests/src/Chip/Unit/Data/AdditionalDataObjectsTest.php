@@ -232,7 +232,8 @@ describe('WebhookHealth data object', function (): void {
         );
 
         expect($health->successRate)->toBe(90.0)
-            ->and($health->isHealthy)->toBeFalse();
+            ->and($health->isHealthy)->toBeFalse()
+            ->and($health->failureRate())->toBe(10.0);
     });
 
     it('marks unhealthy when too many pending', function (): void {
@@ -256,28 +257,10 @@ describe('WebhookHealth data object', function (): void {
 
         expect($health->total)->toBe(0)
             ->and($health->successRate)->toBe(100.0)
-            ->and($health->isHealthy)->toBeTrue();
+            ->and($health->isHealthy)->toBeTrue()
+            ->and($health->failureRate())->toBe(0.0);
     });
 
-    it('calculates failure rate', function (): void {
-        $health = WebhookHealth::fromStats(
-            total: 100,
-            processed: 90,
-            failed: 10,
-            pending: 0,
-        );
-
-        expect($health->failureRate())->toBe(10.0);
-
-        $empty = WebhookHealth::fromStats(
-            total: 0,
-            processed: 0,
-            failed: 0,
-            pending: 0,
-        );
-
-        expect($empty->failureRate())->toBe(0.0);
-    });
 });
 
 describe('WebhookResult data object', function (): void {
@@ -290,13 +273,8 @@ describe('WebhookResult data object', function (): void {
             ->and($result->isSuccess())->toBeTrue()
             ->and($result->isHandled())->toBeTrue()
             ->and($result->isSkipped())->toBeFalse()
-            ->and($result->isFailed())->toBeFalse();
-    });
-
-    it('can create handled with default message', function (): void {
-        $result = WebhookResult::handled();
-
-        expect($result->message)->toBe('Webhook handled successfully');
+            ->and($result->isFailed())->toBeFalse()
+            ->and(WebhookResult::handled()->message)->toBe('Webhook handled successfully');
     });
 
     it('can create skipped result', function (): void {

@@ -65,6 +65,12 @@ test('creates order successfully with Http facade', function (): void {
 
     expect($result->trackingNumber)->toBe('JT123456789')
         ->and($result->orderId)->toBe('TXN-001');
+
+    Http::assertSent(function ($request): bool {
+        $body = $request->data();
+
+        return isset($body['bizContent']) && is_string($body['bizContent']);
+    });
 });
 
 test('handles API errors correctly', function (): void {
@@ -84,20 +90,6 @@ test('handles API errors correctly', function (): void {
         'packageInfo' => ['weight' => '1'],
     ]);
 })->throws(JntException::class, 'Invalid customer code');
-
-test('handles connection errors', function (): void {
-    Http::fake([
-        '*/api/order/addOrder' => Http::response('Service Unavailable', 503),
-    ]);
-
-    $this->service->createOrderFromArray([
-        'txlogisticId' => 'TXN-001',
-        'sender' => ['name' => 'John'],
-        'receiver' => ['name' => 'Jane'],
-        'items' => [['itemName' => 'Item']],
-        'packageInfo' => ['weight' => '1'],
-    ]);
-})->throws(JntNetworkException::class);
 
 test('does not retry 5xx errors in the request thread', function (): void {
     Http::fake([
@@ -130,31 +122,7 @@ test('handles HTTP errors', function (): void {
         'items' => [['itemName' => 'Item']],
         'packageInfo' => ['weight' => '1'],
     ]);
-})->throws(JntException::class, 'HTTP 503');
-
-test('verifies request payload structure', function (): void {
-    Http::fake([
-        '*/api/order/addOrder' => Http::response([
-            'code' => '1',
-            'msg' => 'Success',
-            'data' => ['txlogisticId' => 'TXN-001', 'billCode' => 'JT123'],
-        ], 200),
-    ]);
-
-    $this->service->createOrderFromArray([
-        'txlogisticId' => 'TXN-001',
-        'sender' => ['name' => 'John'],
-        'receiver' => ['name' => 'Jane'],
-        'items' => [['itemName' => 'Item']],
-        'packageInfo' => ['weight' => '1'],
-    ]);
-
-    Http::assertSent(function ($request): bool {
-        $body = $request->data();
-
-        return isset($body['bizContent']) && is_string($body['bizContent']);
-    });
-});
+})->throws(JntNetworkException::class, 'HTTP 503');
 
 test('creates order with data objects', function (): void {
     Http::fake([

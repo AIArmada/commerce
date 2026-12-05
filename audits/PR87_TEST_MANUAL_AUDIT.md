@@ -37,22 +37,24 @@
 
 - Continuation at baseline `15ba9e238ff9255628a6850de52b8fa80fec35e7`: completed 21 full-source reviews of the next 100 pending files. Eight files consolidated, 22 Pest declarations and 253 net test lines removed. Preserved distinct failure, ownership, financial, provider, concurrency and integration cases. No production/workflow changes. Runtime verification pending.
 
+- Follow-up: 18 full-source reviews; 6 files changed, 15 redundant declarations removed and one replay assertion strengthened.
+
 ## Coverage
 
-Reviewed **2067/2410** files; 343 pending. Full coverage is not claimed.
+Reviewed **2085/2410** files; 325 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 319 | 337 | In progress |
+| Addressing | 321 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 40 | 54 | In progress |
-| Affiliates | 105 | 135 | In progress |
-| Authz | 15 | 18 | In progress |
+| Affiliates | 106 | 135 | In progress |
+| Authz | 18 | 18 | Reviewed |
 | Cart | 86 | 101 | In progress |
 | Cashier | 43 | 47 | In progress |
 | CashierChip | 56 | 62 | In progress |
 | Checkout | 34 | 57 | In progress |
-| Chip | 78 | 94 | In progress |
+| Chip | 80 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -67,14 +69,14 @@ Reviewed **2067/2410** files; 343 pending. Full coverage is not claimed.
 | Events | 68 | 81 | In progress |
 | Feedback | 12 | 15 | In progress |
 | FilamentAddressing | 11 | 16 | In progress |
-| FilamentAffiliateNetwork | 7 | 10 | In progress |
+| FilamentAffiliateNetwork | 8 | 10 | In progress |
 | FilamentAffiliates | 35 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
 | FilamentCart | 26 | 31 | In progress |
 | FilamentCashier | 17 | 18 | In progress |
 | FilamentCashierChip | 9 | 10 | In progress |
-| FilamentChip | 6 | 9 | In progress |
+| FilamentChip | 7 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
@@ -96,7 +98,7 @@ Reviewed **2067/2410** files; 343 pending. Full coverage is not claimed.
 | FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
 | FilamentReferrals | 2 | 2 | Reviewed |
-| FilamentRewards | 1 | 4 | In progress |
+| FilamentRewards | 2 | 4 | In progress |
 | FilamentSeating | 3 | 3 | Reviewed |
 | FilamentShipping | 9 | 9 | Reviewed |
 | FilamentSignals | 17 | 17 | Reviewed |
@@ -104,12 +106,12 @@ Reviewed **2067/2410** files; 343 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 29 | 31 | In progress |
 | Growth | 32 | 36 | In progress |
-| Inventory | 65 | 98 | In progress |
-| Jnt | 44 | 57 | In progress |
+| Inventory | 66 | 98 | In progress |
+| Jnt | 45 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 61 | 72 | In progress |
+| Orders | 62 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
@@ -117,14 +119,14 @@ Reviewed **2067/2410** files; 343 pending. Full coverage is not claimed.
 | Promotions | 14 | 14 | Reviewed |
 | References | 5 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 18 | 36 | In progress |
+| Rewards | 19 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 64 | 73 | In progress |
 | Signals | 56 | 70 | In progress |
-| Tax | 24 | 31 | In progress |
+| Tax | 25 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
-| Ticketing | 24 | 25 | In progress |
-| Vouchers | 42 | 56 | In progress |
+| Ticketing | 25 | 25 | Reviewed |
+| Vouchers | 43 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2318,6 +2320,25 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentAffiliates/Unit/OwnerScopingRegressionTest.php` | `55ac1967d186e22ea1f8829e5f184c6b6b8965fa` | Keep | Explicit scope predicates, denial through admin actions, name projection and owner immutability. |
 | `tests/src/Communications/ManageInboxEntriesTest.php` | `d8b5fa049b0dd0e48eb66387a396b101e97bf91a` | Keep | Recipient relation, single and bulk state, pruning threshold, owner and recipient boundaries; transaction smoke retained pending rollback-specific comparison. |
 | `tests/src/FilamentAffiliates/Unit/AdapterOperationsTest.php` | `7d0a98252cf1f83c4130e3b7ce443ca1e495837a` | Consolidated | Combine program currency surfaces, batch actions and settings form/save contracts; retain independent sweep financial and media tests. |
+
+| `tests/src/Ticketing/Feature/TransferSecurityTest.php` | `9df392c52fa6a755d1395e64965d7d3adafc89f8` | Keep | Distinct ownership, recipient validation, token and API authorization boundaries. |
+| `tests/src/Chip/Unit/Data/AdditionalDataObjectsTest.php` | `7f5e849287767f30fea49e412efa3bc082673cb0` | Consolidated | Reuse webhook health and result fixtures while retaining failure rate and default message. |
+| `tests/src/Chip/Unit/Services/WebhookServiceTest.php` | `214a00404927d31a10e8f10d7da81812bf02af39` | Keep | Distinct verification algorithms, keys, raw payload and configuration behavior. |
+| `tests/src/Orders/Engine/OrderPaymentRaceTest.php` | `16213c57d95bde2cccf6a42da008ccc2b64e927f` | Keep | Independent real payment concurrency and settlement invariants. |
+| `tests/src/Addressing/Actions/ExportResolutionGapAliasesActionTest.php` | `85acb67039ec352f55cdfef71f6b364a99240526` | Keep | Separate export data, grouping, filters and command contract. |
+| `tests/src/Authz/Unit/AuthzRequestCacheTest.php` | `bc7edeba3bb4dc649293dfa8774ce9e3bc4f0a85` | Keep | Distinct request cache invalidation and authorization boundaries. |
+| `tests/src/Inventory/Unit/InventoryServiceTest.php` | `b87d756ae727f5582fb5382bcf11e04af4be1e3d` | Consolidated | Check availability before and after location deactivation in one fixture. |
+| `tests/src/Authz/Unit/RoleDefinitionTest.php` | `bcee4c007cbc9ff477278b62ddfb241425e1cd7c` | Keep | Independent role validation and permission definitions. |
+| `tests/src/Authz/Unit/RejectedTeamScopeRestorationTest.php` | `9d932e9a4594e4228dae05a76c67ace1b8f4b50b` | Keep | Independent scope restoration after rejected operations. |
+| `tests/src/FilamentRewards/RewardAdminQueryBudgetTest.php` | `e7b3166a13259079ab64ea797f3fbbfbc814fcee` | Keep | Independent admin authorization and query budgets. |
+| `tests/src/Addressing/Actions/ImportPostalCodeAdminDataActionTest.php` | `a52ce1e53e5c92df0ca8410d106dbb4783a81b40` | Keep | Distinct geography validation, import and locking scenarios. |
+| `tests/src/Jnt/Feature/JntExpressServiceTest.php` | `4b1881fd9ed94e21db3a8b1b4bf85cbcde0fdf07` | Consolidated | Assert outgoing request in success case; retain 503 type and message together. |
+| `tests/src/Rewards/Ledgers/RewardBadgeMilestoneTest.php` | `5510514f058d915a31790f328474c397ddf31c41` | Strengthened | Compare replay ledger count to pre-replay count, not itself. |
+| `tests/src/Vouchers/Unit/Stacking/StackingPolicyTest.php` | `ae806585c75862967f9942a6a8985f5077d4c9aa` | Consolidated | Single fluent configuration fixture retains every setter and getter. |
+| `tests/src/Tax/Feature/CrossTenantIsolationTest.php` | `46b1db028641d2feea332ab8052eae8864784599` | Keep | Separate tenant isolation of tax entities and operations. |
+| `tests/src/Affiliates/Unit/AffiliateRankModelTest.php` | `889cc8d1825b968e0d30e28460ce7869c58899fc` | Consolidated | Reuse rank fixtures for comparisons, override lookup and all qualification boundaries. |
+| `tests/src/FilamentAffiliateNetwork/Feature/Phase4UiSurfaceTest.php` | `e05bf1553e0d4eb49253d16eaeb3acbebbc748a3` | Keep | Separate UI registration, gates and executable actions. |
+| `tests/src/FilamentChip/Feature/CoverageGapFillTest.php` | `629db7d43d739789233aa2bd34a4b08d414801be` | Keep | Distinct exporter, resource, action and integration surfaces; broad smoke assertions retained pending stronger replacement. |
 
 ## Resume procedure
 

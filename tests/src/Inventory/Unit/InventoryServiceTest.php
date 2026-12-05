@@ -127,7 +127,7 @@ describe('InventoryService', function (): void {
         Event::assertDispatched(LowInventoryDetected::class);
     });
 
-    it('reports aggregated availability across locations', function (): void {
+    it('reports aggregated availability and excludes inactive locations', function (): void {
         $this->inventoryService->receive($this->item, $this->locationA->id, 7);
         $this->inventoryService->receive($this->item, $this->locationB->id, 5);
 
@@ -139,11 +139,7 @@ describe('InventoryService', function (): void {
         ]);
         expect($this->inventoryService->hasInventory($this->item, 10))->toBeTrue();
         expect($this->inventoryService->hasInventory($this->item, 20))->toBeFalse();
-    });
 
-    it('excludes inactive locations consistently from aggregate stock queries', function (): void {
-        $this->inventoryService->receive($this->item, $this->locationA->id, 7);
-        $this->inventoryService->receive($this->item, $this->locationB->id, 5);
         $this->locationB->update(['is_active' => false]);
 
         $key = $this->item->getMorphClass() . ':' . $this->item->getKey();

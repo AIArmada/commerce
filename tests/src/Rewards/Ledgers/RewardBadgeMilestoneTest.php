@@ -261,10 +261,11 @@ it('revokes contributor corrections consistently, reversing grants and retaining
         ->and(RewardMilestoneContribution::query()->count())->toBe(2)
         ->and($contribution->refresh()->revoked_at)->not->toBeNull();
 
+    $entryCount = $award->entries()->count();
     $replay = InvalidateRewardMilestoneContributionAction::run($contribution, 'user', $staff, 'staff', 'source-corrected', CarbonImmutable::parse('2026-06-13T00:00:00Z'));
 
     expect($replay->current_count)->toBe(1)
-        ->and($award->refresh()->entries()->count())->toBe($award->entries()->count());
+        ->and($award->refresh()->entries()->count())->toBe($entryCount);
 });
 
 it('keeps achieved milestones when corrections stay above target', function (): void {
