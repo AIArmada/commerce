@@ -151,10 +151,10 @@ AGENTS.md	40050	1e958c6baccd40f0370eeb5517765810046fd98a	root-instruction	1	part
 CONTEXT-MAP.md	11883	4c956ec2dd7a21200def95746210cfe7ac7ec315	routing	1	classified_groups_evidence_pending
 CONTEXT.md	2892	1edb6c7244988968f192bcbda7aa9658d3de24b1	routing	1	classified_groups_evidence_pending
 CONTRIBUTING.md	911	dbee6af41636ca91fc849bda8e718029291a0702	documentation-candidate	1	classified_groups_evidence_pending
-INSTALLATION.md	5736	531ebcc74416efe5f7cd42ca3745771ffbe24a58	documentation-candidate	1	pending
+INSTALLATION.md	5736	531ebcc74416efe5f7cd42ca3745771ffbe24a58	documentation-candidate	1	classified_groups_evidence_pending
 OPEN-ISSUES.md	51431	358d5d68b3876e1b013ffd5f4c93324864a8a0f2	documentation-candidate	1	pending
 PACKAGES.md	24250	bbaecc4a759997cd06cae0f29c181fe095107248	documentation-candidate	1	classified_groups_evidence_pending
-README.md	1869	ff3fb9f395c9ae620f058ce232796be6fa3fe0d9	documentation-candidate	1	pending
+README.md	1869	ff3fb9f395c9ae620f058ce232796be6fa3fe0d9	documentation-candidate	1	classified_groups_evidence_pending
 audits/FINAL_REPAIR_AUDIT.md	21583	32d0a9b6b694b95369c4330537249652c04622b2	audit-or-agent-doc	1	pending
 audits/README.md	12202	60121124d9f16e803268083931d36c90c38a3716	audit-or-agent-doc	1	pending
 audits/REPAIR_PROGRESS.md	237141	f97f97cc8f4e1f8be0bfae9bba9c559a614fbf3b	audit-or-agent-doc	1	pending
@@ -227,9 +227,9 @@ audits/tax.md	4374	0a23ed38f497965ce0174cd6fb1489cf07643c3c	audit-or-agent-doc	1
 audits/ticketing.md	4097	84411720e92111a8e7f5e5d1fb0f7404e74ee7f3	audit-or-agent-doc	1	pending
 audits/verified-review-2026-09-13.md	783699	379e8da79a1c1d2ce47bab88f71e211133bd32b7	audit-or-agent-doc	1	pending
 audits/vouchers.md	5104	b4bc82f8e18b432585feb8d4cc8f4e4db82f4f87	audit-or-agent-doc	1	pending
-demo/README.md	3402	dccd8888b6511a581ea7fa4f6cb2582eebedb2f6	documentation-candidate	1	pending
+demo/README.md	3402	dccd8888b6511a581ea7fa4f6cb2582eebedb2f6	documentation-candidate	1	classified_groups_evidence_pending
 demo/public/robots.txt	24	eb0536286f3081c6c0646817037faf5446e3547d	non-instruction-asset	1	preserved_non_prose
-docs/affiliates.md	6630	3740441a8a5bb622b13a4201e301f90857c9c3c1	documentation-candidate	1	pending
+docs/affiliates.md	6630	3740441a8a5bb622b13a4201e301f90857c9c3c1	documentation-candidate	1	classified_groups_evidence_pending
 docs/agents/audit/apply_state.py	4496	c3fe89db5fcdc4dd4e11e550741f1d092c1e47ae	executable-audit-asset	1	preserved_non_prose
 docs/agents/audit/differ.py	6822	830cb44e97d50c143e6e5e55537de685ceff1cac	executable-audit-asset	1	preserved_non_prose
 docs/agents/audit/dump_state.py	1199	8311ea88ed02c252805288f1dda062af63d5248f	executable-audit-asset	1	preserved_non_prose
@@ -528,7 +528,7 @@ docs/agents/issue-tracker.md	832	0e8f3c5e1495b06c420c97994b2195b19649d6b1	audit-
 docs/agents/triage-labels.md	927	432115c2b69b6dda8d68529b06150843ec309218	audit-or-agent-doc	1	classified_groups_evidence_pending
 docs/ai/01-overview.md	5258	5c6e709c76bbbb10528e4d34c119d173f5dd3562	documentation-candidate	1	classified_groups_evidence_pending
 docs/chip-collect-support-questions.md	14595	ad47b4a0e474cfe5ead1253c9c04aa47741e3732	documentation-candidate	1	pending
-docs/index.md	5600	22e616d1e05d3b8fc067c552ae18151172286b11	documentation-candidate	1	pending
+docs/index.md	5600	22e616d1e05d3b8fc067c552ae18151172286b11	documentation-candidate	1	classified_groups_evidence_pending
 docs/research/addressing-source-of-truth-implementation-plan-2026-10-15.md	59772	956fb3e178d8608922b1f613d2255e70727506ee	documentation-candidate	1	pending
 docs/research/affiliate-creative-mirroring-proposal.md	12990	370925e376554d438def36afd81b2a0b9b48c209	documentation-candidate	1	pending
 docs/research/affiliate-network-study.md	34829	a9839b47556775b12a18a0e9aeab86e4ee8c3c5b	documentation-candidate	1	pending
@@ -1390,4 +1390,4 @@ packages/vouchers/docs/10-api-reference.md	10054	7afd37f821cf21cafdb2019757ca8f6
 packages/vouchers/docs/99-troubleshooting.md	2330	18a0962d15638f5e377327b8776b4393b00a8718	documentation-candidate	1	pending
 packages/vouchers/resources/boost/guidelines/core.blade.php	2337	d254e07840a45ab4c791ab66e4c6b1be1d3928e4	agent-guidance	1	classified_groups_evidence_pending
 packages/vouchers/resources/boost/skills/vouchers-development/SKILL.md	2689	86ed87856d85d4d44da40b2637b3c1c1b1546e71	agent-guidance	1	classified_groups_evidence_pending
-stubs/README.md	547	7bfc88cb4bb5e1857843c415f9ee0d941ad05d05	documentation-candidate	1	pending
+stubs/README.md	547	7bfc88cb4bb5e1857843c415f9ee0d941ad05d05	documentation-candidate	1	classified_groups_evidence_pending

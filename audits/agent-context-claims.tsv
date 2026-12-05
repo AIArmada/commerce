@@ -10,7 +10,7 @@ AGENTS.md	361,548,563	PHPStan level 6 and explicit override	restates_code	phpsta
 .ai/guidelines/00-overview.blade.php	37-38	Scope verification and disclose skipped checks	irreducible_judgment	CI verifies code, not agent disclosure	candidate
 .ai/guidelines/00-overview.blade.php	42-43	GitHub issues and canonical triage labels	mechanically_enforceable	GitHub labels and issue automation; verify actual config	candidate
 .ai/guidelines/00-overview.blade.php	44,49-51,61	Package routing and context selection	irreducible_judgment	Test discovery cost and relevance in ablation	candidate
-.ai/guidelines/00-overview.blade.php	48,52-56,58	Context file presence, frontmatter and links/order	mechanically_enforceable	CI check-package-routing.py validates presence, required frontmatter, manifest identity, section order and canonical document order; synthetic fixtures	implementation committed; CI verification pending
+.ai/guidelines/00-overview.blade.php	48,52-56,58	Context file presence, frontmatter and links/order	mechanically_enforceable	CI 47510051216 Detect changes passed: check-package-routing.py and seven validator tests enforce presence, frontmatter, identity, section and document order	pruned mechanically enforced portions
 .ai/guidelines/00-overview.blade.php	57,59	Package roles, related packages and boundary summaries	mechanically_enforceable	Extract dependencies/ownership from feature manifests; preserve semantic exceptions	candidate
 .ai/guidelines/00-overview.blade.php	60	Filament adapters do not own domain	mechanically_enforceable	Package import and write-owner checks; coverage not established	candidate
 .ai/guidelines/00-overview.blade.php	62	Canonical consumer docs and same-change updates	irreducible_judgment	Contract/doc snippet tests can partially automate	candidate
@@ -1165,3 +1165,25 @@ docs/agents/geography-verification.md	19-37,57-65,127-152,154-552,553-660	Source
 CONTRIBUTING.md	5-12	Dependency install, locked audit, no advisory bypass and exception process	mechanically_enforceable	Dependency CI and SECURITY.md exception contract; coverage to verify	candidate; enforcement mapping pending
 CONTRIBUTING.md	16	PHP version and hardcoded PHPStan level 6	restates_code	composer.json platform, phpstan.neon and CI are authoritative	removed stale numeric override
 CONTRIBUTING.md	16,18	Select affected verification scope and use explicit owner context in tests	irreducible_judgment	Test harness owner-scoping behavior and dependency impact	candidate
+README.md	5-12	Framework and PHP version badges; package feature summary	restates_code	Composer manifests and package inventory; human-facing overview remains useful	candidate
+README.md	16-24	Suite installation commands and documentation routing	restates_code	Canonical install guide and artisan command; keep user-facing quickstart	candidate
+README.md	26-36	Contribution, security reporting and license references	irreducible_judgment	Public project onboarding and disclosure routing	candidate
+INSTALLATION.md	7-12,125	PHP and Laravel requirements, PostgreSQL target and JSONB	mechanically_enforceable	Composer platform requirements, CI PostgreSQL image and migration JSONB lint; keep public requirements	candidate
+INSTALLATION.md	14-24	Major PostgreSQL upgrade, extension compatibility and rollback planning	irreducible_judgment	External database operations and deployment-specific risk; not equivalent to fresh schema migration	candidate
+INSTALLATION.md	28-49	Suite installation and enumerated bundle dependencies	restates_code	packages/csuite/composer.json is authoritative; stale enumeration omitted authz and cashier adapters	removed stale dependency list
+INSTALLATION.md	51-82,105-123,127-150	Individual installs, setup wizard, publish tags, migrations and plugin registration	restates_code	Composer dependency graph, command/provider declarations and plugin APIs; preserve runnable consumer examples	candidate
+INSTALLATION.md	83-103	Provider environment examples	mechanically_enforceable	Compare provider configuration and official contract before changing; no integration edits	candidate; evidence pending
+INSTALLATION.md	152-162	Operational next steps and support routing	irreducible_judgment	Human-facing navigation	candidate
+docs/index.md	8-15,102-104	Documentation source hierarchy and historical provenance	irreducible_judgment	Current behavior versus historical evidence requires source selection	candidate
+docs/index.md	17-100	Canonical documentation and package navigation links	mechanically_enforceable	Manifest overview paths and CI exact coverage check; six missing entries corrected	implementation committed; CI verification pending
+docs/affiliates.md	12-25,27-61	Merchant and network ledger semantics, winner selection, single payer, retry and reversal symmetry	mechanically_enforceable	Inspect cross-package integration tests for exact invariants before removing	candidate; evidence pending
+docs/affiliates.md	63-78,80-88	Settlement lifecycle, caps, postbacks and contracts	restates_code	Named actions, config precedence and contract definitions; verify current paths and behavior	candidate; evidence pending
+docs/affiliates.md	90-106	Feature ownership, write/read routing and package checker command	mechanically_enforceable	Dune architecture checker; exact feature ownership coverage requires verification	candidate; evidence pending
+docs/affiliates.md	108-124	Admin resource surfaces and browser verification command	restates_code	Filament resources and demo browser tests; verify current registration	candidate; evidence pending
+docs/affiliates.md	126-129	Reference application topology	irreducible_judgment	External consumer deployment choices; not guaranteed by this repository	candidate
+stubs/README.md	3-9	Static-analysis stubs are tool inputs, not runtime	mechanically_enforceable	phpstan.neon stubFiles and Composer runtime autoload; verify package and demo autoload boundaries	candidate; evidence pending
+stubs/README.md	11-17	Prefer implementation and canonical docs to stubs for behavior	irreducible_judgment	A static-analysis stub is not behavioral evidence	candidate
+demo/README.md	3-29	Demo scope, registered plugins, widgets, seeders and smoke coverage	restates_code	Demo providers, seeders, tests and composer manifest; public showcase overview remains useful	candidate
+demo/README.md	31-45	Setup and dev commands	restates_code	demo/composer.json scripts	candidate
+demo/README.md	47-88	Seed order, example accounts and routes	restates_code	DatabaseSeeder, demo account seeders and routes; verify exact current facts before deleting consumer quickstart	candidate
+demo/README.md	90-99	Targeted verification and maintaining coverage for demo wiring changes	irreducible_judgment	Select affected behavioral checks by change impact	candidate

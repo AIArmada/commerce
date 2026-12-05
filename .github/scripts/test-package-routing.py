@@ -78,5 +78,13 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(routing.context_errors(source, "example", entry), [])
 
 
+    def test_documentation_index_exact_coverage(self):
+        entries = {"example": ENTRY}
+        link = "[Example](../packages/example/docs/01-overview.md)"
+        self.assertEqual(routing.overview_index_errors(link, entries), [])
+        for source in ("", link + "\n" + link, link.replace("example/docs", "unknown/docs")):
+            self.assertTrue(routing.overview_index_errors(source, entries))
+
+
 if __name__ == "__main__":
     unittest.main()

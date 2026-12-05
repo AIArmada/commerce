@@ -46,17 +46,11 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Package Contexts
 
-- Every `packages/<pkg>` root must have a `CONTEXT.md`.
 - Read the owning package's `CONTEXT.md` before code search or edits.
 - Use the package context to route work quickly: identify the package role, search surface, related packages, and follow-up reads.
 - `CONTEXT.md` is a routing document, not a full spec or changelog. Keep it short, stable, and easy to scan.
-- Required frontmatter: `title`, `package`, `status`, `surface`, `family`.
-- Standard section order:
-  - `## Snapshot`
-  - `## Read next`
-  - `## Guardrails`
-- `Snapshot` should name the Composer package, the package role, the best starting search paths, and the related packages.
-- `Read next` should point to the package docs in this order: `01-overview`, `03-configuration`, `04-usage`, `99-troubleshooting`, then `02-installation` when setup or publishing is involved. Add sibling `CONTEXT.md` files when cross-package changes are likely.
+- `Snapshot` should identify the package role, starting search paths, and related packages.
+- Add sibling `CONTEXT.md` links when cross-package changes are likely.
 - `Guardrails` should state the package's ownership boundary, the main surfaces it owns, what belongs in sibling packages, and any must-follow review rule such as revalidating IDs or updating docs in the same pass.
 - `filament-*` packages are adapters, not domain owners.
 - If a task crosses core and Filament boundaries, read both contexts before editing.

@@ -52,6 +52,15 @@ def context_errors(source, package, entry):
     return errors
 
 
+def overview_index_errors(source, entries):
+    links = re.findall(r"\]\(\.\./(packages/[^)]+)\)", source)
+    expected = Counter(entry["canonical_docs"]["overview"] for entry in entries.values())
+    actual = Counter(links)
+    if actual != expected:
+        return [f"Documentation index drift: missing {sorted((expected - actual).elements())}; unexpected or duplicate {sorted((actual - expected).elements())}"]
+    return []
+
+
 def validate(root):
     packages = {
         path.parent.name: json.loads(path.read_text(encoding="utf-8"))["name"]
@@ -94,6 +103,7 @@ def validate(root):
         if context.is_file():
             errors.extend(context_errors(context.read_text(encoding="utf-8"), package, entry))
 
+    errors.extend(overview_index_errors((root / "docs/index.md").read_text(encoding="utf-8"), entries))
     picker = (root / "PACKAGES.md").read_text(encoding="utf-8").splitlines()
     picker_names = [line.split("|")[1].strip().strip("`") for line in picker if line.startswith("| `")]
     require(Counter(picker_names) == Counter(packages.keys()), "PACKAGES.md picker differs from Composer packages")
