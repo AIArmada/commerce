@@ -100,7 +100,8 @@ it('deduplicates processed provider events across separate webhook rows', functi
     expect(SupportWebhookProcessor::$processed)->toBe([
         ['payment.completed', ['event_type' => 'payment.completed', 'id' => 'evt_provider_1']],
     ])->and($first->fresh()?->processed_at)->not->toBeNull()
-        ->and($second->fresh()?->processed_at)->not->toBeNull();
+        ->and($second->fresh()?->processed_at)->not->toBeNull()
+        ->and($second->fresh()?->status)->toBe('processed');
 });
 
 it('does not deduplicate rows that share an event_id but have different event types', function (): void {
@@ -182,38 +183,6 @@ it('processes distinct events without a provider id independently', function ():
 
 it('processes all commerce webhooks by default', function (): void {
     expect((new CommerceWebhookProfile)->shouldProcess(Request::create('/webhooks/test', 'POST')))->toBeTrue();
-});
-
-it('deduplicates concurrent same-event deliveries through the unique claim', function (): void {
-    Schema::dropIfExists('webhook_calls');
-
-    commerceSupportMigration('1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
-
-    $payload = ['event_type' => 'payment.completed', 'id' => 'evt_race_1'];
-
-    $first = WebhookCall::query()->create([
-        'name' => 'support-test',
-        'url' => 'https://example.test/webhooks/support-test',
-        'headers' => [],
-        'payload' => $payload,
-        'exception' => null,
-    ]);
-
-    $second = WebhookCall::query()->create([
-        'name' => 'support-test',
-        'url' => 'https://example.test/webhooks/support-test',
-        'headers' => [],
-        'payload' => $payload,
-        'exception' => null,
-    ]);
-
-    (new SupportWebhookProcessor($first))->handle();
-    (new SupportWebhookProcessor($second))->handle();
-
-    expect(SupportWebhookProcessor::$processed)->toHaveCount(1)
-        ->and($first->fresh()?->processed_at)->not->toBeNull()
-        ->and($second->fresh()?->processed_at)->not->toBeNull()
-        ->and($second->fresh()?->status)->toBe('processed');
 });
 
 it('treats unique violations from any driver as duplicates', function (): void {

@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1128/2410** files; 1282 pending. Full coverage is not claimed.
+Reviewed **1132/2410** files; 1278 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -25,7 +25,7 @@ Reviewed **1128/2410** files; 1282 pending. Full coverage is not claimed.
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 28 | 94 | In progress |
-| CommerceSupport | 72 | 76 | In progress |
+| CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 7 | 34 | In progress |
@@ -1327,6 +1327,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/CommerceSupport/OwnerSignedDownloadTest.php` | `1dd000eed35f37b7584ecf2119e345bad7312fcc` | Consolidate | Authorize matching metadata in issuance test; preserve owner/user mismatch, malformed metadata, global context, invalid prefix and entropy checks. |
 | `tests/src/CommerceSupport/OwnerBatchRunnerTest.php` | `1363d4d22f60b580c33cfd4090916226bc0e92b1` | Consolidate | Check exact callback results and distinct owner discovery in shared fixture; retain aggregation, global sweep, malformed/orphan rejection and multi-model config behavior. |
 | `tests/src/CommerceSupport/OwnerScopeTest.php` | `a98a1d810a23f60123202ef0fad54810acda7ed4` | Consolidate | Verify custom column relation on existing persisted model; preserve scope queries, dynamic config, write guards, joined queries and scope-key cases. |
+
+| `tests/src/CommerceSupport/VerifiesRelationManagerOwnerContextTest.php` | `7a58a276fa7aa10abda7c96a4b7dc7ba59b0a892` | Keep | Direct guard and real Livewire mount/hydrate paths are separate; retain deleted-row 404 vs 403, locked stamp, pinned and disabled scoping. |
+| `tests/src/CommerceSupport/VerifiesRecordOwnerContextTest.php` | `75e1889bba3f3a2b6689f0ed5eeb2f31d16ca4f2` | Consolidate | Combine deterministic stamp generation with normal hydration; retain all forged and swapped record, lazy mount, visibility, deleted row and pinned context regressions. |
+| `tests/src/CommerceSupport/WebhooksTest.php` | `3fb052d15786673ba9a093ed45318e569364f735` | Consolidate | Sequential duplicate provider-event case already tests the claimed concurrent case; retain processed status assertion and all distinct signature, identity and failure checks. Driver classifier must be reconciled with PostgreSQL-only main. |
+| `tests/src/CommerceSupport/WebhookOwnerDedupTest.php` | `9d96dc5d10c507a4c76b80b7ea3453498f1b84b1` | Keep | Actual overlapping delivery, ownership isolation, stale holder supersession, same-row fencing, retry, settled status and preclaim failure contracts are distinct. |
 
 ## Resume procedure
 
