@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1094/2410** files; 1316 pending. Full coverage is not claimed.
+Reviewed **1105/2410** files; 1305 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -25,7 +25,7 @@ Reviewed **1094/2410** files; 1316 pending. Full coverage is not claimed.
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 28 | 94 | In progress |
-| CommerceSupport | 38 | 76 | In progress |
+| CommerceSupport | 49 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 7 | 34 | In progress |
@@ -1288,6 +1288,18 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/CommerceSupport/CustomAuditDifferencesTest.php` | `09f1034ece04124c11278325eab7b1be9942f807` | Consolidate | Assert captured old/new payload and normal state restoration on one dispatch; keep listener failure and no-change cases. |
 | `tests/src/CommerceSupport/HasPaymentStatusTest.php` | `4760aa7fe86afbe252eda8d2012adfc8a7eb75e6` | Keep | Financial state transitions, refund, dispute, invalid-transition exception and status predicates. |
 | `tests/src/CommerceSupport/OwnerTupleParserTest.php` | `515c2323fb380082a0e81cd7257e4e285a931e80` | Consolidate | Assert explicit model column precedence with conflicting package and global settings; retain malformed and global/owner tuple parsing. |
+
+| `tests/src/CommerceSupport/RequestFingerprintTest.php` | `d52c76bb863d9ce065c5ef78ad65eed06b36df7b` | Consolidate | Reuse one authenticator fixture for scalar and Stringable IDs; combine exact guest digest, stability and absent-server fallback. |
+| `tests/src/CommerceSupport/TargetingContextTest.php` | `b4e2fce7499cca69994a1e7f16c30cef4aa382a5` | Consolidate | Share trusted request fixture for header extraction and authoritative server metadata; retain default spoof rejection and evaluation limits. |
+| `tests/src/CommerceSupport/TargetingEngineTest.php` | `67a5c208ecac3802f4d4149e019c23512ff08d10` | Keep | Fail-closed unknown, malformed, date and empty expression paths, real cart metadata and valid evaluation. |
+| `tests/src/CommerceSupport/OwnerRouteBindingTest.php` | `06bcdd7c172e4262e49042226b5299697d3bee5c` | Strengthen | Verify exact retrieved primary key in owner and explicitly allowed global branches; preserve both unauthorized paths. |
+| `tests/src/CommerceSupport/NeedsOwnerMiddlewareTest.php` | `05a4911c18324bb3dd96d9413d15aa21c2697191` | Consolidate | Keep exception hierarchy alongside real missing-context rejection and event dispatch; retain successful middleware path. |
+| `tests/src/CommerceSupport/SeedReferenceDataTest.php` | `3f652bd3d698fe7cce1c919058d0e973a1ae5d7f` | Keep | Three bulk seeding query budgets, repeat idempotence and selective persisted repair. |
+| `tests/src/CommerceSupport/FilamentPermissionTest.php` | `132f1b2a0ec64eee952750ef7dc2d2cd355b896c` | Keep | Subprocess enforces actual standalone authorization contract; separate panel guard privilege regression. |
+| `tests/src/CommerceSupport/UpsertEnvVariablesTest.php` | `9f062001b4ccdaafadfe4a3a70e2ce7703f9f3fe` | Keep | Real temporary file writes, no-force behavior, exact key matching and missing file exception. |
+| `tests/src/CommerceSupport/OwnerContextJobTest.php` | `1660e65dd359e57485acc7a92833cb5d06fa0f19` | Keep | Scoped job execution, exception restoration, missing owner, unspecified vs explicit global scope and invalid identity pairs. |
+| `tests/src/CommerceSupport/JsonColumnTypeConfigTest.php` | `64caa44f76343e7213e7d53e4613693b41a5b07a` | Keep pending sync | Obsolete JSON override compatibility checks include vacuous fallback assertions; main no longer contains this file after PostgreSQL-only consolidation. Resolve by adopting main deletion during synchronization, not duplicating PR 85 changes. |
+| `tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php` | `19cbfd720db218802c79cab73aee2fcadf5ca453` | Keep | Separate source namespace and Composer dependency boundaries for support and addressing packages; verify against architecture lints at final pass. |
 
 ## Resume procedure
 

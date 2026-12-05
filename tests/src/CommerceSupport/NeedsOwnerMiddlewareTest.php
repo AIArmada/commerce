@@ -64,13 +64,10 @@ describe('NeedsOwner middleware', function (): void {
 
         expect(fn () => $middleware->handle($request, fn () => response('OK')))
             ->toThrow(NoCurrentOwnerException::class, 'No current owner could be resolved');
+        expect(new NoCurrentOwnerException('Missing owner'))->toBeInstanceOf(CommerceException::class);
 
         Event::assertDispatched(OwnerNotResolvedForRequestEvent::class, function (OwnerNotResolvedForRequestEvent $event): bool {
             return $event->request->path() === 'tenant/orders';
         });
-    });
-
-    it('uses the commerce exception hierarchy', function (): void {
-        expect(new NoCurrentOwnerException('Missing owner'))->toBeInstanceOf(CommerceException::class);
     });
 });
