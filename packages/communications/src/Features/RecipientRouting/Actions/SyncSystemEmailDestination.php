@@ -53,7 +53,7 @@ final readonly class SyncSystemEmailDestination
                     }
                 }
 
-                $destination->status = $verifiedAt === null ? 'unverified' : 'active';
+                $destination->status = $verifiedAt === null ? 'inactive' : 'active';
                 $destination->verified_at = $verifiedAt;
                 $destination->is_primary = true;
                 if (! $destination->save()) {

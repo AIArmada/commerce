@@ -4,7 +4,8 @@
   "owns": {
     "table:communication_destinations": [
       "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientDestination",
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SyncSystemEmailDestination"
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SyncSystemEmailDestination",
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\ManagePushDestinations"
     ],
     "table:communication_preferences": [
       "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientPreference",

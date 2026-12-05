@@ -28,6 +28,6 @@ final readonly class RecipientReferenceGuard
             }
         }
 
-        return $recipient->newQuery()->whereKey($recipient->getKey())->when($lockForUpdate, fn ($query) => $query->lockForUpdate())->firstOrFail();
+        return $recipient->newQuery()->whereKey($recipient->getKey())->when($lockForUpdate, static fn ($query) => $query->lockForUpdate())->firstOrFail();
     }
 }

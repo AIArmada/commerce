@@ -23,6 +23,10 @@ final readonly class SaveRecipientPreference
     {
         $record = new CommunicationPreference;
 
+        if ($recipient->getConnection() !== $record->getConnection()) {
+            throw new InvalidArgumentException('Recipient and routing records must share a database connection.');
+        }
+
         return $record->getConnection()->transaction(function () use ($recipient, $attributes, $record): CommunicationPreference {
             $recipient = $this->recipients->resolve($recipient, lockForUpdate: true);
             $record->fill($this->attributes($attributes));
