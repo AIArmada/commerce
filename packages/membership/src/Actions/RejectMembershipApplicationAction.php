@@ -54,7 +54,7 @@ final class RejectMembershipApplicationAction
         $rejectedApplication->getConnection()->afterCommit(static function () use ($rejectedApplication): void {
             MembershipApplicationRejected::dispatch($rejectedApplication);
 
-            if (app()->bound(MembershipApplicationNotifier::class)) {
+            if ($rejectedApplication->getRawOriginal('applicant_id') !== null && app()->bound(MembershipApplicationNotifier::class)) {
                 app(MembershipApplicationNotifier::class)->notifyRejected(MembershipApplicationMapper::snapshot($rejectedApplication));
             }
         });

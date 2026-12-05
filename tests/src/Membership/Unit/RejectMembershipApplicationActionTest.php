@@ -120,3 +120,18 @@ it('does not report success or dispatch events when persistence is vetoed', func
         MembershipApplication::clearBootedModels();
     }
 });
+
+it('rejects a detached applicant record without attempting recipient notification', function (): void {
+    $this->application->forceFill(['applicant_id' => null])->saveOrFail();
+    $notifier = Mockery::mock(MembershipApplicationNotifier::class);
+    $notifier->shouldNotReceive('notifyRejected');
+    app()->instance(MembershipApplicationNotifier::class, $notifier);
+
+    RejectMembershipApplicationAction::make()->handle($this->application, $this->reviewer, 'Applicant account no longer exists.');
+
+    expect($this->application->fresh())
+        ->status->toBe(ApplicationStatus::Rejected)
+        ->applicant_id->toBeNull();
+
+    Event::assertDispatched(MembershipApplicationRejected::class);
+});
