@@ -64,6 +64,9 @@ def validate(inventory, claims):
             raise ValueError(f"Unapproved non-prose exclusion: {path}")
         if (review == "pending") == (path in covered):
             raise ValueError(f"Inventory/claim status mismatch: {path}")
+    pending = sorted(row[0] for row in inventory if row[5] == "pending")
+    if pending:
+        raise ValueError("Frozen inventory has unclassified files: " + ", ".join(pending))
     pending_guidance = sorted(row[0] for row in inventory if row[3] == "agent-guidance" and row[0] not in covered)
     if pending_guidance:
         raise ValueError("Missing agent-guidance claim groups: " + ", ".join(pending_guidance))
@@ -77,6 +80,7 @@ def validate(inventory, claims):
         "pending_files": len(paths) - len(covered) - len(preserved),
         "claim_groups": len(claims),
         "classes": dict(sorted(Counter(row[3] for row in claims).items())),
+        "claim_evidence_status": dict(sorted(Counter(row[5] for row in claims).items())),
         "claim_review_status": dict(sorted(Counter(row[5] for row in inventory).items())),
     }
 
