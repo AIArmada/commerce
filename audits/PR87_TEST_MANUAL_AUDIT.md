@@ -65,16 +65,18 @@
 
 - Follow-up at baseline `0b0771e082187322f665aec4de991735829b4336`: nine full-source reviews, three consolidated files, five redundant test declarations and 143 net test lines removed. CHIP read assertions previously mislabeled as write tests are now accurately described.
 
+- Follow-up at baseline `70b05cc4c38e6b8392458801722e64fb19ca0d0f`: six full-source reviews, three changed files, nine redundant test declarations and 41 net test lines removed.
+
 ## Coverage
 
-Reviewed **2226/2410** files; 184 pending. Full coverage is not claimed.
+Reviewed **2232/2410** files; 178 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 327 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 46 | 54 | In progress |
-| Affiliates | 120 | 135 | In progress |
+| Affiliates | 121 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 92 | 101 | In progress |
 | Cashier | 46 | 47 | In progress |
@@ -96,7 +98,7 @@ Reviewed **2226/2410** files; 184 pending. Full coverage is not claimed.
 | Feedback | 13 | 15 | In progress |
 | FilamentAddressing | 14 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
-| FilamentAffiliates | 37 | 42 | In progress |
+| FilamentAffiliates | 38 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
 | FilamentCart | 26 | 31 | In progress |
@@ -133,7 +135,7 @@ Reviewed **2226/2410** files; 184 pending. Full coverage is not claimed.
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
 | Inventory | 84 | 98 | In progress |
-| Jnt | 51 | 57 | In progress |
+| Jnt | 52 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -152,7 +154,7 @@ Reviewed **2226/2410** files; 184 pending. Full coverage is not claimed.
 | Tax | 29 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
-| Vouchers | 48 | 56 | In progress |
+| Vouchers | 51 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2519,6 +2521,13 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Rewards/Ledgers/RewardRoleAttributionTest.php` | `70b91f68675c8eb5c1ddfd55062a182769ffd84b` | Keep | Distinct candidate attribution, role eligibility and milestone behavior. |
 | `tests/src/Inventory/Unit/OwnerScopingTest.php` | `a5bb83f08fb9b3985f0c973aad8f5a6f8b588230` | Keep | Owner scope config, override, corruption and mutation guards. |
 | `tests/src/Tax/Unit/Services/TaxCalculatorEdgeCasesTest.php` | `bf8514f5453bce4b9bf6400fb1ecec8e193f2d79` | Keep | Independent financial rounding and settings fallback branches. |
+
+| `tests/src/Vouchers/Unit/StackingRulesTest.php` | `4198bb7d0b0451bdaf11c93bbb7e231bbac55297` | Consolidate | Each rule's type and priority now checked alongside existing allowed behavior. |
+| `tests/src/Vouchers/Unit/VoucherInputGuardsTest.php` | `4f0b22a94a5b114ffd8af1a844d2fb2bbbbd304d` | Clarify | Alphabet and length assertion cannot prove randomness or uniformity. |
+| `tests/src/Jnt/Unit/Webhooks/ProcessJntWebhookTest.php` | `c9e811c87b60b4436956094697ea95f215906696` | Consolidate | Shared webhook event type fixture retains all fallback inputs. |
+| `tests/src/FilamentAffiliates/Unit/BulkPayoutActionTest.php` | `365a30c4ea27fee990bd3c539aeb794afbbcfd5f` | Keep | Distinct provider success, rejection, unknown outcome and selection authorization. |
+| `tests/src/Affiliates/Feature/OutcomeRedispatchTest.php` | `418001217e64c5e85b2e437c548ad353fba55df3` | Keep | Outcome replay, winner accounting, deadlock retry and rollback boundaries. |
+| `tests/src/Vouchers/Unit/VoucherOwnershipAndManualRedemptionTest.php` | `120db5cf87a23781e355fbfc9b5a7bac42ebf4fa` | Keep | Distinct owner override, order scope, redemption guard and batch deletion. |
 
 ## Resume procedure
 

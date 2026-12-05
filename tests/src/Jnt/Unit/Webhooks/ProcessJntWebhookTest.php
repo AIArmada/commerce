@@ -50,15 +50,6 @@ describe('ProcessJntWebhook', function (): void {
         ];
 
         expect($method->invoke($processor, $payload))->toBe('PICKUP');
-    });
-
-    it('falls back to scantype/event/type fields when bizContent is missing', function (): void {
-        $webhookCall = Mockery::mock(WebhookCall::class)->makePartial();
-
-        $processor = new ProcessJntWebhook($webhookCall);
-
-        $reflection = new ReflectionClass($processor);
-        $method = $reflection->getMethod('extractEventType');
 
         expect($method->invoke($processor, ['scantype' => 'PICKUP']))->toBe('PICKUP');
         expect($method->invoke($processor, ['event' => 'tracking.update']))->toBe('tracking.update');
