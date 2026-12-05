@@ -41,28 +41,9 @@ describe('AffiliateAttribution Model', function (): void {
         expect($attribution)->toBeInstanceOf(AffiliateAttribution::class)
             ->and($attribution->getTable())->toBe('affiliate_attributions')
             ->and($attribution->affiliate_code)->toBe($this->affiliate->code)
-            ->and($attribution->cart_instance)->toBe('default');
-    });
-
-    it('references the affiliate through its identity directory', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-        ]);
-
-        expect(app(AffiliateDirectory::class)->findById($attribution->affiliate_id)?->id)->toBe($this->affiliate->id)
+            ->and($attribution->cart_instance)->toBe('default')
+            ->and(app(AffiliateDirectory::class)->findById($attribution->affiliate_id)?->id)->toBe($this->affiliate->id)
             ->and(method_exists($attribution, 'affiliate'))->toBeFalse();
-    });
-
-    it('has many conversions', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-        ]);
-
-        expect(AffiliateConversion::query()->where('affiliate_attribution_id', $attribution->id)->count())->toBe(0);
     });
 
     it('reads touchpoints through the attribution feature', function (): void {

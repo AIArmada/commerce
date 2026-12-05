@@ -113,7 +113,7 @@ describe('DocWorkflow', function (): void {
             ->and($workflow->appliesTo($myrDoc))->toBeFalse();
     });
 
-    test('workflow can have steps', function (): void {
+    test('workflow orders its steps and cascades their removal', function (): void {
         $workflow = DocWorkflow::create([
             'name' => 'Multi-Step Approval',
             'is_active' => true,
@@ -139,26 +139,13 @@ describe('DocWorkflow', function (): void {
 
         expect($workflow->steps)->toHaveCount(2)
             ->and($workflow->steps->first()->name)->toBe('Manager Approval');
-    });
-
-    test('workflow cascade deletes steps', function (): void {
-        $workflow = DocWorkflow::create([
-            'name' => 'Delete Test',
-            'is_active' => true,
-        ]);
-
-        DocWorkflowStep::create([
-            'workflow_id' => $workflow->id,
-            'name' => 'Step 1',
-            'order' => 1,
-            'action_type' => DocWorkflowStep::ACTION_APPROVAL,
-        ]);
 
         $workflowId = $workflow->id;
         app(DocumentWorkflows::class)->remove((string) $workflow->getKey());
 
         expect(DocWorkflowStep::where('workflow_id', $workflowId)->count())->toBe(0);
     });
+
 });
 
 describe('DocWorkflowStep', function (): void {
