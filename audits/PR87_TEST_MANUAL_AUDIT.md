@@ -3252,6 +3252,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `a7fa913aa3afb2fa2dd14207189b747a87842496`: two full-source reviews, one fewer declaration and 2 net test lines removed. Runtime verification pending.
 
+| `tests/src/FilamentCashierChip/Feature/RegressionTest.php` | `38f203082478ae277945069054ffd605cb5607ff` | Consolidate | Share active/trialing fixture across subscriber and distribution assertions; assert exact owner visibility; preserve independent regression cases. |
+| `tests/src/Affiliates/Unit/AffiliateModelTest.php` | `4b780523c034b0dc05c71698a5180a8a0a2c0c18` | Consolidate | Share empty affiliate reader fixture and creation-to-activation event lifecycle; preserve each reader and dispatch assertion. |
+
+- Follow-up at baseline `2313485b51e17737b1da6ea6a8c2ac62bae5773e`: two full-source reviews, 6 fewer declarations and 62 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

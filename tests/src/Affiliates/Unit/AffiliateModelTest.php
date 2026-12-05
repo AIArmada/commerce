@@ -212,7 +212,7 @@ describe('Affiliate Model - Status Methods', function (): void {
 });
 
 describe('Affiliate Model - Relationships', function (): void {
-    test('reads attribution and conversion counts from the owning features', function (): void {
+    test('reads empty attribution, conversion and payout data through the owning features', function (): void {
         $affiliate = Affiliate::create([
             'code' => 'AFF1',
             'name' => 'Test Affiliate',
@@ -223,6 +223,10 @@ describe('Affiliate Model - Relationships', function (): void {
         ]);
         expect(app(AttributionReportingReader::class)->count((string) $affiliate->getKey()))->toBe(0)
             ->and(app(ConversionStatisticsReader::class)->count([(string) $affiliate->getKey()], spl_object_id($affiliate->getConnection())))->toBe(0);
+        expect(app(PayoutAccountingReader::class)->hasAffiliateHistory($affiliate->id, spl_object_id($affiliate->getConnection())))->toBeFalse();
+        expect(app(BalanceReader::class)->forAffiliate((string) $affiliate->getKey()))->toBe([]);
+        expect(app(PayoutMethodReader::class)->hasRecords($affiliate->id))->toBeFalse();
+        expect(app(PayoutHoldReader::class)->count($affiliate->id))->toBe(0);
     });
 
     test('checks tracking link records through Attribution', function (): void {
@@ -244,18 +248,6 @@ describe('Affiliate Model - Relationships', function (): void {
         expect($reader->hasRecords((string) $affiliate->getKey()))->toBeTrue()
             ->and($reader->belongsTo((string) $link->getKey(), (string) $affiliate->getKey()))->toBeTrue()
             ->and($reader->belongsTo('invalid-id', (string) $affiliate->getKey()))->toBeFalse();
-    });
-
-    test('reads payout history through the owning feature', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'PAY-001',
-            'name' => 'Payout Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-        expect(app(PayoutAccountingReader::class)->hasAffiliateHistory($affiliate->id, spl_object_id($affiliate->getConnection())))->toBeFalse();
     });
 
     test('deleting an affiliate clears fraud signals through the owning feature', function (): void {
@@ -280,42 +272,6 @@ describe('Affiliate Model - Relationships', function (): void {
         app(AffiliateRemoval::class)->delete((string) $affiliate->getKey());
 
         expect(AffiliateFraudSignal::query()->whereKey($signal->getKey())->exists())->toBeFalse();
-    });
-
-    test('reads balance records through the conversions feature', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'BAL-001',
-            'name' => 'Balance Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-        expect(app(BalanceReader::class)->forAffiliate((string) $affiliate->getKey()))->toBe([]);
-    });
-
-    test('has many payout methods', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'PM-001',
-            'name' => 'Payout Method Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-        expect(app(PayoutMethodReader::class)->hasRecords($affiliate->id))->toBeFalse();
-    });
-
-    test('has many payout holds', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'HOLD-001',
-            'name' => 'Hold Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-        expect(app(PayoutHoldReader::class)->count($affiliate->id))->toBe(0);
     });
 
     test('resolves assigned rank through the Upline directory', function (): void {
@@ -584,22 +540,7 @@ describe('Affiliate Model - Casts', function (): void {
 });
 
 describe('Affiliate Model - Events', function (): void {
-    test('dispatches AffiliateCreated event on creation', function (): void {
-        Event::fake([AffiliateCreated::class]);
-
-        $affiliate = Affiliate::create([
-            'code' => 'EVENT-001',
-            'name' => 'Event Test Affiliate',
-            'status' => Draft::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        Event::assertDispatched(AffiliateCreated::class, fn (AffiliateCreated $event): bool => $event->affiliate->id === $affiliate->id);
-    });
-
-    test('dispatches AffiliateActivated event when status changes to Active', function (): void {
+    test('dispatches creation and activation events with the affiliate identity', function (): void {
         Event::fake([AffiliateActivated::class, AffiliateCreated::class]);
 
         $affiliate = Affiliate::create([
@@ -610,6 +551,8 @@ describe('Affiliate Model - Events', function (): void {
             'commission_rate' => 1000,
             'currency' => 'USD',
         ]);
+
+        Event::assertDispatched(AffiliateCreated::class, fn (AffiliateCreated $event): bool => $event->affiliate->id === $affiliate->id);
 
         $affiliate->update(['status' => Active::class]);
 
