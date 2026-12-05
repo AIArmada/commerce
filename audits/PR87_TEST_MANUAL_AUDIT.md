@@ -3217,6 +3217,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `2b4ac5ad511694ae7052c14d34955008a6884006`: two full-source reviews, one edited file, one fewer declaration and 1 net test lines removed. Runtime verification pending.
 
+| `tests/src/References/ReferenceContributorsTest.php` | `e30ee7472adbd1cc577d1d664e0c9eabd318384a` | Consolidate | Combine unordered-set and replay identity tests while retaining both persisted link identities; preserve role, authorization, constructor, chunking and query-budget cases. |
+| `tests/src/Inventory/Unit/Models/InventoryReorderSuggestionTest.php` | `d08569730b762deb0b1c9201cf3ab19cbe7d475a` | Consolidate | Share scope fixtures and persisted cast fixture with exact values; retain individual state transition and stale-state regressions. |
+
+- Follow-up at baseline `a95bb5d709877594aa44f930cf78992287122bc1`: two full-source reviews, 8 fewer declarations and 71 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
