@@ -174,7 +174,7 @@ describe('PaymentCallbackController', function (): void {
         expect($response->getTargetUrl())->toContain('/checkout/failed');
     });
 
-    it('resolves session via session query parameter', function () use ($setConfig): void {
+    it('resolves cancellation sessions from either query parameter', function (string $parameter) use ($setConfig): void {
         $setConfig();
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'test-cart-123',
@@ -186,57 +186,16 @@ describe('PaymentCallbackController', function (): void {
         ]);
 
         $request = Request::create('/checkout/payment/cancel', 'GET', [
-            'session' => $session->id,
+            $parameter => $session->id,
             'checkout_callback_token' => 'valid-callback-token',
         ]);
 
         $response = app(PaymentCallbackController::class)->cancel($request);
 
-        expect($response->getTargetUrl())->toContain('/checkout/cancelled');
-    });
-
-    it('resolves session via checkout_session_id query parameter', function () use ($setConfig): void {
-        $setConfig();
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-alt',
-            'selected_payment_gateway' => 'chip',
-            'payment_data' => [
-                'callback_token' => 'valid-callback-token',
-                'callback_token_created_at' => now()->toIso8601String(),
-            ],
-        ]);
-
-        $request = Request::create('/checkout/payment/cancel', 'GET', [
-            'checkout_session_id' => $session->id,
-            'checkout_callback_token' => 'valid-callback-token',
-        ]);
-
-        $response = app(PaymentCallbackController::class)->cancel($request);
-
-        expect($response->getTargetUrl())->toContain('/checkout/cancelled');
-    });
-
-    it('includes session id in cancel redirect', function () use ($setConfig): void {
-        $setConfig();
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-cancel',
-            'selected_payment_gateway' => 'chip',
-            'payment_data' => [
-                'callback_token' => 'valid-callback-token',
-                'callback_token_created_at' => now()->toIso8601String(),
-            ],
-        ]);
-
-        $request = Request::create('/checkout/payment/cancel', 'GET', [
-            'session' => $session->id,
-            'checkout_callback_token' => 'valid-callback-token',
-        ]);
-
-        $response = app(PaymentCallbackController::class)->cancel($request);
-
-        expect($response->getSession()->get('checkout_session_id'))->toBe($session->id)
+        expect($response->getTargetUrl())->toContain('/checkout/cancelled')
+            ->and($response->getSession()->get('checkout_session_id'))->toBe($session->id)
             ->and($response->getSession()->get('message'))->toBe('Payment was cancelled');
-    });
+    })->with(['session', 'checkout_session_id']);
 
     it('includes session id in failure redirect', function () use ($setConfig): void {
         $setConfig();
@@ -1048,66 +1007,6 @@ describe('CreateOrderStep', function (): void {
                         'attributes' => [
                             'product_id' => 'product-123',
                             'purchasable_id' => 'variant-123',
-                            'purchasable_type' => 'variant-model',
-                        ],
-                    ],
-                ],
-            ],
-            'payment_data' => [
-                'type' => 'free_order',
-            ],
-            'subtotal' => 1000,
-            'grand_total' => 1000,
-            'currency' => 'USD',
-        ]);
-        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
-
-        $step = app(CreateOrderStep::class);
-
-        expect($step->handle($session)->isSuccessful())->toBeTrue();
-    });
-
-    it('prefers an explicit attribute purchasable over an attribute product id when building order items', function (): void {
-        $orderService = mock(OrderServiceInterface::class);
-        $metadataWriter = mock(OrderMetadataWriter::class);
-        $metadataWriter->shouldReceive('merge')->byDefault()->andReturnNull();
-        app()->instance(OrderMetadataWriter::class, $metadataWriter);
-        $fulfillment = mock(OrderFulfillment::class);
-        $payments = mock(OrderPaymentConfirmation::class);
-        app()->instance(OrderFulfillment::class, $fulfillment);
-        app()->instance(OrderPaymentConfirmation::class, $payments);
-        $order = new Order;
-        $order->forceFill([
-            'id' => (string) Str::uuid(),
-            'order_number' => 'TEST-ORDER-ATTRIBUTE-PURCHASABLE',
-        ]);
-
-        /** @var Expectation $createOrderExpectation */
-        $createOrderExpectation = $orderService->shouldReceive('createOrder');
-        $createOrderExpectation->once()
-            ->withArgs(function (array $orderData, array $items): bool {
-                expect($items)->toHaveCount(1)
-                    ->and($items[0]['purchasable_id'])->toBe('variant-attribute-123')
-                    ->and($items[0]['purchasable_type'])->toBe('variant-model');
-
-                return true;
-            })
-            ->andReturn(intakeSnapshotForPaymentFlow($order));
-
-        $fulfillment->shouldReceive('confirmFree')->once()->andReturnNull();
-        app()->instance(OrderServiceInterface::class, $orderService);
-
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-attribute-purchasable',
-            'cart_snapshot' => [
-                'items' => [
-                    [
-                        'name' => 'Variant Attribute Item',
-                        'quantity' => 1,
-                        'price' => 1000,
-                        'attributes' => [
-                            'product_id' => 'product-attribute-123',
-                            'purchasable_id' => 'variant-attribute-123',
                             'purchasable_type' => 'variant-model',
                         ],
                     ],
