@@ -7,12 +7,12 @@ use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\References\Actions\GuardContributorDeletionAction;
 use AIArmada\References\Actions\SyncReferenceContributors;
-use AIArmada\References\Exceptions\ContributorInUseException;
 use AIArmada\References\Actions\ValidateContributorIdentity;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Enums\ReferenceStatus;
 use AIArmada\References\Enums\ReferenceType;
+use AIArmada\References\Exceptions\ContributorInUseException;
 use AIArmada\References\Models\Reference;
 use AIArmada\References\Models\ReferenceContributor;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -591,7 +591,6 @@ test('rejects forged retained contributor identities even when the supplied refe
 
     expect(OwnerContext::withOwner($owner, fn (): bool => ReferenceContributor::query()->whereKey($foreign->getKey())->exists()))->toBeTrue();
 });
-
 
 test('contributor deletion checks every reference owner while holding the target lock', function (): void {
     $owner = makeContributorUser('deletion-owner@example.test');

@@ -18,6 +18,7 @@ use AIArmada\Referrals\Actions\CreateReferralProgram;
 use AIArmada\Referrals\Actions\ExpireReferralInvites;
 use AIArmada\Referrals\Actions\FulfillReferralReward;
 use AIArmada\Referrals\Actions\QualifyReferral;
+use AIArmada\Referrals\Actions\ResolveReferralInviteLandingAction;
 use AIArmada\Referrals\Actions\Results\ReferralInviteCreationResult;
 use AIArmada\Referrals\Actions\ReverseReferralReward;
 use AIArmada\Referrals\Actions\RevokeReferralInvite;
@@ -1752,7 +1753,7 @@ it('requires a current verified contact for both direct and landing acceptance',
     OwnerContext::withOwner($owner, function () use ($stale, $token): void {
         expect(fn () => AcceptReferralInvite::run($token, $stale, $stale->email))
             ->toThrow(ReferralInviteNotFoundException::class)
-            ->and(app(AcceptReferralInvite::class)->land($token, $stale)->outcome)
+            ->and(app(ResolveReferralInviteLandingAction::class)->handle($token, $stale)->outcome)
             ->toBe(ReferralInviteLandingOutcome::NoVerifiedContact);
     });
 
@@ -1764,7 +1765,7 @@ it('requires a current verified contact for both direct and landing acceptance',
 
     $invitee->forceFill(['email' => $stale->email])->save();
 
-    expect(OwnerContext::withOwner($owner, fn () => app(AcceptReferralInvite::class)->land($token, $invitee)->outcome))
+    expect(OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $invitee)->outcome))
         ->toBe(ReferralInviteLandingOutcome::Accepted);
 });
 
@@ -1779,7 +1780,7 @@ it('rejects acceptance after the program becomes inactive', function (): void {
 
     expect(fn () => $this->acceptInvite($owner, $token, $invitee, $invitee->email))
         ->toThrow(ReferralInviteNotFoundException::class)
-        ->and(OwnerContext::withOwner($owner, fn () => app(AcceptReferralInvite::class)->land($token, $invitee)->outcome))
+        ->and(OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $invitee)->outcome))
         ->toBe(ReferralInviteLandingOutcome::ProgramInactive)
         ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
 });

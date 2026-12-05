@@ -7,8 +7,8 @@ use AIArmada\References\Actions\GuardContributorDeletionAction;
 use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferenceRecordKind;
-use AIArmada\References\Exceptions\ContributorInUseException;
 use AIArmada\References\Enums\ReferenceType;
+use AIArmada\References\Exceptions\ContributorInUseException;
 use AIArmada\References\Models\Reference;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
@@ -73,7 +73,6 @@ test('serializes hierarchy moves without blocking ordinary child edits on Postgr
         DB::purge('references_first');
     }
 });
-
 
 test('serializes contributor attachment and deletion on PostgreSQL in both directions', function (): void {
     $schema = 'references_test_' . bin2hex(random_bytes(8));
