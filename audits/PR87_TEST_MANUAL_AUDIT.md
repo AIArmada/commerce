@@ -499,7 +499,7 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 
 | `tests/src/Addressing/Geography/BermudaGeographyProviderTest.php` | `288ba9159fa9377f9fd75750326f11c255ea7b1e` | Consolidate | Share parish and municipality source; retain canonical names and codes. |
 | `tests/src/Addressing/Geography/BhutanGeographyProviderTest.php` | `1cd3ca518dbec0fd679aa79db504e5f678eda51e` | Consolidate | Share district and gewog hierarchy source, preserve all parent and postal assertions. |
-| `tests/src/Addressing/Geography/BoliviaGeographyProviderTest.php` | `2e7eba7fb8fe4ce8e97ff586625c80a6297708f4` | Consolidate | Share province and department source for codes, names and parent counts. |
+| `tests/src/Addressing/Geography/BoliviaGeographyProviderTest.php` | `1702bbdb40a215f87eb058653e94535f2dfad10f` | Consolidate | Share province and department source for codes, names and parent counts. |
 | `tests/src/Addressing/Geography/BosniaAndHerzegovinaGeographyProviderTest.php` | `7e4b2902752c792807428d2f4326b4067cc07147` | Consolidate | Share postal source for remaps, dual operator links and exclusions. |
 | `tests/src/Addressing/Geography/BruneiGeographyProviderTest.php` | `abcc30e8959b78d92eeeac65d48f554d7a35ba3f` | Consolidate | Share postal source and remove repeated BK1711 mapping; preserve exclusions and aliases. |
 | `tests/src/Addressing/Geography/BotswanaGeographyProviderTest.php` | `a59459f28685f044d6e8c1a8323ad9edd6305816` | Consolidate | Share area source and remove duplicate level-one count; preserve Orapa and spelling. |
@@ -515,10 +515,10 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/CaribbeanNetherlandsGeographyProviderTest.php` | `01836ddcb8ea4ccb99688ba32f5a74f2395479f9` | Keep | Special municipality hierarchy, codes and canonical name. |
 | `tests/src/Addressing/Geography/ChadGeographyProviderTest.php` | `ddd4ef61c291d75755958420994f89fcd7805046` | Keep | Province and department distribution, codes and parent links. |
 
-| `tests/src/Addressing/Geography/BurkinaFasoGeographyProviderTest.php` | `bfd95170ee490b7fa69eef07cf5c8e150b322fee` | Consolidate | Share province source and remove derived level-two count; retain hierarchy API, postal and raw prefix checks. |
+| `tests/src/Addressing/Geography/BurkinaFasoGeographyProviderTest.php` | `7b967cf7c6d8d6dbc60c8fe22030d8ba42d7efa3` | Consolidate | Share materialized province source; preserve exact level-two count, hierarchy API, postal and raw prefix checks. |
 | `tests/src/Addressing/Geography/CapeVerdeGeographyProviderTest.php` | `1273d0ce3a2656fc039ee8c1a7e0e86fec3470c0` | Consolidate | Share source for island group, municipality and parish codes and parents. |
 | `tests/src/Addressing/Geography/CaymanIslandsGeographyProviderTest.php` | `3897927f6006e2a3fa3d533b22149e2ddd97dae4` | Consolidate | Share hierarchy source for island codes and district parent links. |
-| `tests/src/Addressing/Geography/CentralAfricanRepublicGeographyProviderTest.php` | `848c74f81a43d414d60ed93fea8a04ca21f1fd7a` | Consolidate | Share source for reform, names, retired identities and parent membership; remove duplicate count. |
+| `tests/src/Addressing/Geography/CentralAfricanRepublicGeographyProviderTest.php` | `e8a14c97419c3e4601e50835079967da1f24b498` | Consolidate | Share source for reform, names, retired identities and parent membership; remove duplicate count. |
 | `tests/src/Addressing/Geography/ChileGeographyProviderTest.php` | `9d027a05d8c32c05a4902f583007128264a80134` | Consolidate | Share hierarchy source for province parents, region codes and Cautin spelling; retain postal coverage. |
 
 ## Resume procedure

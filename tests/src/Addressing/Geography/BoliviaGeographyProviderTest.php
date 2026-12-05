@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Bolivia\BoliviaGeographyProvider;
 
 it('ships 9 ISO-coded departments and 112 provinces with canonical names and parents', function (): void {
-    $areas = app(BoliviaGeographyProvider::class)->addressAreaSource()->areas();
+    $areas = app(BoliviaGeographyProvider::class)->addressAreaSource()->areas()->collect();
 
     expect($areas->where('level', 1))->toHaveCount(9)
         ->and($areas->where('level', 2))->toHaveCount(112);

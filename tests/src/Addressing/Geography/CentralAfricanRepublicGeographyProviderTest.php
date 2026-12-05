@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\CentralAfricanRepublic\CentralAfricanRepublicGeographyProvider;
 
 it('ships 20 prefectures and 85 subprefectures with post-reform names and parents', function (): void {
-    $areas = app(CentralAfricanRepublicGeographyProvider::class)->addressAreaSource()->areas();
+    $areas = app(CentralAfricanRepublicGeographyProvider::class)->addressAreaSource()->areas()->collect();
 
     expect($areas->where('level', 1))->toHaveCount(20)
         ->and($areas->where('level', 2))->toHaveCount(85);

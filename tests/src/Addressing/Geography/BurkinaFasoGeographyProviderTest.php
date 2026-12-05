@@ -6,9 +6,10 @@ use AIArmada\Addressing\Geography\BurkinaFaso\BurkinaFasoGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
 it('nests all 47 provinces under their verified regions with canonical names', function (): void {
-    $areas = app(BurkinaFasoGeographyProvider::class)->addressAreaSource()->areas();
+    $areas = app(BurkinaFasoGeographyProvider::class)->addressAreaSource()->areas()->collect();
 
-    expect($areas)->toHaveCount(64);
+    expect($areas)->toHaveCount(64)
+        ->and($areas->where('level', 2))->toHaveCount(47);
 
     $provinces = $areas->where('type', 'province');
     $regions = $areas->where('type', 'region')->keyBy('sourceId');
