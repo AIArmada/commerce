@@ -50,3 +50,6 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Resolve the configured application model for package application writers and relations so host persistence hooks remain active. Use stored morph identity for package approval and notification mapping. Runtime verification pending.
 
 - Add PostgreSQL partial uniqueness on the configured organization owner role in the base organization-members migration. The role mapping must be stable for the lifetime of the schema. Direct duplicate-owner insertion has regression coverage; CI is pending.
+
+- Correct subject-deletion regressions to assert removal of mapped scoped roles and pivots, and extend veto rollback coverage to those records. Match the unconditional package owner-removal guard. Latest verified prior candidate `268afce2` passed PHPStan, Rector, Pint and Dune; runtime checks were still running.
+- Default-branch sibling code searches across asah, rizq, promise and duniamedia for the planned changed contracts returned no matches; exact-ref inventory still requires verification.

@@ -64,7 +64,7 @@ it('transfers ownership transactionally and protects the final owner', function 
         ->toBe(MemberRole::Admin->spatieRoleName());
 
     expect(fn () => RemoveMemberAction::make()->handle($organization, $newOwner))
-        ->toThrow(AuthorizationException::class, 'Transfer organization ownership');
+        ->toThrow(AuthorizationException::class, 'Protected membership role.');
 });
 
 it('rejects an ownership transfer to a non-member target', function (): void {

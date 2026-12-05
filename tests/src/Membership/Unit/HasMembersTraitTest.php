@@ -137,12 +137,12 @@ it('cancels pending records and preserves terminal history when a subject is del
         ->and(DB::table('test_subject_members')
             ->where('test_subject_id', $subjectId)
             ->where('user_id', $this->user->getKey())
-            ->exists())->toBeTrue()
+            ->exists())->toBeFalse()
         ->and(User::query()->find($this->user->getKey()))->not->toBeNull();
 
     setPermissionsTeamId($subjectId);
     $this->user->unsetRelation('roles');
-    expect($this->user->hasRole(MemberRole::Viewer->spatieRoleName()))->toBeTrue();
+    expect($this->user->hasRole(MemberRole::Viewer->spatieRoleName()))->toBeFalse();
     setPermissionsTeamId(null);
 });
 
@@ -162,6 +162,7 @@ it('rolls back child cleanup when a deleting listener vetoes the subject delete'
         'invited_by' => $this->user->getKey(),
     ]);
 
+    AddMemberAction::make()->handle($this->subject, $this->user, MemberRole::Viewer);
     TestSubject::$vetoDeletion = true;
 
     expect($this->subject->delete())->toBeFalse();
@@ -170,7 +171,13 @@ it('rolls back child cleanup when a deleting listener vetoes the subject delete'
         ->and($pendingApplication->fresh()->status)->toBe(ApplicationStatus::Pending)
         ->and($pendingApplication->fresh()->cancelled_at)->toBeNull()
         ->and($pendingInvitation->fresh()->status)->toBe(InvitationStatus::Pending)
-        ->and($pendingInvitation->fresh()->revoked_at)->toBeNull();
+        ->and($pendingInvitation->fresh()->revoked_at)->toBeNull()
+        ->and($this->subject->members()->whereKey($this->user->getKey())->exists())->toBeTrue();
+
+    setPermissionsTeamId($this->subject->getKey());
+    $this->user->unsetRelation('roles');
+    expect($this->user->hasRole(MemberRole::Viewer->spatieRoleName()))->toBeTrue();
+    setPermissionsTeamId(null);
 });
 
 it('rolls back deletion and child cleanup with the caller transaction', function (): void {
