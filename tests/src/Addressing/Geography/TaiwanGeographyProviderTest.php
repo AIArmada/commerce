@@ -5,10 +5,12 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Taiwan\TaiwanGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 22 L1 areas with 368 townships under L1 parents', function (): void {
+it('ships 22 areas and 368 townships with verified county parent links', function (): void {
     $areas = app(TaiwanGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
     $l1 = $areas->where('level', 1);
+
     $l2 = $areas->where('level', 2);
 
     expect($areas)->toHaveCount(390)
@@ -21,12 +23,6 @@ it('ships 22 L1 areas with 368 townships under L1 parents', function (): void {
         ->and($byId->get('tw:city:hsinchu')->code)->toBe('HSZ')
         ->and($byId->get('tw:county:hsinchu-county')->code)->toBe('HSQ')
         ->and($byId->get('tw:special_municipality:taipei')->code)->toBe('TPE');
-});
-
-it('pins the B19 Chiayi/Hsinchu county reparenting', function (): void {
-    $areas = app(TaiwanGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
-    $l2 = $areas->where('level', 2);
 
     expect($l2->where('parentSourceId', 'tw:city:chiayi'))->toHaveCount(2)
         ->and($l2->where('parentSourceId', 'tw:county:chiayi-county'))->toHaveCount(18)

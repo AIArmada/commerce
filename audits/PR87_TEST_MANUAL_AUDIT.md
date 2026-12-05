@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **540/2411** files; 1871 pending. Full coverage is not claimed.
+Reviewed **575/2411** files; 1836 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 189 | 337 | In progress |
+| Addressing | 224 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 1 | 54 | In progress |
 | Affiliates | 1 | 135 | In progress |
@@ -701,6 +701,42 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/SenegalGeographyProviderTest.php` | `b85717aaf4a5fc692560ee63f0956c86cc412d55` | Consolidate | Merge repeated hierarchy fixture; retain raw CSV validation independently. |
 | `tests/src/Addressing/Geography/SeychellesGeographyProviderTest.php` | `504d104079d1a6f95d15c3c5aaa87c060ea239c5` | Consolidate | Merge repeated district materialization; keep local name forms and roster. |
 | `tests/src/Addressing/Geography/SierraLeoneGeographyProviderTest.php` | `37ef181c9a687ae80cff374782d05e9d4c95a812` | Consolidate | Merge hierarchy and naming checks; retain independent database seeding. |
+
+| `tests/src/Addressing/Geography/SloveniaGeographyProviderTest.php` | `a9fec9bbf69b11f1695ec4b1260278bc587362ee` | Consolidate | Merge municipality fixtures; preserve selector and postal contracts. |
+| `tests/src/Addressing/Geography/SolomonIslandsGeographyProviderTest.php` | `07be5a43b1bded1e63efb0ad36a99b6d0b116d15` | Consolidate | Merge first-level and ward fixture; preserve counts, codes and parent links. |
+| `tests/src/Addressing/Geography/SomaliaGeographyProviderTest.php` | `a07c187b5d078e278955be69fea8936ab9b39ba0` | Keep | Distinct region and district counts, codes and parent links. |
+| `tests/src/Addressing/Geography/SouthKoreaGeographyProviderTest.php` | `669724b90cfa6bf28b49e2df958798ce6eb01450` | Consolidate | Merge hierarchy fixtures; retain both positive and negative slug checks. |
+| `tests/src/Addressing/Geography/SouthSudanGeographyProviderTest.php` | `42e7339312588a08e6804ba7730a4e8f3aaca725` | Consolidate | Merge four hierarchy fixtures; preserve corrected names, retired slugs and exact parent counts. |
+| `tests/src/Addressing/Geography/SurinameGeographyProviderTest.php` | `1c51fae64949cb26f553efc71de6c4dc75912932` | Keep | Distinct district and resort counts and identity checks. |
+| `tests/src/Addressing/Geography/SwedenGeographyProviderTest.php` | `7256a0262664f1e21845fcd6724d8bc49793893a` | Keep | Independent naming and postcode remapping checks. |
+| `tests/src/Addressing/Geography/SwitzerlandGeographyProviderTest.php` | `50147e49347bae4341ebdaeced8587231b3f9065` | Consolidate | Merge repeated postal CSV fixture; preserve all primary and secondary mappings. |
+| `tests/src/Addressing/Geography/SyriaGeographyProviderTest.php` | `a5a3dff409376aca25592dfbff17e80689bc2aa7` | Keep | Distinct province and district counts and links. |
+| `tests/src/Addressing/Geography/TaiwanGeographyProviderTest.php` | `07ebc182579f3f9987074e560a4a67c451cba569` | Consolidate | Merge hierarchy fixtures; preserve county prefixes and postal primaries. |
+| `tests/src/Addressing/Geography/TajikistanGeographyProviderTest.php` | `88535d9d646192d1de7d9e518087684b95ed486e` | Consolidate | Merge region and district fixtures; retain independent absent postal-file contract. |
+| `tests/src/Addressing/Geography/TanzaniaGeographyProviderTest.php` | `d1616edc5e20971933a8b957b389890060b61876` | Keep | Distinct hierarchy and postcode corrections and exclusions. |
+| `tests/src/Addressing/Geography/ThailandGeographyProviderTest.php` | `2357e04ce2dfd3e7a9f272d10df8e0ed6aedcb5c` | Consolidate | Merge hierarchy fixtures; preserve independent alias and postal contracts. |
+| `tests/src/Addressing/Geography/TimorLesteGeographyProviderTest.php` | `9e4a5d78d43cb10d45f60012d7816e76e6b032fd` | Consolidate | Merge administrative-post fixture and per-parent counts. |
+| `tests/src/Addressing/Geography/TogoGeographyProviderTest.php` | `a9c4ee147df5cd8d188a3563e1466507b5982d99` | Keep | Distinct prefecture identities and per-region counts. |
+| `tests/src/Addressing/Geography/TongaGeographyProviderTest.php` | `44f1887b17da5ec2514e61e1b2f42444a9150240` | Consolidate | Merge district and division fixtures; preserve exact names and counts. |
+| `tests/src/Addressing/Geography/TrinidadAndTobagoGeographyProviderTest.php` | `e6a647ac8f4398f3f0dfd4e211e15f291e87436e` | Consolidate | Merge corporation fixture; retain exact codes and retired slugs. |
+| `tests/src/Addressing/Geography/TunisiaGeographyProviderTest.php` | `eec0fe65a21878cd03f17be4526173a2fa3cf9d3` | Keep | Keep hierarchy and postal distribution contracts distinct. |
+| `tests/src/Addressing/Geography/TurkmenistanGeographyProviderTest.php` | `1cbe23c451c1ea77edb55a3df3b6fe67359416cf` | Keep | Independent hierarchy and postal multi-link contracts. |
+| `tests/src/Addressing/Geography/TurksAndCaicosGeographyProviderTest.php` | `45464db839e3d8522c07f4926b814c308a01ccce` | Keep | Distinct district roster and code-only postal contract. |
+| `tests/src/Addressing/Geography/TuvaluGeographyProviderTest.php` | `ba4c5f15d1bfbbfb1060bf158531854bd46c6004` | Consolidate | Remove repeated Niutao code assertion; preserve exact roster, name and selector. |
+| `tests/src/Addressing/Geography/USMinorOutlyingIslandsGeographyProviderTest.php` | `e1edf70fad4258abbd19093a08291e983f26686c` | Keep | Exact island roster, types and codes. |
+| `tests/src/Addressing/Geography/USVirginIslandsGeographyProviderTest.php` | `f68f0518f65785801411c2ab7f4b3986f5238bf7` | Keep | Independent hierarchy and leading-zero postal mappings. |
+| `tests/src/Addressing/Geography/UgandaGeographyProviderTest.php` | `0ccbd6c0ca8633ee86bf4270097c85765619bd28` | Keep | Distinct city and district counts, identities and names. |
+| `tests/src/Addressing/Geography/UkraineGeographyProviderTest.php` | `2a0e42ab2dde3b634a9876fd8b9c936cc2c69275` | Consolidate | Merge hierarchy fixture; preserve level and type cardinalities and postal links. |
+| `tests/src/Addressing/Geography/UnitedArabEmiratesGeographyProviderTest.php` | `da6ad0c3689602532d05419742ad015eb249b0ef` | Keep | Keep independent provider and persisted seeding contracts. |
+| `tests/src/Addressing/Geography/UnitedKingdomGeographyProviderTest.php` | `c6dfbe33ba9c86e51095b9170f34132dc865558d` | Consolidate | Remove exact repeated E22 primary assertion; retain all other postal mappings. |
+| `tests/src/Addressing/Geography/UnitedStatesGeographyProviderTest.php` | `2947bbefd69c1db07fcd72633240400029aece33` | Keep | Independent county hierarchy, abbreviation and ZIP contracts. |
+| `tests/src/Addressing/Geography/VanuatuGeographyProviderTest.php` | `0bfcf6b440c9327e2c47b83732e1cfdf3c4ed5c6` | Consolidate | Merge hierarchy fixture and per-province counts; retain retired slug exclusions. |
+| `tests/src/Addressing/Geography/VenezuelaGeographyProviderTest.php` | `d94e90b2522f55f7f20e9618aff53cf888684a6c` | Consolidate | Merge hierarchy and rename fixture; preserve postal links. |
+| `tests/src/Addressing/Geography/VietnamGeographyProviderTest.php` | `0fef866f310da3daf7497f1c3c34042ec05bdf6e` | Consolidate | Merge repeated hierarchy fixtures; preserve separate postal and cross-source regression checks. |
+| `tests/src/Addressing/Geography/WallisAndFutunaGeographyProviderTest.php` | `3277778e690e287b66e4b0c8f3cd6fb0a1180e43` | Keep | Independent kingdom hierarchy and three postal primary mappings. |
+| `tests/src/Addressing/Geography/YemenGeographyProviderTest.php` | `485859db77b83fafabcf35341415bff67250f1d2` | Keep | Distinct governorate and district identity and parent checks. |
+| `tests/src/Addressing/Geography/ZambiaGeographyProviderTest.php` | `918cdc59280d0817ee82e062c988a8a3450ca5ac` | Consolidate | Merge repeated hierarchy fixture; retain exact codes and parent distribution. |
+| `tests/src/Addressing/Geography/ZimbabweGeographyProviderTest.php` | `6ce454e6ee2e30234d34a0f3e97948464e002175` | Consolidate | Merge hierarchy fixture; retain exact district distribution and exclusions. |
 
 ## Resume procedure
 

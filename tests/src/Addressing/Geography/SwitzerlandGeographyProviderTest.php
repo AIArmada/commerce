@@ -16,7 +16,7 @@ it('ships 26 cantons and 146 districts with corrected names', function (): void 
         ->and($byId->get('ch:district:moutier-district')->name)->toBe('Moutier District');
 });
 
-it('links 3177 codes with 3220 legs and 42 multis', function (): void {
+it('links 3177 codes with 3220 legs and verified post-reform mappings', function (): void {
     $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
     $source = new CsvPostalCodeSource('CH', $dir . '/switzerland-postal-codes.csv', $dir . '/switzerland-postal-code-areas.csv', 'aiarmada.addressing.switzerland');
 
@@ -28,13 +28,6 @@ it('links 3177 codes with 3220 legs and 42 multis', function (): void {
 
     expect($byCode)->toHaveCount(3177)
         ->and($byCode->filter(fn ($legs) => $legs->count() > 1))->toHaveCount(42);
-});
-
-it('pins post-reform links: Moutier, Clavaleyres, campus code', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('CH', $dir . '/switzerland-postal-codes.csv', $dir . '/switzerland-postal-code-areas.csv', 'aiarmada.addressing.switzerland');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
 
     expect($byCode->get('2740')->where('isPrimary', true)->first()->areaSourceId)->toBe('ch:district:moutier-district')
         ->and($byCode->get('2740'))->toHaveCount(2)

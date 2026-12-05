@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Vanuatu\VanuatuGeographyProvider;
 
-it('ships 6 ISO-coded provinces with 67 level-2 areas', function (): void {
+it('ships six provinces and 67 councils with verified parent links', function (): void {
     $areas = app(VanuatuGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
     $l2 = $areas->where('level', 2);
 
     expect($areas->where('type', 'province'))->toHaveCount(6)
@@ -18,11 +19,6 @@ it('ships 6 ISO-coded provinces with 67 level-2 areas', function (): void {
         ->and($byId->get('vu:province:shefa')->code)->toBe('SEE')
         ->and($byId->get('vu:province:tafea')->code)->toBe('TAE')
         ->and($byId->get('vu:province:torba')->code)->toBe('TOB');
-});
-
-it('pins the verified VU tree of 10/10/10/18/12/7 councils', function (): void {
-    $areas = app(VanuatuGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('parentSourceId', 'vu:province:malampa'))->toHaveCount(10)
         ->and($areas->where('parentSourceId', 'vu:province:penama'))->toHaveCount(10)
