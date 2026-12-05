@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **644/2411** files; 1767 pending. Full coverage is not claimed.
+Reviewed **652/2411** files; 1759 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 293 | 337 | In progress |
+| Addressing | 301 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 1 | 54 | In progress |
 | Affiliates | 1 | 135 | In progress |
@@ -809,6 +809,15 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/GooglePlaces/PhaseB1AddressingAndGooglePlacesTest.php` | `23a5fa8422d976e893381466355b904be5d28585` | Keep | Keep direct deletion guard, role validation, form state and integrated Google selection paths. |
 | `tests/src/Addressing/Models/AddressAreaAssignmentIntegrityTest.php` | `683e95bdc72a9e472a890bf48d64094b3dbb5da0` | Keep | Preserve unrelated field change, state validity, country change and numeric zero role regressions. |
 | `tests/src/Addressing/GeographyData/AddressFormatLineCoverageTest.php` | `23d7426f2d41e3f406d90a8ecb3db09c589e1fa0` | Keep | Keep exhaustive line activation and whitespace purity across country and field variants. |
+
+| `tests/src/Addressing/Geography/SaudiArabiaGeographyProviderTest.php` | `768559b9548a6cc41d00d9d13f78039ff55ac197` | Keep | Distinct exact region/governorate hierarchy, Wasel links and suffix lookup keys. |
+| `tests/src/Addressing/Geography/SerbiaGeographyProviderTest.php` | `82a2fd9dabed669dbb14bd27536cc0b08d7e45cf` | Consolidate | Merge duplicate CSV source setup; preserve every operator-confirmed postcode, primary and secondary attribution. |
+| `tests/src/Addressing/Geography/SlovakiaGeographyProviderTest.php` | `536c9276c42c8c18087d47a8aa0f66e0a24249e4` | Consolidate | Remove duplicate Kosice primary cardinality assertion already enforced by grouped primary counts; retain all regional and district checks. |
+| `tests/src/Addressing/Geography/SpainGeographyProviderTest.php` | `15a32ee0eef07b8b0b1751ca5dae74d885a0b8b6` | Keep | Distinct hierarchy and postcode overlay, exact dual mappings, retired codes and distribution. |
+| `tests/src/Addressing/Geography/SriLankaGeographyProviderTest.php` | `d97102311ef1d080acb57d2d04741ff716dcf396` | Consolidate | Merge hierarchy fixture, remove repeated district count and preserve Ampara parent regression. |
+| `tests/src/Addressing/Geography/SudanGeographyProviderTest.php` | `f0a418e25f6d4cf2e944c7affcf6927e3589dfb0` | Keep | Distinct complete state codes, districts, exact dual postal links and distribution. |
+| `tests/src/Addressing/Geography/TurkiyeGeographyProviderTest.php` | `54b2bfc6fd9f49fec4061eef8f7dfb07858a85d9` | Keep | Distinct full province/district census and primary/secondary postcode links. |
+| `tests/src/Addressing/Geography/UzbekistanGeographyProviderTest.php` | `9b797908a06d8ffbfbccb38bd40348039c920249` | Consolidate | Merge repeated hierarchy fixture, preserving corrected spelling and rejected slug. |
 
 ## Resume procedure
 

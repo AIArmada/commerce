@@ -77,8 +77,7 @@ it('bundles the 3480 GeoNames SK codes as 3514 district/region links', function 
         ->and($primary('045 23'))->toBe('sk:district:kosice-okolie')
         ->and($primary('044 54'))->toBe('sk:district:kosice-ii');
 
-    expect($primary('040 02'))->toBe('sk:region:kosice')
-        ->and($postcodes->where('isPrimary', true)->where('areaSourceId', 'sk:region:kosice'))->toHaveCount(215);
+    expect($primary('040 02'))->toBe('sk:region:kosice');
 
     $secondary = static fn (string $code): array => $byCode->get($code)->where('isPrimary', false)->pluck('areaSourceId')->all();
 
