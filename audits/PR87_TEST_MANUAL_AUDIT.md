@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **353/2411** files; 2058 pending. Full coverage is not claimed.
+Reviewed **370/2411** files; 2041 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 21 | 337 | In progress |
+| Addressing | 38 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -496,6 +496,24 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/BahrainGeographyProviderTest.php` | `cf9cd41e4ba95d4ed3b4cc1727f6ebc3cfe402b8` | Keep | Governorate codes and exact postal format, mappings and distribution. |
 | `tests/src/Addressing/Geography/BangladeshGeographyProviderTest.php` | `a5524204999a0ac7919f05719c6149bc55ff0e05` | Keep | Division and district hierarchy, canonical names, postal fills and exclusions. |
 | `tests/src/Addressing/Geography/BarbadosGeographyProviderTest.php` | `2d66d500cc00842b39e325dd69aebd6f3a3d832a` | Keep | Parish codes and all nine secondary postcode assignments, relationship type and distribution. |
+
+| `tests/src/Addressing/Geography/BermudaGeographyProviderTest.php` | `288ba9159fa9377f9fd75750326f11c255ea7b1e` | Consolidate | Share parish and municipality source; retain canonical names and codes. |
+| `tests/src/Addressing/Geography/BhutanGeographyProviderTest.php` | `1cd3ca518dbec0fd679aa79db504e5f678eda51e` | Consolidate | Share district and gewog hierarchy source, preserve all parent and postal assertions. |
+| `tests/src/Addressing/Geography/BoliviaGeographyProviderTest.php` | `2e7eba7fb8fe4ce8e97ff586625c80a6297708f4` | Consolidate | Share province and department source for codes, names and parent counts. |
+| `tests/src/Addressing/Geography/BosniaAndHerzegovinaGeographyProviderTest.php` | `7e4b2902752c792807428d2f4326b4067cc07147` | Consolidate | Share postal source for remaps, dual operator links and exclusions. |
+| `tests/src/Addressing/Geography/BruneiGeographyProviderTest.php` | `abcc30e8959b78d92eeeac65d48f554d7a35ba3f` | Consolidate | Share postal source and remove repeated BK1711 mapping; preserve exclusions and aliases. |
+| `tests/src/Addressing/Geography/BotswanaGeographyProviderTest.php` | `a59459f28685f044d6e8c1a8323ad9edd6305816` | Consolidate | Share area source and remove duplicate level-one count; preserve Orapa and spelling. |
+| `tests/src/Addressing/Geography/BelgiumGeographyProviderTest.php` | `7a05135a880dfa2d42ed461ee65b846c909e9a7b` | Keep | Region and province codes, exact postal mappings, exclusions and distribution. |
+| `tests/src/Addressing/Geography/BelizeGeographyProviderTest.php` | `d8716f956266259e9c4abc15ad2cb1fbd04303ef` | Keep | All six district codes and level/type contract. |
+| `tests/src/Addressing/Geography/BeninGeographyProviderTest.php` | `0246343234afa0d33bbab2d55df39b7b924aa684` | Keep | Department and commune composition, names and parent links. |
+| `tests/src/Addressing/Geography/BrazilGeographyProviderTest.php` | `ff93b8773a28b1a1024f0a395ea46cd50159d826` | Keep | Distinct UF aliases and postal renumbering and link uniqueness. |
+| `tests/src/Addressing/Geography/BulgariaGeographyProviderTest.php` | `691d91ce5e10070844da49f1a956683b5568d1ac` | Keep | Distinct hierarchy and postal renumbering, duals and exclusions. |
+| `tests/src/Addressing/Geography/BurundiGeographyProviderTest.php` | `73bc0eed74185a43d10a5314f73f92d46a65db7e` | Keep | Post-reform province codes and commune distribution. |
+| `tests/src/Addressing/Geography/CambodiaGeographyProviderTest.php` | `db3add47a309122e93fd33039e82de09a74b25fc` | Keep | Distinct roles, disambiguated hierarchy and postal mappings. |
+| `tests/src/Addressing/Geography/CameroonGeographyProviderTest.php` | `e526c2e1dd9c17339f2bd57cdb5b63901c6d9d52` | Keep | Region and department distribution, codes and parents. |
+| `tests/src/Addressing/Geography/CanadaGeographyProviderTest.php` | `337b66913d68f3bb172519a2de8f99a530893871` | Keep | Distinct abbreviations, municipality name, FSA links and exclusions. |
+| `tests/src/Addressing/Geography/CaribbeanNetherlandsGeographyProviderTest.php` | `01836ddcb8ea4ccb99688ba32f5a74f2395479f9` | Keep | Special municipality hierarchy, codes and canonical name. |
+| `tests/src/Addressing/Geography/ChadGeographyProviderTest.php` | `ddd4ef61c291d75755958420994f89fcd7805046` | Keep | Province and department distribution, codes and parent links. |
 
 ## Resume procedure
 
