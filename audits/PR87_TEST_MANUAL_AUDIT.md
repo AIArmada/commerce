@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **734/2411** files; 1677 pending. Full coverage is not claimed.
+Reviewed **760/2411** files; 1651 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -28,19 +28,19 @@ Reviewed **734/2411** files; 1677 pending. Full coverage is not claimed.
 | CommerceSupport | 22 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 0 | 34 | Pending |
+| Communications | 3 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 0 | 26 | Pending |
+| Customers | 1 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
-| Docs | 1 | 36 | In progress |
-| Engagement | 1 | 21 | In progress |
+| Docs | 10 | 36 | In progress |
+| Engagement | 4 | 21 | In progress |
 | Events | 51 | 81 | In progress |
-| Feedback | 1 | 15 | In progress |
-| FilamentAddressing | 0 | 16 | Pending |
-| FilamentAffiliateNetwork | 0 | 10 | Pending |
-| FilamentAffiliates | 0 | 42 | Pending |
+| Feedback | 2 | 15 | In progress |
+| FilamentAddressing | 4 | 16 | In progress |
+| FilamentAffiliateNetwork | 2 | 10 | In progress |
+| FilamentAffiliates | 3 | 42 | In progress |
 | FilamentAuthz | 1 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
 | FilamentCart | 6 | 31 | In progress |
@@ -903,6 +903,33 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/CommerceSupport/UserPreferencesPersistenceTest.php` | `7b197dc4fe0237f6e5313f2ea9c988fbb2ef0d90` | Keep | Three unpersisted-user mutation rejection contracts. |
 | `tests/src/CommerceSupport/ValidatesConfigurationTest.php` | `e50da318bc66dbccc310d894e2551b7738bb5525` | Keep | Disabled console validation and enabled missing configuration rejection. |
 | `tests/src/CommerceSupport/WebhookRequestDataTest.php` | `dcf6125feda613e21681b50980fc123672d69785` | Keep | DTO rejection and request mapper filtering of malformed headers. |
+
+| `tests/src/Communications/AuditableCommunicationTest.php` | `c1e5d542c62f048366d346f75859a847503f49c6` | Consolidate | One model fixture verifies metadata casts and configured-model auditing toggle. |
+| `tests/src/Communications/DestinationEncryptionTest.php` | `95d845b24e4d540da7a1d1d96b17052182afa2ee` | Keep | Actual ciphertext at rest, decryption and serialization secrecy. |
+| `tests/src/Communications/MigrationConfigTest.php` | `676ea2ab476964ab717808434a8c511473c3933d` | Keep | All communication migration config keys and legacy prefix rejection. |
+| `tests/src/Customers/CustomerAuditingAndActivityCoverageTest.php` | `e0212b8a73cdd4400b17f7478483044c56f44b1c` | Consolidate | One model contract loop preserves customer, group, segment audit and note logging checks. |
+| `tests/src/Docs/Arch/PackageArchTest.php` | `63614c4541ccf541c64a4296089aaecc6c66236a` | Keep | Package architecture boundaries. |
+| `tests/src/Docs/Feature/DocBodyUpdateTest.php` | `df63a44eda3cab01e48e3b8d8ca43b003d9d0828` | Keep | Separate rich array, HTML normalization and blank clearing persistence scenarios. |
+| `tests/src/Docs/Feature/DocsInvoiceRendererTest.php` | `a030ef537485f63cbd4235e63ff4c1b0bbd5196e` | Keep | Repeated render verifies transient document and no database duplicates. |
+| `tests/src/Docs/Feature/DocumentEmailTemplatesTest.php` | `befd27f41dd2cb4df04c4bd9651c4fc6dfbe29e0` | Keep | Template owner-field rejection, duplication uniqueness, bounds, invalid trigger and removal. |
+| `tests/src/Docs/ModelsAuditingAndActivityCoverageTest.php` | `f3045a954dd6224dd59f3e0caf6ad465a55b567c` | Keep | Already consolidated auditing contract across distinct models. |
+| `tests/src/Docs/Unit/Enums/ResetFrequencyTest.php` | `d9b634df1b0b006ef557584b695722add0f017ff` | Consolidate | Freeze clock once for three period keys and always restore it. |
+| `tests/src/Docs/Unit/Models/DocShareLinkSerializationTest.php` | `fde0872613ba4a86a3ac350326e56954b8546c50` | Keep | Token hash and all serialization leak boundaries. |
+| `tests/src/Docs/Unit/Numbering/DocumentNumberRegistryTest.php` | `8cf8ef0334958c4ec876ecc72183445265681b15` | Keep | Lazy config strategy resolution. |
+| `tests/src/Docs/Unit/States/DocStatusContractTest.php` | `2c9227d14b02004270a1ff977d6f78e22b4d7ba7` | Keep | Exact persisted status vocabulary and state round-trip. |
+| `tests/src/Engagement/BookmarkServiceTest.php` | `69537de271534b7380073cac12d3548c214810d9` | Consolidate | Creation and removal verify the same persisted bookmark; retain archive restore regression. |
+| `tests/src/Engagement/FollowServiceTest.php` | `236ace11f6bcdd0b659f505e3d5b7f5d8ca81b98` | Strengthen | Merge creation with idempotency; verify same record, exact persisted unfollow and no duplicate removal event after mute. |
+| `tests/src/Engagement/MigrationLintTest.php` | `1007944a538e3ed69593db8940d332303eb9e349` | Consolidate | Single source traversal preserves all schema convention checks. |
+| `tests/src/Feedback/FeedbackTransactionTest.php` | `0872115616f465cde7535097473120fd72cdc422` | Keep | Invalid nested template must roll back persisted form. |
+| `tests/src/FilamentAddressing/AddressResourceDisabledByDefaultTest.php` | `e28061af8b44dad257304c57aeb52f3727ec5685` | Keep | Actual export action toggle in both configurations. |
+| `tests/src/FilamentAddressing/Arch/PackageArchTest.php` | `05e06914f9c59c227ff6ef2cab46696cd70d9dd2` | Keep | Package-specific architecture guard. |
+| `tests/src/FilamentAddressing/PostalCodeResourceTest.php` | `fb34dbb7ef501b8a92ef9204cebc18a958eab5ed` | Keep | Default resource registration and read-only route exclusion. |
+| `tests/src/FilamentAddressing/TableColumnOrderTest.php` | `79e39f67d67c51984243686ab55f0ce93a215308` | Keep | Actual identity column order across distinct tables. |
+| `tests/src/FilamentAffiliateNetwork/Feature/AffiliateOfferResourceTest.php` | `5041d8dcd3660302676d64770c507785f8c5a1bc` | Keep | Already consolidated resource route and relation contracts. |
+| `tests/src/FilamentAffiliateNetwork/Feature/FilamentAffiliateNetworkServiceProviderTest.php` | `f22d7f94a84bfa894ac1b831d7db8521035bdf65` | Keep | Provider discovery and navigation config smoke checks. |
+| `tests/src/FilamentAffiliates/Unit/AffiliatePayoutCreateTest.php` | `7e9b4a0817f4a24a14e1b97a42b2df625b08c8b3` | Keep | Permission gating and distinct payout route registration. |
+| `tests/src/FilamentAffiliates/Unit/CommissionRateInputTest.php` | `f9733f1a654af438a922c663675a15af48d65f45` | Keep | Exact fixed and percentage unit conversion, currency precision and invalid inputs. |
+| `tests/src/FilamentAffiliates/Unit/FilamentAffiliatesServiceProviderTest.php` | `5d78d00c3acfe85ea582d5a2565afa6ec0f8e512` | Strengthen | Replace class auto-resolution checks with actual model-to-policy Gate lookup; preserve singleton contracts. |
 
 ## Resume procedure
 
