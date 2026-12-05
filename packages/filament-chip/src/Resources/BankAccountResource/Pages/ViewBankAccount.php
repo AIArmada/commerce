@@ -66,7 +66,7 @@ final class ViewBankAccount extends ViewRecord
                             ->send();
                     }
                 })
-                ->visible(fn (): bool => $this->getRecord()->getAttribute('revoked_at') === null),
+                ->visible(fn (): bool => $this->getRecord()->getAttribute('deleted_at') === null),
         ];
     }
 }

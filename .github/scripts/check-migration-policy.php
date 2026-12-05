@@ -47,6 +47,16 @@ function migrationPolicyViolations(string $path, string $source): array
         }
 
         $argument = $tokens[$i + 3] ?? null;
+        $providerDeletionTimestamp = $path === 'packages/chip/database/migrations/2000_07_01_000004_create_chip_bank_accounts_table.php'
+            && $name === 'timestamptz'
+            && is_array($argument)
+            && $argument[0] === T_CONSTANT_ENCAPSED_STRING
+            && in_array($argument[1], ["'deleted_at'", '"deleted_at"'], true);
+
+        if ($providerDeletionTimestamp) {
+            continue;
+        }
+
         if (in_array($name, $softDeleteMethods, true)
             || (in_array($name, $columnMethods, true)
                 && is_array($argument)

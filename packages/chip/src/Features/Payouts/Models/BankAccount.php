@@ -37,7 +37,7 @@ class BankAccount extends ChipIntegerModel
         'is_crediting_account',
         'created_at',
         'updated_at',
-        'revoked_at',
+        'deleted_at',
         'rejection_reason',
     ];
 
@@ -71,7 +71,7 @@ class BankAccount extends ChipIntegerModel
         return [
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
-            'revoked_at' => 'datetime',
+            'deleted_at' => 'datetime',
             'is_debiting_account' => 'boolean',
             'is_crediting_account' => 'boolean',
         ];

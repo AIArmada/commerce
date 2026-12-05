@@ -98,7 +98,7 @@ it('rejects invalid and overflowing payout amounts before contacting CHIP', func
         ->toThrow(ChipValidationException::class);
 })->with(['0', '-1', '1e3', '10.291', '99999999999999999999999.99']);
 
-it('retains a revoked account as evidence and denies further payouts and deletion', function (): void {
+it('retains a deleted provider account as evidence and denies further payouts and deletion', function (): void {
     $account = BankAccount::query()->create([
         'id' => 85,
         'status' => 'verified',
@@ -115,15 +115,15 @@ it('retains a revoked account as evidence and denies further payouts and deletio
 
     (new DeleteBankAccount($service))->handle(85);
 
-    expect($account->fresh()->getAttribute('revoked_at'))->not->toBeNull()
-        ->and(Schema::hasColumn('chip_bank_accounts', 'deleted_at'))->toBeFalse();
+    expect($account->fresh()->getAttribute('deleted_at'))->not->toBeNull()
+        ->and(Schema::hasColumn('chip_bank_accounts', 'deleted_at'))->toBeTrue();
     expect(fn () => (new CreateSendInstruction($service))->handle('10.29', 85, 'Payment', 'payout-50', 'test@example.com'))
         ->toThrow(ChipValidationException::class);
     expect(fn () => (new DeleteBankAccount($service))->handle(85))
         ->toThrow(AuthorizationException::class);
 });
 
-it('maps the provider deletion timestamp to the local revocation timestamp', function (): void {
+it('persists the provider deletion timestamp without renaming it', function (): void {
     $remote = BankAccountData::from([
         'id' => 86,
         'status' => 'verified',
@@ -143,7 +143,7 @@ it('maps the provider deletion timestamp to the local revocation timestamp', fun
 
     $account = (new CreateBankAccount($service))->handle('MBBEMYKL', '123456789', 'Test Recipient', 'recipient-86');
 
-    expect($account->fresh()->getAttribute('revoked_at')->toISOString())->toBe('2026-01-02T00:00:00.000000Z');
+    expect($account->fresh()->getAttribute('deleted_at')->toISOString())->toBe('2026-01-02T00:00:00.000000Z');
     expect(fn () => (new CreateSendInstruction($service))->handle('10.29', 86, 'Payment', 'payout-50', 'test@example.com'))
         ->toThrow(ChipValidationException::class);
 });

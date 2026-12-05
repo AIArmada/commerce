@@ -24,12 +24,7 @@ final readonly class CreateBankAccount
 
         $remote = $this->send->createBankAccount($bankCode, $accountNumber, $accountHolderName, $reference);
         $account = new BankAccount;
-        $attributes = $remote->toArray();
-        unset($attributes['deleted_at']);
-        $account->fill(array_replace($attributes, [
-            'reference' => $remote->reference ?? $reference,
-            'revoked_at' => $remote->getDeletedAt(),
-        ]));
+        $account->fill(array_replace($remote->toArray(), ['reference' => $remote->reference ?? $reference]));
 
         if ($owner !== null) {
             $account->assignOwner($owner);

@@ -31,7 +31,7 @@ return new class extends Migration
 
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
-            $table->timestampTz('revoked_at')->nullable();
+            $table->timestampTz('deleted_at')->nullable();
 
             $table->text('rejection_reason')->nullable();
 

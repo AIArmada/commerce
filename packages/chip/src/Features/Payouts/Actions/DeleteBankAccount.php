@@ -19,7 +19,7 @@ final readonly class DeleteBankAccount
         $account = BankAccount::query()
             ->forOwner(OwnerContext::CURRENT, false)
             ->whereKey($accountId)
-            ->whereNull('revoked_at')
+            ->whereNull('deleted_at')
             ->first();
 
         if ($account === null) {
@@ -28,6 +28,6 @@ final readonly class DeleteBankAccount
 
         $this->send->deleteBankAccount($accountId);
 
-        $account->forceFill(['revoked_at' => CarbonImmutable::now()])->save();
+        $account->forceFill(['deleted_at' => CarbonImmutable::now()])->save();
     }
 }
