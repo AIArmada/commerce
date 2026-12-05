@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\AcceptInvitationAction;
 use AIArmada\Membership\Actions\InviteMemberAction;
+use AIArmada\Membership\Actions\RevokeInvitationAction;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
@@ -313,4 +314,33 @@ it('can reissue and expire invitations for the same recipient repeatedly', funct
     expect($first->fresh()->status)->toBe(InvitationStatus::Expired)
         ->and($second->fresh()->status)->toBe(InvitationStatus::Expired)
         ->and($third->fresh()->status)->toBe(InvitationStatus::Pending);
+});
+
+it('recovers a committed invitation after a failed delivery by revoking and reissuing', function (): void {
+    $issue = fn (): MembershipInvitation => InviteMemberAction::run(
+        $this->subject,
+        '+60123456789',
+        MemberRole::Viewer,
+        $this->inviter,
+        channel: FakeInvitationChannel::CHANNEL,
+    );
+
+    $this->fakeChannel->failDelivery = true;
+    expect($issue)->toThrow(RuntimeException::class, 'Invitation delivery failed.');
+
+    $failed = MembershipInvitation::query()->sole();
+    expect($failed->status)->toBe(InvitationStatus::Pending);
+    Event::assertNotDispatched(MembershipInvitationSent::class);
+    expect($issue)->toThrow(PendingInvitationExistsException::class);
+
+    RevokeInvitationAction::run($failed, $this->inviter);
+    $this->fakeChannel->failDelivery = false;
+    $replacement = $issue();
+
+    expect($failed->fresh()->status)->toBe(InvitationStatus::Revoked)
+        ->and($replacement->getKey())->not->toBe($failed->getKey())
+        ->and($replacement->matchesToken($this->fakeChannel->deliveries[0]->token))->toBeFalse()
+        ->and($replacement->matchesToken($this->fakeChannel->deliveries[1]->token))->toBeTrue()
+        ->and(MembershipInvitation::query()->where('status', InvitationStatus::Pending)->count())->toBe(1);
+    Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });

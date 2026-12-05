@@ -446,6 +446,7 @@ jobs:
             tests/src/Communications/Engine \
             tests/src/Orders/Engine \
             tests/src/Signals/Feature/Engine \
+            tests/src/Membership/MembershipPostgresConcurrencyTest.php \
             tests/src/Rewards/Core/RewardCoreRaceTest.php \
             tests/src/Rewards/Ledgers/RewardLedgerRaceTest.php \
             tests/src/Rewards/Ledgers/RewardPayoutPostgresRaceTest.php \
