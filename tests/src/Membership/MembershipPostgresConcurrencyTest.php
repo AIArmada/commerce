@@ -218,7 +218,7 @@ it('enforces the actual migration partial index independently of the action', fu
         ->toThrow(UniqueConstraintViolationException::class);
 
     DB::setDefaultConnection('membership_first');
-    $invite->transitionStatusTo(InvitationStatus::Revoked)->save();
+    $invite->transitionStatusTo(InvitationStatus::Revoked, User::query()->findOrFail($this->inviterId))->save();
 
     DB::setDefaultConnection('membership_second');
     expect($this->createInvitation($attributes)->status)->toBe(InvitationStatus::Pending);

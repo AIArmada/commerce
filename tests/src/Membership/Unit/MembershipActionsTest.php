@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
+use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -333,4 +335,48 @@ it('protects initial ownership and transfers it only between existing members', 
     expect($this->subject->members()->wherePivot('role', MemberRole::Owner->spatieRoleName())->sole()->is($target))->toBeTrue()
         ->and($this->subject->members()->whereKey($this->user->getKey())->sole()->pivot->role)->toBe(MemberRole::Admin->spatieRoleName())
         ->and(fn () => TransferOwnershipAction::make()->handle($this->subject, $this->user, $target))->toThrow(AuthorizationException::class);
+});
+
+it('rolls back both ownership role changes when authz assignment fails', function (): void {
+    $target = User::query()->create(['name' => 'New owner', 'email' => 'new-owner@example.com', 'password' => 'secret']);
+
+    AddMemberAction::make()->bootstrapOwner($this->subject, $this->user);
+    AddMemberAction::run($this->subject, $target, MemberRole::Viewer);
+
+    $api = Mockery::mock(RoleAdministrationApi::class);
+    $api->shouldReceive('revokeRole')->once();
+    $api->shouldReceive('ensureRole')->once()->andReturn(new RoleRecord('role-id', 'admin', 'web', (string) $this->subject->getKey()));
+    $api->shouldReceive('assignRole')->once()->andThrow(new RuntimeException('Assignment failed'));
+    $this->app->instance(RoleAdministrationApi::class, $api);
+
+    expect(fn () => TransferOwnershipAction::run($this->subject, $this->user, $target))
+        ->toThrow(RuntimeException::class, 'Assignment failed')
+        ->and($this->subject->members()->whereKey($this->user->getKey())->sole()->pivot->role)->toBe(MemberRole::Owner->spatieRoleName())
+        ->and($this->subject->members()->whereKey($target->getKey())->sole()->pivot->role)->toBe(MemberRole::Viewer->spatieRoleName());
+});
+
+it('removes membership pivots and mapped roles during subject deletion but preserves users', function (): void {
+    AddMemberAction::make()->bootstrapOwner($this->subject, $this->user);
+
+    TestSubject::$vetoDeletion = true;
+
+    try {
+        expect($this->subject->delete())->toBeFalse()
+            ->and($this->subject->members()->count())->toBe(1);
+    } finally {
+        TestSubject::$vetoDeletion = false;
+    }
+
+    expect($this->subject->delete())->toBeTrue()
+        ->and($this->subject->members()->count())->toBe(0)
+        ->and(User::query()->whereKey($this->user->getKey())->exists())->toBeTrue();
+
+    setPermissionsTeamId($this->subject->getKey());
+
+    try {
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Owner->spatieRoleName()))->toBeFalse();
+    } finally {
+        setPermissionsTeamId(null);
+    }
 });
