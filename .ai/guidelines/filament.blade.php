@@ -10,14 +10,7 @@
 ## Navigation
 
 ### Config Standard
-Every `filament-*` package MUST use a nested `navigation.group` key in its config file:
-
-```php
-// config/filament-xxx.php
-'navigation' => [
-    'group' => 'Default Group Name',
-],
-```
+The navigation policy check requires the canonical package config to declare `navigation.group` (relation-manager-only Filament Membership has no panel navigation config).
 
 Settings pages use `navigation.settings_group` instead of `navigation.group`.
 

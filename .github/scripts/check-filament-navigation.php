@@ -104,11 +104,109 @@ function flatNavigationGroupLines(string $source): array
     return $lines;
 }
 
+function navigationArrayEntries(array $tokens, int $offset): ?array
+{
+    if (navigationTokenIs($tokens[$offset] ?? null, T_ARRAY)) {
+        $offset++;
+        if (($tokens[$offset] ?? null) !== '(') {
+            return null;
+        }
+    } elseif (($tokens[$offset] ?? null) !== '[') {
+        return null;
+    }
+
+    $entries = [];
+    $stack = [$tokens[$offset] === '[' ? ']' : ')'];
+    $atKey = true;
+    $closing = ['[' => ']', '(' => ')', '{' => '}'];
+
+    for ($cursor = $offset + 1; isset($tokens[$cursor]); $cursor++) {
+        $token = $tokens[$cursor];
+        if (count($stack) === 1 && $atKey && navigationTokenIs($token, T_CONSTANT_ENCAPSED_STRING)
+            && navigationTokenIs($tokens[$cursor + 1] ?? null, T_DOUBLE_ARROW)) {
+            $entries[] = [substr($token[1], 1, -1), $cursor + 2];
+        }
+        if (count($stack) === 1) {
+            $atKey = $token === ',';
+        }
+        if (is_string($token) && isset($closing[$token])) {
+            $stack[] = $closing[$token];
+        } elseif (is_string($token) && in_array($token, [']', ')', '}'], true)) {
+            if (array_pop($stack) !== $token) {
+                return null;
+            }
+            if ($stack === []) {
+                return ['entries' => $entries, 'end' => $cursor];
+            }
+        } elseif (is_array($token) && in_array($token[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true)) {
+            $stack[] = '}';
+        }
+    }
+
+    return null;
+}
+
+function navigationConfigErrors(string $source): array
+{
+    $tokens = navigationTokens($source);
+    $depth = 0;
+    $root = null;
+    foreach ($tokens as $index => $token) {
+        if ($depth === 0 && navigationTokenIs($token, T_RETURN)) {
+            $root = navigationArrayEntries($tokens, $index + 1);
+            break;
+        }
+        if (in_array($token, ['{', '(', '['], true)) {
+            $depth++;
+        } elseif (in_array($token, ['}', ')', ']'], true)) {
+            $depth--;
+        }
+    }
+
+    if ($root === null || ($tokens[$root['end'] + 1] ?? null) !== ';') {
+        return ['Canonical config must return a literal array.'];
+    }
+
+    $navigation = array_values(array_filter($root['entries'], static fn (array $entry): bool => $entry[0] === 'navigation'));
+    if (count($navigation) !== 1) {
+        return ['Expected exactly one root navigation key.'];
+    }
+
+    $nested = navigationArrayEntries($tokens, $navigation[0][1]);
+    if ($nested === null || ! in_array($tokens[$nested['end'] + 1] ?? null, [',', ']', ')'], true)) {
+        return ['Navigation config must be a literal nested array.'];
+    }
+
+    $groups = array_values(array_filter($nested['entries'], static fn (array $entry): bool => $entry[0] === 'group'));
+
+    return count($groups) === 1 ? [] : ['Expected exactly one navigation.group key.'];
+}
+
+function canonicalNavigationConfig(string $package): ?string
+{
+    $name = basename($package);
+    if ($name === 'filament-membership' && ! is_dir($package . '/config')) {
+        return null;
+    }
+
+    return $package . '/config/' . $name . '.php';
+}
+
 function checkFilamentNavigation(string $root): int
 {
     $checked = 0;
     $violations = 0;
     foreach (glob($root . '/packages/filament-*', GLOB_ONLYDIR) ?: [] as $package) {
+        if (! is_file($package . '/composer.json')) {
+            continue;
+        }
+
+        $canonical = canonicalNavigationConfig($package);
+        if ($canonical !== null && ! is_file($canonical)) {
+            fwrite(STDERR, substr($canonical, strlen($root) + 1) . ": missing canonical navigation config.\n");
+            $violations++;
+        }
+
         foreach (['src', 'config'] as $directory) {
             $path = $package . '/' . $directory;
             if (! is_dir($path)) {
@@ -126,6 +224,12 @@ function checkFilamentNavigation(string $root): int
                     throw new RuntimeException('Cannot read ' . $file->getPathname());
                 }
                 $checked++;
+                if ($file->getPathname() === $canonical) {
+                    foreach (navigationConfigErrors($source) as $error) {
+                        fwrite(STDERR, substr($canonical, strlen($root) + 1) . ': ' . $error . "\n");
+                        $violations++;
+                    }
+                }
                 $lines = $directory === 'src' ? staticNavigationGroupLines($source) : flatNavigationGroupLines($source);
                 foreach ($lines as $line) {
                     $message = $directory === 'src' ? 'Use config-driven navigation instead of a static $navigationGroup declaration.' : 'Use nested navigation.group instead of a flat navigation_group config key.';
