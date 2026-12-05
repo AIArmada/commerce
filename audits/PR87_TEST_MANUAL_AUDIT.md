@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **652/2411** files; 1759 pending. Full coverage is not claimed.
+Reviewed **661/2411** files; 1750 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 301 | 337 | In progress |
+| Addressing | 310 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 1 | 54 | In progress |
 | Affiliates | 1 | 135 | In progress |
@@ -818,6 +818,16 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/SudanGeographyProviderTest.php` | `f0a418e25f6d4cf2e944c7affcf6927e3589dfb0` | Keep | Distinct complete state codes, districts, exact dual postal links and distribution. |
 | `tests/src/Addressing/Geography/TurkiyeGeographyProviderTest.php` | `54b2bfc6fd9f49fec4061eef8f7dfb07858a85d9` | Keep | Distinct full province/district census and primary/secondary postcode links. |
 | `tests/src/Addressing/Geography/UzbekistanGeographyProviderTest.php` | `9b797908a06d8ffbfbccb38bd40348039c920249` | Consolidate | Merge repeated hierarchy fixture, preserving corrected spelling and rejected slug. |
+
+| `tests/src/Addressing/Actions/UpdateAddressAttachmentActionTest.php` | `e98a363aac3d68158e9eac5c572ebf853c9e9c72` | Keep | Retain distinct identity and metadata preservation, explicit null, duplicate rejection, selected detach and three observer veto paths. |
+| `tests/src/Addressing/Support/AddressLocationScopeTest.php` | `f741cf062c9dc83bd830cc77878c15574c7ba4e9` | Keep | Retain canonical criteria normalization, per-column filtering, typed assignments, combined and empty criteria, custom relation. |
+| `tests/src/Addressing/Support/CountryAddressProfileStateOptionsTest.php` | `c22af2069c771d6d5eed9f5e93bc85d2c6dc4b0a` | Keep | Retain separate GB and LT full seeds, provider-less fallback, custom model scope and numeric key regression. |
+| `tests/src/Addressing/Models/AddressAreaAssignmentOwnerTest.php` | `e267bcf3d1a58371fdf4828fa02a0678b753a79b` | Keep | Retain independent read/create/update/delete authorization, reassignment, global visibility and configured-model restrictions. |
+| `tests/src/Addressing/Traits/HasAddressesTest.php` | `61404c7e39881c297d8b946fab7dacb0c8719a8d` | Consolidate | Combine identical loaded-primary switching and validity-window fixtures; strengthen exact persisted primary identity and retain all query paths. |
+| `tests/src/Addressing/OwnerScopingTest.php` | `1f338e924cf3b129dec0b09771bcb5cc52f0bc23` | Keep | Retain separate cross-owner read/write restrictions, global mutation protections and snapshot authorization. |
+| `tests/src/Addressing/Support/CountryAddressCascadeTest.php` | `6218636d0321987e1bc6fb104a6e6796f1443652` | Keep | Retain independent hierarchy role ordering, parent narrowing, fallback, successor and grouping gates. |
+| `tests/src/Addressing/Traits/HasAddressesPrimaryAddressTest.php` | `61df1ce16b08abb6d32e8bf3486d68310393d631` | Keep | Retain all cache visibility, partial preload, mutated attributes, pivot ownership and override regressions. |
+| `tests/src/Addressing/Actions/FormatAddressActionTest.php` | `064ba0f7b3fc7acba8d45b51f131898b837e1b25` | Keep | Retain country-specific facade output, generic fallback, sparse and zero values, case normalization and seeded name coverage. |
 
 ## Resume procedure
 
