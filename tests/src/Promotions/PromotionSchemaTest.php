@@ -198,6 +198,49 @@ it('rejects cross-owner target writes and overriding the promotion pivot identit
     });
 });
 
+it('cleans targets through direct model deletion even when model events are disabled', function (bool $quiet): void {
+    config()->set('promotions.owner.enabled', false);
+    Schema::table('promotionables', function (Blueprint $table): void {
+        $table->dropForeign(['promotion_id']);
+    });
+
+    $promotion = Promotion::factory()->automatic()->create();
+    $promotion->products()->attach((string) Str::uuid());
+
+    expect($quiet ? $promotion->deleteQuietly() : $promotion->delete())->toBeTrue()
+        ->and(Promotion::query()->whereKey($promotion->id)->exists())->toBeFalse()
+        ->and(DB::table('promotionables')->where('promotion_id', $promotion->id)->exists())->toBeFalse();
+})->with([
+    'normal' => false,
+    'quiet' => true,
+]);
+
+it('rejects direct quiet deletion of a readable global promotion from a tenant', function (): void {
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', true);
+
+    $owner = User::factory()->create();
+    $global = OwnerContext::withOwner(null, fn (): Promotion => Promotion::factory()->automatic()->create());
+
+    OwnerContext::withOwner($owner, function () use ($global): void {
+        expect(fn () => $global->deleteQuietly())->toThrow(AuthorizationException::class)
+            ->and(Promotion::query()->whereKey($global->id)->exists())->toBeTrue();
+    });
+});
+
+it('rejects deletion after changing the primary key of a persisted promotion', function (): void {
+    config()->set('promotions.owner.enabled', false);
+
+    $original = Promotion::factory()->automatic()->create();
+    $other = Promotion::factory()->automatic()->create();
+    $originalId = $original->id;
+    $original->id = $other->id;
+
+    expect(fn () => $original->delete())->toThrow(AuthorizationException::class)
+        ->and(Promotion::query()->whereKey($originalId)->exists())->toBeTrue()
+        ->and(Promotion::query()->whereKey($other->id)->exists())->toBeTrue();
+});
+
 it('rejects duplicate global promotion codes while allowing automatic promotions', function (): void {
     Promotion::factory()->create(['code' => null]);
     Promotion::factory()->create(['code' => null]);

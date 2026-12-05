@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Promotions\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
@@ -16,11 +15,7 @@ final readonly class DeletePromotion
 {
     public function handle(Promotion $promotion): bool
     {
-        $this->assertOwnerWriteConnection($promotion);
-
-        return $promotion->getConnection()->transaction(
-            fn (): bool => $this->deleteLocked((string) $promotion->getKey(), $promotion->getConnectionName())
-        );
+        return $promotion->delete() === true;
     }
 
     /** @param Collection<int, Promotion> $records */
@@ -39,48 +34,24 @@ final readonly class DeletePromotion
                 throw new InvalidArgumentException('Cannot delete promotions from multiple connections in a single batch.');
             }
 
-            $this->assertOwnerWriteConnection($record);
+            if (
+                OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled
+                && $connection !== (new Promotion)->getConnection()
+            ) {
+                throw new AuthorizationException('Promotion connection differs from the owner write connection.');
+            }
         }
 
-        $ids = $records->map(static fn (Promotion $record): string => (string) $record->getKey())
-            ->unique()
-            ->sort()
+        $ordered = $records->unique(fn (Promotion $record): string => (string) $record->getKey())
+            ->sortBy(fn (Promotion $record): string => (string) $record->getKey())
             ->values();
 
-        $connection->transaction(function () use ($ids, $first): void {
-            foreach ($ids as $id) {
-                if (! $this->deleteLocked($id, $first->getConnectionName())) {
+        $connection->transaction(function () use ($ordered): void {
+            foreach ($ordered as $record) {
+                if (! $this->handle($record)) {
                     throw new RuntimeException('Unable to delete promotion in the selected batch.');
                 }
             }
         });
-    }
-
-    private function assertOwnerWriteConnection(Promotion $promotion): void
-    {
-        if (
-            OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled
-            && $promotion->getConnection() !== (new Promotion)->getConnection()
-        ) {
-            throw new AuthorizationException('Promotion connection differs from the owner write connection.');
-        }
-    }
-
-    private function deleteLocked(string $promotionId, ?string $connectionName): bool
-    {
-        $locked = OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled
-            ? OwnerWriteGuard::findOrFailForOwner(Promotion::class, $promotionId, lockForUpdate: true)
-            : Promotion::on($connectionName)->whereKey($promotionId)->lockForUpdate()->first();
-
-        if (! $locked instanceof Promotion || $locked->delete() !== true) {
-            return false;
-        }
-
-        $locked->getConnection()
-            ->table((string) config('promotions.database.tables.promotionables', 'promotionables'))
-            ->where('promotion_id', $promotionId)
-            ->delete();
-
-        return true;
     }
 }

@@ -120,7 +120,7 @@ $promotion->incrementUsage();
 - Codes are normalized to trimmed-uppercase on save and looked up exactly (`where('code', mb_strtoupper(mb_trim($code)))`). Blank input resolves to `null` (automatic promotion).
 - Evaluation applies cheap SQL pre-filters (`activeAt`, `min_purchase_amount`, `min_quantity`) then `chunkById(100)` with full `matchesContextAt()` per row.
 - When `aiarmada/products` is absent, `products()`/`categories()` return an empty (`whereRaw('1 = 0')`) relation rather than throwing.
-- Use `Actions\DeletePromotion` to delete a promotion (or `handleMany()` for a batch). The action locks the writable owner record and removes its target links in the same transaction.
+- Use `Actions\DeletePromotion` to delete a promotion (or `handleMany()` for a batch). Normal and quiet model deletion use the same persistence operation: the writable owner record is locked and its target links are removed in the same transaction. Do not delete promotions using bulk query-builder deletion, which bypasses the model lifecycle.
 
 ```php
 use AIArmada\Promotions\Models\Promotion;
