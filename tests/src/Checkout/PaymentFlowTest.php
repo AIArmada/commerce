@@ -145,27 +145,18 @@ describe('PaymentCallbackController', function (): void {
         config()->set('checkout.redirects.cancel', '/checkout/cancelled');
     };
 
-    it('redirects to failure when session not found on success', function () use ($setConfig): void {
+    it('redirects to failure when the session is missing on success or failure', function (string $callbackType) use ($setConfig): void {
         $setConfig();
-        $request = Request::create('/checkout/payment/success', 'GET', ['session' => 'nonexistent']);
+        $request = Request::create('/checkout/payment/' . $callbackType, 'GET', ['session' => 'nonexistent']);
 
-        $response = app(PaymentCallbackController::class)->success($request);
+        $controller = app(PaymentCallbackController::class);
+        $response = $callbackType === 'success' ? $controller->success($request) : $controller->failure($request);
 
         expect($response->getTargetUrl())->toContain('/checkout/failed')
             ->and($response->getSession()->get('error'))->toBe('Checkout session not found');
-    });
+    })->with(['success', 'failure']);
 
-    it('redirects to failure when session not found on failure callback', function () use ($setConfig): void {
-        $setConfig();
-        $request = Request::create('/checkout/payment/failure', 'GET', ['session' => 'nonexistent']);
-
-        $response = app(PaymentCallbackController::class)->failure($request);
-
-        expect($response->getTargetUrl())->toContain('/checkout/failed')
-            ->and($response->getSession()->get('error'))->toBe('Checkout session not found');
-    });
-
-    it('redirects to cancel page when session not found on cancel', function () use ($setConfig): void {
+    it('redirects to failure when session not found on cancel', function () use ($setConfig): void {
         $setConfig();
         $request = Request::create('/checkout/payment/cancel', 'GET', ['session' => 'nonexistent']);
 
@@ -219,12 +210,12 @@ describe('PaymentCallbackController', function (): void {
             ->and($response->getSession()->get('error'))->toBe('Payment failed');
     });
 
-    it('treats failure callbacks as idempotent after checkout completion', function () use ($setConfig): void {
+    it('treats failure and cancel callbacks as idempotent after checkout completion', function (string $callbackType) use ($setConfig): void {
         $setConfig();
         $orderId = (string) Str::uuid();
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-completed-failure',
+            'cart_id' => 'test-cart-completed-' . $callbackType,
             'order_id' => $orderId,
             'status' => Completed::class,
             'completed_at' => now(),
@@ -235,43 +226,20 @@ describe('PaymentCallbackController', function (): void {
             ],
         ]);
 
-        $request = Request::create('/checkout/payment/failure', 'GET', [
+        $request = Request::create('/checkout/payment/' . $callbackType, 'GET', [
             'session' => $session->id,
             'checkout_callback_token' => 'valid-callback-token',
         ]);
 
-        $response = app(PaymentCallbackController::class)->failure($request);
+        $controller = app(PaymentCallbackController::class);
+        $response = $callbackType === 'failure' ? $controller->failure($request) : $controller->cancel($request);
+
+        $fresh = $session->fresh();
 
         expect($response->getTargetUrl())->toContain('/orders/' . $orderId)
-            ->and($session->fresh()->status instanceof Completed)->toBeTrue();
-    });
-
-    it('treats cancel callbacks as idempotent after checkout completion', function () use ($setConfig): void {
-        $setConfig();
-        $orderId = (string) Str::uuid();
-
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-completed-cancel',
-            'order_id' => $orderId,
-            'status' => Completed::class,
-            'completed_at' => now(),
-            'selected_payment_gateway' => 'chip',
-            'payment_data' => [
-                'callback_token' => 'valid-callback-token',
-                'callback_token_created_at' => now()->toIso8601String(),
-            ],
-        ]);
-
-        $request = Request::create('/checkout/payment/cancel', 'GET', [
-            'session' => $session->id,
-            'checkout_callback_token' => 'valid-callback-token',
-        ]);
-
-        $response = app(PaymentCallbackController::class)->cancel($request);
-
-        expect($response->getTargetUrl())->toContain('/orders/' . $orderId)
-            ->and($session->fresh()->status instanceof Completed)->toBeTrue();
-    });
+            ->and($fresh->status)->toBeInstanceOf(Completed::class)
+            ->and($fresh->order_id)->toBe($orderId);
+    })->with(['failure', 'cancel']);
 
     it('treats duplicate success callbacks as idempotent once checkout completes', function () use ($setConfig): void {
         $setConfig();
@@ -619,7 +587,8 @@ describe('CreateOrderStep', function (): void {
         expect($firstResult->isSuccessful())->toBeFalse();
 
         $session = $session->fresh();
-        expect($session->order_id)->not->toBeNull();
+        expect($session->order_id)->toBe($order->id)
+            ->and($session->completed_at)->toBeNull();
 
         $secondResult = app(CreateOrderStep::class)->handle($session);
 
@@ -1094,29 +1063,20 @@ describe('CreateOrderStep', function (): void {
             ->and($result->isCompensated())->toBeTrue();
     });
 
-    it('depends on tax before payment when the tax step is enabled', function (): void {
+    it('depends on tax before payment only when the tax step is enabled', function (bool $enabled, array $dependencies): void {
         config()->set('checkout.integrations.inventory.reserve_before_payment', true);
 
         $stepRegistry = mock(CheckoutStepRegistryInterface::class);
         $stepRegistry->shouldReceive('has')->once()->with('calculate_tax')->andReturn(true);
-        $stepRegistry->shouldReceive('isEnabled')->once()->with('calculate_tax')->andReturn(true);
+        $stepRegistry->shouldReceive('isEnabled')->once()->with('calculate_tax')->andReturn($enabled);
 
         $step = new ReserveInventoryStep(stepRegistry: $stepRegistry);
 
-        expect($step->getDependencies())->toBe(['calculate_pricing', 'calculate_tax']);
-    });
-
-    it('does not depend on tax before payment when the tax step is disabled', function (): void {
-        config()->set('checkout.integrations.inventory.reserve_before_payment', true);
-
-        $stepRegistry = mock(CheckoutStepRegistryInterface::class);
-        $stepRegistry->shouldReceive('has')->once()->with('calculate_tax')->andReturn(true);
-        $stepRegistry->shouldReceive('isEnabled')->once()->with('calculate_tax')->andReturn(false);
-
-        $step = new ReserveInventoryStep(stepRegistry: $stepRegistry);
-
-        expect($step->getDependencies())->toBe(['calculate_pricing']);
-    });
+        expect($step->getDependencies())->toBe($dependencies);
+    })->with([
+        'enabled' => [true, ['calculate_pricing', 'calculate_tax']],
+        'disabled' => [false, ['calculate_pricing']],
+    ]);
 
     it('depends on payment when configured to reserve inventory after payment', function (): void {
         config()->set('checkout.integrations.inventory.reserve_before_payment', false);

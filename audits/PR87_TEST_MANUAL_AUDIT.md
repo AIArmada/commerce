@@ -2825,6 +2825,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Checkout/Engine/CheckoutStaleThrownExceptionRaceTest.php` | `08d9f69c7803ffbb30d6571d97b31eeabc439382` | Keep | Seven isolated PostgreSQL multi-process races exercise distinct callback completion, newer generation, replacement during compensation, same-generation recovery before/after failure token, stale returned result and unresolved adoption windows. Keep synchronization fixtures and independent financial, side-effect and event assertions. |
 
+| `tests/src/Checkout/PaymentFlowTest.php` | `2694ab546aa260cd67dec739726d78b19a572cf7` | Consolidate | Parameterize missing session, terminal failure/cancel and tax dependency cases with independent dataset rows; preserve callback security and provider payloads, free/paid reservation, retry, revision fencing and state contracts. Clarify missing cancel redirect; assert persisted order identity and incomplete confirmation before retry. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
