@@ -8,9 +8,11 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Actions\ChangeMemberRoleAction;
 use AIArmada\Membership\Actions\RemoveMemberAction;
+use AIArmada\Membership\Actions\TransferOwnershipAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -311,3 +313,24 @@ final class VetoedMembershipPivot extends Pivot
         static::saving(static fn (): bool => false);
     }
 }
+
+it('protects initial ownership and transfers it only between existing members', function (): void {
+    $target = User::query()->create(['name' => 'New owner', 'email' => 'new-owner@example.com', 'password' => 'secret']);
+
+    expect(fn () => AddMemberAction::make()->handle($this->subject, $this->user, MemberRole::Owner))
+        ->toThrow(AuthorizationException::class);
+
+    AddMemberAction::make()->bootstrapOwner($this->subject, $this->user);
+    AddMemberAction::make()->handle($this->subject, $target, MemberRole::Viewer);
+
+    expect(fn () => AddMemberAction::make()->bootstrapOwner($this->subject, $target))->toThrow(AuthorizationException::class)
+        ->and(fn () => RemoveMemberAction::make()->handle($this->subject, $this->user))->toThrow(AuthorizationException::class)
+        ->and(fn () => ChangeMemberRoleAction::make()->handle($this->subject, $this->user, MemberRole::Admin))->toThrow(AuthorizationException::class)
+        ->and(fn () => ChangeMemberRoleAction::make()->handle($this->subject, $target, MemberRole::Owner))->toThrow(AuthorizationException::class);
+
+    TransferOwnershipAction::make()->handle($this->subject, $this->user, $target);
+
+    expect($this->subject->members()->wherePivot('role', MemberRole::Owner->spatieRoleName())->sole()->is($target))->toBeTrue()
+        ->and($this->subject->members()->whereKey($this->user->getKey())->sole()->pivot->role)->toBe(MemberRole::Admin->spatieRoleName())
+        ->and(fn () => TransferOwnershipAction::make()->handle($this->subject, $this->user, $target))->toThrow(AuthorizationException::class);
+});

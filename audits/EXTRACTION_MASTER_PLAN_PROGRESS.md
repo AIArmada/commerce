@@ -40,3 +40,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 ### Wave 1 implementation batch
 
 - Implemented verified-email actor snapshot after locking, PostgreSQL pending invitation uniqueness, typed duplicate exceptions and shared subject-locked conflict guard. Candidate tests and consumer updates still pending.
+
+- Implemented explicit owner bootstrap and initial-owner approval, protected owner role changes/removals, generalized ownership transfer, and moved membership deletion/role cleanup into HasMembers. Organization create/transfer delegate to the authoritative membership actions. Consumer and candidate CI verification remain pending.

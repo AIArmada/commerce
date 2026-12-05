@@ -6,8 +6,11 @@ namespace AIArmada\Membership\Traits;
 
 use AIArmada\Authz\Features\Authorization\Actions\DeleteScopeForModel;
 use AIArmada\Membership\Actions\CancelPendingMembershipRequestsAction;
+use AIArmada\Membership\Actions\SyncMembershipRolesAction;
+use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Queries\MembershipMembersQuery;
 use AIArmada\Membership\Support\MembershipSubjectDeletionVetoed;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Collection;
@@ -35,10 +38,8 @@ use LogicException;
  * callers already inside a transaction keep that transaction as the unit.
  * The subject row is locked first so concurrent apply/invite traffic uses the
  * same lock order. Terminal application and invitation history is preserved.
- * Managed Authz scopes and their assignments are deleted in the same
- * transaction as the subject. Unmanaged team assignments, member pivots,
- * and user records remain host-owned. Host policies and observers may
- * still veto deletion.
+ * Managed Authz scopes, mapped member roles, and member pivots are removed
+ * in the subject deletion transaction; user records are preserved.
  */
 trait HasMembers
 {
@@ -71,6 +72,21 @@ trait HasMembers
             }
 
             app(CancelPendingMembershipRequestsAction::class)->handle($subject);
+            $members = app(MembershipMembersQuery::class);
+            $roleSync = app(SyncMembershipRolesAction::class);
+            $relation = $members->relation($subject);
+            $related = $relation->getRelated();
+
+            foreach ($relation->lazyById(200, $related->getQualifiedKeyName(), $related->getKeyName()) as $member) {
+                $role = MemberRole::fromSpatieRoleName((string) $members->role($member));
+                if ($role !== null) {
+                    $roleSync->revokeFromUser($subject, $member, $role);
+                }
+
+                if ($relation->detach($member->getKey()) !== 1) {
+                    throw new MembershipSubjectDeletionVetoed('Subject member deletion was vetoed.');
+                }
+            }
         });
     }
 
