@@ -4,18 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Panama\PanamaGeographyProvider;
 
-it('spells the comarcas Ngäbe-Buglé and Guna Yala', function (): void {
-    $areas = app(PanamaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('pa:indigenous_region:ngabe-bugle-comarca')->name)->toBe('Ngäbe-Buglé Comarca')
-        ->and($areas->get('pa:indigenous_region:ngabe-bugle-comarca')->code)->toBe('NB')
-        ->and($areas->get('pa:indigenous_region:guna-yala')->name)->toBe('Guna Yala')
-        ->and($areas->get('pa:indigenous_region:guna-yala')->code)->toBe('KY')
-        ->and($areas->has('pa:indigenous_region:ngobe-bugle-comarca'))->toBeFalse()
-        ->and($areas->has('pa:indigenous_region:guna'))->toBeFalse();
-});
-
-it('ships 10 provinces plus 4 comarcas with 81 districts', function (): void {
+it('ships provinces, comarcas and districts with verified names, codes and parent links', function (): void {
     $areas = app(PanamaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -26,10 +15,13 @@ it('ships 10 provinces plus 4 comarcas with 81 districts', function (): void {
         ->and($byId->get('pa:province:panama-oeste')->code)->toBe('10')
         ->and($byId->get('pa:indigenous_region:naso-tjer-di')->name)->toBe('Naso Tjër Di')
         ->and($byId->get('pa:indigenous_region:naso-tjer-di')->code)->toBe('NT');
-});
 
-it('pins the verified PA tree of 4/14/6/6/3/2/7/7/9/6/5/12 districts', function (): void {
-    $areas = app(PanamaGeographyProvider::class)->addressAreaSource()->areas()->collect();
+    expect($byId->get('pa:indigenous_region:ngabe-bugle-comarca')->name)->toBe('Ngäbe-Buglé Comarca')
+        ->and($byId->get('pa:indigenous_region:ngabe-bugle-comarca')->code)->toBe('NB')
+        ->and($byId->get('pa:indigenous_region:guna-yala')->name)->toBe('Guna Yala')
+        ->and($byId->get('pa:indigenous_region:guna-yala')->code)->toBe('KY')
+        ->and($byId->has('pa:indigenous_region:ngobe-bugle-comarca'))->toBeFalse()
+        ->and($byId->has('pa:indigenous_region:guna'))->toBeFalse();
 
     expect($areas->where('parentSourceId', 'pa:province:bocas-del-toro'))->toHaveCount(4)
         ->and($areas->where('parentSourceId', 'pa:province:chiriqui-province'))->toHaveCount(14)

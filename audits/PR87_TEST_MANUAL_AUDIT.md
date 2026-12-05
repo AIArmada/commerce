@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **488/2411** files; 1923 pending. Full coverage is not claimed.
+Reviewed **498/2411** files; 1913 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 156 | 337 | In progress |
+| Addressing | 166 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -645,6 +645,17 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/NigeriaGeographyProviderTest.php` | `8e5a8b2838050ae69a49c60914ce844e447feb53` | Keep | Independent area and primary postcode contracts, including unique codes. |
 | `tests/src/Addressing/Geography/NiueGeographyProviderTest.php` | `ae4a00b6a28a6b56ef1797eb0f234a695c31e3c5` | Keep | Separate village hierarchy and island-wide postal contract. |
 | `tests/src/Addressing/Geography/NorthKoreaGeographyProviderTest.php` | `c81b972e8bcb9f6396651dc5e5e6ee634a251c6d` | Consolidate | Consolidate repeated hierarchy materialization and two identical special-city code assertions. |
+
+| `tests/src/Addressing/Geography/NorthMacedoniaGeographyProviderTest.php` | `06ed1f10d8b74010165f42abc1be4531b5f1647e` | Keep | Independent hierarchy and postcode mapping exclusions. |
+| `tests/src/Addressing/Geography/NorwayGeographyProviderTest.php` | `0455c5540195a4c8730bd658b7c23ff2c42def99` | Keep | Independent hierarchy and postal additions and omissions. |
+| `tests/src/Addressing/Geography/OmanGeographyProviderTest.php` | `080398b9d1a919a957f1627baf2ceb161fa2bfa3` | Consolidate | Consolidate hierarchy counts and identities; retain postal contracts. |
+| `tests/src/Addressing/Geography/PakistanGeographyProviderTest.php` | `fb20dfb637c55fa474ed45eaef9a7c72e0afa093` | Keep | Separate area hierarchy, leading-zero postal codes and dual links. |
+| `tests/src/Addressing/Geography/PalauGeographyProviderTest.php` | `128fe3bfe5fd215da28c4f2eeb56b5fbbf408f4c` | Keep | Separate state codes and two ZIP link groups. |
+| `tests/src/Addressing/Geography/PalestineGeographyProviderTest.php` | `95aad1d58f3cef8a2a1425fa8208d709e4397c8e` | Keep | Independent area codes and postal routing counts. |
+| `tests/src/Addressing/Geography/PanamaGeographyProviderTest.php` | `1a7298339e8852885e8fa3100a6d4b17d7144df7` | Consolidate | Consolidate comarcas and district hierarchy source fixtures. |
+| `tests/src/Addressing/Geography/PapuaNewGuineaGeographyProviderTest.php` | `b78a0da140e0e8d2d4c4833890abfe02a1719cc4` | Consolidate | Consolidate repeated hierarchy and postal fixtures; retain exact single and multi-code checks. |
+| `tests/src/Addressing/Geography/ParaguayGeographyProviderTest.php` | `0ee7e6aa81a40e8f20be7fc63032e377a50d624e` | Consolidate | Consolidate area source fixtures; retain department role and spelling assertions. |
+| `tests/src/Addressing/Geography/PeruGeographyProviderTest.php` | `98d6b8a6e17a572ac6e621fe0de4227f3433d1f8` | Keep | Distinct province and dual postcode regression contracts. |
 
 ## Resume procedure
 
