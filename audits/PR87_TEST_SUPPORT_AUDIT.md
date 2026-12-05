@@ -44,5 +44,34 @@ This pass read 38 complete source files. Seven redundant/empty Pest configuratio
 | `tests/src/Fixtures/FilamentAddressingPanelUser.php` | `753ee933dc187120af3dfcd43eb5201b11a87a80` | Retain | Panel authorization fixture; usage check deferred. |
 | `tests/src/Cashier/Fixtures/ShadowSubscription.php` | `8ae28a1c6b8c04da50f178fe6755a77338f95bd1` | Retain | Custom subscription table and relation to shadow user; usage check deferred. |
 | `demo/tests/Pest.php` | `d8b6c294f5ffbedd5b02ea266bf09fa6ac3982cf` | Simplify | Remove unused starter expectation and empty helper; checked all 23 current demo test files for both names. Retain Feature base mapping. |
+| `tests/database/migrations/commerce-support/1970_01_01_000008_create_languages_table.php` | `fd5b2173e0f3b21fd7c13641189ef206f4c7f3c9` | Retain | Loads canonical package migration stub; not duplicate schema. |
+| `tests/database/migrations/commerce-support/1970_01_01_000010_create_timezones_table.php` | `6bdbbab1549f692b818a1e01c0e6a257b55b24ed` | Retain | Loads canonical package migration stub; not duplicate schema. |
+| `tests/database/migrations/commerce-support/1970_01_01_000009_create_currencies_table.php` | `7b44228741265e60ade1fd9629933efd342439ff` | Retain | Loads canonical package migration stub; not duplicate schema. |
+| `tests/Support/OctaneEventShims.php` | `64ee66b566a2d7e9ec432cdab9d034dc9f9ed7f8` | Retain | Provides absent optional Octane event types for test dispatch; verify consumers and installed dependency before removal. |
+| `tests/src/Fixtures/FilamentReferencesTestPanelProvider.php` | `c7bca76d6c0ff48c4fab8b85393512f2e03869e0` | Retain | Registers references plugin on shared panel. |
+| `tests/src/CashierChip/Fixtures/UserFactory.php` | `281d8beccd74155586359eab8ec829b4a564ccf7` | Retain | Factory for package-specific user identity. |
+| `tests/src/Fixtures/FilamentAddressingTestPanelProvider.php` | `4e1f4fd89ab2e7fa912890eb0102f5e8a8fdbb1e` | Retain | Registers addressing plugin on shared panel. |
+| `tests/src/FilamentAuthz/Fixtures/AuthzUser.php` | `8f85bc125b1eeee8cc4a191fa2104b5783068e3e` | Retain | Independent authz user table and UUID model. |
+| `tests/src/Cashier/Fixtures/OwnerKeySubscription.php` | `4742b728e000ca78eaa2d1d53232ee634226b278` | Retain | Custom relation uses email rather than standard owner key. |
+| `tests/src/FilamentFeedback/FilamentFeedbackTestCase.php` | `355240457fa5a704d3bdcbef3ed2e43d6ff22131` | Retain | Adds feedback UI provider to specialized feedback base; usage verification needed. |
+| `tests/src/Inventory/Fixtures/InventoryItem.php` | `812c9b29f6bc8941f5d371d30b3ff6b53ec2e537` | Retain | Real inventoryable model with dedicated test table. |
+| `tests/src/FilamentCashierChip/Fixtures/User.php` | `14563dc79da3412c591318f119fb7fb015870a21` | Retain | CHIP billable contract, trial cast and UUID fixture. |
+| `tests/src/CommerceSupport/OwnerResolvers/StaticOwnerResolver.php` | `e4138b6944f5089bf0abe8c25df072af69b3ea46` | Retain | Mutable static owner resolver for lifecycle tests; distinct from fixed instance resolver. |
+| `tests/src/FilamentJnt/FilamentJntTestCase.php` | `290dab2cc05e96b122098b43ac1581b9bf16a792` | Retain | Enables carrier webhooks and migrations; registered by local Pest. |
+| `tests/src/Membership/Fixtures/TestSubject.php` | `384ab1193a528d82b539476cc3d678c7f22f0512` | Retain | Deletion veto and membership relationship fixture. |
+| `tests/src/FilamentOrganizations/FilamentOrganizationsTestCase.php` | `043d80d8686f5c544e6d01eb1c837008944040c9` | Retain | Adds organization UI provider to isolated base. |
+| `tests/src/Persons/PersonsTestCase.php` | `48bfbc04153695a1e2dff1b5fba14033c46f3b86` | Retain | Person-specific migration/provider setup; registered by root. |
+| `tests/src/CommerceSupport/OwnerResolvers/FixedOwnerResolver.php` | `f656818ea19a64f928d7589fe833ae63f3294077` | Retain | Canonical fixed-instance test resolver. |
+| `tests/src/FilamentInventory/Fixtures/TestOwnerResolver.php` | `5c22a55ba8f0b0cabd113eb49975c19ec6d0bdbd` | Candidate | Exact behavioral duplicate of FixedOwnerResolver; candidate to consolidate after verifying every reference on current branch. |
+| `tests/src/AffiliateCashPosting/Support/CashPostingRaceWorkerBoot.php` | `200a0be5f64232813247ca38f2a4dcb121785539` | Retain | Concrete harness for independent OS-process worker; not direct Pest test. |
+| `tests/Support/Shims/Facades/Livewire/Features/SupportFileUploads/GenerateSignedUploadUrl.php` | `92f5a26b506ff9afb9b20c5ec1e496c44481b8f8` | Retain | Root conditional bootstrap avoids missing real-time facade during CI; retain pending runtime proof. |
+| `tests/database/migrations/create_test_products_table.php` | `9ee87e74d371ac597dd5539134b580a1def0d2b4` | Retain | Dedicated test product schema; distinct from production model. |
+| `tests/src/FilamentAffiliateNetwork/Fixtures/AffiliateNetworkTestPanelProvider.php` | `cbd356bb2a1ef51f97c6a4bc77e9221c096d8dda` | Retain | Panel with real authentication middleware and affiliate-network plugin. |
+| `tests/src/Cashier/Fixtures/OwnerScopedUser.php` | `7b16f83315c341fc54db602c615ccf8b6bbf8424` | Retain | Actual Billable trait and owner-scope configuration. |
+| `tests/src/Cashier/Fixtures/OwnerScopedBillableUser.php` | `5701fba216a53e6de86599f1ed59c3810f52d7be` | Retain | Contract-only billable implementation isolates custom relation and owner tests from real gateway calls. |
+| `tests/src/FilamentCashier/Fixtures/TenantRecord.php` | `a23e9c97a343f1dac048e4825dc64e08870e2b85` | Retain | UUID record with actual belongs-to relation to tenant billable. |
+| `tests/src/FilamentCashier/Fixtures/ChipBillableUser.php` | `384b4bc2f0aed9a22d88063813a8320a45e7892e` | Retain | Distinct native and normalized CHIP payment/invoice shapes and mutation recording; provider boundary. |
+| `tests/src/FilamentCashier/Fixtures/TenantBillableUser.php` | `44f30839b36163faeee1d177ef61e34780dc1bd1` | Retain | Owner-scoped tenant fixture with dedicated table and explicit enabled policy. |
+| `tests/src/FilamentTicketing/Fixtures/OwnedTicketable.php` | `5a04faba8ca8d29f12eafbc8f8b80b64fc011e4d` | Retain | Owner-scoped ticketable with real morph relations and pricing mode. |
 
-Remaining: 116 support/configuration files not yet source-reviewed, plus deferred usage verification for retained fixtures and full CI. Do not claim exhaustive support audit until both are resolved. Reconcile against current tree and record changed hashes before marking complete.
+Follow-up at `134bc0d643efc97d20854b6bc5b19b7ee78d4ae2`: 29 additional complete source reviews; 87 support/configuration files remain unread. Retained fixtures and helpers still require usage verification unless a consumer has been identified. FixedOwnerResolver and FilamentInventory TestOwnerResolver are a concrete consolidation candidate; no deletion until all current-branch consumers are accounted for.
