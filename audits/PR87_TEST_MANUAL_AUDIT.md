@@ -95,18 +95,20 @@
 
 - Follow-up at baseline `03da72a576510dbe1a37410c6a64adf6f715adce`: one additional full-source review (FilamentAffiliates portal), two redundant declarations and 53 net test lines removed. Preserved pre-/post-mount link behavior and state badge values. Runtime verification pending.
 
+- Follow-up at baseline `342e7a4378aace98061f94af94b6a1be09e77284`: all 55 remaining files fetched and screened by exact source blob for repeated closure bodies, shared setup and literal-success assertions. No exact duplicate bodies were detected by the lightweight closure scan; it is not a PHP parser or full manual review. Four files fully reviewed, three edited, 18 redundant declarations and 177 net test lines removed. Strengthened funded payout eligibility negative controls. The other 51 screens are not credited toward manual coverage. CI pending.
+
 ## Coverage
 
-Reviewed **2355/2410** files; 55 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
+Reviewed **2359/2410** files; 51 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 329 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 54 | 54 | Reviewed |
-| Affiliates | 133 | 135 | In progress |
+| Affiliates | 134 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
-| Cart | 98 | 101 | In progress |
+| Cart | 99 | 101 | In progress |
 | Cashier | 47 | 47 | Reviewed |
 | CashierChip | 62 | 62 | Reviewed |
 | Checkout | 48 | 57 | In progress |
@@ -162,7 +164,7 @@ Reviewed **2355/2410** files; 55 pending. Four reviewed CommerceSupport files al
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 34 | 36 | In progress |
-| Inventory | 97 | 98 | In progress |
+| Inventory | 98 | 98 | Reviewed |
 | Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
 | Membership | 24 | 24 | Reviewed |
@@ -171,7 +173,7 @@ Reviewed **2355/2410** files; 55 pending. Four reviewed CommerceSupport files al
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 6 | 6 | Reviewed |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 52 | 53 | In progress |
+| Products | 53 | 53 | Reviewed |
 | Promotions | 14 | 14 | Reviewed |
 | References | 7 | 7 | Reviewed |
 | Referrals | 2 | 3 | In progress |
@@ -2693,6 +2695,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentGrowth/Feature/ResultsAndDashboardTest.php` | `f5607147427c8c37232b9cf6db67ca12d43f90d6` | Consolidate | Combines identical limited-dashboard fixtures; retains exact active count, sampling description and non-mixed currency check. |
 
 | `tests/src/FilamentAffiliates/Unit/PortalCoverageTest.php` | `979da698ed0451aec3dd64753c32b3a252412bf6` | Consolidate | Reuses existing affiliate and pending conversion for status badges; checks default link before and after mount in generation test. Retains ownership, profile, payouts, program eligibility and media contracts. |
+
+| `tests/src/Products/CompositePackageCompositionTest.php` | `473c4b534c17048e0b2f64c4dc951e01e3dc623f` | Keep | Distinct package creation, deletion versus mutation guards, component graph rollback, tenant boundaries, inventory and monetary invariants. |
+| `tests/src/Inventory/Unit/Reports/StockLevelReportTest.php` | `8a180eb340f5bf351a9be44e35156e9f326ea690` | Consolidate | Shares identical report fixtures and validates exact location quantities, item identity and report shape. Retains separate valuation, currency, expiry, thresholds and zero-limit contracts. |
+| `tests/src/Cart/Unit/Models/CartItemTest.php` | `12cdb8ceb998aac66cbc79c70c18a22003d21cb6` | Consolidate | Combines discount arithmetic, both JSON APIs and associated object identity. Preserves distinct input normalization, immutable mutation, money and validation cases. |
+| `tests/src/Affiliates/Unit/AffiliateModelTest.php` | `490ea77790318fd939d31a9470e3413b1819755d` | Consolidate | Combines empty feature readers, parent-child relation contracts, casts and hold transitions. Funded payout scenarios prove active-hold and inactive-state restrictions; preserves no/zero balance and positive eligibility. |
 
 ## Resume procedure
 
