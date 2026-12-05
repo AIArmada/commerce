@@ -7,21 +7,25 @@ namespace AIArmada\Membership\Actions;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\InvitationStatus;
-use AIArmada\Membership\Models\MembershipApplication;
-use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Support\MembershipApplicationModel;
+use AIArmada\Membership\Support\MembershipInvitationModel;
+use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
 final readonly class CancelPendingMembershipRequestsAction
 {
+    public function __construct(private MembershipSubjectGuard $guard) {}
+
     public function handle(Model $subject): void
     {
         $connection = $subject->getConnection();
 
         $connection->transaction(function () use ($subject, $connection): void {
-            $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+            $locked = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+            $this->guard->validate($locked);
 
-            $this->cancelChildren($subject, $connection->getName());
+            $this->cancelChildren($locked, $connection->getName());
         });
     }
 
@@ -29,7 +33,7 @@ final readonly class CancelPendingMembershipRequestsAction
     {
         $now = CarbonImmutable::now();
 
-        MembershipApplication::on($connection)->whereMorphedTo('subject', $subject)
+        MembershipApplicationModel::resolve()::on($connection)->whereMorphedTo('subject', $subject)
             ->withoutGlobalScope(OwnerScope::class)
             ->where('status', ApplicationStatus::Pending->value)
             ->update([
@@ -37,7 +41,7 @@ final readonly class CancelPendingMembershipRequestsAction
                 'cancelled_at' => $now,
             ]);
 
-        MembershipInvitation::on($connection)->whereMorphedTo('subject', $subject)
+        MembershipInvitationModel::resolve()::on($connection)->whereMorphedTo('subject', $subject)
             ->withoutGlobalScope(OwnerScope::class)
             ->where('status', InvitationStatus::Pending->value)
             ->update([

@@ -53,3 +53,7 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 
 - Correct subject-deletion regressions to assert removal of mapped scoped roles and pivots, and extend veto rollback coverage to those records. Match the unconditional package owner-removal guard. Latest verified prior candidate `268afce2` passed PHPStan, Rector, Pint and Dune; runtime checks were still running.
 - Default-branch sibling code searches across asah, rizq, promise and duniamedia for the planned changed contracts returned no matches; exact-ref inventory still requires verification.
+
+- Audited exact sibling main revisions and Composer declarations: asah `e7da4c57`, rizq `589b267d`, promise `c434c899`, duniamedia `dd9d45f6`. None declares membership directly; code search and likely source callers found no direct changed membership APIs. Transitive dependency and complete exact-ref source scan remain unverified.
+- Reviewed exact Commerce candidate organization wrappers, Filament membership relation managers and relevant tests. Handle the new typed domain conflicts at the Filament mutation boundary without swallowing unexpected infrastructure exceptions; use stored morph identity for configured subclasses. Add duplicate-invite UI regression.
+- Subject deletion request cleanup validates the locked subject before its cross-owner cascade and resolves configured request models. Bulk terminal-history transitions intentionally retain the preexisting bulk-update behavior.
