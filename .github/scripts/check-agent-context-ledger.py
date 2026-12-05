@@ -3,6 +3,7 @@ import json
 import pathlib
 import re
 import sys
+import subprocess
 from collections import Counter
 
 CLASSES = {"restates_code", "mechanically_enforceable", "irreducible_judgment"}
@@ -85,11 +86,64 @@ def validate(inventory, claims):
     }
 
 
+def baseline_range_report(root, inventory, claims, baseline):
+    by_blob = {}
+    paths = {row[0]: row for row in inventory}
+    spans = {}
+    for path, lines, *_ in claims:
+        spans.setdefault(path, set()).update(lines.split(","))
+    result = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "--batch"],
+        input="".join(blob + "\n" for blob in sorted({row[2] for row in inventory})).encode(),
+        stdout=subprocess.PIPE,
+        check=True,
+    )
+    from io import BytesIO
+
+    stream = BytesIO(result.stdout)
+    while header := stream.readline():
+        fields = header.decode("ascii").strip().split()
+        if len(fields) != 3 or fields[1] != "blob":
+            raise ValueError(f"Missing frozen blob: {fields}")
+        blob, _, size = fields
+        data = stream.read(int(size))
+        if len(data) != int(size) or stream.read(1) != b"\n":
+            raise ValueError(f"Truncated frozen blob: {blob}")
+        by_blob[blob] = (len(data), len(data.splitlines()))
+    tree = subprocess.check_output(
+        ["git", "-C", str(root), "ls-tree", "-rz", "--full-tree", baseline]
+    )
+    source_blobs = {}
+    for entry in tree.split(b"\0"):
+        if not entry:
+            continue
+        metadata, path = entry.split(b"\t", 1)
+        _, kind, blob = metadata.decode("ascii").split()
+        if kind == "blob":
+            source_blobs[path.decode("utf-8")] = blob
+    invalid = []
+    for path, row in paths.items():
+        size, count = by_blob[row[2]]
+        if source_blobs.get(path) != row[2] or size != int(row[1]):
+            raise ValueError(f"Frozen source identity or byte size mismatch: {path}")
+        for span in sorted(spans.get(path, set())):
+            end = int(span.rsplit("-", 1)[-1])
+            if end > count:
+                invalid.append({"path": path, "range": span, "source_lines": count})
+    return {"frozen_files_checked": len(paths), "unique_blobs_checked": len(by_blob),
+            "out_of_bounds_ranges": invalid}
+
+
 def main():
     root = pathlib.Path(__file__).resolve().parents[2] / "audits"
     inventory = load(root / "agent-context-inventory.tsv", INVENTORY_HEADER)
     claims = load(root / "agent-context-claims.tsv", CLAIM_HEADER)
-    print(json.dumps(validate(inventory, claims), indent=2))
+    report = validate(inventory, claims)
+    if len(sys.argv) > 1:
+        if len(sys.argv) != 3 or sys.argv[1] != "--baseline":
+            raise ValueError("Usage: check-agent-context-ledger.py [--baseline COMMIT]")
+        report["baseline_range_audit"] = baseline_range_report(root.parent, inventory, claims, sys.argv[2])
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
