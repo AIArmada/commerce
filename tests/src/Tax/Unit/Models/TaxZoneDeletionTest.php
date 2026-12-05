@@ -299,3 +299,71 @@ it('restores tax zone area associations when deletion is cancelled without a dat
         ->and($rate->fresh())->not->toBeNull()
         ->and(DB::table($table)->where('tax_zone_id', $zone->id)->where('address_area_id', $area->id)->exists())->toBeTrue();
 });
+
+it('cleans area associations and rates when zone deletion is quiet', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    Schema::table($table, function (Blueprint $table): void {
+        $table->dropForeign(['tax_zone_id']);
+    });
+
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $zone = app(SaveTaxZoneAction::class)->execute(['name' => 'Quiet zone', 'code' => 'QUIET-ZONE', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+
+    expect($zone->deleteQuietly())->toBeTrue()
+        ->and($zone->fresh())->toBeNull()
+        ->and($rate->fresh())->toBeNull()
+        ->and(DB::table($table)->where('tax_zone_id', $zone->id)->exists())->toBeFalse();
+});
+
+it('preserves exempted zones even when deletion is quiet', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $zone = TaxZone::factory()->create();
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+    $exemption = TaxExemption::factory()->create(['tax_zone_id' => $zone->id]);
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(ValidationException::class)
+        ->and($zone->fresh())->not->toBeNull()
+        ->and($rate->fresh())->not->toBeNull()
+        ->and($exemption->fresh()->tax_zone_id)->toBe($zone->id);
+});
+
+it('rejects quiet zone deletion outside the current owner context', function () use ($bindOwner): void {
+    config(['tax.owner.enabled' => true]);
+    $owner = User::query()->create(['name' => 'Quiet Owner', 'email' => 'quiet-zone-owner@example.com', 'password' => 'secret']);
+    $other = User::query()->create(['name' => 'Other Owner', 'email' => 'quiet-zone-other@example.com', 'password' => 'secret']);
+
+    $bindOwner($owner);
+    $zone = TaxZone::factory()->create();
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+
+    $bindOwner($other);
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(AuthorizationException::class)
+        ->and(TaxZone::withoutOwnerScope()->whereKey($zone->id)->exists())->toBeTrue()
+        ->and(TaxRate::withoutOwnerScope()->whereKey($rate->id)->exists())->toBeTrue();
+});
+
+it('requires explicit global context for quiet global zone deletion', function () use ($bindOwner): void {
+    config(['tax.owner.enabled' => true]);
+    $bindOwner(null);
+    $zone = OwnerContext::withOwner(null, fn () => TaxZone::factory()->create());
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(AuthorizationException::class)
+        ->and(TaxZone::withoutOwnerScope()->whereKey($zone->id)->exists())->toBeTrue();
+
+    expect(OwnerContext::withOwner(null, fn () => $zone->deleteQuietly()))->toBeTrue();
+});
+
+it('rejects changed zone deletion identity without removing either record', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $zone = TaxZone::factory()->create();
+    $other = TaxZone::factory()->create();
+    $originalId = $zone->id;
+    $zone->id = $other->id;
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(AuthorizationException::class)
+        ->and(TaxZone::query()->whereKey($originalId)->exists())->toBeTrue()
+        ->and(TaxZone::query()->whereKey($other->id)->exists())->toBeTrue();
+});

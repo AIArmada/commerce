@@ -259,17 +259,18 @@ class TaxZone extends Model implements Auditable
             self::assertCodeIsUnique($zone);
         });
 
-        static::deleting(static function (TaxZone $zone): void {
-            app(CascadeTaxZoneDeletionAction::class)->execute($zone);
-        });
-
         static::saved(static function (): void {
             self::clearResolverCache();
         });
+    }
 
-        static::deleted(static function (): void {
-            self::clearResolverCache();
-        });
+    protected function performDeleteOnModel(): void
+    {
+        app(CascadeTaxZoneDeletionAction::class)->execute($this);
+
+        parent::performDeleteOnModel();
+
+        self::clearResolverCache();
     }
 
     private static function clearResolverCache(): void
