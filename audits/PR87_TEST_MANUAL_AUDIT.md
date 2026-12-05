@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **167/2420** files; 2253 pending. Full coverage is not claimed.
+Reviewed **185/2420** files; 2235 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -28,7 +28,7 @@ Reviewed **167/2420** files; 2253 pending. Full coverage is not claimed.
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 0 | 34 | Pending |
 | CompositeCheckout | 0 | 1 | Pending |
-| Contacting | 5 | 13 | In progress |
+| Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
 | Customers | 0 | 26 | Pending |
 | demo | 23 | 23 | Reviewed |
@@ -84,7 +84,7 @@ Reviewed **167/2420** files; 2253 pending. Full coverage is not claimed.
 | Persons | 4 | 6 | In progress |
 | Pricing | 0 | 18 | Pending |
 | Products | 0 | 53 | Pending |
-| Promotions | 4 | 14 | In progress |
+| Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 0 | 36 | Pending |
@@ -270,6 +270,25 @@ Reviewed **167/2420** files; 2253 pending. Full coverage is not claimed.
 | `tests/src/Checkout/TaggedPaymentProcessorsTest.php` | `d70a1d1e389ce52b9035f5e0fb9b3f84d086aa69` | Keep | Public optional provider registration seam. |
 | `tests/src/Checkout/UnsupportedCallbackTest.php` | `a0fe474b8059ffa528d3dd7b2aae3bd19cc95b1d` | Keep | Unknown callback does not mutate status or compensate. |
 | `tests/src/Checkout/ValidatePromoCodeActionTest.php` | `8dd7f4f711cbc00929399f4706b5b9477b595a28` | Keep | Free shipping zero discount, promotion eligibility and expired voucher reasons. |
+
+| `tests/src/Contacting/ContactMethodTest.php` | `e56db39a05655ebd9009515558e74d03718e8216` | Consolidate | Group normalizer dispatch cases without dropping channel inputs; correct mislabeled constructor case. |
+| `tests/src/Contacting/ContactSnapshotTest.php` | `848375a2340bdd43439b2c12fa41fbe02f6e0f66` | Strengthen | Read stored contact and social snapshots by ID; verify lineage and source owner. |
+| `tests/src/Contacting/ContactingNullRateOwnershipTest.php` | `a42ec563ad82cf2c51d4e60e64501d3bc6cc590c` | Strengthen | Exact expected identities for all three integration reads replace a three-sample nonempty threshold. |
+| `tests/src/Contacting/CrossTenantIsolationTest.php` | `9ae1b8d2ced7113fac54839b8510f12c047174e2` | Keep | Both tenants' exact visible IDs and separate raw-model, trait and snapshot write boundaries. |
+| `tests/src/Contacting/Database/MigrationIndexesTest.php` | `07cea2d4fe8a8c0ad4a671699f1c2fcf98a955be` | Keep | Direct duplicate-write database constraint and dirty-data preflight distinct from application demotion. |
+| `tests/src/Contacting/RegressionTest.php` | `e7fd23ec44474eb2c44c3d3ca6f8da2c37fcd196` | Keep | Independent field preservation, verification, owner isolation, unsafe links, cancellation, rollback and cascade regressions. |
+| `tests/src/Contacting/SocialProfileConfigTest.php` | `f4acecc0ac6c3da4094a508862339b730e203f2a` | Consolidate | Each platform dataset exercises complete URL prefix/suffix, build and extraction contract once; preserve noncanonical and malformed URLs. |
+| `tests/src/Contacting/SocialProfileTest.php` | `a3049d7369b7751ebc41944c8027087890e3721b` | Strengthen | Verify exact primary record identity and raw DTO URL; preserve direct model update behavior. |
+| `tests/src/Promotions/Feature/PromotionsOwnerScopeConsolidationTest.php` | `3d58df08c312e092440715246ef8d10533820a05` | Keep | Read/write scope divergence and atomic mixed-owner deletion batch. |
+| `tests/src/Promotions/PromotionCreationRulesTest.php` | `dafb9953338fe21218fa7001491e72f3abba7770` | Strengthen | Check stored creation and compare guarded updates against pre-update attributes, not potentially mutated input. |
+| `tests/src/Promotions/PromotionDeactivationTest.php` | `70bcef592fd146a593ccfe669bb67a0d8993a157` | Consolidate | Share ended/live fixtures across public activity attribute, data_get and query scope; preserve disabled and capped behavior. |
+| `tests/src/Promotions/PromotionSchemaTest.php` | `ccc8b64479cf2e2db91546f117345e3a1650b27e` | Keep | Scoped schema detection, index structure, direct uniqueness and DB cascade; database engine migration belongs to PR85. |
+| `tests/src/Promotions/PromotionListenersTest.php` | `4340fa94422a235488e9973431bd30330a0790cb` | Keep | Distinct paid/free event and foreign-owner usage, plus actual listener registration. |
+| `tests/src/Promotions/PromotionServiceBehaviorTest.php` | `c5ac14dbe652bda5942871f72a4a07a24bb53776` | Strengthen | Require positive eligibility before a paid order blocks the promotion; preserve clock and atomic increment regressions. |
+| `tests/src/Promotions/PromotionInsightsScopingTest.php` | `511aa034b01839c22d0b0637e38b3a93b63397a0` | Keep | Asymmetric owner counts, reused cache isolation, attribution parsing and missing versus explicit global owner. |
+| `tests/src/Promotions/PromotionUsageDedupTest.php` | `7ad935ac513209e683614eefaa958b2aaf70a773` | Keep | Replay idempotence, stamp rollback, global/foreign rules, malformed amounts and same-owner order identity. |
+| `tests/src/Promotions/IssueVouchersFromPromotionTest.php` | `31a0034a013b049e291c16d16831f98af5da4ea0` | Keep | Distinct persisted issuance, global and single-tenant contexts, collision retry, connection guard and batch rollback. |
+| `tests/src/Promotions/PromotionCustomerLimitTest.php` | `a331ef28bf62a66b9ae2de24e12d7dc4dbafc158` | Consolidate | One guest query covers capped denial and unlimited eligibility; preserve performance, invalid IDs, statuses and allocations. |
 
 Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
 

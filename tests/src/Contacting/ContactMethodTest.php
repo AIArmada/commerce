@@ -66,7 +66,7 @@ test('ContactMethodData factory helpers', function (): void {
     expect($web->type)->toBe('website');
 });
 
-test('ContactMethodData from array', function (): void {
+test('ContactMethodData preserves explicit constructor flags', function (): void {
     $data = new ContactMethodData(
         type: 'email',
         value: 'test@example.com',
@@ -163,47 +163,21 @@ test('ContactMethod uses channel-aware visibility defaults and filters invalid c
         ->and($customer->resolveEmails(publicOnly: true))->toEqual([$public->normalized_value]);
 });
 
-test('NormalizeContactMethodAction normalizes email', function (): void {
+test('NormalizeContactMethodAction dispatches to channel-specific normalizers', function (): void {
     $action = new NormalizeContactMethodAction(
         new NormalizesEmailAddress,
         new NormalizesPhoneNumber,
         new NormalizesUrl,
     );
 
-    expect($action->normalize('email', '  User@Example.COM  ')['normalized_value'])->toBe('user@example.com');
-    expect($action->normalize('email', 'valid@email.com')['normalized_value'])->toBe('valid@email.com');
-});
-
-test('NormalizeContactMethodAction normalizes MY phone', function (): void {
-    $action = new NormalizeContactMethodAction(
-        new NormalizesEmailAddress,
-        new NormalizesPhoneNumber,
-        new NormalizesUrl,
-    );
+    expect($action->normalize('email', '  User@Example.COM  ')['normalized_value'])->toBe('user@example.com')
+        ->and($action->normalize('email', 'valid@email.com')['normalized_value'])->toBe('valid@email.com')
+        ->and($action->normalize('website', 'example.com')['normalized_value'])->toBe('https://example.com')
+        ->and($action->normalize('website', 'https://example.com')['normalized_value'])->toBe('https://example.com')
+        ->and($action->normalize('other', 'some-value')['normalized_value'])->toBe('some-value');
 
     $result = $action->normalize('phone', '+60123456789');
-    expect($result['normalized_value'])->toBe('+60123456789');
-    expect($result['display_value'])->not->toBeNull();
-});
 
-test('NormalizeContactMethodAction normalizes website', function (): void {
-    $action = new NormalizeContactMethodAction(
-        new NormalizesEmailAddress,
-        new NormalizesPhoneNumber,
-        new NormalizesUrl,
-    );
-
-    expect($action->normalize('website', 'example.com')['normalized_value'])->toBe('https://example.com');
-    expect($action->normalize('website', 'https://example.com')['normalized_value'])->toBe('https://example.com');
-});
-
-test('NormalizeContactMethodAction passes through unknown types', function (): void {
-    $action = new NormalizeContactMethodAction(
-        new NormalizesEmailAddress,
-        new NormalizesPhoneNumber,
-        new NormalizesUrl,
-    );
-
-    $result = $action->normalize('other', 'some-value');
-    expect($result['normalized_value'])->toBe('some-value');
+    expect($result['normalized_value'])->toBe('+60123456789')
+        ->and($result['display_value'])->not->toBeNull();
 });

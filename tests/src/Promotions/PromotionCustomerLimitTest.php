@@ -36,22 +36,15 @@ function orderWithPromotionAllocation(User $customer, Promotion $promotion, ?Use
     return Order::factory()->create($attributes);
 }
 
-it('denies limited promotions to guests instead of failing open', function (): void {
-    $promotion = Promotion::factory()->automatic()->active()->create([
+it('denies limited promotions to guests while retaining unrestricted promotions', function (): void {
+    $limited = Promotion::factory()->automatic()->active()->create([
         'discount_value' => 10,
         'per_customer_limit' => 1,
         'min_purchase_amount' => null,
         'min_quantity' => null,
         'usage_limit' => null,
     ]);
-
-    $matches = app(PromotionService::class)->getApplicablePromotions(new TargetingContext(null));
-
-    expect($matches->pluck('id')->all())->not->toContain($promotion->getKey());
-});
-
-it('still applies limit-free promotions to guests', function (): void {
-    $promotion = Promotion::factory()->automatic()->active()->create([
+    $unlimited = Promotion::factory()->automatic()->active()->create([
         'discount_value' => 10,
         'per_customer_limit' => null,
         'min_purchase_amount' => null,
@@ -59,9 +52,10 @@ it('still applies limit-free promotions to guests', function (): void {
         'usage_limit' => null,
     ]);
 
-    $matches = app(PromotionService::class)->getApplicablePromotions(new TargetingContext(null));
+    $ids = app(PromotionService::class)->getApplicablePromotions(new TargetingContext(null))->pluck('id')->all();
 
-    expect($matches->pluck('id')->all())->toContain($promotion->getKey());
+    expect($ids)->not->toContain($limited->getKey())
+        ->and($ids)->toContain($unlimited->getKey());
 });
 
 it('enforces per-customer limits across several promotions with one order scan', function (): void {
