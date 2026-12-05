@@ -83,22 +83,24 @@
 
 - Follow-up at baseline `b6a660b34c719841b00b422366a4af03aef7e456`: 10 full-source reviews, five edited files, 10 redundant declarations and 185 net lines removed. Runtime validation pending.
 
+- Follow-up at baseline `72674864e2bcb0829c147a968a9d49b2e407fc72`: 10 full-source reviews, four edited files, 8 redundant declarations and 110 net lines removed. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2312/2410** files; 98 pending. Full coverage is not claimed.
+Reviewed **2322/2410** files; 88 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 329 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
-| AffiliateNetwork | 53 | 54 | In progress |
-| Affiliates | 130 | 135 | In progress |
+| AffiliateNetwork | 54 | 54 | Reviewed |
+| Affiliates | 131 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 96 | 101 | In progress |
 | Cashier | 47 | 47 | Reviewed |
 | CashierChip | 60 | 62 | In progress |
-| Checkout | 47 | 57 | In progress |
-| Chip | 88 | 94 | In progress |
+| Checkout | 48 | 57 | In progress |
+| Chip | 89 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -111,7 +113,7 @@ Reviewed **2312/2410** files; 98 pending. Full coverage is not claimed.
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
 | Events | 77 | 81 | In progress |
-| Feedback | 13 | 15 | In progress |
+| Feedback | 14 | 15 | In progress |
 | FilamentAddressing | 16 | 16 | Reviewed |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
 | FilamentAffiliates | 40 | 42 | In progress |
@@ -150,7 +152,7 @@ Reviewed **2312/2410** files; 98 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 94 | 98 | In progress |
+| Inventory | 95 | 98 | In progress |
 | Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
 | Membership | 24 | 24 | Reviewed |
@@ -161,16 +163,16 @@ Reviewed **2312/2410** files; 98 pending. Full coverage is not claimed.
 | Pricing | 18 | 18 | Reviewed |
 | Products | 50 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
-| References | 6 | 7 | In progress |
+| References | 7 | 7 | Reviewed |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 28 | 36 | In progress |
+| Rewards | 29 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 70 | 73 | In progress |
 | Signals | 67 | 70 | In progress |
 | Tax | 29 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
-| Vouchers | 53 | 56 | In progress |
+| Vouchers | 55 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2632,6 +2634,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/AffiliateNetwork/Unit/NetworkSeamTest.php` | `8feec32662bef2ad2f35003f0f31a25ea9cb2f43` | Keep | Architecture seams, adapters, eligibility, reconciliation and standalone identities. |
 | `tests/src/Orders/RefundPaymentCapacityTest.php` | `f8693941761417202002ea6b6ff16ad64388cd6e` | Keep | Independent monetary capacity, allocation, idempotency, events and currency cases. |
 | `tests/src/FilamentRewards/RewardAdminAuthzTest.php` | `604ace3e1e1bd9ea2bd1e182c920d20de937be21` | Keep | Separate real policy, permissive host, handler bypass and owner isolation checks. |
+
+| `tests/src/Vouchers/Integration/CartIntegrationTest.php` | `930053f616361e1a6f40f26cad2874648360c02a` | Consolidate | Combines applied code and dynamic metadata checks, and removal with metadata cleanup. |
+| `tests/src/Affiliates/Unit/UplineServiceTest.php` | `eb62230631b16f5c54c73fd96135ad38353a62e8` | Consolidate | Combines sponsor count and tree stats with existing fixtures; checks empty ancestors explicitly. |
+| `tests/src/Chip/Unit/Clients/ChipCollectClientTest.php` | `9dfa5e8930263262be8d095ff478a916c72404cb` | Consolidate | Same POST fixture verifies content type and absence of undocumented idempotency header. |
+| `tests/src/Vouchers/Unit/VoucherServiceTest.php` | `27509eb4db74a27ba8c324820d02c5369bcacb14` | Consolidate | Shares existing and missing code lookup fixtures between find and findOrFail. |
+| `tests/src/References/ReferenceContributorsTest.php` | `b78020d9ec9d1cf1f233746444b3f8325960c987` | Keep | Distinct role, inheritance, identity, authorization, write guards and query bounds. |
+| `tests/src/Checkout/StepFailureObservationFencingTest.php` | `aa925a30196b5f1fbbde8854376974680e2fe7fe` | Keep | Independent callback winner and execution-origin fencing cases. |
+| `tests/src/Feedback/FeedbackSubmissionTest.php` | `b5d82f4248e135393ef34964af1f7ec7af6f3608` | Keep | Distinct submission, draft, anonymity, ownership, race and rollback boundaries. |
+| `tests/src/Inventory/Unit/Cart/CompositeInventoryCartTest.php` | `214202f42ef0b8369f34bb27667a71539a2a9c4e` | Keep | Separate cart validation, manager allocation, add and checkout listeners, rollback and metadata. |
+| `tests/src/AffiliateNetwork/Unit/Services/NetworkLedgerBridgeTest.php` | `379184243d19f10418185ed112d06b432fecc704` | Keep | Distinct fee, currency, settlement, adjustment, reversal and reconciliation accounting. |
+| `tests/src/Rewards/Ledgers/RewardPayoutLifecycleGuardTest.php` | `c6dcef74acef33520a86c1a697d41fbe8f5fe55e` | Keep | Independent provider ambiguity, transaction, lease, retry and reversal safeguards. |
 
 ## Resume procedure
 

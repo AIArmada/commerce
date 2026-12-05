@@ -44,27 +44,6 @@ beforeEach(function (): void {
     ]);
 });
 
-test('can apply percentage voucher to cart', function (): void {
-    VoucherModel::create([
-        'name' => 'Test Voucher 10%',
-        'code' => 'TEST10',
-        'type' => VoucherType::Percentage,
-        'value' => 10,
-        'currency' => 'MYR',
-        'description' => '10% off',
-        'status' => 'active',
-        'starts_at' => now()->subDay(),
-        'expires_at' => now()->addMonth(),
-    ]);
-
-    Cart::add('sku-test-10', 'Test Product', 100);
-
-    Cart::applyVoucher('TEST10');
-
-    expect(Cart::hasVoucher('TEST10'))->toBeTrue()
-        ->and(Cart::hasVoucher())->toBeTrue();
-});
-
 test('applying a voucher registers dynamic condition metadata', function (): void {
     VoucherModel::create([
         'name' => 'Metadata Voucher',
@@ -81,6 +60,9 @@ test('applying a voucher registers dynamic condition metadata', function (): voi
     Cart::add('sku-meta', 'Test Product', 100);
 
     Cart::applyVoucher('META10');
+    expect(Cart::hasVoucher('META10'))->toBeTrue()
+        ->and(Cart::hasVoucher())->toBeTrue();
+    expect(Cart::getAppliedVoucherCodes())->toBeArray()->toContain('META10');
 
     $cart = Cart::getCurrentCart();
 
@@ -132,7 +114,9 @@ test('removing a voucher clears dynamic metadata', function (): void {
     Cart::add('sku-cleanup', 'Test Product', 150);
     Cart::applyVoucher('CLEANUP10');
 
+    expect(Cart::hasVoucher('CLEANUP10'))->toBeTrue();
     Cart::removeVoucher('CLEANUP10');
+    expect(Cart::hasVoucher('CLEANUP10'))->toBeFalse();
 
     $cart = Cart::getCurrentCart();
 
@@ -201,27 +185,6 @@ test('throws exception when applying voucher below minimum cart value', function
     Cart::applyVoucher('MIN100');
 })->throws(InvalidVoucherException::class);
 
-test('can remove voucher from cart', function (): void {
-    VoucherModel::create([
-        'name' => 'Removable Voucher',
-        'code' => 'REMOVE',
-        'type' => VoucherType::Percentage,
-        'status' => 'active',
-        'value' => 10,
-        'currency' => 'MYR',
-        'starts_at' => now()->subDay(),
-        'expires_at' => now()->addMonth(),
-    ]);
-
-    Cart::add('sku-remove', 'Test Product', 150.00, 1);
-
-    Cart::applyVoucher('REMOVE');
-    expect(Cart::hasVoucher('REMOVE'))->toBeTrue();
-
-    Cart::removeVoucher('REMOVE');
-    expect(Cart::hasVoucher('REMOVE'))->toBeFalse();
-});
-
 test('can clear all vouchers from cart', function (): void {
     VoucherModel::create([
         'name' => 'First Voucher',
@@ -259,28 +222,6 @@ test('can clear all vouchers from cart', function (): void {
 
     expect(Cart::hasVoucher())->toBeFalse()
         ->and(count(Cart::getAppliedVouchers()))->toBe(0);
-});
-
-test('can get applied voucher codes', function (): void {
-    VoucherModel::create([
-        'name' => 'Codes Voucher',
-        'code' => 'CODE1',
-        'type' => VoucherType::Percentage,
-        'status' => 'active',
-        'value' => 10,
-        'currency' => 'MYR',
-        'starts_at' => now()->subDay(),
-        'expires_at' => now()->addMonth(),
-    ]);
-
-    Cart::add('sku-code', 'Test Product', 80.00, 1);
-
-    Cart::applyVoucher('CODE1');
-
-    $codes = Cart::getAppliedVoucherCodes();
-
-    expect($codes)->toBeArray()
-        ->and($codes)->toContain('CODE1');
 });
 
 test('respects maximum vouchers per cart', function (): void {
