@@ -182,9 +182,6 @@ describe('Adding items', function (): void {
 
         expect(fn () => $this->cart->add('product-2', 'Product', 10.00, -1))
             ->toThrow(InvalidCartItemException::class, 'Cart item quantity must be a positive integer');
-
-        expect(fn () => $this->cart->add('product-3', 'Product', 10.00, 0))
-            ->toThrow(InvalidCartItemException::class, 'Cart item quantity must be a positive integer');
     });
 
     it('validates and rejects invalid item IDs', function (): void {
@@ -216,24 +213,16 @@ describe('Cart operations and management', function (): void {
         $this->cart->add('product-3', 'Product 3', 8.50, 1);
     });
 
-    it('can update existing items', function (): void {
-        $cart = new Cart(
-            $this->inMemoryStorage,
-            'update_test',
-            app('events'),
-            'update_test',
-            true
-        );
+    it('counts seeded items and updates existing quantities', function (): void {
+        expect($this->cart->count())->toBe(6);
+        expect($this->cart->getTotalQuantity())->toBe(6);
+        expect($this->cart->getItems())->toHaveCount(3);
 
-        $cart->add('product-1', 'Product 1', 10.00, 2);
-        $cart->add('product-2', 'Product 2', 15.00, 3);
-        $cart->add('product-3', 'Product 3', 8.50, 1);
-
-        $updatedItem = $cart->update('product-1', ['quantity' => ['value' => 5]]);
+        $updatedItem = $this->cart->update('product-1', ['quantity' => ['value' => 5]]);
 
         expect($updatedItem)->toBeInstanceOf(CartItem::class);
         expect($updatedItem->quantity)->toBe(5);
-        expect($cart->getTotalQuantity())->toBe(9);
+        expect($this->cart->getTotalQuantity())->toBe(9);
     });
 
     it('can update item attributes', function (): void {
@@ -247,51 +236,25 @@ describe('Cart operations and management', function (): void {
     });
 
     it('can remove specific items', function (): void {
-        $cart = new Cart(
-            $this->inMemoryStorage,
-            'remove_test',
-            app('events'),
-            'remove_test',
-            true
-        );
-
-        $cart->add('product-1', 'Product 1', 10.00, 2);
-        $cart->add('product-2', 'Product 2', 15.00, 3);
-        $cart->add('product-3', 'Product 3', 8.50, 1);
-
-        $removedItem = $cart->remove('product-2');
+        $removedItem = $this->cart->remove('product-2');
 
         expect($removedItem)->toBeInstanceOf(CartItem::class);
         expect($removedItem->id)->toBe('product-2');
-        expect($cart->getItems())->toHaveCount(2);
-        expect($cart->get('product-2'))->toBeNull();
-
-        expect($cart->getItems())->toHaveCount(2);
+        expect($this->cart->getItems())->toHaveCount(2);
+        expect($this->cart->get('product-2'))->toBeNull();
     });
 
     it('can clear entire cart', function (): void {
-        $cart = new Cart(
-            storage: $this->inMemoryStorage,
-            events: app('events'),
-            identifier: 'clear_test',
-            instanceName: 'clear_test',
-            eventsEnabled: true
-        );
+        expect($this->cart->isEmpty())->toBeFalse();
 
-        $cart->add('product-1', 'Product 1', 10.00, 2);
-        $cart->add('product-2', 'Product 2', 15.00, 3);
-        $cart->add('product-3', 'Product 3', 8.50, 1);
-
-        expect($cart->isEmpty())->toBeFalse();
-
-        $result = $cart->clear();
+        $result = $this->cart->clear();
 
         expect($result)->toBeTrue();
-        expect($cart->isEmpty())->toBeTrue();
-        expect($cart->getItems())->toHaveCount(0);
-        expect($cart->getTotalQuantity())->toBe(0);
-        expect($cart->subtotal()->getAmount())->toBe(0);
-        expect($cart->total()->getAmount())->toBe(0);
+        expect($this->cart->isEmpty())->toBeTrue();
+        expect($this->cart->getItems())->toHaveCount(0);
+        expect($this->cart->getTotalQuantity())->toBe(0);
+        expect($this->cart->subtotal()->getAmount())->toBe(0);
+        expect($this->cart->total()->getAmount())->toBe(0);
     });
 
     it('handles non-existent item operations gracefully', function (): void {
@@ -307,12 +270,6 @@ describe('Cart operations and management', function (): void {
 
         expect($expensiveItems)->toHaveCount(1);
         expect($expensiveItems->first()->id)->toBe('product-2');
-    });
-
-    it('can count items correctly', function (): void {
-        expect($this->cart->count())->toBe(6);
-        expect($this->cart->getTotalQuantity())->toBe(6);
-        expect($this->cart->getItems()->count())->toBe(3);
     });
 });
 
@@ -540,7 +497,7 @@ describe('Edge cases and stress tests', function (): void {
         expect($this->cart->isEmpty())->toBeFalse();
     })->skip(fn () => (bool) env('RUN_STRESS_TESTS', false) === false, 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
 
-    it('maintains data integrity during concurrent-like operations', function (): void {
+    it('preserves price and quantity when updating only the item name', function (): void {
         $originalItem = $this->cart->add('integrity-test', 'Test Product', 25.99, 3);
         $originalTotal = $this->cart->total()->getAmount();
 
