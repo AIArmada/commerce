@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1076/2410** files; 1334 pending. Full coverage is not claimed.
+Reviewed **1081/2410** files; 1329 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -20,7 +20,7 @@ Reviewed **1076/2410** files; 1334 pending. Full coverage is not claimed.
 | AffiliateNetwork | 14 | 54 | In progress |
 | Affiliates | 30 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
-| Cart | 29 | 101 | In progress |
+| Cart | 34 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
@@ -1268,6 +1268,12 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Cart/Unit/Exceptions/CartConflictExceptionTest.php` | `6013e51c8c40dea8fe47fad848c801d2ae93f736` | Consolidate | One cart-bearing exception verifies cart identity and comparison suggestion; preserve independent data-only, version and serialization paths. |
 | `tests/src/Cart/Feature/Events/CartDestroyedEventTest.php` | `6e1253104a317b757c5c08933ebb237928c6e2c2` | Consolidate | Combine dispatched event identity and serialized payload on populated destroy; retain empty and explicit-instance paths. |
 | `tests/src/Cart/Feature/Events/MetadataEventsTest.php` | `9fe4172045e7c85e00a4487447e70ef85d26b66b` | Consolidate | Combine dispatched event identity and serialized payload for addition and removal; retain multiplicity, missing-key and update paths. |
+
+| `tests/src/Cart/Feature/Core/CartGetByIdTest.php` | `63bc43bc8fb1a490d1e5c042afb4bd4f073fa106` | Consolidate | Reuse persisted cart for facade retrieval and manager identity; preserve deleted UUID, external swap and owner isolation cases. |
+| `tests/src/Cart/Feature/Core/CartPersistenceTest.php` | `73146bd405715b232c8a844802cd2587227f11e1` | Simplify | Remove three driver tests that set unused cart.storage config; LiveCart FeatureModule binds DatabaseStorage directly. Retain item, metadata, condition, export and monetary persistence scenarios. |
+| `tests/src/Cart/Feature/Core/InputValidationRegressionTest.php` | `0ef770b26dda63f152d75d55da85e1281d14f2c1` | Keep | Atomic invalid batch, quantity parsing, unit conversions, one-time conversion and owner-scoped write regression coverage. |
+| `tests/src/Cart/Feature/Conditions/ApplyCustomValidationTest.php` | `bc40ab004a96d9a394524a3419f4c890b8d7e229` | Consolidate | Dataset retains both nonnumeric and fractional order rejection, distinct from malformed target, nonscalar values and reserved identity fields. |
+| `tests/src/Cart/Feature/Money/MoneyIntegrationTest.php` | `8424aacb48b9c37a77df4c4570dc8b02c75d2520` | Simplify | Remove duplicate subtotal assertion and unused float demonstration; strengthen actual combined total while retaining rounding and currency cases. |
 
 ## Resume procedure
 
