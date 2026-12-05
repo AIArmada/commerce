@@ -30,12 +30,6 @@ describe('PromotionResource', function (): void {
 
             expect(PromotionResource::getNavigationBadge())->toBeNull();
         });
-
-        it('returns count when active promotions exist', function (): void {
-            Promotion::factory()->active()->count(5)->create();
-
-            expect(PromotionResource::getNavigationBadge())->toBe('5');
-        });
     });
 
     describe('configuration', function (): void {

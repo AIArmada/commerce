@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **49/2421** files; 2372 pending. Full coverage is not claimed.
+Reviewed **64/2421** files; 2357 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -25,7 +25,7 @@ Reviewed **49/2421** files; 2372 pending. Full coverage is not claimed.
 | Chip | 0 | 96 | Pending |
 | CommerceSupport | 0 | 76 | Pending |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
-| CommerceSupportMigration | 0 | 2 | Pending |
+| CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 0 | 34 | Pending |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 0 | 13 | Pending |
@@ -34,7 +34,7 @@ Reviewed **49/2421** files; 2372 pending. Full coverage is not claimed.
 | demo | 0 | 23 | Pending |
 | Docs | 0 | 36 | Pending |
 | Engagement | 0 | 21 | Pending |
-| Events | 0 | 81 | Pending |
+| Events | 1 | 81 | In progress |
 | Feedback | 0 | 15 | Pending |
 | FilamentAddressing | 0 | 16 | Pending |
 | FilamentAffiliateNetwork | 0 | 10 | Pending |
@@ -63,7 +63,7 @@ Reviewed **49/2421** files; 2372 pending. Full coverage is not claimed.
 | FilamentPersons | 4 | 4 | Reviewed |
 | FilamentPricing | 0 | 19 | Pending |
 | FilamentProducts | 0 | 18 | Pending |
-| FilamentPromotions | 0 | 6 | Pending |
+| FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
 | FilamentReferrals | 2 | 2 | Reviewed |
 | FilamentRewards | 0 | 4 | Pending |
@@ -71,7 +71,7 @@ Reviewed **49/2421** files; 2372 pending. Full coverage is not claimed.
 | FilamentShipping | 0 | 12 | Pending |
 | FilamentSignals | 0 | 17 | Pending |
 | FilamentTax | 0 | 14 | Pending |
-| FilamentTicketing | 0 | 5 | Pending |
+| FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 0 | 31 | Pending |
 | Growth | 0 | 36 | Pending |
 | Inventory | 0 | 98 | Pending |
@@ -93,7 +93,7 @@ Reviewed **49/2421** files; 2372 pending. Full coverage is not claimed.
 | Signals | 0 | 70 | Pending |
 | Tax | 0 | 31 | Pending |
 | tests/Feature | 1 | 1 | Reviewed |
-| Ticketing | 0 | 26 | Pending |
+| Ticketing | 1 | 26 | In progress |
 | Vouchers | 0 | 56 | Pending |
 | VouchersEngine | 1 | 1 | Reviewed |
 
@@ -121,7 +121,6 @@ Reviewed **49/2421** files; 2372 pending. Full coverage is not claimed.
 | `tests/src/FilamentEngagement/Integration/PluginSurfaceTest.php` | `dbfe00c8047781454c742c3976617b545a07b126` | Keep | Plugin registration and owner-scoped resource query, distinct from action or cache isolation. |
 | `tests/src/FilamentEngagement/Integration/ActionsSecurityTest.php` | `9bf74374c7d470363eadfa7ef86ef74c1250b373` | Keep | Foreign owner action revalidation and separate widget cache ownership. |
 | `tests/src/FilamentEngagement/Integration/BulkAndGuestGuardsTest.php` | `2c20bfb595587ab02440f9d846ff52247278fd29` | Keep | Guest and actor capability, chunking, empty input and failure-before-mutation guards. |
-
 | `tests/src/Organizations/Arch/PackageArchTest.php` | `3432d87a090a6e1073095ea19a8cc71f53538fe8` | Keep | Package-specific architecture constraints. |
 | `tests/src/Organizations/Database/MigrationIndexesTest.php` | `094ccd3264df848f30bca6acde667fa4605cf73c` | Keep | Database boundary slug and membership uniqueness, independent of service guards. |
 | `tests/src/Organizations/Unit/MiddlewareAliasTest.php` | `95b9d137dd6c1c8c5420331b55ca5b1d6c52fb72` | Keep | Router registration contract, distinct from middleware behavior. |
@@ -134,15 +133,15 @@ Reviewed **49/2421** files; 2372 pending. Full coverage is not claimed.
 | `tests/src/Referrals/InstallationTest.php` | `20d7bbb4c8dc183140ab961a477cc568edd43579` | Keep | Verifies actual migrations executed and configured tables created. |
 | `tests/src/FilamentOrganizations/Arch/PackageArchTest.php` | `37090e798e1b8b0b2d5f24b2ba5e36bb98f6fcdc` | Keep | Package-specific architecture guard. |
 | `tests/src/FilamentOrganizations/Unit/OrganizationResourceTest.php` | `68664b9025674af54a8266fcbaae8aff8219b679` | Keep | Separate auth, unpersisted actor, domain policy and visibility protections. |
-| `tests/src/FilamentOrganizations/Unit/Pages/OrganizationPagesTest.php` | `c610e4328d18ad85464503412a857dfb79f799e5` | Consolidate | Remove unused slug fixtures and reduce cap test from 60 to 51 members; retain separate literal wildcard regression. |
+| `tests/src/FilamentOrganizations/Unit/Pages/OrganizationPagesTest.php` | `e6551b045db0b42bbb57a9f870ebe6b762774748` | Consolidate | Remove unused slug fixtures and reduce cap test from 60 to 51 members; retain separate literal wildcard regression. |
 | `tests/src/FilamentOrganizations/Unit/RelationManagers/InvitationActionsTest.php` | `7a82e14fe18649eabbb3efc99a4578947b1daf7f` | Keep | Concrete and abstract manager guards are distinct; invitation lifecycle and channel guards. |
-| `tests/src/FilamentOrganizations/Unit/RelationManagers/MemberActionsTest.php` | `8271dc9734bf45eb24c00101750704e27a77180b` | Consolidate | Single foreign-member removal is covered by the paired change/remove denial with persisted role assertion. |
-| `tests/src/FilamentPersons/TitleAssignmentsRelationManagerTest.php` | `b6429c3b2ce1965d648174de3ad766a9de019823` | Consolidate | One table build verifies color mapping and order column. |
+| `tests/src/FilamentOrganizations/Unit/RelationManagers/MemberActionsTest.php` | `551ffeeedc30515b4e264baa297fce6c8a7e1940` | Consolidate | Single foreign-member removal is covered by the paired change/remove denial with persisted role assertion. |
+| `tests/src/FilamentPersons/TitleAssignmentsRelationManagerTest.php` | `0119fa0b7442fa94afb3e81e3b8131e012449ae1` | Consolidate | One table build verifies color mapping and order column. |
 | `tests/src/FilamentPersons/TitleResourceTest.php` | `62bcc89c8778ef503dc952aaf639bab3a47b79c3` | Keep | Optional country integration and configured relationship. |
 | `tests/src/FilamentSeating/Architecture/FilamentSeatingArchitectureTest.php` | `bbf8aa629216738ccaeb6e894c8a3d734e72791e` | Keep | Seating-specific architecture and config/plugin contracts. |
 | `tests/src/FilamentSeating/Feature/SeatMapsRelationManagerTest.php` | `72e74b0b7f5aa10dacb60752f09d3902df924414` | Keep | Extensible relationship and shared form/table schemas. |
-| `tests/src/Organizations/Unit/OrganizationActionsTest.php` | `46c56ee2c5dc09c1634514f5b4e8a08f2dc81808` | Consolidate | Transfer and stale-owner protection share setup; fold private visibility timestamp assertion into state transition. |
-| `tests/src/Organizations/Unit/OrganizationLifecycleGuardsTest.php` | `e935e81ec057735f003593fe4932aefee3d13f01` | Consolidate | Private timestamp check folded into OrganizationActionsTest; retain all other transaction and authorization cases. |
+| `tests/src/Organizations/Unit/OrganizationActionsTest.php` | `5be420c8454b544d791d80980adf8530fef7e00e` | Consolidate | Transfer and stale-owner protection share setup; fold private visibility timestamp assertion into state transition. |
+| `tests/src/Organizations/Unit/OrganizationLifecycleGuardsTest.php` | `f612cf4694f996ab14763ae0870664246a4b3cc0` | Consolidate | Private timestamp check folded into OrganizationActionsTest; retain all other transaction and authorization cases. |
 | `tests/src/FilamentLinks/LinkResourceTest.php` | `849b4e6d8775fb0caff6cf6933a75115b34845a8` | Keep | Distinct signed URLs, owner queries, protected edit/delete and auth UI paths. |
 | `tests/src/FilamentSeating/Feature/SeatMapOwnerScopingTest.php` | `71dee62002a9ed00823da1570809ad09f87998bf` | Keep | Widget scope, page mount, ability, slug, host and global read protections. |
 | `tests/src/FilamentPersons/AffiliationsSearchAndExtensibilityTest.php` | `5dfcbf238651856306ca333f7fe1303b689597fe` | Keep | Search query budget, label config, malformed UUID, escaping, cap and owner/global override regressions. |
@@ -151,6 +150,21 @@ Reviewed **49/2421** files; 2372 pending. Full coverage is not claimed.
 | `tests/src/FilamentReferences/ReferenceResourceTest.php` | `6a007e4bd80ffc879e1bd228818aebee410e9774` | Keep | Plugin toggle, readonly capabilities, owner query, contributor allowlist and navigation. |
 | `tests/src/FilamentReferences/ReferenceRuntimeTest.php` | `98a76cb1bcae91a6d5a9d4e8d4bdafba4bda862f` | Keep | Livewire CRUD, stale context, bounded media, contributor validation, read-only direct execution and loaded-query budget. |
 | `tests/src/FilamentReferrals/FilamentReferralsTest.php` | `6dc20821bd8a5ca16070b002e5877d7605246dbf` | Keep | Distinct create/edit, disabled fulfillment drivers, scoped lists/stats, private token/contact and lifecycle behavior. |
+| `tests/src/FilamentTicketing/Architecture/FilamentTicketingArchitectureTest.php` | `ccff10f001dbe25ae548a91381ad89695f18aa68` | Keep | Package-specific architecture and navigation schema. |
+| `tests/src/FilamentTicketing/Feature/ResourceOwnerScopeTest.php` | `8264e519e6dd312bc8cef39cb2e1ef790017898b` | Keep | Resource owner queries, UI view and direct child-write boundaries. |
+| `tests/src/FilamentTicketing/Feature/TicketTypeRulesTest.php` | `c71e61cc9d89cbc46fc20a11856d46bbe890ee11` | Keep | Monetary rounding, overflow, permissions and quantity limits. |
+| `tests/src/FilamentTicketing/Feature/TicketTypesRelationManagerTest.php` | `a0ba2c9f5cad8c0abfc8893fa67b6922976626af` | Keep | Fixed host versus standalone selection, shared table and extensibility. |
+| `tests/src/FilamentTicketing/Feature/TicketableGuardTest.php` | `5a0a2076187eb5cdfa0a72887ce80e0b7f19c5f2` | Keep | Distinct malformed, unregistered, foreign, inherited and global host cases. |
+| `tests/src/FilamentPromotions/Architecture/PackageArchTest.php` | `0871c1d55c7e08787cc8fa926af94d439f0c6892` | Keep | Package-specific architecture. |
+| `tests/src/FilamentPromotions/FilamentPromotionsPluginTest.php` | `489372bcc6e0cb7171181abaaf43e931e7a84887` | Strengthen | Assert resource and widget registration instead of only construction and identifier. |
+| `tests/src/FilamentPromotions/PromotionAnalyticsWidgetsTest.php` | `772f9178ad7b05418a7fb7473cde6c83e0abb171` | Keep | Exact monetary aggregates, chart ordering and owner isolation. |
+| `tests/src/FilamentPromotions/PromotionIssueGuardsTest.php` | `425edc4c842bae7cf0f70fd8e874773de8c9eabb` | Consolidate | Badge count keeper also verifies query cache and exclusion of inactive promotions; minimize cap fixtures. |
+| `tests/src/FilamentPromotions/PromotionOwnerActionGuardTest.php` | `58f010d2b01a68a06a558c6806b04403ece4460a` | Keep | Promotion-specific owner guard integration for foreign, missing and global context. |
+| `tests/src/FilamentPromotions/PromotionResourceTest.php` | `f15d25ad8fdb4ede2341a33b1510c3442f54aa71` | Consolidate | Remove duplicate positive badge count; retain null badge, CRUD and issue integration. |
+| `tests/src/CommerceSupportMigration/SettingsBaseTableMigrationTest.php` | `40cb209fec822fbac8259f862f9b80d6a0ecc99a` | Relocate | Move unrelated ticket and event pricing assertions to relevant suites; preserve migration behavior. |
+| `tests/src/CommerceSupportMigration/SettingsMigrationPathTest.php` | `6ed72c9c03408c4b89c2027a4a3fedfa9c2cf4db` | Keep | Separate process provider ordering and config/route cache integration. |
+| `tests/src/Ticketing/Unit/PricingModeResolverTest.php` | `86ca83019054be9f7f4303c418047c8dce92ed2a` | Consolidate | Mixed-mode test now includes direct paid and free ticket assertions from unrelated migration suite. |
+| `tests/src/Events/EventModeScopesTest.php` | `6df376c199e4748f47d49b4fc53a191f0ef87c5d` | Relocate | Preserve preloaded-ticket derivation, including null and zero price, separate from persisted derivation. |
 
 ## Resume procedure
 

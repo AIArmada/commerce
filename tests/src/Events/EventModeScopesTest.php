@@ -9,6 +9,8 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSeries;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Ticketing\Data\PricingMode;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 beforeEach(function (): void {
     config()->set('events.features.free_only.auto_derive_pricing_from_ticket_types', true);
@@ -46,6 +48,29 @@ describe('Event pricing mode', function (): void {
         createEventTicketType($event, ['price' => 1500]);
 
         expect($event->effectivePricingMode())->toBe(PricingMode::Mixed);
+    });
+
+    it('derives pricing modes from preloaded ticket types', function (): void {
+        $eventModes = [
+            [null, PricingMode::Free],
+            [0, PricingMode::Free],
+            [1500, PricingMode::Paid],
+            [0, 1500, PricingMode::Mixed],
+        ];
+
+        foreach ($eventModes as $prices) {
+            $expected = array_pop($prices);
+            $event = Event::factory()->make(['pricing_mode' => null]);
+            $event->setRelation(
+                'ticketTypes',
+                new EloquentCollection(array_map(
+                    static fn (?int $price): TicketType => TicketType::factory()->forHost(new Event)->make(['price' => $price]),
+                    $prices,
+                )),
+            );
+
+            expect($event->effectivePricingMode())->toBe($expected);
+        }
     });
 
     it('assumes free when no ticket types exist', function (): void {
