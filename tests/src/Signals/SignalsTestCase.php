@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Signals;
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
@@ -58,7 +57,7 @@ abstract class SignalsTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
 
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::workerConfiguration(static::class));
+        $app['config']->set('database.connections.testing', $this->postgresConfiguration());
 
         $app['config']->set('cache.default', 'array');
         $app['config']->set('session.driver', 'array');

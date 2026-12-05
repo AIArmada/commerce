@@ -14,7 +14,6 @@ use AIArmada\CashierChip\Testing\FakeChipCollectService;
 use AIArmada\Chip\ChipServiceProvider;
 use AIArmada\Commerce\Tests\FilamentCashierChip\Fixtures\TestPanelProvider;
 use AIArmada\Commerce\Tests\FilamentCashierChip\Fixtures\User;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\FilamentCashierChip\FilamentCashierChipServiceProvider;
 use BladeUI\Heroicons\BladeHeroiconsServiceProvider;
@@ -85,7 +84,7 @@ abstract class TestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
         $app['config']->set('database.default', 'testing');
 
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::workerConfiguration(static::class));
+        $app['config']->set('database.connections.testing', $this->postgresConfiguration());
 
         $app['config']->set('session.driver', 'array');
         $app['config']->set('cache.default', 'array');

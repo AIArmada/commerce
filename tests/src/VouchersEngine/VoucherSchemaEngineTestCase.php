@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\VouchersEngine;
 
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use Orchestra\Testbench\TestCase as Orchestra;
 
@@ -17,7 +16,7 @@ class VoucherSchemaEngineTestCase extends Orchestra
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('database.default', 'testing');
 
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::workerConfiguration(static::class));
+        $app['config']->set('database.connections.testing', $this->postgresConfiguration());
     }
 
     protected function defineDatabaseMigrations(): void
