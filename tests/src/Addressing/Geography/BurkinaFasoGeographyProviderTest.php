@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\BurkinaFaso\BurkinaFasoGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('nests all 47 provinces at level 2 under their regions', function (): void {
+it('nests all 47 provinces under their verified regions with canonical names', function (): void {
     $areas = app(BurkinaFasoGeographyProvider::class)->addressAreaSource()->areas();
 
     expect($areas)->toHaveCount(64);
@@ -24,22 +24,6 @@ it('nests all 47 provinces at level 2 under their regions', function (): void {
         ->and($byId->get('bf:province:gobnangou')->parentSourceId)->toBe('bf:region:tapoa')
         ->and($byId->get('bf:province:karo-peli')->parentSourceId)->toBe('bf:region:soum')
         ->and($byId->get('bf:province:djelgodji')->parentSourceId)->toBe('bf:region:soum');
-});
-
-it('exposes the province level below the region level', function (): void {
-    $levels = app(BurkinaFasoGeographyProvider::class)->addressHierarchies()[0]->levels;
-
-    expect($levels)->toHaveCount(2)
-        ->and($levels[0]->key)->toBe('region')
-        ->and($levels[0]->kind)->toBe('state')
-        ->and($levels[1]->key)->toBe('province')
-        ->and($levels[1]->parentKey)->toBe('region');
-});
-
-it('ships the post-reform composition with the Boulkiemdé accent fix', function (): void {
-    $areas = app(BurkinaFasoGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
-    $l2 = $areas->where('level', 2);
 
     $expected = [
         'bf:region:bankui' => 3, 'bf:region:djoro' => 4, 'bf:region:goulmou' => 2,
@@ -50,15 +34,23 @@ it('ships the post-reform composition with the Boulkiemdé accent fix', function
         'bf:region:tapoa' => 2, 'bf:region:yaadga' => 4,
     ];
 
-    expect($l2)->toHaveCount(47);
-
     foreach ($expected as $region => $count) {
-        expect($l2->where('parentSourceId', $region))->toHaveCount($count, $region);
+        expect($provinces->where('parentSourceId', $region))->toHaveCount($count, $region);
     }
 
     expect($byId->get('bf:province:boulkiemde')->name)->toBe('Boulkiemdé')
         ->and($byId->get('bf:province:boulkiemde')->code)->toBe('BLK')
         ->and($byId->get('bf:province:boulkiemde')->parentSourceId)->toBe('bf:region:nando');
+});
+
+it('exposes the province level below the region level', function (): void {
+    $levels = app(BurkinaFasoGeographyProvider::class)->addressHierarchies()[0]->levels;
+
+    expect($levels)->toHaveCount(2)
+        ->and($levels[0]->key)->toBe('region')
+        ->and($levels[0]->kind)->toBe('state')
+        ->and($levels[1]->key)->toBe('province')
+        ->and($levels[1]->parentKey)->toBe('region');
 });
 
 it('links the 467 La Poste finder codes to their provinces', function (): void {

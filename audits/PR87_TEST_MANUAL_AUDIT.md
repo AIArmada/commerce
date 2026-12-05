@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **370/2411** files; 2041 pending. Full coverage is not claimed.
+Reviewed **375/2411** files; 2036 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 38 | 337 | In progress |
+| Addressing | 43 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -514,6 +514,12 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/CanadaGeographyProviderTest.php` | `337b66913d68f3bb172519a2de8f99a530893871` | Keep | Distinct abbreviations, municipality name, FSA links and exclusions. |
 | `tests/src/Addressing/Geography/CaribbeanNetherlandsGeographyProviderTest.php` | `01836ddcb8ea4ccb99688ba32f5a74f2395479f9` | Keep | Special municipality hierarchy, codes and canonical name. |
 | `tests/src/Addressing/Geography/ChadGeographyProviderTest.php` | `ddd4ef61c291d75755958420994f89fcd7805046` | Keep | Province and department distribution, codes and parent links. |
+
+| `tests/src/Addressing/Geography/BurkinaFasoGeographyProviderTest.php` | `bfd95170ee490b7fa69eef07cf5c8e150b322fee` | Consolidate | Share province source and remove derived level-two count; retain hierarchy API, postal and raw prefix checks. |
+| `tests/src/Addressing/Geography/CapeVerdeGeographyProviderTest.php` | `1273d0ce3a2656fc039ee8c1a7e0e86fec3470c0` | Consolidate | Share source for island group, municipality and parish codes and parents. |
+| `tests/src/Addressing/Geography/CaymanIslandsGeographyProviderTest.php` | `3897927f6006e2a3fa3d533b22149e2ddd97dae4` | Consolidate | Share hierarchy source for island codes and district parent links. |
+| `tests/src/Addressing/Geography/CentralAfricanRepublicGeographyProviderTest.php` | `848c74f81a43d414d60ed93fea8a04ca21f1fd7a` | Consolidate | Share source for reform, names, retired identities and parent membership; remove duplicate count. |
+| `tests/src/Addressing/Geography/ChileGeographyProviderTest.php` | `9d027a05d8c32c05a4902f583007128264a80134` | Consolidate | Share hierarchy source for province parents, region codes and Cautin spelling; retain postal coverage. |
 
 ## Resume procedure
 
