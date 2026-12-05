@@ -112,6 +112,8 @@
 
 - Follow-up at baseline `159540bbcc1c8a790f0c0c43063c307ce1e4cdb9`: three full-source reviews, two edited files, 10 net redundant declarations consolidated and 213 net test lines removed; all parameterized scenarios retained. Current exact-blob coverage: 2,377/2,410; 33 pending. Runtime verification pending.
 
+- Follow-up at baseline `53e333d08b1795240a307a76ea4c7082aca7a632`: one full-source review, one edited file, one redundant declaration and 16 net test lines removed. Current exact-blob coverage: 2,378/2,410; 32 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2740,6 +2742,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Tax/Unit/Services/CountryTaxCalculationTest.php` | `8a3c82998b0abda09a0fc38403f08fba83967b7a` | Keep | Distinct canonical geography, legal rate boundaries, explicit sourcing, tax relief, memoization and unsupported jurisdiction contracts. UTC and non-UTC boundary cases remain independent. |
 | `tests/src/Affiliates/Feature/PayoutCompletionGuardsTest.php` | `09fa00198cb74b4f33589db7b5539539efecd41d` | Consolidate | Parameterize rejected and paid table transitions; assert reserved conversion state and payout identity after each rejected attempt. Retain all distinct financial, reservation, owner and rollback guards. |
 | `tests/src/Chip/Feature/WebhookProcessingTest.php` | `11ae7629c9b925fd49fe2c217990ff62c3691cee` | Consolidate | Parameterize ten purchase event dispatch cases preserving original event types, statuses and wire payloads. Independent refund, idempotency, payout, extraction and monitoring scenarios retained. |
+
+| `tests/src/Growth/AggregateExperimentMetricsTest.php` | `06569f64201b5e3d0f4d9c93b8f9e1cc2fede39e` | Consolidate | Reuse the zero-assignment fixture to check the no-outcome state after an assignment; remove a fixture-only variant ID assertion. Keep distinct conversion-rate, ownership, currency and nested-context cases. |
 
 ## Resume procedure
 
