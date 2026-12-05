@@ -93,9 +93,11 @@
 
 - Follow-up at baseline `2dc657a127d70d440fb61300144ff0d4c33cae7c`: two additional full-source reviews, five redundant declarations and 110 net test lines removed. Four previously reviewed CommerceSupport files remain pending synchronization with PostgreSQL-only main; no duplicate changes made. Runtime verification pending.
 
+- Follow-up at baseline `03da72a576510dbe1a37410c6a64adf6f715adce`: one additional full-source review (FilamentAffiliates portal), two redundant declarations and 53 net test lines removed. Preserved pre-/post-mount link behavior and state badge values. Runtime verification pending.
+
 ## Coverage
 
-Reviewed **2354/2410** files; 56 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
+Reviewed **2355/2410** files; 55 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -124,7 +126,7 @@ Reviewed **2354/2410** files; 56 pending. Four reviewed CommerceSupport files al
 | Feedback | 14 | 15 | In progress |
 | FilamentAddressing | 16 | 16 | Reviewed |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
-| FilamentAffiliates | 41 | 42 | In progress |
+| FilamentAffiliates | 42 | 42 | Reviewed |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 1 | 1 | Reviewed |
 | FilamentCart | 29 | 31 | In progress |
@@ -2689,6 +2691,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Shipping/Feature/Models/ShippingRateTest.php` | `90f307a1f62c78045e7dc2122654a8574767af19` | Consolidate | Shared creation/relationship fixture, weight tier overflow, empty/null rate table and condition states; retain all distinct monetary and condition boundaries. |
 | `tests/src/FilamentGrowth/Feature/ResultsAndDashboardTest.php` | `f5607147427c8c37232b9cf6db67ca12d43f90d6` | Consolidate | Combines identical limited-dashboard fixtures; retains exact active count, sampling description and non-mixed currency check. |
+
+| `tests/src/FilamentAffiliates/Unit/PortalCoverageTest.php` | `979da698ed0451aec3dd64753c32b3a252412bf6` | Consolidate | Reuses existing affiliate and pending conversion for status badges; checks default link before and after mount in generation test. Retains ownership, profile, payouts, program eligibility and media contracts. |
 
 ## Resume procedure
 
