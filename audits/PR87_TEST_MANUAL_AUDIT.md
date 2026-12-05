@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **233/2420** files; 2187 pending. Full coverage is not claimed.
+Reviewed **236/2420** files; 2184 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -34,7 +34,7 @@ Reviewed **233/2420** files; 2187 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 0 | 36 | Pending |
 | Engagement | 0 | 21 | Pending |
-| Events | 48 | 81 | In progress |
+| Events | 51 | 81 | In progress |
 | Feedback | 0 | 15 | Pending |
 | FilamentAddressing | 0 | 16 | Pending |
 | FilamentAffiliateNetwork | 0 | 10 | Pending |
@@ -341,6 +341,10 @@ Reviewed **233/2420** files; 2187 pending. Full coverage is not claimed.
 | `tests/src/Events/Regression/RefundEligibilityAndRetryTest.php` | `0d69ad8aef6eda8a1cf53a30e7a27cee7679560e` | Consolidate | Share event fixture for genuine refund restoration and non-restoration while retaining both states and tenant/deadline regressions. |
 | `tests/src/Events/EventNotificationsTest.php` | `dac344c1bd50a947654aafafc1a4db097bf18f96` | Keep | Distinct explicit notification route, welcome and ticket delivery, and queued owner context restoration. |
 | `tests/src/Events/Regression/NotificationQueryBoundsTest.php` | `d17bff9c24139c1da96aa4543be9c22820f84d8d` | Keep | Distinct recipient deduplication, query budgets below and beyond batch boundary, and integer recipient identity. |
+
+| `tests/src/Events/EventRegistrationQuestionActionsTest.php` | `87f71bb7fbd10285fad7037ee57cbb60461105ab` | Strengthen | Assert persisted updated choice options and avoid repeated reloads; lifecycle, inherited fields, validation and scoped order remain distinct. |
+| `tests/src/Events/PostgresOrderFulfillmentSplitTest.php` | `9277db994f082cd27e3ebd47f92ff26a6b781ac1` | Keep | Real split database/connection and terminal-first cases verify distinct fulfillment, idempotence and transaction boundaries. |
+| `tests/src/Events/Regression/SideEffectAndModeInheritanceTest.php` | `3a3a5b9d951c275b55bd3b205be49d282d539d1f` | Strengthen | Verify approval actually succeeds before deliberate rollback, preventing an unrelated exception from satisfying the regression; preserve inherited and cloned policies. |
 
 Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
 
