@@ -9,14 +9,17 @@ use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Tests\Fixtures\FakeInvitationChannel;
+use AIArmada\Membership\Tests\Fixtures\RegistersFakeInvitationChannel;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
 use Illuminate\Support\Facades\Event;
 
-uses(MembershipTestCase::class);
+uses(MembershipTestCase::class, RegistersFakeInvitationChannel::class);
 
 beforeEach(function (): void {
     request()->attributes->remove(OwnerContext::REQUEST_KEY);
+    $this->registerFakeInvitationChannel();
     Event::fake([MembershipInvitationSent::class]);
 
     $this->subject = TestSubject::query()->create(['name' => 'Test Subject']);
@@ -52,9 +55,8 @@ it('dispatches MembershipInvitationSent event', function (): void {
 
     Event::assertDispatched(
         MembershipInvitationSent::class,
-        fn (MembershipInvitationSent $event): bool => $event->delivery->invitationId === (string) $invitation->getKey()
-            && $event->delivery->token !== $invitation->token
-            && $invitation->matchesToken($event->delivery->token),
+        fn (MembershipInvitationSent $event): bool => $event->invitation->invitationId === (string) $invitation->getKey()
+            && $event->invitation->recipient === $invitation->recipient,
     );
 });
 
@@ -152,12 +154,17 @@ it('rejects a nonpositive default invitation lifetime', function (): void {
 it('stores a fixed length digest independently of the delivery token length', function (): void {
     config()->set('membership.invitations.token_length', 128);
 
-    $invitation = InviteMemberAction::make()->handle($this->subject, 'long-token@example.com', MemberRole::Viewer, $this->inviter);
+    $invitation = InviteMemberAction::make()->handle($this->subject, '+60123456789', MemberRole::Viewer, $this->inviter, channel: FakeInvitationChannel::CHANNEL);
 
     expect(mb_strlen($invitation->token))->toBe(64);
 
-    Event::assertDispatched(MembershipInvitationSent::class, fn (MembershipInvitationSent $event): bool => mb_strlen($event->delivery->token) === 128
-        && $invitation->matchesToken($event->delivery->token));
+    $token = $this->fakeChannel->deliveries[0]->token;
+
+    expect(mb_strlen($token))->toBe(128)
+        ->and($invitation->matchesToken($token))->toBeTrue();
+
+    Event::assertDispatched(MembershipInvitationSent::class, fn (MembershipInvitationSent $event): bool => ! str_contains(serialize($event), $token)
+        && ! str_contains(serialize($event), $invitation->token));
 });
 
 it('refuses an invitation attributed to a non-user model', function (): void {

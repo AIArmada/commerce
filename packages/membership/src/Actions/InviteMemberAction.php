@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Membership\Actions;
 
 use AIArmada\Membership\Data\InvitationDeliveryData;
+use AIArmada\Membership\Data\InvitationSentData;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
@@ -124,7 +125,15 @@ final class InviteMemberAction
 
             $subject->getConnection()->afterCommit(static function () use ($channelDriver, $delivery): void {
                 $channelDriver->deliver($delivery);
-                MembershipInvitationSent::dispatch($delivery);
+                MembershipInvitationSent::dispatch(new InvitationSentData(
+                    invitationId: $delivery->invitationId,
+                    channel: $delivery->channel,
+                    recipient: $delivery->recipient,
+                    subjectType: $delivery->subjectType,
+                    subjectId: $delivery->subjectId,
+                    role: $delivery->role,
+                    expiresAt: $delivery->expiresAt,
+                ));
             });
 
             return $invitation;

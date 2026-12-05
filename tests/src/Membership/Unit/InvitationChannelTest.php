@@ -53,7 +53,7 @@ it('invites over a custom channel and hands the delivery to the integration', fu
         ->and($invitation->matchesToken($this->fakeChannel->deliveries[0]->token))->toBeTrue();
 
     Event::assertDispatched(MembershipInvitationSent::class, function (MembershipInvitationSent $event) use ($invitation): bool {
-        return $event->delivery->invitationId === (string) $invitation->getKey();
+        return $event->invitation->invitationId === (string) $invitation->getKey();
     });
 });
 
@@ -70,8 +70,8 @@ it('defaults to the email channel and preserves email delivery', function (): vo
         ->recipient->toBe('email-invitee@example.com');
 
     Event::assertDispatched(MembershipInvitationSent::class, function (MembershipInvitationSent $event): bool {
-        return $event->delivery->channel === 'email'
-            && $event->delivery->recipient === 'email-invitee@example.com';
+        return $event->invitation->channel === 'email'
+            && $event->invitation->recipient === 'email-invitee@example.com';
     });
 });
 

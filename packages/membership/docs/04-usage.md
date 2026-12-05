@@ -190,14 +190,12 @@ new invitation can be created after the previous invitation reaches a terminal
 status. Re-inviting after the expiry deadline transitions the stale row to
 `expired` and creates a fresh invitation with a new event.
 
-After the transaction commits, every new invitation dispatches one `MembershipInvitationSent` event carrying
-an `InvitationDeliveryData` with the channel, recipient, plaintext token, and
-expiry. The event is the single notification seam for all channels: an email
-listener sends mail, an SMS integration sends an SMS message. Channels that
-must push over an external transport also receive the delivery through
-`InvitationChannel::deliver()`. Choose one delivery path per channel. For
-external transports, enqueue delivery using the invitation ID as the
-idempotency key and let the job retry provider failures.
+After commit, `InvitationChannel::deliver()` receives the private delivery payload.
+The subsequent `MembershipInvitationSent` event carries token-free
+`InvitationSentData`. Register a channel driver for actual delivery, including
+email; the event is not a delivery mechanism. Never log or put raw bearer tokens
+in general-purpose queued events. If delivery fails, revoke and reissue the
+invitation through the authorized lifecycle.
 
 ### Adding a channel integration
 

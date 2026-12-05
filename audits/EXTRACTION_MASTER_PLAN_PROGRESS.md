@@ -1,0 +1,37 @@
+# Commerce × Ilmu360 extraction — implementation ledger
+
+## Locked baseline
+
+- Commerce main: `c78acb5d905c4758751c1a0eba3c5fd9a68af74e`, primary [CI passed](https://github.com/AIArmada/commerce/actions/runs/47491195489). Scheduled [TIA baseline](https://github.com/AIArmada/commerce/actions/runs/47513512329) failed with a ParaTest worker crash; investigate separately, do not claim green TIA.
+- Ilmu360 refactor: `3a9d8123c68f1d3bcfa966df45fb273815c0e4a7`, [Quality passed](https://github.com/AIArmada/ilmu360/actions/runs/47496791505) and [style passed](https://github.com/AIArmada/ilmu360/actions/runs/47496791537).
+- Membership architecture checks: from `packages/membership`, run `composer arch:check` (boundaries and writes). Full package inventory remains pending.
+
+## Wave 0 — baseline and inventory
+
+- [x] Verify exact branch heads and primary CI baseline.
+- [x] Search default branches of commerce, ilmu360, asah, rizq, promise, duniamedia for MembershipInvitationSent. Matches returned in Commerce only (event, action, tests, contract, docs). Default-branch search is not proof of complete refactor-branch coverage.
+- [ ] Complete exact-ref caller inventory across all changed contracts and consumers.
+- [ ] Establish progressive Ilmu360 architecture tests.
+- [ ] Confirm deployment database rebuild strategy and investigate scheduled TIA baseline.
+
+## Wave 1 — Membership
+
+- [x] Implement token-free invitation event DTO; private channel delivery retains raw bearer token.
+- [x] Update directly identified event tests and package docs. Regression checks distinguish delivery token from serialized event.
+- [ ] Run candidate CI; no green status claimed for changes.
+- [ ] Verify and wire Ilmu360 email channel, delivery failure recovery, exact-ref consumer callers.
+- [ ] Enforce mandatory nonempty acceptance token, lock invitee and verify contacts.
+- [ ] Implement PostgreSQL partial uniqueness, typed conflicts, bidirectional invitation/application exclusion.
+- [ ] Enforce owner bootstrap/transfer/removal/demotion invariants and role revocation on subject deletion.
+- [ ] Execute PostgreSQL concurrency/rollback tests and validate Ilmu360 against exact candidate commit before merging.
+
+## Remaining waves
+
+- [ ] Wave 2: venue facilities, event languages, reference lifecycle, passive attribution.
+- [ ] Wave 3: communications and affiliates single-writer cleanup.
+- [ ] Wave 4: Events and Seating core lifecycle.
+- [ ] Wave 5: admission, registration tree and attendance.
+- [ ] Wave 6: Persons, References, Engagement, Referrals, Addressing.
+- [ ] Wave 7: all 18 applicable gates per wave; exact candidate consumer CI, no legacy or compatibility shims.
+
+Keep this ledger updated with verified commits, tests, callers and blockers. No merge before consumer validation.
