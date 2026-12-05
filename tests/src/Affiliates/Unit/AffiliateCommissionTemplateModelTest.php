@@ -174,7 +174,7 @@ describe('AffiliateCommissionTemplate Model', function (): void {
             ->and($activeTemplates->first()->name)->toBe('Active Template');
     });
 
-    it('getCommissionRules returns rules array', function (): void {
+    it('reads configured commission rules, volume tiers and MLM overrides', function (): void {
         $rules = [
             [
                 'type' => CommissionRuleType::Affiliate->value,
@@ -183,16 +183,27 @@ describe('AffiliateCommissionTemplate Model', function (): void {
                 'conditions' => [],
             ],
         ];
+        $tiers = [
+            ['min_volume' => 0, 'max_volume' => 100000, 'bonus_rate' => 0],
+            ['min_volume' => 100001, 'max_volume' => null, 'bonus_rate' => 100],
+        ];
+        $overrides = [1 => 50, 2 => 25, 3 => 10];
 
         $template = AffiliateCommissionTemplate::create([
             'name' => 'Test',
             'slug' => 'test',
             'is_default' => false,
             'is_active' => true,
-            'rules' => ['commission_rules' => $rules],
+            'rules' => [
+                'commission_rules' => $rules,
+                'volume_tiers' => $tiers,
+                'mlm_overrides' => $overrides,
+            ],
         ]);
 
-        expect($template->getCommissionRules())->toBe($rules);
+        expect($template->getCommissionRules())->toBe($rules)
+            ->and($template->getVolumeTiers())->toBe($tiers)
+            ->and($template->getMlmOverrides())->toBe($overrides);
     });
 
     it('getCommissionRules returns empty array when no rules', function (): void {
@@ -205,37 +216,6 @@ describe('AffiliateCommissionTemplate Model', function (): void {
         ]);
 
         expect($template->getCommissionRules())->toBe([]);
-    });
-
-    it('getVolumeTiers returns volume tiers array', function (): void {
-        $tiers = [
-            ['min_volume' => 0, 'max_volume' => 100000, 'bonus_rate' => 0],
-            ['min_volume' => 100001, 'max_volume' => null, 'bonus_rate' => 100],
-        ];
-
-        $template = AffiliateCommissionTemplate::create([
-            'name' => 'Test',
-            'slug' => 'test',
-            'is_default' => false,
-            'is_active' => true,
-            'rules' => ['volume_tiers' => $tiers],
-        ]);
-
-        expect($template->getVolumeTiers())->toBe($tiers);
-    });
-
-    it('getMlmOverrides returns mlm overrides array', function (): void {
-        $overrides = [1 => 50, 2 => 25, 3 => 10];
-
-        $template = AffiliateCommissionTemplate::create([
-            'name' => 'Test',
-            'slug' => 'test',
-            'is_default' => false,
-            'is_active' => true,
-            'rules' => ['mlm_overrides' => $overrides],
-        ]);
-
-        expect($template->getMlmOverrides())->toBe($overrides);
     });
 
     it('applyToAffiliate updates affiliate commission fields', function (): void {

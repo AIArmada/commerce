@@ -31,7 +31,7 @@ beforeEach(function (): void {
     $this->communication->save();
 });
 
-test('creates with minimal attributes', function (): void {
+test('creates with minimal attributes and a UUID primary key', function (): void {
     $inbox = (new NotificationInbox)->forceFill([
         'recipient_type' => $this->user::class,
         'recipient_id' => $this->user->id,
@@ -45,67 +45,25 @@ test('creates with minimal attributes', function (): void {
     expect($inbox->id)->toBeUuid();
     expect($inbox->title)->toBe('Test Notification');
     expect($inbox->body)->toBeNull();
-});
-
-test('has uuid primary key', function (): void {
-    $inbox = (new NotificationInbox)->forceFill([
-        'recipient_type' => $this->user::class,
-        'recipient_id' => $this->user->id,
-        'family' => NotificationFamily::EventReminder,
-        'priority' => NotificationPriority::Normal,
-        'trigger' => NotificationTrigger::EventPublished,
-        'title' => 'UUID Test',
-    ]);
-    $inbox->save();
-
-    expect($inbox->id)->toBeUuid();
     expect($inbox->getKeyType())->toBe('string');
 });
 
-test('casts family enum correctly', function (): void {
+test('casts family, priority and trigger enums on reload', function (): void {
     $inbox = (new NotificationInbox)->forceFill([
         'recipient_type' => $this->user::class,
         'recipient_id' => $this->user->id,
         'family' => NotificationFamily::EventUpdate,
-        'priority' => NotificationPriority::Normal,
-        'trigger' => NotificationTrigger::EventPublished,
-        'title' => 'Family Enum Cast',
+        'priority' => NotificationPriority::High,
+        'trigger' => NotificationTrigger::EventCancelled,
+        'title' => 'Enum Casts',
     ]);
     $inbox->save();
 
     $fresh = NotificationInbox::find($inbox->id);
     expect($fresh->family)->toBeInstanceOf(NotificationFamily::class);
     expect($fresh->family)->toBe(NotificationFamily::EventUpdate);
-});
-
-test('casts priority enum correctly', function (): void {
-    $inbox = (new NotificationInbox)->forceFill([
-        'recipient_type' => $this->user::class,
-        'recipient_id' => $this->user->id,
-        'family' => NotificationFamily::EventReminder,
-        'priority' => NotificationPriority::High,
-        'trigger' => NotificationTrigger::EventPublished,
-        'title' => 'Priority Enum Cast',
-    ]);
-    $inbox->save();
-
-    $fresh = NotificationInbox::find($inbox->id);
     expect($fresh->priority)->toBeInstanceOf(NotificationPriority::class);
     expect($fresh->priority)->toBe(NotificationPriority::High);
-});
-
-test('casts trigger enum correctly', function (): void {
-    $inbox = (new NotificationInbox)->forceFill([
-        'recipient_type' => $this->user::class,
-        'recipient_id' => $this->user->id,
-        'family' => NotificationFamily::EventReminder,
-        'priority' => NotificationPriority::Normal,
-        'trigger' => NotificationTrigger::EventCancelled,
-        'title' => 'Trigger Enum Cast',
-    ]);
-    $inbox->save();
-
-    $fresh = NotificationInbox::find($inbox->id);
     expect($fresh->trigger)->toBeInstanceOf(NotificationTrigger::class);
     expect($fresh->trigger)->toBe(NotificationTrigger::EventCancelled);
 });
@@ -189,16 +147,13 @@ test('scopeArchived returns only archived notifications', function (): void {
     expect(NotificationInbox::archived()->first()->title)->toBe('Archived');
 });
 
-test('config-driven table name', function (): void {
+test('resolves default and configured table names', function (): void {
+    expect((new NotificationInbox)->getTable())->toBe('notification_inboxes');
+
     config()->set('communications.database.tables.notification_inboxes', 'custom_notification_inboxes');
 
     $inbox = new NotificationInbox;
     expect($inbox->getTable())->toBe('custom_notification_inboxes');
-});
-
-test('default table name from config', function (): void {
-    $inbox = new NotificationInbox;
-    expect($inbox->getTable())->toBe('notification_inboxes');
 });
 
 test('inbox component only reads and mutates the authenticated recipient notifications', function (): void {

@@ -136,29 +136,16 @@ test('prune-inboxes removes archived entries across explicit owner scopes', func
     }
 });
 
-test('replay-webhooks command runs without error when no events exist', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks');
-    expect($exitCode)->toBe(0);
-});
-
-test('replay-webhooks command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('replay-webhooks command accepts force flag', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks', ['--force' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('replay-webhooks command accepts provider filter', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks', ['--provider' => 'sendgrid']);
-    expect($exitCode)->toBe(0);
-});
-
-test('replay-webhooks command accepts communication filter', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks', ['--communication' => '018f0000-0000-7000-8000-000000000456']);
-    expect($exitCode)->toBe(0);
+test('replay-webhooks accepts all supported options when no events exist', function (): void {
+    foreach ([
+        [],
+        ['--dry-run' => true],
+        ['--force' => true],
+        ['--provider' => 'sendgrid'],
+        ['--communication' => '018f0000-0000-7000-8000-000000000456'],
+    ] as $options) {
+        expect(Artisan::call('communications:replay-webhooks', $options))->toBe(0);
+    }
 });
 
 final class CommunicationsCommandTestOwner extends Model

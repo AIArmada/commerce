@@ -3002,6 +3002,116 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Authz/Unit/GlobalRoleFreshnessTest.php` | `f8200b75aa234785067400e28976fc2e0f3eef7d` | Retain | Fresh role grants, revocations and sync across loaded instances, teams and scoped global bypass. |
 | `tests/src/Authz/Unit/TeamResolverScopeSwitchingTest.php` | `ab4227a0914fa4044946a9bf1d835f2dd3a907ed` | Retain | Default/custom resolver, immovable resolver rejection, invalid references and nested restoration. |
 
+## Post-merge reconciliation — 100-file structural screen and 14 full reviews
+
+- Retrieved the next 100 files at `1384f3946480447afc0f54a75b35f1ffd81febc9`. Screened Pest test declarations and normalized assertion-line similarity for potential consolidation. This is candidate detection, not a proof of duplicate behavior or complete manual review. Read 14 complete sources and consolidated 7; removed 15 test declarations and 128 net test lines. No production or workflow changes. Remaining 86 screened files are deliberately not credited as manual reviews. Current manual inventory: 2,290/2,413 matching reviewed hashes; 123 remaining. CI pending.
+
+| File | Reviewed blob | Disposition | Reason |
+| --- | --- | --- | --- |
+| `tests/src/FilamentSignals/Unit/InteractionRulePageGuardsTest.php` | `f094f89878e0a04790f164d08c8211942b4681f1` | Retain | Retain separate permission, owner slug uniqueness, bounded bulk scan allocation and authenticated operator preview isolation. |
+| `tests/src/FilamentCashier/Unit/ListSubscriptionsPageTest.php` | `4ce78d8ee9670fd6adacdf79ea05553354d5fa22` | Retain | Retain both gateway configuration and Livewire tab/status/record-key behavior beyond the earlier owner-wide list smoke test. |
+| `tests/src/Docs/Feature/DocumentLifecycleTest.php` | `ab8ee871ecf77afc22bbea207a08c10899cd7e7d` | Retain | Retain lifecycle, transaction rollback, terminal financial and e-invoice evidence, canonical storage paths and dependent deletion. |
+| `tests/src/Events/DefaultEventCheckoutIntentResolverTest.php` | `518d4b447c5631893f96939cbcd59645d1485178` | Retain | Retain occurrence and session resolution because the session-specific ticket identity and participant attributes are separate contracts. |
+| `tests/src/Orders/OrderCreationValidationTest.php` | `a3a3c7479e6083ba30183467e9c1a38802d76eeb` | Retain | Retain validation and atomicity, cache lock timeout, owner isolation, whitespace retries, conflict message redaction and monetary range. |
+| `tests/src/FilamentDocs/Unit/PermissionsTest.php` | `6cf2b57af90058273582ee81c30882cbded83bf5` | Retain | Retain separate action abilities, resource namespaces, approval assignment, reporting and version restore authorization. |
+| `tests/src/Products/GenericCompositePackageTest.php` | `7b97d029d03777f6d9d1f11673d11322bb81a05b` | Retain | Retain non-shipping and mixed capacity paths, component replacement/deletion, variant support, contextual capacity and snapshot fingerprint. |
+| `tests/src/Inventory/Unit/Models/InventorySerialHistoryTest.php` | `4261cf78ce14e6c25f501f16a344c0d8db7ff531` | Consolidate | Consolidate three independent relationship assertions on a persisted transfer with distinct source/destination; keep polymorphic identity, event enum, scopes and casts. |
+| `tests/src/Cart/Feature/Conditions/ConditionsTest.php` | `4147a15a94d517db6b86d0e10c0d38be3541c449` | Consolidate | Combine single removal with clearing a restored set of cart conditions; keep calculation variants, item paths, lazy/eager and cap behavior. |
+| `tests/src/Affiliates/Unit/AffiliateFraudSignalModelTest.php` | `27d784f86dfb9f91a2a52f8554ccdd727424af47` | Consolidate | Combine required-field persistence and feature-directory identity resolution; keep no ORM relation, fraud status scopes, distinct review actions and enum check. |
+| `tests/src/Affiliates/Unit/AffiliateLinkModelTest.php` | `f84696b8df3ee27fde8c4876e58a66f9f983f3bb` | Consolidate | Combine click/conversion counter increments on one link with explicit independence checks; keep zero-rate, history deletion protection and program ownership validation. |
+| `tests/src/Communications/CommandTest.php` | `f242de4feef5d01b5870be7d1102425bf849fdcd` | Consolidate | Consolidate the five empty-event replay command smoke cases into one test with each exact option set; retain independent owner conflict, prune, expiry and dry-run outcomes. |
+| `tests/src/Communications/NotificationInboxTest.php` | `933965d7a89a01a5846163386aa638f38f5170c8` | Consolidate | Consolidate UUID identity with minimal creation, three enum casts on one reloaded row, and default/custom table resolution; retain recipient isolation, scopes, relations, timestamps and JSON. |
+| `tests/src/Affiliates/Unit/AffiliateCommissionTemplateModelTest.php` | `c3fb00b6848d572d1abaa0f423896850b50f111e` | Consolidate | Consolidate the three rule readers on one populated template; preserve empty-rules case, distinct creation modes, default demotion, casts and administration boundaries. |
+
+### Screened only — full manual review still required
+
+- `tests/src/Communications/AutoCaptureTest.php` at `c11de5e9f990f55081b876bf94dd288cf888a09b`
+- `tests/src/Signals/Feature/RecursivePrivacyFilterTest.php` at `5c94bd10af9cd810e1d149719b8511d908eed6d6`
+- `tests/src/Ticketing/Feature/IssuanceSecurityTest.php` at `4cf6ec2e74fde47061636e2eaee7bffb9ee9d58b`
+- `tests/src/Seating/Feature/ConvertHoldsToAllocationsActionTest.php` at `74bbf160781c1f6206a4527e45b2ae5701e7288a`
+- `tests/src/Chip/Feature/ChipWebhookOwnerResolutionTest.php` at `14d564b703df73e089000916c748dc16b196423a`
+- `tests/src/FilamentCashier/Unit/AdminSubscriptionScopeTest.php` at `53d95bfc3ec16ca3d229a1c4d6bfe91c1c158af9`
+- `tests/src/FilamentCashier/Unit/CustomerPortalSubscriptionsTest.php` at `80529f17eee0358110e37b9ab6344dff10618608`
+- `tests/src/Engagement/ReminderCommandTest.php` at `f6c7ec8a80d48f291ef2d6d15817d81776cec077`
+- `tests/src/CommerceSupportMigration/SettingsMigrationPathTest.php` at `2b6f2ca3ae9ebdb20f7d65dd8eaa02a6ec443746`
+- `tests/src/Chip/Unit/Services/Collect/PurchaseIdempotencyTest.php` at `276e0a646cb4eef464870052275e3bafd9f53cb0`
+- `tests/src/Signals/Feature/CommerceIntegrationTest.php` at `ea6e8a88593fd25a458d917f2f7c781bd2b33266`
+- `tests/src/Growth/CommerceSignalsRecorderGrowthIntegrationTest.php` at `67b08d54db75eb66208cf61f6eb5379e8040d443`
+- `tests/src/Chip/Feature/ListenersIntegrationTest.php` at `0a8ec3f93d63922863b8943b019aeaaa7acb1773`
+- `tests/src/FilamentFeedback/Unit/FeedbackAuditUiTest.php` at `45194c91592d8f4155c9a6f93a9653a4f01447d2`
+- `tests/src/Promotions/IssueVouchersFromPromotionTest.php` at `75acddddc8033ee16992967b8453decd92dcf88b`
+- `tests/src/Signals/Feature/RecognizedRevenueTest.php` at `fdec4cb460ab43e5d3a5a68cecb0a717a453ae25`
+- `tests/src/Chip/Unit/Http/HttpTest.php` at `ec969267d9b2b54dc11b176a61ae5dfbe210be0a`
+- `tests/src/FilamentCashierChip/Feature/CustomerOwnerScopingTest.php` at `7929d98b61c8a4d32697617568bb0c54bd485e51`
+- `tests/src/Vouchers/Unit/VoucherModelScopesTest.php` at `4bdb192f828d6cd9c75190a25c03138aff162cc4`
+- `tests/src/Checkout/DocumentsDispatchedEventTest.php` at `22fd1c43d8c20ade09e17c11a42187e734ee7552`
+- `tests/src/Rewards/Ledgers/RewardAppealAdjustmentTest.php` at `3b2ea7b759a7098f0e8fc321ddb70b2b4ac3cf3a`
+- `tests/src/Communications/CommunicationTest.php` at `711f7c7cffc0035e5427bfb5a9d9680058ef71a9`
+- `tests/src/FilamentAffiliates/Unit/BridgesTest.php` at `c57e56bc7419ed17977baf4c704b32b07dd2bee7`
+- `tests/src/FilamentProducts/Integration/ProductImportExportTest.php` at `cbc656134eb76fed917959e48451045c3ea3c22b`
+- `tests/src/Addressing/Traits/HasAddressesPrimaryAddressTest.php` at `65626b12bfdc858731ef97b4233089b0c1570c28`
+- `tests/src/FilamentChip/Feature/WidgetAggregatesTest.php` at `5994b68817fdb9dc0dd0c5a865ab5074b9954d1e`
+- `tests/src/Chip/Unit/Services/WebhookEventDispatcherTest.php` at `8b19f4876548f98be7eae9817dfda94b65423b63`
+- `tests/src/FilamentInventory/Unit/ResourcesTest.php` at `4a84c4363018e3a633912adf3b8c16bee7e001c0`
+- `tests/src/Inventory/Feature/CheckoutReservationConcurrencyTest.php` at `f17787538d99e955c95aebfb0377260540b50e18`
+- `tests/src/Signals/Feature/LifecycleIdempotencyTest.php` at `aef6610c7f496911b18ec9ceb65f21c511149dbc`
+- `tests/src/FilamentCashier/Unit/CashierOwnerScopeTest.php` at `4feb124500e484bbdec0f48e656d433973ed07f7`
+- `tests/src/Affiliates/Unit/AffiliateApiControllerTest.php` at `c37ee34a090a99d36a2f48e5b388fa3ee00681b3`
+- `tests/src/FilamentCashier/Feature/UnifiedBillingResourceRuntimeTest.php` at `4ba47024c5206ef32998335c8c0603acd3c249f4`
+- `tests/src/Products/VariantCombinationIdentityTest.php` at `9cb6807c5d4b6b0eabf8cad27fd9126f8df3db64`
+- `tests/src/Inventory/Unit/InventoryServiceTest.php` at `e2b4d52937291f9278449951260feb46845a3cf9`
+- `tests/src/Orders/Engine/OrderPaymentRaceTest.php` at `fa3ea804c337169dfd20fc37a86bafa3d67086d8`
+- `tests/src/Addressing/Actions/ImportPostalCodeAdminDataActionTest.php` at `e907e568cd683c020043742a7031771eca78b52a`
+- `tests/src/Rewards/Ledgers/RewardBadgeMilestoneTest.php` at `22c4901578942092bcaa44739b0e51d25bc088a3`
+- `tests/src/Authz/Unit/AuthzRequestCacheTest.php` at `78d18be0e42febc21a2b7e5c33b232900d836f2c`
+- `tests/src/Affiliates/Unit/CreateTrackingLinkActionTest.php` at `36f29d99ce234929a5b28475503e0041ab7b36ff`
+- `tests/src/Orders/OrderIntakeTest.php` at `5fa1af3f4bb6a7ebc36a85ed5076389a3e578198`
+- `tests/src/Affiliates/Unit/AffiliateAttributionModelTest.php` at `5dc2a44f60f5dbe4e48adcd95d047ecec62f6a9a`
+- `tests/src/Authz/Unit/RejectedTeamScopeRestorationTest.php` at `15bf03e3aa0e36f64c9013c351085ce59d28a7aa`
+- `tests/src/Chip/Feature/WebhookHandlersIntegrationTest.php` at `ee2286764b2ebf8b43df796a8d63a0897cbc8907`
+- `tests/src/Affiliates/Unit/AffiliateProgramMembershipTest.php` at `6fd41fa7dd0ac1dca7a64f86b0761fbf09c07c20`
+- `tests/src/Chip/Feature/OwnerScopingTest.php` at `70f8cc423a72846ba2df24828fdc85e244a4f864`
+- `tests/src/CommerceSupport/OwnerCacheTest.php` at `b2cb1bb13257c9999141bb3a5de4a298f99ca7bc`
+- `tests/src/Pricing/CalculateManyTest.php` at `18c5fa3d7af4da9ee581b02566d379b7c94692ae`
+- `tests/src/Inventory/Unit/InventoryBackorderTest.php` at `1337aef8b9395e6da3702a2c844e2e3acd945eb4`
+- `tests/src/CommerceSupport/WebhooksTest.php` at `2e9c8cb2b73075c4593929517a28e8bbfd7bb5f5`
+- `tests/src/Cart/Unit/Traits/ManagesBuyablesTest.php` at `cb96d39ce506cc0ef18b5f5c2bc40b968c32bb2f`
+- `tests/src/Vouchers/Unit/VoucherValidatorTest.php` at `1e975afd2268e418c7253bfaa23b9dfae1558414`
+- `tests/src/Vouchers/Unit/ActionsTest.php` at `dca189646d53256b12c725066aaac5ef92f08660`
+- `tests/src/Chip/Unit/Testing/WebhookSimulatorTest.php` at `9476f920f08016d0cc649b6b9f5eca8fa0600a56`
+- `tests/src/Affiliates/Integration/FraudDetectionTest.php` at `6f6ed21ffcbe796d330b2b75abbf350db0349b10`
+- `tests/src/Feedback/FeedbackAuditRegressionTest.php` at `4c76ba2f1932b0d9c991beceda1c628e23cbc3a4`
+- `tests/src/Shipping/Feature/Models/ShippingZoneTest.php` at `d3e967939061531f17c533c936ca2703b317e002`
+- `tests/src/Events/SiblingSessionParentCapacityTest.php` at `a8bf051ae998b57f4d687b3d59cb5b41099151cd`
+- `tests/src/Inventory/Unit/InventoryBatchTest.php` at `138f1df0961e6a92af3afe9cd1d0cbfda3b70616`
+- `tests/src/Shipping/Feature/Models/ReturnAuthorizationTest.php` at `d8de67fbd8db305265c5e3b92084b1e889bd4408`
+- `tests/src/Inventory/Unit/Services/BackorderServiceTest.php` at `62daac70ff2eb3cb6015da1e688f3ce6a86986b3`
+- `tests/src/Cart/Unit/Storage/InMemoryStorageContractTest.php` at `fb25e97937a950f562e699ad6b788a7efa03b17a`
+- `tests/src/Inventory/Unit/Services/SerialServiceTest.php` at `67796a787b8fefe206d960a673f629d722d07aa1`
+- `tests/src/Shipping/Feature/Drivers/ZoneBasedShippingDriverTest.php` at `dccc6f5a787be6a86dd8579dce7729ac5f9ef07e`
+- `tests/src/Tax/Postgres/TaxReferenceLockConcurrencyTest.php` at `efa7b31af68a6cd4a23fb6b9d4569321218da4b7`
+- `tests/src/Pricing/PriceListModelExtendedTest.php` at `5a1d0e5ddd81447bd430ed14d44ab4e94ea0e1c8`
+- `tests/src/Inventory/Unit/Services/ReplenishmentServiceTest.php` at `c10bd4736230637fb59dcc1b0f0827f43e782196`
+- `tests/src/Shipping/Feature/Integrations/PackageUnitWorkflowTest.php` at `878db017d3386715d6da33b19ad6adeae437c873`
+- `tests/src/Shipping/Feature/Services/ShipmentServiceTest.php` at `8bef773ba8e5991f31b8d3aeb4a3f212d55ea0f8`
+- `tests/src/FilamentChip/Feature/OwnerScopingAndWidgetsTest.php` at `28a31d517aab7c905b6048bff4ed7affb7a00c04`
+- `tests/src/FilamentVouchers/Unit/AffiliateReportingContextResolverTest.php` at `9912b055f70c917b5ddb09890b4dfc6de2bc5bb8`
+- `tests/src/Events/CreateEventRegistrationsStepTest.php` at `350fc07a3782dc26eb4cd2821a2c9ef648bbb603`
+- `tests/src/Affiliates/Feature/OutcomeRedispatchTest.php` at `d4aa43a5d48542e34143404955941025130bd650`
+- `tests/src/CommerceSupport/OwnerScopeTest.php` at `e95b8800af4a6e0d29b24a087e9a920bcc53571c`
+- `tests/src/Affiliates/Unit/ProgramFeatureApisTest.php` at `849e8e6abe3ecd5ca4734f78434c5c21d0586fcc`
+- `tests/src/Affiliates/Unit/FraudDetectionServiceTest.php` at `74287a1a0592551b29acdc9a26d95ad3effc4631`
+- `tests/src/Promotions/PromotionModelExtendedTest.php` at `e5d2be9e19c8e8143425ce99a85b2f3722ce5228`
+- `tests/src/AffiliateNetwork/Unit/Services/OfferImportServiceTest.php` at `60f7837db60355852c3b88b95058c92bca43c29d`
+- `tests/src/Signals/Feature/AffiliatesIntegrationTest.php` at `d2424ed5c39a37d773eb0a249b6449473c041321`
+- `tests/src/Communications/ActionsTest.php` at `922674ac73d32d3bd886443d936aef6ec43290cf`
+- `tests/src/References/ReferenceDeletionTest.php` at `712bc2be754d8912191d31301d09d8fb2bf4ec63`
+- `tests/src/Vouchers/Unit/VoucherWalletTest.php` at `d926da2f987121aa3cda8ebf1acdcaa4395cb014`
+- `tests/src/Addressing/ReferenceIntegrity/ReferenceExportTest.php` at `5fd8a94abed958105a23bdb771fba1466aadc9fa`
+- `tests/src/Cart/Feature/Database/CartRevisionContractTest.php` at `25551ff7da0a8ac335e4d127f4934f8684185401`
+- `tests/src/Shipping/Unit/Services/ShippingZoneResolverTest.php` at `bc7779fc18a811ce91db8a2c4ffc66dfd1926f8d`
+- `tests/src/CommerceSupport/WebhookOwnerDedupTest.php` at `404155f6165597ea2d95444453a940ff6dac8d5b`
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

@@ -108,12 +108,13 @@ describe('AffiliateLink Model', function (): void {
         expect(AffiliateLink::query()->find($link->id))->not->toBeNull();
     });
 
-    it('increments clicks', function (): void {
+    it('increments clicks and conversions independently', function (): void {
         $link = AffiliateLink::create([
             'affiliate_id' => $this->affiliate->id,
             'destination_url' => 'https://example.com/product',
             'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
             'clicks' => 0,
+            'conversions' => 0,
         ]);
 
         app(TrackingLinkAdministration::class)->recordClick((string) $link->getKey());
@@ -124,26 +125,17 @@ describe('AffiliateLink Model', function (): void {
         app(TrackingLinkAdministration::class)->recordClick((string) $link->getKey());
         $link->refresh();
 
-        expect($link->clicks)->toBe(2);
-    });
-
-    it('increments conversions', function (): void {
-        $link = AffiliateLink::create([
-            'affiliate_id' => $this->affiliate->id,
-            'destination_url' => 'https://example.com/product',
-            'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
-            'conversions' => 0,
-        ]);
+        expect($link->clicks)->toBe(2)
+            ->and($link->conversions)->toBe(0);
 
         app(TrackingLinkAdministration::class)->recordConversion((string) $link->getKey());
         $link->refresh();
-
         expect($link->conversions)->toBe(1);
 
         app(TrackingLinkAdministration::class)->recordConversion((string) $link->getKey());
         $link->refresh();
-
-        expect($link->conversions)->toBe(2);
+        expect($link->conversions)->toBe(2)
+            ->and($link->clicks)->toBe(2);
     });
 
     it('calculates conversion rate correctly', function (): void {

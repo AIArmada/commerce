@@ -12,7 +12,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 
 describe('AffiliateFraudSignal Model', function (): void {
-    it('can be created with required fields', function (): void {
+    it('persists required fields and resolves affiliate identity without an ORM relationship', function (): void {
         $affiliate = Affiliate::create([
             'code' => 'FRAUD-TEST-' . uniqid(),
             'name' => 'Test Affiliate',
@@ -32,36 +32,16 @@ describe('AffiliateFraudSignal Model', function (): void {
             'detected_at' => now(),
         ]);
 
+        $signal->refresh();
+
         expect($signal)->toBeInstanceOf(AffiliateFraudSignal::class)
             ->and($signal->getTable())->toBe('affiliate_fraud_signals')
             ->and($signal->rule_code)->toBe('ip_velocity')
             ->and($signal->risk_points)->toBe(50)
             ->and($signal->severity)->toBe(FraudSeverity::Medium)
             ->and($signal->status)->toBe(FraudSignalStatus::Detected);
-    });
-
-    it('resolves affiliate identity without an ORM relationship', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'FRAUD-AFF-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $signal = AffiliateFraudSignal::create([
-            'affiliate_id' => $affiliate->id,
-            'rule_code' => 'suspicious_pattern',
-            'risk_points' => 30,
-            'severity' => FraudSeverity::Low,
-            'description' => 'Suspicious activity',
-            'status' => FraudSignalStatus::Detected,
-            'detected_at' => now(),
-        ]);
 
         $identity = app(AffiliateDirectory::class)->findById($signal->affiliate_id);
-
         expect($identity?->id)->toBe($affiliate->id)
             ->and(method_exists($signal, 'affiliate'))->toBeFalse();
     });
