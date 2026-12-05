@@ -112,6 +112,10 @@ abstract class ReferralsTestCase extends BaseTestCase
     {
         parent::setUpDatabase();
 
+        Schema::table('users', function (Blueprint $table): void {
+            $table->timestampTz('email_verified_at')->nullable()->useCurrent();
+        });
+
         if (! Schema::hasTable('referral_programs')) {
             Schema::create('referral_programs', function (Blueprint $table): void {
                 $table->uuid('id')->primary();

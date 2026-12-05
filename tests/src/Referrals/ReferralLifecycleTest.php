@@ -28,6 +28,7 @@ use AIArmada\Referrals\Contracts\ReferralRewardFulfillment;
 use AIArmada\Referrals\Data\ReferralFulfillmentResult;
 use AIArmada\Referrals\Data\ReferralRewardContext;
 use AIArmada\Referrals\Drivers\VouchersReferralFulfillment;
+use AIArmada\Referrals\Enums\ReferralInviteLandingOutcome;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralProgramStatus;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
@@ -1736,4 +1737,49 @@ it('rejects cancelled referral program writes without returning unpersisted stat
         ReferralProgram::flushEventListeners();
         ReferralProgram::clearBootedModels();
     }
+});
+
+it('requires a current verified contact for both direct and landing acceptance', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create(['email' => 'verified-referral@example.test']);
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+    $token = (string) $created->token;
+    $stale = $invitee->fresh();
+    $invitee->forceFill(['email_verified_at' => null])->save();
+
+    OwnerContext::withOwner($owner, function () use ($stale, $token): void {
+        expect(fn () => AcceptReferralInvite::run($token, $stale, $stale->email))
+            ->toThrow(ReferralInviteNotFoundException::class)
+            ->and(app(AcceptReferralInvite::class)->land($token, $stale)->outcome)
+            ->toBe(ReferralInviteLandingOutcome::NoVerifiedContact);
+    });
+
+    $invitee->forceFill(['email' => 'changed-referral@example.test', 'email_verified_at' => now()])->save();
+
+    expect(fn () => $this->acceptInvite($owner, $token, $stale, $stale->email))
+        ->toThrow(ReferralInviteNotFoundException::class)
+        ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+
+    $invitee->forceFill(['email' => $stale->email])->save();
+
+    expect(OwnerContext::withOwner($owner, fn () => app(AcceptReferralInvite::class)->land($token, $invitee)->outcome))
+        ->toBe(ReferralInviteLandingOutcome::Accepted);
+});
+
+it('rejects acceptance after the program becomes inactive', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create();
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+    $token = (string) $created->token;
+    OwnerContext::withOwner($owner, fn () => $program->update(['status' => 'archived']));
+
+    expect(fn () => $this->acceptInvite($owner, $token, $invitee, $invitee->email))
+        ->toThrow(ReferralInviteNotFoundException::class)
+        ->and(OwnerContext::withOwner($owner, fn () => app(AcceptReferralInvite::class)->land($token, $invitee)->outcome))
+        ->toBe(ReferralInviteLandingOutcome::ProgramInactive)
+        ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
 });

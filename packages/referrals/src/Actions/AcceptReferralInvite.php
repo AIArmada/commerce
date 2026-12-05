@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Referrals\Actions;
 
+use AIArmada\Referrals\Actions\Results\ReferralInviteLandingResult;
+use AIArmada\Referrals\Enums\ReferralInviteLandingOutcome;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Events\ReferralInviteAccepted;
 use AIArmada\Referrals\Exceptions\ReferralInviteNotFoundException;
@@ -11,6 +13,7 @@ use AIArmada\Referrals\Models\ReferralInvite;
 use AIArmada\Referrals\Support\ReferralContactNormalizer;
 use AIArmada\Referrals\Support\ReferralDatabase;
 use AIArmada\Referrals\Support\ReferralProgramGuard;
+use AIArmada\Referrals\Support\VerifiedReferralContacts;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -22,46 +25,101 @@ final class AcceptReferralInvite
 
     public function handle(string $token, Model $invitee, string $inviteeContact): ReferralInvite
     {
-        if (! $invitee->exists || $invitee->getKey() === null) {
-            throw new LogicException('A persisted invitee model is required.');
+        $hash = app(ReferralContactNormalizer::class)->hash($inviteeContact);
+        $result = $this->resolve($token, $invitee, $hash);
+
+        if ($result->outcome !== ReferralInviteLandingOutcome::Accepted || $result->invite === null) {
+            throw ReferralInviteNotFoundException::invalid();
         }
 
-        $contactHash = app(ReferralContactNormalizer::class)->hash($inviteeContact);
-        $invite = ReferralDatabase::connection()->transaction(function () use ($token, $invitee, $contactHash): ReferralInvite {
+        return $result->invite;
+    }
+
+    public function land(string $token, Model $invitee): ReferralInviteLandingResult
+    {
+        return $this->resolve($token, $invitee, null);
+    }
+
+    private function resolve(string $token, Model $invitee, ?string $requiredHash): ReferralInviteLandingResult
+    {
+        $connection = ReferralDatabase::connection();
+
+        if (! $invitee->exists || $invitee->getKey() === null || $invitee->getConnection() !== $connection) {
+            throw new LogicException('A persisted invitee on the referral database connection is required.');
+        }
+
+        return $connection->transaction(function () use ($token, $invitee, $requiredHash): ReferralInviteLandingResult {
+            $actor = $invitee->newQuery()->whereKey($invitee->getKey())->lockForUpdate()->firstOrFail();
             $guard = app(ReferralProgramGuard::class);
-            $scopedInvite = $guard->inviteByToken($token);
-            $guard->program((string) $scopedInvite->program_id, true);
-            $lockedInvite = ReferralInvite::query()
-                ->where('program_id', $scopedInvite->program_id)
-                ->whereKey($scopedInvite->getKey())
+
+            try {
+                $scoped = $guard->inviteByToken($token);
+            } catch (ReferralInviteNotFoundException) {
+                return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::Unavailable);
+            }
+
+            $program = $guard->program((string) $scoped->program_id, true);
+            $invite = ReferralInvite::query()
+                ->where('program_id', $program->getKey())
+                ->whereKey($scoped->getKey())
                 ->lockForUpdate()
-                ->firstOrFail();
+                ->first();
 
-            if (! hash_equals((string) $lockedInvite->token_hash, hash('sha256', $token))
-                || $lockedInvite->status !== ReferralInviteStatus::Pending
-                || $lockedInvite->isExpiredAt(CarbonImmutable::now())
-                || ($lockedInvite->referrer_type === $invitee->getMorphClass()
-                    && (string) $lockedInvite->referrer_id === (string) $invitee->getKey())
-                || ! hash_equals((string) $lockedInvite->invitee_hash, $contactHash)) {
-                throw ReferralInviteNotFoundException::invalid();
+            if ($invite === null || ! hash_equals((string) $invite->token_hash, hash('sha256', $token))) {
+                return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::Unavailable);
             }
 
-            $lockedInvite->forceFill([
-                'accepted_by_type' => $invitee->getMorphClass(),
-                'accepted_by_id' => (string) $invitee->getKey(),
-                'status' => ReferralInviteStatus::Accepted,
-                'accepted_at' => CarbonImmutable::now(),
-            ]);
-            if (! $lockedInvite->save()) {
-                throw new LogicException('Referral invite acceptance was cancelled.');
+            $now = CarbonImmutable::now();
+
+            if ($invite->status === ReferralInviteStatus::Revoked) {
+                return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::Revoked, $invite);
             }
 
-            return $lockedInvite;
+            if ($invite->isExpiredAt($now)) {
+                return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::Expired, $invite);
+            }
+
+            if ($invite->status !== ReferralInviteStatus::Pending) {
+                return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::AlreadyClaimed, $invite);
+            }
+
+            if (! $program->isActiveAt($now)) {
+                return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::ProgramInactive, $invite);
+            }
+
+            if ($invite->referrer_type === $actor->getMorphClass() && (string) $invite->referrer_id === (string) $actor->getKey()) {
+                return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::SelfInvite, $invite);
+            }
+
+            $hashes = app(VerifiedReferralContacts::class)->hashes($actor);
+
+            if ($hashes === []) {
+                return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::NoVerifiedContact, $invite);
+            }
+
+            foreach ($hashes as $hash) {
+                if (($requiredHash !== null && ! hash_equals($requiredHash, $hash))
+                    || ! hash_equals((string) $invite->invitee_hash, $hash)) {
+                    continue;
+                }
+
+                $invite->forceFill([
+                    'accepted_by_type' => $actor->getMorphClass(),
+                    'accepted_by_id' => (string) $actor->getKey(),
+                    'status' => ReferralInviteStatus::Accepted,
+                    'accepted_at' => $now,
+                ]);
+
+                if (! $invite->save()) {
+                    throw new LogicException('Referral invite acceptance was cancelled.');
+                }
+
+                ReferralInviteAccepted::dispatch($invite);
+
+                return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::Accepted, $invite);
+            }
+
+            return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::ContactMismatch, $invite);
         });
-
-        $invite = $invite->fresh() ?? throw new LogicException('Accepted referral invite no longer exists.');
-        ReferralInviteAccepted::dispatch($invite);
-
-        return $invite;
     }
 }
