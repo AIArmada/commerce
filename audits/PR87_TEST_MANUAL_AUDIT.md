@@ -118,6 +118,8 @@
 
 - Follow-up at baseline `48c29eeceaaae1d1e8a01fba0c755abe55fb082f`: one full-source review, one edited file, two redundant declarations and 30 net test lines removed. Current exact-blob coverage: 2,381/2,410; 29 pending. Runtime verification pending.
 
+- Follow-up at baseline `f20b17f2e427bf6dfeb43c2db338be5df5a14249`: one full-source review, one edited file, 4 net test lines removed. Current exact-blob coverage: 2,382/2,410; 28 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2753,6 +2755,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentCart/Feature/Listeners/CleanupSnapshotOnCartMergedTest.php` | `8daf960763783979c0518389d230eb099e347fd2` | Strengthen | Remove repeated owner configuration and fixture-only checks; assert exact transferred item and condition identities and compare owned target snapshot ID against deleted global snapshot ID. Preserve listener and live migration boundaries. |
 
 | `tests/src/Events/EventCloneActionsTest.php` | `930875646490cd292df281b8935187f58970b51b` | Consolidate | Merge the misleading runtime-data test (which created no registrations or attendances) into the default event-level clone case; retain actual occurrence exclusion. Service location smoke subsumed by the stronger scoped-location case with persisted clone identity. Preserve direct/service boundaries, template and media rollback, configured models and tenant checks. |
+
+| `tests/src/Rewards/Ledgers/RewardLedgerRepairTest.php` | `83e0767245413bfe43c9272294fd521e06ea6241` | Strengthen | Remove redundant fixture wrapper and correct claim-only test title. Distinct expiry, reservation, inherited refund terms, replay, transition chronology, cap, appeal, milestone and rollback cases preserved. |
 
 ## Resume procedure
 
