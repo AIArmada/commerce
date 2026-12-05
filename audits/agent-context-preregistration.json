@@ -94,7 +94,9 @@
       "demo/public/robots.txt"
     ],
     "b_domain_source": "packages/authz/resources/boost/skills/authz-development/SKILL.md: Boundaries through Impersonation; verification section excluded",
-    "status": "verified by complete recursive Git tree comparison; runnable environment and hidden probe baseline not yet verified"
+    "status": "verified by complete recursive Git tree comparison and synthetic preparation of all nine isolated workspaces in CI run 47502913143; actual independent workers not launched",
+    "common_code_note": "A/B/C preserve the original baseline code. New enforcement on the audit branch is not part of this frozen benchmark; any post-enforcement ablation requires a new preregistration and equal-code snapshots before running.",
+    "synthetic_preparation_run": 47502913143
   },
   "scoring": "audits/agent-context-eval/score.mjs",
   "probe_fixture": {
