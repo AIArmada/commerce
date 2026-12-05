@@ -18,6 +18,7 @@ use AIArmada\Engagement\Events\ResponseChanged;
 use AIArmada\Engagement\Events\ResponseCreated;
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Counters\Models\EngagementCounter;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Engagement\Features\Reminders\Actions\ManageRemindersAction;
@@ -676,6 +677,108 @@ it('rejects duplicate manager notifications durably without a shared cache store
             expect(fn (): string => $manager->notify($notifiable, new EngagementPostgresEmptyNotification, $context))
                 ->toThrow(RuntimeException::class, 'Duplicate communication detected for idempotency key: pg-manager-idempotency-key')
                 ->and(Communication::query()->withoutOwnerScope()->where('idempotency_key', 'pg-manager-idempotency-key')->count())->toBe(1);
+        });
+    } finally {
+        engagementPostgresTeardown($context);
+    }
+});
+
+it('returns a single committed removal across competing PostgreSQL connections', function (string $kind): void {
+    $context = engagementPostgresSetup();
+    [$first, $second] = $context;
+
+    try {
+        $owner = User::query()->create([
+            'name' => 'Atomic removal owner',
+            'email' => 'removal-owner-' . Str::random(8) . '@example.com',
+            'password' => 'secret',
+        ]);
+        $actor = engagementActor();
+        $subject = engagementSubject();
+        $manager = app(ManageInteractionsAction::class);
+
+        OwnerContext::withOwner($owner, function () use ($first, $second, $kind, $actor, $subject, $manager): void {
+            $record = match ($kind) {
+                'follow' => $manager->follow($actor, $subject),
+                'bookmark' => $manager->bookmark($actor, $subject),
+                'response' => $manager->respond($actor, $subject, 'going'),
+            };
+            $remove = fn () => match ($kind) {
+                'follow' => $manager->unfollow($actor, $subject),
+                'bookmark' => $manager->removeBookmark($actor, $subject),
+                'response' => $manager->cancelResponse($actor, $subject, responseType: 'going'),
+            };
+
+            $first->beginTransaction();
+
+            try {
+                $removed = $remove();
+                expect($removed?->id)->toBe((string) $record->getKey())
+                    ->and($removed?->wasActive)->toBeTrue();
+
+                DB::setDefaultConnection('engagement_pg_second');
+                $second->statement("SET lock_timeout = '1s'");
+
+                expect($remove)->toThrow(QueryException::class, '55P03');
+            } finally {
+                DB::setDefaultConnection('engagement_pg_first');
+
+                if ($first->transactionLevel() > 0) {
+                    $first->commit();
+                }
+            }
+
+            $second->statement('SET lock_timeout = 0');
+            DB::setDefaultConnection('engagement_pg_second');
+
+            expect($remove())->toBeNull();
+        });
+    } finally {
+        engagementPostgresTeardown($context);
+    }
+})->with(['follow', 'bookmark', 'response']);
+
+it('does not cancel a response changed to a different type by a competing PostgreSQL connection', function (): void {
+    $context = engagementPostgresSetup();
+    [$first, $second] = $context;
+
+    try {
+        $owner = User::query()->create([
+            'name' => 'Conditional cancellation owner',
+            'email' => 'conditional-cancel-' . Str::random(8) . '@example.com',
+            'password' => 'secret',
+        ]);
+        $actor = engagementActor();
+        $subject = engagementSubject();
+        $manager = app(ManageInteractionsAction::class);
+
+        OwnerContext::withOwner($owner, function () use ($first, $second, $actor, $subject, $manager): void {
+            $response = $manager->respond($actor, $subject, 'going');
+
+            $first->beginTransaction();
+
+            try {
+                $manager->respond($actor, $subject, 'interested');
+
+                DB::setDefaultConnection('engagement_pg_second');
+                $second->statement("SET lock_timeout = '1s'");
+
+                expect(fn () => $manager->cancelResponse($actor, $subject, responseType: 'going'))
+                    ->toThrow(QueryException::class, '55P03');
+            } finally {
+                DB::setDefaultConnection('engagement_pg_first');
+
+                if ($first->transactionLevel() > 0) {
+                    $first->commit();
+                }
+            }
+
+            $second->statement('SET lock_timeout = 0');
+            DB::setDefaultConnection('engagement_pg_second');
+
+            expect($manager->cancelResponse($actor, $subject, responseType: 'going'))->toBeNull()
+                ->and($response->fresh()->response_type)->toBe('interested')
+                ->and($response->fresh()->isActive())->toBeTrue();
         });
     } finally {
         engagementPostgresTeardown($context);

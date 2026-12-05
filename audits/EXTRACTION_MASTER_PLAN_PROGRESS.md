@@ -99,3 +99,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Return an atomic typed removal result containing the interaction ID and whether it was active, preserving muted-follow removal without double-reversing active outcomes. Conditional response cancellation checks the expected response type under the same row lock. Sequential idempotency regressions added; full CI and consumer cutover pending.
 
 - Subject engagement cleanup now requires an explicit bookmark status and response type, validates the persisted subject, uses strict owner scope, locks selected bookmarks before removing their collection items, rejects cross-owner item references, and preserves unrelated interactions. Existing bulk-delete semantics retained for subject deletion; targeted owner/filter regression added. Runtime and contention verification pending.
+
+- Added real PostgreSQL two-connection contention regressions for all three atomic interaction removals and a concurrent response-type change. Tests require lock timeout before the winning transaction commits, then a no-op on retry. Execution pending.
