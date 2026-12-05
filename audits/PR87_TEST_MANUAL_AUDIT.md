@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **829/2411** files; 1582 pending. Full coverage is not claimed.
+Reviewed **849/2411** files; 1562 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -20,7 +20,7 @@ Reviewed **829/2411** files; 1582 pending. Full coverage is not claimed.
 | AffiliateNetwork | 5 | 54 | In progress |
 | Affiliates | 13 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
-| Cart | 10 | 101 | In progress |
+| Cart | 11 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
 | CashierChip | 16 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
@@ -28,11 +28,11 @@ Reviewed **829/2411** files; 1582 pending. Full coverage is not claimed.
 | CommerceSupport | 22 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 3 | 34 | In progress |
+| Communications | 4 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 1 | 26 | In progress |
+| Customers | 2 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 10 | 36 | In progress |
 | Engagement | 4 | 21 | In progress |
@@ -75,8 +75,8 @@ Reviewed **829/2411** files; 1582 pending. Full coverage is not claimed.
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 14 | 31 | In progress |
-| Growth | 0 | 36 | Pending |
-| Inventory | 1 | 98 | In progress |
+| Growth | 3 | 36 | In progress |
+| Inventory | 15 | 98 | In progress |
 | Jnt | 2 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 0 | 24 | Pending |
@@ -1001,6 +1001,27 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/FilamentVouchers/Unit/VoucherFormRulesTest.php` | `70930cc8c409a86c83620c8e0ee9a34649b285fa` | Keep | Percentage cap and exact fractional upline normalization. |
 | `tests/src/FilamentVouchers/Unit/VoucherOwnershipSectionTest.php` | `ddc257d5e872b86d42cdf1618bad41e2765a8666` | Consolidate | Exercise disabled and enabled schema visibility in one toggle lifecycle. |
 | `tests/src/FilamentVouchers/Unit/VoucherWalletStatsWidgetTest.php` | `986a5f5fdd14b9320ca87177692af6792968c346` | Keep | Real wallet fixture and two-query budget. |
+
+| `tests/src/Cart/Feature/Conditions/ConditionProviderRegistryTest.php` | `1f533c8d908ab12c6ff8f5351055d51db02acdc3` | Keep | Actual registry sync and provider provenance on resolved condition. |
+| `tests/src/Communications/RecipientRoutingActionsTest.php` | `ee6aaf95de2ea24cbb6bd55dfddecad2d603b2cb` | Keep | Verified destination priority, forged recipient rejection and preference authorization. |
+| `tests/src/Customers/SaveCustomerDetailsTest.php` | `53a62fe8fd63613312887c20961f6cbe5603bfec` | Keep | Distinct status/consent persistence, timestamp idempotence and invalid input rejection. |
+| `tests/src/Growth/ExperimentMiddlewareDenialTest.php` | `27bd58198af7a1a5aa16403da6cd266153125fe3` | Keep | Actual fail-closed owner denial with warning evidence. |
+| `tests/src/Growth/GrowthServiceProviderDirectiveCollisionTest.php` | `4dd4fcc39af694b062ad65125472625b44328f10` | Keep | Independent mismatched owner modes and directive collision errors. |
+| `tests/src/Growth/ModelsAuditingAndActivityCoverageTest.php` | `89e9c20a95994804e5b0e726d10051c53d111d88` | Keep | Consolidated audit model contracts. |
+| `tests/src/Inventory/Unit/BatchCreatedTest.php` | `1a790a147bae5211a6da470edf8f38388122bba6` | Consolidate | One in-memory event fixture retains identity, batch number and received quantity. |
+| `tests/src/Inventory/Unit/BatchExpiredTest.php` | `8b28ed362de579def667879791af4d3bcd0c0503` | Consolidate | One in-memory event fixture retains identity, batch number and remaining quantity. |
+| `tests/src/Inventory/Unit/BatchRecalledTest.php` | `962e5f361a2df3c18d373c6c1f3f540b3093d75d` | Strengthen | One in-memory event fixture with two batches checks actual summation and complete batch numbers. |
+| `tests/src/Inventory/Unit/CostArithmeticTest.php` | `a155468649f72135c06de5f3c2724df6d09b1cc6` | Keep | Exact integer arithmetic, overflow and database aggregate precision guards. |
+| `tests/src/Inventory/Unit/CostingMethodTest.php` | `e7d365bfabe86c700c03f6b39d453382e5a8d9df` | Keep | Named costing adapter and valuation resolution smoke; compare binding coverage in final pass. |
+| `tests/src/Inventory/Unit/InsufficientInventoryExceptionTest.php` | `b6e52471bd949cedf3acacac2de0d970bbee2154` | Consolidate | Check exception hierarchy on existing string-ID instance; retain integer-ID variant. |
+| `tests/src/Inventory/Unit/InventoryFacadeDiscoveryTest.php` | `25aaf0ef7484482a54ccd760b7da560a2b217bcd` | Keep | Actual manifest aliases and service identity. |
+| `tests/src/Inventory/Unit/InventoryReceivedTest.php` | `d469405841694052421dda07303e0e8b8e5d9e4a` | Consolidate | Pure receipt payload contract needs no inserted records or factory graph. |
+| `tests/src/Inventory/Unit/InventoryReleasedTest.php` | `1e9b7bf08e9459bf7396f05aed1c40c34dcd668d` | Strengthen | Keep event identity and add public event type, quantity and cart accessor assertions. |
+| `tests/src/Inventory/Unit/InventoryShippedTest.php` | `d38e0e2c5d46f07ff7101d3a29dd32fc779a11b5` | Consolidate | Pure shipment payload contract needs no inserted records or factory graph. |
+| `tests/src/Inventory/Unit/Models/InventoryAuditingAndActivityCoverageTest.php` | `628f6892ce1f140ecbc3cd05d24a98487960980c` | Keep | Consolidated distinct inventory model audit contracts. |
+| `tests/src/Inventory/Unit/OutOfInventoryTest.php` | `51bf668c880f5303e850abc6d853c1e61404f177` | Consolidate | One in-memory event fixture verifies payload and exact location identifier. |
+| `tests/src/Inventory/Unit/ReorderUrgencyTest.php` | `ec375f0a8a6995ec6f8c6095bc4dd7b08acf3e73` | Keep | Null and stockout threshold boundaries. |
+| `tests/src/Inventory/Unit/TemperatureZoneTest.php` | `7320c6a9f423da8c5b516d6d4778315e5ce5fcf7` | Keep | Distinct compatible and incompatible temperature pairs. |
 
 ## Resume procedure
 
