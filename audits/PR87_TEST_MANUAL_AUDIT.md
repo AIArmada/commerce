@@ -2831,6 +2831,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Rewards/Ledgers/RewardLedgerRaceTest.php` | `93ba20fd007197c06104abfd792d5de695b25c5f` | Consolidate | Remove six redundant worker exit-code assertions already guaranteed by assertLedgerWorkersExited with diagnostic output; preserve every distinct isolated PostgreSQL contention case, idempotency, ledger balance, conflict, rollback and recovery assertion. |
 
+| `tests/src/Referrals/ReferralLifecycleTest.php` | `ba987a158f711aaf2e687b00012cae3ba788dc26` | Consolidate | Share invitation fixture for wrong-contact and referrer rejection with pending-state checks after each; remove single-owner expiry case subsumed by tenant/global due/future expiry coverage; remove redundant recipient alias. Retain all independent expiry, authorization, points, vouchers, persistence veto, idempotency and correction rollback cases. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
