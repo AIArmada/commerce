@@ -85,9 +85,11 @@
 
 - Follow-up at baseline `72674864e2bcb0829c147a968a9d49b2e407fc72`: 10 full-source reviews, four edited files, 8 redundant declarations and 110 net lines removed. Runtime validation pending.
 
+- Follow-up at baseline `5c047013c09a699659a375f03d8194efe22b0fd3`: 10 full-source reviews, three edited files, 8 redundant declarations and 94 net lines removed. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2322/2410** files; 88 pending. Full coverage is not claimed.
+Reviewed **2332/2410** files; 78 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -98,9 +100,9 @@ Reviewed **2322/2410** files; 88 pending. Full coverage is not claimed.
 | Authz | 18 | 18 | Reviewed |
 | Cart | 96 | 101 | In progress |
 | Cashier | 47 | 47 | Reviewed |
-| CashierChip | 60 | 62 | In progress |
+| CashierChip | 61 | 62 | In progress |
 | Checkout | 48 | 57 | In progress |
-| Chip | 89 | 94 | In progress |
+| Chip | 90 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -110,9 +112,9 @@ Reviewed **2322/2410** files; 88 pending. Full coverage is not claimed.
 | Csuite | 1 | 1 | Reviewed |
 | Customers | 25 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
-| Docs | 35 | 36 | In progress |
+| Docs | 36 | 36 | Reviewed |
 | Engagement | 19 | 21 | In progress |
-| Events | 77 | 81 | In progress |
+| Events | 78 | 81 | In progress |
 | Feedback | 14 | 15 | In progress |
 | FilamentAddressing | 16 | 16 | Reviewed |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
@@ -157,19 +159,19 @@ Reviewed **2322/2410** files; 88 pending. Full coverage is not claimed.
 | Links | 9 | 9 | Reviewed |
 | Membership | 24 | 24 | Reviewed |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 68 | 72 | In progress |
+| Orders | 70 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
-| Persons | 5 | 6 | In progress |
+| Persons | 6 | 6 | Reviewed |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 50 | 53 | In progress |
+| Products | 51 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 7 | 7 | Reviewed |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 29 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 70 | 73 | In progress |
-| Signals | 67 | 70 | In progress |
-| Tax | 29 | 31 | In progress |
+| Signals | 68 | 70 | In progress |
+| Tax | 30 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
 | Vouchers | 55 | 56 | In progress |
@@ -2645,6 +2647,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Inventory/Unit/Cart/CompositeInventoryCartTest.php` | `214202f42ef0b8369f34bb27667a71539a2a9c4e` | Keep | Separate cart validation, manager allocation, add and checkout listeners, rollback and metadata. |
 | `tests/src/AffiliateNetwork/Unit/Services/NetworkLedgerBridgeTest.php` | `379184243d19f10418185ed112d06b432fecc704` | Keep | Distinct fee, currency, settlement, adjustment, reversal and reconciliation accounting. |
 | `tests/src/Rewards/Ledgers/RewardPayoutLifecycleGuardTest.php` | `c6dcef74acef33520a86c1a697d41fbe8f5fe55e` | Keep | Independent provider ambiguity, transaction, lease, retry and reversal safeguards. |
+
+| `tests/src/Products/ProductModelTest.php` | `f7afa3caa724a51b3e60c71b11d54f59cd2a84f0` | Consolidate | Combines discount and status helper fixtures; verifies included and excluded scope records. |
+| `tests/src/Orders/OrderModelTest.php` | `9dcdf336763a96dc28454c1f91bab94e7f3c885f` | Consolidate | Shares money formatting and full payment fixtures; checks item quantity on existing relationship fixture. |
+| `tests/src/Persons/PersonIdentityModelsTest.php` | `76196ad0f27c5ec71f44afdbb0347b0f26d574fb` | Consolidate | Checks enum value on existing title fixture. |
+| `tests/src/Tax/Unit/Services/TaxCountryRegistryTest.php` | `ea05440347c2364197b6988e12aaed68d7cb113b` | Keep | Distinct jurisdiction rates, effective windows and catalog coverage. |
+| `tests/src/Orders/OrderServiceTest.php` | `74fd1e68507036e08d6798e780cb3987299009f1` | Keep | Distinct creation, cart monetary, owner and payment transition boundaries. |
+| `tests/src/Signals/Feature/CurrencyExplicitSignalsTest.php` | `d25a73fed97f641b547696a89e3f991f21f1184b` | Keep | Independent ingestion, aggregation, reporting and alert currency boundaries. |
+| `tests/src/Events/RegressionTest.php` | `67846bc82132c5aad4108183cc895aa85089a1fb` | Keep | Separate identity, payload, capacity, cascade and authorization regressions. |
+| `tests/src/CashierChip/Feature/RenewalAmountMismatchTest.php` | `f751ed85214a2e03584dc27ce8653f53a4c0d145` | Keep | Distinct frozen claims, monetary mismatch, replay and rollback. |
+| `tests/src/Chip/Unit/Builders/PurchaseBuilderTest.php` | `e180877ab4aaee6eec95ba1ec31701b3d141b825` | Keep | Independent provider wire fields, fluent API aliases, quantities and validation. |
+| `tests/src/Docs/RegressionTest.php` | `6dfc47cfd6f398ed59e21d9c4cb14092621b98db` | Keep | Distinct numbering, storage, rendering, delivery, security and payment regressions. |
 
 ## Resume procedure
 

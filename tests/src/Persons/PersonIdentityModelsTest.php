@@ -197,6 +197,7 @@ describe('person identity models', function (): void {
         expect($category->titles)->toHaveCount(1);
         expect($title->category->code)->toBe('test_category');
         expect($title->usage_position)->toBe(TitleUsagePosition::BeforeName);
+        expect($title->usage_position->value)->toBe('before_name');
     });
 
     it('shifts titles when a title is moved within its usage and category scope', function (): void {
@@ -438,19 +439,6 @@ describe('person identity models', function (): void {
         }
 
         expect($person->formatted_name)->toBe('Ustaz Dr. Ahmad Rahman, PhD, Ir.');
-    });
-
-    it('enforces enum casts on model properties', function (): void {
-        $category = TitleCategory::create(['code' => 'religious', 'name' => 'Religious']);
-        $title = Title::create([
-            'category_id' => $category->id,
-            'name' => 'Ustaz',
-            'usage_position' => TitleUsagePosition::BeforeName,
-            'sort_order' => 10,
-        ]);
-
-        expect($title->usage_position)->toBe(TitleUsagePosition::BeforeName);
-        expect($title->usage_position->value)->toBe('before_name');
     });
 
     it('centralizes the published timestamp in person status transitions', function (): void {
