@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **629/2411** files; 1782 pending. Full coverage is not claimed.
+Reviewed **644/2411** files; 1767 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 278 | 337 | In progress |
+| Addressing | 293 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 1 | 54 | In progress |
 | Affiliates | 1 | 135 | In progress |
@@ -793,6 +793,22 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Models/AddressLifecycleTest.php` | `75b76521d6c4d6ac524f2b6c14954b56a06b945d` | Keep | Distinct formatting, normalization skip, deletion event and veto rollback coverage. |
 | `tests/src/Addressing/Support/OneMapClientTest.php` | `2ebb69c6211cacb90e15d9aae2797d9518e9da5f` | Keep | Independent auth cache, retry, bounded delay and no-request failure paths. |
 | `tests/src/Addressing/AddressOwnerGuardTest.php` | `57bbe0490949057285ace447edebeebeacc3af14` | Keep | Owner-isolation, matching owner, explicit global access and indistinguishable failure messages. |
+
+| `tests/src/Addressing/Actions/SeedAddressCountriesActionTest.php` | `9f17275c099f9da235ff5aaa569f9f82a472ba6d` | Consolidate | Combine full initial seed, idempotence and Malaysia identity into query-budget reseed scenario; preserve observers, unique constraints and reference links. |
+| `tests/src/Addressing/Actions/SeedAddressingActionTest.php` | `bfb424caf4c2d4187a015de58877a1f08067ab75` | Consolidate | Combine full tier seed and ordered progress assertions on a single expensive run; preserve disabled toggle and console coverage. |
+| `tests/src/Addressing/Actions/SeedProgressTest.php` | `30d9d0fe132ef550e7ccc0aa902af6917cdb7809` | Keep | Independent progress callback contracts per importer and renderer, including zero totals and no-op reseed. |
+| `tests/src/Addressing/Support/CountryAddressProfileResolverTest.php` | `d2c74b516317cb622b5365f2c96959799628049a` | Keep | Keep distinct role, state pseudo-role, UUID resolution, unknown inputs and all-provider checks. |
+| `tests/src/Addressing/Support/SpatialLocationTest.php` | `d355618032624261f1b8a47bf11dc32672b9392a` | Keep | Keep opt-in indexed spatial features, owner scope and boundary lifecycle; migration policy reconciliation separate. |
+| `tests/src/Addressing/Models/AddressIntegrityFixesTest.php` | `a5cbe7eda14e1995688a878593a83006cb3bc6f6` | Keep | Keep integrity and factory contracts; SQLite-only index assertion requires reconciliation against PostgreSQL migration policy. |
+| `tests/src/Addressing/Actions/ValidateAddressActionTest.php` | `23474a0942e62a8c95c176f280008f761e2e4c4e` | Keep | Distinct validation entry point, required fields, optional postcode, seeded/unseeded country and format cases. |
+| `tests/src/Addressing/Actions/SaveAddressAreaAliasActionTest.php` | `180b4f8575ee6e83cb3b7732d7b6c98349622411` | Keep | Preserve provider ownership, persisted identity, optional fields and observer veto regression paths. |
+| `tests/src/Addressing/Support/AddressAreaHierarchyResolverTest.php` | `7147f5af6f6721b0d06e31a1bd00cab3d435b06b` | Keep | Preserve active versus inactive candidate, ambiguity, role and ancestor traversal regressions. |
+| `tests/src/Addressing/Geography/SingaporeGeographyProviderTest.php` | `9c66ef9f163a0972a86b4cb2306f85599253f14e` | Consolidate | Full URA table subsumes seven spot checks; retain cardinality, missing sector, maximum sector and independent planning and CDC contracts. |
+| `tests/src/Addressing/Actions/AddressNavigationLinksTest.php` | `1b6c1c35cb7dd8fad180a7216318a738fb1d0172` | Consolidate | Consolidate equivalent coordinate, manual and nested-link inputs across both providers; preserve formatted address, place ID, model and invalid input scenarios. |
+| `tests/src/Addressing/Actions/LogAddressResolutionGapActionTest.php` | `2bb8939b271569d0dcf0e6e25ed0faf36634885c` | Consolidate | Merge repeated identifier and dedupe tests; preserve case and whitespace normalization, context, hit count and creation timestamp. |
+| `tests/src/Addressing/GooglePlaces/PhaseB1AddressingAndGooglePlacesTest.php` | `23a5fa8422d976e893381466355b904be5d28585` | Keep | Keep direct deletion guard, role validation, form state and integrated Google selection paths. |
+| `tests/src/Addressing/Models/AddressAreaAssignmentIntegrityTest.php` | `683e95bdc72a9e472a890bf48d64094b3dbb5da0` | Keep | Preserve unrelated field change, state validity, country change and numeric zero role regressions. |
+| `tests/src/Addressing/GeographyData/AddressFormatLineCoverageTest.php` | `23d7426f2d41e3f406d90a8ecb3db09c589e1fa0` | Keep | Keep exhaustive line activation and whitespace purity across country and field variants. |
 
 ## Resume procedure
 

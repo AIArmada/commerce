@@ -23,28 +23,7 @@ it('preserves globally seeded states and adds missing Singapore districts', func
         ->and(State::query()->where('country_id', $country->id)->count())->toBeGreaterThan(1);
 });
 
-it('pins the verified postal tree of 28 districts and 81 sectors', function (): void {
-    $areas = app(SingaporeGeographyProvider::class)->addressAreaSource()->areas()->collect();
-
-    $sectors = $areas->where('type', 'postal_sector');
-
-    expect($areas->where('type', 'postal_district'))->toHaveCount(28)
-        ->and($sectors)->toHaveCount(81)
-        ->and($sectors->pluck('code'))->not->toContain('74')
-        ->and($sectors->pluck('code')->max())->toBe('82');
-
-    $byId = $areas->keyBy->sourceId;
-
-    expect($byId->get('sg:postal-sector:14')->parentSourceId)->toBe('sg:postal-district:03')
-        ->and($byId->get('sg:postal-sector:09')->parentSourceId)->toBe('sg:postal-district:04')
-        ->and($byId->get('sg:postal-sector:23')->parentSourceId)->toBe('sg:postal-district:09')
-        ->and($byId->get('sg:postal-sector:81')->parentSourceId)->toBe('sg:postal-district:17')
-        ->and($byId->get('sg:postal-sector:82')->parentSourceId)->toBe('sg:postal-district:19')
-        ->and($byId->get('sg:postal-sector:77')->parentSourceId)->toBe('sg:postal-district:26')
-        ->and($byId->get('sg:postal-sector:75')->parentSourceId)->toBe('sg:postal-district:27');
-});
-
-it('matches the full URA-sourced district to sector table', function (): void {
+it('pins the full URA postal tree of 28 districts and 81 sectors', function (): void {
     $table = [
         '01' => ['01', '02', '03', '04', '05', '06'],
         '02' => ['07', '08'],
@@ -78,6 +57,12 @@ it('matches the full URA-sourced district to sector table', function (): void {
 
     $areas = app(SingaporeGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+    $postalSectors = $areas->where('type', 'postal_sector');
+
+    expect($areas->where('type', 'postal_district'))->toHaveCount(28)
+        ->and($postalSectors)->toHaveCount(81)
+        ->and($postalSectors->pluck('code'))->not->toContain('74')
+        ->and($postalSectors->pluck('code')->max())->toBe('82');
 
     $seen = [];
 
