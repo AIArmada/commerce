@@ -6,12 +6,16 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Contracts\DestinationResolver;
+use AIArmada\Communications\Features\Inbox\Actions\ManageRecipientInboxLifecycle;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
+use AIArmada\Communications\Features\RecipientRouting\Actions\ManageRecipientRoutingLifecycle;
 use AIArmada\Communications\Features\RecipientRouting\Actions\SaveRecipientDestination;
 use AIArmada\Communications\Features\RecipientRouting\Actions\SaveRecipientPreference;
 use AIArmada\Communications\Features\RecipientRouting\Actions\SyncSystemEmailDestination;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 
 it('routes to verified destinations ahead of unverified ones and protects recipient identity', function (): void {
     $recipient = User::factory()->create();
@@ -75,6 +79,71 @@ it('preserves manually managed email destinations when synchronizing account ema
         $sync->handle($recipient, null, null);
         expect($manual->fresh()?->address)->toBe('manual@example.com');
     });
+});
+
+it('restores validated recipient snapshots under strict mass assignment without restoring routing credentials', function (): void {
+    $recipient = User::factory()->create();
+    $other = User::factory()->create();
+    $previous = Model::preventsSilentlyDiscardingAttributes();
+    Model::preventSilentlyDiscardingAttributes();
+
+    try {
+        OwnerContext::withOwner(null, function () use ($recipient, $other): void {
+            $preference = app(SaveRecipientPreference::class)->upsert($recipient, new RecipientPreferenceKey, new RecipientPreferenceData(locale: 'ms'));
+            $destination = app(SaveRecipientDestination::class)->create($recipient, [
+                'channel' => 'email',
+                'address' => 'private@example.test',
+                'is_primary' => true,
+            ]);
+            $inbox = new NotificationInbox([
+                'family' => 'system_announcement',
+                'priority' => 'normal',
+                'trigger' => 'manual_dispatch',
+                'title' => 'Retained notification',
+                'read_at' => now(),
+            ]);
+            $inbox->recipient()->associate($recipient);
+            expect($inbox->save())->toBeTrue();
+
+            $routing = app(ManageRecipientRoutingLifecycle::class);
+            $inboxes = app(ManageRecipientInboxLifecycle::class);
+            $snapshot = $routing->snapshot($recipient);
+            $inboxSnapshot = $inboxes->snapshot($recipient);
+
+            expect($snapshot->destinations)->toHaveCount(1)
+                ->and($snapshot->destinations[0])->not->toHaveKeys(['address', 'external_id'])
+                ->and($inboxSnapshot)->toHaveCount(1);
+
+            $routing->detach($recipient);
+            $inboxes->detach($recipient);
+            expect($preference->fresh())->toBeNull()
+                ->and($destination->fresh())->toBeNull()
+                ->and($inbox->fresh())->toBeNull();
+
+            $routing->restore($other, $snapshot);
+            $inboxes->restore($other, $inboxSnapshot);
+            expect($routing->snapshot($other)->basePreference)->toBeNull()
+                ->and($routing->snapshot($other)->destinations)->toBeEmpty()
+                ->and($inboxes->snapshot($other))->toBeEmpty();
+
+            $routing->restore($recipient, $snapshot);
+            $inboxes->restore($recipient, $inboxSnapshot);
+            $routing->restore($recipient, $snapshot);
+            $inboxes->restore($recipient, $inboxSnapshot);
+
+            expect($preference->fresh()?->locale)->toBe('ms')
+                ->and($destination->fresh()?->recipient_id)->toBe($recipient->getKey())
+                ->and($destination->fresh()?->address)->toBeNull()
+                ->and($destination->fresh()?->external_id)->toBeNull()
+                ->and($inbox->fresh()?->recipient_id)->toBe($recipient->getKey())
+                ->and($inbox->fresh()?->title)->toBe('Retained notification')
+                ->and($inbox->fresh()?->read_at)->not->toBeNull()
+                ->and($routing->snapshot($recipient)->destinations)->toHaveCount(1)
+                ->and($inboxes->snapshot($recipient))->toHaveCount(1);
+        });
+    } finally {
+        Model::preventSilentlyDiscardingAttributes($previous);
+    }
 });
 
 it('serializes concurrent preference upsert and ensure without duplicate rows', function (): void {

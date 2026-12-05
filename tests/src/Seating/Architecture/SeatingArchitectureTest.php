@@ -42,7 +42,8 @@ arch('seating map actions')
 arch('seat map attachment commands')
     ->expect('AIArmada\Seating\Features\Maps\Actions\ManageSeatMapAttachment')
     ->toHaveMethod('attach')
-    ->toHaveMethod('detach');
+    ->toHaveMethod('detach')
+    ->toHaveMethod('transfer');
 
 arch('seating exceptions')
     ->expect('AIArmada\Seating\Exceptions')

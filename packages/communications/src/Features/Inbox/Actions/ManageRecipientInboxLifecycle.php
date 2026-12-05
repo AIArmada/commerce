@@ -44,7 +44,7 @@ final readonly class ManageRecipientInboxLifecycle
 
                 $inbox = new NotificationInbox;
                 $inbox->timestamps = false;
-                $inbox->fill($row);
+                $inbox->fill(array_diff_key($row, array_flip(['id', 'owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'created_at', 'updated_at'])));
                 $inbox->recipient()->associate($locked);
                 $inbox->forceFill(array_intersect_key($row, array_flip(['id', 'owner_type', 'owner_id', 'created_at', 'updated_at'])));
                 if (! $inbox->save()) {
