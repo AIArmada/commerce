@@ -6,13 +6,13 @@ namespace AIArmada\Commerce\Tests\Products;
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Products\ProductsServiceProvider;
 use DateInterval;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -25,7 +25,7 @@ use Spatie\Sluggable\SluggableServiceProvider;
 
 abstract class ProductsTestCase extends Orchestra
 {
-    use RefreshDatabase;
+    use RefreshPostgresDatabase;
 
     protected function defineDatabaseMigrations(): void
     {
@@ -36,6 +36,17 @@ abstract class ProductsTestCase extends Orchestra
     {
         parent::setUp();
 
+        $owner = User::query()->create([
+            'name' => 'Default Owner',
+            'email' => 'default-owner@example.com',
+            'password' => 'secret',
+        ]);
+
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    }
+
+    protected function setUpDatabase(): void
+    {
         Schema::dropIfExists('media');
         Schema::create('media', function (Blueprint $table): void {
             $table->id();
@@ -82,14 +93,6 @@ abstract class ProductsTestCase extends Orchestra
             $table->string('password');
             $table->timestamps();
         });
-
-        $owner = User::query()->create([
-            'name' => 'Default Owner',
-            'email' => 'default-owner@example.com',
-            'password' => 'secret',
-        ]);
-
-        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
     }
 
     protected function defineEnvironment($app): void
@@ -98,7 +101,7 @@ abstract class ProductsTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
 
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::workerConfiguration(static::class));
 
         $app['config']->set('cache.default', 'array');
         $app['config']->set('session.driver', 'array');
