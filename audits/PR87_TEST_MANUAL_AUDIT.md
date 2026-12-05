@@ -2829,6 +2829,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Addressing/Geography/MalaysiaGeographyProviderTest.php` | `58b22fb691d5e73db12b98b652be67b4d18206cc` | Consolidate | Remove four exactly repeated assertions (Perlis locality roles and Selangor 42500/42920 primaries) covered in preceding cases; combine repeated secondary-list lookups without deleting any expected locality. Preserve all independent curated geography, import lifecycle, aliases, hierarchy and postal code regression facts. |
 
+| `tests/src/Rewards/Ledgers/RewardLedgerRaceTest.php` | `93ba20fd007197c06104abfd792d5de695b25c5f` | Consolidate | Remove six redundant worker exit-code assertions already guaranteed by assertLedgerWorkersExited with diagnostic output; preserve every distinct isolated PostgreSQL contention case, idempotency, ledger balance, conflict, rollback and recovery assertion. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
