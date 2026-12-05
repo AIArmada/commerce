@@ -115,6 +115,28 @@ def claim_line_coverage(nonblank, spans):
     }
 
 
+def structural_line_numbers(lines):
+    return {
+        number for number, line in enumerate(lines, 1)
+        if re.fullmatch(rb"[ \t]*(?:\x60{3,}|~{3,}|-{3,}|\*{3,}|_{3,})[ \t]*", line)
+    }
+
+
+def uncovered_review_queue(nonblank, spans, structural):
+    covered = set()
+    for span in spans:
+        start, _, end = span.partition("-")
+        covered.update(range(int(start), int(end or start) + 1))
+    missing = nonblank - covered
+    formatting = missing & structural
+    candidates = missing - structural
+    return {
+        "uncovered_formatting_lines": len(formatting),
+        "uncovered_review_candidate_lines": len(candidates),
+        "uncovered_review_candidate_ranges": line_ranges(candidates),
+    }
+
+
 def baseline_range_report(root, inventory, claims, baseline):
     by_blob = {}
     paths = {row[0]: row for row in inventory}
@@ -139,7 +161,7 @@ def baseline_range_report(root, inventory, claims, baseline):
         if len(data) != int(size) or stream.read(1) != b"\n":
             raise ValueError(f"Truncated frozen blob: {blob}")
         lines = data.splitlines()
-        by_blob[blob] = (len(data), len(lines), {i for i, line in enumerate(lines, 1) if line.strip()})
+        by_blob[blob] = (len(data), len(lines), {i for i, line in enumerate(lines, 1) if line.strip()}, structural_line_numbers(lines))
     tree = subprocess.check_output(
         ["git", "-C", str(root), "ls-tree", "-rz", "--full-tree", baseline]
     )
@@ -154,7 +176,7 @@ def baseline_range_report(root, inventory, claims, baseline):
     invalid = []
     coverage = []
     for path, row in paths.items():
-        size, count, nonblank = by_blob[row[2]]
+        size, count, nonblank, structural = by_blob[row[2]]
         if source_blobs.get(path) != row[2] or size != int(row[1]):
             raise ValueError(f"Frozen source identity or byte size mismatch: {path}")
         for span in sorted(spans.get(path, set())):
@@ -162,15 +184,19 @@ def baseline_range_report(root, inventory, claims, baseline):
             if end > count:
                 invalid.append({"path": path, "range": span, "source_lines": count})
         if row[5] != "preserved_non_prose":
-            coverage.append({"path": path, **claim_line_coverage(nonblank, spans.get(path, set()))})
+            path_spans = spans.get(path, set())
+            coverage.append({"path": path, **claim_line_coverage(nonblank, path_spans),
+                             **uncovered_review_queue(nonblank, path_spans, structural)})
     totals = {key: sum(item[key] for item in coverage) for key in
-              ("nonblank_lines", "covered_nonblank_lines", "uncovered_nonblank_lines")}
+              ("nonblank_lines", "covered_nonblank_lines", "uncovered_nonblank_lines",
+               "uncovered_formatting_lines", "uncovered_review_candidate_lines")}
     return {"frozen_files_checked": len(paths), "unique_blobs_checked": len(by_blob),
             "out_of_bounds_ranges": invalid,
             "claim_line_coverage": {**totals,
                                     "files_with_uncovered_lines": sum(item["uncovered_nonblank_lines"] > 0 for item in coverage),
+                                    "files_with_review_candidates": sum(item["uncovered_review_candidate_lines"] > 0 for item in coverage),
                                     "uncovered_by_file": sorted((item for item in coverage if item["uncovered_nonblank_lines"]),
-                                                                key=lambda item: (-item["uncovered_nonblank_lines"], item["path"]))}}
+                                                                key=lambda item: (-item["uncovered_review_candidate_lines"], -item["uncovered_nonblank_lines"], item["path"]))}}
 
 
 def validate_frozen_totals(report, expected):

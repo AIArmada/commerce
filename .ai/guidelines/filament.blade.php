@@ -10,8 +10,6 @@
 ## Navigation
 
 ### Config Standard
-The navigation policy check requires the canonical package config to declare `navigation.group` (relation-manager-only Filament Membership has no panel navigation config).
-
 Settings pages use `navigation.settings_group` instead of `navigation.group`.
 
 ### Resource/Page Standard

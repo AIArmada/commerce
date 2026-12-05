@@ -48,6 +48,23 @@ class ClaimCoverageTests(unittest.TestCase):
         self.assertEqual(ledger.claim_line_coverage({2, 4, 5, 7}, set())["uncovered_ranges"], ["2", "4-5", "7"])
         self.assertEqual(ledger.claim_line_coverage(set(), {"1-3"})["uncovered_nonblank_lines"], 0)
 
+    def test_review_queue_preserves_headings_and_code_as_candidates(self):
+        lines = [b"# Important rule", b"---", b"\x60\x60\x60php", b"assert(True)", b"\x60\x60\x60", b"", b"| Rule |", b"***", b"do not delete"]
+        structural = ledger.structural_line_numbers(lines)
+        self.assertEqual(structural, {2, 5, 8})
+        self.assertEqual(ledger.uncovered_review_queue({1, 2, 3, 4, 5, 7, 8, 9}, {"3-4"}, structural), {
+            "uncovered_formatting_lines": 3,
+            "uncovered_review_candidate_lines": 3,
+            "uncovered_review_candidate_ranges": ["1", "7", "9"],
+        })
+
+    def test_review_queue_ignores_already_covered_formatting(self):
+        self.assertEqual(ledger.uncovered_review_queue({1, 2}, {"1"}, {1}), {
+            "uncovered_formatting_lines": 0,
+            "uncovered_review_candidate_lines": 1,
+            "uncovered_review_candidate_ranges": ["2"],
+        })
+
     def test_coverage_does_not_count_out_of_bounds_lines(self):
         self.assertEqual(ledger.claim_line_coverage({1, 2}, {"1-9"})["covered_nonblank_lines"], 2)
 
