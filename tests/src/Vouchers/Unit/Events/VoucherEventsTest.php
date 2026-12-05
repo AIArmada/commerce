@@ -40,39 +40,11 @@ describe('VoucherApplied event', function (): void {
         $event = new VoucherApplied($this->cart, $this->voucherData);
 
         expect($event->cart)->toBe($this->cart)
-            ->and($event->voucher)->toBe($this->voucherData);
-    });
-
-    it('implements VoucherEventInterface', function (): void {
-        $event = new VoucherApplied($this->cart, $this->voucherData);
-
-        expect($event)->toBeInstanceOf(VoucherEventInterface::class);
-    });
-
-    it('uses HasVoucherEventData trait', function (): void {
-        $event = new VoucherApplied($this->cart, $this->voucherData);
-
-        expect(method_exists($event, 'getVoucherCode'))->toBeTrue()
-            ->and(method_exists($event, 'getVoucherId'))->toBeTrue()
-            ->and(method_exists($event, 'getCartIdentifier'))->toBeTrue();
-    });
-
-    it('provides voucher code from trait', function (): void {
-        $event = new VoucherApplied($this->cart, $this->voucherData);
-
-        expect($event->getVoucherCode())->toBe('TESTCODE');
-    });
-
-    it('provides voucher id from trait', function (): void {
-        $event = new VoucherApplied($this->cart, $this->voucherData);
-
-        expect($event->getVoucherId())->toBe('voucher-123');
-    });
-
-    it('provides cart identifier from trait', function (): void {
-        $event = new VoucherApplied($this->cart, $this->voucherData);
-
-        expect($event->getCartIdentifier())->toBe($this->cart->getIdentifier())
+            ->and($event->voucher)->toBe($this->voucherData)
+            ->and($event)->toBeInstanceOf(VoucherEventInterface::class)
+            ->and($event->getVoucherCode())->toBe('TESTCODE')
+            ->and($event->getVoucherId())->toBe('voucher-123')
+            ->and($event->getCartIdentifier())->toBe($this->cart->getIdentifier())
             ->and($event->getCartIdentifier())->toBe('event-test-cart');
     });
 });
@@ -104,32 +76,10 @@ describe('VoucherRemoved event', function (): void {
         $event = new VoucherRemoved($this->cart, $this->voucherData);
 
         expect($event->cart)->toBe($this->cart)
-            ->and($event->voucher)->toBe($this->voucherData);
-    });
-
-    it('implements VoucherEventInterface', function (): void {
-        $event = new VoucherRemoved($this->cart, $this->voucherData);
-
-        expect($event)->toBeInstanceOf(VoucherEventInterface::class);
-    });
-
-    it('uses HasVoucherEventData trait', function (): void {
-        $event = new VoucherRemoved($this->cart, $this->voucherData);
-
-        expect(method_exists($event, 'getVoucherCode'))->toBeTrue()
-            ->and(method_exists($event, 'getVoucherId'))->toBeTrue();
-    });
-
-    it('provides voucher code from trait', function (): void {
-        $event = new VoucherRemoved($this->cart, $this->voucherData);
-
-        expect($event->getVoucherCode())->toBe('REMOVEME');
-    });
-
-    it('provides voucher id from trait', function (): void {
-        $event = new VoucherRemoved($this->cart, $this->voucherData);
-
-        expect($event->getVoucherId())->toBe('voucher-456');
+            ->and($event->voucher)->toBe($this->voucherData)
+            ->and($event)->toBeInstanceOf(VoucherEventInterface::class)
+            ->and($event->getVoucherCode())->toBe('REMOVEME')
+            ->and($event->getVoucherId())->toBe('voucher-456');
     });
 });
 

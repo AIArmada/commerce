@@ -94,16 +94,10 @@ describe('HasInventory trait', function (): void {
     });
 
     describe('hasInventory', function (): void {
-        it('returns true when sufficient inventory', function (): void {
-            expect($this->item->hasInventory(50))->toBeTrue();
-        });
-
-        it('returns false when insufficient inventory', function (): void {
-            expect($this->item->hasInventory(200))->toBeFalse();
-        });
-
-        it('defaults to checking for 1', function (): void {
-            expect($this->item->hasInventory())->toBeTrue();
+        it('checks sufficient, insufficient and default inventory quantities', function (): void {
+            expect($this->item->hasInventory(50))->toBeTrue()
+                ->and($this->item->hasInventory(200))->toBeFalse()
+                ->and($this->item->hasInventory())->toBeTrue();
         });
     });
 
@@ -136,19 +130,6 @@ describe('HasInventory trait', function (): void {
     });
 
     describe('getInventoryHistory', function (): void {
-        it('returns movement history', function (): void {
-            InventoryMovement::factory()->count(2)->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'to_location_id' => $this->location->id,
-            ]);
-
-            $history = $this->item->getInventoryHistory();
-
-            expect($history)->toBeInstanceOf(Collection::class);
-            expect($history->count())->toBeGreaterThanOrEqual(2);
-        });
-
         it('respects limit parameter', function (): void {
             for ($i = 0; $i < 5; $i++) {
                 InventoryMovement::factory()->create([
@@ -161,6 +142,7 @@ describe('HasInventory trait', function (): void {
             $history = $this->item->getInventoryHistory(2);
 
             expect($history)->toHaveCount(2);
+            expect($this->item->getInventoryHistory())->toBeInstanceOf(Collection::class)->toHaveCount(5);
         });
     });
 
