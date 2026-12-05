@@ -125,7 +125,7 @@ test('create payout rejects terminal initial status', function (): void {
         ->toThrow(InvalidArgumentException::class, 'pending or processing');
 });
 
-test('payout completion marks conversions paid', function (): void {
+test('payout completion marks conversions paid and prevents illegal regression', function (): void {
     seedBalanceFor($this->affiliate, 5000);
 
     $conversion = makeApprovedConversionFor($this->affiliate, 2000);
@@ -136,14 +136,6 @@ test('payout completion marks conversions paid', function (): void {
     expect($completed->status)->toBeInstanceOf(CompletedPayout::class)
         ->and($completed->paid_at)->not->toBeNull()
         ->and(AffiliateConversion::query()->find($conversion->id)->status)->toBeInstanceOf(PaidConversion::class);
-});
-
-test('payout rejects illegal status transitions', function (): void {
-    seedBalanceFor($this->affiliate, 5000);
-
-    $conversion = makeApprovedConversionFor($this->affiliate, 2000);
-    $payout = app(CreatePayout::class)->handle([$conversion->id]);
-    $completed = app(UpdatePayoutStatus::class)->handle($payout, CompletedPayout::class);
 
     expect(fn () => app(UpdatePayoutStatus::class)->handle($completed, PendingPayout::class))
         ->toThrow(TransitionNotFound::class);

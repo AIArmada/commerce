@@ -96,7 +96,7 @@ describe('PrintWaybillData', function (): void {
         expect($array)->toBe($original);
     });
 
-    it('detects base64 content availability', function (): void {
+    it('detects base64 and URL content availability', function (): void {
         $withBase64 = new PrintWaybillData(
             orderId: 'ORDER-1',
             trackingNumber: null,
@@ -114,28 +114,9 @@ describe('PrintWaybillData', function (): void {
         );
 
         expect($withBase64->hasBase64Content())->toBeTrue()
-            ->and($withoutBase64->hasBase64Content())->toBeFalse();
-    });
-
-    it('detects URL content availability', function (): void {
-        $withUrl = new PrintWaybillData(
-            orderId: 'ORDER-1',
-            trackingNumber: null,
-            base64Content: null,
-            urlContent: 'https://example.com',
-            isMultiParcel: true
-        );
-
-        $withoutUrl = new PrintWaybillData(
-            orderId: 'ORDER-2',
-            trackingNumber: null,
-            base64Content: 'content',
-            urlContent: null,
-            isMultiParcel: false
-        );
-
-        expect($withUrl->hasUrlContent())->toBeTrue()
-            ->and($withoutUrl->hasUrlContent())->toBeFalse();
+            ->and($withoutBase64->hasBase64Content())->toBeFalse()
+            ->and($withBase64->hasUrlContent())->toBeFalse()
+            ->and($withoutBase64->hasUrlContent())->toBeTrue();
     });
 
     it('decodes PDF content', function (): void {
@@ -151,7 +132,7 @@ describe('PrintWaybillData', function (): void {
         expect($data->getPdfContent())->toBe($pdfContent);
     });
 
-    it('returns null for PDF content when not available', function (): void {
+    it('returns no PDF content or formatted size for URL-only waybills', function (): void {
         $data = new PrintWaybillData(
             orderId: 'ORDER-123',
             trackingNumber: null,
@@ -160,7 +141,8 @@ describe('PrintWaybillData', function (): void {
             isMultiParcel: true
         );
 
-        expect($data->getPdfContent())->toBeNull();
+        expect($data->getPdfContent())->toBeNull()
+            ->and($data->getFormattedSize())->toBeNull();
     });
 
     it('calculates PDF size', function (): void {
@@ -227,18 +209,6 @@ describe('PrintWaybillData', function (): void {
         );
 
         expect($oneMBData->getFormattedSize())->toBe('1.00 MB');
-    });
-
-    it('returns null for formatted size when content not available', function (): void {
-        $data = new PrintWaybillData(
-            orderId: 'ORDER-123',
-            trackingNumber: null,
-            base64Content: null,
-            urlContent: 'https://example.com',
-            isMultiParcel: true
-        );
-
-        expect($data->getFormattedSize())->toBeNull();
     });
 
     it('gets download URL for multi-parcel', function (): void {

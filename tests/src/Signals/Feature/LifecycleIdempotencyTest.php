@@ -132,34 +132,26 @@ function lifecycleTestOrder(User $owner): Order
     return $order;
 }
 
-it('deduplicates checkout started retries while keeping completed distinct', function (): void {
+it('deduplicates both checkout lifecycle events without collapsing started and completed', function (): void {
     $owner = User::query()->firstOrFail();
     lifecycleTestProperty();
     $session = lifecycleTestSession($owner);
-
     $recorder = app(CheckoutSignalRecorder::class);
+
     $first = $recorder->recordStarted($session);
     $second = $recorder->recordStarted($session);
-    $completed = $recorder->recordCompleted($session);
 
     expect($first)->not->toBeNull()
         ->and($second->id)->toBe($first->id)
-        ->and($completed->id)->not->toBe($first->id)
+        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
+
+    $completed = $recorder->recordCompleted($session);
+    $completedRetry = $recorder->recordCompleted($session);
+
+    expect($completed->id)->not->toBe($first->id)
+        ->and($completedRetry->id)->toBe($completed->id)
         ->and($completed->event_name)->toBe('checkout.completed')
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(2);
-});
-
-it('deduplicates checkout completed retries', function (): void {
-    $owner = User::query()->firstOrFail();
-    lifecycleTestProperty();
-    $session = lifecycleTestSession($owner);
-
-    $recorder = app(CheckoutSignalRecorder::class);
-    $first = $recorder->recordCompleted($session);
-    $second = $recorder->recordCompleted($session);
-
-    expect($second->id)->toBe($first->id)
-        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 });
 
 it('deduplicates order paid retries per gateway transaction without collapsing distinct payments', function (): void {

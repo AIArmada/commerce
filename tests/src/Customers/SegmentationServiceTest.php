@@ -47,7 +47,7 @@ describe('SegmentationService', function (): void {
 
     describe('rebuildAllSegments', function (): void {
         it('returns results for automatic segments', function (): void {
-            Segment::create([
+            $segment = Segment::create([
                 'name' => 'Rebuild All ' . uniqid(),
                 'slug' => 'rebuild-all-' . uniqid(),
                 'is_automatic' => true,
@@ -56,7 +56,7 @@ describe('SegmentationService', function (): void {
 
             $results = $this->service->rebuildAllSegments();
 
-            expect($results)->toBeArray();
+            expect($results)->toHaveKey($segment->name, 0);
         });
     });
 
@@ -223,45 +223,27 @@ describe('SegmentationService', function (): void {
         });
     });
 
-    describe('addToSegment', function (): void {
-        it('adds customer to segment', function (): void {
-            $segment = Segment::create([
-                'name' => 'Add To ' . uniqid(),
-                'slug' => 'add-to-' . uniqid(),
-            ]);
+    it('adds and removes a manual segment membership', function (): void {
+        $segment = Segment::create([
+            'name' => 'Manual Membership ' . uniqid(),
+            'slug' => 'manual-membership-' . uniqid(),
+            'is_automatic' => false,
+        ]);
 
-            $customer = Customer::create([
-                'first_name' => 'Add',
-                'last_name' => 'To',
-                'email' => 'add-to-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
+        $customer = Customer::create([
+            'first_name' => 'Manual',
+            'last_name' => 'Member',
+            'email' => 'manual-membership-' . uniqid() . '@example.com',
+            'status' => CustomerStatus::Active,
+        ]);
 
-            $this->service->addToSegment($customer, $segment);
+        expect($this->service->addToSegment($customer, $segment))->toBeTrue()
+            ->and($customer->fresh()->segments->pluck('id'))->toContain($segment->id)
+            ->and($this->service->addToSegment($customer, $segment))->toBeFalse();
 
-            expect($customer->segments->pluck('id'))->toContain($segment->id);
-        });
-    });
-
-    describe('removeFromSegment', function (): void {
-        it('removes customer from segment', function (): void {
-            $segment = Segment::create([
-                'name' => 'Remove From ' . uniqid(),
-                'slug' => 'remove-from-' . uniqid(),
-            ]);
-
-            $customer = Customer::create([
-                'first_name' => 'Remove',
-                'last_name' => 'From',
-                'email' => 'remove-from-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
-
-            app(AssignCustomerToSegment::class)->execute($customer, $segment);
-            $this->service->removeFromSegment($customer, $segment);
-
-            expect($customer->fresh()->segments->pluck('id'))->not->toContain($segment->id);
-        });
+        expect($this->service->removeFromSegment($customer, $segment))->toBeTrue()
+            ->and($customer->fresh()->segments->pluck('id'))->not->toContain($segment->id)
+            ->and($this->service->removeFromSegment($customer, $segment))->toBeFalse();
     });
 
     describe('getSegmentStats', function (): void {

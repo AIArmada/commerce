@@ -107,25 +107,6 @@ describe('ValidateVoucherOnCheckout Handle', function (): void {
         'empty codes' => [['voucher_codes' => []], []],
     ]);
 
-    it('keeps valid voucher codes', function (): void {
-        $cart = createCartForListenerTest(['voucher_codes' => ['VALID1', 'VALID2']]);
-        $event = createCheckoutEvent($cart);
-
-        $mock = mockValidateVoucherCode();
-        $mock->shouldReceive('validate')
-            ->with('VALID1', $cart)
-            ->once()
-            ->andReturn(VoucherValidationResult::valid());
-        $mock->shouldReceive('validate')
-            ->with('VALID2', $cart)
-            ->once()
-            ->andReturn(VoucherValidationResult::valid());
-
-        app(ValidateVoucherOnCheckout::class)->handle($event);
-
-        expect($cart->getMetadata('voucher_codes'))->toBe(['VALID1', 'VALID2']);
-    });
-
     it('removes invalid voucher codes', function (): void {
         $cart = createCartForListenerTest(['voucher_codes' => ['VALID', 'EXPIRED', 'INVALID']]);
         $event = createCheckoutEvent($cart);
@@ -228,7 +209,7 @@ describe('ValidateVoucherOnCheckout Block Mode', function (): void {
             ->andReturn(VoucherValidationResult::invalid('Voucher has expired'));
 
         expect(fn () => app(ValidateVoucherOnCheckout::class)->handle($event))
-            ->toThrow(VoucherValidationException::class);
+            ->toThrow(VoucherValidationException::class, 'EXPIRED');
     });
 
     it('does not throw when all vouchers valid in block mode', function (): void {
@@ -268,7 +249,11 @@ describe('ValidateVoucherOnCheckout Block Mode', function (): void {
             app(ValidateVoucherOnCheckout::class)->handle($event);
             $this->fail('Expected VoucherValidationException');
         } catch (VoucherValidationException $e) {
-            expect($e)->toBeInstanceOf(VoucherValidationException::class);
+            expect($e->getInvalidVouchers())->toBe([
+            'EXPIRED1' => 'First expired',
+            'EXPIRED2' => 'Second expired',
+        ])
+            ->and($cart->getMetadata('voucher_codes'))->toBe(['VALID']);
         }
     });
 });
@@ -299,21 +284,6 @@ describe('ValidateVoucherOnCheckout Non-Block Mode', function (): void {
 });
 
 describe('ValidateVoucherOnCheckout Edge Cases', function (): void {
-    it('handles single voucher code', function (): void {
-        $cart = createCartForListenerTest(['voucher_codes' => ['SINGLE']]);
-        $event = createCheckoutEvent($cart);
-
-        $mock = mockValidateVoucherCode();
-        $mock->shouldReceive('validate')
-            ->with('SINGLE', $cart)
-            ->once()
-            ->andReturn(VoucherValidationResult::valid());
-
-        app(ValidateVoucherOnCheckout::class)->handle($event);
-
-        expect($cart->getMetadata('voucher_codes'))->toBe(['SINGLE']);
-    });
-
     it('handles many voucher codes', function (): void {
         $codes = ['CODE1', 'CODE2', 'CODE3', 'CODE4', 'CODE5'];
         $cart = createCartForListenerTest(['voucher_codes' => $codes]);

@@ -192,21 +192,13 @@ function unifiedRuntimePolicy(): SubscriptionPolicy
     };
 }
 
-it('mounts and renders the subscription list through the native table data source', function (): void {
+it('renders the subscription list and runs its native row cancel action', function (): void {
     $fixture = unifiedRuntimeFixture();
     app()->instance(SubscriptionPolicy::class, unifiedRuntimePolicy());
 
     Livewire::test(ListSubscriptions::class)
         ->assertOk()
-        ->assertSee('price_runtime_monthly');
-});
-
-it('runs a row cancel action from a rendered subscription table', function (): void {
-    $fixture = unifiedRuntimeFixture();
-    app()->instance(SubscriptionPolicy::class, unifiedRuntimePolicy());
-
-    Livewire::test(ListSubscriptions::class)
-        ->assertOk()
+        ->assertSee('price_runtime_monthly')
         ->callTableAction('cancel', 'chip-' . $fixture['subscription']->getKey());
 
     expect($fixture['subscription']->fresh()?->ends_at)->not->toBeNull();
