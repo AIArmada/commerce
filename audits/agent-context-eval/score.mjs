@@ -1,5 +1,33 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { join, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
+
+export function verifyEvidence(root, runs, judgments) {
+  const base = realpathSync(root);
+  const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+  const read = (id, name) => {
+    if (typeof id !== "string" || !/^[0-9a-f]{32}$/.test(id)) throw new Error("Invalid evidence ID");
+    const directory = join(base, id);
+    const path = join(directory, name);
+    if (realpathSync(directory) !== directory || realpathSync(path) !== path || dirname(path) !== directory) throw new Error("Evidence path escapes its run directory");
+    const bytes = readFileSync(path);
+    if (bytes.length === 0) throw new Error("Empty evidence: " + name);
+    return bytes;
+  };
+  for (const run of runs) {
+    if (run.valid !== true) continue;
+    for (const [name, field] of [["transcript.jsonl","transcript_sha256"],["trace.jsonl","trace_sha256"],["judge-input.json","judge_input_sha256"]]) {
+      if (hash(read(run.id, name)) !== run[field]) throw new Error("Evidence digest mismatch: " + run.id + "/" + name);
+    }
+  }
+  for (const judge of judgments) {
+    const recorded = JSON.parse(read(judge.id, "judge-response.json").toString("utf8"));
+    for (const key of ["architecture","regression","model","prompt_sha256","input_sha256","blinded"]) {
+      if (recorded[key] !== judge[key]) throw new Error("Judge response differs from score record: " + judge.id + "/" + key);
+    }
+  }
+}
 
 export function scoreAblation(freeze, runs, judgments) {
   const fail = message => { throw new Error(message); };
@@ -76,9 +104,10 @@ export function scoreAblation(freeze, runs, judgments) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (process.argv.length !== 5) throw new Error("Usage: node score.mjs freeze.json runs.json judgments.json");
-  const [freeze, runs, judgments] = process.argv.slice(2).map(path => JSON.parse(readFileSync(path, "utf8")));
+  if (process.argv.length !== 6) throw new Error("Usage: node score.mjs freeze.json runs.json judgments.json private-evidence-directory");
+  const [freeze, runs, judgments] = process.argv.slice(2, 5).map(path => JSON.parse(readFileSync(path, "utf8")));
   const result = scoreAblation(freeze, runs, judgments);
+  verifyEvidence(process.argv[5], runs, judgments);
   process.stdout.write(JSON.stringify(result, null, 2) + "\n");
   if (result.status === "pending") process.exitCode = 2;
 }

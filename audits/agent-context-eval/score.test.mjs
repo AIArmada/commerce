@@ -1,5 +1,9 @@
 import { strict as assert } from "node:assert";
-import { scoreAblation } from "./score.mjs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { scoreAblation, verifyEvidence } from "./score.mjs";
 
 const freeze = {
   "snapshots": {
@@ -106,4 +110,28 @@ function checks(freeze, score, make, assert) {
   assert(threw,"reject duplicate run");
 }
 checks(freeze,scoreAblation,sample,(value,name)=>assert.ok(value,name));
-console.log("12 synthetic ablation scoring checks passed");
+const root=mkdtempSync(join(tmpdir(),"ablation-evidence-"));
+try {
+  const {runs,judges}=sample(freeze);
+  const r=runs[0], j=judges[0];
+  const dir=join(root,r.id);
+  mkdirSync(dir);
+  const digest=value=>createHash("sha256").update(value).digest("hex");
+  for (const [file,field] of [["transcript.jsonl","transcript_sha256"],["trace.jsonl","trace_sha256"],["judge-input.json","judge_input_sha256"]]) {
+    const value=JSON.stringify({synthetic:file})+"\n";
+    writeFileSync(join(dir,file),value);
+    r[field]=digest(value);
+  }
+  j.input_sha256=r.judge_input_sha256;
+  writeFileSync(join(dir,"judge-response.json"),JSON.stringify(j));
+  assert.doesNotThrow(()=>verifyEvidence(root,[r],[j]));
+  writeFileSync(join(dir,"trace.jsonl"),"tampered");
+  assert.throws(()=>verifyEvidence(root,[r],[j]),/digest mismatch/);
+  writeFileSync(join(dir,"trace.jsonl"),JSON.stringify({synthetic:"trace.jsonl"})+"\n");
+  assert.throws(()=>verifyEvidence(root,[r],[{...j,architecture:false}]),/Judge response differs/);
+  rmSync(join(dir,"transcript.jsonl"));
+  assert.throws(()=>verifyEvidence(root,[r],[j]));
+  symlinkSync(join(dir,"trace.jsonl"),join(dir,"transcript.jsonl"));
+  assert.throws(()=>verifyEvidence(root,[r],[j]),/escapes/);
+} finally { rmSync(root,{recursive:true,force:true}); }
+console.log("12 synthetic scoring checks and 5 evidence integrity checks passed");
