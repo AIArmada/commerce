@@ -49,23 +49,9 @@ function fakeJntTrackingResponse(string $trackingNumber = 'TRK-POLLING'): array
     ];
 }
 
-it('debounces repeated TrackParcel polling within the configured window', function (): void {
+it('debounces polling within the configured window and polls again after expiry', function (): void {
     Http::fake([
         '*/api/logistics/trace' => Http::response(fakeJntTrackingResponse()),
-    ]);
-
-    $action = new TrackParcel(makeJntPollingTestService());
-
-    $first = $action->handle(trackingNumber: 'TRK-POLLING');
-    $second = $action->handle(trackingNumber: 'TRK-POLLING');
-
-    expect($second->trackingNumber)->toBe($first->trackingNumber);
-    Http::assertSentCount(1);
-});
-
-it('polls again after the debounce window expires', function (): void {
-    Http::fake([
-        '*/api/logistics/trace' => Http::response(fakeJntTrackingResponse('TRK-POLLING-EXPIRY')),
     ]);
 
     $now = CarbonImmutable::parse('2026-09-12 00:00:00');
@@ -74,12 +60,18 @@ it('polls again after the debounce window expires', function (): void {
     try {
         $action = new TrackParcel(makeJntPollingTestService());
 
-        $action->handle(trackingNumber: 'TRK-POLLING-EXPIRY');
+        $first = $action->handle(trackingNumber: 'TRK-POLLING');
+        $second = $action->handle(trackingNumber: 'TRK-POLLING');
+
+        expect($first->trackingNumber)->toBe('TRK-POLLING')
+            ->and($second->trackingNumber)->toBe($first->trackingNumber);
+        Http::assertSentCount(1);
+
         CarbonImmutable::setTestNow($now->addMinutes(11));
-        $action->handle(trackingNumber: 'TRK-POLLING-EXPIRY');
+        $action->handle(trackingNumber: 'TRK-POLLING');
+
+        Http::assertSentCount(2);
     } finally {
         CarbonImmutable::setTestNow();
     }
-
-    Http::assertSentCount(2);
 });

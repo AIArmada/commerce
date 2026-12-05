@@ -46,27 +46,7 @@ describe('extractFromPayload', function (): void {
 });
 
 describe('embedInPayload', function (): void {
-    it('embeds owner tuple into payload', function (): void {
-        $owner = new class extends Model
-        {
-            public function getMorphClass(): string
-            {
-                return 'user';
-            }
-
-            public function getKey(): string
-            {
-                return 'user-789';
-            }
-        };
-
-        $payload = ChipOwnerTuple::embedInPayload([], $owner);
-
-        expect($payload['__owner_type'])->toBe('user');
-        expect($payload['__owner_id'])->toBe('user-789');
-    });
-
-    it('preserves existing payload keys', function (): void {
+    it('embeds owner tuple and preserves existing payload keys', function (): void {
         $owner = new class extends Model
         {
             public function getMorphClass(): string

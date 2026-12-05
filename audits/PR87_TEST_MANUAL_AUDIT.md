@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1176/2410** files; 1234 pending. Full coverage is not claimed.
+Reviewed **1179/2410** files; 1231 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -24,7 +24,7 @@ Reviewed **1176/2410** files; 1234 pending. Full coverage is not claimed.
 | Cashier | 18 | 47 | In progress |
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
-| Chip | 28 | 94 | In progress |
+| Chip | 29 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -77,7 +77,7 @@ Reviewed **1176/2410** files; 1234 pending. Full coverage is not claimed.
 | FilamentVouchers | 16 | 31 | In progress |
 | Growth | 8 | 36 | In progress |
 | Inventory | 24 | 98 | In progress |
-| Jnt | 11 | 57 | In progress |
+| Jnt | 13 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 7 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -1380,6 +1380,10 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Rewards/Ledgers/RewardAdminRecipientLabelPostgresTest.php` | `ccd6e33d9e0018547b00ecaae3a763d276a6ddd8` | Keep | Real PostgreSQL varchar-to-UUID recipient lookup and one-query preload budget. |
 | `tests/src/Tax/Unit/Facades/TaxFacadeTest.php` | `70d19cf173c6d5707dfce56a9b279b3cbf7da8fe` | Keep | Standard tax, shipping tax, disabled config and context-based zone calculation are distinct. |
 | `tests/src/Vouchers/Unit/IncrementVoucherAppliedCountTest.php` | `1afd9d35776cdf9827fad3f4d99a8139fa1c6a7c` | Keep | Dataset guards exact voucher identity and malformed persisted or event owner tuples. |
+
+| `tests/src/Chip/Unit/ChipOwnerTupleTest.php` | `d15282466da3e8a1cafc281a7193f9992a64dab9` | Consolidate | Consolidate owner embedding with preserved existing payload; retain every extraction and malformed tuple case. |
+| `tests/src/Jnt/Unit/Actions/TrackParcelPollingDebounceTest.php` | `c984498f85e2fe0c75ee3820326014d3966589d6` | Consolidate | Consolidate debounce and expiry into one clock-controlled lifecycle; verify exact tracking number and request counts before and after expiry. |
+| `tests/src/Jnt/Feature/Events/OrderCancelledEventTest.php` | `04125f36a0571cd791d112fa984ff013ddbfd6ac` | Consolidate | Consolidate successful response and missing-message assertions into existing event fixtures; retain failure and dispatch contracts. |
 
 ## Resume procedure
 
