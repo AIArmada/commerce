@@ -6,7 +6,7 @@ use AIArmada\Addressing\Contracts\CountryStateSeeder;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Geography\SierraLeone\SierraLeoneGeographyProvider;
 
-it('ships 16 districts under the 4 provinces and Western Area', function (): void {
+it('ships 16 districts with verified parents, names and aliases', function (): void {
     $areas = app(SierraLeoneGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -21,26 +21,6 @@ it('ships 16 districts under the 4 provinces and Western Area', function (): voi
         ->and($byId->get('sl:district:falaba')->parentSourceId)->toBe('sl:province:northern')
         ->and($byId->get('sl:district:karene')->parentSourceId)->toBe('sl:province:north-western')
         ->and($byId->get('sl:district:western-urban')->parentSourceId)->toBe('sl:area:western');
-});
-
-it('seeds the ISO 3166-2:SL provinces and area', function (): void {
-    $country = $this->seedCountry('SL');
-
-    app(CountryStateSeeder::class)->execute((string) $country->getKey(), app(SierraLeoneGeographyProvider::class)->stateSeedData());
-
-    $states = State::query()->where('country_id', $country->id)->orderBy('code')->pluck('name', 'code')->all();
-
-    expect($states)->toHaveCount(5)
-        ->and($states['E'])->toBe('Eastern')
-        ->and($states['NW'])->toBe('North Western')
-        ->and($states['N'])->toBe('Northern')
-        ->and($states['S'])->toBe('Southern')
-        ->and($states['W'])->toBe('Western');
-});
-
-it('pins the verified district names and official Western long forms', function (): void {
-    $byId = app(SierraLeoneGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
     expect($byId->get('sl:district:port-loko')->name)->toBe('Port Loko')
         ->and($byId->get('sl:district:koinadugu')->name)->toBe('Koinadugu')
         ->and($byId->get('sl:district:pujehun')->name)->toBe('Pujehun')
@@ -58,4 +38,19 @@ it('pins the verified district names and official Western long forms', function 
     )->and($names['sl:area:western'])->toContain(
         ['name' => 'Western Area', 'name_type' => 'alternative'],
     );
+});
+
+it('seeds the ISO 3166-2:SL provinces and area', function (): void {
+    $country = $this->seedCountry('SL');
+
+    app(CountryStateSeeder::class)->execute((string) $country->getKey(), app(SierraLeoneGeographyProvider::class)->stateSeedData());
+
+    $states = State::query()->where('country_id', $country->id)->orderBy('code')->pluck('name', 'code')->all();
+
+    expect($states)->toHaveCount(5)
+        ->and($states['E'])->toBe('Eastern')
+        ->and($states['NW'])->toBe('North Western')
+        ->and($states['N'])->toBe('Northern')
+        ->and($states['S'])->toBe('Southern')
+        ->and($states['W'])->toBe('Western');
 });

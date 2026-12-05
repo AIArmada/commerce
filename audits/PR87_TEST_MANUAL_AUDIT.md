@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **530/2411** files; 1881 pending. Full coverage is not claimed.
+Reviewed **540/2411** files; 1871 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 179 | 337 | In progress |
+| Addressing | 189 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 1 | 54 | In progress |
 | Affiliates | 1 | 135 | In progress |
@@ -690,6 +690,17 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/SaintKittsAndNevisGeographyProviderTest.php` | `c9deca88037cf585570ee75b72a324859d888702` | Keep | Keep distinct village roles, disputed parent assignments and complete dual-leg postal checks. |
 | `tests/src/Addressing/Geography/PuertoRicoGeographyProviderTest.php` | `f4955787ceb2aaab70feb586fc1b5e3a7b1113a6` | Consolidate | Consolidate municipality and barrio materializations; preserve retired mapping exclusions. |
 | `tests/src/Addressing/Geography/QatarGeographyProviderTest.php` | `0831c91758101ccced0ba9721279cd6ec1b72cba` | Keep | Keep exact municipality/zone counts and parent identities. |
+
+| `tests/src/Addressing/Geography/SaintLuciaGeographyProviderTest.php` | `41f7082c8e812bca97e7e0510e96f9675d056d64` | Consolidate | Remove primary flag assertion implied by primary-only collection; retain mapping and distribution. |
+| `tests/src/Addressing/Geography/SaintMartinGeographyProviderTest.php` | `333fc6b1ced377fd294aedf856ca7bb204b3874e` | Keep | Distinct collectivity and singleton primary postal mapping. |
+| `tests/src/Addressing/Geography/SaintPierreAndMiquelonGeographyProviderTest.php` | `b27863d11698884b020683d5c3ed078e7d125ea3` | Keep | Distinct collectivity and singleton primary postal mapping. |
+| `tests/src/Addressing/Geography/SaintVincentAndTheGrenadinesGeographyProviderTest.php` | `f637e968cc2da3b5b14f8c23c14c0a4194927805` | Keep | Independent parish roster and postcode distribution, exclusions and mappings. |
+| `tests/src/Addressing/Geography/SamoaGeographyProviderTest.php` | `32440b6da188aa83129cc2dab7555039ee690747` | Consolidate | Merge hierarchy fixture and exclave parent checks; retain postal source. |
+| `tests/src/Addressing/Geography/SanMarinoGeographyProviderTest.php` | `c89a5dbb7497e02573aeb4495c567c578eecf678` | Keep | Exact municipality codes and ten primary postcode mappings. |
+| `tests/src/Addressing/Geography/SaoTomeAndPrincipeGeographyProviderTest.php` | `55aa86f60e11cc87f45a05aa802b2099bdb55c03` | Keep | Distinct district and autonomous region types, codes and corrected name. |
+| `tests/src/Addressing/Geography/SenegalGeographyProviderTest.php` | `b85717aaf4a5fc692560ee63f0956c86cc412d55` | Consolidate | Merge repeated hierarchy fixture; retain raw CSV validation independently. |
+| `tests/src/Addressing/Geography/SeychellesGeographyProviderTest.php` | `504d104079d1a6f95d15c3c5aaa87c060ea239c5` | Consolidate | Merge repeated district materialization; keep local name forms and roster. |
+| `tests/src/Addressing/Geography/SierraLeoneGeographyProviderTest.php` | `37ef181c9a687ae80cff374782d05e9d4c95a812` | Consolidate | Merge hierarchy and naming checks; retain independent database seeding. |
 
 ## Resume procedure
 

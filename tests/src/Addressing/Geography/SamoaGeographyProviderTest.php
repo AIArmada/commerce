@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Samoa\SamoaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 11 districts with 342 villages under itumalo parents', function (): void {
+it('ships 11 districts and 342 villages with verified itumalo parents', function (): void {
     $areas = app(SamoaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
@@ -19,11 +19,6 @@ it('ships 11 districts with 342 villages under itumalo parents', function (): vo
     expect($byId->get('ws:district:atua')->code)->toBe('AT')
         ->and($byId->get('ws:district:vaisigano')->code)->toBe('VS')
         ->and($byId->get('ws:district:tuamasaga')->code)->toBe('TU');
-});
-
-it('pins the B18 itumalo re-parents for the 5 exclave villages', function (): void {
-    $areas = app(SamoaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('ws:village:satuimalufilufi')->parentSourceId)->toBe('ws:district:aana')
         ->and($byId->get('ws:village:faleapuna')->parentSourceId)->toBe('ws:district:vaa-o-fonoti')
