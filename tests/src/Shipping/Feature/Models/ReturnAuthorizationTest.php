@@ -13,13 +13,13 @@ use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 describe('ReturnAuthorization Model', function (): void {
-    it('can create a return authorization with required fields', function (): void {
+    it('creates a draft return authorization and generates unique RMA numbers', function (): void {
         $rma = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
             'owner_id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'refund',
             'reason' => 'defective',
-        ]);
+        ])->refresh();
 
         expect($rma)->toBeInstanceOf(ReturnAuthorization::class);
         expect($rma->id)->toBeString();
@@ -29,15 +29,6 @@ describe('ReturnAuthorization Model', function (): void {
         expect($rma->type)->toBe('refund');
         expect($rma->reason)->toBe('defective');
         expect($rma->status)->toBeInstanceOf(RmaDraft::class);
-    });
-
-    it('generates unique RMA numbers', function (): void {
-        $rma1 = ReturnAuthorization::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '11111111-1111-4111-8111-000000000001',
-            'type' => 'refund',
-            'reason' => 'defective',
-        ]);
 
         $rma2 = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
@@ -46,8 +37,8 @@ describe('ReturnAuthorization Model', function (): void {
             'reason' => 'wrong_item',
         ]);
 
-        expect($rma1->rma_number)->not->toBe($rma2->rma_number);
-        expect($rma1->rma_number)->toStartWith('RMA-');
+        expect($rma->rma_number)->not->toBe($rma2->rma_number);
+        expect($rma->rma_number)->toStartWith('RMA-');
         expect($rma2->rma_number)->toStartWith('RMA-');
     });
 

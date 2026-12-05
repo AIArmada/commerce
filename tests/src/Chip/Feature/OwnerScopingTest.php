@@ -448,6 +448,7 @@ it('exposes the same global row to both tenants', function (): void {
     });
 
     expect(Purchase::query()->forOwner()->count())->toBe(1);
+    $globalRowA = Purchase::query()->forOwner()->first();
 
     app()->bind(OwnerResolverInterface::class, fn () => new class($ownerB) implements OwnerResolverInterface
     {
@@ -461,7 +462,6 @@ it('exposes the same global row to both tenants', function (): void {
 
     expect(Purchase::query()->forOwner()->count())->toBe(1);
 
-    $globalRowA = Purchase::query()->forOwner()->first();
     $globalRowB = Purchase::query()->forOwner()->first();
     expect($globalRowA->id)->toBe($globalRowB->id)->toBe($globalPurchaseId);
 });

@@ -237,14 +237,6 @@ describe('ManagesBuyables Trait', function (): void {
         $this->cart->addBuyable($buyable, 7);
     })->throws(ProductNotPurchasableException::class);
 
-    it('calculates total weight', function (): void {
-        $buyable = createTestBuyable();
-
-        $this->cart->addBuyable($buyable, 2);
-
-        expect($this->cart->getTotalWeight())->toBe(1000);
-    });
-
     it('returns zero weight when no items have weight', function (): void {
         $this->cart->add('item-1', 'Product', 100, 1);
 
@@ -258,6 +250,8 @@ describe('ManagesBuyables Trait', function (): void {
         $buyable2 = createTestBuyable(id: 'p2');
 
         $this->cart->addBuyable($buyable1, 2);
+        expect($this->cart->getTotalWeight())->toBe(1000);
+
         $this->cart->addBuyable($buyable2, 3);
 
         expect($this->cart->getTotalWeight())->toBe(2500);

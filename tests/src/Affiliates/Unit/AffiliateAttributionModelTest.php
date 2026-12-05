@@ -69,7 +69,7 @@ describe('AffiliateAttribution Model', function (): void {
             ->and($touches[0]->touchedAt)->toBeInstanceOf(CarbonImmutable::class);
     });
 
-    it('stores UTM parameters', function (): void {
+    it('persists attribution tracking fields', function (): void {
         $attribution = AffiliateAttribution::create([
             'affiliate_id' => $this->affiliate->id,
             'affiliate_code' => $this->affiliate->code,
@@ -79,59 +79,23 @@ describe('AffiliateAttribution Model', function (): void {
             'campaign' => 'summer_sale',
             'term' => 'affiliate marketing',
             'content' => 'banner_ad',
-        ]);
+            'landing_url' => 'https://example.com/product',
+            'referrer_url' => 'https://google.com/search',
+            'cookie_value' => 'aff_cookie_123456',
+            'voucher_code' => 'SUMMER20',
+            'cart_identifier' => 'cart_abc123',
+        ])->refresh();
 
         expect($attribution->source)->toBe('google')
             ->and($attribution->medium)->toBe('cpc')
             ->and($attribution->campaign)->toBe('summer_sale')
             ->and($attribution->term)->toBe('affiliate marketing')
-            ->and($attribution->content)->toBe('banner_ad');
-    });
-
-    it('stores referrer and landing URLs', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-            'landing_url' => 'https://example.com/product',
-            'referrer_url' => 'https://google.com/search',
-        ]);
-
-        expect($attribution->landing_url)->toBe('https://example.com/product')
-            ->and($attribution->referrer_url)->toBe('https://google.com/search');
-    });
-
-    it('stores cookie value', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-            'cookie_value' => 'aff_cookie_123456',
-        ]);
-
-        expect($attribution->cookie_value)->toBe('aff_cookie_123456');
-    });
-
-    it('stores voucher code', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-            'voucher_code' => 'SUMMER20',
-        ]);
-
-        expect($attribution->voucher_code)->toBe('SUMMER20');
-    });
-
-    it('stores cart identifier', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-            'cart_identifier' => 'cart_abc123',
-        ]);
-
-        expect($attribution->cart_identifier)->toBe('cart_abc123');
+            ->and($attribution->content)->toBe('banner_ad')
+            ->and($attribution->landing_url)->toBe('https://example.com/product')
+            ->and($attribution->referrer_url)->toBe('https://google.com/search')
+            ->and($attribution->cookie_value)->toBe('aff_cookie_123456')
+            ->and($attribution->voucher_code)->toBe('SUMMER20')
+            ->and($attribution->cart_identifier)->toBe('cart_abc123');
     });
 
     it('keeps subject fields separate from cart fields', function (): void {

@@ -3130,6 +3130,61 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Signals/Feature/CommerceIntegrationTest.php` | `ea6e8a88593fd25a458d917f2f7c781bd2b33266` | Keep | Independent event entrypoints and owner routing for checkout started, completed and order paid, including distinct payload and revenue contracts. |
 | `tests/src/Growth/CommerceSignalsRecorderGrowthIntegrationTest.php` | `67b08d54db75eb66208cf61f6eb5379e8040d443` | Keep | Preserve experiment attribution, strict missing-attribute mode, foreign ambient resolver and missing revenue failure. |
 
+## Additional 50 full-source reviews
+
+| File | Blob | Disposition | Reason |
+| --- | --- | --- | --- |
+| `tests/src/Chip/Feature/ListenersIntegrationTest.php` | `0a8ec3f93d63922863b8943b019aeaaa7acb1773` | Keep | Distinct nonpurchase, missing identity, config, stale snapshot, payment/refund deduplication and owner boundaries. |
+| `tests/src/FilamentFeedback/Unit/FeedbackAuditUiTest.php` | `45194c91592d8f4155c9a6f93a9653a4f01447d2` | Keep | Anonymous redaction, owner authorization, enum labels, query budget and export scope. |
+| `tests/src/Promotions/IssueVouchersFromPromotionTest.php` | `75acddddc8033ee16992967b8453decd92dcf88b` | Keep | Owner modes, collision retries, limits, cross-connection and atomic rollback. |
+| `tests/src/Signals/Feature/RecognizedRevenueTest.php` | `fdec4cb460ab43e5d3a5a68cecb0a717a453ae25` | Keep | Revenue recognition across payment lifecycle, partial payments, refunds and retries. |
+| `tests/src/Chip/Unit/Http/HttpTest.php` | `ec969267d9b2b54dc11b176a61ae5dfbe210be0a` | Keep | Response payload variants, signatures, deduplication and middleware branches. |
+| `tests/src/FilamentCashierChip/Feature/CustomerOwnerScopingTest.php` | `7929d98b61c8a4d32697617568bb0c54bd485e51` | Keep | Query visibility and record authorization under separate owner contexts. |
+| `tests/src/Vouchers/Unit/VoucherModelScopesTest.php` | `4bdb192f828d6cd9c75190a25c03138aff162cc4` | Keep | Availability, redemption counters, usage limits, relationship and aggregate behavior. |
+| `tests/src/Checkout/DocumentsDispatchedEventTest.php` | `22fd1c43d8c20ade09e17c11a42187e734ee7552` | Keep | Routing and real document emission, rollback, settlement and global scope. |
+| `tests/src/Rewards/Ledgers/RewardAppealAdjustmentTest.php` | `3b2ea7b759a7098f0e8fc321ddb70b2b4ac3cf3a` | Keep | Role separation, appeal windows, forgery, immutable evidence and adjustment idempotency. |
+| `tests/src/Communications/CommunicationTest.php` | `711f7c7cffc0035e5427bfb5a9d9680058ef71a9` | Keep | Communication lifecycle, payloads, associations and dependent removal. |
+| `tests/src/FilamentAffiliates/Unit/BridgesTest.php` | `c57e56bc7419ed17977baf4c704b32b07dd2bee7` | Keep | Bridge configuration, adapter resolution and owner boundaries. |
+| `tests/src/FilamentProducts/Integration/ProductImportExportTest.php` | `cbc656134eb76fed917959e48451045c3ea3c22b` | Keep | Authorization, transactional import, limits, monetary data, formula handling and export. |
+| `tests/src/Addressing/Traits/HasAddressesPrimaryAddressTest.php` | `65626b12bfdc858731ef97b4233089b0c1570c28` | Keep | Primary address cache, partial projections, owner switching, global overrides and pivot integrity. |
+| `tests/src/FilamentChip/Feature/WidgetAggregatesTest.php` | `5994b68817fdb9dc0dd0c5a865ab5074b9954d1e` | Keep | Widget-specific aggregation, query budget, cache and owner handling. |
+| `tests/src/Chip/Unit/Services/WebhookEventDispatcherTest.php` | `8b19f4876548f98be7eae9817dfda94b65423b63` | Keep | Payload extraction, invalid types, metadata and event contracts. |
+| `tests/src/FilamentInventory/Unit/ResourcesTest.php` | `4a84c4363018e3a633912adf3b8c16bee7e001c0` | Keep | Resource-specific schemas, stock badges, serial filters and cross-tenant batches. |
+| `tests/src/Inventory/Feature/CheckoutReservationConcurrencyTest.php` | `f17787538d99e955c95aebfb0377260540b50e18` | Keep | Real concurrent reservation races, barriers, locks and rollback. |
+| `tests/src/Signals/Feature/LifecycleIdempotencyTest.php` | `aef6610c7f496911b18ec9ceb65f21c511149dbc` | Keep | Retry identity, identifier limits, delimiter collisions, refund listeners and affiliate semantics. |
+| `tests/src/FilamentCashier/Unit/CashierOwnerScopeTest.php` | `4feb124500e484bbdec0f48e656d433973ed07f7` | Keep | Owner-scoped billing query behavior, disabled scope and independent schema variants. |
+| `tests/src/Affiliates/Unit/AffiliateApiControllerTest.php` | `c37ee34a090a99d36a2f48e5b388fa3ee00681b3` | Keep | API response branches, creative data, tracking links and access boundaries. |
+| `tests/src/FilamentCashier/Feature/UnifiedBillingResourceRuntimeTest.php` | `4ba47024c5206ef32998335c8c0603acd3c249f4` | Keep | Actual Livewire resource row, header and bulk actions and billing policy. |
+| `tests/src/Products/VariantCombinationIdentityTest.php` | `9cb6807c5d4b6b0eabf8cad27fd9126f8df3db64` | Keep | Variant identity, option changes, drift, manual records, constraints and owner isolation. |
+| `tests/src/Inventory/Unit/InventoryServiceTest.php` | `e2b4d52937291f9278449951260feb46845a3cf9` | Keep | Stock operations, events, reservations, query budgets and ledger rollback. |
+| `tests/src/Orders/Engine/OrderPaymentRaceTest.php` | `fa3ea804c337169dfd20fc37a86bafa3d67086d8` | Keep | Preserve actual parallel payment races and repeated concurrency rounds. |
+| `tests/src/Addressing/Actions/ImportPostalCodeAdminDataActionTest.php` | `e907e568cd683c020043742a7031771eca78b52a` | Keep | Provenance, replacement scopes, conflicts, atomicity and locking. |
+| `tests/src/Rewards/Ledgers/RewardBadgeMilestoneTest.php` | `22c4901578942092bcaa44739b0e51d25bc088a3` | Keep | Milestone cycles, awards, corrections, revocations and scope. |
+| `tests/src/Authz/Unit/AuthzRequestCacheTest.php` | `78d18be0e42febc21a2b7e5c33b232900d836f2c` | Keep | Authorization cache invalidation, rollback, teams, queues, connections and Octane. |
+| `tests/src/Affiliates/Unit/CreateTrackingLinkActionTest.php` | `36f29d99ce234929a5b28475503e0041ab7b36ff` | Keep | Caller tokens, invalid references, no-cart outcomes, owner modes and human clicks. |
+| `tests/src/Orders/OrderIntakeTest.php` | `5fa1af3f4bb6a7ebc36a85ed5076389a3e578198` | Keep | Intake idempotency, persistence, conflicting data and event dispatch. |
+| `tests/src/Affiliates/Unit/AffiliateAttributionModelTest.php` | `7e97830e3b3b10bd9ff57543ce998ccf032b72c1` | Consolidate | Five tracking-field tests into one persisted and refreshed record with every exact value assertion. |
+| `tests/src/Authz/Unit/RejectedTeamScopeRestorationTest.php` | `15bf03e3aa0e36f64c9013c351085ce59d28a7aa` | Keep | Failure restoration, nested scopes and callback exceptions. |
+| `tests/src/Chip/Feature/WebhookHandlersIntegrationTest.php` | `ee2286764b2ebf8b43df796a8d63a0897cbc8907` | Keep | Distinct failure classifications, handlers and payment-state outcomes. |
+| `tests/src/Affiliates/Unit/AffiliateProgramMembershipTest.php` | `6fd41fa7dd0ac1dca7a64f86b0761fbf09c07c20` | Keep | Membership state, eligibility, approval, custom terms and dates. |
+| `tests/src/Chip/Feature/OwnerScopingTest.php` | `95690761ed60d36bd1b62748e3e39761fc711a51` | Strengthen | Capture owner A's global row before switching to owner B; previously both reads used the B context. |
+| `tests/src/CommerceSupport/OwnerCacheTest.php` | `b2cb1bb13257c9999141bb3a5de4a298f99ca7bc` | Keep | Owner-separated caching, default values, invalidation and store capability branches. |
+| `tests/src/Pricing/CalculateManyTest.php` | `18c5fa3d7af4da9ee581b02566d379b7c94692ae` | Keep | Exact batch pricing, parity, owner handling and per-table query budgets. |
+| `tests/src/Inventory/Unit/InventoryBackorderTest.php` | `1337aef8b9395e6da3702a2c844e2e3acd945eb4` | Keep | State transitions, fulfillment, cancellation and priority boundaries. |
+| `tests/src/CommerceSupport/WebhooksTest.php` | `d0d3eb8744fbe3a43aa8c94c3337d0e762499b24` | Consolidate | Assert initial successful processing and unchanged replay on the same row; preserve independent provider deduplication. |
+| `tests/src/Cart/Unit/Traits/ManagesBuyablesTest.php` | `9e013a9465e9c7e8bd50ab3e5d3dfb9eedf9f254` | Consolidate | Assert single and combined weights as successive steps in one cart fixture. |
+| `tests/src/Vouchers/Unit/VoucherValidatorTest.php` | `1e975afd2268e418c7253bfaa23b9dfae1558414` | Keep | Validation of targeting, lifecycle, codes, usage caps and snapshot/live contexts. |
+| `tests/src/Vouchers/Unit/ActionsTest.php` | `dca189646d53256b12c725066aaac5ef92f08660` | Keep | Creation, optional fields, wallet usage, affiliation and owner constraints. |
+| `tests/src/Chip/Unit/Testing/WebhookSimulatorTest.php` | `22169398ecb06edf3d011f7b25503aa0851e8851` | Strengthen | Replace instance-only assertion for specific event factory with exact event type and status. |
+| `tests/src/Affiliates/Integration/FraudDetectionTest.php` | `6f6ed21ffcbe796d330b2b75abbf350db0349b10` | Keep | Independent fraud rules, clean paths, risk score aggregation and event behavior. |
+| `tests/src/Feedback/FeedbackAuditRegressionTest.php` | `4c76ba2f1932b0d9c991beceda1c628e23cbc3a4` | Keep | DB uniqueness, owner policy, archived lifecycle, template precedence, cross-owner metrics and veto rollback. |
+| `tests/src/Shipping/Feature/Models/ShippingZoneTest.php` | `d3e967939061531f17c533c936ca2703b317e002` | Keep | Country/state/postcode/radius matching with distinct missing-input and negative cases. |
+| `tests/src/Events/SiblingSessionParentCapacityTest.php` | `631954838ee35e0d0ce034f379554ec85e446cab` | Consolidate | Parameterize both null-capacity directions without dropping either case; preserve races and rollback. |
+| `tests/src/Inventory/Unit/InventoryBatchTest.php` | `138f1df0961e6a92af3afe9cd1d0cbfda3b70616` | Keep | Expiry boundary, allocation states, quarantine guards and stock mutation paths. |
+| `tests/src/Shipping/Feature/Models/ReturnAuthorizationTest.php` | `65b239e4111b85a99edb93f8568673b004be0c39` | Consolidate | Draft creation and unique RMA number generation share the first persisted record. |
+| `tests/src/Inventory/Unit/Services/BackorderServiceTest.php` | `62daac70ff2eb3cb6015da1e688f3ce6a86986b3` | Keep | Stale quantities, priority fulfillment, aggregate reads, location exclusion and rollback. |
+| `tests/src/Cart/Unit/Storage/InMemoryStorageContractTest.php` | `fb25e97937a950f562e699ad6b788a7efa03b17a` | Keep | Both in-memory doubles must enforce revision, ABA prevention, JSON equality, merge and guarded cleanup contracts. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
