@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **267/2414** files; 2147 pending. Full coverage is not claimed.
+Reviewed **282/2414** files; 2132 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -61,7 +61,7 @@ Reviewed **267/2414** files; 2147 pending. Full coverage is not claimed.
 | FilamentOrders | 0 | 13 | Pending |
 | FilamentOrganizations | 5 | 5 | Reviewed |
 | FilamentPersons | 4 | 4 | Reviewed |
-| FilamentPricing | 2 | 17 | In progress |
+| FilamentPricing | 17 | 17 | Reviewed |
 | FilamentProducts | 0 | 18 | Pending |
 | FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
@@ -396,6 +396,22 @@ Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListRe
 | `tests/src/FilamentTax/Feature/RegressionTest.php` | `5a43a16f902b96d2585f5f70c99b2c489ae73453` | Consolidate | Move repeated expiring badge fixture, cache and widget eager-loading checks to the shared expiring exemption test; retain resource eager loads, authorization, validation, owner and country preset regressions. |
 | `tests/src/FilamentTax/Unit/Resources/TaxExemptionResourceTest.php` | `66b0527ba36ce4b5f2bac71e1dcb2930ad37f75c` | Strengthen | Combine table and route contract with real column names; relocate overlapping badge fixture while preserving private certificate upload and forged entity guard. |
 | `tests/src/FilamentTax/Unit/Widgets/ExpiringExemptionsWidgetTest.php` | `bf08ca840c51188d562fd2fa29f5fb7b07d2aa0a` | Consolidate | One fixture checks exact expiring identity, exclusion of later/pending/rejected/revoked/expired/unregistered exemptions, eager loading, badge count/color and zero-query cache hit; restore log/cache in finally. |
+
+| `tests/src/FilamentPricing/Feature/CrossTenantIsolationTest.php` | `0dab8eeb8ba168e06341f355b058560f230b82b8` | Keep | Distinct owner/global/foreign aggregate data and promotion use counts. |
+| `tests/src/FilamentPricing/Unit/FilamentPricingPluginTest.php` | `b3b8e1e63c9c5b055f064e0c2d8741511daa6b45` | Keep | Exact actual panel registration and plugin lookup binding. |
+| `tests/src/FilamentPricing/Unit/FilamentPricingServiceProviderTest.php` | `8515634d420c726a7f1717a3079eb42bdd5a4319` | Keep | Real view namespace registration, not merely provider existence. |
+| `tests/src/FilamentPricing/Unit/Pages/ManagePricingSettingsSaveTest.php` | `3e7cae254a4a039bb292c2f733cad6f0341af0c4` | Strengthen | Check all mounted settings and actual save action name; share missing-settings setup without losing read and write non-recreation assertions. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorCalculateTest.php` | `40306dcc4f81da8b596f0a03fb9730f458148138` | Strengthen | Match actual product/variant identities and quantities at calculator boundary; retain customer context, totals and clear behavior; relocate missing product case. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorCustomerSearchTest.php` | `34c510acf7d5ade6008c0e9f8e1e66a5cd56d8d7` | Consolidate | Use one fixture and schema to assert both name and company search exact matches. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorInputTest.php` | `c4455a1b4ce428bb83ac0dae879890c35e38d018` | Strengthen | Quantity rejection uses an existing product so missing product cannot mask a broken validation guard; include missing actual product case and assert date fallback amount. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorTest.php` | `f0a485de44e64366cac5cbe334d72a3a086e1095` | Consolidate | Remove generic nonempty infolist test subsumed by named pricing rule/breakdown visibility assertions; retain empty result, global config and optional package fallback. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorVisibilityTest.php` | `33a11fa821e0a8ec1b205a8af78561215706e495` | Keep | Checks actual visible/hidden rules, breakdown and clear action state. |
+| `tests/src/FilamentPricing/Unit/Pages/PricingSettingsValidationTest.php` | `7cd7190b6ac33e1f608422cdf0653be6e1d13989` | Keep | Field-specific validation and denied direct save; guest/ability checks distinct. |
+| `tests/src/FilamentPricing/Unit/Policies/PricingPolicyTest.php` | `49e07f7dc0a745d089a842a8db46f801c1f4798a` | Keep | Policy registration, cross-owner, read-only global, override and different actor guards. |
+| `tests/src/FilamentPricing/Unit/Resources/PriceListResource/Pages/PriceListPagesTest.php` | `4c52220f68f408160d52bc6d9a185c261b80bf6d` | Strengthen | Combine page wiring and exact action names rather than nonempty action lists. |
+| `tests/src/FilamentPricing/Unit/Resources/ResourceOwnerScopingTest.php` | `d763d533e0477fe4497348016b651fb31a090244` | Keep | Actual resource query owner filtering and explicit global context requirement. |
+| `tests/src/FilamentPricing/Unit/Support/CatalogReferenceTest.php` | `7e47afe46b4bfd90ac04ff5f3ed645a2a2c757eb` | Strengthen | Assert exact validated IDs alongside morph types; preserve invalid type, missing and foreign record rejection. |
+| `tests/src/FilamentPricing/Unit/Widgets/PricingStatsWidgetTest.php` | `748d62cc797a7d5627521c8327a9d0de26cf82af` | Keep | Exact labels, counts, use totals, active filtering and global suppression; distinct from include-global cross-tenant case. |
 
 ## Resume procedure
 
