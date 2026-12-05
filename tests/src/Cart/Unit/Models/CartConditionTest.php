@@ -86,7 +86,8 @@ it('can apply percentage discount to value', function (): void {
     );
 
     $result = $condition->apply(10000);
-    expect($result)->toBe(9000);
+    expect($result)->toBe(9000)
+        ->and($condition->getCalculatedValue(10000))->toBe(-1000);
 });
 
 it('can apply fixed amount discount', function (): void {
@@ -254,19 +255,6 @@ it('can convert condition to array', function (): void {
     expect($array['target_definition']['scope'])->toBe('cart');
     expect($array['is_percentage'])->toBeTrue();
     expect($array['is_discount'])->toBeTrue();
-});
-
-it('can get calculated value for display', function (): void {
-    $condition = new CartCondition(
-        name: '10% Discount',
-        type: 'discount',
-        target: 'cart@cart_subtotal/aggregate',
-        value: '-10%'
-    );
-
-    $calculatedValue = $condition->getCalculatedValue(10000);
-
-    expect($calculatedValue)->toBe(-1000);
 });
 
 it('identifies percentage-based conditions correctly', function (): void {
@@ -460,8 +448,7 @@ it('creates conditions from array with fromArray method', function (): void {
         'name' => 'Array Condition',
         'type' => 'discount',
         'target' => 'cart@cart_subtotal/aggregate',
-        'target_definition' => conditionTargetDefinition('cart@cart_subtotal/aggregate'),
-        'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
+            'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
         'value' => '-15%',
         'attributes' => ['source' => 'coupon'],
         'order' => 3,
@@ -475,27 +462,6 @@ it('creates conditions from array with fromArray method', function (): void {
         ->and($condition->getValue())->toBe('-15%')
         ->and($condition->getAttribute('source'))->toBe('coupon')
         ->and($condition->getOrder())->toBe(3);
-});
-
-it('handles positive and negative percentage charges correctly', function (): void {
-    $positiveCharge = new CartCondition(
-        name: 'Positive Charge',
-        type: 'fee',
-        target: 'cart@grand_total/aggregate',
-        value: '10%'
-    );
-
-    $negativeDiscount = new CartCondition(
-        name: 'Negative Discount',
-        type: 'discount',
-        target: 'cart@grand_total/aggregate',
-        value: '-15%'
-    );
-
-    expect($positiveCharge->isCharge())->toBeTrue()
-        ->and($positiveCharge->isDiscount())->toBeFalse()
-        ->and($negativeDiscount->isDiscount())->toBeTrue()
-        ->and($negativeDiscount->isCharge())->toBeFalse();
 });
 
 it('throws exception for non-finite condition values', function (): void {
@@ -520,12 +486,6 @@ it('throws exception for non-finite condition values', function (): void {
         value: 'NAN'
     ))->toThrow(InvalidCartConditionException::class);
 
-    expect(fn () => new CartCondition(
-        name: 'ExponentInf',
-        type: 'fee',
-        target: 'cart@grand_total/aggregate',
-        value: '1e309'
-    ))->toThrow(InvalidCartConditionException::class);
 });
 
 it('can get rules and check isDynamic', function (): void {

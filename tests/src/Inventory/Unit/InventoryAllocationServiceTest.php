@@ -189,32 +189,21 @@ describe('InventoryAllocationService', function (): void {
         expect($newExpiry->gt($originalExpiry))->toBeTrue();
     });
 
-    it('get allocations for cart returns active allocations', function (): void {
-        $this->allocationService->allocate($this->item, 5, 'cart-get');
+    it('retrieves active allocations by cart and inventory model', function (): void {
+        $created = $this->allocationService->allocate($this->item, 5, 'cart-get');
 
         $allocations = $this->allocationService->getAllocationsForCart('cart-get');
 
-        expect($allocations)->toHaveCount(1);
+        expect($allocations)->toHaveCount(1)
+            ->and($allocations->first()->id)->toBe($created->first()->id)
+            ->and($this->allocationService->getAllocations($this->item, 'cart-get')->pluck('id')->all())->toBe($created->pluck('id')->all());
     });
 
-    it('get allocations for model and cart', function (): void {
-        $this->allocationService->allocate($this->item, 5, 'cart-model');
-
-        $allocations = $this->allocationService->getAllocations($this->item, 'cart-model');
-
-        expect($allocations)->toHaveCount(1);
-    });
-
-    it('has available inventory', function (): void {
+    it('reports total stock and available inventory boundaries', function (): void {
+        expect($this->allocationService->getTotalAvailable($this->item))->toBe(16);
         expect($this->allocationService->hasAvailableInventory($this->item, 10))->toBeTrue();
         expect($this->allocationService->hasAvailableInventory($this->item, 16))->toBeTrue();
         expect($this->allocationService->hasAvailableInventory($this->item, 17))->toBeFalse();
-    });
-
-    it('get total available', function (): void {
-        $available = $this->allocationService->getTotalAvailable($this->item);
-
-        expect($available)->toBe(16);
     });
 
     it('validate availability returns available true when all items available', function (): void {

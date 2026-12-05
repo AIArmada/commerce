@@ -67,9 +67,11 @@
 
 - Follow-up at baseline `70b05cc4c38e6b8392458801722e64fb19ca0d0f`: six full-source reviews, three changed files, nine redundant test declarations and 41 net test lines removed.
 
+- Follow-up at baseline `75ee87e10e912cdf4d82750249f523433841e711`: six full-source reviews, four consolidated files, 19 declarations and 107 net lines removed.
+
 ## Coverage
 
-Reviewed **2232/2410** files; 178 pending. Full coverage is not claimed.
+Reviewed **2238/2410** files; 172 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -78,7 +80,7 @@ Reviewed **2232/2410** files; 178 pending. Full coverage is not claimed.
 | AffiliateNetwork | 46 | 54 | In progress |
 | Affiliates | 121 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
-| Cart | 92 | 101 | In progress |
+| Cart | 93 | 101 | In progress |
 | Cashier | 46 | 47 | In progress |
 | CashierChip | 58 | 62 | In progress |
 | Checkout | 44 | 57 | In progress |
@@ -134,8 +136,8 @@ Reviewed **2232/2410** files; 178 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 84 | 98 | In progress |
-| Jnt | 52 | 57 | In progress |
+| Inventory | 85 | 98 | In progress |
+| Jnt | 54 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -143,9 +145,9 @@ Reviewed **2232/2410** files; 178 pending. Full coverage is not claimed.
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 44 | 53 | In progress |
+| Products | 45 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
-| References | 5 | 7 | In progress |
+| References | 6 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 25 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
@@ -2528,6 +2530,13 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentAffiliates/Unit/BulkPayoutActionTest.php` | `365a30c4ea27fee990bd3c539aeb794afbbcfd5f` | Keep | Distinct provider success, rejection, unknown outcome and selection authorization. |
 | `tests/src/Affiliates/Feature/OutcomeRedispatchTest.php` | `418001217e64c5e85b2e437c548ad353fba55df3` | Keep | Outcome replay, winner accounting, deadlock retry and rollback boundaries. |
 | `tests/src/Vouchers/Unit/VoucherOwnershipAndManualRedemptionTest.php` | `120db5cf87a23781e355fbfc9b5a7bac42ebf4fa` | Keep | Distinct owner override, order scope, redemption guard and batch deletion. |
+
+| `tests/src/Inventory/Unit/InventoryAllocationServiceTest.php` | `42af01a5849a20030fca894cb88f2624ca2719e3` | Consolidate | Shares stock fixture for allocation retrieval and availability; asserts exact identities. |
+| `tests/src/Cart/Unit/Models/CartConditionTest.php` | `0b54204f537ee6ab7e56381e4211ad5e902abe4c` | Consolidate | Removes repeated classification and discount-value checks and duplicate input key. |
+| `tests/src/Jnt/Unit/Shipping/JntShippingDriverTest.php` | `963e8147f0538f667bb9945e322349a6f483cdd1` | Consolidate | Combines all carrier capability and identity checks, and method tracking assertions. |
+| `tests/src/References/ReferenceIntegrityTest.php` | `c2ff577347f85f354d3218ceb28968aa7b96ed06` | Consolidate | Direct publishing timestamp already asserted in direct draft transition test. |
+| `tests/src/Products/AttributeValueIntegrityTest.php` | `18dd24ae1512979d213c5822d0eb2c247e7f8bd6` | Keep | Distinct value constraints, owner boundaries and locale behavior. |
+| `tests/src/Jnt/Unit/Builders/OrderBuilderValidationTest.php` | `b5dbba1a01ef9497ce33ff4bf2335cfc270be363` | Keep | Distinct field and order validation boundaries. |
 
 ## Resume procedure
 
