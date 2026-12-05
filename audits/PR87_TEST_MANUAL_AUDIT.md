@@ -3204,6 +3204,10 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `f6e3c3cefe309ddc75baf2ccd1b1e8a33617f6ed`: two full-source reviews, two edited files, 2 fewer declarations and 23 net test lines removed. Runtime verification pending.
 
+| `tests/src/Checkout/VouchersAdapterTest.php` | `c1acd8150222cecc6601f11a5d0e0717d278a5ca` | Strengthen | Remove unreachable interface-absence branch from the installed-voucher integration test; require the actual normalization contract. Assert that empty and promotions-only commitments dispatch no voucher redemption job instead of rechecking fixture length. Preserve all independent financial, tenant identity and live/frozen paths. |
+
+- Follow-up at baseline `80bf7d237ed7010295a9c159e4297f5edb19f2d0`: one full-source review, 8 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
