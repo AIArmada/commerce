@@ -132,6 +132,8 @@
 
 - Follow-up at baseline `28c695a46ad13ea387f9beef4a355f9484386f2c`: one full-source review, one edited file, one redundant declaration and 14 net test lines removed. Current exact-blob coverage: 2,388/2,410; 22 pending. Runtime verification pending.
 
+- Follow-up at baseline `26a47211ce8c65821e32d549db74309970bda0e2`: three full-source checkout reviews, one edited file, one redundant declaration and 79 net test lines removed. Current exact-blob coverage: 2,391/2,410; 19 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2781,6 +2783,10 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Chip/Unit/Services/ChipCollectServiceTest.php` | `56dc3e8bf265ece9a7b85e9b547d9c3e1b7de122` | Strengthen | Assert exact public key and remove assertions already implied by exact response equality. All distinct provider endpoint, request, response, cache, validation and token contracts preserved. No provider wire fixtures changed. |
 
 | `tests/src/Growth/ResolveExperimentAssignmentTest.php` | `9c27c2225c816fd4fd9b29f4b35fd50cdf1e352d` | Consolidate | Merge visitor-key priority into cross-session reuse, remove prefix assertion implied by exact key equality, and prove the weight-mutation hook actually ran. Preserve independent unique indexes, owner and direct-write fences, identity migration and query budget. |
+
+| `tests/src/Checkout/ActiveGenerationFailureFencingTest.php` | `43aa6ddbd0492b26d30f29441b9d42f634cd0957` | Keep | Distinct replacement claim, recorded response, redirect, owning execution failure, mid-compensation races, validation and same-generation recovery authority checks. |
+| `tests/src/Checkout/FrozenGatewaySelectionTest.php` | `80f8060c053cc67f11e69c84bd8ae4519f8887e9` | Keep | Distinct frozen gateway/provider adoption, unavailable versus absent selection, concrete Cashier defaults, new generation, compensation, polling, inbound routing and notification boundaries. |
+| `tests/src/Checkout/UncertainPaymentRecoveryTest.php` | `95b31a45cb091085a964ec67085bbe9f9a483b87` | Consolidate | Parameterize identical real CHIP/CashierChip timeout and recovery fixtures, retaining both processors, exact frozen keys, gateway and remote identities. Distinct retry-limit, callback, known processing, competing recovery and concrete Cashier paths retained. |
 
 ## Resume procedure
 
