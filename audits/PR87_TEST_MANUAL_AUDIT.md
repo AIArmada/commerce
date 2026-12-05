@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **185/2420** files; 2235 pending. Full coverage is not claimed.
+Reviewed **199/2420** files; 2221 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -34,7 +34,7 @@ Reviewed **185/2420** files; 2235 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 0 | 36 | Pending |
 | Engagement | 0 | 21 | Pending |
-| Events | 1 | 81 | In progress |
+| Events | 14 | 81 | In progress |
 | Feedback | 0 | 15 | Pending |
 | FilamentAddressing | 0 | 16 | Pending |
 | FilamentAffiliateNetwork | 0 | 10 | Pending |
@@ -47,7 +47,7 @@ Reviewed **185/2420** files; 2235 pending. Full coverage is not claimed.
 | FilamentChip | 4 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
-| FilamentContacting | 3 | 4 | In progress |
+| FilamentContacting | 4 | 4 | Reviewed |
 | FilamentCustomers | 0 | 21 | Pending |
 | FilamentDocs | 0 | 31 | Pending |
 | FilamentEngagement | 4 | 4 | Reviewed |
@@ -164,7 +164,7 @@ Reviewed **185/2420** files; 2235 pending. Full coverage is not claimed.
 | `tests/src/CommerceSupportMigration/SettingsBaseTableMigrationTest.php` | `40cb209fec822fbac8259f862f9b80d6a0ecc99a` | Relocate | Move unrelated ticket and event pricing assertions to relevant suites; preserve migration behavior. |
 | `tests/src/CommerceSupportMigration/SettingsMigrationPathTest.php` | `6ed72c9c03408c4b89c2027a4a3fedfa9c2cf4db` | Keep | Separate process provider ordering and config/route cache integration. |
 | `tests/src/Ticketing/Unit/PricingModeResolverTest.php` | `86ca83019054be9f7f4303c418047c8dce92ed2a` | Consolidate | Mixed-mode test now includes direct paid and free ticket assertions from unrelated migration suite. |
-| `tests/src/Events/EventModeScopesTest.php` | `6df376c199e4748f47d49b4fc53a191f0ef87c5d` | Relocate | Preserve preloaded-ticket derivation, including null and zero price, separate from persisted derivation. |
+| `tests/src/Events/EventModeScopesTest.php` | `5e78ca9dc4da4d9a765a72c585516fefc96a958e` | Consolidate | Preserve preloaded and persisted pricing derivation; one eager-load keeper now checks the exact loaded ticket and paid mode. |
 | `tests/src/Moderation/BlockEntityActionTest.php` | `b0f1cd121be3a8b6b5016caa2f6da2469a36b35f` | Consolidate | Persisted explicit action and configurable defaults replace repeated status, metadata and existence checks; actual transaction rollback retained in regression suite where applicable. |
 | `tests/src/Moderation/BlockTest.php` | `94cc87a9d3e3212a6fab1f814c65434aeec11a1f` | Consolidate | UUID creation already covered by minimal model case; combine active and expired scope fixtures. |
 | `tests/src/Moderation/EnumsTest.php` | `4825882a2d56d0eb0a49835574d5cba27fa659ce` | Keep | Serialized enum values and nonempty labels are public contracts. |
@@ -289,6 +289,21 @@ Reviewed **185/2420** files; 2235 pending. Full coverage is not claimed.
 | `tests/src/Promotions/PromotionUsageDedupTest.php` | `7ad935ac513209e683614eefaa958b2aaf70a773` | Keep | Replay idempotence, stamp rollback, global/foreign rules, malformed amounts and same-owner order identity. |
 | `tests/src/Promotions/IssueVouchersFromPromotionTest.php` | `31a0034a013b049e291c16d16831f98af5da4ea0` | Keep | Distinct persisted issuance, global and single-tenant contexts, collision retry, connection guard and batch rollback. |
 | `tests/src/Promotions/PromotionCustomerLimitTest.php` | `a331ef28bf62a66b9ae2de24e12d7dc4dbafc158` | Consolidate | One guest query covers capped denial and unlimited eligibility; preserve performance, invalid IDs, statuses and allocations. |
+
+| `tests/src/FilamentContacting/RegressionTest.php` | `a2b24cb8dd092b0237aa2494c976d3206e21b258` | Consolidate | Reuse header-action helper, remove unneeded country-filter persistence fixtures and inspect each resolved importer record once; retain UI, policy, owner and URL guards. |
+| `tests/src/Events/Architecture/EventsArchitectureTest.php` | `f09793f3c05e867a1b3c5419444c45ba2aa4f7ba` | Consolidate | Remove exact duplicate Pest host-namespace rule from PackageArchTest; preserve wider raw PHP scan including config, resources and institution dependencies. |
+| `tests/src/Events/Architecture/PackageArchTest.php` | `3c029fa35e9915c63f877953bc543d9d183d339b` | Keep | Canonical architecture rules including contracts, feature boundaries and host dependency rejection. |
+| `tests/src/Events/DefaultEventDisplayTimezoneResolverTest.php` | `84b0879b4a01dab40c2d0cf5e53dee89d88be022` | Keep | Explicit timezone preference versus configured fallback. |
+| `tests/src/Events/EloquentEventSearchEngineTest.php` | `1d2036606e5ea7518a8d61610b3f9a23798d0cbd` | Keep | Unsafe sorting fallback and explicit versus default hidden visibility. |
+| `tests/src/Events/EventCatalogScopeStartTest.php` | `941b960f567dfdb07d6164ff8fdf4bdf4731e41e` | Keep | Earliest occurrence and unscheduled event under strict attribute access. |
+| `tests/src/Events/EventMetadataHelpersTest.php` | `cb029ecb6a0ba07ce66aa2a047cc0f4549ffcfee` | Strengthen | Assert stored title update does not alter metadata identity. |
+| `tests/src/Events/EventNotificationDispatcherResolutionTest.php` | `44ee412ec7f67a4beadec867c1a13c3bc3921967` | Keep | Container binding integrates communications dispatcher contract. |
+| `tests/src/Events/FulfillmentListenerRegistrationTest.php` | `d0f7d5f0e7da7f66fe7e528d6acccdd079744694` | Keep | Actual event listener registration rather than direct invocation. |
+| `tests/src/Events/RecordAgentTicketSaleActionTest.php` | `8a21a6d34176a6c5450e2ec1352d05ea2d1cb4a7` | Keep | Capacity exhaustion independent of available inventory. |
+| `tests/src/Events/Regression/AssignmentRequestApprovalGuardTest.php` | `715863836f47a6f69fbc0f2a128ae1c9fb02b322` | Keep | Double approval and stale deleted request are independent. |
+| `tests/src/Events/Regression/FreeRegistrationIdempotencyTest.php` | `6b2e731b22a37c8aa39376b98faa2a644f500a6c` | Keep | Idempotent batch identity and single confirmation dispatch. |
+| `tests/src/Events/Regression/RefundScopeGuardTest.php` | `58aa4e5fb61365dc54d157dfca9bea0da71cc52b` | Keep | Cross-event refund rejected before authorization. |
+| `tests/src/Events/Regression/SelfReferencingTableAliasTest.php` | `83337395d17b6a3a5e0902731178a2a108f71f2e` | Consolidate | Keep per-model table override; duplicate eager-load assertion moved to stronger EventModeScopes keeper. |
 
 Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
 

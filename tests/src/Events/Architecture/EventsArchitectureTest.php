@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-arch('events')
-    ->expect('AIArmada\Events')
-    ->not->toUse('App');
-
 it('keeps package php free of app namespace and institution dependencies', function (): void {
     $packagePath = dirname(__DIR__, 4) . '/packages/events';
 

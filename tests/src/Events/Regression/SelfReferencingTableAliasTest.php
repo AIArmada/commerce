@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
@@ -27,17 +26,4 @@ it('honours per-instance table overrides for self-referencing models', function 
 
         expect($model->getTable())->toBe($alias);
     }
-});
-
-it('eager loads ticket types through the resolved-modes scope', function (): void {
-    config()->set('events.owner.enabled', false);
-
-    $event = Event::factory()->create();
-
-    $loaded = Event::query()
-        ->whereKey($event->getKey())
-        ->withResolvedModes()
-        ->firstOrFail();
-
-    expect($loaded->relationLoaded('ticketTypes'))->toBeTrue();
 });

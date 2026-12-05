@@ -217,11 +217,14 @@ describe('Global scopes', function (): void {
     });
 
     it('scopeWithResolvedModes eager loads ticket types', function (): void {
-        Event::factory()->create();
+        $event = Event::factory()->create();
+        $ticket = createEventTicketType($event, ['price' => 1500]);
 
-        $event = Event::query()->withResolvedModes()->first();
+        $loaded = Event::query()->whereKey($event->getKey())->withResolvedModes()->firstOrFail();
 
-        expect($event->relationLoaded('ticketTypes'))->toBeTrue();
+        expect($loaded->relationLoaded('ticketTypes'))->toBeTrue()
+            ->and($loaded->ticketTypes->modelKeys())->toBe([$ticket->getKey()])
+            ->and($loaded->effectivePricingMode())->toBe(PricingMode::Paid);
     });
 });
 
