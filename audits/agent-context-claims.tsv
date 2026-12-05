@@ -103,3 +103,35 @@ AGENTS.md	361,548,563	PHPStan level 6 and explicit override	restates_code	phpsta
 .ai/guidelines/test.blade.php	25	Coverage targets	mechanically_enforceable	Coverage workflow thresholds need verification	candidate
 .ai/guidelines/test.blade.php	26	Capture test output	mechanically_enforceable	Runner log capture; not repository semantics	candidate
 AGENTS.md	34-35,84,128,134,186,342	Generated copies of version pins, JSONB grep, contradictory literal table and v4 compatibility claim	mechanically_enforceable	Composer version pins and JSONB CI; package model checker and consumer template separation	pruned or narrowed
+.ai/rules/addressing-seeding.md	16-22	Seeder composition and feature command placement	mechanically_enforceable	Contracts and entry-point ownership; verify wiring and command signatures	candidate
+.ai/rules/addressing-seeding.md	23-25	Production seed full dataset and config filters other environments	restates_code	CitySeedRowReader::rowsForSeed and CitySeedRowReaderTest full/filtered cases; removed duplicate	pruned
+.ai/rules/addressing-seeding.md	26-30	Reseed identity, rebuild links and overwrite behavior	mechanically_enforceable	Repeated seed integration tests and stable identifier probes; not fully verified	candidate
+.ai/rules/addressing-seeding.md	31-38	Renamed identity semantics and external references	irreducible_judgment	Business identity and remediation choices; encode stable-reference invariants in tests	candidate
+.ai/rules/addressing-seeding.md	39-41	Raw-byte seed reader semantics	mechanically_enforceable	CitySeedRowReader uses mb_strlen(..., '8bit'); large UTF8 fixture exists; keep until mutation coverage verified	candidate
+.ai/rules/addressing-seeding.md	42-43	Final seeder claim and test strategy	irreducible_judgment	CountryGeographySeeder is now an interface; removed stale final claim, retain real-provider test intent	partial
+.ai/rules/api-contracts.md	17-18,22	Immutable DTO and allowed public dependencies	mechanically_enforceable	package-check.php contract-shape and import rules, verify all package coverage	candidate
+.ai/rules/api-contracts.md	21	Parse once and avoid duplicate defensive checks	irreducible_judgment	Typed boundary validation can enforce shape but not all redundant checks	candidate
+.ai/rules/country-data-expansion.md	16-18,34-35	Addressing ownership, resolver and configurable presentation	mechanically_enforceable	Provider APIs and consumer architecture tests; verify app boundaries	candidate
+.ai/rules/country-data-expansion.md	19-21,25-28	External sources and official town recognition	irreducible_judgment	External geography evidence cannot be inferred from code	candidate
+.ai/rules/country-data-expansion.md	22-24,29-33,36-37	No duplicate localities, primary postcode, refinement and stable ordering	mechanically_enforceable	Dataset validator and geography contract tests; confirm specific invariants	candidate
+.ai/rules/country-data-expansion.md	38-44	Consumer reseed, sampling and contract checks	mechanically_enforceable	Dataset hash/schema freshness and targeted CI checks; consumer execution still external	candidate
+.ai/rules/country-data-expansion.md	45-46	Link to method detail	irreducible_judgment	Routing value requires evidence	candidate
+.ai/rules/features.md	9,12-13,21-23,27-28	Feature layout, write owner, model boundary and route registration	mechanically_enforceable	Package AST and OwnedWriteRule; scope mismatch between standalone app and monorepo	candidate
+.ai/rules/features.md	14,17,29	Action decomposition and extension shape	irreducible_judgment	Design tradeoff, not mechanically universal	candidate
+.ai/rules/features.md	18,26	Transaction, authorization, idempotence and thin entry points	mechanically_enforceable	Write ownership plus domain regression tests; verify all paths	candidate
+.ai/rules/host-boundaries.md	9,12-13,16-18	Host SDK separation, typed contracts and import direction	mechanically_enforceable	AST import/API shape and driver integration tests; scope mismatch between host app and package drivers	candidate
+.ai/rules/index.md	3	Read matching rule before edits	irreducible_judgment	Trace in ablation	candidate
+.ai/rules/index.md	7-14	Generated scope index	restates_code	ProjectRuleRepository and BoostIndexRulesCommand generate from frontmatter; keep generation until routing evaluation	candidate
+.ai/rules/malaysia-locality-expansion.md	15-18	Shared country doctrine routing	irreducible_judgment	Link avoids duplicating domain guidance	candidate
+.ai/rules/malaysia-locality-expansion.md	22-23	CSV order and postcode primary order	mechanically_enforceable	Deterministic CSV formatter/validator; not implemented	candidate
+.ai/rules/malaysia-locality-expansion.md	24-27	Sampling and contract checks, doc update	mechanically_enforceable	Dataset CI selection and sampling tests; confirm coverage	candidate
+.ai/rules/malaysia-locality-expansion.md	28-29	Method detail link	irreducible_judgment	Routing only	candidate
+.ai/rules/platform-core.md	9,12	Platform/foundation dependency direction	mechanically_enforceable	CommerceSupportArchitectureTest enforces downstream import/Composer independence	candidate
+.ai/rules/platform-core.md	15	Manifest caching and production disk reads	mechanically_enforceable	FeatureCatalog cache tests, optimize and no repeated disk probes; not verified	candidate
+.ai/rules/platform-core.md	18	Architecture review and boundary fixtures	irreducible_judgment	Review scope judgment; tests can verify passing/failing cases	candidate
+.ai/rules/verification-and-hygiene.md	11,31,33-34	Verification commands and Boost evidence	mechanically_enforceable	CI commands and cache smoke checks; not all coverage established	candidate
+.ai/rules/verification-and-hygiene.md	15-16,18-19,21	Comment exceptions and narrative comments	irreducible_judgment	AST detects syntactic subsets; external constraint accuracy requires judgment	candidate
+.ai/rules/verification-and-hygiene.md	17,24-27	Suppressions, footguns and service locators	mechanically_enforceable	Package AST check covers specified subsets; confirm full coverage	candidate
+.ai/rules/verification-and-hygiene.md	28,32	No legacy paths and observable test design	irreducible_judgment	Semantic quality, partial lint/probes	candidate
+.ai/rules/verification-and-hygiene.md	40-46	Architecture enforcement table	restates_code	Package checker and OwnedWriteRule provide named diagnostics; standalone app paths are not monorepo root commands	candidate
+.ai/rules/verification-and-hygiene.md	47	Behavioral evidence sources	irreducible_judgment	Runtime evidence selection; ablate	candidate
