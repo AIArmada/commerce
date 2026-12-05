@@ -57,15 +57,6 @@ describe('Condition Model Instantiation', function (): void {
         expect($condition->type)->toBe('discount');
         expect($condition->target)->toBe('cart@cart_subtotal/aggregate');
         expect($condition->value)->toBe('-10%');
-    });
-
-    it('uses uuid as primary key', function (): void {
-        $condition = Condition::create([
-            'name' => 'uuid_test',
-            'type' => 'tax',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '10%',
-        ]);
 
         expect($condition->id)->toBeString();
         expect(mb_strlen($condition->id))->toBe(36);
@@ -92,6 +83,9 @@ describe('Computed Derived Fields', function (): void {
         expect($condition->is_discount)->toBeTrue();
         expect($condition->is_charge)->toBeFalse();
         expect($condition->parsed_value)->toBe('-0.25');
+        expect($condition->isDiscount())->toBeTrue();
+        expect($condition->isCharge())->toBeFalse();
+        expect($condition->isPercentage())->toBeTrue();
     });
 
     it('computes percentage charge fields correctly', function (): void {
@@ -107,6 +101,8 @@ describe('Computed Derived Fields', function (): void {
         expect($condition->is_discount)->toBeFalse();
         expect($condition->is_charge)->toBeTrue();
         expect($condition->parsed_value)->toBe('0.15');
+        expect($condition->isCharge())->toBeTrue();
+        expect($condition->isDiscount())->toBeFalse();
     });
 
     it('computes fixed addition fields correctly', function (): void {
@@ -137,6 +133,7 @@ describe('Computed Derived Fields', function (): void {
         expect($condition->is_discount)->toBeTrue();
         expect($condition->is_charge)->toBeFalse();
         expect($condition->parsed_value)->toBe('-10.00');
+        expect($condition->isPercentage())->toBeFalse();
     });
 
     it('computes multiplication fields correctly', function (): void {
@@ -181,29 +178,7 @@ describe('Computed Derived Fields', function (): void {
 });
 
 describe('Type Check Methods', function (): void {
-    it('identifies discount correctly', function (): void {
-        $condition = Condition::create([
-            'name' => 'discount_check',
-            'type' => 'discount',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '-10%',
-        ]);
 
-        expect($condition->isDiscount())->toBeTrue();
-        expect($condition->isCharge())->toBeFalse();
-    });
-
-    it('identifies charge correctly', function (): void {
-        $condition = Condition::create([
-            'name' => 'charge_check',
-            'type' => 'tax',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '10%',
-        ]);
-
-        expect($condition->isCharge())->toBeTrue();
-        expect($condition->isDiscount())->toBeFalse();
-    });
 
     it('identifies fee type correctly', function (): void {
         $feeCondition = Condition::create([
@@ -248,24 +223,6 @@ describe('Type Check Methods', function (): void {
         expect($condition->isTax())->toBeFalse();
     });
 
-    it('identifies percentage correctly', function (): void {
-        $percentCondition = Condition::create([
-            'name' => 'percent_check',
-            'type' => 'discount',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '-20%',
-        ]);
-
-        $fixedCondition = Condition::create([
-            'name' => 'fixed_check',
-            'type' => 'discount',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '-20.00',
-        ]);
-
-        expect($percentCondition->isPercentage())->toBeTrue();
-        expect($fixedCondition->isPercentage())->toBeFalse();
-    });
 
     it('identifies global correctly', function (): void {
         $globalCondition = Condition::create([
@@ -728,13 +685,13 @@ describe('Model Scopes', function (): void {
     it('filters discounts', function (): void {
         $discounts = Condition::query()->discounts()->get();
 
-        expect($discounts->every(fn ($c) => $c->is_discount))->toBeTrue();
+        expect($discounts->pluck('name')->sort()->values()->all())->toBe(['active_discount', 'percentage_discount']);
     });
 
     it('filters charges', function (): void {
         $charges = Condition::query()->charges()->get();
 
-        expect($charges->every(fn ($c) => $c->is_charge))->toBeTrue();
+        expect($charges->pluck('name')->sort()->values()->all())->toBe(['global_fee', 'inactive_tax']);
     });
 
     it('filters global conditions', function (): void {
@@ -747,7 +704,7 @@ describe('Model Scopes', function (): void {
     it('filters percentage-based conditions', function (): void {
         $percentages = Condition::query()->percentageBased()->get();
 
-        expect($percentages->every(fn ($c) => $c->is_percentage))->toBeTrue();
+        expect($percentages->pluck('name')->sort()->values()->all())->toBe(['active_discount', 'inactive_tax', 'percentage_discount']);
     });
 
     it('filters for items scope by item target DSL conditions', function (): void {

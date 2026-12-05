@@ -103,9 +103,11 @@
 
 - Follow-up at baseline `dab3b6214fa5536e8af40ee6f6a7a68ca58bbaf2`: consolidated 67 repeated Order state test declarations into one persisted fixture per state, retaining every original assertion; 705 net test lines removed.
 
+- Follow-up at baseline `7505e7863ec3432c4df5f83aaae86b8cfbfb8d34`: manually inspected condition model and reward award evaluation; consolidated four tests and strengthened exact query membership and zero-write rejection. 41 net test lines removed.
+
 ## Coverage
 
-Reviewed **2368/2410** files; 42 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
+Reviewed **2370/2410** files; 40 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -114,7 +116,7 @@ Reviewed **2368/2410** files; 42 pending. Four reviewed CommerceSupport files al
 | AffiliateNetwork | 54 | 54 | Reviewed |
 | Affiliates | 134 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
-| Cart | 99 | 101 | In progress |
+| Cart | 100 | 101 | In progress |
 | Cashier | 47 | 47 | Reviewed |
 | CashierChip | 62 | 62 | Reviewed |
 | Checkout | 48 | 57 | In progress |
@@ -183,7 +185,7 @@ Reviewed **2368/2410** files; 42 pending. Four reviewed CommerceSupport files al
 | Promotions | 14 | 14 | Reviewed |
 | References | 7 | 7 | Reviewed |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 32 | 36 | In progress |
+| Rewards | 33 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 73 | 73 | Reviewed |
 | Signals | 68 | 70 | In progress |
@@ -2718,6 +2720,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentAffiliateNetwork/Feature/RegressionTest.php` | `43066448764ff2251b55fd720ed0c8aab5a1ead7` | Strengthen | Empty stats must be exactly zero, not merely integers; retain separate transitions, scope, validation, currency and UI behavior. |
 
 | `tests/src/Orders/OrderStateMethodsTest.php` | `f888aca751b39157e36ba5f2020dc637d909aabe` | Consolidate | All 79 state assertions retained across 12 persisted state fixtures, plus separate default-state configuration test. |
+
+| `tests/src/Cart/Unit/Models/ConditionModelTest.php` | `bd674b92e82d546109069b82bd4f725cf439e6b0` | Consolidate | Fold UUID and boolean accessor tests into equivalent persisted fixtures. Assert exact scope membership rather than vacuous every predicates. |
+| `tests/src/Rewards/Ledgers/RewardAwardEvaluationTest.php` | `3262052567c9216f181e129e9e8a357f0a523908` | Strengthen | Retain distinct award, rejection, hold, consent, correction, cap, role and snapshot branches; assert no award after both unknown-source paths and correct misleading role description. |
 
 ## Resume procedure
 
