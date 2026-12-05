@@ -51,6 +51,7 @@ describe('AffiliateUpline Model', function (): void {
         ]);
 
         expect($network)->toBeInstanceOf(AffiliateUpline::class)
+            ->and($network->getTable())->toBe('affiliate_upline')
             ->and($network->ancestor_id)->toBe($this->rootAffiliate->id)
             ->and($network->descendant_id)->toBe($this->rootAffiliate->id)
             ->and($network->depth)->toBe(0);
@@ -229,11 +230,5 @@ describe('AffiliateUpline Model', function (): void {
 
         expect($childPaths)->toBe(0)
             ->and($grandchildPaths)->toBe(0);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $network = new AffiliateUpline;
-
-        expect($network->getTable())->toBe('affiliate_upline');
     });
 });

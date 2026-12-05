@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Ecuador\EcuadorGeographyProvider;
 
-it('uses the INEC formal canton names', function (): void {
+it('uses formal canton names and excludes retired short-form slugs', function (): void {
     $areas = app(EcuadorGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     expect($areas->get('ec:canton:distrito-metropolitano-de-quito')->name)->toBe('Distrito Metropolitano de Quito')
@@ -17,10 +17,6 @@ it('uses the INEC formal canton names', function (): void {
         ->and($areas->get('ec:canton:la-joya-de-los-sachas')->name)->toBe('La Joya de los Sachas')
         ->and($areas->get('ec:canton:puebloviejo')->name)->toBe('Puebloviejo')
         ->and($areas->get('ec:canton:rioverde')->name)->toBe('Rioverde');
-});
-
-it('has no short-form canton slugs left', function (): void {
-    $areas = app(EcuadorGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     foreach (['ec:canton:quito', 'ec:canton:pelileo', 'ec:canton:pillaro', 'ec:canton:banos', 'ec:canton:yaguachi', 'ec:canton:santiago-de-mendez', 'ec:canton:santo-domingo-de-los-colorados', 'ec:canton:joya-de-los-sachas', 'ec:canton:pueblo-viejo', 'ec:canton:rio-verde', 'ec:canton:borbon'] as $slug) {
         expect($areas->has($slug))->toBeFalse();

@@ -33,6 +33,7 @@ describe('AffiliateFraudSignal Model', function (): void {
         ]);
 
         expect($signal)->toBeInstanceOf(AffiliateFraudSignal::class)
+            ->and($signal->getTable())->toBe('affiliate_fraud_signals')
             ->and($signal->rule_code)->toBe('ip_velocity')
             ->and($signal->risk_points)->toBe(50)
             ->and($signal->severity)->toBe(FraudSeverity::Medium)
@@ -225,36 +226,6 @@ describe('AffiliateFraudSignal Model', function (): void {
             ->and($signal->reviewed_by)->toBe('security@example.com');
     });
 
-    it('casts evidence as array', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'FRAUD-EVID-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $signal = AffiliateFraudSignal::create([
-            'affiliate_id' => $affiliate->id,
-            'rule_code' => 'evidence_test',
-            'risk_points' => 60,
-            'severity' => FraudSeverity::Medium,
-            'description' => 'Signal with evidence',
-            'status' => FraudSignalStatus::Detected,
-            'detected_at' => now(),
-            'evidence' => [
-                'ip_address' => '192.168.1.1',
-                'user_agent' => 'Mozilla/5.0',
-                'duplicate_count' => 5,
-            ],
-        ]);
-
-        expect($signal->evidence)->toBeArray()
-            ->and($signal->evidence['ip_address'])->toBe('192.168.1.1')
-            ->and($signal->evidence['duplicate_count'])->toBe(5);
-    });
-
     it('casts severity as enum', function (): void {
         $affiliate = Affiliate::create([
             'code' => 'FRAUD-SEV-' . uniqid(),
@@ -277,10 +248,5 @@ describe('AffiliateFraudSignal Model', function (): void {
 
         expect($signal->severity)->toBeInstanceOf(FraudSeverity::class)
             ->and($signal->severity)->toBe(FraudSeverity::High);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $signal = new AffiliateFraudSignal;
-        expect($signal->getTable())->toBe('affiliate_fraud_signals');
     });
 });

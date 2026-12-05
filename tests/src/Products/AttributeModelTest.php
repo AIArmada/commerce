@@ -410,16 +410,8 @@ describe('AttributeGroup Model', function (): void {
             ]);
 
             expect($group)->toBeInstanceOf(AttributeGroup::class)
-                ->and($group->name)->toBe('General');
-        });
-
-        it('has correct default attributes', function (): void {
-            $group = AttributeGroup::create([
-                'name' => 'Default Group',
-                'code' => 'default_group',
-            ]);
-
-            expect($group->position)->toBe(0)
+                ->and($group->name)->toBe('General')
+                ->and($group->position)->toBe(0)
                 ->and($group->visibility)->toBe('visible');
         });
     });

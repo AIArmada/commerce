@@ -23,11 +23,12 @@ test('CreateContactSnapshotAction persists snapshots with the source owner', fun
     $contactMethod = $customer->addContactMethod(ContactMethodData::email('snapshot-' . uniqid() . '@example.com'));
 
     $snapshot = app(CreateContactSnapshotAction::class)->fromContactMethod($customer, $contactMethod->id, 'checkout');
+    $snapshot = ContactSnapshot::query()->findOrFail($snapshot->id);
 
-    expect($snapshot->exists)->toBeTrue()
+    expect($snapshot->snapshot_type)->toBe('contact_method')
+        ->and($snapshot->source_id)->toBe($contactMethod->id)
         ->and($snapshot->owner_type)->toBe($contactMethod->owner_type)
-        ->and($snapshot->owner_id)->toBe($contactMethod->owner_id)
-        ->and(ContactSnapshot::query()->whereKey($snapshot->id)->exists())->toBeTrue();
+        ->and($snapshot->owner_id)->toBe($contactMethod->owner_id);
 });
 
 test('CreateContactSnapshotAction throws when snapshots are disabled', function (): void {
@@ -63,8 +64,9 @@ test('CreateContactSnapshotAction persists social profile snapshots', function (
 
     $snapshot = app(CreateContactSnapshotAction::class)->fromSocialProfile($customer, $profile->id, 'checkout');
 
-    expect($snapshot->exists)->toBeTrue()
-        ->and($snapshot->snapshot_type)->toBe('social_profile')
+    $snapshot = ContactSnapshot::query()->findOrFail($snapshot->id);
+
+    expect($snapshot->snapshot_type)->toBe('social_profile')
         ->and($snapshot->source_id)->toBe($profile->id)
         ->and($snapshot->owner_type)->toBe($profile->owner_type)
         ->and($snapshot->owner_id)->toBe($profile->owner_id);

@@ -130,7 +130,7 @@ it('shows global shipments in explicit global context', function (): void {
     config()->set('shipping.owner.enabled', true);
     config()->set('shipping.owner.include_global', false);
 
-    OwnerContext::withOwner(null, fn () => Shipment::query()->create([
+    $shipment = OwnerContext::withOwner(null, fn () => Shipment::query()->create([
         'owner_type' => null,
         'owner_id' => null,
         'reference' => 'REF-EXPLICIT-GLOBAL',
@@ -142,5 +142,5 @@ it('shows global shipments in explicit global context', function (): void {
 
     $ids = OwnerContext::withOwner(null, fn (): array => ShipmentResource::getEloquentQuery()->pluck('id')->all());
 
-    expect($ids)->toHaveCount(1);
+    expect($ids)->toBe([$shipment->id]);
 });

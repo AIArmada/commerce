@@ -18,19 +18,17 @@ describe('AffiliateSite Model', function (): void {
             $site = AffiliateSite::factory()->create([
                 'name' => 'Test Network',
                 'domain' => 'test-network.com',
+                'settings' => ['key' => 'value'],
+                'metadata' => ['extra' => 'data'],
             ]);
 
-            expect($site->id)->not->toBeEmpty();
+            expect($site->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
+            $site->refresh();
+            expect($site->settings)->toBe(['key' => 'value']);
+            expect($site->metadata)->toBe(['extra' => 'data']);
             expect($site->name)->toBe('Test Network');
             expect($site->domain)->toBe('test-network.com');
         });
-
-        test('uses uuid primary key', function (): void {
-            $site = AffiliateSite::factory()->create();
-
-            expect($site->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-        });
-
     });
 
     describe('statuses', function (): void {
@@ -38,12 +36,15 @@ describe('AffiliateSite Model', function (): void {
             $site = AffiliateSite::factory()->verified()->create();
 
             expect($site->isVerified())->toBeTrue();
+            expect($site->isPending())->toBeFalse();
+            expect($site->refresh()->verified_at)->toBeInstanceOf(CarbonImmutable::class);
         });
 
         test('isVerified returns false for pending sites', function (): void {
             $site = AffiliateSite::factory()->pending()->create();
 
             expect($site->isVerified())->toBeFalse();
+            expect($site->isPending())->toBeTrue();
         });
 
         test('isVerified returns false when verified_at is null', function (): void {
@@ -53,18 +54,6 @@ describe('AffiliateSite Model', function (): void {
             ]);
 
             expect($site->isVerified())->toBeFalse();
-        });
-
-        test('isPending returns true for pending sites', function (): void {
-            $site = AffiliateSite::factory()->pending()->create();
-
-            expect($site->isPending())->toBeTrue();
-        });
-
-        test('isPending returns false for verified sites', function (): void {
-            $site = AffiliateSite::factory()->verified()->create();
-
-            expect($site->isPending())->toBeFalse();
         });
     });
 
@@ -108,30 +97,6 @@ describe('AffiliateSite Model', function (): void {
             expect(AffiliateOfferCreative::query()->whereKey($creative->id)->count())->toBe(0)
                 ->and(AffiliateOfferApplication::query()->whereKey($application->id)->count())->toBe(0)
                 ->and(AffiliateOfferLink::query()->whereKey($link->id)->count())->toBe(0);
-        });
-    });
-
-    describe('casts', function (): void {
-        test('settings is cast to array', function (): void {
-            $site = AffiliateSite::factory()->create([
-                'settings' => ['key' => 'value'],
-            ]);
-
-            expect($site->settings)->toBe(['key' => 'value']);
-        });
-
-        test('metadata is cast to array', function (): void {
-            $site = AffiliateSite::factory()->create([
-                'metadata' => ['extra' => 'data'],
-            ]);
-
-            expect($site->metadata)->toBe(['extra' => 'data']);
-        });
-
-        test('verified_at is immutable datetime', function (): void {
-            $site = AffiliateSite::factory()->verified()->create();
-
-            expect($site->verified_at)->toBeInstanceOf(CarbonImmutable::class);
         });
     });
 

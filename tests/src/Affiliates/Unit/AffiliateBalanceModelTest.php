@@ -55,6 +55,7 @@ describe('AffiliateBalance Model', function (): void {
         ]);
 
         expect($balance)->toBeInstanceOf(AffiliateBalance::class)
+            ->and($balance->getTable())->toBe('affiliate_balances')
             ->and($balance->holding_minor)->toBe(5000)
             ->and($balance->available_minor)->toBe(10000)
             ->and($balance->lifetime_earnings_minor)->toBe(50000)
@@ -270,12 +271,6 @@ describe('AffiliateBalance Model', function (): void {
             ->and($balance->available_minor)->toBeInt()
             ->and($balance->lifetime_earnings_minor)->toBeInt()
             ->and($balance->minimum_payout_minor)->toBeInt();
-    });
-
-    it('uses correct table name from config', function (): void {
-        $balance = new AffiliateBalance;
-
-        expect($balance->getTable())->toBe('affiliate_balances');
     });
 });
 

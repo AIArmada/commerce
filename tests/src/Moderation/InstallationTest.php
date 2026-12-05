@@ -15,12 +15,13 @@ test('service provider registers', function (): void {
     expect(isset($providers[ModerationServiceProvider::class]))->toBeTrue();
 });
 
-test('config publishes and reads correctly', function (): void {
+test('loads default package configuration', function (): void {
     expect(config('moderation.database.table_prefix'))->toBeString()->toBe('moderation_');
     expect(config('moderation.database.tables.blocks'))->toBe('moderation_blocks');
     expect(config('moderation.database.tables.moderation_actions'))->toBe('moderation_actions');
     expect(config('moderation.owner.enabled'))->toBeTrue();
     expect(config('moderation.defaults.block_duration_days'))->toBe(30);
+    expect(commerce_json_column_type('moderation'))->toBeString()->not->toBeEmpty();
 });
 
 test('both tables exist after migration', function (): void {
@@ -54,17 +55,9 @@ test('models have UUID primary keys', function (): void {
 test('service container registers actions as singletons', function (): void {
     expect(app(BlockEntityAction::class))->toBeInstanceOf(BlockEntityAction::class);
     expect(app(RecordModerationAction::class))->toBeInstanceOf(RecordModerationAction::class);
-});
 
-test('concrete actions resolve consistently as singletons', function (): void {
     expect(app(BlockEntityAction::class))->toBe(app(BlockEntityAction::class));
     expect(app(RecordModerationAction::class))->toBe(app(RecordModerationAction::class));
-});
-
-test('helper functions config sources resolve correctly', function (): void {
-    expect(config('moderation.database.tables.blocks'))->toBe('moderation_blocks');
-    expect(config('moderation.database.tables.moderation_actions'))->toBe('moderation_actions');
-    expect(commerce_json_column_type('moderation'))->toBeString()->not->toBeEmpty();
 });
 
 test('blockable morph uses a UUID column', function (): void {

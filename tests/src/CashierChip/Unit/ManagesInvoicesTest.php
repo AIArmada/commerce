@@ -14,14 +14,7 @@ describe('ManagesInvoices', function (): void {
         $invoices = $user->invoices();
 
         $this->assertCount(0, $invoices);
-    });
-
-    it('invoices including pending', function (): void {
-        $user = new User(['email' => 'test@example.com']);
-
-        $invoices = $user->invoicesIncludingPending();
-
-        $this->assertCount(0, $invoices);
+        $this->assertCount(0, $user->invoicesIncludingPending());
     });
 
     it('find invoice returns null on error', function (): void {
@@ -50,23 +43,12 @@ describe('ManagesInvoices', function (): void {
         $this->assertCount(1, $user->tabs);
         $this->assertEquals('Test Item', $user->tabs[0]['name']);
         $this->assertEquals(1000, $user->tabs[0]['price']);
-    });
+        $this->assertSame(1, $user->tabs[0]['quantity']);
 
-    it('tab supports quantity', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $user->tab('Test Item', 1000, ['quantity' => 5]);
-
-        $this->assertEquals(5, $user->tabs[0]['quantity']);
-    });
-
-    it('multiple tabs', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $user->tab('Item 1', 1000);
-        $user->tab('Item 2', 2000);
+        $user->tab('Second Item', 2000, ['quantity' => 5]);
 
         $this->assertCount(2, $user->tabs);
+        $this->assertSame(['name' => 'Second Item', 'price' => 2000, 'quantity' => 5], $user->tabs[1]);
     });
 
     it('invoice throws without tabs', function (): void {

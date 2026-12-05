@@ -32,6 +32,7 @@ describe('AffiliateProgram Model', function (): void {
         ]);
 
         expect($program)->toBeInstanceOf(AffiliateProgram::class)
+            ->and($program->getTable())->toBe('affiliate_programs')
             ->and($program->name)->toBe('Test Program')
             ->and($program->status)->toBe(ProgramStatus::Active);
     });
@@ -197,6 +198,12 @@ describe('AffiliateProgram Model', function (): void {
         ]);
 
         expect($program->isActive())->toBeTrue();
+    });
+
+    it('isActive returns false for paused and archived programs', function (): void {
+        foreach ([ProgramStatus::Paused, ProgramStatus::Archived] as $status) {
+            expect((new AffiliateProgram(['status' => $status]))->isActive())->toBeFalse();
+        }
     });
 
     it('isActive returns false when status is not active', function (): void {
@@ -583,11 +590,4 @@ describe('AffiliateProgram Model', function (): void {
         expect($program->metadata)->toBeArray()
             ->and($program->metadata)->toBe($metadata);
     });
-
-    it('uses correct table name from config', function (): void {
-        $program = new AffiliateProgram;
-
-        expect($program->getTable())->toBe('affiliate_programs');
-    });
-
 });

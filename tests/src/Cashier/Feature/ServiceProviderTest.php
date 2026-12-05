@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Cashier\CashierServiceProvider;
 use AIArmada\Cashier\GatewayManager;
+use AIArmada\Cashier\Support\CartIntegrationRegistrar;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use Composer\InstalledVersions;
 use Illuminate\Support\ServiceProvider;
@@ -11,11 +12,14 @@ use Illuminate\Support\ServiceProvider;
 uses(CashierTestCase::class);
 
 describe('CashierServiceProvider', function (): void {
-    it('registers the GatewayManager as a singleton', function (): void {
-        $manager1 = $this->app->make(GatewayManager::class);
-        $manager2 = $this->app->make(GatewayManager::class);
+    it('registers shared cashier services and exposes their provider bindings', function (): void {
+        $manager = app(GatewayManager::class);
+        $registrar = app(CartIntegrationRegistrar::class);
 
-        expect($manager1)->toBe($manager2);
+        expect(app(GatewayManager::class))->toBe($manager)
+            ->and(app(CartIntegrationRegistrar::class))->toBe($registrar)
+            ->and((new CashierServiceProvider(app()))->provides())
+            ->toContain(GatewayManager::class, CartIntegrationRegistrar::class, 'cashier');
     });
 
     it('makes Stripe migrations publishable and auto-loads them when unpublished', function (): void {

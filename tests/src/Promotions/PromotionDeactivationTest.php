@@ -49,7 +49,7 @@ it('deletes duplicate promotion selections once in a single batch', function ():
     expect(Promotion::query()->whereKey($promotion->id)->exists())->toBeFalse();
 });
 
-it('reports an ended promotion as not currently active without a sweep', function (): void {
+it('excludes ended promotions from the current activity attribute and query without a sweep', function (): void {
     $ended = Promotion::factory()->create([
         'is_active' => true,
         'starts_at' => null,
@@ -65,15 +65,7 @@ it('reports an ended promotion as not currently active without a sweep', functio
         // a bare method: the attribute must be readable that way too.
         ->and(data_get($ended, 'is_currently_active'))->toBeFalse()
         ->and(data_get($live->fresh(), 'is_currently_active'))->toBeTrue();
-});
 
-it('excludes ended promotions from the currently-active scope', function (): void {
-    $ended = Promotion::factory()->create([
-        'is_active' => true,
-        'starts_at' => null,
-        'ends_at' => CarbonImmutable::now()->subDay(),
-    ]);
-    $live = Promotion::factory()->active()->create();
     $disabled = Promotion::factory()->create(['is_active' => false]);
 
     $ids = Promotion::query()->currentlyActive()->pluck('id');

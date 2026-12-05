@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Cashier\Cashier;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
+use Akaunting\Money\Money;
 
 uses(CashierTestCase::class);
 
@@ -69,7 +70,8 @@ describe('Cashier Static Methods Full Coverage', function (): void {
 
             $gateways = Cashier::availableGateways();
 
-            expect($gateways)->toBe(['stripe', 'chip']);
+            expect($gateways)->toBe(['stripe', 'chip'])
+                ->and(Cashier::supportedGateways())->toBe($gateways);
         });
 
         it('returns empty array when no gateways configured', function (): void {
@@ -81,106 +83,45 @@ describe('Cashier Static Methods Full Coverage', function (): void {
         });
     });
 
-    describe('supportedGateways', function (): void {
-        it('is alias for availableGateways', function (): void {
-            config([
-                'cashier.gateways' => [
-                    'stripe' => ['driver' => 'stripe'],
-                    'chip' => ['driver' => 'chip'],
-                ],
-            ]);
-
-            expect(Cashier::supportedGateways())->toBe(Cashier::availableGateways());
-        });
-    });
-
-    describe('formatCurrencyUsing', function (): void {
-        afterEach(function (): void {
-            Cashier::restoreOctaneDefaults();
-        });
-
-        it('allows setting custom currency formatter', function (): void {
-            Cashier::formatCurrencyUsing(function ($amount, $currency, $locale) {
-                return "CUSTOM: {$currency} " . ($amount / 100);
-            });
-
-            $formatted = Cashier::formatAmount(1000, 'USD');
-
-            expect($formatted)->toBe('CUSTOM: USD 10');
-        });
-
-        it('passes all parameters to custom formatter', function (): void {
-            $receivedAmount = null;
-            $receivedCurrency = null;
-            $receivedLocale = null;
-
-            Cashier::formatCurrencyUsing(function ($amount, $currency, $locale) use (&$receivedAmount, &$receivedCurrency, &$receivedLocale) {
-                $receivedAmount = $amount;
-                $receivedCurrency = $currency;
-                $receivedLocale = $locale;
-
-                return 'test';
-            });
-
-            config(['cashier.locale' => 'de_DE']);
-            Cashier::formatAmount(2500, 'EUR', 'de_DE');
-
-            expect($receivedAmount)->toBe(2500)
-                ->and($receivedCurrency)->toBe('EUR')
-                ->and($receivedLocale)->toBe('de_DE');
-        });
-    });
-
     describe('formatAmount', function (): void {
-        it('uses default currency when not specified', function (): void {
-            config([
-                'cashier.currency' => 'USD',
-                'cashier.locale' => 'en_US',
-            ]);
+        it('passes raw amount, currency and locale to the custom formatter', function (): void {
+            $calls = [];
+            Cashier::formatCurrencyUsing(function ($amount, $currency, $locale) use (&$calls): string {
+                $calls[] = [$amount, $currency, $locale];
 
-            $formatted = Cashier::formatAmount(1000);
-
-            expect($formatted)->toBeString();
-        });
-
-        it('uses specified currency', function (): void {
-            config(['cashier.locale' => 'en_US']);
-
-            $formatted = Cashier::formatAmount(1000, 'eur');
-
-            expect($formatted)->toBeString();
-        });
-
-        it('uses default locale when not specified', function (): void {
-            config([
-                'cashier.currency' => 'USD',
-                'cashier.locale' => 'en_US',
-            ]);
-
-            $formatted = Cashier::formatAmount(1000, 'USD');
-
-            expect($formatted)->toBeString();
-        });
-
-        it('uses app locale as fallback', function (): void {
-            config([
-                'cashier.locale' => 'en',
-                'app.locale' => 'en',
-            ]);
-
-            $formatted = Cashier::formatAmount(1000, 'USD', 'en');
-
-            expect($formatted)->toBeString();
-        });
-
-        it('uppercases currency code with custom formatter', function (): void {
-            Cashier::formatCurrencyUsing(function ($amount, $currency, $locale) {
-                return mb_strtoupper($currency);
+                return 'custom-output';
             });
 
-            $result = Cashier::formatAmount(1000, 'eur');
+            expect(Cashier::formatAmount(2500, 'eur', 'de_DE'))->toBe('custom-output')
+                ->and(Cashier::formatAmount(1000))->toBe('custom-output')
+                ->and($calls)->toBe([[2500, 'eur', 'de_DE'], [1000, null, null]]);
+        });
 
-            expect($result)->toBe('EUR');
+        it('honors the configured default currency, explicit currency and locale fallback', function (): void {
+            Cashier::formatCurrencyUsing(null);
+
+            $previousLocale = Money::getLocale();
+
+            try {
+                config(['cashier.currency' => 'MYR', 'cashier.locale' => 'en_US']);
+
+                expect(Cashier::formatAmount(1000))->toBe('RM10.00')
+                    ->and(Money::getLocale())->toBe('en_US');
+
+                config(['cashier.currency' => 'USD']);
+
+                expect(Cashier::formatAmount(1000, 'myr', 'de_DE'))->toBe('RM10.00')
+                    ->and(Money::getLocale())->toBe('de_DE');
+
+                $cashierConfig = config('cashier', []);
+                unset($cashierConfig['locale']);
+                config(['cashier' => $cashierConfig, 'app.locale' => 'en']);
+
+                expect(Cashier::formatAmount(1000, 'MYR'))->toBe('RM10.00')
+                    ->and(Money::getLocale())->toBe('en');
+            } finally {
+                Money::setLocale($previousLocale);
+            }
         });
     });
 

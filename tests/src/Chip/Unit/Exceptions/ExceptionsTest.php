@@ -115,21 +115,17 @@ describe('ChipApiException', function (): void {
         $exception = ChipApiException::fromResponse('Too many requests', 502);
 
         expect($exception->getMessage())->toBe('Too many requests')
-            ->and($exception->getErrorCode())->toBeNull();
+            ->and($exception->getErrorCode())->toBeNull()
+            ->and(ChipApiException::extractAllError('Too many requests'))->toBeNull();
     });
 
     it('falls back to an unknown error on a non-string scalar body', function (): void {
         $exception = ChipApiException::fromResponse(42, 502);
 
         expect($exception->getMessage())->toBe('Unknown API error')
-            ->and($exception->getErrorCode())->toBeNull();
-    });
-
-    it('returns null extracting __all__ from a scalar body', function (): void {
-        expect(ChipApiException::extractAllError('Too many requests'))->toBeNull()
+            ->and($exception->getErrorCode())->toBeNull()
             ->and(ChipApiException::extractAllError(42))->toBeNull();
     });
-
 });
 
 describe('ChipValidationException', function (): void {

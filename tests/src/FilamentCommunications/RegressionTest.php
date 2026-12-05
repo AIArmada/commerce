@@ -252,12 +252,21 @@ describe('widget caching', function (): void {
 });
 
 describe('widget toggle', function (): void {
-    test('delivery overview widget is registered by default', function (): void {
+    test('registers the delivery overview widget and all seven resources by default', function (): void {
         $panel = Panel::make();
 
         FilamentCommunicationsPlugin::make()->register($panel);
 
         expect($panel->getWidgets())->toContain(DeliveryStatusOverviewWidget::class);
+        expect($panel->getResources())->toContain(
+            CommunicationResource::class,
+            CommunicationDeliveryResource::class,
+            CommunicationThreadResource::class,
+            CommunicationTemplateResource::class,
+            CommunicationPreferenceResource::class,
+            CommunicationSuppressionResource::class,
+            CommunicationBatchResource::class,
+        );
     });
 
     test('delivery overview widget can be disabled via config', function (): void {
@@ -268,24 +277,6 @@ describe('widget toggle', function (): void {
         FilamentCommunicationsPlugin::make()->register($panel);
 
         expect($panel->getWidgets())->not->toContain(DeliveryStatusOverviewWidget::class);
-    });
-});
-
-describe('resource registry sanity', function (): void {
-    test('all seven resources stay registered by default', function (): void {
-        $panel = Panel::make();
-
-        FilamentCommunicationsPlugin::make()->register($panel);
-
-        expect($panel->getResources())->toContain(
-            CommunicationResource::class,
-            CommunicationDeliveryResource::class,
-            CommunicationThreadResource::class,
-            CommunicationTemplateResource::class,
-            CommunicationPreferenceResource::class,
-            CommunicationSuppressionResource::class,
-            CommunicationBatchResource::class,
-        );
     });
 });
 

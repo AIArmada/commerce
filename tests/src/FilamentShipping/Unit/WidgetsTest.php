@@ -27,12 +27,6 @@ use Illuminate\Support\Facades\Schema;
 uses(TestCase::class);
 
 describe('ShippingDashboardWidget', function (): void {
-    it('can be instantiated', function (): void {
-        $widget = new ShippingDashboardWidget;
-
-        expect($widget)->toBeInstanceOf(ShippingDashboardWidget::class);
-    });
-
     it('has polling enabled', function (): void {
         $widget = new ShippingDashboardWidget;
 
@@ -43,12 +37,6 @@ describe('ShippingDashboardWidget', function (): void {
 });
 
 describe('PendingShipmentsWidget', function (): void {
-    it('can be instantiated', function (): void {
-        $widget = new PendingShipmentsWidget;
-
-        expect($widget)->toBeInstanceOf(PendingShipmentsWidget::class);
-    });
-
     it('spans full width', function (): void {
         $widget = new PendingShipmentsWidget;
 
@@ -68,26 +56,11 @@ describe('PendingShipmentsWidget', function (): void {
 });
 
 describe('CarrierPerformanceWidget', function (): void {
-    it('can be instantiated', function (): void {
+    it('polls every sixty seconds and spans full width', function (): void {
         $widget = new CarrierPerformanceWidget;
 
-        expect($widget)->toBeInstanceOf(CarrierPerformanceWidget::class);
-    });
-
-    it('has longer polling interval', function (): void {
-        $widget = new CarrierPerformanceWidget;
-
-        $reflection = new ReflectionProperty($widget, 'pollingInterval');
-
-        expect($reflection->getValue($widget))->toBe('60s');
-    });
-
-    it('spans full width', function (): void {
-        $widget = new CarrierPerformanceWidget;
-
-        $reflection = new ReflectionProperty($widget, 'columnSpan');
-
-        expect($reflection->getValue($widget))->toBe('full');
+        expect((new ReflectionProperty($widget, 'pollingInterval'))->getValue($widget))->toBe('60s')
+            ->and((new ReflectionProperty($widget, 'columnSpan'))->getValue($widget))->toBe('full');
     });
 
     it('builds chart data and options', function (): void {
@@ -153,12 +126,6 @@ describe('CarrierPerformanceWidget', function (): void {
 });
 
 describe('PendingActionsWidget', function (): void {
-    it('can be instantiated', function (): void {
-        $widget = new PendingActionsWidget;
-
-        expect($widget)->toBeInstanceOf(PendingActionsWidget::class);
-    });
-
     it('has polling enabled', function (): void {
         $widget = new PendingActionsWidget;
 

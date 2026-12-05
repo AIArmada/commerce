@@ -17,7 +17,7 @@ beforeEach(function (): void {
     config()->set('events.owner.enabled', true);
 });
 
-it('records a walk-in for an open-door event', function (): void {
+it('records a walk-in for an open-door event and enforces the minimum count', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->freeOpenDoor()->published()->create();
         $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
@@ -33,7 +33,6 @@ it('records a walk-in for an open-door event', function (): void {
 
         $walkIn = EventWalkIn::query()->findOrFail($walkInId);
 
-        expect($walkIn->exists)->toBeTrue();
         expect($walkIn->event_id)->toBe($event->id);
         expect($walkIn->event_occurrence_id)->toBe($occurrence->id);
         expect($walkIn->count)->toBe(3);
@@ -43,6 +42,14 @@ it('records a walk-in for an open-door event', function (): void {
             WalkInRecorded::class,
             fn (WalkInRecorded $recorded): bool => $recorded->walkInId === $walkInId,
         );
+
+        $minimumId = app(RecordWalkInAction::class)->execute(
+            'occurrence',
+            (string) $occurrence->getKey(),
+            count: 0,
+        );
+
+        expect(EventWalkIn::query()->findOrFail($minimumId)->count)->toBe(1);
     });
 });
 
@@ -71,21 +78,6 @@ it('throws when open door mode is not walk_in', function (): void {
             count: 1,
         );
     }))->toThrow(WrongOpenDoorModeException::class);
-});
-
-it('enforces minimum count of 1', function (): void {
-    OwnerContext::withOwner(null, function (): void {
-        $event = Event::factory()->freeOpenDoor()->published()->create();
-        $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
-
-        $walkInId = app(RecordWalkInAction::class)->execute(
-            'occurrence',
-            (string) $occurrence->getKey(),
-            count: 0,
-        );
-
-        expect(EventWalkIn::query()->findOrFail($walkInId)->count)->toBe(1);
-    });
 });
 
 it('rejects cancelled walk-in persistence', function (): void {

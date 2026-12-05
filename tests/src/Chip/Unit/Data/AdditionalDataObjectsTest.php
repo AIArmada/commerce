@@ -231,7 +231,8 @@ describe('WebhookHealth data object', function (): void {
             pending: 0,
         );
 
-        expect($health->isHealthy)->toBeFalse();
+        expect($health->successRate)->toBe(90.0)
+            ->and($health->isHealthy)->toBeFalse();
     });
 
     it('marks unhealthy when too many pending', function (): void {
@@ -253,7 +254,8 @@ describe('WebhookHealth data object', function (): void {
             pending: 0,
         );
 
-        expect($health->successRate)->toBe(100.0)
+        expect($health->total)->toBe(0)
+            ->and($health->successRate)->toBe(100.0)
             ->and($health->isHealthy)->toBeTrue();
     });
 

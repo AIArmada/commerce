@@ -38,6 +38,7 @@ describe('AffiliatePayoutEvent Model', function (): void {
         ]);
 
         expect($event)->toBeInstanceOf(AffiliatePayoutEvent::class)
+            ->and($event->getTable())->toBe('affiliate_payout_events')
             ->and($event->from_status)->toBeNull()
             ->and($event->to_status)->toBe('pending');
     });
@@ -249,10 +250,5 @@ describe('AffiliatePayoutEvent Model', function (): void {
         ]);
 
         expect($event->metadata)->toBeArray();
-    });
-
-    it('uses correct table name from config', function (): void {
-        $event = new AffiliatePayoutEvent;
-        expect($event->getTable())->toBe('affiliate_payout_events');
     });
 });

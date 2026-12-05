@@ -1,0 +1,557 @@
+# PR #87 — Exhaustive manual test audit
+
+## Scope and methodology
+
+- Started at PR head `4e30730b488cd95b5ca56aab60dba23737957a71` on 2026-12-05; initial manual inventory **2421** files matching `*Test.php` under root `tests/` and `demo/tests/` (includes the additional package discovery test). Starter-template assets outside these executable test roots are excluded. A separate final pass must check nonstandard test filenames, Pest registration and test support/fixtures for unused helpers.
+- A file is counted as manually reviewed only when its complete source and assertions are inspected. Prior automated identical-body scans, filename matches and earlier spot checks are **not** credited toward this ledger. Preserve independent regression, security, owner-scope, financial, concurrency, architecture and integration boundaries. Consolidate shared setups where the behavioral contract is unchanged; never delete a distinct negative case solely to improve counts.
+- File ledger records the exact blob inspected at this baseline, the disposition and justification. For changed files, recheck the final changed version and CI. New/changed test blobs require reconciliation before completion. Keep all pending rows pending until actually inspected. No production changes.
+- Baseline CI run [47444616039](https://github.com/AIArmada/commerce/actions/runs/47444616039): 18/18 PostgreSQL Pest shards, PHPStan, Rector, Dune architecture and affiliate-pdf succeeded; Pint failed in AffiliateConversionModelTest and CartTest. Formatting corrections made with this checkpoint; latest CI required before merge.
+
+## Coverage
+
+Reviewed **401/2411** files; 2010 pending. Full coverage is not claimed.
+
+| Suite | Reviewed | Inventory | Status |
+|---|---:|---:|---|
+| Addressing | 69 | 337 | In progress |
+| AffiliateCashPosting | 0 | 2 | Pending |
+| AffiliateNetwork | 0 | 54 | Pending |
+| Affiliates | 0 | 135 | Pending |
+| Authz | 2 | 18 | In progress |
+| Cart | 0 | 101 | Pending |
+| Cashier | 18 | 47 | In progress |
+| CashierChip | 0 | 62 | Pending |
+| Checkout | 12 | 57 | In progress |
+| Chip | 6 | 94 | In progress |
+| CommerceSupport | 1 | 76 | In progress |
+| CommerceSupportEngine | 1 | 1 | Reviewed |
+| CommerceSupportMigration | 2 | 2 | Reviewed |
+| Communications | 0 | 34 | Pending |
+| CompositeCheckout | 0 | 1 | Pending |
+| Contacting | 13 | 13 | Reviewed |
+| Csuite | 1 | 1 | Reviewed |
+| Customers | 0 | 26 | Pending |
+| demo | 23 | 23 | Reviewed |
+| Docs | 0 | 36 | Pending |
+| Engagement | 0 | 21 | Pending |
+| Events | 51 | 81 | In progress |
+| Feedback | 0 | 15 | Pending |
+| FilamentAddressing | 0 | 16 | Pending |
+| FilamentAffiliateNetwork | 0 | 10 | Pending |
+| FilamentAffiliates | 0 | 42 | Pending |
+| FilamentAuthz | 0 | 20 | Pending |
+| FilamentAuthzScoped | 0 | 1 | Pending |
+| FilamentCart | 6 | 31 | In progress |
+| FilamentCashier | 0 | 18 | Pending |
+| FilamentCashierChip | 0 | 10 | Pending |
+| FilamentChip | 5 | 9 | In progress |
+| FilamentCommerceSupport | 8 | 8 | Reviewed |
+| FilamentCommunications | 2 | 2 | Reviewed |
+| FilamentContacting | 4 | 4 | Reviewed |
+| FilamentCustomers | 0 | 21 | Pending |
+| FilamentDocs | 0 | 31 | Pending |
+| FilamentEngagement | 4 | 4 | Reviewed |
+| FilamentEvents | 0 | 35 | Pending |
+| FilamentFeedback | 5 | 5 | Reviewed |
+| FilamentGrowth | 1 | 6 | In progress |
+| FilamentInventory | 13 | 13 | Reviewed |
+| FilamentJnt | 11 | 11 | Reviewed |
+| FilamentLinks | 2 | 2 | Reviewed |
+| FilamentMembership | 3 | 3 | Reviewed |
+| FilamentOrders | 0 | 13 | Pending |
+| FilamentOrganizations | 5 | 5 | Reviewed |
+| FilamentPersons | 4 | 4 | Reviewed |
+| FilamentPricing | 17 | 17 | Reviewed |
+| FilamentProducts | 0 | 18 | Pending |
+| FilamentPromotions | 6 | 6 | Reviewed |
+| FilamentReferences | 3 | 3 | Reviewed |
+| FilamentReferrals | 2 | 2 | Reviewed |
+| FilamentRewards | 1 | 4 | In progress |
+| FilamentSeating | 3 | 3 | Reviewed |
+| FilamentShipping | 9 | 9 | Reviewed |
+| FilamentSignals | 0 | 17 | Pending |
+| FilamentTax | 12 | 12 | Reviewed |
+| FilamentTicketing | 5 | 5 | Reviewed |
+| FilamentVouchers | 0 | 31 | Pending |
+| Growth | 0 | 36 | Pending |
+| Inventory | 0 | 98 | Pending |
+| Jnt | 2 | 57 | In progress |
+| Links | 9 | 9 | Reviewed |
+| Membership | 0 | 24 | Pending |
+| Moderation | 9 | 9 | Reviewed |
+| Orders | 1 | 72 | In progress |
+| Organizations | 6 | 6 | Reviewed |
+| Persons | 4 | 6 | In progress |
+| Pricing | 0 | 18 | Pending |
+| Products | 0 | 53 | Pending |
+| Promotions | 14 | 14 | Reviewed |
+| References | 4 | 7 | In progress |
+| Referrals | 2 | 3 | In progress |
+| Rewards | 0 | 36 | Pending |
+| Seating | 17 | 17 | Reviewed |
+| Shipping | 0 | 73 | Pending |
+| Signals | 0 | 70 | Pending |
+| Tax | 0 | 31 | Pending |
+| tests/Feature | 1 | 1 | Reviewed |
+| Ticketing | 1 | 26 | In progress |
+| Vouchers | 0 | 56 | Pending |
+| VouchersEngine | 1 | 1 | Reviewed |
+
+## File ledger
+
+| File | Reviewed blob | Decision | Reason |
+|---|---|---|---|
+| `tests/src/Csuite/BundleTest.php` | `02dc14b416c163af78c0c527b9fe18c272ccd436` | Keep | Verifies actual metapackage manifest constraints, provider boot and plugin contracts. |
+| `tests/src/FilamentLinks/Arch/PackageArchTest.php` | `87cf4e1b676157375a2ab619eaad51dd0421ca33` | Keep | Package-specific dependency and architecture guard, not interchangeable with another package. |
+| `tests/src/FilamentReferrals/Arch/PackageArchTest.php` | `2b8812a3c22ab74220bb335965ab37f3e7eed381` | Keep | Package-specific dependency and architecture guard. |
+| `tests/src/VouchersEngine/VoucherSchemaEngineTest.php` | `0464451e038e1d3e9d64f0a7529abf8accf53149` | Keep | Real database uniqueness constraints and structured JSON query positive/negative cases. |
+| `tests/src/CommerceSupportEngine/WebhookClaimRaceTest.php` | `97bd68dfbdf686af6ef8c2d172424f79003b1be2` | Keep | Real PostgreSQL concurrency, stale/failed lease replacement and owner isolation; conditional skip is intentional. |
+| `tests/Feature/Package/PackageDiscoverabilityTest.php` | `a51242e07917b6b73e957bdf8985e124591b9f25` | Strengthen | Preserve publish/discovery and migration smoke tests; assert the actual Filament config file exists, not just exit status. |
+| `tests/src/FilamentCommunications/ResourceTest.php` | `a558743ce8b4586af0b0435f855c0ab8be661983` | Keep | Distinct navigation, resource pages, architecture and retry/view action wiring. |
+| `tests/src/FilamentCommunications/RegressionTest.php` | `e69562236fa251c607699104c69d6b270fd8fed9` | Consolidate | Default widget and resource registration share an identical panel setup; keep both assertions together. Preserve retry failure variants, cache and filter regressions. |
+| `tests/src/FilamentMembership/Feature/ApplicationActionsTest.php` | `79fe0c1a49002b0983c248c99f9d8f5ad94ecc77` | Keep | Approval, rejection, cancellation, foreign and stale application safeguards. |
+| `tests/src/FilamentMembership/Feature/DirectMemberActionsTest.php` | `fbc62015b6a79af28a69e179a2ad44098790982e` | Keep | Actual host eligibility, malformed input, normalization and role mutation rejection. |
+| `tests/src/FilamentMembership/Unit/RelationManagersTest.php` | `2d9b28d4bcfc5487102562ea5361d53225397ab1` | Keep | Morph identity, auth, role mapping and organization adapter contracts. |
+| `tests/src/FilamentFeedback/Unit/FeedbackUiTest.php` | `f38c06f266d3573318310322894a21b1a8c5f2c0` | Keep | View registration, memoization query budget, privacy and projected relationship labels. |
+| `tests/src/FilamentFeedback/Unit/NavigationConfigTest.php` | `451aed9478b52c5c5a584b7671acf04101b9271a` | Keep | Config propagation across multiple independent resources. |
+| `tests/src/FilamentFeedback/Unit/ResourceSchemasTest.php` | `655c9d59b66847f6f08d0df1251c514b8fa9e195` | Keep | Date filter and record-dependent action placement regressions. |
+| `tests/src/FilamentFeedback/Unit/WidgetsTest.php` | `44faa75962e53589cc1d39c4a044de41a79f7cb9` | Keep | Dashboard composition and shared analytics widget rendering. |
+| `tests/src/FilamentFeedback/Unit/FeedbackAuditUiTest.php` | `3738bdf7a60db62b3268a62e6de8edbc6fcb8f48` | Keep | Privacy redaction, owner authorization, SQL joins, label integrity and cross-form exclusion. |
+| `tests/src/FilamentEngagement/Integration/FollowersRelationManagerExtensibilityTest.php` | `bff9ccb1708c765eda9e2c8db7138e18896c5b1b` | Keep | Explicit public extension-point contract, not just class existence. |
+| `tests/src/FilamentEngagement/Integration/PluginSurfaceTest.php` | `dbfe00c8047781454c742c3976617b545a07b126` | Keep | Plugin registration and owner-scoped resource query, distinct from action or cache isolation. |
+| `tests/src/FilamentEngagement/Integration/ActionsSecurityTest.php` | `9bf74374c7d470363eadfa7ef86ef74c1250b373` | Keep | Foreign owner action revalidation and separate widget cache ownership. |
+| `tests/src/FilamentEngagement/Integration/BulkAndGuestGuardsTest.php` | `2c20bfb595587ab02440f9d846ff52247278fd29` | Keep | Guest and actor capability, chunking, empty input and failure-before-mutation guards. |
+| `tests/src/Organizations/Arch/PackageArchTest.php` | `3432d87a090a6e1073095ea19a8cc71f53538fe8` | Keep | Package-specific architecture constraints. |
+| `tests/src/Organizations/Database/MigrationIndexesTest.php` | `094ccd3264df848f30bca6acde667fa4605cf73c` | Keep | Database boundary slug and membership uniqueness, independent of service guards. |
+| `tests/src/Organizations/Unit/MiddlewareAliasTest.php` | `95b9d137dd6c1c8c5420331b55ca5b1d6c52fb72` | Keep | Router registration contract, distinct from middleware behavior. |
+| `tests/src/Organizations/Unit/RequestCurrentOrganizationResolverTest.php` | `10a5c273debdc6dd9322b7c5dbf7ef47ad75adea` | Keep | Header/query and membership verified resolver behavior. |
+| `tests/src/Persons/Database/MigrationIndexesTest.php` | `b0db44c4020e5f8e502219e69f592df5db4de7e9` | Keep | Primary-name replacement and direct uniqueness checks, not merely application guards. |
+| `tests/src/Persons/FeaturedPersonTest.php` | `59b8c2ae4a063fd342eeedb725c7aaedf3590b65` | Keep | Featured ordering, explicit positions and re-feature behavior. |
+| `tests/src/Persons/IdentityTopologyTest.php` | `6aa413b7877e4844f5131ea300d0c33b2a9857c4` | Keep | Distinct customer link/create/update and missing/omitted person-key semantics. |
+| `tests/src/Persons/PersonDataMapperTest.php` | `72179506d9c032d06bba710738d67874e305e957` | Keep | Immutable cross-package DTO contract and serialization. |
+| `tests/src/Referrals/Arch/PackageArchTest.php` | `65291f9a7d43f62cbc09c3af322421302db11f12` | Keep | Package-specific architecture and dependency guard. |
+| `tests/src/Referrals/InstallationTest.php` | `20d7bbb4c8dc183140ab961a477cc568edd43579` | Keep | Verifies actual migrations executed and configured tables created. |
+| `tests/src/FilamentOrganizations/Arch/PackageArchTest.php` | `37090e798e1b8b0b2d5f24b2ba5e36bb98f6fcdc` | Keep | Package-specific architecture guard. |
+| `tests/src/FilamentOrganizations/Unit/OrganizationResourceTest.php` | `68664b9025674af54a8266fcbaae8aff8219b679` | Keep | Separate auth, unpersisted actor, domain policy and visibility protections. |
+| `tests/src/FilamentOrganizations/Unit/Pages/OrganizationPagesTest.php` | `e6551b045db0b42bbb57a9f870ebe6b762774748` | Consolidate | Remove unused slug fixtures and reduce cap test from 60 to 51 members; retain separate literal wildcard regression. |
+| `tests/src/FilamentOrganizations/Unit/RelationManagers/InvitationActionsTest.php` | `7a82e14fe18649eabbb3efc99a4578947b1daf7f` | Keep | Concrete and abstract manager guards are distinct; invitation lifecycle and channel guards. |
+| `tests/src/FilamentOrganizations/Unit/RelationManagers/MemberActionsTest.php` | `551ffeeedc30515b4e264baa297fce6c8a7e1940` | Consolidate | Single foreign-member removal is covered by the paired change/remove denial with persisted role assertion. |
+| `tests/src/FilamentPersons/TitleAssignmentsRelationManagerTest.php` | `0119fa0b7442fa94afb3e81e3b8131e012449ae1` | Consolidate | One table build verifies color mapping and order column. |
+| `tests/src/FilamentPersons/TitleResourceTest.php` | `62bcc89c8778ef503dc952aaf639bab3a47b79c3` | Keep | Optional country integration and configured relationship. |
+| `tests/src/FilamentSeating/Architecture/FilamentSeatingArchitectureTest.php` | `bbf8aa629216738ccaeb6e894c8a3d734e72791e` | Keep | Seating-specific architecture and config/plugin contracts. |
+| `tests/src/FilamentSeating/Feature/SeatMapsRelationManagerTest.php` | `72e74b0b7f5aa10dacb60752f09d3902df924414` | Keep | Extensible relationship and shared form/table schemas. |
+| `tests/src/Organizations/Unit/OrganizationActionsTest.php` | `5be420c8454b544d791d80980adf8530fef7e00e` | Consolidate | Transfer and stale-owner protection share setup; fold private visibility timestamp assertion into state transition. |
+| `tests/src/Organizations/Unit/OrganizationLifecycleGuardsTest.php` | `f612cf4694f996ab14763ae0870664246a4b3cc0` | Consolidate | Private timestamp check folded into OrganizationActionsTest; retain all other transaction and authorization cases. |
+| `tests/src/FilamentLinks/LinkResourceTest.php` | `849b4e6d8775fb0caff6cf6933a75115b34845a8` | Keep | Distinct signed URLs, owner queries, protected edit/delete and auth UI paths. |
+| `tests/src/FilamentSeating/Feature/SeatMapOwnerScopingTest.php` | `71dee62002a9ed00823da1570809ad09f87998bf` | Keep | Widget scope, page mount, ability, slug, host and global read protections. |
+| `tests/src/FilamentPersons/AffiliationsSearchAndExtensibilityTest.php` | `5dfcbf238651856306ca333f7fe1303b689597fe` | Keep | Search query budget, label config, malformed UUID, escaping, cap and owner/global override regressions. |
+| `tests/src/FilamentPersons/RelationManagerGuardsTest.php` | `d8df9e707f315b44e33f114d044cc144c5825579` | Keep | Assignment validation, edit self-exclusion, optional institution, cache and UI permission checks. |
+| `tests/src/FilamentReferences/Arch/PackageArchTest.php` | `cbea2829fd15728450acc8067158192077328fd2` | Keep | Package-specific architecture constraints. |
+| `tests/src/FilamentReferences/ReferenceResourceTest.php` | `6a007e4bd80ffc879e1bd228818aebee410e9774` | Keep | Plugin toggle, readonly capabilities, owner query, contributor allowlist and navigation. |
+| `tests/src/FilamentReferences/ReferenceRuntimeTest.php` | `98a76cb1bcae91a6d5a9d4e8d4bdafba4bda862f` | Keep | Livewire CRUD, stale context, bounded media, contributor validation, read-only direct execution and loaded-query budget. |
+| `tests/src/FilamentReferrals/FilamentReferralsTest.php` | `6dc20821bd8a5ca16070b002e5877d7605246dbf` | Keep | Distinct create/edit, disabled fulfillment drivers, scoped lists/stats, private token/contact and lifecycle behavior. |
+| `tests/src/FilamentTicketing/Architecture/FilamentTicketingArchitectureTest.php` | `ccff10f001dbe25ae548a91381ad89695f18aa68` | Keep | Package-specific architecture and navigation schema. |
+| `tests/src/FilamentTicketing/Feature/ResourceOwnerScopeTest.php` | `8264e519e6dd312bc8cef39cb2e1ef790017898b` | Keep | Resource owner queries, UI view and direct child-write boundaries. |
+| `tests/src/FilamentTicketing/Feature/TicketTypeRulesTest.php` | `c71e61cc9d89cbc46fc20a11856d46bbe890ee11` | Keep | Monetary rounding, overflow, permissions and quantity limits. |
+| `tests/src/FilamentTicketing/Feature/TicketTypesRelationManagerTest.php` | `a0ba2c9f5cad8c0abfc8893fa67b6922976626af` | Keep | Fixed host versus standalone selection, shared table and extensibility. |
+| `tests/src/FilamentTicketing/Feature/TicketableGuardTest.php` | `5a0a2076187eb5cdfa0a72887ce80e0b7f19c5f2` | Keep | Distinct malformed, unregistered, foreign, inherited and global host cases. |
+| `tests/src/FilamentPromotions/Architecture/PackageArchTest.php` | `0871c1d55c7e08787cc8fa926af94d439f0c6892` | Keep | Package-specific architecture. |
+| `tests/src/FilamentPromotions/FilamentPromotionsPluginTest.php` | `489372bcc6e0cb7171181abaaf43e931e7a84887` | Strengthen | Assert resource and widget registration instead of only construction and identifier. |
+| `tests/src/FilamentPromotions/PromotionAnalyticsWidgetsTest.php` | `772f9178ad7b05418a7fb7473cde6c83e0abb171` | Keep | Exact monetary aggregates, chart ordering and owner isolation. |
+| `tests/src/FilamentPromotions/PromotionIssueGuardsTest.php` | `425edc4c842bae7cf0f70fd8e874773de8c9eabb` | Consolidate | Badge count keeper also verifies query cache and exclusion of inactive promotions; minimize cap fixtures. |
+| `tests/src/FilamentPromotions/PromotionOwnerActionGuardTest.php` | `58f010d2b01a68a06a558c6806b04403ece4460a` | Keep | Promotion-specific owner guard integration for foreign, missing and global context. |
+| `tests/src/FilamentPromotions/PromotionResourceTest.php` | `f15d25ad8fdb4ede2341a33b1510c3442f54aa71` | Consolidate | Remove duplicate positive badge count; retain null badge, CRUD and issue integration. |
+| `tests/src/CommerceSupportMigration/SettingsBaseTableMigrationTest.php` | `40cb209fec822fbac8259f862f9b80d6a0ecc99a` | Relocate | Move unrelated ticket and event pricing assertions to relevant suites; preserve migration behavior. |
+| `tests/src/CommerceSupportMigration/SettingsMigrationPathTest.php` | `6ed72c9c03408c4b89c2027a4a3fedfa9c2cf4db` | Keep | Separate process provider ordering and config/route cache integration. |
+| `tests/src/Ticketing/Unit/PricingModeResolverTest.php` | `86ca83019054be9f7f4303c418047c8dce92ed2a` | Consolidate | Mixed-mode test now includes direct paid and free ticket assertions from unrelated migration suite. |
+| `tests/src/Events/EventModeScopesTest.php` | `5e78ca9dc4da4d9a765a72c585516fefc96a958e` | Consolidate | Preserve preloaded and persisted pricing derivation; one eager-load keeper now checks the exact loaded ticket and paid mode. |
+| `tests/src/Moderation/BlockEntityActionTest.php` | `b0f1cd121be3a8b6b5016caa2f6da2469a36b35f` | Consolidate | Persisted explicit action and configurable defaults replace repeated status, metadata and existence checks; actual transaction rollback retained in regression suite where applicable. |
+| `tests/src/Moderation/BlockTest.php` | `94cc87a9d3e3212a6fab1f814c65434aeec11a1f` | Consolidate | UUID creation already covered by minimal model case; combine active and expired scope fixtures. |
+| `tests/src/Moderation/EnumsTest.php` | `4825882a2d56d0eb0a49835574d5cba27fa659ce` | Keep | Serialized enum values and nonempty labels are public contracts. |
+| `tests/src/Moderation/HasBlocksTraitTest.php` | `6889574facaf8097ccf0bc7d14b945e231358646` | Consolidate | Exact unblocked IDs replace duplicate scope query; re-query active relation to avoid false cached pass; retain lifecycle and cross-owner safeguards. |
+| `tests/src/Moderation/HasModerationActionsTraitTest.php` | `7995329088fc286f4d7a2e150f56d6e71837e62c` | Keep | Global moderation action and foreign actor rejection through public trait API. |
+| `tests/src/Moderation/InstallationTest.php` | `b32ae804ffdd180e91940fc579f57d80ee0bb0da` | Consolidate | Combine config/helper and singleton checks; retain provider boot, model key/table and physical schema/index contracts. |
+| `tests/src/Moderation/ModerationActionTest.php` | `b3aff0f6da2bf9f3bd27f507adfadd194e80ea2e` | Consolidate | Minimal persisted action covers generated UUID and nullable actor; retain casts, morphs and custom table. |
+| `tests/src/Moderation/OwnerIsolationTest.php` | `579db394a19232856fbfe919df548869c4f12e63` | Keep | Both owner contexts, guarded ownership and separate tenant/global block expiry. |
+| `tests/src/Moderation/RegressionTest.php` | `69ae4f9d997cfef64e6fa95dde08e7d1c6a17b32` | Strengthen | Verify only one record after extension; preserve changed reason idempotence, expiry, actor/target guards, cancellation and payload limits. |
+| `tests/src/Links/Arch/PackageArchTest.php` | `fcf17c73967f88a9fee86b9934df817ea78de05e` | Keep | Package-specific architecture and dependency boundaries. |
+| `tests/src/Links/BrandedLinkTest.php` | `6d58861c005234dbc604273574a199d7324607f8` | Keep | Branded vs short route namespace, malformed handles/styles and click persistence. |
+| `tests/src/Links/ConsumerSeamsTest.php` | `53124791e5fb4feccd2eadc2e943b9aa6feb22a6` | Consolidate | Expiry keeper verifies event exclusivity and zero clicks; clarify subject test; retain signed URLs and consumer parameter precedence. |
+| `tests/src/Links/FallbackAndSubIdTest.php` | `9bfe7e9ccabbec362fd314b3647c26ebdaa629a8` | Consolidate | Sub-ID forwarding and persisted properties share one HTTP request; deactivation gone response covered by lifecycle test; preserve fallback validation. |
+| `tests/src/Links/InstallationTest.php` | `17e9152d798b9c8b07c6934068fdb7540cfd19b5` | Keep | Provider, loaded config, physical schema and declared dependency; correct misleading publish test name. |
+| `tests/src/Links/LinkLifecycleTest.php` | `58de04598dcbe7364a82dd0e513a89769e2810b7` | Consolidate | Remove redundant expiry HTTP test; strengthen prune to prove exact old/recent row disposition; keep stale counters, limits and rollback. |
+| `tests/src/Links/ManageLinksTest.php` | `c010c06f56bb03364fd73f1bb8db7c2076a52220` | Keep | Management action contracts, input validation, deletion hooks, subject immutability and cancelled mutations. |
+| `tests/src/Links/OwnerIsolationTest.php` | `534fbf5999ecad1d99b2d5bfbc8ae33e647db45f` | Strengthen | Create a real click before testing owner visibility; assert global deletion actually removed row; preserve context and fallback isolation. |
+| `tests/src/Links/RedirectTest.php` | `146d11e74e9edde493fc7edf9e25e2617c304111` | Keep | Different query-byte preservation and precedence paths, bot/privacy behavior, malformed inputs and tracking-failure races. |
+| `tests/src/FilamentCommerceSupport/Arch/PackageArchTest.php` | `f3b86e5ab1151e40bb887684fb7803e7923c0934` | Keep | Package-specific architecture and public contract boundaries. |
+| `tests/src/FilamentCommerceSupport/AuditsRelatedStateChangesTest.php` | `822aee4cb253c2a789acf03e6c053f2f7cce76e9` | Keep | Audit event old/new snapshots, no-change suppression, contract eligibility and locked frontend state. |
+| `tests/src/FilamentCommerceSupport/FilamentCommerceSupportTest.php` | `19e248249ebb56aed28ecdceb62caa930bfa4f30` | Consolidate | Remove weaker disabled plugin registration duplicate; group merge verifies exact existing and added configuration together. |
+| `tests/src/FilamentCommerceSupport/ManageCommerceNavigationTest.php` | `7131160edb65a3eaa6f1a612186fc35c2517c1db` | Keep | Settings form canonical group resolution and default hidden state. |
+| `tests/src/FilamentCommerceSupport/ManageExchangeRatesTest.php` | `f32cf4de4b4009dfff6bb78c5086f63ae6c79195` | Keep | Distinct permission checks, form/action wiring, storage failures, normalization and immutable exchange history. |
+| `tests/src/FilamentCommerceSupport/NavigationConfiguratorLifecycleTest.php` | `2560082fe75bf73ea55841100e83ed2b76d690c4` | Keep | Settings-saved lifecycle and long-lived worker recapture regressions. |
+| `tests/src/FilamentCommerceSupport/NavigationRegressionTest.php` | `6e77c40c7f93a80efc65237cac8ab90ff89e0e12` | Consolidate | Search already exercises enum option construction; strengthen malformed sidebar expected structure, preserve registration combinations and validation guards. |
+| `tests/src/FilamentCommerceSupport/ReferenceDataResourceSecurityTest.php` | `514ea72447e1f6eef592a1afe640f1bd9ec29ff4` | Keep | Read-only and writable policy, per-resource flags independent of navigation engine. |
+| `demo/tests/Feature/BillingOwnerScopingTest.php` | `a67b2593710499c8409068893ccba12032a89423` | Consolidate | Both foreign single-product routes share one product and owners; tracker and absent Stripe endpoints distinct. |
+| `demo/tests/Feature/CheckoutDemoModePaymentTest.php` | `3e935d4d6e150a5dc6af248bc629ca5d6c67871b` | Keep | Demo gateway selection, callback/order creation and repeated cart write regression. |
+| `demo/tests/Feature/CheckoutGrowthIntegrationTest.php` | `c1fde17cbfefc86d21b0124a923703a42f76695b` | Keep | Experiment rendering without cookie and persisted attribution with cookie are distinct. |
+| `demo/tests/Feature/CheckoutIntegrationTest.php` | `30e83bc940c44e04e5164ada86239229ff68faf3` | Keep | Real gateway request composition, exact totals and prepayment isolation; separate voucher payload branch. |
+| `demo/tests/Feature/CheckoutSubtotalDisplayTest.php` | `ac9acf3df70dbd59ec247614f66a200959be767f` | Consolidate | Fixed voucher cart and checkout rendering share fixture, keep both view assertions and separate percentage/free shipping branches. |
+| `demo/tests/Feature/ExampleTest.php` | `db2797b4e8f3613ba0d1ec0835409d15cdc5a24f` | Keep | Unseeded storefront route smoke case differs from seeded Signals and showcase scenarios. |
+| `demo/tests/Feature/FilamentAdminDashboardSmokeTest.php` | `8446b0f63edd48fbe1af7533b4e47ff454bdfbc0` | Keep | Admin dashboard without explicit demo owner session differs from seeded showcase route. |
+| `demo/tests/Feature/FilamentAuthzAndDocsNavigationBadgesOwnerScopingTest.php` | `9a1069e44011861465935b000a66fc58159a8599` | Keep | Docs badge counts pending and overdue in host app; single-tenant integration. |
+| `demo/tests/Feature/FilamentInventoryAndCustomersNavigationBadgesOwnerScopingTest.php` | `d68f345a5026b555e0c5706321ec9cf2c062cf17` | Keep | Cross-tenant inventory/location/customer counts with asymmetric data. |
+| `demo/tests/Feature/FilamentLivewireInterceptMessageShimTest.php` | `d96923796c2c02e02f07bb3afcdd5cd5938b371b` | Keep | Current demo intercept-message shim contract; removing implementation itself is separate scope. |
+| `demo/tests/Feature/FilamentOrderResourceOwnerScopingTest.php` | `9630e24ae8bd15067ceccfea1da4971df30ed83c` | Consolidate | Combine badge and list fixtures; no-owner test now uses actual existing records. |
+| `demo/tests/Feature/FilamentOrdersAndVouchersNavigationBadgesOwnerScopingTest.php` | `148d5a4f6848b7381e5f7c919c37a4c95a2f6434` | Consolidate | Remove duplicate OrderResource badge; retain fulfillment state count and voucher/wallet integration. |
+| `demo/tests/Feature/FilamentPluginNavigationBadgesOwnerScopingTest.php` | `8ef3124756398ad51f30ab5cdc8be3ff5a030e24` | Keep | Host product/cart cross-tenant badges and independent counts. |
+| `demo/tests/Feature/FilamentPricingAndAffiliatesNavigationBadgesOwnerScopingTest.php` | `a7deab5e61e003641c3992d62f24cdfc3197b314` | Keep | Promotion and affiliate fraud host badge integration. |
+| `demo/tests/Feature/FilamentPromotionsAndDocsShowcaseTest.php` | `b3d54c4571fbd2423de7f8c7621850ddb2346780` | Keep | Seeded storefront admin pages and exact showcase rows. |
+| `demo/tests/Feature/FilamentRoleBasedPanelAccessTest.php` | `905058eb38516e84c2fc498e6a0ab54e2727c1d9` | Keep | Roles, widget permissions and direct route denial distinct; role management. |
+| `demo/tests/Feature/FilamentWidgetsOwnerScopingTest.php` | `2d634df3389ba8503ec8b5f1dce28e8db3af748e` | Keep | Host widget queries and amount formatting, revenue aggregates. |
+| `demo/tests/Feature/MyOrdersOwnerScopingTest.php` | `c6d8756f0a3c06aca5a07db4dc5f663b9db5efed` | Keep | Order list visibility and direct success page foreign/own access. |
+| `demo/tests/Feature/OwnerScopingTest.php` | `1d61e48223a747db0a9a903a841acaff738e40ca` | Keep | Demo configured product owner read/write isolation, not identical to package test environment. |
+| `demo/tests/Feature/PaymentCallbacksOwnerScopingTest.php` | `07405e002bfad974a3572b319238623e6a3a72af` | Consolidate | Combine denied callback routes, foreign mutation attempt, persisted unchanged status, and own success access. |
+| `demo/tests/Feature/PaymentSuccessWebhookSimulationTest.php` | `a2a0a7b8c470344f0d6f30da729c011c35de2eb0` | Keep | Simulated and real purchase replay, persistence and partial payment shipment guard. |
+| `demo/tests/Feature/ProductsCategoriesOwnerScopingTest.php` | `0ad1bc9c7febeb60dadae85cc9244f4786908e10` | Keep | Host catalog list, category filter and direct foreign slug access. |
+| `demo/tests/Feature/TrackingOwnerScopingTest.php` | `de9fa43e8f80fbfd21a72404a6aa298788a3e271` | Keep | Foreign shipment isolation, order ID search and event location rendering. |
+
+| `tests/src/FilamentContacting/ImporterAuthorizationTest.php` | `5e05a70b752f96edfdabb0ef5d7e16263dafb19e` | Keep | Separate read-only and policy-denial paths across both importers. |
+| `tests/src/FilamentContacting/ImporterOwnerIsolationTest.php` | `76b71f5c080b1ee3ebbc551e628947bc42ec93f8` | Keep | Foreign owner row rejection and persisted absence of forged contact. |
+| `tests/src/FilamentContacting/RepeaterSchemasTest.php` | `e9278f3898ed5ca888d779dbb249020788919230` | Keep | Phone fill/save/comparison semantics and actual profile link behavior. |
+| `tests/src/References/HasReferencePartsTest.php` | `0bb8d6db4f38206a00ac12aa3cb7993caa303ea5` | Consolidate | Single-part lifecycle retains enum/string retrieval, absence, overwrite and removal; multiple-part and label contracts separate. |
+| `tests/src/References/ReferencePostgresConcurrencyTest.php` | `84c2e3e4743dadf5e08bc3459bf888dd24f31f52` | Keep | Independent connections prove hierarchy locking without blocking ordinary edits. |
+| `tests/src/References/ReferenceTest.php` | `67d6962a0d4a7e19614c78225fe6188f9a9d9710` | Consolidate | Persisted attributes, UUID, strict integer/enum casts and slug lifecycle grouped; owner scope and full subtree media removal retained. |
+| `tests/src/FilamentRewards/FilamentRewardsTest.php` | `31d8e1bd0befd63e1f907b4ea2fdd9548b23a8b0` | Consolidate | Remove redundant class existence before page call; combine navigation configuration while retaining scope, authorization and financial APIs. |
+| `tests/src/Contacting/Arch/PackageArchTest.php` | `996a05cfe26d725680e8352116cc50d8d7b3be29` | Keep | Package-specific architecture constraints. |
+| `tests/src/Contacting/OtherTest.php` | `4081a7b3149dca1a9b8822e518d5573332dfe662` | Keep | Empty link result, migration constraints and mass assignment protections are separate contracts. |
+| `tests/src/Contacting/TraitTest.php` | `c82f8481c37a349088669bd431a874ef4e3c9dc3` | Keep | Explicit public trait method surface; defer removal until all method behavior keepers verified. |
+| `tests/src/Contacting/NormalizerTest.php` | `0bda8eef7b7fbf3b7608b1deef05a8924953ca6d` | Keep | Different input types, invalid/null and country-aware normalization. |
+| `tests/src/Contacting/DiscoverWebsiteSocialProfilesActionTest.php` | `04894c6671dd465d177014c4150ad5d620b8f560` | Keep | Direct/extracted/fetched URLs, driver substitution and credential rejection. |
+| `tests/src/FilamentChip/Arch/PackageArchTest.php` | `2af5286d83ae1ce172b6164c0003aad026d04327` | Keep | Package-specific architecture constraints. |
+| `tests/src/FilamentChip/Feature/ServiceProviderMacrosTest.php` | `cf8908b59e9180eec1cfb8f2e1d27fcbe9d816c0` | Consolidate | Registration and invocation checks share one provider boot; preserve all four macros. |
+| `tests/src/FilamentChip/Unit/BaseChipResourceTest.php` | `ce10d56b48bedda958fd7e287b1cf2b0f8625cc7` | Keep | Scoped badge data, config and polling behavior through base resource. |
+| `tests/src/FilamentChip/Unit/FilamentChipPluginTest.php` | `1e479782449ffe3bf58232fef7159ecc898a0840` | Keep | Default registration versus explicit developer-resource list are distinct. |
+| `tests/src/FilamentGrowth/DuneBoundaryTest.php` | `f2826c843f092d4a85c17ccba0e7043837858f59` | Keep | Package-specific strict types, host boundary and reverse dependency guard. |
+| `tests/src/Promotions/Architecture/PackageArchTest.php` | `cbc44073cd47dc514d2ba5a0c4ec4adb4678eece` | Keep | Package-specific architecture and dependency constraints. |
+| `tests/src/Promotions/PromotionTypeEnumTest.php` | `04b292f4b3d13d7c647e3046f6aa78750b376567` | Consolidate | One formatting contract preserves all six exact outputs. |
+| `tests/src/Promotions/PromotionModelTest.php` | `387961893609bf42f60c2db606d897d13f0fc969` | Keep | Auditing contract, creation, minimums, usage and stacking; compare remaining persistence cases in later suite pass. |
+| `tests/src/Promotions/PromotionModelExtendedTest.php` | `599eaa9e6be3a2d46e734b3c6e830bcecab986e7` | Consolidate | Move both discount rounding and cap regressions from separate file into calculateDiscount group; retain all owner and validation cases. |
+| `tests/src/References/ReferenceDeletionTest.php` | `58f0bc8977f61851d1ccbf79b14acc2869d4dd95` | Keep | Independent cancellation, rollback, deferred events, connection, owner context, media preservation and query-budget regressions. |
+
+| `tests/src/Cashier/Unit/BillableTest.php` | `65e6ba0f3f46eb5697503f557839be6a96ba24a3` | Consolidate | Persisted null, active and expired trial states share one user lifecycle. |
+| `tests/src/Cashier/Unit/CashierTest.php` | `fe6c8ea71440524663fc5b85b931d254e20de8a7` | Consolidate | One configuration contract and independent deactivation toggles; strengthen resolved manager identity. |
+| `tests/src/Cashier/Unit/FacadeTest.php` | `f33a2cab7d10589a9c2a4cacaf123f20a56cdcb2` | Keep | Separate facade forwarding and gateway config/support contract. |
+| `tests/src/Cashier/Feature/ServiceProviderTest.php` | `9b39952401ffe824659cc97403bef720a4c75e4d` | Keep | Provider bindings and real migration publish/autoload behavior. |
+| `tests/src/Cashier/Unit/GatewayHealthDriverTest.php` | `070b6430a2ba2ad4a3dc0034de314ce5332f2481` | Consolidate | Unconfigured probe and credential fingerprint share driver and config; retain unrelated credential rejection. |
+| `tests/src/Cashier/Unit/GatewayManagerStripeIsolationTest.php` | `ffd14aa5d5013d85192455bb78c009f9bff9da7b` | Consolidate | Detector availability and manager support share installed-package contract. |
+| `tests/src/Cashier/Unit/GatewayRetrievalExceptionTest.php` | `efe6e274687a00eded50a98b1b8cceaff12f284a` | Keep | Stripe not-found vs transport failure and CHIP transport failure are distinct. |
+| `tests/src/Cashier/Unit/ChipCheckoutTest.php` | `3dcfeaff734768fe96e226db0a7037f9515f3971` | Keep | Overdue and released are independent payment state mappings. |
+| `tests/src/Cashier/Unit/MassAssignmentTest.php` | `aaab157d224cb1cb171b8ab346854f8db0c277ac` | Keep | Immutable unified DTO boundary, not a framework model test. |
+| `tests/src/Cashier/Unit/AdditionalExceptionsTest.php` | `4d90851dba2259b849d9bc547c6024ef99b50c2f` | Consolidate | Exception message and item payload contracts grouped by exception family. |
+| `tests/src/Cashier/Arch/PackageArchTest.php` | `7e28419b9f8faab8fb92215fefacde035c651961` | Keep | Package-specific architecture. |
+| `tests/src/Authz/Arch/PackageArchTest.php` | `6e116e7a30e13ead310fc69dabde5df91f344696` | Keep | Package-specific architecture. |
+| `tests/src/Authz/Unit/SuperAdminCommandTest.php` | `04bb29719d2f784080d48bb8ab3953aca66e0f3b` | Keep | Successful global role assignment and rejected explicit invalid panel with no grant. |
+| `tests/src/Checkout/Arch/PackageArchTest.php` | `8e2a67f68e8ea86195864c3db65c83a1a7164e74` | Keep | Package-specific architecture. |
+| `tests/src/Checkout/CheckoutSessionActivityCoverageTest.php` | `b74c57d67132529c25059f69c9b1d35acb03c1b5` | Keep | Explicit activity logging contract; compare runtime coverage before considering removal. |
+| `tests/src/Checkout/StateTest.php` | `f9ecde7a90f96b03d1a1d183bafdbd95a0e184ac` | Consolidate | Both processing transition permissions share one state instance; stale cast sync retained. |
+| `tests/src/Cashier/Unit/CustomerInvoicesQueryTest.php` | `b9d3097d6327a3cc13c0a0b978b6fe167ad12f68` | Keep | Global cross-gateway sort before merged limit. |
+| `tests/src/Cashier/Unit/InvoiceCustomerScopeTest.php` | `20088686bbc3340c41956097ecd36670204503f1` | Keep | Customer identity checks and no-provider-call guard for both gateways. |
+| `tests/src/Cashier/Unit/StripeInvoicePaginationTest.php` | `8dfd83547013e24216fbbf44dd3b94d15af566fe` | Keep | Bounded cursor pagination beyond 100 and exact Stripe requests. |
+| `tests/src/Cashier/Unit/ChipPaymentRedirectTest.php` | `d1f6bbe6d43c1ff8034fa4ce03dd11b8483fbd06` | Keep | Missing/valid CHIP redirect and completed refund DTO contract. |
+| `tests/src/Cashier/Unit/StripePaymentRedirectTest.php` | `8e9658e9eced06a59dc151d01389b4eef18e1178` | Keep | Stripe-specific next-action format and missing redirect failure. |
+| `tests/src/Cashier/Unit/WebhookEventsTest.php` | `66c6641a8b5ce1cbf7a6e6dfe617ce199ff6eed0` | Consolidate | Preserve payload, gateway, request and both type key mappings plus missing type. |
+| `tests/src/Cashier/AdversaryChipGatewayRetrievePaymentTest.php` | `0e1f0d2bcabc04cef974d8eb415daa7d6788e42e` | Keep | Unmocked gateway foreign payment rejection at client boundary. |
+| `tests/src/Checkout/BuildCheckoutSessionViewDataTest.php` | `7365403bbb0932da48e4d65c6f1e4d9f1cb20b53` | Keep | View projection and public cart reference fallback are independent. |
+| `tests/src/Checkout/CartSnapshotTest.php` | `308af98e84ec306071e4ce9781123c87f5988976` | Keep | Checkout integration captures cart metadata and snapshot structure. |
+| `tests/src/Checkout/CheckoutSessionLookupTest.php` | `8f55d35a7cf90ef966c9150a789305b724e3213c` | Keep | Exact owner and order lookup, malformed identifier zero-query guard. |
+| `tests/src/Checkout/ContextualCheckoutValidationTest.php` | `3680aecfc0ec5f67327a966b7d1a9d8fee18840c` | Keep | Context selection becomes unavailable after add; real checkout step fails. |
+| `tests/src/Checkout/ScopedCapacityCheckoutStepOrderTest.php` | `f8b29082a1f15e3d47fd6eb4d94dc651671ab075` | Keep | Dependency ordering of reservation, payment, order and capacity commit. |
+| `tests/src/Checkout/SessionDataTransformerTest.php` | `1580af985fd8879d85785fa59dc464412d8aa7c9` | Keep | Address mapping and empty input handling. |
+| `tests/src/Checkout/TaggedPaymentProcessorsTest.php` | `d70a1d1e389ce52b9035f5e0fb9b3f84d086aa69` | Keep | Public optional provider registration seam. |
+| `tests/src/Checkout/UnsupportedCallbackTest.php` | `a0fe474b8059ffa528d3dd7b2aae3bd19cc95b1d` | Keep | Unknown callback does not mutate status or compensate. |
+| `tests/src/Checkout/ValidatePromoCodeActionTest.php` | `8dd7f4f711cbc00929399f4706b5b9477b595a28` | Keep | Free shipping zero discount, promotion eligibility and expired voucher reasons. |
+
+| `tests/src/Contacting/ContactMethodTest.php` | `e56db39a05655ebd9009515558e74d03718e8216` | Consolidate | Group normalizer dispatch cases without dropping channel inputs; correct mislabeled constructor case. |
+| `tests/src/Contacting/ContactSnapshotTest.php` | `848375a2340bdd43439b2c12fa41fbe02f6e0f66` | Strengthen | Read stored contact and social snapshots by ID; verify lineage and source owner. |
+| `tests/src/Contacting/ContactingNullRateOwnershipTest.php` | `a42ec563ad82cf2c51d4e60e64501d3bc6cc590c` | Strengthen | Exact expected identities for all three integration reads replace a three-sample nonempty threshold. |
+| `tests/src/Contacting/CrossTenantIsolationTest.php` | `9ae1b8d2ced7113fac54839b8510f12c047174e2` | Keep | Both tenants' exact visible IDs and separate raw-model, trait and snapshot write boundaries. |
+| `tests/src/Contacting/Database/MigrationIndexesTest.php` | `07cea2d4fe8a8c0ad4a671699f1c2fcf98a955be` | Keep | Direct duplicate-write database constraint and dirty-data preflight distinct from application demotion. |
+| `tests/src/Contacting/RegressionTest.php` | `e7fd23ec44474eb2c44c3d3ca6f8da2c37fcd196` | Keep | Independent field preservation, verification, owner isolation, unsafe links, cancellation, rollback and cascade regressions. |
+| `tests/src/Contacting/SocialProfileConfigTest.php` | `f4acecc0ac6c3da4094a508862339b730e203f2a` | Consolidate | Each platform dataset exercises complete URL prefix/suffix, build and extraction contract once; preserve noncanonical and malformed URLs. |
+| `tests/src/Contacting/SocialProfileTest.php` | `a3049d7369b7751ebc41944c8027087890e3721b` | Strengthen | Verify exact primary record identity and raw DTO URL; preserve direct model update behavior. |
+| `tests/src/Promotions/Feature/PromotionsOwnerScopeConsolidationTest.php` | `3d58df08c312e092440715246ef8d10533820a05` | Keep | Read/write scope divergence and atomic mixed-owner deletion batch. |
+| `tests/src/Promotions/PromotionCreationRulesTest.php` | `dafb9953338fe21218fa7001491e72f3abba7770` | Strengthen | Check stored creation and compare guarded updates against pre-update attributes, not potentially mutated input. |
+| `tests/src/Promotions/PromotionDeactivationTest.php` | `70bcef592fd146a593ccfe669bb67a0d8993a157` | Consolidate | Share ended/live fixtures across public activity attribute, data_get and query scope; preserve disabled and capped behavior. |
+| `tests/src/Promotions/PromotionSchemaTest.php` | `ccc8b64479cf2e2db91546f117345e3a1650b27e` | Keep | Scoped schema detection, index structure, direct uniqueness and DB cascade; database engine migration belongs to PR85. |
+| `tests/src/Promotions/PromotionListenersTest.php` | `4340fa94422a235488e9973431bd30330a0790cb` | Keep | Distinct paid/free event and foreign-owner usage, plus actual listener registration. |
+| `tests/src/Promotions/PromotionServiceBehaviorTest.php` | `c5ac14dbe652bda5942871f72a4a07a24bb53776` | Strengthen | Require positive eligibility before a paid order blocks the promotion; preserve clock and atomic increment regressions. |
+| `tests/src/Promotions/PromotionInsightsScopingTest.php` | `511aa034b01839c22d0b0637e38b3a93b63397a0` | Keep | Asymmetric owner counts, reused cache isolation, attribution parsing and missing versus explicit global owner. |
+| `tests/src/Promotions/PromotionUsageDedupTest.php` | `7ad935ac513209e683614eefaa958b2aaf70a773` | Keep | Replay idempotence, stamp rollback, global/foreign rules, malformed amounts and same-owner order identity. |
+| `tests/src/Promotions/IssueVouchersFromPromotionTest.php` | `31a0034a013b049e291c16d16831f98af5da4ea0` | Keep | Distinct persisted issuance, global and single-tenant contexts, collision retry, connection guard and batch rollback. |
+| `tests/src/Promotions/PromotionCustomerLimitTest.php` | `a331ef28bf62a66b9ae2de24e12d7dc4dbafc158` | Consolidate | One guest query covers capped denial and unlimited eligibility; preserve performance, invalid IDs, statuses and allocations. |
+
+| `tests/src/FilamentContacting/RegressionTest.php` | `a2b24cb8dd092b0237aa2494c976d3206e21b258` | Consolidate | Reuse header-action helper, remove unneeded country-filter persistence fixtures and inspect each resolved importer record once; retain UI, policy, owner and URL guards. |
+| `tests/src/Events/Architecture/EventsArchitectureTest.php` | `f09793f3c05e867a1b3c5419444c45ba2aa4f7ba` | Consolidate | Remove exact duplicate Pest host-namespace rule from PackageArchTest; preserve wider raw PHP scan including config, resources and institution dependencies. |
+| `tests/src/Events/Architecture/PackageArchTest.php` | `3c029fa35e9915c63f877953bc543d9d183d339b` | Keep | Canonical architecture rules including contracts, feature boundaries and host dependency rejection. |
+| `tests/src/Events/DefaultEventDisplayTimezoneResolverTest.php` | `84b0879b4a01dab40c2d0cf5e53dee89d88be022` | Keep | Explicit timezone preference versus configured fallback. |
+| `tests/src/Events/EloquentEventSearchEngineTest.php` | `1d2036606e5ea7518a8d61610b3f9a23798d0cbd` | Keep | Unsafe sorting fallback and explicit versus default hidden visibility. |
+| `tests/src/Events/EventCatalogScopeStartTest.php` | `941b960f567dfdb07d6164ff8fdf4bdf4731e41e` | Keep | Earliest occurrence and unscheduled event under strict attribute access. |
+| `tests/src/Events/EventMetadataHelpersTest.php` | `cb029ecb6a0ba07ce66aa2a047cc0f4549ffcfee` | Strengthen | Assert stored title update does not alter metadata identity. |
+| `tests/src/Events/EventNotificationDispatcherResolutionTest.php` | `44ee412ec7f67a4beadec867c1a13c3bc3921967` | Keep | Container binding integrates communications dispatcher contract. |
+| `tests/src/Events/FulfillmentListenerRegistrationTest.php` | `d0f7d5f0e7da7f66fe7e528d6acccdd079744694` | Keep | Actual event listener registration rather than direct invocation. |
+| `tests/src/Events/RecordAgentTicketSaleActionTest.php` | `8a21a6d34176a6c5450e2ec1352d05ea2d1cb4a7` | Keep | Capacity exhaustion independent of available inventory. |
+| `tests/src/Events/Regression/AssignmentRequestApprovalGuardTest.php` | `715863836f47a6f69fbc0f2a128ae1c9fb02b322` | Keep | Double approval and stale deleted request are independent. |
+| `tests/src/Events/Regression/FreeRegistrationIdempotencyTest.php` | `6b2e731b22a37c8aa39376b98faa2a644f500a6c` | Keep | Idempotent batch identity and single confirmation dispatch. |
+| `tests/src/Events/Regression/RefundScopeGuardTest.php` | `58aa4e5fb61365dc54d157dfca9bea0da71cc52b` | Keep | Cross-event refund rejected before authorization. |
+| `tests/src/Events/Regression/SelfReferencingTableAliasTest.php` | `83337395d17b6a3a5e0902731178a2a108f71f2e` | Consolidate | Keep per-model table override; duplicate eager-load assertion moved to stronger EventModeScopes keeper. |
+
+| `tests/src/Events/EventOccurrenceCapacityTest.php` | `0e43ea1cf521a7d586bfbfb80fb741ea0c11cb2e` | Keep | Capacity computation with pending, no-show and completed participant statuses. |
+| `tests/src/Events/Regression/ClassificationRaceAndUpcomingQueryTest.php` | `b0b73d194e746230025e577aca7e0966b5c5637f` | Keep | Transaction remains usable after duplicate sync and exact next occurrence ordering with exclusion. |
+| `tests/src/Events/EventMediaTest.php` | `15e7cc3933a9e49b24c6ed60f987489476089d3e` | Keep | Scope-specific collections, conversion profile, configurable replacement and structured media relationship. |
+| `tests/src/Events/MigrationLintTest.php` | `40e39ac56aac08eb9f892d3c3135cc7d3b0b28af` | Consolidate | Scan each migration once for UUID and prohibited schema patterns; retain dedicated index and inherited defaults assertions. |
+| `tests/src/Events/OwnershipExceptionsMachineCheckTest.php` | `d2b0a7e4accca2be4b9a4a9e260289051869df9a` | Keep | Exact allowlist of intentionally unscoped event models. |
+| `tests/src/Events/EventRegistrationScopeTest.php` | `ce3077e4c0bbcd62a0a2c6d090fcb07ad577b5d4` | Keep | Free/optional, open-door and required predicates plus persistence identity projection. |
+| `tests/src/Events/EventChangeChainTest.php` | `0aa9487ed7a756ee47cd5ff32afa82b31cef8395` | Keep | Cancellation log/update without recipients and actual communication dispatch with recipient are distinct. |
+| `tests/src/Events/EventTicketTypePricingConsistencyObserverTest.php` | `4a2e77f05e1b622fa891c9fa509379bdd7edce65` | Strengthen | Check exact persisted prices and absence after typed exceptions; retain event, occurrence, session and mixed-price boundaries. |
+| `tests/src/Events/Regression/SubmissionConversionAndModerationLockTest.php` | `7718e2a8336fe615cad99c4cc8916f7784fe0e11` | Keep | Duplicate conversion/approval and missing attached event failures. |
+| `tests/src/Events/EventLifecycleWorkflowTest.php` | `bf855caebbde4bd11fbd1eed4432e930aa1b5ac0` | Consolidate | Canonical publication keeper and one archive reload; retain all transition and error branches. |
+| `tests/src/Events/EventSessionRelationsTest.php` | `56bd87f66c77d80958af3a73a9b824b6223d8d80` | Strengthen | Assert exact relationship IDs and persisted demotion of former primary. |
+| `tests/src/Events/BatchCreateOccurrencesActionTest.php` | `f6bb24a797cfdc1348a37fbc1460305ee3f9b35c` | Consolidate | Single three-occurrence batch verifies omitted, explicit and blank ticket-code behavior. |
+| `tests/src/Events/Regression/TemplateScopeAndOverrideGuardTest.php` | `47c9699f28a21dea4f8a8606ad9e297e60917c45` | Strengthen | Assert unlisted override is ignored as well as normalized title; retain guarded and foreign-owner rejection. |
+| `tests/src/Events/EventCreationTest.php` | `f07b8279b0936231a592efa9dcefa8b7a41d6232` | Consolidate | Draft creation and occurrence identity in one test; duplicate publication moved to lifecycle keeper, cancellation retained. |
+| `tests/src/Events/Regression/PromotionAndWaitlistOrderingTest.php` | `14372af7316a523e1733a0a8a9ede098db819700` | Keep | Individual and scope promotion, ordering, capacity and cancelled lifecycle boundaries. |
+
+| `tests/src/Events/ModelFactoryTest.php` | `4cf9098e305053a51c0b29bfa17e20147c379666` | Strengthen | Verify explicit persisted parent identities; reduce excessive randomly generated occurrence fixtures while retaining default and overridden starts and factory/adapter seams. |
+| `tests/src/Events/RecordHeadcountLogActionTest.php` | `f8462552a232171e130e36bcfef7b81b208e30d0` | Consolidate | Normal and minimum count persistence share an open-door event; retain independent wrong-mode, non-open-door and cancelled persistence guards. |
+| `tests/src/Events/DefaultEventOrderItemFulfillmentResolverTest.php` | `ffbda5f99c76d8e8531668d9e084d4342daa3121` | Keep | Full fulfillment identity, exact participant contact data and order item projection in single-tenant configuration. |
+| `tests/src/Events/RecordWalkInActionTest.php` | `311e9ac865e9631105bcaa9a1c4c1e331a348bc4` | Consolidate | Normal and clamped count share event/occurrence fixtures, preserving event dispatch and cancellation guards. |
+| `tests/src/Events/VenueAddressAdoptionTest.php` | `5cfdccff35e34587a50ff0ee6cbf6470bf39b2eb` | Consolidate | Canonical address data and pivot owner check from VenueAddressingIntegrationTest; preserve digital absence and event location contracts. |
+| `tests/src/Events/SyncEventOrderRegistrationsActionTest.php` | `fc2d7b6b4f141b1a224ba0a757a9d62afbd7ec8a` | Consolidate | Reload each stored state once; retain all repeated paid/free/cancel/refund transitions and unsupported event guards. |
+| `tests/src/Events/EventRefundAndTaxonomyExtensionsTest.php` | `68e2c9d284c862bb4bcf6a855a78a550b60767cd` | Keep | Nullable notification routing, active filtered terms, same-request cache invalidation and refund binding/listener. |
+| `tests/src/Events/PostgresRegistrationConcurrencyTest.php` | `914c234e6de6965af3ca257493a1dc013682daf2` | Keep | Two genuine PostgreSQL connections, last-place sibling-session lock and post-commit capacity rejection. |
+| `tests/src/Events/VenueAddressingIntegrationTest.php` | `2c99dbc43c4129e7e1a04ca344616bdb04247311` | Consolidate | Canonical default address relation covered by richer adoption test; retain configurable pivot and cross-owner attachment safeguards. |
+| `tests/src/Events/EventNotificationDispatchTest.php` | `5d4435862bfe60e8711883e69866e4af7c577307` | Keep | Direct dispatcher payload and chain integration with owner mode disabled; owner-enabled chain separately covered. |
+| `tests/src/Events/EventPolicyTest.php` | `6300fc4fbad79e919670d90177b6ea4e272681a6` | Keep | Distinct owner, public viewer, registrant, admissions, refund and submission authorization. |
+| `tests/src/Events/Regression/GovernanceAuthorizationAndConversionTest.php` | `7db6eb30482e6c14c4ae2d7adac2d6efdca3eb54` | Keep | User actor cancellation and assignment privilege, duplicate pending row and event linkage before listeners. |
+| `tests/src/Events/AssignmentRequestActionsTest.php` | `d0c8339ac9f218cbb846e5e93256577812c55877` | Strengthen | Reload request and assignment to verify persisted identities, preserving Customer actor and scoped role sync. |
+| `tests/src/Events/FulfillmentListenerOrderLockTest.php` | `77326137dd55a30fb8ca6fac4ebbc25cd4c724f7` | Keep | Terminal-state stale events, real fraud transition, lock transaction, owner mismatch and split connection refusal. |
+| `tests/src/Events/EventTaxonomyDeletionTest.php` | `d602d7d247d24b2b7f6e0dd8c57171567ac06cdd` | Keep | Cross-owner subtree protection, unreferenced sibling deletion, hierarchy relations and policy cleanup. |
+
+| `tests/src/Events/Regression/ChangeRecordAndParticipantScopeTest.php` | `619a84e9b9e0460bd476053ef6360209d3ac04f8` | Strengthen | Assert actual added and removed keys, reject caller-supplied participant IDs, verify persisted registration scope without timestamp ordering. |
+| `tests/src/Events/Regression/RefundEligibilityAndRetryTest.php` | `0d69ad8aef6eda8a1cf53a30e7a27cee7679560e` | Consolidate | Share event fixture for genuine refund restoration and non-restoration while retaining both states and tenant/deadline regressions. |
+| `tests/src/Events/EventNotificationsTest.php` | `dac344c1bd50a947654aafafc1a4db097bf18f96` | Keep | Distinct explicit notification route, welcome and ticket delivery, and queued owner context restoration. |
+| `tests/src/Events/Regression/NotificationQueryBoundsTest.php` | `d17bff9c24139c1da96aa4543be9c22820f84d8d` | Keep | Distinct recipient deduplication, query budgets below and beyond batch boundary, and integer recipient identity. |
+
+| `tests/src/Events/EventRegistrationQuestionActionsTest.php` | `87f71bb7fbd10285fad7037ee57cbb60461105ab` | Strengthen | Assert persisted updated choice options and avoid repeated reloads; lifecycle, inherited fields, validation and scoped order remain distinct. |
+| `tests/src/Events/PostgresOrderFulfillmentSplitTest.php` | `9277db994f082cd27e3ebd47f92ff26a6b781ac1` | Keep | Real split database/connection and terminal-first cases verify distinct fulfillment, idempotence and transaction boundaries. |
+| `tests/src/Events/Regression/SideEffectAndModeInheritanceTest.php` | `3a3a5b9d951c275b55bd3b205be49d282d539d1f` | Strengthen | Verify approval actually succeeds before deliberate rollback, preventing an unrelated exception from satisfying the regression; preserve inherited and cloned policies. |
+
+Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
+
+| `tests/src/FilamentChip/Feature/AccountTurnoverWidgetTest.php` | `a579cad36f040ee67caca5e4c64f6389db83ecd7` | Keep | Separate cold, warm, full failure, partial failure and company-data owner guards; retain remote-call counts and minor-unit mapping. |
+| `tests/src/FilamentCart/Unit/Pages/PagesTest.php` | `88c3069d0919fa5d1d61329559b693b15e3f3306` | Keep | Dashboard navigation configuration is a separate public page contract. |
+| `tests/src/FilamentCart/Unit/Resources/ResourcesTest.php` | `f80d601a38bdc1781cdeae008cb551d4c1be4366` | Keep | Checks all three resource registration surfaces; generic cart check overlaps partly with CartResourceConfigTest but item and condition surfaces remain independent. |
+| `tests/src/FilamentCart/Feature/Filament/CartResourceConfigTest.php` | `229d8aaa8b6b5d2c46347cceaf07bc16762387ff` | Keep | Actual navigation and route configuration, create denial and interval normalization. |
+| `tests/src/FilamentCart/Feature/Widgets/DashboardWidgetsTest.php` | `c8e0df84270883e201950211d8ba1b1f405e3548` | Keep | Uses snapshot subtotal rather than stale conflicting metadata; verifies formatted currency. |
+| `tests/src/FilamentCart/Unit/Events/EventsTest.php` | `9e10677ac4726a76c29bbc690f39538ade33bd6a` | Keep | Tests actual scalar snapshot payload across four different event types; cross-package placement merits separate infrastructure review. |
+| `tests/src/FilamentCart/Unit/Listeners/ApplyGlobalConditionsStateGuardTest.php` | `13d70c6a025400d784331801103183f5bb8049ca` | Keep | Protects against process-static request state leakage; source guard remains pending comparison with behavioral cart regressions. |
+| `tests/src/Chip/Unit/Enums/AdditionalEnumsTest.php` | `da39af578a6e891c5c9abaf678b0a08ab6498d27` | Keep | Rejects undocumented billing event and recognizes purchase events. |
+| `tests/src/Chip/Unit/Enums/FpxBankTest.php` | `be2ea36a8e866666030fc878bcbacb7de1726fc1` | Keep | Case normalization and unknown-code rejection. |
+| `tests/src/Chip/Unit/Enums/RequestClientDetailTest.php` | `e889fa3529acd27b81bd2d902d7e8e8a9ffa2664` | Keep | Exact provider-facing field values and order. |
+| `tests/src/Chip/Unit/Enums/SendInstructionStateTest.php` | `14465e65eb37733afe1557db0677b13d1097c2c0` | Keep | Deletion eligibility positive and terminal-state negative cases. |
+| `tests/src/Jnt/Unit/Facades/JntExpressFacadeTest.php` | `38ca8c97f39369a0223e3a26fbdf534790a97abc` | Keep | Actual facade binding and service alias. |
+| `tests/src/Jnt/Unit/Cart/ConditionProviderRegistryTest.php` | `a3154e3baa5fd2fc3ae14574f564ba9547cd4eee` | Keep | Cross-package service registration contract. |
+| `tests/src/Orders/ConfigurationTest.php` | `b60acbe4db1423f92c40fc5725b6615c34939936` | Keep | Public invoice company contact settings; not a framework assertion. |
+| `tests/src/CommerceSupport/Architecture/MonorepoTestLayoutTest.php` | `9329a1c218f5ac7f80143be75ab36bf764a26aeb` | Keep | Monorepo-specific directory boundary. |
+| `tests/src/Chip/Unit/Gateways/ChipWebhookHandlerTest.php` | `853f70b7c442bf9cb3b09ec640f6cf5c7edcd8a3` | Keep | Direct DTO signature verification, invalid/missing input, status mappings and related-purchase refund handling; distinct from HTTP request mapper boundary. |
+| `tests/src/FilamentPricing/Unit/Resources/PriceListResourceTest.php` | `113006591b4ff4f8675145494e01642620ee4748` | Keep | Actual resource table columns, pages and relation-manager registration. |
+| `tests/src/Chip/Unit/FacadesAndGatewaysTest.php` | `13e6ea9cf5fbf74d2dc957a918f9b7d261525933` | Consolidate | Co-locate real facade bindings; parameterize all eight HTTP request event-type cases, including blocked status and original missing-ID cases; preserve signature forwarding, parsed payload, metadata and refund. |
+| `tests/src/FilamentTax/Unit/Resources/TaxResourcesTest.php` | `0b7cdcfeac8830ece688d738a3d04955ac8d085d` | Consolidate | Parameterize class, rate and zone forms, exact column and page expectations; retain zone relation-manager contract. |
+| `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php` | `10b091a92253108fedff2569fb8851872b9c8097` | Consolidate | Build each real manager table once and retain form, columns and morph eager-load assertions. |
+
+Removed after full review: `tests/src/Chip/Unit/Facades/ChipFacadeTest.php` (blob `9d8fe9623b420030695621236e1d46d8c63a59db`); assertions retained in `tests/src/Chip/Unit/FacadesAndGatewaysTest.php`.
+
+Removed after full review: `tests/src/Chip/Unit/Facades/ChipSendFacadeTest.php` (blob `7415f2736cd9efb92728c46bdab62e2cd1a9faff`); assertions retained in `tests/src/Chip/Unit/FacadesAndGatewaysTest.php`.
+
+Removed after full review: `tests/src/FilamentTax/Unit/Resources/TaxClassResourceTest.php` (blob `8046306ebd4e929a87fd7ca8cda2f1f0f6111641`); assertions retained in `tests/src/FilamentTax/Unit/Resources/TaxResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentTax/Unit/Resources/TaxRateResourceTest.php` (blob `06a4b68c26c0e12b1060335611ff2228e1079731`); assertions retained in `tests/src/FilamentTax/Unit/Resources/TaxResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentTax/Unit/Resources/TaxZoneResourceTest.php` (blob `db0f92f6fa70aefd47f09cc15a61678f69bbfe92`); assertions retained in `tests/src/FilamentTax/Unit/Resources/TaxResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/PricesRelationManagerTest.php` (blob `359905d6b7b87c9fe5408d6c7f9e1b4966f17356`); assertions retained in `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php`.
+
+Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/TiersRelationManagerTest.php` (blob `12130cb32b193f687fc8bba1b2f3a06dfd4e2ac6`); assertions retained in `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php`.
+
+Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationTableEagerLoadTest.php` (blob `79219e848406de99eabc6ab6d8000c50d6f7e39e`); assertions retained in `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php`.
+
+| `tests/src/FilamentTax/Arch/PackageArchTest.php` | `10b8939501f56a06c4bab61a168c43d9f09b4a79` | Keep | Package-specific architecture, strict types, forbidden debugging and host dependencies. |
+| `tests/src/FilamentTax/Feature/OwnerScopingTest.php` | `9d12159308f4fdbbacf5530498539f0c1ebd19d9` | Keep | Distinct scoped resource and badge reads, certificate path/download guard and global write prohibition. |
+| `tests/src/FilamentTax/Unit/FilamentTaxPluginTest.php` | `be8c80d3fbdf7f7a2d72317cf576e4eb02308f70` | Keep | Exact enabled and disabled registration payloads; not merely plugin existence. |
+| `tests/src/FilamentTax/Unit/Policies/TaxExemptionPolicyStateTest.php` | `1a538a24027fa03d8c3dde050f79a49065ea8d04` | Keep | Lifecycle-dependent mutation, approval, rejection, renewal and download policy outcomes. |
+| `tests/src/FilamentTax/Unit/Support/FilamentTaxAuthzTest.php` | `95f8594e9989dc99cdf9421a6b3c2af7edd9c8ac` | Keep | Guest and authenticated denial and grant at actual page and action boundaries. |
+| `tests/src/FilamentTax/Unit/Support/ValidateExemptableEntityActionTest.php` | `0ec0d5c4a5c35a8778a57ab5d24ab1742fb57084` | Keep | Integer IDs, canonical aliases, missing/unregistered/foreign entities and host-approved global models. |
+| `tests/src/FilamentTax/Unit/Widgets/TaxStatsWidgetTest.php` | `fb48eeeea7ce9af130e70c91fbaa228fc386b121` | Keep | Exact active counts excluding inactive/expired/unregistered entities; separate aggregate query budget. |
+| `tests/src/FilamentTax/Unit/Widgets/ZoneCoverageWidgetTest.php` | `1f4a0514fcfe250854144d82cf4aadb03ef704b9` | Keep | Real zone/rate rendering, count and percentage format. |
+| `tests/src/FilamentTax/Feature/RegressionTest.php` | `5a43a16f902b96d2585f5f70c99b2c489ae73453` | Consolidate | Move repeated expiring badge fixture, cache and widget eager-loading checks to the shared expiring exemption test; retain resource eager loads, authorization, validation, owner and country preset regressions. |
+| `tests/src/FilamentTax/Unit/Resources/TaxExemptionResourceTest.php` | `66b0527ba36ce4b5f2bac71e1dcb2930ad37f75c` | Strengthen | Combine table and route contract with real column names; relocate overlapping badge fixture while preserving private certificate upload and forged entity guard. |
+| `tests/src/FilamentTax/Unit/Widgets/ExpiringExemptionsWidgetTest.php` | `bf08ca840c51188d562fd2fa29f5fb7b07d2aa0a` | Consolidate | One fixture checks exact expiring identity, exclusion of later/pending/rejected/revoked/expired/unregistered exemptions, eager loading, badge count/color and zero-query cache hit; restore log/cache in finally. |
+
+| `tests/src/FilamentPricing/Feature/CrossTenantIsolationTest.php` | `0dab8eeb8ba168e06341f355b058560f230b82b8` | Keep | Distinct owner/global/foreign aggregate data and promotion use counts. |
+| `tests/src/FilamentPricing/Unit/FilamentPricingPluginTest.php` | `b3b8e1e63c9c5b055f064e0c2d8741511daa6b45` | Keep | Exact actual panel registration and plugin lookup binding. |
+| `tests/src/FilamentPricing/Unit/FilamentPricingServiceProviderTest.php` | `8515634d420c726a7f1717a3079eb42bdd5a4319` | Keep | Real view namespace registration, not merely provider existence. |
+| `tests/src/FilamentPricing/Unit/Pages/ManagePricingSettingsSaveTest.php` | `3e7cae254a4a039bb292c2f733cad6f0341af0c4` | Strengthen | Check all mounted settings and actual save action name; share missing-settings setup without losing read and write non-recreation assertions. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorCalculateTest.php` | `40306dcc4f81da8b596f0a03fb9730f458148138` | Strengthen | Match actual product/variant identities and quantities at calculator boundary; retain customer context, totals and clear behavior; relocate missing product case. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorCustomerSearchTest.php` | `34c510acf7d5ade6008c0e9f8e1e66a5cd56d8d7` | Consolidate | Use one fixture and schema to assert both name and company search exact matches. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorInputTest.php` | `c4455a1b4ce428bb83ac0dae879890c35e38d018` | Strengthen | Quantity rejection uses an existing product so missing product cannot mask a broken validation guard; include missing actual product case and assert date fallback amount. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorTest.php` | `f0a485de44e64366cac5cbe334d72a3a086e1095` | Consolidate | Remove generic nonempty infolist test subsumed by named pricing rule/breakdown visibility assertions; retain empty result, global config and optional package fallback. |
+| `tests/src/FilamentPricing/Unit/Pages/PriceSimulatorVisibilityTest.php` | `33a11fa821e0a8ec1b205a8af78561215706e495` | Keep | Checks actual visible/hidden rules, breakdown and clear action state. |
+| `tests/src/FilamentPricing/Unit/Pages/PricingSettingsValidationTest.php` | `7cd7190b6ac33e1f608422cdf0653be6e1d13989` | Keep | Field-specific validation and denied direct save; guest/ability checks distinct. |
+| `tests/src/FilamentPricing/Unit/Policies/PricingPolicyTest.php` | `49e07f7dc0a745d089a842a8db46f801c1f4798a` | Keep | Policy registration, cross-owner, read-only global, override and different actor guards. |
+| `tests/src/FilamentPricing/Unit/Resources/PriceListResource/Pages/PriceListPagesTest.php` | `4c52220f68f408160d52bc6d9a185c261b80bf6d` | Strengthen | Combine page wiring and exact action names rather than nonempty action lists. |
+| `tests/src/FilamentPricing/Unit/Resources/ResourceOwnerScopingTest.php` | `d763d533e0477fe4497348016b651fb31a090244` | Keep | Actual resource query owner filtering and explicit global context requirement. |
+| `tests/src/FilamentPricing/Unit/Support/CatalogReferenceTest.php` | `7e47afe46b4bfd90ac04ff5f3ed645a2a2c757eb` | Strengthen | Assert exact validated IDs alongside morph types; preserve invalid type, missing and foreign record rejection. |
+| `tests/src/FilamentPricing/Unit/Widgets/PricingStatsWidgetTest.php` | `748d62cc797a7d5627521c8327a9d0de26cf82af` | Keep | Exact labels, counts, use totals, active filtering and global suppression; distinct from include-global cross-tenant case. |
+
+| `tests/src/FilamentJnt/Feature/RenderingGuardsTest.php` | `fcc1f60b3ca991cd8f17abede060460bc513eefa` | Strengthen | Verify remapping returns a changed status after mutation; assert actual event memoized value and calls. |
+| `tests/src/FilamentJnt/Feature/ResourceOwnerScopingTest.php` | `c0417d27183c2d1bd73dc4ff2286bca5a3fb9741` | Consolidate | Reuse actual linked global, owned and foreign fixtures for both include-global modes; assert exact allowed IDs under strict scope. Preserve orphan and unresolved-owner checks. |
+| `tests/src/FilamentJnt/Unit/Actions/CancelOrderActionTest.php` | `c2a10371466eeefa078e659d6fec873b7dc96df6` | Consolidate | Use six invalid payload datasets with no domain mutation and exact notification; replace reflective invalid input checks; verify visibility even for authorized actor; preserve success, failure and owner authorization. |
+| `tests/src/FilamentJnt/Unit/Actions/PrintAwbActionAuthorizationTest.php` | `37629f418dbf61a67bc056b9f3d74e8e81746648` | Keep | Global guard, JS escaping, invalid inline PDF, unsafe URL and mismatched carrier identity. |
+| `tests/src/FilamentJnt/Unit/Actions/SyncTrackingActionPollingTest.php` | `21b86d18a039170c7a8aca41b2d5c4c921480268` | Keep | Real carrier request debounce at application boundary. |
+| `tests/src/FilamentJnt/Unit/Actions/SyncTrackingActionTest.php` | `6d98c4233ea57b6f121ff39998140e9c1740b3df` | Strengthen | Verify exact persisted order ID passed to sync domain action; ensure unauthenticated action cannot call domain. |
+| `tests/src/FilamentJnt/Unit/CoverageBoostTest.php` | `2d99b8e676bda67db8f4d6392dc5c846736caf48` | Keep | Actual resource rendering smoke and persisted infolist limit checks; broader resource surface is distinct from owner query guards. |
+| `tests/src/FilamentJnt/Unit/FilamentJntPluginTest.php` | `240f6613d3329c248cb73cefaea1847ff90992e6` | Keep | Real panel registry, config and fluent toggle paths. |
+| `tests/src/FilamentJnt/Unit/ServiceProviderTest.php` | `6904f65f880ac4bfaa83e9704f7006518fee3f02` | Keep | Exact package metadata and container singleton wiring; separate from panel registration. |
+| `tests/src/FilamentJnt/Unit/Tables/NormalizedStatusFilterTest.php` | `654366f98853737d1a422d6c9bd7027e49ad7f51` | Strengthen | Add actual non-delivered event as negative control against delivered filtering; preserve invalid filter inputs. |
+| `tests/src/FilamentJnt/Unit/Widgets/JntStatsWidgetTest.php` | `b9e53a7eb81c594c6c428bd9fce6a7c52b900768` | Strengthen | Replace trivial persisted model assertion with exact delivered, pending and problem aggregates while preserving all owner mode totals. |
+
+| `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php` | `e986a28a41f07cf9d1a42acf17543da1a177c6f7` | Consolidate | One file for four resource surfaces, exact table columns, route keys and shipment relation managers; preserves real form and action checks. |
+| `tests/src/FilamentShipping/Unit/ActionsTest.php` | `7263f8112cd281095fc9b49dd663c04c02114c2a` | Strengthen | Remove file-existence checks subsumed by real factories; verify exact per-record action names and retain missing legacy bulk classes and denied carrier calls. |
+| `tests/src/FilamentShipping/Unit/FilamentShippingPluginTest.php` | `32c21fd49cf63ab8eb27d5cde604d5acf74bbd54` | Keep | Exact registration and disabled feature contracts. |
+| `tests/src/FilamentShipping/Unit/OwnerScopingTest.php` | `ac7dcd04df401a4387dad21797bedb4e38071339` | Strengthen | Exact explicit-global shipment identity, plus tenant/global and missing-owner isolation. |
+| `tests/src/FilamentShipping/Unit/PagesTest.php` | `6b0c2f717f484959c1d382e93205f47ef3262b2f` | Consolidate | One manifest mount/render check; include same carrier on wrong date and assert exact selected ID. |
+| `tests/src/FilamentShipping/Unit/RelationManagersTest.php` | `72a87f0987d39d07543507c5b045447aa2412609` | Consolidate | Remove tautological instantiation tests; combine relationship and record title; preserve real tables and permission grant/deny cases. |
+| `tests/src/FilamentShipping/Unit/ResourcePagesTest.php` | `f0098532e25ab0759a4a238680275b3374a2411a` | Keep | Actual page-class resource binding and header action integration; not redundant with resource route keys. |
+| `tests/src/FilamentShipping/Unit/ShippingUiRepairTest.php` | `4da4c1c2b3da50e14541381fed0bfb513d2d56e1` | Keep | Minor-unit precision, query budget, pickup idempotence and failure-redaction/unsafe URL guards. |
+| `tests/src/FilamentShipping/Unit/WidgetsTest.php` | `a9e763ab63317f7d5a84fc1320705a50d053585b` | Consolidate | Remove four tautological construction tests and combine polling/layout checks; preserve actual chart/table rendering and owner-scoped count. |
+
+Removed after full review: `tests/src/FilamentShipping/Feature/ReturnAuthorizationResourceTest.php` (blob `ccf5db2939a8af1ad64dfd35559621058d4da67e`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentShipping/Feature/ShipmentResourceTest.php` (blob `52e8f5faa5428da8cf0eef54bf8f45f2732e05cd`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentShipping/Feature/ShippingRateResourceTest.php` (blob `8a44ebcb8f8f9487f87587ac629cb1890a12f5cd`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResourceTest.php` (blob `87a878d11a9349c5cc0c5663f09202a15df93766`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
+
+| `tests/src/FilamentInventory/Unit/ActionsTest.php` | `62a0d0ca763df5c3ad44e3e77a70b1cd555c8461` | Strengthen | Verify actual insufficient stock and foreign stock preservation; relocate cycle counts to dedicated coverage. |
+| `tests/src/FilamentInventory/Unit/CycleCountServerQuantityTest.php` | `2d76c7843e48ba249f60d03d2aa4b6a6f0a4e15e` | Consolidate | Dataset covers increase, unchanged, decrease, forged quantity, exact movement direction and balances. |
+| `tests/src/FilamentInventory/Unit/FilamentInventoryPluginTest.php` | `eb33b27e5382854366523fbc03c2c6fa38c676d8` | Consolidate | Combine plugin identity and real registration assertions. |
+| `tests/src/FilamentInventory/Unit/InventoryOwnerScopeTest.php` | `ad8c1fd958a83df525722c9999afb0f06439b6d9` | Strengthen | Independent owner queries and exact scoped identities prevent false negatives. |
+| `tests/src/FilamentInventory/Unit/InventoryStatsAggregatorTest.php` | `58ca4ab6bb1354321c1e3bc5d15b2336ed76d956` | Consolidate | Combine overview assertions; retain owner-specific quantities and distinct SKU counts. |
+| `tests/src/FilamentInventory/Unit/LocationInfolistAggregatesTest.php` | `11e267e928aa0b827ad5f1260bc66284fb7da4d5` | Strengthen | Verify reserved aggregate exists and equals zero. |
+| `tests/src/FilamentInventory/Unit/LocationSelectSearchTest.php` | `a0d6e145040876e75490cc817256c7353ecd8f15` | Strengthen | Assert actual scoped search results across stock action selectors. |
+| `tests/src/FilamentInventory/Unit/ResourcePolicyAccessTest.php` | `bb162b105dae6b4c7cfabd53d4c389f6a3afb66f` | Strengthen | Authenticated authorized actor isolates owner boundary checks from guest rejection. |
+| `tests/src/FilamentInventory/Unit/TraceabilityLevelSelectTest.php` | `e6fb47ec80fc931896fcc88ca03ef0a702831cd4` | Strengthen | Exact traceability level identity. |
+| `tests/src/FilamentInventory/Unit/WidgetsTest.php` | `b69a256001c397e9baa56a2d29b4157048f83fa2` | Strengthen | Actual widget values, low-stock identity and movement chart data instead of shape-only checks. |
+| `tests/src/FilamentInventory/Unit/NavigationBadgeCacheTest.php` | `e7891f5dcfcef03b01a73a6f3ebc13b0a3c88ed0` | Keep | Distinct repeat-query cache behavior. |
+| `tests/src/FilamentInventory/Unit/ResourcesTest.php` | `be62ce832c5c8877a338370a5db0c06ce058c922` | Keep | Resource rendering, route wiring, persisted serial state and tenant batch visibility. |
+| `tests/src/FilamentInventory/Unit/WidgetPaginationTest.php` | `d5f2db836016a76b2098ab2517bc101b51aa853d` | Keep | Distinct pagination and unbounded query contract. |
+
+| `tests/src/Seating/Architecture/SeatingArchitectureTest.php` | `aacf689ca4bf9ffcc3efb090c60bc91402b3aec7` | Keep | Distinct module boundaries, contracts, action entry points, immutability and dependency rules. |
+| `tests/src/Seating/Feature/ConvertHoldsToAllocationsActionTest.php` | `6c7d83d77fa86c28f19d52c6d867d336ff44c03a` | Consolidate | Merge section denormalization into persisted allocation identity and conversion; retain all capacity, conflict, veto and expiry regressions. |
+| `tests/src/Seating/Feature/EnsureSeatHoldActionTest.php` | `ae19d18ae29a604490cf956a1ece806a65e16f73` | Keep | Direct action contract includes both nonassigned modes, zero, and insufficient-seat atomicity independently of allocator adapter. |
+| `tests/src/Seating/Feature/EnsureSectionAllocationActionTest.php` | `6ec13bef989ce4cec00fd4067aea90695012254a` | Strengthen | Verify persisted section identity, active and released counts instead of instance type. |
+| `tests/src/Seating/Feature/NullSeatAllocatorTest.php` | `2ed6aac2d730094329e1ab1fa8f996c540010e65` | Keep | Null implementation returns empty regardless of requested seats. |
+| `tests/src/Seating/Feature/ReleaseAllocationsActionTest.php` | `fa70a6f4dfd7de35209f53924c033cc9c3d40806` | Consolidate | Merge single release and reason-preservation test; retain batch and inactive-state cases. |
+| `tests/src/Seating/Feature/ReleaseExpiredHoldsTest.php` | `c03b9a0530b493659e08dbd839f95acb95badbac` | Strengthen | Verify exact expired deletion and live hold survival. |
+| `tests/src/Seating/Feature/SeatAllocatorTest.php` | `90ff801a1233a8f8e5acdcc0f31fa83040e46e5e` | Consolidate | Assert returned hold IDs equal persisted IDs; remove duplicate hold count test. |
+| `tests/src/Seating/Feature/SeatHoldCreationTest.php` | `44f44a25a3a5ed44a7f66d23b756fa96f2e7426f` | Keep | Category ordering, adapter parity, competing holds, half-specified identities and explicit owner behavior. |
+| `tests/src/Seating/Feature/SeatLayoutRendererTest.php` | `7d1c3c6e225ea18acc669dd612770a9732063eeb` | Keep | Standalone layout bounds and seat count on uneven grid. |
+| `tests/src/Seating/Feature/SeatMaintenanceTest.php` | `ae3711cb23d9c56db9b2543ca87b799b29f4a04c` | Keep | Chunk normalization, cascading deletion and fixed query budget. |
+| `tests/src/Seating/Feature/SeatMapAdministrationTest.php` | `4c78c7f56bd6b928e12d63df3d0a1682ebcd8beb` | Keep | Structured metadata persistence and validation, update preservation and action deletion. |
+| `tests/src/Seating/Feature/SeatMapInteractionTest.php` | `0a4015e722cb7b6ec298133996c72807ec27ddca` | Keep | Selection cap, rate limit, section restriction, cache invalidation, real morph lookup and inactive map behavior. |
+| `tests/src/Seating/Feature/SeatMapLivewireTest.php` | `5871e7af865e23560d6ebbb78a1377e05979c7ee` | Consolidate | Combine pick and deselect lifecycle; assert exact rendered view name. |
+| `tests/src/Seating/Feature/SeatOwnershipTest.php` | `a80097a16b0b8ade31b8d474b522bf740a478f1e` | Keep | Independent tenant/global scope, authorization, cross-owner capacity, cache isolation, deletion and cleanup regressions. |
+| `tests/src/Seating/Feature/SeatingMorphKeyRoundTripTest.php` | `e0ecdce3b35a1ff3d2248d4a021f0dcdb33814e6` | Keep | Integer-like and UUID morph persistence and host lookup. |
+| `tests/src/Seating/Unit/AllocationResultTest.php` | `75df46f4576acf612d44cd59d897db6e5bbc1830` | Strengthen | Default null category is an explicit data contract. |
+
+| `tests/src/Addressing/Geography/AfghanistanGeographyProviderTest.php` | `eb4441ae0e2e459afe63325dee3631e81b126bbd` | Consolidate | Load area source once for province codes, names, district counts and parents; preserve postcode mappings. |
+| `tests/src/Addressing/Geography/AngolaGeographyProviderTest.php` | `86b539524abee2603503c00d62940ab4ad951196` | Consolidate | Share hierarchy source across province and municipality assertions; retain canonical names and retired slugs. |
+| `tests/src/Addressing/Geography/ArgentinaGeographyProviderTest.php` | `38b86ea268867f6e91df87187c3ebde60c5924a9` | Consolidate | Reuse area collection for hierarchy and name corrections; retain distinct postcode remaps. |
+| `tests/src/Addressing/Geography/ArmeniaGeographyProviderTest.php` | `e330e036221bcb8456e53d8290dcee2e3af83420` | Consolidate | Share area fixture for level totals, per-parent counts and identity; retain exact postal mapping. |
+| `tests/src/Addressing/Geography/AustraliaGeographyProviderTest.php` | `a7c52dc126381489f0b9f1e87f55fdec4f80055b` | Consolidate | Share area fixture for hierarchy and SA corrections; retain positive and negative postcode links. |
+| `tests/src/Addressing/Geography/AzerbaijanGeographyProviderTest.php` | `f6cc64d8cc3a91b287865391f243624b36179d1f` | Consolidate | Combine area, code, name, alias and role assertions into one geography contract; retain postal coverage. |
+| `tests/src/Addressing/Geography/BahamasGeographyProviderTest.php` | `d12ceb119567adb8c5a4f2e7706f7dfa0c20d3b2` | Consolidate | One collection checks unique subdivision count, exact codes, canonical names and aliases. |
+| `tests/src/Addressing/Geography/BelarusGeographyProviderTest.php` | `f33f443b481ac23cb8424b64bfc2faa22c6b0c97` | Consolidate | One hierarchy read and one postal read retain all exact parent, code, name, retarget and absence assertions. |
+| `tests/src/Addressing/Geography/AlgeriaGeographyProviderTest.php` | `5427c2480f15af71d134b99fd6b34693ce77d382` | Consolidate | Remove derived primary count already proved by total, all-primary and distinct-code assertions. |
+| `tests/src/Addressing/Geography/AddressGeographyResolverTest.php` | `56369537a28cc8b856494300067a1358cace36b9` | Keep | Canonical country/state IDs, contradiction rejection and no inferred areas from postcode. |
+| `tests/src/Addressing/Geography/AlandGeographyProviderTest.php` | `55b4c5efc9d3667ffbc4fd23204f75a981ba6910` | Keep | Unique municipality hierarchy, diacritics, exact AX links and PO box exclusions. |
+| `tests/src/Addressing/Geography/AlbaniaGeographyProviderTest.php` | `1582f27aac275934e9f216de8760812df0ab7761` | Keep | Exact county and municipality distribution, postal primaries and dual link. |
+| `tests/src/Addressing/Geography/AmericanSamoaGeographyProviderTest.php` | `ccfb4412849e12388c4d12df7dbd52617be0823c` | Keep | Territory-specific district, atoll and county hierarchy and code-only postal case. |
+| `tests/src/Addressing/Geography/AndorraGeographyProviderTest.php` | `0d4d0adf044bfc3f12a52cdd973de7eb0e135e71` | Keep | Seven parish code identities and all seven postal primary links. |
+| `tests/src/Addressing/Geography/AnguillaGeographyProviderTest.php` | `442b2aa24b278a4034bbfdd601f22d8b2ef9c1c3` | Keep | All fourteen synthetic district codes and territory-wide postcode. |
+| `tests/src/Addressing/Geography/AntiguaAndBarbudaGeographyProviderTest.php` | `5d7f7dff163f4e161081e7640b62e0de362854db` | Keep | Distinct parish/dependency codes. |
+| `tests/src/Addressing/Geography/ArubaGeographyProviderTest.php` | `0c6174cd8e505e708080c4a6ee70db97738e7b3f` | Keep | Eight region codes plus capital addressing identity. |
+| `tests/src/Addressing/Geography/AustriaGeographyProviderTest.php` | `da18e996dc0db771a64321da27e295cdbb849dc4` | Keep | Complete district and state codes, parent distribution, dual and triple postal links, exclusions and counts. |
+| `tests/src/Addressing/Geography/BahrainGeographyProviderTest.php` | `cf9cd41e4ba95d4ed3b4cc1727f6ebc3cfe402b8` | Keep | Governorate codes and exact postal format, mappings and distribution. |
+| `tests/src/Addressing/Geography/BangladeshGeographyProviderTest.php` | `a5524204999a0ac7919f05719c6149bc55ff0e05` | Keep | Division and district hierarchy, canonical names, postal fills and exclusions. |
+| `tests/src/Addressing/Geography/BarbadosGeographyProviderTest.php` | `2d66d500cc00842b39e325dd69aebd6f3a3d832a` | Keep | Parish codes and all nine secondary postcode assignments, relationship type and distribution. |
+
+| `tests/src/Addressing/Geography/BermudaGeographyProviderTest.php` | `288ba9159fa9377f9fd75750326f11c255ea7b1e` | Consolidate | Share parish and municipality source; retain canonical names and codes. |
+| `tests/src/Addressing/Geography/BhutanGeographyProviderTest.php` | `1cd3ca518dbec0fd679aa79db504e5f678eda51e` | Consolidate | Share district and gewog hierarchy source, preserve all parent and postal assertions. |
+| `tests/src/Addressing/Geography/BoliviaGeographyProviderTest.php` | `1702bbdb40a215f87eb058653e94535f2dfad10f` | Consolidate | Share province and department source for codes, names and parent counts. |
+| `tests/src/Addressing/Geography/BosniaAndHerzegovinaGeographyProviderTest.php` | `7e4b2902752c792807428d2f4326b4067cc07147` | Consolidate | Share postal source for remaps, dual operator links and exclusions. |
+| `tests/src/Addressing/Geography/BruneiGeographyProviderTest.php` | `abcc30e8959b78d92eeeac65d48f554d7a35ba3f` | Consolidate | Share postal source and remove repeated BK1711 mapping; preserve exclusions and aliases. |
+| `tests/src/Addressing/Geography/BotswanaGeographyProviderTest.php` | `a59459f28685f044d6e8c1a8323ad9edd6305816` | Consolidate | Share area source and remove duplicate level-one count; preserve Orapa and spelling. |
+| `tests/src/Addressing/Geography/BelgiumGeographyProviderTest.php` | `7a05135a880dfa2d42ed461ee65b846c909e9a7b` | Keep | Region and province codes, exact postal mappings, exclusions and distribution. |
+| `tests/src/Addressing/Geography/BelizeGeographyProviderTest.php` | `d8716f956266259e9c4abc15ad2cb1fbd04303ef` | Keep | All six district codes and level/type contract. |
+| `tests/src/Addressing/Geography/BeninGeographyProviderTest.php` | `0246343234afa0d33bbab2d55df39b7b924aa684` | Keep | Department and commune composition, names and parent links. |
+| `tests/src/Addressing/Geography/BrazilGeographyProviderTest.php` | `ff93b8773a28b1a1024f0a395ea46cd50159d826` | Keep | Distinct UF aliases and postal renumbering and link uniqueness. |
+| `tests/src/Addressing/Geography/BulgariaGeographyProviderTest.php` | `691d91ce5e10070844da49f1a956683b5568d1ac` | Keep | Distinct hierarchy and postal renumbering, duals and exclusions. |
+| `tests/src/Addressing/Geography/BurundiGeographyProviderTest.php` | `73bc0eed74185a43d10a5314f73f92d46a65db7e` | Keep | Post-reform province codes and commune distribution. |
+| `tests/src/Addressing/Geography/CambodiaGeographyProviderTest.php` | `db3add47a309122e93fd33039e82de09a74b25fc` | Keep | Distinct roles, disambiguated hierarchy and postal mappings. |
+| `tests/src/Addressing/Geography/CameroonGeographyProviderTest.php` | `e526c2e1dd9c17339f2bd57cdb5b63901c6d9d52` | Keep | Region and department distribution, codes and parents. |
+| `tests/src/Addressing/Geography/CanadaGeographyProviderTest.php` | `337b66913d68f3bb172519a2de8f99a530893871` | Keep | Distinct abbreviations, municipality name, FSA links and exclusions. |
+| `tests/src/Addressing/Geography/CaribbeanNetherlandsGeographyProviderTest.php` | `01836ddcb8ea4ccb99688ba32f5a74f2395479f9` | Keep | Special municipality hierarchy, codes and canonical name. |
+| `tests/src/Addressing/Geography/ChadGeographyProviderTest.php` | `ddd4ef61c291d75755958420994f89fcd7805046` | Keep | Province and department distribution, codes and parent links. |
+
+| `tests/src/Addressing/Geography/BurkinaFasoGeographyProviderTest.php` | `7b967cf7c6d8d6dbc60c8fe22030d8ba42d7efa3` | Consolidate | Share materialized province source; preserve exact level-two count, hierarchy API, postal and raw prefix checks. |
+| `tests/src/Addressing/Geography/CapeVerdeGeographyProviderTest.php` | `1273d0ce3a2656fc039ee8c1a7e0e86fec3470c0` | Consolidate | Share source for island group, municipality and parish codes and parents. |
+| `tests/src/Addressing/Geography/CaymanIslandsGeographyProviderTest.php` | `3897927f6006e2a3fa3d533b22149e2ddd97dae4` | Consolidate | Share hierarchy source for island codes and district parent links. |
+| `tests/src/Addressing/Geography/CentralAfricanRepublicGeographyProviderTest.php` | `e8a14c97419c3e4601e50835079967da1f24b498` | Consolidate | Share source for reform, names, retired identities and parent membership; remove duplicate count. |
+| `tests/src/Addressing/Geography/ChileGeographyProviderTest.php` | `9d027a05d8c32c05a4902f583007128264a80134` | Consolidate | Share hierarchy source for province parents, region codes and Cautin spelling; retain postal coverage. |
+
+| `tests/src/Addressing/Geography/ComorosGeographyProviderTest.php` | `1989cdb95626b5e118bb5120cd81344294f96411` | Consolidate | Share island source for parent links, codes and names. |
+| `tests/src/Addressing/Geography/CongoGeographyProviderTest.php` | `9588876e1d2379c49c8f41eb9b9a5a7de8222460` | Consolidate | Share materialized area source for department and district codes, names and parents. |
+| `tests/src/Addressing/Geography/CostaRicaGeographyProviderTest.php` | `f0e2b4754e557dfd4042a9c49612a5c3328c3338` | Consolidate | Share area source; duplicate postcode-group check is implied by total and unique counts. |
+| `tests/src/Addressing/Geography/CubaGeographyProviderTest.php` | `72da21a8c8b389edb1b8e20e1f1cd380336a4515` | Consolidate | Share hierarchy source; preserve municipality name and retired ID checks. |
+| `tests/src/Addressing/Geography/DemocraticRepublicOfCongoGeographyProviderTest.php` | `f35606ca233d133969f56d138e79b20db2b1060f` | Consolidate | Share province and territory source; retain exact counts, codes and parents. |
+| `tests/src/Addressing/Geography/EcuadorGeographyProviderTest.php` | `4dc158430cb38d7fe148994eac4943ec132da298` | Consolidate | Share source for canonical names and all retired slug exclusions. |
+| `tests/src/Addressing/Geography/ChinaGeographyProviderTest.php` | `8bf6d34e35fdf5b3ca39f78077d2b34ba4cfee8e` | Keep | Distinct hierarchy and postal retargets, swaps, exclusions and fills. |
+| `tests/src/Addressing/Geography/ColombiaGeographyProviderTest.php` | `7487917e57982ecee472358a2c6556cdb1362b94` | Keep | Distinct hierarchy names and postal locality remaps. |
+| `tests/src/Addressing/Geography/CroatiaGeographyProviderTest.php` | `af26a68e70d6c8fc0671d727e5a6d51a43b74313` | Keep | Distinct county/town/municipality counts, codes and postal mappings. |
+| `tests/src/Addressing/Geography/CyprusGeographyProviderTest.php` | `a1cb29efb8cceec07f70c98dbf9ed6dcd0e8f679` | Keep | Distinct locality roles, parent and name contracts, postal duals and retargets. |
+| `tests/src/Addressing/Geography/CzechRepublicGeographyProviderTest.php` | `418709cc35f91d280334998c8fa4df97fe9cc446` | Keep | Distinct region/district identities and multi-leg postal mappings and distribution. |
+| `tests/src/Addressing/Geography/DominicaGeographyProviderTest.php` | `f687b5bc5bf6d182405e635969a7470cc1d16ccc` | Keep | All ten parish code identities and level/type assertions. |
+| `tests/src/Addressing/Geography/EgyptGeographyProviderTest.php` | `7a1ec0abb38eb3c8f70f5264c13824b48cd6cb36` | Keep | Governorate and district distribution, exact codes and disambiguated parent identities. |
+
+| `tests/src/Addressing/Geography/DenmarkGeographyProviderTest.php` | `e1d0a5f6ba720ae8e0c801f46eb819010d1fa95b` | Consolidate | Share region and municipality source; retain alias, codes and distribution. |
+| `tests/src/Addressing/Geography/DjiboutiGeographyProviderTest.php` | `8b42e0f64b3d69576ec642b73ac0584da886106a` | Consolidate | Share sub-prefecture source; preserve spelling, state seeding and postal coverage. |
+| `tests/src/Addressing/Geography/DominicanRepublicGeographyProviderTest.php` | `27100b6ee1cb75ec3a3e5cafebf1a82f2b96ecf8` | Consolidate | Share source and provider for hierarchy, roles, canonical codes and names; preserve postal duals and exclusions. |
+
+| `tests/src/Addressing/Geography/ElSalvadorGeographyProviderTest.php` | `cfe2b8003c0add6e67cce27ff6d1e2ca2a32e4fe` | Consolidate | Share area source for counts, names, codes and municipality parents; retain exact postal mappings. |
+| `tests/src/Addressing/Geography/EquatorialGuineaGeographyProviderTest.php` | `1b3129e850c84cce2d345f4fd116fa49cd09a601` | Consolidate | Share province source for ISO codes, parent counts and names. |
+| `tests/src/Addressing/Geography/EritreaGeographyProviderTest.php` | `92075a20aa06ac89090eca1c59ea6122e26307cd` | Consolidate | Share region/subregion source; retain all counts, codes, names and excluded IDs. |
+| `tests/src/Addressing/Geography/EswatiniGeographyProviderTest.php` | `1ef4424cab937af260a33804cbe33c47f5522e1a` | Consolidate | Share hierarchy source across four tests; preserve all renames, stable and retired IDs and postal checks. |
+| `tests/src/Addressing/Geography/EthiopiaGeographyProviderTest.php` | `01912e1aa8c2e75491b1368daf193cceb71e5590` | Consolidate | Share region/zone source for distribution, canonical names and excluded IDs. |
+| `tests/src/Addressing/Geography/FijiGeographyProviderTest.php` | `fb9d9cf258217e271baba8cd81f56733c8751261` | Consolidate | Share division and province source; preserve exact ISO identities, names and parent links. |
+| `tests/src/Addressing/Geography/FaroeIslandsGeographyProviderTest.php` | `a6352f1eb3441b7e0a1e6af9700f7a5408825962` | Keep | Distinct hierarchy codes, postal links, duals and exclusions. |
+| `tests/src/Addressing/Geography/FinlandGeographyProviderTest.php` | `a65fe9bb64153858c56eb4e0c31b767e741847aa` | Keep | Distinct municipality identity, retired IDs and post-merger postal links. |
+| `tests/src/Addressing/Geography/FranceGeographyProviderTest.php` | `b0b0bc1afd69ee7d049152de537d7e8a75037927` | Keep | Distinct alias, complete postal integrity and database seeding contracts. |
+| `tests/src/Addressing/Geography/FrenchGuianaGeographyProviderTest.php` | `6c7917e90ce832120cebc8a324931afc354cbdd8` | Keep | Distinct commune names and codes, postal primary mappings. |
+
+## Resume procedure
+
+1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
+2. Read pending files by suite, including each complete test body. Compare candidate duplicates against keeper bodies and relevant production contracts; record decision and reason per file. Batch safe changes, then update this ledger in the same commit.
+3. Review nonstandard test filenames and test infrastructure; verify all remaining paths are covered, every deletion has a keeper or explicit no-value rationale, and all required CI checks are green. Do not mark audit complete based on automated duplicate scans alone.

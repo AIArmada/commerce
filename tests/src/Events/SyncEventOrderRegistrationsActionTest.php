@@ -36,10 +36,12 @@ it('handles repeated order lifecycle events idempotently', function (): void {
         ->and($action->handle('order-refunded', 'order', 'refunded'))->toBe(1)
         ->and($action->handle('order-refunded', 'order', 'refunded'))->toBe(1);
 
+    $refunded->refresh();
+
     expect($paid->fresh()->status->getValue())->toBe('confirmed')
         ->and($cancelled->fresh()->status->getValue())->toBe('cancelled')
-        ->and($refunded->fresh()->status->getValue())->toBe('refunded')
-        ->and($refunded->fresh()->refunded_at)->not->toBeNull();
+        ->and($refunded->status->getValue())->toBe('refunded')
+        ->and($refunded->refunded_at)->not->toBeNull();
 });
 
 it('keeps free registrations free on fulfillment sync', function (): void {
@@ -57,8 +59,10 @@ it('keeps free registrations free on fulfillment sync', function (): void {
     expect($action->handle('order-free', 'order', 'free'))->toBe(1)
         ->and($action->handle('order-free', 'order', 'free'))->toBe(1);
 
-    expect($free->fresh()->status->getValue())->toBe('confirmed')
-        ->and($free->fresh()->payment_status)->toBe('free');
+    $free->refresh();
+
+    expect($free->status->getValue())->toBe('confirmed')
+        ->and($free->payment_status)->toBe('free');
 });
 
 it('rejects unsupported order event types', function (): void {
@@ -91,10 +95,13 @@ it('keeps cancellation and refund transitions and payment state in one terminal 
     $action->handle('order-refund-terminal', 'order', 'refunded');
     $action->handle('order-refund-terminal', 'order', 'refunded');
 
-    expect($cancelled->fresh()->status->getValue())->toBe('cancelled')
-        ->and($cancelled->fresh()->cancelled_at)->not->toBeNull()
-        ->and($cancelled->fresh()->payment_status)->toBe('cancelled')
-        ->and($refunded->fresh()->status->getValue())->toBe('refunded')
-        ->and($refunded->fresh()->refunded_at)->not->toBeNull()
-        ->and($refunded->fresh()->payment_status)->toBe('refunded');
+    $cancelled->refresh();
+    $refunded->refresh();
+
+    expect($cancelled->status->getValue())->toBe('cancelled')
+        ->and($cancelled->cancelled_at)->not->toBeNull()
+        ->and($cancelled->payment_status)->toBe('cancelled')
+        ->and($refunded->status->getValue())->toBe('refunded')
+        ->and($refunded->refunded_at)->not->toBeNull()
+        ->and($refunded->payment_status)->toBe('refunded');
 });

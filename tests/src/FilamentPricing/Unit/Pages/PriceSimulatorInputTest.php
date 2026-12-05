@@ -17,6 +17,10 @@ it('leaves the result empty for invalid simulation input', function (array $data
     app()->instance(PriceCalculatorInterface::class, $calculator);
 
     $page = new PriceSimulator;
+    if (($data['product_id'] ?? null) === 'existing-product') {
+        $data['product_id'] = (string) Product::factory()->create()->getKey();
+    }
+
     $page->data = $data;
     $page->calculate();
 
@@ -25,10 +29,11 @@ it('leaves the result empty for invalid simulation input', function (array $data
     'empty' => [[]],
     'unknown product type' => [['product_type' => 'coupon', 'product_id' => 'x', 'quantity' => 1]],
     'missing id' => [['product_type' => 'product', 'quantity' => 1]],
-    'zero quantity' => [['product_type' => 'product', 'product_id' => 'x', 'quantity' => 0]],
-    'negative quantity' => [['product_type' => 'product', 'product_id' => 'x', 'quantity' => -3]],
-    'text quantity' => [['product_type' => 'product', 'product_id' => 'x', 'quantity' => 'many']],
-    'absurd quantity' => [['product_type' => 'product', 'product_id' => 'x', 'quantity' => 2000000]],
+    'unknown product' => [['product_type' => 'product', 'product_id' => 'does-not-exist', 'quantity' => 1]],
+    'zero quantity' => [['product_type' => 'product', 'product_id' => 'existing-product', 'quantity' => 0]],
+    'negative quantity' => [['product_type' => 'product', 'product_id' => 'existing-product', 'quantity' => -3]],
+    'text quantity' => [['product_type' => 'product', 'product_id' => 'existing-product', 'quantity' => 'many']],
+    'absurd quantity' => [['product_type' => 'product', 'product_id' => 'existing-product', 'quantity' => 2000000]],
 ]);
 
 it('drops unparseable effective dates before calling the calculator', function (): void {
@@ -63,5 +68,5 @@ it('drops unparseable effective dates before calling the calculator', function (
     ];
     $page->calculate();
 
-    expect($page->result)->not->toBeNull();
+    expect($page->result['total_price'])->toBe(2500);
 });

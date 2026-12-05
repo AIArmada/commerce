@@ -6,8 +6,6 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletStatistics;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\DB;
@@ -24,38 +22,6 @@ test('voucher has relations', function (): void {
 
     expect($voucher->usages())->toBeInstanceOf(HasMany::class)
         ->and($voucher->owner())->toBeInstanceOf(MorphTo::class);
-});
-
-test('voucher scope for owner', function (): void {
-    Config::set('vouchers.owner.enabled', false);
-    $query = Voucher::forOwner(null);
-    expect($query)->toBeInstanceOf(Builder::class);
-
-    Config::set('vouchers.owner.enabled', true);
-
-    $query = Voucher::forOwner(null, true);
-    expect($query)->toBeInstanceOf(Builder::class);
-
-    $query = Voucher::forOwner(null, false);
-    expect($query)->toBeInstanceOf(Builder::class);
-
-    $user = new class extends Model
-    {
-        protected $table = 'users';
-
-        public function getMorphClass()
-        {
-            return 'User';
-        }
-
-        public function getKey()
-        {
-            return 1;
-        }
-    };
-
-    $query = Voucher::forOwner($user, true);
-    expect($query)->toBeInstanceOf(Builder::class);
 });
 
 test('voucher has uses left', function (): void {

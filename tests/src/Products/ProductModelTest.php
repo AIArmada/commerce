@@ -22,17 +22,9 @@ describe('Product Model', function (): void {
 
             expect($product)->toBeInstanceOf(Product::class)
                 ->and($product->name)->toBe('Test Product')
-                ->and($product->price)->toBe(1000);
-        });
-
-        it('generates a slug automatically', function (): void {
-            $product = Product::create([
-                'name' => 'My Amazing Product',
-                'price' => 2000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            expect($product->slug)->toBe('my-amazing-product');
+                ->and($product->price)->toBe(1000)
+                ->and($product->slug)->toBe('test-product')
+                ->and($product->getBasePrice())->toBe(1000);
         });
 
         it('has correct default attributes', function (): void {
@@ -50,7 +42,6 @@ describe('Product Model', function (): void {
                 ->and($product->supports_variants)->toBeFalse()
                 ->and($product->tracks_inventory)->toBeTrue();
         });
-
     });
 
     describe('Product Status', function (): void {
@@ -68,17 +59,8 @@ describe('Product Model', function (): void {
             ]);
 
             expect($active->isActive())->toBeTrue()
-                ->and($draft->isActive())->toBeFalse();
-        });
-
-        it('can check if product is draft', function (): void {
-            $draft = Product::create([
-                'name' => 'Draft Product',
-                'price' => 1000,
-                'status' => ProductStatus::Draft,
-            ]);
-
-            expect($draft->isDraft())->toBeTrue();
+                ->and($draft->isActive())->toBeFalse()
+                ->and($draft->isDraft())->toBeTrue();
         });
 
         it('can check if product is visible', function (): void {
@@ -293,6 +275,8 @@ describe('Product Model', function (): void {
             ]);
 
             expect($product->getFormattedPrice())->toContain('10.50');
+            expect($product->getPriceAsMoney())->toBeInstanceOf(Money::class)
+                ->and($product->getPriceAsMoney()->getAmount())->toBe(1050);
         });
 
         it('formats price using the product currency', function (): void {
@@ -348,18 +332,6 @@ describe('Product Model', function (): void {
             ]);
 
             expect($product->getFormattedCost())->toBeNull();
-        });
-
-        it('can get price as Money object', function (): void {
-            $product = Product::create([
-                'name' => 'Money Object Product',
-                'price' => 1000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $money = $product->getPriceAsMoney();
-
-            expect($money)->toBeInstanceOf(Money::class);
         });
 
         it('can check if product has discount', function (): void {
@@ -619,11 +591,6 @@ describe('Product Model', function (): void {
     });
 
     describe('Priceable Interface', function (): void {
-        it('can get base price', function (): void {
-            $product = Product::create(['name' => 'Base Price', 'price' => 2000]);
-
-            expect($product->getBasePrice())->toBe(2000);
-        });
 
         it('can get compare price', function (): void {
             $product = Product::create(['name' => 'Compare', 'price' => 800, 'compare_price' => 1000]);
@@ -688,5 +655,4 @@ describe('Product Model', function (): void {
                 ->and($inventoryTrackedDigital->hasStock(1))->toBeFalse();
         });
     });
-
 });

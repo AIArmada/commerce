@@ -110,40 +110,6 @@ it('provides delivery estimate', function (): void {
     expect($multiDay->getDeliveryEstimate())->toBe('3 business days');
 });
 
-it('can create copy with modified rate', function (): void {
-    $quote = new RateQuoteData(
-        carrier: 'jnt',
-        service: 'EZ',
-        rate: 800,
-        currency: 'MYR',
-        estimatedDays: 3,
-    );
-
-    $modifiedQuote = $quote->withRate(0);
-
-    expect($modifiedQuote->rate)->toBe(0);
-    expect($modifiedQuote->carrier)->toBe('jnt');
-    expect($quote->rate)->toBe(800);
-});
-
-it('can create copy with modified note', function (): void {
-    $quote = new RateQuoteData(
-        carrier: 'jnt',
-        service: 'EZ',
-        rate: 800,
-        currency: 'MYR',
-        estimatedDays: 3,
-        note: null,
-    );
-
-    $modifiedQuote = $quote->withNote('Free shipping promotion');
-
-    expect($modifiedQuote->note)->toBe('Free shipping promotion');
-    expect($modifiedQuote->carrier)->toBe('jnt');
-    expect($modifiedQuote->rate)->toBe(800);
-    expect($quote->note)->toBeNull();
-});
-
 it('returns estimated delivery date when available', function (): void {
     $quote = new RateQuoteData(
         carrier: 'jnt',
@@ -157,23 +123,7 @@ it('returns estimated delivery date when available', function (): void {
     expect($quote->getDeliveryEstimate())->toBe('2025-12-20');
 });
 
-it('preserves restrictions when creating with modified rate', function (): void {
-    $restrictions = ['max_weight' => 30, 'max_value' => 100000];
-    $quote = new RateQuoteData(
-        carrier: 'jnt',
-        service: 'EZ',
-        rate: 800,
-        currency: 'MYR',
-        estimatedDays: 3,
-        restrictions: $restrictions,
-    );
-
-    $modifiedQuote = $quote->withRate(0);
-
-    expect($modifiedQuote->restrictions)->toBe($restrictions);
-});
-
-it('preserves all fields when creating with modified note', function (): void {
+it('copies a rate quote without changing unrelated fields or the original', function (): void {
     $expiresAt = new DateTimeImmutable('2025-12-31');
     $quote = new RateQuoteData(
         carrier: 'jnt',
@@ -190,6 +140,12 @@ it('preserves all fields when creating with modified note', function (): void {
     );
 
     $modifiedQuote = $quote->withNote('Promo applied');
+    $discountedQuote = $quote->withRate(0);
+
+    expect($discountedQuote->toArray())->toBe(array_replace($quote->toArray(), ['rate' => 0]));
+    expect($discountedQuote->isFree())->toBeTrue();
+    expect($quote->rate)->toBe(1500);
+    expect($quote->note)->toBeNull();
 
     expect($modifiedQuote->carrier)->toBe('jnt');
     expect($modifiedQuote->service)->toBe('EXPRESS');

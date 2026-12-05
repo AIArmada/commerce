@@ -81,39 +81,31 @@ afterEach(function (): void {
 });
 
 describe('ValidateVoucherOnCheckout Handle', function (): void {
-    it('does nothing when event has no cart', function (): void {
-        $event = createEventWithoutCart();
+    it('does not validate events without a usable cart', function (object $event): void {
+        $manager = Mockery::mock(CartManagerInterface::class);
+        $manager->shouldReceive('getById')->never();
+        app()->instance(CartManagerInterface::class, $manager);
+
+        mockValidateVoucherCode()->shouldReceive('validate')->never();
 
         app(ValidateVoucherOnCheckout::class)->handle($event);
+    })->with([
+        'missing cart' => [createEventWithoutCart()],
+        'invalid cart' => [createEventWithInvalidCart()],
+    ]);
 
-        expect(true)->toBeTrue();
-    });
+    it('preserves cart metadata when no vouchers need validation', function (array $metadata, ?array $expected): void {
+        $cart = createCartForListenerTest($metadata);
 
-    it('does nothing when cart property is not Cart instance', function (): void {
-        $event = createEventWithInvalidCart();
+        mockValidateVoucherCode()->shouldReceive('validate')->never();
 
-        app(ValidateVoucherOnCheckout::class)->handle($event);
+        app(ValidateVoucherOnCheckout::class)->handle(createCheckoutEvent($cart));
 
-        expect(true)->toBeTrue();
-    });
-
-    it('does nothing when no voucher codes in cart', function (): void {
-        $cart = createCartForListenerTest();
-        $event = createCheckoutEvent($cart);
-
-        app(ValidateVoucherOnCheckout::class)->handle($event);
-
-        expect($cart->getMetadata('voucher_codes'))->toBeNull();
-    });
-
-    it('does nothing when voucher codes array is empty', function (): void {
-        $cart = createCartForListenerTest(['voucher_codes' => []]);
-        $event = createCheckoutEvent($cart);
-
-        app(ValidateVoucherOnCheckout::class)->handle($event);
-
-        expect($cart->getMetadata('voucher_codes'))->toBe([]);
-    });
+        expect($cart->getMetadata('voucher_codes'))->toBe($expected);
+    })->with([
+        'absent codes' => [[], null],
+        'empty codes' => [['voucher_codes' => []], []],
+    ]);
 
     it('keeps valid voucher codes', function (): void {
         $cart = createCartForListenerTest(['voucher_codes' => ['VALID1', 'VALID2']]);

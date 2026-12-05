@@ -40,21 +40,16 @@ describe('Customer Model', function (): void {
                 'email' => 'john-' . uniqid() . '@example.com',
                 'status' => CustomerStatus::Active,
             ]);
+            $customer->forceFill(['metadata' => ['source' => 'test']])->save();
+            $customer->refresh();
 
             expect($customer)->toBeInstanceOf(Customer::class)
                 ->and($customer->first_name)->toBe('John')
-                ->and($customer->last_name)->toBe('Doe');
-        });
-
-        it('generates full name', function (): void {
-            $customer = Customer::create([
-                'first_name' => 'Jane',
-                'last_name' => 'Smith',
-                'email' => 'jane-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
-
-            expect($customer->full_name)->toBe('Jane Smith');
+                ->and($customer->last_name)->toBe('Doe')
+                ->and($customer->full_name)->toBe('John Doe')
+                ->and($customer->status)->toBe(CustomerStatus::Active)
+                ->and($customer->accepts_marketing)->toBeFalse()
+                ->and($customer->metadata)->toBe(['source' => 'test']);
         });
     });
 
@@ -68,7 +63,8 @@ describe('Customer Model', function (): void {
             ]);
 
             expect($active->isActive())->toBeTrue()
-                ->and($active->isSuspended())->toBeFalse();
+                ->and($active->isSuspended())->toBeFalse()
+                ->and($active->canPlaceOrders())->toBeTrue();
 
             $suspended = createCustomerModelTestCustomer([
                 'first_name' => 'Suspended',
@@ -78,7 +74,12 @@ describe('Customer Model', function (): void {
             ]);
 
             expect($suspended->isSuspended())->toBeTrue()
-                ->and($suspended->isActive())->toBeFalse();
+                ->and($suspended->isActive())->toBeFalse()
+                ->and($suspended->canPlaceOrders())->toBeFalse();
+
+            expect(Customer::active()->pluck('id')->all())
+                ->toContain($active->id)
+                ->not->toContain($suspended->id);
         });
     });
 
@@ -94,21 +95,17 @@ describe('Customer Model', function (): void {
 
             $customer = app(SaveCustomerDetails::class)->update($customer, ['accepts_marketing' => true]);
 
-            expect($customer->accepts_marketing)->toBeTrue();
+            expect($customer->accepts_marketing)->toBeTrue()
+                ->and($customer->acceptsMarketing())->toBeTrue();
 
             $customer = app(SaveCustomerDetails::class)->update($customer, ['accepts_marketing' => false]);
 
-            expect($customer->accepts_marketing)->toBeFalse();
+            expect($customer->accepts_marketing)->toBeFalse()
+                ->and($customer->acceptsMarketing())->toBeFalse();
         });
     });
 
     describe('Customer Scopes', function (): void {
-        it('can filter active customers', function (): void {
-            Customer::create(['first_name' => 'Active', 'last_name' => 'One', 'email' => 'a1-' . uniqid() . '@test.com', 'status' => CustomerStatus::Active]);
-            createCustomerModelTestCustomer(['first_name' => 'Inactive', 'last_name' => 'Two', 'email' => 'i2-' . uniqid() . '@test.com', 'status' => CustomerStatus::Suspended]);
-
-            expect(Customer::active()->count())->toBeGreaterThanOrEqual(1);
-        });
 
         it('can filter customers by segment membership', function (): void {
             $segment = Segment::create([

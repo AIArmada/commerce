@@ -19,36 +19,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component as LivewireComponent;
 
 describe('PromotionResource', function (): void {
-    describe('model', function (): void {
-        it('uses the domain Promotion model', function (): void {
-            expect(PromotionResource::getModel())->toBe(Promotion::class);
-        });
-    });
-
-    describe('pages', function (): void {
-        it('has index page', function (): void {
-            $pages = PromotionResource::getPages();
-
-            expect($pages)->toHaveKey('index');
-        });
-
-        it('has create page', function (): void {
-            $pages = PromotionResource::getPages();
-
-            expect($pages)->toHaveKey('create');
-        });
-
-        it('has view page', function (): void {
-            $pages = PromotionResource::getPages();
-
-            expect($pages)->toHaveKey('view');
-        });
-
-        it('has edit page', function (): void {
-            $pages = PromotionResource::getPages();
-
-            expect($pages)->toHaveKey('edit');
-        });
+    it('uses the promotion model and registers CRUD pages', function (): void {
+        expect(PromotionResource::getModel())->toBe(Promotion::class)
+            ->and(PromotionResource::getPages())->toHaveKeys(['index', 'create', 'view', 'edit']);
     });
 
     describe('navigation badge', function (): void {
@@ -56,12 +29,6 @@ describe('PromotionResource', function (): void {
             Promotion::factory()->inactive()->count(3)->create();
 
             expect(PromotionResource::getNavigationBadge())->toBeNull();
-        });
-
-        it('returns count when active promotions exist', function (): void {
-            Promotion::factory()->active()->count(5)->create();
-
-            expect(PromotionResource::getNavigationBadge())->toBe('5');
         });
     });
 

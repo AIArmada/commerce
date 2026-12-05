@@ -31,28 +31,24 @@ describe('VoucherUsage Model', function (): void {
             'currency' => 'MYR',
             'channel' => VoucherUsage::CHANNEL_AUTOMATIC,
             'used_at' => $usedAt,
+            'metadata' => ['order_id' => 'order-456'],
+            'target_definition' => ['products' => ['sku-1', 'sku-2']],
         ]);
 
-        expect($usage)->toBeInstanceOf(VoucherUsage::class)
+        $usage->refresh();
+
+        expect($usage->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/')
+            ->and($usage)->toBeInstanceOf(VoucherUsage::class)
             ->and($usage->voucher_id)->toBe($voucher->id)
             ->and($usage->discount_amount)->toBe(1500)
             ->and($usage->currency)->toBe('MYR')
-            ->and($usage->channel)->toBe('automatic');
-    });
-
-    it('belongs to voucher', function (): void {
-        $voucher = createVoucherForUsageTest('RELATION-USAGE');
-        $usage = VoucherUsage::create([
-            'voucher_id' => $voucher->id,
-            'discount_amount' => 500,
-            'currency' => 'MYR',
-            'channel' => VoucherUsage::CHANNEL_API,
-            'used_at' => now(),
-        ]);
-
-        expect($usage->voucher)->toBeInstanceOf(Voucher::class)
+            ->and($usage->channel)->toBe('automatic')
+            ->and($usage->used_at->toDateTimeString())->toBe($usedAt->toDateTimeString())
+            ->and($usage->metadata)->toBe(['order_id' => 'order-456'])
+            ->and($usage->target_definition)->toBe(['products' => ['sku-1', 'sku-2']])
+            ->and($usage->voucher)->toBeInstanceOf(Voucher::class)
             ->and($usage->voucher->id)->toBe($voucher->id)
-            ->and($usage->voucher->code)->toBe('RELATION-USAGE');
+            ->and($usage->voucher->code)->toBe('USAGE-TEST');
     });
 
     it('stores notes correctly', function (): void {
@@ -66,7 +62,7 @@ describe('VoucherUsage Model', function (): void {
             'used_at' => now(),
         ]);
 
-        expect($usage->notes)->toBe('Customer service approved this discount');
+        expect($usage->refresh()->notes)->toBe('Customer service approved this discount');
     });
 
     it('allows polymorphic redeemedBy relationship', function (): void {
@@ -81,37 +77,12 @@ describe('VoucherUsage Model', function (): void {
             'used_at' => now(),
         ]);
 
-        expect($usage->redeemed_by_type)->toBe('user')
+        expect($usage->refresh()->redeemed_by_type)->toBe('user')
             ->and($usage->redeemed_by_id)->toBe('user-123');
     });
 });
 
 describe('VoucherUsage with Voucher Relationship', function (): void {
-    it('can be created and retrieved through voucher', function (): void {
-        $voucher = createVoucherForUsageTest('RETRIEVE-TEST');
-
-        VoucherUsage::create([
-            'voucher_id' => $voucher->id,
-            'discount_amount' => 500,
-            'currency' => 'MYR',
-            'channel' => VoucherUsage::CHANNEL_AUTOMATIC,
-            'used_at' => now(),
-        ]);
-
-        VoucherUsage::create([
-            'voucher_id' => $voucher->id,
-            'discount_amount' => 750,
-            'currency' => 'MYR',
-            'channel' => VoucherUsage::CHANNEL_API,
-            'used_at' => now(),
-        ]);
-
-        $voucher->refresh();
-        $usages = $voucher->usages;
-
-        expect($usages)->toHaveCount(2)
-            ->and($usages->sum('discount_amount'))->toBe(1250);
-    });
 
     it('correctly tracks multiple usages', function (): void {
         $voucher = createVoucherForUsageTest('MULTI-USAGE');
@@ -121,7 +92,7 @@ describe('VoucherUsage with Voucher Relationship', function (): void {
                 'voucher_id' => $voucher->id,
                 'discount_amount' => 100 * ($i + 1),
                 'currency' => 'MYR',
-                'channel' => VoucherUsage::CHANNEL_AUTOMATIC,
+                'channel' => $i % 2 === 0 ? VoucherUsage::CHANNEL_AUTOMATIC : VoucherUsage::CHANNEL_API,
                 'used_at' => now()->addMinutes($i),
             ]);
         }

@@ -30,15 +30,18 @@ use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\A
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankResource;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Widgets\UplineVisualizationWidget;
+use AIArmada\FilamentAffiliates\FilamentAffiliates;
 use AIArmada\FilamentAffiliates\FilamentAffiliatesPlugin;
 use Filament\Panel;
 
-it('can be created via make factory method', function (): void {
+it('resolves the plugin through its factory and public entry points', function (): void {
     $plugin = FilamentAffiliatesPlugin::make();
 
     expect($plugin)
         ->toBeInstanceOf(FilamentAffiliatesPlugin::class)
-        ->and($plugin->getId())->toBe('filament-affiliates');
+        ->and($plugin->getId())->toBe('filament-affiliates')
+        ->and(FilamentAffiliates::make())->toBeInstanceOf(FilamentAffiliatesPlugin::class)
+        ->and(FilamentAffiliates::get())->toBeInstanceOf(FilamentAffiliatesPlugin::class);
 });
 
 it('registers affiliate resources, pages, and widgets', function (): void {

@@ -16,8 +16,10 @@ it('archives event', function (): void {
 
     $this->workflow->archive('event', (string) $event->getKey());
 
-    expect($event->fresh()->status->getValue())->toBe('archived')
-        ->and($event->fresh()->archived_at)->not->toBeNull();
+    $event->refresh();
+
+    expect($event->status->getValue())->toBe('archived')
+        ->and($event->archived_at)->not->toBeNull();
 });
 
 it('cancels occurrence', function (): void {
@@ -52,7 +54,7 @@ it('publishes event', function (): void {
 
     $event->refresh();
 
-    expect($event->status->getValue())->toBe('published')
+    expect($event->status->getValue())->toBe(Event::PUBLISHED)
         ->and($event->published_at)->not->toBeNull();
 });
 

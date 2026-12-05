@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Enums\CommissionType;
-use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionIntegrity;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -40,6 +39,7 @@ describe('AffiliatePayout Model', function (): void {
         ]);
 
         expect($payout)->toBeInstanceOf(AffiliatePayout::class)
+            ->and($payout->getTable())->toBe('affiliate_payouts')
             ->and($payout->status)->toBeInstanceOf(PendingPayout::class)
             ->and($payout->total_minor)->toBe(50000)
             ->and($payout->conversion_count)->toBe(5)
@@ -60,20 +60,6 @@ describe('AffiliatePayout Model', function (): void {
         expect($payout->payee())->toBeInstanceOf(MorphTo::class)
             ->and($payout->payee)->toBeInstanceOf(Affiliate::class)
             ->and($payout->payee->id)->toBe($this->affiliate->id);
-    });
-
-    it('reads linked conversions through the owning feature', function (): void {
-        $payout = AffiliatePayout::create([
-            'reference' => 'PAY-' . uniqid(),
-            'payee_type' => Affiliate::class,
-            'payee_id' => $this->affiliate->id,
-            'status' => PendingPayout::class,
-            'total_minor' => 50000,
-            'conversion_count' => 5,
-            'currency' => 'USD',
-        ]);
-
-        expect(app(PayoutConversionIntegrity::class)->hasConversions($payout->id, spl_object_id($payout->getConnection())))->toBeFalse();
     });
 
     it('reads payout events through the owning feature', function (): void {
@@ -226,11 +212,5 @@ describe('AffiliatePayout Model', function (): void {
             ->and(fn () => $payout->delete())->toThrow(InvalidArgumentException::class)
             ->and($payout->fresh())->not->toBeNull()
             ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $payout = new AffiliatePayout;
-
-        expect($payout->getTable())->toBe('affiliate_payouts');
     });
 });

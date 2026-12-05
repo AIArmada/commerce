@@ -37,7 +37,7 @@ it('scopes signal goals to the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $goalB = SignalGoal::query()->create([
+    SignalGoal::query()->create([
         'name' => 'Owner B Goal',
         'slug' => 'owner-b-goal',
         'goal_type' => 'engagement',
@@ -49,6 +49,5 @@ it('scopes signal goals to the current owner', function (): void {
     $query = SignalGoalResource::getEloquentQuery();
 
     expect($query->count())->toBe(1)
-        ->and($query->first()?->id)->toBe($goalA->id)
-        ->and($goalB->fresh()?->id)->not()->toBe($goalA->id);
+        ->and($query->first()?->id)->toBe($goalA->id);
 });

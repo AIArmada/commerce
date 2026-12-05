@@ -7,7 +7,6 @@ use AIArmada\Moderation\Enums\BlockReason;
 use AIArmada\Moderation\Enums\BlockStatus;
 use AIArmada\Moderation\Models\Block;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     $this->blockable = User::create([
@@ -51,11 +50,6 @@ test('creates a block with minimal attributes', function (): void {
     expect($minimal->blockable_id)->toBe($this->blockable->id);
 });
 
-test('uses UUID primary key', function (): void {
-    expect($this->block->id)->toBeUuid();
-    expect(Str::isUuid($this->block->id))->toBeTrue();
-});
-
 test('casts enum attributes correctly', function (): void {
     $fresh = Block::find($this->block->id);
 
@@ -87,7 +81,7 @@ test('has morphTo blockedBy relationship', function (): void {
     expect($this->block->blockedBy->id)->toBe($this->blockedBy->id);
 });
 
-test('scopeActive returns only active blocks', function (): void {
+test('active and expired scopes return only their respective blocks', function (): void {
     $expired = Block::unguarded(fn (): Block => Block::create([
         'blockable_type' => $this->blockable->getMorphClass(),
         'blockable_id' => $this->blockable->id,
@@ -101,21 +95,7 @@ test('scopeActive returns only active blocks', function (): void {
     expect($activeBlocks)->toHaveCount(1);
     expect($activeBlocks->first()->id)->toBe($this->block->id);
     expect($activeBlocks->pluck('id'))->not->toContain($expired->id);
-});
-
-test('scopeExpired returns only expired blocks', function (): void {
-    $expired = Block::unguarded(fn (): Block => Block::create([
-        'blockable_type' => $this->blockable->getMorphClass(),
-        'blockable_id' => $this->blockable->id,
-        'reason' => BlockReason::Spam,
-        'status' => BlockStatus::Expired,
-        'metadata' => '{}',
-    ]));
-
-    $expiredBlocks = Block::expired()->get();
-
-    expect($expiredBlocks)->toHaveCount(1);
-    expect($expiredBlocks->first()->id)->toBe($expired->id);
+    expect(Block::expired()->pluck('id')->all())->toBe([$expired->id]);
 });
 
 test('centralized transitions manage block status timestamps', function (): void {

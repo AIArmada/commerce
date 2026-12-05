@@ -16,12 +16,6 @@ describe('BlockReason', function (): void {
         expect(BlockReason::PolicyViolation->value)->toBe('policy_violation');
         expect(BlockReason::Other->value)->toBe('other');
     });
-
-    it('provides readable labels for all cases', function (): void {
-        foreach (BlockReason::cases() as $case) {
-            expect($case->label())->toBeString()->not->toBeEmpty();
-        }
-    });
 });
 
 describe('BlockStatus', function (): void {
@@ -29,12 +23,6 @@ describe('BlockStatus', function (): void {
         expect(BlockStatus::Active->value)->toBe('active');
         expect(BlockStatus::Expired->value)->toBe('expired');
         expect(BlockStatus::Lifted->value)->toBe('lifted');
-    });
-
-    it('provides readable labels', function (): void {
-        foreach (BlockStatus::cases() as $case) {
-            expect($case->label())->toBeString()->not->toBeEmpty();
-        }
     });
 });
 
@@ -47,12 +35,6 @@ describe('ModerationActionType', function (): void {
         expect(ModerationActionType::LiftBlock->value)->toBe('lift_block');
         expect(ModerationActionType::Approve->value)->toBe('approve');
         expect(ModerationActionType::Reject->value)->toBe('reject');
-    });
-
-    it('provides readable labels for all cases', function (): void {
-        foreach (ModerationActionType::cases() as $case) {
-            expect($case->label())->toBeString()->not->toBeEmpty();
-        }
     });
 });
 

@@ -660,43 +660,6 @@ describe('PriceCalculator Service', function (): void {
     });
 });
 
-describe('TestPriceableItem', function (): void {
-    it('implements Priceable interface correctly', function (): void {
-        $item = new TestPriceableItem('test-123', 5000, 6000);
-
-        expect($item->getBuyableIdentifier())->toBe('test-123')
-            ->and($item->getBasePrice())->toBe(5000)
-            ->and($item->getComparePrice())->toBe(6000)
-            ->and($item->isOnSale())->toBeTrue()
-            ->and($item->getDiscountPercentage())->toBe(16.7);
-    });
-
-    it('returns null discount percentage when not on sale', function (): void {
-        $item = new TestPriceableItem('test-456', 5000);
-
-        expect($item->isOnSale())->toBeFalse()
-            ->and($item->getDiscountPercentage())->toBeNull();
-    });
-
-    it('returns null compare price when not set', function (): void {
-        $item = new TestPriceableItem('test-789', 5000);
-
-        expect($item->getComparePrice())->toBeNull();
-    });
-
-    it('is not on sale when compare price equals base price', function (): void {
-        $item = new TestPriceableItem('test-eq', 5000, 5000);
-
-        expect($item->isOnSale())->toBeFalse();
-    });
-
-    it('is not on sale when compare price is less than base price', function (): void {
-        $item = new TestPriceableItem('test-less', 5000, 4000);
-
-        expect($item->isOnSale())->toBeFalse();
-    });
-});
-
 it('does not expose customer-specific prices through explicit or default list selection', function (): void {
     config(['pricing.owner.enabled' => false]);
     $customerId = (string) Str::uuid();

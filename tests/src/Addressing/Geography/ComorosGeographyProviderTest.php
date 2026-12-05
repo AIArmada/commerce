@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Comoros\ComorosGeographyProvider;
 
-it('ships 16 prefectures under islands with parent links', function (): void {
+it('ships 16 prefectures under islands with verified codes, names and parent links', function (): void {
     $areas = app(ComorosGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -17,10 +17,6 @@ it('ships 16 prefectures under islands with parent links', function (): void {
         ->and($byId->get('km:prefecture:moroni-bambao')->parentSourceId)->toBe('km:island:grande-comore')
         ->and($byId->get('km:prefecture:mutsamudu')->parentSourceId)->toBe('km:island:anjouan')
         ->and($byId->get('km:prefecture:fomboni')->parentSourceId)->toBe('km:island:moheli');
-});
-
-it('pins the verified island names and prefecture spellings', function (): void {
-    $byId = app(ComorosGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     expect($byId->get('km:island:anjouan')->code)->toBe('A')
         ->and($byId->get('km:island:grande-comore')->code)->toBe('G')

@@ -925,8 +925,6 @@ describe('ChipCollectService Webhooks', function (): void {
             ->andReturn([]);
 
         $this->service->deleteWebhook('wh_123');
-
-        expect(true)->toBeTrue();
     });
 
     it('lists webhooks with filters', function (): void {
@@ -968,8 +966,6 @@ describe('ChipCollectService Client Tokens', function (): void {
             ->andReturn([]);
 
         $this->service->deleteClientRecurringToken('client_123', 'token_456');
-
-        expect(true)->toBeTrue();
     });
 });
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Australia\AustraliaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 8 states/territories with 539 LGAs under L1 parents', function (): void {
+it('ships 8 states and territories with 539 LGAs and canonical South Australia names', function (): void {
     $areas = app(AustraliaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
@@ -19,11 +19,6 @@ it('ships 8 states/territories with 539 LGAs under L1 parents', function (): voi
     expect($byId->get('au:state:new-south-wales')->code)->toBe('NSW')
         ->and($byId->get('au:state:queensland')->code)->toBe('QLD')
         ->and($byId->get('au:territory:northern-territory')->code)->toBe('NT');
-});
-
-it('pins the B19 SA tree cells: SLCC + Lower Eyre renames, APY + Maralinga adds', function (): void {
-    $areas = app(AustraliaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('au:council:district-council-of-grant')->name)->toBe('Southern Limestone Coast Council')
         ->and($byId->get('au:council:district-council-of-lower-eyre-peninsula')->name)->toBe('Lower Eyre Council')

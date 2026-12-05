@@ -7,14 +7,12 @@ use Filament\Tables\Columns\Layout\Panel;
 use Filament\Tables\Columns\Layout\Split;
 use Filament\Tables\Columns\Layout\Stack;
 
-it('registers filament component macros', function (): void {
+it('registers callable filament component macros', function (): void {
     expect(Panel::hasMacro('softShadow'))->toBeTrue();
     expect(Split::hasMacro('glow'))->toBeTrue();
     expect(Stack::hasMacro('carded'))->toBeTrue();
     expect(Fieldset::hasMacro('inlineLabelled'))->toBeTrue();
-});
 
-it('can call the registered macros without error', function (): void {
     $panel = Panel::make([])->softShadow();
     $split = Split::make([])->glow();
     $stack = Stack::make([])->carded();

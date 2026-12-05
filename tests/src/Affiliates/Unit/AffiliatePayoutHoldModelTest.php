@@ -31,27 +31,12 @@ describe('AffiliatePayoutHold Model', function (): void {
         ]);
 
         expect($hold)->toBeInstanceOf(AffiliatePayoutHold::class)
+            ->and($hold->getTable())->toBe('affiliate_payout_holds')
             ->and($hold->reason)->toBe('fraud_investigation')
             ->and($hold->notes)->toBe('Under review for suspicious activity')
             ->and($hold->placed_by)->toBe('admin@example.com');
-    });
 
-    it('references an affiliate through its identity directory', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'HOLD-AFF-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $hold = AffiliatePayoutHold::create([
-            'affiliate_id' => $affiliate->id,
-            'reason' => 'verification_needed',
-        ]);
-
-        expect(app(AffiliateDirectory::class)->findById($hold->affiliate_id)?->id)->toBe($affiliate->id)
+        expect(app(AffiliateDirectory::class)->findById($hold->refresh()->affiliate_id)?->id)->toBe($affiliate->id)
             ->and(method_exists($hold, 'affiliate'))->toBeFalse();
     });
 
@@ -177,14 +162,15 @@ describe('AffiliatePayoutHold Model', function (): void {
             'affiliate_id' => $affiliate->id,
             'reason' => 'date_test',
             'expires_at' => '2024-12-31 23:59:59',
+            'released_at' => '2024-12-15 10:00:00',
         ]);
 
-        expect($hold->expires_at)->toBeInstanceOf(CarbonImmutable::class)
-            ->and($hold->expires_at->format('Y-m-d'))->toBe('2024-12-31');
-    });
+        $hold->refresh();
 
-    it('uses correct table name from config', function (): void {
-        $hold = new AffiliatePayoutHold;
-        expect($hold->getTable())->toBe('affiliate_payout_holds');
+        expect($hold->expires_at)->toBeInstanceOf(CarbonImmutable::class)
+            ->and($hold->expires_at->format('Y-m-d'))->toBe('2024-12-31')
+            ->and($hold->released_at)->toBeInstanceOf(CarbonImmutable::class)
+            ->and($hold->released_at->format('Y-m-d'))->toBe('2024-12-15')
+            ->and($hold->notes)->toBeNull();
     });
 });

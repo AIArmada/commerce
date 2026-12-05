@@ -28,6 +28,7 @@ describe('AffiliateCommissionTemplate Model', function (): void {
         ]);
 
         expect($template)->toBeInstanceOf(AffiliateCommissionTemplate::class)
+            ->and($template->getTable())->toBe('affiliate_commission_templates')
             ->and($template->name)->toBe('Standard Commission')
             ->and($template->is_active)->toBeTrue();
     });
@@ -367,13 +368,6 @@ describe('AffiliateCommissionTemplate Model', function (): void {
         expect($template->metadata)->toBeArray()
             ->and($template->metadata)->toBe($metadata);
     });
-
-    it('uses correct table name from config', function (): void {
-        $template = new AffiliateCommissionTemplate;
-
-        expect($template->getTable())->toBe('affiliate_commission_templates');
-    });
-
 });
 
 it('selects active templates through the owning feature and deletes through its administration API', function (): void {

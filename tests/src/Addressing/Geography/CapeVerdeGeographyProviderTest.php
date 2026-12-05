@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\CapeVerde\CapeVerdeGeographyProvider;
 
-it('ships 22 ISO-coded concelhos plus 2 island groups at L1', function (): void {
+it('ships 22 ISO-coded municipalities, two island groups and 32 parishes', function (): void {
     $areas = app(CapeVerdeGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -18,11 +18,7 @@ it('ships 22 ISO-coded concelhos plus 2 island groups at L1', function (): void 
         ->and($byId->get('cv:municipality:sao-miguel')->code)->toBe('SM')
         ->and($byId->get('cv:municipality:tarrafal-de-sao-nicolau')->code)->toBe('TS')
         ->and($byId->get('cv:municipality:ribeira-grande-de-santiago')->code)->toBe('RS');
-});
 
-it('pins the verified CV tree of 32 parishes under 22 concelhos', function (): void {
-    $areas = app(CapeVerdeGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('type', 'parish');
 
     expect($l2)->toHaveCount(32)

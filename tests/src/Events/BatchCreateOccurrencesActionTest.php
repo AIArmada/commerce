@@ -7,42 +7,7 @@ use AIArmada\Events\Features\Catalog\Actions\BatchCreateOccurrencesAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use Carbon\CarbonImmutable;
 
-it('falls back to the template code when an occurrence code is blank', function (): void {
-    OwnerContext::withOwner(null, function (): void {
-        $event = Event::factory()->create();
-
-        $created = app(BatchCreateOccurrencesAction::class)->handle(
-            $event,
-            [
-                [
-                    'title' => 'Day 1',
-                    'starts_at' => CarbonImmutable::parse('2026-07-01 09:00:00'),
-                    'ends_at' => CarbonImmutable::parse('2026-07-01 11:00:00'),
-                    'timezone' => 'UTC',
-                    'status' => 'scheduled',
-                    'visibility' => 'public',
-                    'delivery_mode' => 'in_person',
-                    'code' => '',
-                ],
-            ],
-            [
-                'code' => 'vip-default',
-                'name' => 'VIP',
-                'price' => 2500,
-                'currency' => 'MYR',
-                'quota' => 50,
-            ],
-        );
-
-        $ticketType = $created->firstOrFail()
-            ->ticketTypes()
-            ->firstOrFail();
-
-        expect($ticketType->code)->toBe('vip-default');
-    });
-});
-
-it('preserves template ticket type codes when batching occurrences', function (): void {
+it('uses template ticket codes for omitted and blank values while retaining explicit overrides', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
 
@@ -68,6 +33,16 @@ it('preserves template ticket type codes when batching occurrences', function ()
                     'delivery_mode' => 'in_person',
                     'code' => 'day-two-explicit',
                 ],
+                [
+                    'title' => 'Day 3',
+                    'starts_at' => CarbonImmutable::parse('2026-07-03 09:00:00'),
+                    'ends_at' => CarbonImmutable::parse('2026-07-03 11:00:00'),
+                    'timezone' => 'UTC',
+                    'status' => 'scheduled',
+                    'visibility' => 'public',
+                    'delivery_mode' => 'in_person',
+                    'code' => '',
+                ],
             ],
             [
                 'code' => 'vip-default',
@@ -78,21 +53,10 @@ it('preserves template ticket type codes when batching occurrences', function ()
             ],
         );
 
-        expect($created)->toHaveCount(2);
+        expect($created)->toHaveCount(3);
 
-        $firstTicketType = $created->firstOrFail()
-            ->ticketTypes()
-            ->firstOrFail();
+        $codes = $created->map(fn ($occurrence): string => $occurrence->ticketTypes()->firstOrFail()->code)->all();
 
-        $secondOccurrence = $created->last();
-
-        expect($secondOccurrence)->not->toBeNull();
-
-        $secondTicketType = $secondOccurrence
-            ?->ticketTypes()
-            ->firstOrFail();
-
-        expect($firstTicketType->code)->toBe('vip-default')
-            ->and($secondTicketType->code)->toBe('day-two-explicit');
+        expect($codes)->toBe(['vip-default', 'day-two-explicit', 'vip-default']);
     });
 });

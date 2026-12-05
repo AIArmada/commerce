@@ -110,6 +110,12 @@ it('enforces a per-customer limit from owner-scoped order allocations', function
         'is_active' => true,
     ]));
 
+    $context = new TargetingContext(null, $customer);
+    $service = app(PromotionService::class);
+
+    expect(OwnerContext::withOwner($owner, fn () => $service->getApplicablePromotions($context)->pluck('id')->all()))
+        ->toContain($promotion->getKey());
+
     OwnerContext::withOwner($owner, fn () => Order::factory()->paid()->create([
         'customer_id' => $customer->getKey(),
         'metadata' => [
@@ -123,8 +129,7 @@ it('enforces a per-customer limit from owner-scoped order allocations', function
         ],
     ]));
 
-    $matches = OwnerContext::withOwner($owner, fn () => app(PromotionService::class)
-        ->getApplicablePromotions(new TargetingContext(null, $customer)));
+    $matches = OwnerContext::withOwner($owner, fn () => $service->getApplicablePromotions($context));
 
     expect($matches)->toBeEmpty();
 });

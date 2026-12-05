@@ -38,26 +38,10 @@ describe('TrackingData', function (): void {
         expect($tracking->status)->toBe(TrackingStatus::InTransit);
         expect($tracking->events)->toBeArray();
         expect($tracking->events)->toHaveCount(2);
+        expect($tracking->hasEvents())->toBeTrue();
         expect($tracking->carrier)->toBe('FedEx');
         expect($tracking->estimatedDelivery)->not->toBeNull();
         expect($tracking->currentLocation)->toBe('Distribution Center');
-    });
-
-    it('checks if package is delivered', function (): void {
-        $delivered = new TrackingData(
-            trackingNumber: 'TRACK123',
-            status: TrackingStatus::Delivered,
-            events: []
-        );
-
-        $inTransit = new TrackingData(
-            trackingNumber: 'TRACK456',
-            status: TrackingStatus::InTransit,
-            events: []
-        );
-
-        expect($delivered->isDelivered())->toBeTrue();
-        expect($inTransit->isDelivered())->toBeFalse();
     });
 
     it('recognizes all successful delivery statuses without treating loss or return as delivery', function (TrackingStatus $status, bool $expected): void {
@@ -73,28 +57,6 @@ describe('TrackingData', function (): void {
         [TrackingStatus::ReturnDelivered, false],
         [TrackingStatus::InTransit, false],
     ]);
-
-    it('checks if tracking has events', function (): void {
-        $withEvents = new TrackingData(
-            trackingNumber: 'TRACK123',
-            status: TrackingStatus::InTransit,
-            events: [new TrackingEventData(
-                code: 'PU',
-                description: 'Picked up',
-                timestamp: now(),
-                normalizedStatus: TrackingStatus::PickedUp
-            )]
-        );
-
-        $withoutEvents = new TrackingData(
-            trackingNumber: 'TRACK456',
-            status: TrackingStatus::LabelCreated,
-            events: []
-        );
-
-        expect($withEvents->hasEvents())->toBeTrue();
-        expect($withoutEvents->hasEvents())->toBeFalse();
-    });
 
     it('returns latest event', function (): void {
         $event1 = new TrackingEventData(
@@ -137,5 +99,6 @@ describe('TrackingData', function (): void {
         );
 
         expect($tracking->getLatestEvent())->toBeNull();
+        expect($tracking->hasEvents())->toBeFalse();
     });
 });
