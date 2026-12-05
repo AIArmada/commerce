@@ -64,50 +64,26 @@ describe('CustomerNote Model', function (): void {
     });
 
     describe('Creation', function (): void {
-        it('can create a note', function (): void {
+        it('persists a note with default visibility, pin state and customer identity', function (): void {
             $note = CustomerNote::create([
                 'customer_id' => $this->customer->id,
                 'content' => 'Test note content',
             ]);
 
+            $note = $note->fresh();
+
             expect($note)->toBeInstanceOf(CustomerNote::class)
                 ->and($note->id)->not->toBeEmpty()
-                ->and($note->content)->toBe('Test note content');
-        });
-
-        it('defaults to internal', function (): void {
-            $note = CustomerNote::create([
-                'customer_id' => $this->customer->id,
-                'content' => 'Internal default',
-            ]);
-
-            expect($note->is_internal)->toBeTrue();
-        });
-
-        it('defaults to not pinned', function (): void {
-            $note = CustomerNote::create([
-                'customer_id' => $this->customer->id,
-                'content' => 'Not pinned default',
-            ]);
-
-            expect($note->is_pinned)->toBeFalse();
-        });
-    });
-
-    describe('Relationships', function (): void {
-        it('belongs to a customer', function (): void {
-            $note = CustomerNote::create([
-                'customer_id' => $this->customer->id,
-                'content' => 'Relationship test',
-            ]);
-
-            expect($note->customer)->toBeInstanceOf(Customer::class)
+                ->and($note->content)->toBe('Test note content')
+                ->and($note->is_internal)->toBeTrue()
+                ->and($note->is_pinned)->toBeFalse()
+                ->and($note->customer)->toBeInstanceOf(Customer::class)
                 ->and($note->customer->id)->toBe($this->customer->id);
         });
     });
 
     describe('Helpers', function (): void {
-        it('checks if internal', function (): void {
+        it('distinguishes internal notes from customer-visible notes', function (): void {
             $internal = CustomerNote::create([
                 'customer_id' => $this->customer->id,
                 'content' => 'Internal note',
@@ -121,27 +97,12 @@ describe('CustomerNote Model', function (): void {
             ]);
 
             expect($internal->isInternal())->toBeTrue()
-                ->and($public->isInternal())->toBeFalse();
-        });
-
-        it('checks if visible to customer', function (): void {
-            $internal = CustomerNote::create([
-                'customer_id' => $this->customer->id,
-                'content' => 'Internal visibility',
-                'is_internal' => true,
-            ]);
-
-            $public = CustomerNote::create([
-                'customer_id' => $this->customer->id,
-                'content' => 'Public visibility',
-                'is_internal' => false,
-            ]);
-
-            expect($internal->isVisibleToCustomer())->toBeFalse()
+                ->and($public->isInternal())->toBeFalse()
+                ->and($internal->isVisibleToCustomer())->toBeFalse()
                 ->and($public->isVisibleToCustomer())->toBeTrue();
         });
 
-        it('can pin a note', function (): void {
+        it('pins and unpins a persisted note', function (): void {
             $note = CustomerNote::create([
                 'customer_id' => $this->customer->id,
                 'content' => 'Pin me',
@@ -150,16 +111,8 @@ describe('CustomerNote Model', function (): void {
             app(ManageCustomerNote::class)->update($this->customer, $note, ['is_pinned' => true]);
 
             expect($note->fresh()->is_pinned)->toBeTrue();
-        });
 
-        it('can unpin a note', function (): void {
-            $note = CustomerNote::create([
-                'customer_id' => $this->customer->id,
-                'content' => 'Unpin me',
-                'is_pinned' => true,
-            ]);
-
-            app(ManageCustomerNote::class)->update($this->customer, $note, ['is_pinned' => false]);
+            app(ManageCustomerNote::class)->update($this->customer, $note->fresh(), ['is_pinned' => false]);
 
             expect($note->fresh()->is_pinned)->toBeFalse();
         });

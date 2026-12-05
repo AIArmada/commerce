@@ -17,9 +17,11 @@
 
 - Continuation at baseline `f0bb8a9d85052b9238e638824f82aadb52dfa485`: full-source review of 100 additional pending files. Updated 15 test files, consolidated 36 declarations and removed 374 net lines. Preserved distinct failure, ownership, financial, provider, concurrency and integration cases. No production changes. Runtime verification remains pending.
 
+- Continuation at baseline `fa59256119569f35d69bfb2b9500c063647a8741`: fetched and preliminarily screened 100 additional pending test files in smallest-blob/path order. Completed full-source review of seven selected files, consolidating 35 Pest declarations and removing 331 net test lines across seven files; 93 preliminary screens are not credited toward manual coverage. Preserved distinct failure, ownership, monetary, provider and integration cases. No production changes. Runtime verification remains pending.
+
 ## Coverage
 
-Reviewed **1715/2410** files; 695 pending. Full coverage is not claimed.
+Reviewed **1722/2410** files; 688 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -28,11 +30,11 @@ Reviewed **1715/2410** files; 695 pending. Full coverage is not claimed.
 | AffiliateNetwork | 30 | 54 | In progress |
 | Affiliates | 66 | 135 | In progress |
 | Authz | 11 | 18 | In progress |
-| Cart | 65 | 101 | In progress |
+| Cart | 67 | 101 | In progress |
 | Cashier | 32 | 47 | In progress |
 | CashierChip | 49 | 62 | In progress |
 | Checkout | 26 | 57 | In progress |
-| Chip | 64 | 94 | In progress |
+| Chip | 65 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -40,9 +42,9 @@ Reviewed **1715/2410** files; 695 pending. Full coverage is not claimed.
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 14 | 26 | In progress |
+| Customers | 15 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
-| Docs | 24 | 36 | In progress |
+| Docs | 25 | 36 | In progress |
 | Engagement | 15 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 9 | 15 | In progress |
@@ -84,8 +86,8 @@ Reviewed **1715/2410** files; 695 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 27 | 31 | In progress |
 | Growth | 23 | 36 | In progress |
-| Inventory | 48 | 98 | In progress |
-| Jnt | 34 | 57 | In progress |
+| Inventory | 49 | 98 | In progress |
+| Jnt | 35 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 17 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -1937,6 +1939,14 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentAuthz/Unit/CommandsTest.php` | `76ccd6a9dd76568205e070d9b2fc0209a62c655a` | Keep | Authorization command registration, guard-specific serialization and role API integration. |
 | `tests/src/Shipping/Unit/Data/ShipmentDataTest.php` | `2378ba972c81e98b10871bbb3d79f1c22fe14938` | Keep | Shipment DTO defaults, optional fields, package versus item weight and COD. |
 | `tests/src/Chip/Unit/Services/LocalAnalyticsServiceTest.php` | `522fa68dd2cd6b9f37521531ce1ed9a23655c70b` | Keep | CHIP analytics gross/net refunds, transaction statuses, method breakdown, provider timestamps and failure metrics. |
+
+| `tests/src/Jnt/Unit/Actions/ActionsCoverageTest.php` | `060c04329b3da9ec7346252d046054674dbe83e8` | Consolidated | Remove four constructor-only smoke tests subsumed by executed actions; retain all provider argument variants and verify tracking-number response. |
+| `tests/src/Chip/Unit/Events/PayoutEventTest.php` | `cd8ea9e1989fdcaf5b651240810cefb5f901358e` | Consolidated | Consolidate success payload getters and pending status with event construction; retain provider error, null error, card metadata and live/test variants. |
+| `tests/src/Inventory/Unit/Events/Concerns/HasInventoryEventDataTest.php` | `ec3863e9f82bc794950a944dd5aeebd3ab36a6e8` | Consolidated | Consolidate inventory identity and event timestamps, verify actual distinct event IDs, retain allocation, null, payload and immutable persistence behavior. |
+| `tests/src/Cart/Unit/Events/CartLifecycleEventsTest.php` | `2b30978318af122dc95e208e86a2718ddc9de62d` | Consolidated | Consolidate merge count, source/target identities and conflict flags; retain zero count, alternative strategy, destruction ownership and serialization. |
+| `tests/src/Customers/CustomerNoteTest.php` | `dbd5005e4c1daaa5de180fcfec741bd783843281` | Consolidated | Consolidate persisted defaults and customer identity, visibility predicates and pin/unpin lifecycle; preserve authorization, cancellation, validation and scopes. |
+| `tests/src/Cart/Unit/Models/CartItemLineItemTest.php` | `495f3080a02ed17ae9662d1200fccc4742ac3e5c` | Consolidated | Consolidate default line item identity, money and absent attributes; retain nonzero discount, tax sources, discount application modes and explicit attributes. |
+| `tests/src/Docs/Feature/DocApprovalVersionTest.php` | `94224e93c9d662fffec0db5159151521265e33d0` | Consolidated | Consolidate relationship identities with creation; retain approval decisions, expiry, version ordering, snapshot and cascading deletion. |
 
 ## Resume procedure
 

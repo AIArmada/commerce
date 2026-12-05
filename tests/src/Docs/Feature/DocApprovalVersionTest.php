@@ -16,7 +16,7 @@ beforeEach(function (): void {
 });
 
 describe('DocApproval', function (): void {
-    test('it can create approval request', function (): void {
+    test('it persists a pending approval request with its document', function (): void {
         $doc = Doc::factory()->create([
             'doc_type' => DocType::Invoice->value,
             'status' => Draft::class,
@@ -32,7 +32,8 @@ describe('DocApproval', function (): void {
         expect($approval)
             ->toBeInstanceOf(DocApproval::class)
             ->and($approval->doc_id)->toBe($doc->id)
-            ->and($approval->status)->toBe(DocApprovalStatus::Pending);
+            ->and($approval->status)->toBe(DocApprovalStatus::Pending)
+            ->and($approval->doc->getKey())->toBe($doc->getKey());
     });
 
     test('it can approve document', function (): void {
@@ -112,25 +113,10 @@ describe('DocApproval', function (): void {
 
         expect($doc->approvals)->toHaveCount(2);
     });
-
-    test('approval belongs to doc', function (): void {
-        $doc = Doc::factory()->create([
-            'doc_number' => 'INV-2024-TEST',
-        ]);
-
-        $approval = DocApproval::create([
-            'doc_id' => $doc->id,
-            'requested_by' => 'user-1',
-            'assigned_to' => 'user-2',
-            'status' => DocApprovalStatus::Pending,
-        ]);
-
-        expect($approval->doc->doc_number)->toBe('INV-2024-TEST');
-    });
 });
 
 describe('DocVersion', function (): void {
-    test('it can create document version', function (): void {
+    test('it persists a document version with its snapshot and document identity', function (): void {
         $doc = Doc::factory()->create([
             'items' => [['name' => 'Item 1', 'quantity' => 1, 'unit_price_minor' => 100]],
             'total_minor' => 100,
@@ -152,7 +138,8 @@ describe('DocVersion', function (): void {
             ->toBeInstanceOf(DocVersion::class)
             ->and($version->version_number)->toBe(1)
             ->and($version->snapshot)->toBeArray()
-            ->and($version->change_summary)->toBe('Initial version');
+            ->and($version->change_summary)->toBe('Initial version')
+            ->and($version->doc->getKey())->toBe($doc->getKey());
     });
 
     test('versions are incremental', function (): void {
@@ -202,21 +189,6 @@ describe('DocVersion', function (): void {
 
         expect($version->snapshot['items'])->toHaveCount(2)
             ->and($version->snapshot['total_minor'])->toBe(200);
-    });
-
-    test('version belongs to doc', function (): void {
-        $doc = Doc::factory()->create([
-            'doc_number' => 'QUO-2024-001',
-        ]);
-
-        $version = DocVersion::create([
-            'doc_id' => $doc->id,
-            'version_number' => 1,
-            'snapshot' => [],
-            'changed_by' => 'user-1',
-        ]);
-
-        expect($version->doc->doc_number)->toBe('QUO-2024-001');
     });
 
     test('doc cascade deletes versions', function (): void {
