@@ -237,7 +237,7 @@ it('enforces owner scoping in mutation action record resolution', function (): v
         $table->string('name')->nullable();
         $table->string('account_number')->nullable();
         $table->string('bank_code')->nullable();
-        $table->timestamp('deleted_at')->nullable();
+        $table->timestampTz('revoked_at')->nullable();
         $table->timestamps();
     });
 

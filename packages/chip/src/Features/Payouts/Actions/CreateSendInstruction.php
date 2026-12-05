@@ -30,7 +30,7 @@ final readonly class CreateSendInstruction
             ->whereKey($bankAccountId)
             ->where('status', 'verified')
             ->where('is_crediting_account', true)
-            ->whereNull('deleted_at')
+            ->whereNull('revoked_at')
             ->first();
 
         if (! $account instanceof BankAccount) {

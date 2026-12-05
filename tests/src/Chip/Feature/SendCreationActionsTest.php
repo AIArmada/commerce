@@ -7,8 +7,10 @@ use AIArmada\Chip\Data\SendInstructionData;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use AIArmada\Chip\Features\Payouts\Actions\CreateBankAccount;
 use AIArmada\Chip\Features\Payouts\Actions\CreateSendInstruction;
+use AIArmada\Chip\Features\Payouts\Actions\DeleteBankAccount;
 use AIArmada\Chip\Features\Payouts\Models\BankAccount;
 use AIArmada\Chip\Services\ChipSendService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
@@ -95,3 +97,53 @@ it('rejects invalid and overflowing payout amounts before contacting CHIP', func
     expect(fn () => (new CreateSendInstruction($service))->handle($amount, 84, 'Payment', 'payout-50', 'test@example.com'))
         ->toThrow(ChipValidationException::class);
 })->with(['0', '-1', '1e3', '10.291', '99999999999999999999999.99']);
+
+it('retains a revoked account as evidence and denies further payouts and deletion', function (): void {
+    $account = BankAccount::query()->create([
+        'id' => 85,
+        'status' => 'verified',
+        'account_number' => '123456789',
+        'bank_code' => 'MBBEMYKL',
+        'name' => 'Test Recipient',
+        'reference' => 'recipient-85',
+        'is_crediting_account' => true,
+    ]);
+
+    $service = Mockery::mock(ChipSendService::class);
+    $service->shouldReceive('deleteBankAccount')->once()->with(85);
+    $service->shouldNotReceive('createSendInstruction');
+
+    (new DeleteBankAccount($service))->handle(85);
+
+    expect($account->fresh()->getAttribute('revoked_at'))->not->toBeNull()
+        ->and(Schema::hasColumn('chip_bank_accounts', 'deleted_at'))->toBeFalse();
+    expect(fn () => (new CreateSendInstruction($service))->handle('10.29', 85, 'Payment', 'payout-50', 'test@example.com'))
+        ->toThrow(ChipValidationException::class);
+    expect(fn () => (new DeleteBankAccount($service))->handle(85))
+        ->toThrow(AuthorizationException::class);
+});
+
+it('maps the provider deletion timestamp to the local revocation timestamp', function (): void {
+    $remote = BankAccountData::from([
+        'id' => 86,
+        'status' => 'verified',
+        'account_number' => '123456789',
+        'bank_code' => 'MBBEMYKL',
+        'name' => 'Test Recipient',
+        'reference' => 'recipient-86',
+        'created_at' => '2026-01-01T00:00:00Z',
+        'updated_at' => '2026-01-02T00:00:00Z',
+        'deleted_at' => '2026-01-02T00:00:00Z',
+        'is_debiting_account' => false,
+        'is_crediting_account' => true,
+    ]);
+    $service = Mockery::mock(ChipSendService::class);
+    $service->shouldReceive('createBankAccount')->once()->andReturn($remote);
+    $service->shouldNotReceive('createSendInstruction');
+
+    $account = (new CreateBankAccount($service))->handle('MBBEMYKL', '123456789', 'Test Recipient', 'recipient-86');
+
+    expect($account->fresh()->getAttribute('revoked_at')->toISOString())->toBe('2026-01-02T00:00:00.000000Z');
+    expect(fn () => (new CreateSendInstruction($service))->handle('10.29', 86, 'Payment', 'payout-50', 'test@example.com'))
+        ->toThrow(ChipValidationException::class);
+});

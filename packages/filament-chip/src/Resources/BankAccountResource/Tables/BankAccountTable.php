@@ -144,7 +144,7 @@ final class BankAccountTable
                                     ->send();
                             }
                         })
-                        ->visible(fn (BankAccount $record): bool => $record->getAttribute('deleted_at') === null),
+                        ->visible(fn (BankAccount $record): bool => $record->getAttribute('revoked_at') === null),
                 ])
                     ->iconButton()
                     ->icon(Heroicon::OutlinedEllipsisVertical),

@@ -27,7 +27,7 @@ final class SendInstructionForm
                                     ->forOwner(OwnerContext::CURRENT, false)
                                     ->where('status', 'verified')
                                     ->where('is_crediting_account', true)
-                                    ->whereNull('deleted_at')
+                                    ->whereNull('revoked_at')
                                     ->get(['id', 'name', 'account_number', 'bank_code'])
                                     ->mapWithKeys(fn (BankAccount $account): array => [
                                         $account->id => sprintf(
