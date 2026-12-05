@@ -610,15 +610,15 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/LebanonGeographyProviderTest.php` | `b6bfdbca85e5a40fac0d2127c15c9ce5a7bdb2a4` | Keep | Distinct governorate distribution, exact dual links and excluded localities. |
 | `tests/src/Addressing/Geography/LibyaGeographyProviderTest.php` | `f439b0e8ded03366988e8aa3aacc25f0222530e3` | Keep | Distinct parent distribution, codes and remapped district parents. |
 | `tests/src/Addressing/Geography/LiechtensteinGeographyProviderTest.php` | `6fffde89a25abecf5455475476751c3bda10a043` | Keep | All commune code identities and exact postcode mappings and exclusion. |
-
-## Resume procedure
-
-1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
-2. Read pending files by suite, including each complete test body. Compare candidate duplicates against keeper bodies and relevant production contracts; record decision and reason per file. Batch safe changes, then update this ledger in the same commit.
-3. Review nonstandard test filenames and test infrastructure; verify all remaining paths are covered, every deletion has a keeper or explicit no-value rationale, and all required CI checks are green. Do not mark audit complete based on automated duplicate scans alone.
 | `tests/src/Addressing/Geography/LithuaniaGeographyProviderTest.php` | `e7f3c53427848e7b5ab0e788d34f594d7927b29c` | Consolidate | Single materialized hierarchy fixture covers city names, district identities, parent relationships and exact tree counts; preserve seeded role lookup and postcode checks. |
 | `tests/src/Addressing/Geography/MalawiGeographyProviderTest.php` | `4bbc828cab24b0bdbf0aa13b4a7c3e334d746643` | Consolidate | Exact total, unique codes and primary count already exclude multi-link rows; retain all mappings and district distribution. |
 | `tests/src/Addressing/Geography/MalaysiaAddressComponentsTest.php` | `f1cd4b8341edffe72300177ff72d25c049cf52f6` | Keep | Distinct town, rural, missing and blank subdivision inputs and assignment precedence over entered text. |
 | `tests/src/Addressing/Geography/MaldivesGeographyProviderTest.php` | `5b6a86e093409e006c620736818237f4fb18ff8a` | Consolidate | Exact primary/secondary leg maps subsume the two repeated primary assertions; retain country-specific mappings and unlinked areas. |
 | `tests/src/Addressing/Geography/MaliGeographyProviderTest.php` | `5bd65274e2089989d05cf0bba8f145fb7cf7ff47` | Consolidate | One hierarchy fixture checks national numbering, regional codes, cercle counts and parent links. |
 | `tests/src/Addressing/Geography/MaltaGeographyProviderTest.php` | `4252d1f811eafc708efa5faa3a283c466b70cccc` | Keep | Independent local council identities, exhaustive postcode shape, exact anchors and distribution. |
+
+## Resume procedure
+
+1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
+2. Read pending files by suite, including each complete test body. Compare candidate duplicates against keeper bodies and relevant production contracts; record decision and reason per file. Batch safe changes, then update this ledger in the same commit.
+3. Review nonstandard test filenames and test infrastructure; verify all remaining paths are covered, every deletion has a keeper or explicit no-value rationale, and all required CI checks are green. Do not mark audit complete based on automated duplicate scans alone.
