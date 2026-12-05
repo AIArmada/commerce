@@ -170,14 +170,6 @@ it('accepts over-discounted orders with nothing paid', function (): void {
     expect($result->status)->toBeInstanceOf(Processing::class);
 });
 
-it('syncs the caller instance to processing', function (): void {
-    $order = createFreeTestOrder('ORD-FREE-002G');
-
-    (new FreeOrderConfirmed($order))->handle();
-
-    expect($order->status)->toBeInstanceOf(Processing::class);
-});
-
 it('syncs the caller instance even when status was read before confirmation', function (): void {
     $order = createFreeTestOrder('ORD-FREE-002I');
 

@@ -58,31 +58,6 @@ test('reconcile command runs without error', function (): void {
     expect($exitCode)->toBe(0);
 });
 
-test('reconcile command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:reconcile', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('dispatch-due command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:dispatch-due', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('expire command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:expire', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('prune command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:prune', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('prune-inboxes command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:prune-inboxes', ['--dry-run' => true, '--all-owners' => true]);
-    expect($exitCode)->toBe(0);
-});
-
 test('prune-inboxes rejects conflicting owner options', function (): void {
     $exitCode = Artisan::call('communications:prune-inboxes', [
         '--owner' => User::class . ':1',
