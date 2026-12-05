@@ -1,7 +1,6 @@
 # PHPStan Guidelines
 
 ## Baseline
-- Level 6.
 - Analyse per package, for example `packages/<pkg>/src`, not repo-wide.
 
 ## Rules
@@ -13,4 +12,4 @@
 - If the method is runtime-provided, preserve behavior and fix analysis with a narrow, targeted change.
 
 ## Verification
-- Example: `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`
+- Example: `./vendor/bin/phpstan analyse packages/<pkg>/src`

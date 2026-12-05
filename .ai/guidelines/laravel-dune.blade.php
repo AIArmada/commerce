@@ -70,4 +70,4 @@ final readonly class CancelOrderController
 
 - This repository is the `aiarmada/commerce` Composer monorepo: packages live under `packages/<pkg>/` (shared foundation in `packages/commerce-support/`), tests under `tests/src/<Namespace>/`, and the local Laravel host app under `demo/`.
 - For `packages/<pkg>/` work, use `laravel-dune-package` and follow the monorepo contracts in `.ai/guidelines/` (`getTable()` instead of literal `$table`, UUIDs, application-level cascades in `booted()`, and owner scoping from `commerce-support`).
-- Refresh Boost guidelines and rules at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`, and verify changes with scoped `./vendor/bin/pint`, `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`, and `./vendor/bin/pest --parallel <affected-test-path>`.
+- Refresh Boost guidelines and rules at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`, and verify changes with scoped `./vendor/bin/pint`, `./vendor/bin/phpstan analyse packages/<pkg>/src`, and `./vendor/bin/pest --parallel <affected-test-path>`.

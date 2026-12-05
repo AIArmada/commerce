@@ -8,7 +8,7 @@ paths:
 
 # Verification, Hygiene & Anti-Slop Governance
 
-> **Monorepo root:** Run scoped checks on affected packages (`./vendor/bin/pint` on changed files, `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`, and `./vendor/bin/pest --parallel <affected-test-path>`), plus `composer arch:check` where a package or `demo/` installs the Dune checker. Refresh Boost outputs at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`.
+> **Monorepo root:** Run scoped checks on affected packages (`./vendor/bin/pint` on changed files, `./vendor/bin/phpstan analyse packages/<pkg>/src`, and `./vendor/bin/pest --parallel <affected-test-path>`), plus `composer arch:check` where a package or `demo/` installs the Dune checker. Refresh Boost outputs at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`.
 
 ## Comment-Sicko Policy (~99% Comment Ban)
 Only five comment types may remain in committed code:

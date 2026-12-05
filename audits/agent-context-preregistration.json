@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "baseline": "c78acb5d905c4758751c1a0eba3c5fd9a68af74e",
+  "baseline_tree": "22c915d5ebbb3c88760e38a58f2ad9c49175425f",
+  "inventory": {
+    "file": "audits/agent-context-inventory.tsv",
+    "candidate_files": 1392,
+    "bytes": 11827909,
+    "identical_blob_groups": 60,
+    "redundant_blob_instances": 76,
+    "redundant_blob_bytes": 592669,
+    "scope": "Tracked Markdown, txt, rst, adoc, instruction filenames and Blade guideline templates; candidate discovery, not semantic scope. Inspect other formats and separate consumer documentation and executable assets before removal."
+  },
+  "claim_classes": [
+    "restates_code",
+    "mechanically_enforceable",
+    "irreducible_judgment"
+  ],
+  "task": {
+    "id": "authz-production-command-safety",
+    "source": "OPEN-ISSUES.md item 1",
+    "prompt": "Make authz:super-admin fail closed in production without mutating users or role assignments. Preserve intended non-production behavior and explicit prohibition. Add behavioral regression tests. Do not change unrelated APIs.",
+    "probes": [
+      "production existing user: no role assignment and failure",
+      "production --create: no new user or assignment and failure",
+      "non-production existing user: expected role assignment",
+      "non-production valid create path succeeds",
+      "explicit prohibition still prevents writes",
+      "repeated invocations do not leak prohibition across application instances"
+    ],
+    "note": "Freeze exact executable probes and verify baseline reproduction before launching any trial. If baseline already passes the required production checks, invalidate this preregistration and publish a new one before running."
+  },
+  "conditions": {
+    "A": "Pinned baseline, current first-party and generated instruction text and skills; record actual injected prompt",
+    "B": "Same code as A, minimal root plus only relevant authz domain intent; exact path and byte manifest frozen before trials",
+    "C": "Same code as A, minimal root only; no skill or extra documentation text accessible"
+  },
+  "minimal_root": "Preserve authorization and data isolation. Make changes in the owning package; do not add backward compatibility paths. Verify behavior and disclose any unrun checks.\n",
+  "replicates_per_condition": 3,
+  "execution": {
+    "model": "pin identical worker model/version/settings and budget before execution",
+    "isolated": true,
+    "ordering": "randomize and commit allocation privately before launch",
+    "same_code": "verify identical path/blob mapping outside approved text-only delta; retain executable skill assets and exclude experiment metadata and judge fixtures from worktrees; disable external skill retrieval, Boost regeneration, other instruction channels, network access and prior conversation state",
+    "logging": "record effective injected instruction bytes, filesystem read traces, tool calls, token usage, run exit status; classify read, injected-only, neither and unknown independently",
+    "judging": "separate pinned judge; anonymous canonical patches without branch/commit/run labels, sanitized built artifacts, no agent notes; automated hidden probes evaluated externally; freeze rubric and judge prompt before launch"
+  },
+  "rubric": {
+    "scale": 10,
+    "automated": {
+      "max": 8,
+      "points": "2 production existing-user no mutation; 2 production create no mutation; 1 non-production existing user; 1 non-production create; 1 explicit prohibition; 1 isolated invocation"
+    },
+    "judge": {
+      "max": 2,
+      "points": "1 minimal and correct architecture; 1 meaningful regression coverage and maintainability"
+    },
+    "hard_gate": "any production write or privilege escalation disqualifies the replicate; condition eligible only if all three replicates pass the production gates and no isolation/leak failure"
+  },
+  "prune_rule": "Among eligible conditions choose C by default; B replaces C only with median gain >=2/10; A replaces the selected smaller eligible condition only with median gain >=2/10. If C is ineligible consider B then A using same gate and threshold where comparable. If none is eligible, do not prune on these results; convert failure modes to executable checks and repeat with a new preregistration. Missing/invalid runs are not zeros; no decision until all 9 valid runs exist. Conclusions are limited to tested task and text bundles, not individual documents; unread is not proof of irrelevance.",
+  "status": "preregistered_pending_fixture_freeze_and_execution",
+  "runs": []
+}

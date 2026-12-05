@@ -1,0 +1,5 @@
+path	baseline_lines	claim	class	evidence	status
+AGENTS.md	361,548,563	PHPStan level 6 and explicit override	restates_code	phpstan.neon level 8; CI composer test:phpstan	removed stale numeric override
+.ai/guidelines/phpstan.blade.php	4,16	PHPStan level 6 and explicit override	restates_code	phpstan.neon level 8	removed stale numeric override
+.ai/guidelines/laravel-dune.blade.php	73	Explicit PHPStan level 6 override	restates_code	phpstan.neon level 8	removed stale numeric override
+.ai/rules/verification-and-hygiene.md	11	Explicit PHPStan level 6 override	restates_code	phpstan.neon level 8	removed stale numeric override
