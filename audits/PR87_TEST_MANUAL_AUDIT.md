@@ -3199,6 +3199,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `a33449ef5151fe5cfc8bad665615bb20dc1023c5`: one full-source review, 4 fewer declarations and 71 net test lines removed. Runtime verification pending.
 
+| `tests/src/FilamentCart/Feature/RegressionTest.php` | `fcd5023d1854b4fea69de99a848a20412d0d0d0a` | Consolidate | Share badge fixtures and query logging, guarantee log cleanup, and test feature flag plus permission transitions together. Preserve distinct security, queue, money and query-budget regressions. |
+| `tests/src/FilamentAddressing/PostalCodeAdminCapabilitiesTest.php` | `8da436965e75bed965a5ee26676ca1a418906d66` | Consolidate | Remove repeated generic user authentication already performed by beforeEach; preserve separate panel-user login and all independent import/export, metadata, authorization, read-only and model-selection cases. |
+
+- Follow-up at baseline `f6e3c3cefe309ddc75baf2ccd1b1e8a33617f6ed`: two full-source reviews, two edited files, 2 fewer declarations and 23 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

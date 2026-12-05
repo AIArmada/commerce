@@ -191,7 +191,9 @@ describe('purchaser email validation', function (): void {
 });
 
 describe('badge caching', function (): void {
-    it('serves repeated dashboard badge reads from cache', function (): void {
+    it('hides the empty items badge and serves repeated dashboard and resource badge reads from cache', function (): void {
+        expect(CartItemResource::getNavigationBadge())->toBeNull();
+
         Cart::query()->create([
             'identifier' => 'badge-cart',
             'instance' => 'default',
@@ -199,43 +201,26 @@ describe('badge caching', function (): void {
             'checkout_abandoned_at' => now()->subHour(),
         ]);
 
-        CartDashboard::getNavigationBadge();
-        CartDashboard::getNavigationBadgeColor();
-
-        DB::enableQueryLog();
-        DB::flushQueryLog();
-
-        CartDashboard::getNavigationBadge();
-        CartDashboard::getNavigationBadgeColor();
-
-        expect(DB::getQueryLog())->toBe([]);
-
-        DB::disableQueryLog();
-    });
-
-    it('hides the items badge at zero and caches resource badges', function (): void {
-        expect(CartItemResource::getNavigationBadge())->toBeNull();
-
-        Cart::query()->create([
-            'identifier' => 'badge-cart-2',
-            'instance' => 'default',
-            'currency' => 'USD',
-        ]);
-
         Cache::flush();
 
+        CartDashboard::getNavigationBadge();
+        CartDashboard::getNavigationBadgeColor();
         CartResource::getNavigationBadge();
         ConditionResource::getNavigationBadge();
 
         DB::enableQueryLog();
         DB::flushQueryLog();
 
-        CartResource::getNavigationBadge();
-        ConditionResource::getNavigationBadge();
+        try {
+            CartDashboard::getNavigationBadge();
+            CartDashboard::getNavigationBadgeColor();
+            CartResource::getNavigationBadge();
+            ConditionResource::getNavigationBadge();
 
-        expect(DB::getQueryLog())->toBe([]);
-
-        DB::disableQueryLog();
+            expect(DB::getQueryLog())->toBe([]);
+        } finally {
+            DB::disableQueryLog();
+        }
     });
 });
 
@@ -475,13 +460,11 @@ describe('queued condition removal', function (): void {
 });
 
 describe('dashboard access gate', function (): void {
-    it('denies access when monitoring is disabled', function (): void {
+    it('honors the monitoring feature flag and enforces the configured permission', function (): void {
         config()->set('filament-cart.features.monitoring', false);
 
         expect(LiveDashboardPage::canAccess())->toBeFalse();
-    });
 
-    it('allows panel users by default and enforces the permission when configured', function (): void {
         config()->set('filament-cart.features.monitoring', true);
         config()->set('filament-cart.features.monitoring_permission', null);
 
