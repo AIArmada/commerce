@@ -456,6 +456,9 @@ describe('per-panel settings', function (): void {
     });
 
     it('writes explicit fluent scoping to global config', function (): void {
+        config()->set('filament-authz.scoped_to_tenant', true);
+        config()->set('authz.scopes.enforce', true);
+
         $panel = Mockery::mock(Panel::class);
         $panel->shouldReceive('resources')->andReturn($panel);
 

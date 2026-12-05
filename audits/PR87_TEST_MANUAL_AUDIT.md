@@ -3267,6 +3267,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `5731ba78568a87082cd04cfad0adb1ca6b76b7cd`: two full-source reviews, 4 fewer declarations and 67 net test lines removed. Runtime verification pending.
 
+| `tests/src/Checkout/PaymentAttemptClaimFencingTest.php` | `4db5fdde7eb824989def1384befb31ed1b8fb4aa` | Retain | Preserve separate stale replay, callback race, cancellation, retry and frozen identity boundaries; these are not interchangeable. |
+| `tests/src/FilamentAuthz/Unit/RegressionTest.php` | `c2b4ea8b7d4a4bb76d3a93c2e5c17334e0ca64d7` | Strengthen | Keep independent impersonation, tenant cache, guard, escaping and scope contracts; require explicit fluent scoping to change true settings rather than merely preserve false defaults. |
+
+- Follow-up at baseline `8fa3572559d0611b5fd15b5800878a40be84a2be`: two full-source reviews, strengthened configuration precondition, no declaration removed and three test lines added. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
