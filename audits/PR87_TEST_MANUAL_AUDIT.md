@@ -45,9 +45,11 @@
 
 - Continuation at baseline `56f6e03410876b96fcbd9c2014abcddce80a02a1`: screened the next 100 pending files in size/path order. Completed full-source review of three (two consolidated inventory model files and one retained J&T carrier enum file), removing 15 net Pest declarations and 203 net test lines. The other 97 preliminary screens are not credited toward manual coverage. Preserved distinct scope, money, variance and carrier-code contracts. Fresh runtime verification required.
 
+- Follow-up on the same 100-file selection: three additional full-source reviews, consolidating 11 Pest declarations and removing 124 net test lines. Replaced deliberate failing sentinels with typed exception assertions plus persisted identity checks. Preserved distinct expiry, stock and state transition boundaries. Total selected batch: six full reviews, five test files changed, 26 redundant declarations and 327 net test lines removed; 94 preliminary screens remain uncredited. CI remains pending.
+
 ## Coverage
 
-Reviewed **2149/2410** files; 261 pending. Full coverage is not claimed.
+Reviewed **2152/2410** files; 258 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -72,7 +74,7 @@ Reviewed **2149/2410** files; 261 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
-| Events | 69 | 81 | In progress |
+| Events | 70 | 81 | In progress |
 | Feedback | 13 | 15 | In progress |
 | FilamentAddressing | 11 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
@@ -112,7 +114,7 @@ Reviewed **2149/2410** files; 261 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 30 | 31 | In progress |
 | Growth | 33 | 36 | In progress |
-| Inventory | 71 | 98 | In progress |
+| Inventory | 73 | 98 | In progress |
 | Jnt | 48 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
@@ -2412,6 +2414,10 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Inventory/Unit/Models/InventoryCostLayerTest.php` | `b5be1a7315ce2920927341e4f6ddd62f0619eb71` | Consolidated | Combine remaining quantity and consumption predicates; assert exact selected layer identity and both monetary values. Retain owner denial and consumption boundaries. |
 | `tests/src/Inventory/Unit/Models/InventoryValuationSnapshotTest.php` | `c76af866c4ba22fa6f5980ef1d8c42d78d96c5f4` | Consolidated | Share location, costing and date fixtures; assert exact scope results and combine positive, negative and missing variance checks without losing percentage boundaries. |
 | `tests/src/Jnt/Unit/Enums/EnumsCoverageTest.php` | `3dbd701a237edd77b7735eb57e8dbc358cfa5b8f` | Keep | Distinct carrier codes, labels, descriptions, categories and status predicates; preserve external contract assertions. |
+
+| `tests/src/Events/ScopedSyncActionsTest.php` | `25adbf69fef919ee7f460274ba53dd0bdcce396e` | Consolidated | Combine empty and out-of-filter role rejection on one existing involvement; assert typed failures and unchanged row identity after each. |
+| `tests/src/Inventory/Unit/InventoryBatchTest.php` | `34e08f1f87099d99cee3881e73a90c7a0f9d1f6e` | Consolidated | Share relation, expiry accessor/method and null expiry fixtures; retain exact expiry and stock mutation boundaries. |
+| `tests/src/Inventory/Unit/InventoryBackorderTest.php` | `4cfec3caba1c69e8ad56bbdf099a785836b63489` | Consolidated | Share relation and open/pending scope fixtures, assert exact IDs and combine closed/fulfillable predicates; preserve separate lifecycle transitions. |
 
 ## Resume procedure
 

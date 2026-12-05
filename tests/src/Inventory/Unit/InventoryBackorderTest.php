@@ -14,20 +14,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 describe('InventoryBackorder', function (): void {
-    it('inventoryable relationship', function (): void {
+    it('exposes inventoryable and location relationships', function (): void {
         $backorder = new InventoryBackorder;
-        $relation = $backorder->inventoryable();
-        expect($relation)->toBeInstanceOf(MorphTo::class);
+
+        expect($backorder->inventoryable())->toBeInstanceOf(MorphTo::class);
+        expect($backorder->location())->toBeInstanceOf(BelongsTo::class);
     });
 
-    it('location relationship', function (): void {
-        $backorder = new InventoryBackorder;
-        $relation = $backorder->location();
-        expect($relation)->toBeInstanceOf(BelongsTo::class);
-    });
-
-    it('scope open filters correctly', function (): void {
-        InventoryBackorder::create([
+    it('filters open and pending backorders by exact identity', function (): void {
+        $pending = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
             'inventoryable_id' => '1',
             'status' => Pending::class,
@@ -37,7 +32,7 @@ describe('InventoryBackorder', function (): void {
             'quantity_cancelled' => 0,
             'requested_at' => now(),
         ]);
-        InventoryBackorder::create([
+        $partial = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
             'inventoryable_id' => '2',
             'status' => PartiallyFulfilled::class,
@@ -58,38 +53,12 @@ describe('InventoryBackorder', function (): void {
             'requested_at' => now(),
         ]);
 
-        $open = InventoryBackorder::open()->get();
-        expect($open)->toHaveCount(2);
+        $open = InventoryBackorder::open()->pluck('id')->all();
+        expect($open)->toHaveCount(2)->toContain($pending->id, $partial->id);
+        expect(InventoryBackorder::pending()->pluck('id')->all())->toBe([$pending->id]);
     });
 
-    it('scope pending filters correctly', function (): void {
-        InventoryBackorder::create([
-            'inventoryable_type' => 'Test',
-            'inventoryable_id' => '4',
-            'status' => Pending::class,
-            'priority' => BackorderPriority::Normal,
-            'quantity_requested' => 10,
-            'quantity_fulfilled' => 0,
-            'quantity_cancelled' => 0,
-            'requested_at' => now(),
-        ]);
-        InventoryBackorder::create([
-            'inventoryable_type' => 'Test',
-            'inventoryable_id' => '5',
-            'status' => Fulfilled::class,
-            'priority' => BackorderPriority::Normal,
-            'quantity_requested' => 10,
-            'quantity_fulfilled' => 0,
-            'quantity_cancelled' => 0,
-            'requested_at' => now(),
-        ]);
-
-        $pending = InventoryBackorder::pending()->get();
-        expect($pending)->toHaveCount(1);
-        expect($pending->first()->status)->toBeInstanceOf(Pending::class);
-    });
-
-    it('is closed', function (): void {
+    it('reports closed and fulfillable states', function (): void {
         $fulfilled = InventoryBackorder::create([
             'inventoryable_type' => 'Test',
             'inventoryable_id' => '6',
@@ -114,6 +83,8 @@ describe('InventoryBackorder', function (): void {
 
         expect($fulfilled->isClosed())->toBeTrue();
         expect($pending->isClosed())->toBeFalse();
+        expect($pending->canFulfill())->toBeTrue();
+        expect($fulfilled->canFulfill())->toBeFalse();
     });
 
     it('is overdue', function (): void {
@@ -143,33 +114,6 @@ describe('InventoryBackorder', function (): void {
 
         expect($overdue->isOverdue())->toBeTrue();
         expect($notOverdue->isOverdue())->toBeFalse();
-    });
-
-    it('can fulfill', function (): void {
-        $canFulfill = InventoryBackorder::create([
-            'inventoryable_type' => 'Test',
-            'inventoryable_id' => '10',
-            'status' => Pending::class,
-            'priority' => BackorderPriority::Normal,
-            'quantity_requested' => 10,
-            'quantity_fulfilled' => 0,
-            'quantity_cancelled' => 0,
-            'requested_at' => now(),
-        ]);
-
-        $cannotFulfill = InventoryBackorder::create([
-            'inventoryable_type' => 'Test',
-            'inventoryable_id' => '11',
-            'status' => Fulfilled::class,
-            'priority' => BackorderPriority::Normal,
-            'quantity_requested' => 10,
-            'quantity_fulfilled' => 10,
-            'quantity_cancelled' => 0,
-            'requested_at' => now(),
-        ]);
-
-        expect($canFulfill->canFulfill())->toBeTrue();
-        expect($cannotFulfill->canFulfill())->toBeFalse();
     });
 
     it('can cancel', function (): void {
