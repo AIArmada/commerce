@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **293/2414** files; 2121 pending. Full coverage is not claimed.
+Reviewed **302/2411** files; 2109 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -68,7 +68,7 @@ Reviewed **293/2414** files; 2121 pending. Full coverage is not claimed.
 | FilamentReferrals | 2 | 2 | Reviewed |
 | FilamentRewards | 1 | 4 | In progress |
 | FilamentSeating | 3 | 3 | Reviewed |
-| FilamentShipping | 0 | 12 | Pending |
+| FilamentShipping | 9 | 9 | Reviewed |
 | FilamentSignals | 0 | 17 | Pending |
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
@@ -424,6 +424,24 @@ Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListRe
 | `tests/src/FilamentJnt/Unit/ServiceProviderTest.php` | `6904f65f880ac4bfaa83e9704f7006518fee3f02` | Keep | Exact package metadata and container singleton wiring; separate from panel registration. |
 | `tests/src/FilamentJnt/Unit/Tables/NormalizedStatusFilterTest.php` | `654366f98853737d1a422d6c9bd7027e49ad7f51` | Strengthen | Add actual non-delivered event as negative control against delivered filtering; preserve invalid filter inputs. |
 | `tests/src/FilamentJnt/Unit/Widgets/JntStatsWidgetTest.php` | `b9e53a7eb81c594c6c428bd9fce6a7c52b900768` | Strengthen | Replace trivial persisted model assertion with exact delivered, pending and problem aggregates while preserving all owner mode totals. |
+
+| `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php` | `e986a28a41f07cf9d1a42acf17543da1a177c6f7` | Consolidate | One file for four resource surfaces, exact table columns, route keys and shipment relation managers; preserves real form and action checks. |
+| `tests/src/FilamentShipping/Unit/ActionsTest.php` | `7263f8112cd281095fc9b49dd663c04c02114c2a` | Strengthen | Remove file-existence checks subsumed by real factories; verify exact per-record action names and retain missing legacy bulk classes and denied carrier calls. |
+| `tests/src/FilamentShipping/Unit/FilamentShippingPluginTest.php` | `32c21fd49cf63ab8eb27d5cde604d5acf74bbd54` | Keep | Exact registration and disabled feature contracts. |
+| `tests/src/FilamentShipping/Unit/OwnerScopingTest.php` | `ac7dcd04df401a4387dad21797bedb4e38071339` | Strengthen | Exact explicit-global shipment identity, plus tenant/global and missing-owner isolation. |
+| `tests/src/FilamentShipping/Unit/PagesTest.php` | `6b0c2f717f484959c1d382e93205f47ef3262b2f` | Consolidate | One manifest mount/render check; include same carrier on wrong date and assert exact selected ID. |
+| `tests/src/FilamentShipping/Unit/RelationManagersTest.php` | `72a87f0987d39d07543507c5b045447aa2412609` | Consolidate | Remove tautological instantiation tests; combine relationship and record title; preserve real tables and permission grant/deny cases. |
+| `tests/src/FilamentShipping/Unit/ResourcePagesTest.php` | `f0098532e25ab0759a4a238680275b3374a2411a` | Keep | Actual page-class resource binding and header action integration; not redundant with resource route keys. |
+| `tests/src/FilamentShipping/Unit/ShippingUiRepairTest.php` | `4da4c1c2b3da50e14541381fed0bfb513d2d56e1` | Keep | Minor-unit precision, query budget, pickup idempotence and failure-redaction/unsafe URL guards. |
+| `tests/src/FilamentShipping/Unit/WidgetsTest.php` | `a9e763ab63317f7d5a84fc1320705a50d053585b` | Consolidate | Remove four tautological construction tests and combine polling/layout checks; preserve actual chart/table rendering and owner-scoped count. |
+
+Removed after full review: `tests/src/FilamentShipping/Feature/ReturnAuthorizationResourceTest.php` (blob `ccf5db2939a8af1ad64dfd35559621058d4da67e`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentShipping/Feature/ShipmentResourceTest.php` (blob `52e8f5faa5428da8cf0eef54bf8f45f2732e05cd`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentShipping/Feature/ShippingRateResourceTest.php` (blob `8a44ebcb8f8f9487f87587ac629cb1890a12f5cd`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResourceTest.php` (blob `87a878d11a9349c5cc0c5663f09202a15df93766`); assertions retained in `tests/src/FilamentShipping/Feature/ShippingResourcesTest.php`.
 
 ## Resume procedure
 
