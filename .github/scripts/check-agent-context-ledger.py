@@ -47,7 +47,21 @@ def validate(inventory, claims):
             raise ValueError(f"Duplicate claim: {path}")
         unique.add(key)
         covered.add(path)
-    for path, _, _, _, _, review in inventory:
+    preserved = set()
+    for path, _, _, role, _, review in inventory:
+        expected_role = (
+            "executable-audit-asset" if re.fullmatch(r"docs/agents/audit/[^/]+\.py", path)
+            else "structured-audit-asset" if re.fullmatch(r"docs/agents/audit/[^/]+\.json", path)
+            else "non-instruction-asset" if path == "demo/public/robots.txt"
+            else None
+        )
+        if expected_role is not None:
+            if role != expected_role or review != "preserved_non_prose" or path in covered:
+                raise ValueError(f"Non-prose asset must remain outside claim classification: {path}")
+            preserved.add(path)
+            continue
+        if review == "preserved_non_prose" or role.endswith("-asset"):
+            raise ValueError(f"Unapproved non-prose exclusion: {path}")
         if (review == "pending") == (path in covered):
             raise ValueError(f"Inventory/claim status mismatch: {path}")
     pending_guidance = sorted(row[0] for row in inventory if row[3] == "agent-guidance" and row[0] not in covered)
@@ -58,7 +72,9 @@ def validate(inventory, claims):
         "candidate_files": len(paths),
         "candidate_bytes": sum(int(row[1]) for row in inventory),
         "files_with_claim_groups": len(covered),
-        "pending_files": len(paths) - len(covered),
+        "preserved_non_prose_files": len(preserved),
+        "preserved_non_prose_bytes": sum(int(paths[path][1]) for path in preserved),
+        "pending_files": len(paths) - len(covered) - len(preserved),
         "claim_groups": len(claims),
         "classes": dict(sorted(Counter(row[3] for row in claims).items())),
         "claim_review_status": dict(sorted(Counter(row[5] for row in inventory).items())),

@@ -34,7 +34,11 @@ const protocolBytes = text(join(here, "../agent-context-preregistration.json"));
 const protocol = JSON.parse(protocolBytes);
 requireValue(protocol.probe_fixture.status === "baseline_verified", "Baseline has not reproduced the preregistered task.");
 const inventory = text(join(here, "../agent-context-inventory.tsv")).toString("utf8").trimEnd().split("\n").slice(1).map(line => line.split("\t"));
-const paths = new Set(inventory.map(row => row[0]).filter(path => path !== "demo/public/robots.txt"));
+const preserved = new Set(inventory.filter(row => row[5] === "preserved_non_prose").map(row => row[0]));
+const isPreserved = path => path === "demo/public/robots.txt" || /^docs\/agents\/audit\/[^/]+\.(py|json)$/.test(path);
+requireValue(inventory.every(row => preserved.has(row[0]) === isPreserved(row[0])), "Unexpected non-prose treatment exclusion");
+requireValue(preserved.size === protocol.snapshot_validation.preserved_non_prose_files, "Non-prose preservation count mismatch");
+const paths = new Set(inventory.map(row => row[0]).filter(path => !preserved.has(path)));
 const snapshots = {};
 const trees = {};
 for (const condition of ["A", "B", "C"]) {
@@ -66,6 +70,7 @@ for (const condition of ["B", "C"]) {
     }
     requireValue([...candidate.keys()].every(path => baseline.has(path)), "Unexpected added entry: " + condition);
     requireValue(removed === protocol.snapshot_validation.removed_text_files_each && changed === 1, "Unexpected treatment delta count.");
+    requireValue(baseline.size - removed - changed === protocol.snapshot_validation.unchanged_non_treatment_entries, "Unexpected unchanged entry count.");
 }
 const judgePrompt = text(join(here, "judge-prompt.txt"));
 const probes = text(join(here, "AuthzSuperAdminProbe.php"));

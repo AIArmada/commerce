@@ -55,7 +55,7 @@ jobs:
           python3 -m py_compile "$RUNNER_TEMP/agent-context/read-probes.py"
       - name: Verify isolated snapshot preparation
         run: |
-          git fetch --no-tags --depth=1 origin c78acb5d905c4758751c1a0eba3c5fd9a68af74e 27081c999176c88e72d79a27310f83bb960b134b 7fd7869d9e89c14fdca730698a7c2f1d87ee7409
+          git fetch --no-tags --depth=1 origin c78acb5d905c4758751c1a0eba3c5fd9a68af74e b128f18601c3796434d146d364282893259b9964 81a64914b58c8e877060d787defc9572eab19589
           printf '%s\n' '{"model":"synthetic-worker","runner":"synthetic-verification","max_steps":1,"max_input_tokens":1,"max_output_tokens":1}' > "$RUNNER_TEMP/agent-context/synthetic-settings.json"
           node audits/agent-context-eval/freeze.mjs "$RUNNER_TEMP/agent-context/synthetic-settings.json" synthetic-judge "$RUNNER_TEMP/agent-context-synthetic-coordinator"
           node audits/agent-context-eval/prepare.mjs "$RUNNER_TEMP/agent-context-synthetic-coordinator/freeze.json" "$RUNNER_TEMP/agent-context-synthetic-workspaces"

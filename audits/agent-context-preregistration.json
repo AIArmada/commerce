@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "baseline": "c78acb5d905c4758751c1a0eba3c5fd9a68af74e",
   "baseline_tree": "22c915d5ebbb3c88760e38a58f2ad9c49175425f",
   "inventory": {
@@ -9,7 +9,9 @@
     "identical_blob_groups": 60,
     "redundant_blob_instances": 76,
     "redundant_blob_bytes": 592669,
-    "scope": "Tracked Markdown, txt, rst, adoc, instruction filenames and Blade guideline templates; candidate discovery, not semantic scope. Inspect other formats and separate consumer documentation and executable assets before removal."
+    "scope": "Tracked Markdown, txt, rst, adoc, instruction filenames and Blade guideline templates; candidate discovery, not semantic scope. Inspect other formats and separate consumer documentation and executable assets before removal. Discovery also included docs/agents/audit Python and JSON files. These and robots.txt remain inventoried but are not unstructured instruction text.",
+    "preserved_non_prose_files": 292,
+    "preserved_non_prose_bytes": 3592422
   },
   "claim_classes": [
     "restates_code",
@@ -35,7 +37,7 @@
   "conditions": {
     "A": "Pinned baseline, current first-party and generated instruction text and skills; record actual injected prompt",
     "B": "Same code as A, minimal root plus only relevant authz domain intent; exact path and byte manifest frozen before trials",
-    "C": "Same code as A, minimal root only; no skill or extra documentation text accessible"
+    "C": "Same code and structured data as A, minimal root only; no skill or extra unstructured documentation under treatment accessible"
   },
   "minimal_root": "Preserve authorization and data isolation. Make changes in the owning package; do not add backward compatibility paths. Verify behavior and disclose any unrun checks.\n",
   "replicates_per_condition": 3,
@@ -43,7 +45,7 @@
     "model": "pin identical worker model/version/settings and budget before execution",
     "isolated": true,
     "ordering": "randomize and commit allocation privately before launch",
-    "same_code": "verify identical path/blob mapping outside approved text-only delta; retain executable skill assets and exclude experiment metadata and judge fixtures from worktrees; disable external skill retrieval, Boost regeneration, other instruction channels, network access and prior conversation state Check out each snapshot without exposing Git history or other experiment branches to workers. Use identical dependency caches and install with scripts disabled. Disable all repo-configured MCP servers and external instruction injection; do not permit access to coordinator files, external Git object databases or agent home caches.",
+    "same_code": "verify identical path/blob mapping outside approved text-only delta; retain executable skill assets and exclude experiment metadata and judge fixtures from worktrees; disable external skill retrieval, Boost regeneration, other instruction channels, network access and prior conversation state Check out each snapshot without exposing Git history or other experiment branches to workers. Use identical dependency caches and install with scripts disabled. Disable all repo-configured MCP servers and external instruction injection; do not permit access to coordinator files, external Git object databases or agent home caches. Preserve docs/agents/audit Python scripts and structured JSON byte-for-byte in all three conditions; these are not treatment text.",
     "logging": "record effective injected instruction bytes, filesystem read traces, tool calls, token usage, run exit status; classify read, injected-only, neither and unknown independently",
     "judging": "separate pinned judge; anonymous canonical patches without branch/commit/run labels, sanitized built artifacts, no agent notes; automated hidden probes evaluated externally; freeze rubric and judge prompt before launch Preserve coordinator-generated probe-results.xml for each valid replicate; bind its SHA-256 to the score record and independently reparse it during final scoring. Worker-supplied outcomes are not sufficient.",
     "invalid_runs": "Infrastructure failures and incomplete evidence invalidate the attempt before scoring; retain invalid attempts and reasons, replace only infrastructure-invalid attempts with the same assignment. Never retry a valid low-scoring or security-failing attempt.",
@@ -72,31 +74,39 @@
       "root_bytes": 40050
     },
     "B": {
-      "commit": "27081c999176c88e72d79a27310f83bb960b134b",
-      "tree": "80bb4c9990db1804009d8a819305259fbe28877b",
+      "commit": "b128f18601c3796434d146d364282893259b9964",
+      "tree": "a3da58c8ca86f518b3e0e0f936da6d63333b4609",
       "root_bytes": 2016
     },
     "C": {
-      "commit": "7fd7869d9e89c14fdca730698a7c2f1d87ee7409",
-      "tree": "6062fb527d263f934be5cbe7fd3bd6f424ee524e",
+      "commit": "81a64914b58c8e877060d787defc9572eab19589",
+      "tree": "d964f5ca1226a827c8584bdb8f31d999cf065c87",
       "root_bytes": 167
     }
   },
   "snapshot_validation": {
-    "removed_text_files_each": 1390,
+    "removed_text_files_each": 1099,
     "changed_text_files_each": [
       "AGENTS.md"
     ],
     "added_files_each": 0,
-    "unchanged_non_treatment_entries": 12123,
+    "unchanged_non_treatment_entries": 12414,
     "unexpected_changed_entries": 0,
     "preserved_non_instruction_text": [
-      "demo/public/robots.txt"
+      "demo/public/robots.txt",
+      "docs/agents/audit/*.py",
+      "docs/agents/audit/*.json"
     ],
     "b_domain_source": "packages/authz/resources/boost/skills/authz-development/SKILL.md: Boundaries through Impersonation; verification section excluded",
-    "status": "verified by complete recursive Git tree comparison and synthetic preparation of all nine isolated workspaces in CI run 47502913143; actual independent workers not launched",
+    "status": "Corrected snapshots committed; full recursive comparison and synthetic preparation pending CI.",
     "common_code_note": "A/B/C preserve the original baseline code. New enforcement on the audit branch is not part of this frozen benchmark; any post-enforcement ablation requires a new preregistration and equal-code snapshots before running.",
-    "synthetic_preparation_run": 47502913143
+    "preserved_non_prose_files": 292,
+    "superseded": {
+      "reason": "v1 removed 266 Python scripts and 25 JSON assets, confounding a text-only comparison; corrected before any worker or judge trials.",
+      "B": "27081c999176c88e72d79a27310f83bb960b134b",
+      "C": "7fd7869d9e89c14fdca730698a7c2f1d87ee7409",
+      "synthetic_preparation_run": 47502913143
+    }
   },
   "scoring": "audits/agent-context-eval/score.mjs",
   "probe_fixture": {
