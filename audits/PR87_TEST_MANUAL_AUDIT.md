@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **421/2411** files; 1990 pending. Full coverage is not claimed.
+Reviewed **438/2411** files; 1973 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 89 | 337 | In progress |
+| Addressing | 106 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -570,6 +570,24 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/GuadeloupeGeographyProviderTest.php` | `8b5e92cd91cee2d2368e6fac00a4fef5431d3dab` | Keep | Distinct commune identity and postal mappings and exclusions. |
 | `tests/src/Addressing/Geography/GuamGeographyProviderTest.php` | `89040870a8ecc6666e1259a0d5fd629e48f28d6b` | Keep | Canonical village names and ZIP mappings and exclusions. |
 | `tests/src/Addressing/Geography/GuernseyGeographyProviderTest.php` | `096a6dedb23ff61e6c775d5445f345b9b83cebcb` | Keep | Parish and dependency identities; distinct multi-leg postal mappings. |
+
+| `tests/src/Addressing/Geography/GuineaBissauGeographyProviderTest.php` | `a6b7eea6268c3579350da919db4847accc1d0718` | Consolidate | Share hierarchy source; exact secondary postcode map subsumes repeated 9300 and 5000 checks. |
+| `tests/src/Addressing/Geography/HondurasGeographyProviderTest.php` | `06999134852abe5942fa9511f990861561022519` | Consolidate | Share canonical-name source; successful name lookup subsumes existence assertion. |
+| `tests/src/Addressing/Geography/HungaryGeographyProviderTest.php` | `a1374b5c3a1398d1c4525091212db81a78fe35da` | Consolidate | Share hierarchy source and retain alias, city code and exact postal checks. |
+| `tests/src/Addressing/Geography/KiribatiGeographyProviderTest.php` | `25bbadb665a6cd1d3d3c3172fd5417ecb2a9f8fa` | Consolidate | Share council hierarchy source; retain names, codes, parents and postal exclusions. |
+| `tests/src/Addressing/Geography/GuineaGeographyProviderTest.php` | `af25c088fb04c2aba603266d0946b4898f7064c0` | Keep | Distinct prefecture count, parent coverage and canonical name. |
+| `tests/src/Addressing/Geography/GuyanaGeographyProviderTest.php` | `3205ca4df22fba081e8500e472731e5c258978f1` | Keep | Distinct region, council and town counts and parent IDs. |
+| `tests/src/Addressing/Geography/HongKongGeographyProviderTest.php` | `8a78a7d2b7c68e5ab625fbad036e9207cbd0058e` | Keep | District counts and synthetic code identities. |
+| `tests/src/Addressing/Geography/IcelandGeographyProviderTest.php` | `d8d2e8208e2358850c1c938f5614f5f5d6a96253` | Keep | Distinct region hierarchy and dual postcode relationships. |
+| `tests/src/Addressing/Geography/IndiaGeographyProviderTest.php` | `b2384f2e281f927438e93ed0f4bfee04625e1932` | Keep | Distinct district hierarchy and excluded areas; postal mappings and multi-link counts. |
+| `tests/src/Addressing/Geography/IsleOfManGeographyProviderTest.php` | `71f2adcaa2f2fa2395a0c72e677837706f568805` | Keep | Distinct type-key regression and postal district links. |
+| `tests/src/Addressing/Geography/IvoryCoastGeographyProviderTest.php` | `b5b120f87b5e2c33509d2e9a5f8d806c8b21fb6f` | Keep | Distinct district type and regional parent counts. |
+| `tests/src/Addressing/Geography/JamaicaGeographyProviderTest.php` | `b8ff2b9a0994a75e581a65bc71aadfe7ff863429` | Keep | All fourteen parish code identities. |
+| `tests/src/Addressing/Geography/JapanGeographyProviderTest.php` | `2333124e8c765172529927b5aca7bcff98bd1c4e` | Keep | Distinct municipality kind and postal remap checks. |
+| `tests/src/Addressing/Geography/JerseyGeographyProviderTest.php` | `c9522bbb58210d8b4e52f0a6aae270d0380c15bc` | Keep | Distinct parish hierarchy and postal leg flags. |
+| `tests/src/Addressing/Geography/JordanGeographyProviderTest.php` | `b934bc3e7963a014774dde1feb9a109dd9d8cbfd` | Keep | Distinct hierarchy, postal dual and linkless localities. |
+| `tests/src/Addressing/Geography/KuwaitGeographyProviderTest.php` | `7740dbc81ec2504a832ffc1d3b08f510168d06a4` | Keep | Exact governorate and area identity, nullable code and parent counts. |
+| `tests/src/Addressing/Geography/ItalyGeographyProviderTest.php` | `7ddf038772b8e18ddfb96f1ebc340bc25a0ceae5` | Keep | Distinct Sardinian hierarchy, postcode split, removals and retargets. |
 
 ## Resume procedure
 
