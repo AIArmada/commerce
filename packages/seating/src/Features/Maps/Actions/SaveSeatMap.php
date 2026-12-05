@@ -10,6 +10,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
+use RuntimeException;
 
 final readonly class SaveSeatMap
 {
@@ -46,7 +47,13 @@ final readonly class SaveSeatMap
             }
 
             $map->fill($attributes);
-            $map->saveOrFail();
+            if ($map->exists && $map->isDirty(['layout_metadata', 'version', 'status'])) {
+                app(SeatMapReservationGuard::class)->assertUnused($map, includeHistory: false);
+            }
+
+            if (! $map->save()) {
+                throw new RuntimeException('Seat-map persistence was cancelled.');
+            }
 
             return $map;
         });

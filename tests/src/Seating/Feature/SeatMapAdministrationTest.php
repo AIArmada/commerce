@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 use AIArmada\Seating\Features\Maps\Actions\DeleteSeatMap;
 use AIArmada\Seating\Features\Maps\Actions\SaveSeatMap;
+use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
+use AIArmada\Seating\Features\Maps\Models\SeatSection;
+use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
+use AIArmada\Seating\Features\Reservations\Models\SeatHold;
 use Illuminate\Validation\ValidationException;
 
 it('persists structured layout metadata without double encoding', function (): void {
@@ -37,4 +41,34 @@ it('rejects scalar layout metadata', function (): void {
         'status' => 'active',
         'layout_metadata' => 'not an array',
     ]))->toThrow(ValidationException::class);
+});
+
+it('protects occupied layouts and retains reservation history on explicit deletion', function (): void {
+    $map = SeatMap::factory()->create(['layout_metadata' => ['rows' => 3]]);
+    $section = SeatSection::factory()->create(['seat_map_id' => $map->id]);
+    $seat = Seat::factory()->create(['seat_section_id' => $section->id]);
+    $hold = SeatHold::factory()->create(['seat_id' => $seat->id]);
+
+    $data = [
+        'name' => 'Updated hall',
+        'slug' => $map->slug,
+        'status' => 'active',
+        'layout_metadata' => ['rows' => 4],
+    ];
+
+    expect(fn () => app(SaveSeatMap::class)->handle($data, $map))->toThrow(ValidationException::class)
+        ->and($map->fresh()->layout_metadata)->toBe(['rows' => 3]);
+
+    $hold->update(['expires_at' => now()->subMinute()]);
+    $allocation = SeatAllocation::factory()->create(['seat_id' => $seat->id]);
+
+    expect(fn () => app(SaveSeatMap::class)->handle($data, $map))->toThrow(ValidationException::class);
+
+    $allocation->update(['status' => 'released', 'released_at' => now()]);
+    expect(app(SaveSeatMap::class)->handle($data, $map)->layout_metadata)->toBe(['rows' => 4]);
+
+    expect(fn () => app(DeleteSeatMap::class)->handle($map))->toThrow(ValidationException::class)
+        ->and($hold->fresh())->not->toBeNull()
+        ->and($allocation->fresh())->not->toBeNull()
+        ->and($map->fresh())->not->toBeNull();
 });
