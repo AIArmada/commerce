@@ -10,6 +10,7 @@ use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -88,45 +89,34 @@ final class ManageSeatMapAttachment
 
         $seats = Seat::query()
             ->withoutGlobalScope(OwnerScope::class)
-            ->whereIn('seat_section_id', $sectionIds)
+            ->whereIn('seat_section_id', $sectionIds);
+
+        $seats->clone()
             ->orderBy('seat_section_id')
             ->orderBy('row_number')
             ->orderBy('column_number')
             ->orderBy('id')
             ->lockForUpdate()
-            ->get();
+            ->get(['id']);
 
         $sections = SeatSection::query()
             ->withoutGlobalScope(OwnerScope::class)
-            ->whereKey($sectionIds)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
+            ->whereKey($sectionIds);
 
-        foreach ($seats as $seat) {
-            $holds = $seat->holds()->withoutGlobalScope(OwnerScope::class);
-            $allocations = $seat->allocations()->withoutGlobalScope(OwnerScope::class);
+        $sections->clone()->orderBy('id')->lockForUpdate()->get(['id']);
 
-            if (! $attach) {
-                $holds->whereNull('converted_at')->where('expires_at', '>', now());
-                $allocations->where('status', 'active');
-            }
+        $holds = static fn (Builder $query): Builder => $query
+            ->withoutGlobalScope(OwnerScope::class)
+            ->when(! $attach, fn (Builder $active): Builder => $active->whereNull('converted_at')->where('expires_at', '>', now()));
+        $allocations = static fn (Builder $query): Builder => $query
+            ->withoutGlobalScope(OwnerScope::class)
+            ->when(! $attach, fn (Builder $active): Builder => $active->where('status', 'active'));
 
-            if ($holds->exists() || $allocations->exists()) {
-                throw ValidationException::withMessages(['seat_map_ids' => 'The seat map has reservations that prevent changing its attachment.']);
-            }
-        }
-
-        foreach ($sections as $section) {
-            $allocations = $section->allocations()->withoutGlobalScope(OwnerScope::class);
-
-            if (! $attach) {
-                $allocations->where('status', 'active');
-            }
-
-            if ($allocations->exists()) {
-                throw ValidationException::withMessages(['seat_map_ids' => 'The seat map has allocations that prevent changing its attachment.']);
-            }
+        if ($seats->where(fn (Builder $query): Builder => $query
+            ->whereHas('holds', $holds)
+            ->orWhereHas('allocations', $allocations))->exists()
+            || $sections->whereHas('allocations', $allocations)->exists()) {
+            throw ValidationException::withMessages(['seat_map_ids' => 'The seat map has reservations that prevent changing its attachment.']);
         }
     }
 }

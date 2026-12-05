@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Exceptions\EventCapacityExceededException;
+use AIArmada\Events\Features\Catalog\Actions\GuardEventOccurrenceDeletionAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventLanguage;
@@ -11,11 +12,15 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Registrations\Actions\RegisterForFreeAction;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
+use AIArmada\Events\Features\Venues\Actions\GuardVenueSpaceDeletionAction;
 use AIArmada\Events\Features\Venues\Actions\SyncVenueFacilitiesAction;
+use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\Venue;
+use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 it('serializes sibling session bookings against the last occurrence place on PostgreSQL', function (): void {
     if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
@@ -108,7 +113,7 @@ it('serializes sibling session bookings against the last occurrence place on Pos
     }
 });
 
-it('serializes empty language and facility replacements on their scope rows', function (): void {
+it('serializes language and facility replacements and deletion guards on PostgreSQL', function (): void {
     if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
         $this->markTestSkipped('Set EVENTS_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
     }
@@ -180,6 +185,82 @@ it('serializes empty language and facility replacements on their scope rows', fu
                 } finally {
                     DB::setDefaultConnection('events_postgres_first');
                 }
+            }
+
+            $sibling = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $guard = app(GuardEventOccurrenceDeletionAction::class);
+            $first->transaction(function () use ($guard, $occurrence, $sibling): void {
+                $guard->handle(EventOccurrence::query()->findOrFail($sibling->id));
+                EventOccurrence::query()->whereKey($sibling->id)->delete();
+
+                DB::setDefaultConnection('events_postgres_second');
+
+                try {
+                    expect(fn () => DB::transaction(fn () => $guard->handle(EventOccurrence::query()->findOrFail($occurrence->id))))
+                        ->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_postgres_first');
+                }
+            });
+
+            DB::setDefaultConnection('events_postgres_second');
+
+            try {
+                expect(fn () => DB::transaction(fn () => $guard->handle(EventOccurrence::query()->findOrFail($occurrence->id))))
+                    ->toThrow(ValidationException::class);
+            } finally {
+                DB::setDefaultConnection('events_postgres_first');
+            }
+
+            $space = VenueSpace::factory()->create();
+            $spaceGuard = app(GuardVenueSpaceDeletionAction::class);
+            $attach = fn (): EventLocation => EventLocation::factory()->create([
+                'event_id' => $event->id,
+                'venue_space_id' => $space->id,
+            ]);
+
+            $first->transaction(function () use ($attach, $space, $spaceGuard): void {
+                $attach();
+                DB::setDefaultConnection('events_postgres_second');
+
+                try {
+                    expect(fn () => DB::transaction(fn () => $spaceGuard->handle(VenueSpace::query()->findOrFail($space->id))))
+                        ->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_postgres_first');
+                }
+            });
+
+            DB::setDefaultConnection('events_postgres_second');
+
+            try {
+                expect(fn () => DB::transaction(fn () => $spaceGuard->handle(VenueSpace::query()->findOrFail($space->id))))
+                    ->toThrow(ValidationException::class);
+            } finally {
+                DB::setDefaultConnection('events_postgres_first');
+            }
+
+            EventLocation::query()->where('venue_space_id', $space->id)->delete();
+
+            $first->transaction(function () use ($attach, $space, $spaceGuard): void {
+                $spaceGuard->handle(VenueSpace::query()->findOrFail($space->id));
+                VenueSpace::query()->whereKey($space->id)->delete();
+
+                DB::setDefaultConnection('events_postgres_second');
+
+                try {
+                    expect($attach)->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_postgres_first');
+                }
+            });
+
+            DB::setDefaultConnection('events_postgres_second');
+
+            try {
+                expect($attach)->toThrow(QueryException::class, '23503');
+            } finally {
+                DB::setDefaultConnection('events_postgres_first');
             }
 
             expect($languages->handle($event, ['en', 'ms']))->toBe(2)
