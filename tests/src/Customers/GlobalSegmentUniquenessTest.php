@@ -49,6 +49,6 @@ it('allows the same segment slug for different owner tuples', function (): void 
 
     expect($segmentA->slug)->toBe($segmentB->slug)
         ->and($segmentA->owner_scope)->not->toBe($segmentB->owner_scope)
-        ->and(OwnerContext::withOwner($ownerA, fn (): bool => Segment::query()->where('slug', 'shared-segment')->exists()))->toBeTrue()
-        ->and(OwnerContext::withOwner($ownerB, fn (): bool => Segment::query()->where('slug', 'shared-segment')->exists()))->toBeTrue();
+        ->and(OwnerContext::withOwner($ownerA, fn (): string => Segment::query()->where('slug', 'shared-segment')->sole()->id))->toBe($segmentA->id)
+        ->and(OwnerContext::withOwner($ownerB, fn (): string => Segment::query()->where('slug', 'shared-segment')->sole()->id))->toBe($segmentB->id);
 });

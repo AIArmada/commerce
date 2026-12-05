@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1004/2410** files; 1406 pending. Full coverage is not claimed.
+Reviewed **1019/2410** files; 1391 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -20,21 +20,21 @@ Reviewed **1004/2410** files; 1406 pending. Full coverage is not claimed.
 | AffiliateNetwork | 5 | 54 | In progress |
 | Affiliates | 14 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
-| Cart | 15 | 101 | In progress |
+| Cart | 16 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 17 | 62 | In progress |
+| CashierChip | 19 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
-| Chip | 23 | 94 | In progress |
-| CommerceSupport | 22 | 76 | In progress |
+| Chip | 25 | 94 | In progress |
+| CommerceSupport | 23 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 5 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 2 | 26 | In progress |
+| Customers | 3 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
-| Docs | 13 | 36 | In progress |
+| Docs | 15 | 36 | In progress |
 | Engagement | 6 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 2 | 15 | In progress |
@@ -75,9 +75,9 @@ Reviewed **1004/2410** files; 1406 pending. Full coverage is not claimed.
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 14 | 31 | In progress |
-| Growth | 3 | 36 | In progress |
+| Growth | 6 | 36 | In progress |
 | Inventory | 22 | 98 | In progress |
-| Jnt | 9 | 57 | In progress |
+| Jnt | 11 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 7 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -93,7 +93,7 @@ Reviewed **1004/2410** files; 1406 pending. Full coverage is not claimed.
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 23 | 73 | In progress |
 | Signals | 9 | 70 | In progress |
-| Tax | 5 | 31 | In progress |
+| Tax | 6 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 9 | 25 | In progress |
 | Vouchers | 8 | 56 | In progress |
@@ -1190,6 +1190,22 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Engagement/ResponseServiceTest.php` | `b6cc8238d885f5d54bb3ed176004bddf9c5494f3` | Consolidate | Response creation and update use a single persisted identity with exact active row; preserve cancelled restoration and privacy cases. |
 | `tests/src/CashierChip/Unit/ListenersTest.php` | `696231ca9cbea58163069995cea74b00662a7815` | Keep | Paid event without token and separate payment method token update. |
 | `tests/src/Docs/Feature/DocumentApprovalRequestsTest.php` | `da26a25d4e5f03aae554ad55d0546dc7d0eab33c` | Keep | Request/remove behavior, expired input, settled evidence rollback and other document rejection. |
+
+| `tests/src/Chip/Unit/Testing/SimulatesWebhooksTest.php` | `0b1f0640b87c7e4ee02220502f8f4a7fbcfd85ad` | Consolidate | Remove uncalled wrapper methods from the local test fixture; retain paid simulator payload and signature verification mutation. |
+| `tests/src/Growth/TrackedPropertyCleanupTest.php` | `dac1ea366b1880093be0c31bf96d2ac5fdc78025` | Keep | Deletion cascades to experiment, variant and assignment, verified without owner filtering. |
+| `tests/src/Docs/GlobalTemplateUniquenessTest.php` | `4ee2e1394deb6b49be11ca68bd177bdcd2de3d1a` | Keep | Distinct global duplicate and cross-owner same-slug database constraints. |
+| `tests/src/CashierChip/Feature/PerformsChargesTest.php` | `d40eb0ca656e14209f356267bc64f67c4244bc6b` | Consolidate | Reuse successful charge for payment retrieval; retain bounds, pay, explicit currency and refund cases. |
+| `tests/src/Customers/GlobalSegmentUniquenessTest.php` | `849e616e7c074fc018236a4add0b6be9cb570394` | Strengthen | Verify exact persisted segment IDs for both owners instead of existence alone. |
+| `tests/src/Growth/ExperimentContextSupportTest.php` | `450ad2dac74e797aaa5358d6637b8fc6664d2621` | Keep | Absent context and actual assignment propagation to helper, facade, Livewire and browser. |
+| `tests/src/Chip/Unit/Commands/CommandExecutionTest.php` | `f4dcf076f21fc28a52d5ff6f0ec28e5d1abf979c` | Consolidate | One command instance per distinct command checks all public options and exact defaults. |
+| `tests/src/Growth/DuneBoundaryTest.php` | `524a81197c66aedf99e3b674f819bcffa7dea1f8` | Keep | Package-specific architecture and actual booted router, registry, commands and tables. |
+| `tests/src/Docs/DocNumberUniquenessTest.php` | `788199f334d447d473b3a021cf3b33c72d99eea0` | Keep | Application-level and database-level uniqueness with separate owner reuse. |
+| `tests/src/CashierChip/Unit/ManagesCustomerTest.php` | `3b3e8e908165a825ce310e408575c7a626b54c84` | Keep | Mapped contact details, financial defaults and separate existing/missing customer exceptions. |
+| `tests/src/Cart/Unit/Conditions/TargetTest.php` | `9dc4573589d093ae4d018ffb6bb2ce94fc5d0747` | Consolidate | One matrix checks default builders, with independent chained target overrides retained. |
+| `tests/src/Jnt/Unit/Shipping/JntPricingParityTest.php` | `6377845d12cfbf07f099a455abeca985e1ecbd70` | Keep | Distinct public driver and cart integration quote parity for a regional destination. |
+| `tests/src/Tax/Unit/CurrencyHandlingTest.php` | `e74e836f6acf429b4cb2a181188bad4f2f046275` | Keep | Calculator context normalization and DTO currency fallback, including invalid configured default. |
+| `tests/src/Jnt/Unit/Health/JntHealthCheckTest.php` | `38259c1b4aa384df1673c2ff68933b0024866fc7` | Consolidate | Remove constructor type assertion and share name/fluent timeout with a real warning check; retain configured success. |
+| `tests/src/CommerceSupport/SettingsExchangeRateProviderTest.php` | `2e59a3249ef63f4b25086a0513319aaaaddf451f` | Keep | Migrated settings, config fallback, saved precedence and dated rate history. |
 
 ## Resume procedure
 
