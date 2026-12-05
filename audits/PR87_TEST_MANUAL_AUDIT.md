@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **518/2411** files; 1893 pending. Full coverage is not claimed.
+Reviewed **530/2411** files; 1881 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 167 | 337 | In progress |
+| Addressing | 179 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 1 | 54 | In progress |
 | Affiliates | 1 | 135 | In progress |
@@ -677,6 +677,19 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/CommerceSupport/SupportModelsUseUuidsTest.php` | `e286fe74c726d42196058cc7e6d043cb0d2d5094` | Keep | UUID model contract across distinct persisted models. |
 | `tests/src/Signals/Feature/AlertDeliveryRebindingTest.php` | `7394dca700cfaab30a600cf729fe4492f529fb5e` | Keep | Mixed public and loopback DNS rejection; retain pending cross-suite guard comparison. |
 | `tests/src/Docs/Unit/Models/DocPaymentTest.php` | `519c2504b2bb1d5276ad1797678d08b567e8d7a2` | Keep | Persisted payment status enum hydration. |
+
+| `tests/src/Addressing/Geography/PhilippinesGeographyProviderTest.php` | `164a7e92d79c6d5eca2ce3e3f1d153b52e048bbf` | Consolidate | Consolidate three identical hierarchy materializations; retain all barangay, renaming and postal regressions. |
+| `tests/src/Addressing/Geography/PolandGeographyProviderTest.php` | `841fe1168bc0e224148d1111a8aa92ce06b62ffe` | Keep | Keep distinct hierarchy and postcode primary/secondary regression checks. |
+| `tests/src/Addressing/Geography/PortugalGeographyProviderTest.php` | `145939f20e92501cd817e18206c9bf181f5a1c50` | Consolidate | Consolidate hierarchy and Lisboa naming fixture; retain independent CP7 source. |
+| `tests/src/Addressing/Geography/ReunionGeographyProviderTest.php` | `a1b5b3ef3cfbb7fc5400d62995f5c393d5ffbdb0` | Keep | Keep independent hierarchy codes and postal exclusion/primary mappings. |
+| `tests/src/Addressing/Geography/RomaniaGeographyProviderTest.php` | `31b4dd92b43085e386422642b2c551f9f8afa9fc` | Consolidate | Consolidate three hierarchy materializations, preserving every name and parent assertion. |
+| `tests/src/Addressing/Geography/RussiaGeographyProviderTest.php` | `d95b9763c68a7b826f652bd041e691ad2f98b6bb` | Keep | Keep exact federal roster, postal exclusions, distribution and shared prefix contracts. |
+| `tests/src/Addressing/Geography/RwandaGeographyProviderTest.php` | `d67da152e287b9b3d7d007be4311c8012ab043a4` | Keep | Keep district counts and parent distribution. |
+| `tests/src/Addressing/Geography/SaintBarthelemyGeographyProviderTest.php` | `0482ae2891bef44df37783b29b97adb809dd2a30` | Keep | Keep single collectivity and exact primary postal link. |
+| `tests/src/Addressing/Geography/SaintHelenaGeographyProviderTest.php` | `3e8a111ea22e60663713b74ac030433d44f0b4fd` | Keep | Keep distinct district/island and three postcode primary contracts. |
+| `tests/src/Addressing/Geography/SaintKittsAndNevisGeographyProviderTest.php` | `c9deca88037cf585570ee75b72a324859d888702` | Keep | Keep distinct village roles, disputed parent assignments and complete dual-leg postal checks. |
+| `tests/src/Addressing/Geography/PuertoRicoGeographyProviderTest.php` | `f4955787ceb2aaab70feb586fc1b5e3a7b1113a6` | Consolidate | Consolidate municipality and barrio materializations; preserve retired mapping exclusions. |
+| `tests/src/Addressing/Geography/QatarGeographyProviderTest.php` | `0831c91758101ccced0ba9721279cd6ec1b72cba` | Keep | Keep exact municipality/zone counts and parent identities. |
 
 ## Resume procedure
 

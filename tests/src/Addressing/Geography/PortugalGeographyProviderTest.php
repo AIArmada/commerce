@@ -5,10 +5,11 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Portugal\PortugalGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 20 districts/regions with 308 municipalities under L1 parents', function (): void {
+it('ships the Portuguese hierarchy with verified Lisboa names and parent links', function (): void {
     $areas = app(PortugalGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
+
     $l2 = $areas->where('level', 2);
 
     expect($areas)->toHaveCount(328)
@@ -22,11 +23,6 @@ it('ships 20 districts/regions with 308 municipalities under L1 parents', functi
         ->and($byId->get('pt:district:viseu')->code)->toBe('18')
         ->and($byId->get('pt:autonomous_region:acores')->code)->toBe('20')
         ->and($byId->get('pt:autonomous_region:madeira')->code)->toBe('30');
-});
-
-it('spells Lisboa per the B18 pass (district + municipality)', function (): void {
-    $areas = app(PortugalGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('pt:district:lisbon')->name)->toBe('Lisboa')
         ->and($byId->get('pt:district:lisbon')->code)->toBe('11')
