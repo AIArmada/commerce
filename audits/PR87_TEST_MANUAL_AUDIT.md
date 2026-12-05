@@ -110,6 +110,8 @@
 - Follow-up at baseline `8a1a95ec5b822c9c377876bc3a72ab650da33071`: two full-source reviews, two edited files, one redundant declaration and 17 net test lines removed. Current exact-blob coverage: 2,374/2,410; 36 pending. Runtime verification pending.
 
 
+- Follow-up at baseline `159540bbcc1c8a790f0c0c43063c307ce1e4cdb9`: three full-source reviews, two edited files, 10 net redundant declarations consolidated and 213 net test lines removed; all parameterized scenarios retained. Current exact-blob coverage: 2,377/2,410; 33 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2734,6 +2736,10 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/FilamentCashierChip/Feature/RegressionTest.php` | `79df71f86650bbbfef2e9753f14bba8abbd14760` | Consolidate | Remove redundant customer refetch and repeated infolist state evaluation; retain separate billing, owner, security, queue and performance regressions. |
 | `tests/src/Feedback/RegressionTest.php` | `ccd859fe19526dd96d11874b5e278b6f013ecc16` | Consolidate | Assert the one-query analytics budget using the existing populated response fixture; preserve distinct owner, validation, lifecycle, database index and token contracts. |
+
+| `tests/src/Tax/Unit/Services/CountryTaxCalculationTest.php` | `8a3c82998b0abda09a0fc38403f08fba83967b7a` | Keep | Distinct canonical geography, legal rate boundaries, explicit sourcing, tax relief, memoization and unsupported jurisdiction contracts. UTC and non-UTC boundary cases remain independent. |
+| `tests/src/Affiliates/Feature/PayoutCompletionGuardsTest.php` | `09fa00198cb74b4f33589db7b5539539efecd41d` | Consolidate | Parameterize rejected and paid table transitions; assert reserved conversion state and payout identity after each rejected attempt. Retain all distinct financial, reservation, owner and rollback guards. |
+| `tests/src/Chip/Feature/WebhookProcessingTest.php` | `11ae7629c9b925fd49fe2c217990ff62c3691cee` | Consolidate | Parameterize ten purchase event dispatch cases preserving original event types, statuses and wire payloads. Independent refund, idempotency, payout, extraction and monitoring scenarios retained. |
 
 ## Resume procedure
 
