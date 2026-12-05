@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **375/2411** files; 2036 pending. Full coverage is not claimed.
+Reviewed **388/2411** files; 2023 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 43 | 337 | In progress |
+| Addressing | 56 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -520,6 +520,20 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/CaymanIslandsGeographyProviderTest.php` | `3897927f6006e2a3fa3d533b22149e2ddd97dae4` | Consolidate | Share hierarchy source for island codes and district parent links. |
 | `tests/src/Addressing/Geography/CentralAfricanRepublicGeographyProviderTest.php` | `e8a14c97419c3e4601e50835079967da1f24b498` | Consolidate | Share source for reform, names, retired identities and parent membership; remove duplicate count. |
 | `tests/src/Addressing/Geography/ChileGeographyProviderTest.php` | `9d027a05d8c32c05a4902f583007128264a80134` | Consolidate | Share hierarchy source for province parents, region codes and Cautin spelling; retain postal coverage. |
+
+| `tests/src/Addressing/Geography/ComorosGeographyProviderTest.php` | `1989cdb95626b5e118bb5120cd81344294f96411` | Consolidate | Share island source for parent links, codes and names. |
+| `tests/src/Addressing/Geography/CongoGeographyProviderTest.php` | `9588876e1d2379c49c8f41eb9b9a5a7de8222460` | Consolidate | Share materialized area source for department and district codes, names and parents. |
+| `tests/src/Addressing/Geography/CostaRicaGeographyProviderTest.php` | `f0e2b4754e557dfd4042a9c49612a5c3328c3338` | Consolidate | Share area source; duplicate postcode-group check is implied by total and unique counts. |
+| `tests/src/Addressing/Geography/CubaGeographyProviderTest.php` | `72da21a8c8b389edb1b8e20e1f1cd380336a4515` | Consolidate | Share hierarchy source; preserve municipality name and retired ID checks. |
+| `tests/src/Addressing/Geography/DemocraticRepublicOfCongoGeographyProviderTest.php` | `f35606ca233d133969f56d138e79b20db2b1060f` | Consolidate | Share province and territory source; retain exact counts, codes and parents. |
+| `tests/src/Addressing/Geography/EcuadorGeographyProviderTest.php` | `4dc158430cb38d7fe148994eac4943ec132da298` | Consolidate | Share source for canonical names and all retired slug exclusions. |
+| `tests/src/Addressing/Geography/ChinaGeographyProviderTest.php` | `8bf6d34e35fdf5b3ca39f78077d2b34ba4cfee8e` | Keep | Distinct hierarchy and postal retargets, swaps, exclusions and fills. |
+| `tests/src/Addressing/Geography/ColombiaGeographyProviderTest.php` | `7487917e57982ecee472358a2c6556cdb1362b94` | Keep | Distinct hierarchy names and postal locality remaps. |
+| `tests/src/Addressing/Geography/CroatiaGeographyProviderTest.php` | `af26a68e70d6c8fc0671d727e5a6d51a43b74313` | Keep | Distinct county/town/municipality counts, codes and postal mappings. |
+| `tests/src/Addressing/Geography/CyprusGeographyProviderTest.php` | `a1cb29efb8cceec07f70c98dbf9ed6dcd0e8f679` | Keep | Distinct locality roles, parent and name contracts, postal duals and retargets. |
+| `tests/src/Addressing/Geography/CzechRepublicGeographyProviderTest.php` | `418709cc35f91d280334998c8fa4df97fe9cc446` | Keep | Distinct region/district identities and multi-leg postal mappings and distribution. |
+| `tests/src/Addressing/Geography/DominicaGeographyProviderTest.php` | `f687b5bc5bf6d182405e635969a7470cc1d16ccc` | Keep | All ten parish code identities and level/type assertions. |
+| `tests/src/Addressing/Geography/EgyptGeographyProviderTest.php` | `7a1ec0abb38eb3c8f70f5264c13824b48cd6cb36` | Keep | Governorate and district distribution, exact codes and disambiguated parent identities. |
 
 ## Resume procedure
 
