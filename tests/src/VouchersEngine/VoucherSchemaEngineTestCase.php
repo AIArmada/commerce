@@ -5,19 +5,19 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\VouchersEngine;
 
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use Orchestra\Testbench\TestCase as Orchestra;
 
 class VoucherSchemaEngineTestCase extends Orchestra
 {
-    use RefreshDatabase;
+    use RefreshPostgresDatabase;
 
     protected function defineEnvironment($app): void
     {
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('database.default', 'testing');
 
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::workerConfiguration(static::class));
     }
 
     protected function defineDatabaseMigrations(): void

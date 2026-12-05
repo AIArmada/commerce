@@ -109,8 +109,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-
       - name: Run phpstan
         id: run-phpstan
         run: composer test:phpstan
@@ -120,7 +120,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.sha }}
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
 
   rector:
     name: Rector (manual)
