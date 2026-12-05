@@ -1065,3 +1065,16 @@ it('rejects idless models and malformed UUIDs in facility filters', function ():
         ->and(VenueFacility::query()->forSpace($missing)->count())->toBe(0)
         ->and(VenueFacility::query()->forFacilityType($missing)->count())->toBe(0);
 });
+
+it('replaces values on an existing venue facility without changing its identity', function (): void {
+    [$venue, , $type] = createVenueFacilityCatalog();
+    $sync = app(SyncVenueFacilitiesAction::class);
+    $sync->handle($venue, [['code' => $type->code, 'availability' => FacilityAvailability::Available]]);
+    $row = VenueFacility::query()->where('venue_id', $venue->id)->sole();
+    $sync->handle($venue, [['code' => $type->code, 'availability' => FacilityAvailability::Unavailable, 'visibility' => 'private']]);
+
+    expect($row->fresh())
+        ->availability->toBe(FacilityAvailability::Unavailable)
+        ->visibility->toBe('private')
+        ->and(VenueFacility::query()->where('venue_id', $venue->id)->count())->toBe(1);
+});

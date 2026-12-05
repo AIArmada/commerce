@@ -74,19 +74,18 @@ final class SyncVenueFacilitiesAction
                         'facility_type_id' => $type->getKey(),
                         'venue_space_id' => null,
                     ],
-                    [
-                        'availability' => $facility['availability'] ?? 'available',
-                        'visibility' => $facility['visibility'] ?? 'public',
-                        'quantity' => null,
-                        'capacity' => null,
-                        'is_free' => null,
-                        'fee_amount' => null,
-                        'currency' => null,
-                        'location_label' => null,
-                        'notes' => null,
-                        'verified_at' => null,
-                    ],
-                );
+                )->fill([
+                    'availability' => $facility['availability'] ?? 'available',
+                    'visibility' => $facility['visibility'] ?? 'public',
+                    'quantity' => null,
+                    'capacity' => null,
+                    'is_free' => null,
+                    'fee_amount' => null,
+                    'currency' => null,
+                    'location_label' => null,
+                    'notes' => null,
+                    'verified_at' => null,
+                ]);
 
                 if (! $row->save()) {
                     throw new RuntimeException('Venue facility persistence was cancelled.');
