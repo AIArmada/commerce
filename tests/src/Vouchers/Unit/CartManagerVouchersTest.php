@@ -34,7 +34,7 @@ afterEach(function (): void {
 
 it('proxies voucher interactions via cart manager wrapper', function (): void {
     $voucherData = VoucherData::fromArray([
-        'id' => 99,
+        'id' => '11111111-1111-4111-8111-000000000099',
         'code' => 'STACK10',
         'name' => 'Stackable Voucher',
         'type' => VoucherType::Percentage->value,
@@ -58,7 +58,7 @@ it('proxies voucher interactions via cart manager wrapper', function (): void {
 
 it('rejects vouchers when stacking is disabled even if auto replacement is enabled', function (): void {
     $voucherData = VoucherData::fromArray([
-        'id' => 'blocked',
+        'id' => '11111111-1111-4111-8111-000000000004',
         'code' => 'BLOCKED',
         'name' => 'Blocked',
         'type' => 'fixed',
@@ -81,7 +81,7 @@ it('rejects vouchers when stacking is disabled even if auto replacement is enabl
 
 it('removes a cart voucher when its code resolves to a different voucher identity', function (): void {
     $original = VoucherData::fromArray([
-        'id' => 'original-voucher',
+        'id' => '11111111-1111-4111-8111-000000000001',
         'code' => 'REUSED',
         'name' => 'Original',
         'type' => 'fixed',
@@ -91,7 +91,7 @@ it('removes a cart voucher when its code resolves to a different voucher identit
 
     $replacement = VoucherData::fromArray([
         ...$original->toArray(),
-        'id' => 'replacement-voucher',
+        'id' => '11111111-1111-4111-8111-000000000003',
     ]);
 
     $current = $original;
@@ -112,7 +112,7 @@ it('removes a cart voucher when its code resolves to a different voucher identit
 
 it('removes an applied voucher when its discount terms change without changing its identity', function (): void {
     $original = VoucherData::fromArray([
-        'id' => 'same-voucher',
+        'id' => '11111111-1111-4111-8111-000000000002',
         'code' => 'CHANGED',
         'name' => 'Original',
         'type' => 'fixed',

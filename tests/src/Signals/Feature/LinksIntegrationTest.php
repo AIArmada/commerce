@@ -26,9 +26,9 @@ beforeEach(function (): void {
         $table->string('name');
         $table->string('slug')->unique();
         $table->text('destination_url');
-        $table->json('utm_defaults')->nullable();
+        $table->jsonb('utm_defaults')->nullable();
         $table->nullableUuidMorphs('subject');
-        $table->json('parameters')->nullable();
+        $table->jsonb('parameters')->nullable();
         $table->boolean('require_signature')->default(false);
         $table->unsignedInteger('max_clicks')->nullable();
         $table->unsignedBigInteger('total_clicks')->default(0);
@@ -62,7 +62,7 @@ beforeEach(function (): void {
         $table->string('utm_campaign')->nullable();
         $table->string('utm_content')->nullable();
         $table->string('utm_term')->nullable();
-        $table->json('properties')->nullable();
+        $table->jsonb('properties')->nullable();
         $table->timestampsTz();
     });
 });

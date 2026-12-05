@@ -136,7 +136,7 @@ final class ReleaseOrderInventory
                 'status' => InventoryOperation::STATUS_PENDING,
             ]));
         } catch (QueryException $e) {
-            if (! in_array((string) ($e->errorInfo[0] ?? $e->getCode()), ['23000', '23505'], true)) {
+            if ((string) ($e->errorInfo[0] ?? $e->getCode()) !== '23505') {
                 throw $e;
             }
 

@@ -36,10 +36,8 @@ final readonly class InstallCountryTaxAction
         $connection = (new TaxZone)->getConnection();
 
         return $connection->transaction(function () use ($preset, $owner, $setAsDefault, $connection): InstallCountryTaxResultData {
-            if ($connection->getDriverName() === 'pgsql') {
-                $key = $owner === null ? 'global' : $owner->getMorphClass() . ':' . $owner->getKey();
-                $connection->select('select pg_advisory_xact_lock(hashtext(?), hashtext(?))', ['tax:install-country', $key]);
-            }
+            $key = $owner === null ? 'global' : $owner->getMorphClass() . ':' . $owner->getKey();
+            $connection->select('select pg_advisory_xact_lock(hashtext(?), hashtext(?))', ['tax:install-country', $key]);
 
             $classesCreated = $classesSkipped = $zonesCreated = $zonesSkipped = $ratesCreated = $ratesSkipped = 0;
             $newZones = [];

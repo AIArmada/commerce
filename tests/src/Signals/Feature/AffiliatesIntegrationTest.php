@@ -43,7 +43,7 @@ beforeEach(function (): void {
         $table->unsignedInteger('commission_rate')->default(1000);
         $table->string('currency', 3)->default('MYR');
         $table->string('default_voucher_code')->nullable();
-        $table->json('metadata')->nullable();
+        $table->jsonb('metadata')->nullable();
         $table->nullableUuidMorphs('owner');
         $table->timestamps();
     });
@@ -67,7 +67,7 @@ beforeEach(function (): void {
         $table->text('referrer_url')->nullable();
         $table->foreignUuid('user_id')->nullable();
         $table->nullableUuidMorphs('owner');
-        $table->json('metadata')->nullable();
+        $table->jsonb('metadata')->nullable();
         $table->timestamp('last_seen_at')->nullable();
         $table->timestamp('expires_at')->nullable();
         $table->timestamps();
@@ -90,7 +90,7 @@ beforeEach(function (): void {
         $table->string('status')->default(ApprovedConversion::class);
         $table->string('channel')->nullable();
         $table->nullableUuidMorphs('owner');
-        $table->json('metadata')->nullable();
+        $table->jsonb('metadata')->nullable();
         $table->timestamp('occurred_at')->nullable();
         $table->timestamp('approved_at')->nullable();
         $table->timestamp('rejected_at')->nullable();

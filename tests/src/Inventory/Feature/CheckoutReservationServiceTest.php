@@ -190,13 +190,13 @@ describe('CheckoutReservationService', function (): void {
         $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 4)];
         $this->reservationService->reserve('ref-commit', $lines, 900);
 
-        $outcome = $this->reservationService->commit('ref-commit', 'ORDER-001');
+        $outcome = $this->reservationService->commit('ref-commit', '01920000-0000-7000-8000-000000003101');
 
         expect($outcome->state)->toBe('committed');
-        expect($outcome->orderId)->toBe('ORDER-001');
+        expect($outcome->orderId)->toBe('01920000-0000-7000-8000-000000003101');
         $found = $this->reservationService->find('ref-commit');
         expect($found->state)->toBe('committed');
-        expect($found->orderId)->toBe('ORDER-001');
+        expect($found->orderId)->toBe('01920000-0000-7000-8000-000000003101');
 
         $level = $this->inventoryService->getLevel($this->item, $this->location->id)?->fresh();
         expect($level?->quantity_reserved)->toBe(0);
@@ -268,7 +268,7 @@ describe('CheckoutReservationService', function (): void {
         $this->inventoryService->receive($otherItem, $this->location->id, 10);
         app(InventoryAllocationService::class)->allocate($otherItem, 3, 'ref-isolated', 30);
 
-        $this->reservationService->commit('ref-isolated', 'ORDER-ISOLATED');
+        $this->reservationService->commit('ref-isolated', '01920000-0000-7000-8000-000000003103');
 
         expect($this->inventoryService->getLevel($this->item, $this->location->id)?->fresh()?->quantity_on_hand)->toBe(8)
             ->and($this->inventoryService->getLevel($otherItem, $this->location->id)?->fresh()?->quantity_on_hand)->toBe(10)
@@ -302,7 +302,7 @@ describe('CheckoutReservationService', function (): void {
             ->and($groupAllocation->fresh())->not->toBeNull()
             ->and($this->reservationService->find($reference)->state)->toBe('reserved');
 
-        $this->reservationService->commit($reference, 'CHECKOUT-ORDER');
+        $this->reservationService->commit($reference, '01920000-0000-7000-8000-000000003104');
         $level = $this->inventoryService->getLevel($this->item, $this->location->id)->fresh();
 
         expect($level->quantity_on_hand)->toBe(7)
@@ -334,7 +334,7 @@ describe('CheckoutReservationService', function (): void {
         $this->reservationService->reserve('ref-bad-commit', $lines, 900);
         $this->reservationService->release('ref-bad-commit');
 
-        expect(fn () => $this->reservationService->commit('ref-bad-commit', 'ORDER-BAD'))
+        expect(fn () => $this->reservationService->commit('ref-bad-commit', '01920000-0000-7000-8000-000000003105'))
             ->toThrow(InvalidReservationTransition::class);
     });
 
@@ -365,7 +365,7 @@ describe('CheckoutReservationService', function (): void {
                 expect(fn () => $this->reservationService->reserve($reference, $lines, 900))
                     ->toThrow(ReservationReferenceConflict::class);
             } else {
-                expect(fn () => $this->reservationService->commit($reference, 'ORDER-EXPIRED'))
+                expect(fn () => $this->reservationService->commit($reference, '01920000-0000-7000-8000-000000003106'))
                     ->toThrow(InvalidReservationTransition::class);
             }
 
@@ -379,20 +379,20 @@ describe('CheckoutReservationService', function (): void {
         $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 2)];
         $this->reservationService->reserve('ref-idem-commit', $lines, 900);
 
-        $first = $this->reservationService->commit('ref-idem-commit', 'ORDER-A');
-        $second = $this->reservationService->commit('ref-idem-commit', 'ORDER-A');
+        $first = $this->reservationService->commit('ref-idem-commit', '01920000-0000-7000-8000-000000003107');
+        $second = $this->reservationService->commit('ref-idem-commit', '01920000-0000-7000-8000-000000003107');
 
         expect($first->state)->toBe('committed');
         expect($second->state)->toBe('committed');
-        expect($second->orderId)->toBe('ORDER-A');
+        expect($second->orderId)->toBe('01920000-0000-7000-8000-000000003107');
     });
 
     it('commit with different order id throws', function (): void {
         $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 2)];
         $this->reservationService->reserve('ref-diff-order', $lines, 900);
-        $this->reservationService->commit('ref-diff-order', 'ORDER-A');
+        $this->reservationService->commit('ref-diff-order', '01920000-0000-7000-8000-000000003107');
 
-        expect(fn () => $this->reservationService->commit('ref-diff-order', 'ORDER-B'))
+        expect(fn () => $this->reservationService->commit('ref-diff-order', '01920000-0000-7000-8000-000000003108'))
             ->toThrow(ReservationReferenceConflict::class);
     });
 

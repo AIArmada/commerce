@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_verifications', 'event_verifications'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_verifications', 'event_verifications'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('verifiable_type')->index();
             $table->string('verifiable_id')->index();
@@ -34,7 +32,7 @@ return new class extends Migration
             $table->timestampTz('revoked_at')->nullable();
             $table->text('rejection_reason')->nullable();
             $table->text('notes')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

@@ -11,7 +11,6 @@ use AIArmada\Cart\Features\LiveCart\Models\Concerns\HasCartOwner;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -319,16 +318,8 @@ class CartModel extends Model implements Auditable
     #[Scope]
     protected function withItems(Builder $query): void
     {
-        $query->whereNotNull('items');
-
-        $driver = ConnectionDriver::name($query->getConnection());
-        if ($driver === 'pgsql') {
-            $query->whereRaw("items::text != '[]'")
-                ->whereRaw("items::text != '{}'");
-        } else {
-            $query->where('items', '!=', '[]')
-                ->where('items', '!=', '{}');
-        }
+        $query->whereNotNull('items')
+            ->whereRaw("items NOT IN ('[]'::jsonb, '{}'::jsonb, 'null'::jsonb)");
     }
 
     /**

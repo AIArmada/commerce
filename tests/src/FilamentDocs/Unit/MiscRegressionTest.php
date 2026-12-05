@@ -68,7 +68,7 @@ it('approves and rejects through the domain approval methods (L4)', function ():
 
     $approval = DocApproval::query()->create([
         'doc_id' => $doc->id,
-        'requested_by' => 'someone-else',
+        'requested_by' => '018f0000-0000-7000-8000-000000000453',
         'assigned_to' => (string) $user->id,
         'status' => DocApprovalStatus::Pending,
     ]);
@@ -83,7 +83,7 @@ it('approves and rejects through the domain approval methods (L4)', function ():
 
     $rejection = DocApproval::query()->create([
         'doc_id' => $doc->id,
-        'requested_by' => 'someone-else',
+        'requested_by' => '018f0000-0000-7000-8000-000000000453',
         'assigned_to' => (string) $user->id,
         'status' => DocApprovalStatus::Pending,
     ]);
@@ -118,7 +118,7 @@ it('refuses page approval actions from other users (L4)', function (): void {
 
     $approval = DocApproval::query()->create([
         'doc_id' => $doc->id,
-        'requested_by' => 'someone-else',
+        'requested_by' => '018f0000-0000-7000-8000-000000000453',
         'assigned_to' => (string) $user->id,
         'status' => DocApprovalStatus::Pending,
     ]);

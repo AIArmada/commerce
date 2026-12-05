@@ -10,7 +10,7 @@ use AIArmada\CommerceSupport\Features\ReferenceData\Actions\SeedCurrenciesAction
 use AIArmada\CommerceSupport\Features\ReferenceData\Actions\SeedTimezonesAction;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
@@ -73,19 +73,21 @@ it('runs country creating observers during country seeding', function (): void {
 it('enforces unique ISO3 and numeric country codes', function (): void {
     $this->action->execute();
 
-    expect(fn (): AddressCountry => AddressCountry::query()->create([
+    expect(fn (): AddressCountry => DB::transaction(fn () => AddressCountry::query()->create([
         'iso2' => 'ZZ',
         'name' => 'Duplicate ISO3',
         'iso3' => 'MYS',
         'numeric_code' => '999',
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(UniqueConstraintViolationException::class, 'countries_iso3_unique');
 
-    expect(fn (): AddressCountry => AddressCountry::query()->create([
+    expect(fn (): AddressCountry => DB::transaction(fn () => AddressCountry::query()->create([
         'iso2' => 'ZY',
         'name' => 'Duplicate Numeric Code',
         'iso3' => 'ZZZ',
         'numeric_code' => '458',
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(UniqueConstraintViolationException::class, 'countries_numeric_code_unique');
+
+    expect(AddressCountry::query()->where('iso2', 'MY')->exists())->toBeTrue();
 });
 
 it('stores reference data outside the country row', function (): void {

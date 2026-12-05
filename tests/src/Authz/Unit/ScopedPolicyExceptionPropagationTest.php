@@ -89,7 +89,7 @@ it('propagates a policy ScopeResolutionException in generic resolver mode', func
 
     setPermissionsTeamId('outer');
 
-    expect(fn () => app(Authz::class)->userCanInScope($user, 'orders.view', 'team-b'))
+    expect(fn () => app(Authz::class)->userCanInScope($user, 'orders.view', '11111111-1111-4111-8111-000000000019'))
         ->toThrow(ScopeResolutionException::class, 'az05-generic-policy-boom');
 
     expect(getPermissionsTeamId())->toBe('outer');
@@ -106,7 +106,7 @@ it('propagates a non-resolver policy failure in generic resolver mode', function
 
     setPermissionsTeamId('outer');
 
-    expect(fn () => app(Authz::class)->userCanInScope($user, 'orders.view', 'team-b'))
+    expect(fn () => app(Authz::class)->userCanInScope($user, 'orders.view', '11111111-1111-4111-8111-000000000019'))
         ->toThrow(RuntimeException::class, 'az05-generic-runtime-boom');
 
     expect(getPermissionsTeamId())->toBe('outer');
@@ -117,13 +117,13 @@ it('fails closed without invoking the ability check when the resolver rejects th
 
     $user = new Az05SpyAuthorizable;
 
-    setPermissionsTeamId('team-a');
+    setPermissionsTeamId('11111111-1111-4111-8111-000000000018');
 
     $result = app(Authz::class)->userCanInScope($user, 'orders.view', Az05SelectiveTeamResolver::REJECTED_TEAM);
 
     expect($result)->toBeFalse()
         ->and($user->checks)->toBe(0)
-        ->and(getPermissionsTeamId())->toBe('team-a');
+        ->and(getPermissionsTeamId())->toBe('11111111-1111-4111-8111-000000000018');
 });
 
 it('propagates a ScopeResolutionException thrown by a withScope callback', function (): void {
@@ -131,7 +131,7 @@ it('propagates a ScopeResolutionException thrown by a withScope callback', funct
 
     setPermissionsTeamId('outer');
 
-    expect(fn () => app(Authz::class)->withScope('team-a', static function (): never {
+    expect(fn () => app(Authz::class)->withScope('11111111-1111-4111-8111-000000000018', static function (): never {
         throw new ScopeResolutionException('az05-withscope-boom');
     }))->toThrow(ScopeResolutionException::class, 'az05-withscope-boom');
 
@@ -165,7 +165,7 @@ it('fails closed without invoking the ability check when an owner scope cannot r
     OwnerContext::withOwner($owner, function () use ($user, $owner): void {
         config()->set('commerce-support.owner.team_type', null);
 
-        $result = app(Authz::class)->userCanInScope($user, 'orders.view', 'owner-123');
+        $result = app(Authz::class)->userCanInScope($user, 'orders.view', '11111111-1111-4111-8111-000000000020');
 
         expect($result)->toBeFalse()
             ->and($user->checks)->toBe(0)

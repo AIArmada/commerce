@@ -304,12 +304,12 @@ describe('WebhookSimulator', function (): void {
         Event::fake([WebhookReceived::class, PaymentRefunded::class]);
 
         $purchase = Purchase::create([
-            'id' => 'purchase-simulator-refund-123',
+            'id' => '01920000-0000-7000-8000-000000000720',
             'type' => 'purchase',
             'status' => 'paid',
-            'brand_id' => 'brand-123',
-            'company_id' => 'company-123',
-            'client_id' => 'client-123',
+            'brand_id' => '01920000-0000-7000-8000-000000000717',
+            'company_id' => '01920000-0000-7000-8000-000000000718',
+            'client_id' => '01920000-0000-7000-8000-000000000719',
             'created_on' => time(),
             'updated_on' => time(),
             'client' => ['email' => 'test@example.com'],
@@ -337,7 +337,7 @@ describe('WebhookSimulator', function (): void {
         WebhookSimulator::refunded()
             ->purchaseId($purchase->id)
             ->amount(2500)
-            ->with(['id' => 'payment-refund-simulator-123'])
+            ->with(['id' => '01920000-0000-7000-8000-000000000721'])
             ->dispatch();
 
         $purchase->refresh();

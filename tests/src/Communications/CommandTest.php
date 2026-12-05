@@ -157,7 +157,7 @@ test('replay-webhooks command accepts provider filter', function (): void {
 });
 
 test('replay-webhooks command accepts communication filter', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks', ['--communication' => 'test-id']);
+    $exitCode = Artisan::call('communications:replay-webhooks', ['--communication' => '018f0000-0000-7000-8000-000000000456']);
     expect($exitCode)->toBe(0);
 });
 

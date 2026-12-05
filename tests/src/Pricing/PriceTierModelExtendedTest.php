@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Pricing\Models\PriceTier;
+use Illuminate\Support\Str;
 use OwenIt\Auditing\Contracts\Auditable;
 
 describe('PriceTier Model - Extended Tests', function (): void {
@@ -129,7 +130,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]);
 
-            $itemId = 'tier-test-' . uniqid();
+            $itemId = (string) Str::uuid();
 
             foreach ([[50, null, 800], [10, 49, 900], [1, 9, 1000]] as [$min, $max, $amount]) {
                 PriceTier::create([
@@ -174,7 +175,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
         $tier = PriceTier::create([
             'price_list_id' => $priceList->id,
             'tierable_type' => 'TestProduct',
-            'tierable_id' => 'tier-cast-' . uniqid(),
+            'tierable_id' => (string) Str::uuid(),
             'min_quantity' => '10',
             'max_quantity' => '50',
             'amount' => '900',

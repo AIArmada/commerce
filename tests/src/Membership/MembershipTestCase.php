@@ -125,7 +125,7 @@ abstract class MembershipTestCase extends BaseTestCase
             $table->timestampTz('reviewed_at')->nullable();
             $table->timestampTz('cancelled_at')->nullable();
             $table->foreignUuid('cancelled_by')->nullable();
-            $table->json('meta')->nullable();
+            $table->jsonb('meta')->nullable();
             $table->timestampsTz();
 
             $table->index(['subject_type', 'subject_id']);

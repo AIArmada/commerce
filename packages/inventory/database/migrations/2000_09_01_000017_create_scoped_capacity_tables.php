@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -44,8 +43,6 @@ return new class extends Migration
             $table->index(['reference', 'owner_type', 'owner_id'], 'inv_capacity_hold_ref_owner_index');
         });
 
-        if (in_array(ConnectionDriver::name(Schema::getConnection()), ['pgsql', 'sqlite'], true)) {
-            DB::statement("CREATE UNIQUE INDEX inv_capacity_pool_global_unique ON {$pools} (resource_key, scope_key) WHERE owner_type IS NULL AND owner_id IS NULL");
-        }
+        DB::statement("CREATE UNIQUE INDEX inv_capacity_pool_global_unique ON {$pools} (resource_key, scope_key) WHERE owner_type IS NULL AND owner_id IS NULL");
     }
 };

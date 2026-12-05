@@ -11,6 +11,7 @@ use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\Cashier\Support\UnifiedSubscription;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Laravel\Cashier\Subscription;
 
 final class FindCustomerSubscription
@@ -39,7 +40,7 @@ final class FindCustomerSubscription
             return $subscription === null ? null : UnifiedSubscription::fromStripe($subscription);
         }
 
-        if ($gateway === 'chip' && class_exists(CashierChip::class)) {
+        if ($gateway === 'chip' && class_exists(CashierChip::class) && Str::isUuid($id)) {
             $model = CashierChip::$subscriptionModel;
             $subscription = OwnerScopedQuery::apply($model::query())
                 ->with(['billable', 'items'])

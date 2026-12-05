@@ -11,7 +11,7 @@ it('resolves one canonical active tier matrix', function (): void {
     config(['pricing.owner.enabled' => false]);
 
     $tierableType = 'TestProduct';
-    $tierableId = 'tier-matrix-' . uniqid();
+    $tierableId = (string) Str::uuid();
     $priceList = PriceList::create([
         'name' => 'Tier Matrix List',
         'slug' => 'tier-matrix-' . uniqid(),
@@ -86,14 +86,14 @@ it('ignores tiers belonging to inactive price lists', function (): void {
     PriceTier::create([
         'price_list_id' => $list->id,
         'tierable_type' => 'TestProduct',
-        'tierable_id' => 'inactive-list-item',
+        'tierable_id' => '01920000-0000-7000-8000-000000000707',
         'min_quantity' => 2,
         'amount' => 100,
         'currency' => 'MYR',
         'is_active' => true,
     ]);
 
-    expect((new TierResolver)->resolve('TestProduct', 'inactive-list-item', 2, [
+    expect((new TierResolver)->resolve('TestProduct', '01920000-0000-7000-8000-000000000707', 2, [
         'price_list_id' => $list->id,
     ]))->toBeNull();
 });

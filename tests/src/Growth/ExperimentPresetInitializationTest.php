@@ -121,7 +121,7 @@ it('removes stale preset settings when switching between supported module types'
 
     $experiment->refresh();
 
-    expect($experiment->settings)->toBe([
+    expect($experiment->settings)->toEqual([
         'checkout_event_name' => 'checkout.custom',
         'price_labels' => ['Starter', 'Pro'],
     ]);

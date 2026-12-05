@@ -35,13 +35,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
-use Throwable;
 
 /**
  * @property string $id
@@ -469,15 +467,8 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             return 0;
         }
 
-        if (class_exists(InventoryService::class)) {
-            try {
-                return app(InventoryService::class)->getTotalAvailable($this);
-            } catch (Throwable $exception) {
-                Log::warning('Inventory lookup failed for variant; falling back to local stock.', [
-                    'variant_id' => $this->getKey(),
-                    'exception' => $exception->getMessage(),
-                ]);
-            }
+        if (app()->bound(InventoryService::class)) {
+            return app(InventoryService::class)->getTotalAvailable($this);
         }
 
         return (int) ($this->stock ?? 0);

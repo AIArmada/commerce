@@ -90,10 +90,6 @@ it('does not create duplicate active allocations for competing holds', function 
 });
 
 it('enforces one active allocation per seat at the database boundary', function (): void {
-    if (! in_array(DB::connection()->getDriverName(), ['pgsql', 'sqlite'], true)) {
-        $this->markTestSkipped('The partial unique index is only available on PostgreSQL and SQLite.');
-    }
-
     SeatAllocation::factory()->create(['seat_id' => $this->hold->seat_id]);
 
     expect(fn (): SeatAllocation => DB::transaction(

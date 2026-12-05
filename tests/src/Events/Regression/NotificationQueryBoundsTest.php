@@ -13,8 +13,10 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Changes\Queries\DefaultEventChangeNoticeAudienceResolver;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
     config()->set('events.owner.enabled', false);
@@ -26,7 +28,7 @@ final class IntegerKeyNotificationRecipient extends Model
 {
     public $incrementing = false;
 
-    protected $table = 'users';
+    protected $table = 'integer_notification_recipients';
 
     protected $keyType = 'int';
 
@@ -148,7 +150,15 @@ it('bounds registration recipient memory by processing chunks without loading ev
 });
 
 it('accepts valid integer notifiable keys', function (): void {
-    DB::table('users')->insert([
+    Schema::create('integer_notification_recipients', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email');
+        $table->string('password');
+        $table->timestamps();
+    });
+
+    DB::table('integer_notification_recipients')->insert([
         'id' => 900001,
         'name' => 'Integer Recipient',
         'email' => 'integer-recipient@example.com',

@@ -12,7 +12,6 @@ The promotions package exposes database and owner-scoping settings.
 // config/promotions.php
 return [
     'database' => [
-        'json_column_type' => env('PROMOTIONS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'promotions' => 'promotions',
             'promotionables' => 'promotionables',
@@ -44,7 +43,6 @@ Promotion owner tuples are enforced by the model and by the order-redemption lis
 ## Database settings
 
 - `database.tables.*` overrides table names.
-- `database.json_column_type` is read by the promotions migrations and defaults to `jsonb`.
 
 ## Defaults
 

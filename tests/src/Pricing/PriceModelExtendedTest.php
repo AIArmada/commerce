@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use OwenIt\Auditing\Contracts\Auditable;
 
 describe('Price Model - Extended Tests', function (): void {
@@ -24,7 +25,6 @@ describe('Price Model - Extended Tests', function (): void {
             'is_active' => true,
         ]);
 
-        $prefix = uniqid();
         $now = Carbon::now();
         $prices = [];
 
@@ -38,7 +38,7 @@ describe('Price Model - Extended Tests', function (): void {
             $prices[$state] = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => $state . '-' . $prefix,
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'currency' => 'MYR',
                 ...$dates,
@@ -69,7 +69,7 @@ describe('Price Model - Extended Tests', function (): void {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => 'test-disc-' . uniqid(),
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 8000,
                 'compare_amount' => $compareAmount,
                 'currency' => 'MYR',
@@ -106,12 +106,10 @@ describe('Price Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]);
 
-            $prefix = uniqid();
-
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => "qty-{$prefix}",
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 5000,
                 'min_quantity' => 1,
                 'currency' => 'MYR',
@@ -120,13 +118,13 @@ describe('Price Model - Extended Tests', function (): void {
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
-                'priceable_id' => "qty-bulk-{$prefix}",
+                'priceable_id' => (string) Str::uuid(),
                 'amount' => 4000,
                 'min_quantity' => 10,
                 'currency' => 'MYR',
             ]);
 
-            $prices = Price::where('priceable_id', 'like', "qty%-{$prefix}")->forQuantity(5)->get();
+            $prices = Price::where('price_list_id', $priceList->id)->forQuantity(5)->get();
 
             expect($prices)->toHaveCount(1)
                 ->and($prices->first()->min_quantity)->toBe(1);

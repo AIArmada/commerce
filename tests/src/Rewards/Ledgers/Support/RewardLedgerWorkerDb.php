@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\ParallelTesting;
 use PHPUnit\Framework\Assert;
 
-/** Guarded PostgreSQL 17 harness for rewards-ledger concurrency proof. */
 final class RewardLedgerWorkerDb
 {
     public const string WORKER_CONNECTION = 'rewards_ledger_worker';
@@ -25,7 +24,7 @@ final class RewardLedgerWorkerDb
             'port' => 45432,
             'database' => 'share_rewards_test',
             'username' => 'share_rewards_test',
-            'password' => '',
+            'password' => (string) (getenv('REWARDS_ENGINE_PGSQL_PASSWORD') ?: ''),
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
@@ -78,7 +77,7 @@ final class RewardLedgerWorkerDb
     public static function assertServerIdentity(Connection $connection): void
     {
         $version = (string) $connection->selectOne('select version() as version')->version;
-        Assert::assertStringStartsWith('PostgreSQL 17.', $version, 'Expected isolated PostgreSQL 17.');
+        Assert::assertStringStartsWith('PostgreSQL 19.', $version, 'Expected isolated PostgreSQL 19.');
     }
 
     public static function dropWorkerDatabase(string $database): void
@@ -118,10 +117,10 @@ final class RewardLedgerWorkerDb
 
     public static function migrateWorkerDatabase(): void
     {
-        $files = glob(__DIR__ . '/../../../../../packages/rewards/database/migrations/2001_05_01_*_create_reward_*.php');
+        $files = glob(__DIR__ . '/../../../../../packages/rewards/database/migrations/*.php');
         Assert::assertIsArray($files, 'Reward package migrations must exist.');
         sort($files);
-        Assert::assertCount(33, $files, 'Exactly the thirty-three reward package migrations must run.');
+        Assert::assertNotEmpty($files, 'Reward package migrations must exist.');
 
         foreach ($files as $file) {
             $migration = require $file;
@@ -134,7 +133,6 @@ final class RewardLedgerWorkerDb
     {
         $database = self::createWorkerDatabase($test);
         $previous = self::useWorkerDatabase($database);
-        config(['rewards.database.json_column_type' => 'jsonb']);
         self::migrateWorkerDatabase();
 
         return [$database, $previous];

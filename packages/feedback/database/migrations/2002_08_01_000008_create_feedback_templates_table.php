@@ -10,10 +10,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('feedback', 'jsonb');
-
-        $addJsonColumn = function (Blueprint $table, string $column) use ($jsonColumnType): void {
-            $table->{$jsonColumnType}($column)->nullable();
+        $addJsonColumn = function (Blueprint $table, string $column): void {
+            $table->jsonb($column)->nullable();
         };
 
         $tableName = (string) config('feedback.database.table_prefix', '') . (string) config('feedback.database.tables.templates', 'feedback_templates');

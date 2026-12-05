@@ -8,6 +8,7 @@ use AIArmada\Cart\Exceptions\CartConflictException;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Cart\Storage\CartStorageSnapshot;
 use AIArmada\Cart\Storage\StorageInterface;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use ArrayObject;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -182,7 +183,7 @@ class InMemoryStorage implements StorageInterface
 
             $metadata = array_filter($metadata, fn ($value) => $value !== null);
 
-            if ($snapshot !== null && $metadata === $snapshot->metadata) {
+            if ($snapshot !== null && CanonicalJson::normalize($metadata) === CanonicalJson::normalize($snapshot->metadata)) {
                 return $newValue;
             }
 
@@ -222,7 +223,7 @@ class InMemoryStorage implements StorageInterface
                 fn ($value) => $value !== null
             );
 
-            if ($snapshot !== null && $merged === $snapshot->metadata) {
+            if ($snapshot !== null && CanonicalJson::normalize($merged) === CanonicalJson::normalize($snapshot->metadata)) {
                 return;
             }
 

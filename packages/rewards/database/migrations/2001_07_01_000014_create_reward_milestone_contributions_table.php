@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
-        Schema::create(config('rewards.database.tables.milestone_contributions', 'reward_milestone_contributions'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('rewards.database.tables.milestone_contributions', 'reward_milestone_contributions'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->foreignUuid('cycle_id')->index();
@@ -21,7 +19,7 @@ return new class extends Migration
             $table->string('contributor_id', 64);
             $table->string('contributor_role', 32);
             $table->string('outcome', 64);
-            $table->{$jsonType}('source_snapshot');
+            $table->jsonb('source_snapshot');
             $table->timestampTz('occurred_at');
             $table->timestampTz('contributed_at');
             $table->timestampTz('revoked_at')->nullable();

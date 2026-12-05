@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Data\CommunicationContextData;
 use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
@@ -71,27 +72,14 @@ function engagementPostgresSetup(): array
 {
     $original = (string) DB::getDefaultConnection();
     $schema = 'engagement_test_' . bin2hex(random_bytes(6));
-    $config = [
-        'driver' => 'pgsql',
-        'host' => getenv('DB_HOST') ?: '127.0.0.1',
-        'port' => getenv('DB_PORT') ?: '5432',
-        'database' => getenv('DB_DATABASE') ?: 'commerce_test',
-        'username' => getenv('DB_USERNAME') ?: 'postgres',
-        'password' => getenv('DB_PASSWORD') ?: '',
-        'charset' => 'utf8',
-        'prefix' => '',
-        'search_path' => $schema,
-        'sslmode' => 'prefer',
-    ];
+    $config = [...PostgresTestDatabase::configuration(), 'search_path' => $schema];
 
     config([
         'database.connections.engagement_pg_first' => $config,
         'database.connections.engagement_pg_second' => $config,
-        'engagement.database.json_column_type' => 'jsonb',
         'engagement.owner.enabled' => true,
         'engagement.owner.include_global' => false,
         'engagement.owner.auto_assign_on_create' => true,
-        'communications.database.json_column_type' => 'jsonb',
         'communications.owner.enabled' => true,
         'communications.owner.include_global' => false,
         'communications.owner.auto_assign_on_create' => true,
@@ -145,12 +133,6 @@ function engagementPostgresTeardown(array $context): void
     $first->statement(sprintf('DROP SCHEMA IF EXISTS "%s" CASCADE', $schema));
     DB::purge('engagement_pg_first');
 }
-
-beforeEach(function (): void {
-    if (getenv('ENGAGEMENT_POSTGRES_CONCURRENCY') !== 'true' && getenv('DB_CONNECTION') !== 'pgsql') {
-        $this->markTestSkipped('Set ENGAGEMENT_POSTGRES_CONCURRENCY=true or DB_CONNECTION=pgsql with PostgreSQL DB_* settings.');
-    }
-});
 
 it('fences reminder claims and stale finalization on PostgreSQL', function (): void {
     $context = engagementPostgresSetup();

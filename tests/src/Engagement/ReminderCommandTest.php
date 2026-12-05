@@ -47,9 +47,9 @@ it('only dispatches pending or scheduled reminders', function (): void {
 it('marks failed reminders with failure_reason', function (): void {
     $reminder = Reminder::factory()->create([
         'remindable_type' => 'event',
-        'remindable_id' => 'event-1',
+        'remindable_id' => '01920000-0000-7000-8000-000000000822',
         'recipient_type' => 'user',
-        'recipient_id' => 'user-1',
+        'recipient_id' => '01920000-0000-7000-8000-000000000823',
         'reminder_type' => 'before_start',
         'status' => ReminderStatus::Pending,
         'remind_at' => now()->subMinute(),
@@ -66,9 +66,9 @@ it('does not transition a terminal reminder again', function (): void {
 
     $reminder = Reminder::factory()->create([
         'remindable_type' => 'event',
-        'remindable_id' => 'event-1',
+        'remindable_id' => '01920000-0000-7000-8000-000000000822',
         'recipient_type' => 'user',
-        'recipient_id' => 'user-1',
+        'recipient_id' => '01920000-0000-7000-8000-000000000823',
         'reminder_type' => 'before_start',
         'status' => ReminderStatus::Pending,
         'remind_at' => now()->subMinute(),
@@ -93,9 +93,9 @@ it('dispatches a due reminder only once across command runs', function (): void 
 
     $reminder = Reminder::factory()->create([
         'remindable_type' => 'event',
-        'remindable_id' => 'event-1',
+        'remindable_id' => '01920000-0000-7000-8000-000000000822',
         'recipient_type' => 'user',
-        'recipient_id' => 'user-1',
+        'recipient_id' => '01920000-0000-7000-8000-000000000823',
         'reminder_type' => 'before_start',
         'status' => ReminderStatus::Pending,
         'remind_at' => now()->subMinute(),

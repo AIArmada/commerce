@@ -15,6 +15,7 @@ use AIArmada\Chip\Webhooks\Handlers\PurchaseCancelledHandler;
 use AIArmada\Chip\Webhooks\Handlers\PurchasePaidHandler;
 use AIArmada\Chip\Webhooks\Handlers\PurchaseRefundedHandler;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 describe('Webhook Handlers Integration', function (): void {
     describe('Handler behavior with local purchase', function (): void {
@@ -26,10 +27,10 @@ describe('Webhook Handlers Integration', function (): void {
         function createTestPurchase(array $overrides = []): Purchase
         {
             return tap(new Purchase, fn (Purchase $p) => $p->forceFill(array_merge([
-                'id' => 'purchase-' . uniqid(),
+                'id' => (string) Str::uuid(),
                 'type' => 'purchase',
                 'status' => 'created',
-                'brand_id' => 'brand-' . uniqid(),
+                'brand_id' => (string) Str::uuid(),
                 'created_on' => time(),
                 'updated_on' => time(),
                 'client' => ['email' => 'test@example.com'],
@@ -63,7 +64,7 @@ describe('Webhook Handlers Integration', function (): void {
         ): EnrichedWebhookPayload {
             $payload = $event === 'payment.refunded'
                 ? array_merge([
-                    'id' => 'payment-' . uniqid(),
+                    'id' => (string) Str::uuid(),
                     'type' => 'payment',
                     'status' => $rawPayload['status'] ?? 'refunded',
                     'is_test' => true,
@@ -283,7 +284,7 @@ describe('Webhook Handlers Integration', function (): void {
             ]);
 
             tap(new Payment, fn (Payment $pmt) => $pmt->forceFill([
-                'id' => 'refund-payment-existing',
+                'id' => '01920000-0000-7000-8000-000000005201',
                 'purchase_id' => $purchase->id,
                 'payment_type' => 'refund',
                 'is_outgoing' => true,
@@ -297,7 +298,7 @@ describe('Webhook Handlers Integration', function (): void {
             ])->save());
 
             $payload = createPayloadWithPurchase('payment.refunded', $purchase, [
-                'id' => 'refund-payment-final',
+                'id' => '01920000-0000-7000-8000-000000005202',
                 'status' => 'refunded',
                 'payment' => [
                     'amount' => 5000,

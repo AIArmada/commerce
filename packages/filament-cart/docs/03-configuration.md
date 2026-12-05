@@ -16,7 +16,6 @@ the core package:
 ```php
 // config/cart.php
 'database' => [
-    'json_column_type' => env('CART_JSON_COLUMN_TYPE', 'jsonb'),
     'tables' => [
         'snapshots' => 'cart_snapshots',
         'snapshot_items' => 'cart_snapshot_items',

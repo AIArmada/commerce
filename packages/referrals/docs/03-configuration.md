@@ -10,7 +10,6 @@ The complete file is `config/referrals.php`. Every setting below is read by the 
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `referrals.database.json_column_type` | `jsonb` (or `REFERRALS_JSON_COLUMN_TYPE`) | JSON database type used by migrations through `commerce_json_column_type('referrals')`. |
 | `referrals.database.tables.programs` | `referral_programs` | Configurable program table. |
 | `referrals.database.tables.invites` | `referral_invites` | Configurable invite table. |
 | `referrals.database.tables.rewards` | `referral_rewards` | Configurable reward-intent table. |

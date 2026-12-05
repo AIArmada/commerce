@@ -11,15 +11,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('addressing', 'jsonb');
-
-        Schema::create(AddressingTableResolver::resolve('address_area_assignments'), function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create(AddressingTableResolver::resolve('address_area_assignments'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('address_id')->index();
             $table->foreignUuid('address_area_id')->index();
             $table->string('role', 50)->index();
             $table->boolean('is_primary')->default(false);
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestamps();
             $table->unique(['address_id', 'role'], 'address_area_assignment_unique');
         });

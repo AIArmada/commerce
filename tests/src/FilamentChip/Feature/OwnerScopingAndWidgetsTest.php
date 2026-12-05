@@ -43,10 +43,10 @@ beforeEach(function (): void {
         $table->boolean('is_test')->default(false);
         $table->integer('created_on')->nullable();
         $table->string('payment_method')->nullable();
-        $table->json('purchase')->nullable();
-        $table->json('payment')->nullable();
-        $table->json('transaction_data')->nullable();
-        $table->json('metadata')->nullable();
+        $table->jsonb('purchase')->nullable();
+        $table->jsonb('payment')->nullable();
+        $table->jsonb('transaction_data')->nullable();
+        $table->jsonb('metadata')->nullable();
     });
 
     config()->set('chip.owner.enabled', true);

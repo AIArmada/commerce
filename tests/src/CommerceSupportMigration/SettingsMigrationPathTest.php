@@ -110,8 +110,13 @@ return [
     'default' => 'testing',
     'connections' => [
         'testing' => [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
+            'driver' => 'pgsql',
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'commerce_test'),
+            'username' => env('DB_USERNAME', 'postgres'),
+            'password' => env('DB_PASSWORD', ''),
+            'search_path' => 'pg_temp',
             'prefix' => '',
         ],
     ],

@@ -146,7 +146,7 @@ test('validates voucher with per-user limit reached', function (): void {
 
         public function getKey()
         {
-            return 1;
+            return '11111111-1111-4111-8111-000000000001';
         }
     };
 
@@ -167,7 +167,7 @@ test('validates voucher with per-user limit reached', function (): void {
         'discount_amount' => 10,
         'currency' => 'MYR',
         'used_at' => now(),
-        'redeemed_by_id' => 1,
+        'redeemed_by_id' => '11111111-1111-4111-8111-000000000001',
         'redeemed_by_type' => 'User',
     ]);
 

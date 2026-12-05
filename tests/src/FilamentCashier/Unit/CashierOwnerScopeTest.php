@@ -31,18 +31,18 @@ if (! function_exists('filamentCashier_invokeProtectedMethod')) {
 it('scopes user_id queries to current owner billables', function (): void {
     if (! Schema::hasTable('filament_cashier_tenant_billables')) {
         Schema::create('filament_cashier_tenant_billables', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('name');
             $table->string('email')->unique();
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
             $table->timestamps();
         });
     }
 
     if (! Schema::hasTable('filament_cashier_tenant_records')) {
         Schema::create('filament_cashier_tenant_records', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('user_id');
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id');
             $table->string('name');
             $table->timestamps();
         });
@@ -114,18 +114,18 @@ it('scopes user_id queries to current owner billables', function (): void {
 it('fails closed when billable supports owner scoping but no owner context exists', function (): void {
     if (! Schema::hasTable('filament_cashier_tenant_billables')) {
         Schema::create('filament_cashier_tenant_billables', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('name');
             $table->string('email')->unique();
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
             $table->timestamps();
         });
     }
 
     if (! Schema::hasTable('filament_cashier_tenant_records')) {
         Schema::create('filament_cashier_tenant_records', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('user_id');
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id');
             $table->string('name');
             $table->timestamps();
         });
@@ -166,10 +166,10 @@ it('fails closed when billable supports owner scoping but no owner context exist
 it('fails closed without throwing for owner-scoped models when no owner context exists', function (): void {
     if (! Schema::hasTable('filament_cashier_tenant_billables')) {
         Schema::create('filament_cashier_tenant_billables', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('name');
             $table->string('email')->unique();
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
             $table->timestamps();
         });
     }
@@ -210,10 +210,10 @@ it('fails closed without throwing for owner-scoped models when no owner context 
 it('fails closed for owner-scoped target models even when billable model is not owner-scoped', function (): void {
     if (! Schema::hasTable('filament_cashier_tenant_billables')) {
         Schema::create('filament_cashier_tenant_billables', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('name');
             $table->string('email')->unique();
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
             $table->timestamps();
         });
     }
@@ -254,10 +254,10 @@ it('fails closed for owner-scoped target models even when billable model is not 
 it('blocks selecting a cross-tenant customer when an owner context exists', function (): void {
     if (! Schema::hasTable('filament_cashier_tenant_billables')) {
         Schema::create('filament_cashier_tenant_billables', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('name');
             $table->string('email')->unique();
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
             $table->timestamps();
         });
     }

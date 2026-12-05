@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\Shipping\Data\TrackingStatus;
 use AIArmada\Shipping\Features\Shipments\Actions\UpdateShipmentStatus;
 use AIArmada\Shipping\Features\Shipments\Exceptions\InvalidStatusTransitionException;
@@ -127,7 +128,7 @@ describe('UpdateShipmentStatus', function (): void {
         $event = ShipmentEvent::where('shipment_id', $shipment->id)->first();
         expect($event)->not->toBeNull();
         expect($event->normalized_status)->toBe(TrackingStatus::InTransit);
-        expect($event->raw_data)->toBe($metadata);
+        expect(CanonicalJson::normalize($event->raw_data))->toBe(CanonicalJson::normalize($metadata));
     });
 
     it('rejects invalid status transitions', function (): void {

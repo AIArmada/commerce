@@ -4,7 +4,7 @@ title: Configuration
 
 # Configuration
 
-`config/moderation.php` controls the moderation tables, JSON column type, owner mode, and default block duration.
+`config/moderation.php` controls the moderation tables, owner mode, and default block duration.
 
 ## Database
 
@@ -20,7 +20,6 @@ title: Configuration
 
 - `database.table_prefix` controls the default moderation table prefix
 - `database.tables.blocks` and `database.tables.moderation_actions` can be overridden individually
-- JSON column type is controlled by `commerce_json_column_type('moderation', 'jsonb')`
 
 ## Owner scoping
 

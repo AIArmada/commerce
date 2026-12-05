@@ -24,8 +24,7 @@ return new class extends Migration
             $table->timestampTz('effective_to')->nullable();
             $table->string('approved_by')->nullable();
             $table->text('notes')->nullable();
-            $jsonType = commerce_json_column_type('inventory', 'jsonb');
-            $table->addColumn($jsonType, 'metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
 

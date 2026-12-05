@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Schemas;
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxExemption;
@@ -62,10 +61,7 @@ final class TaxExemptionForm
                                         /** @var Builder<Model> $query */
                                         $query = $class::query();
                                         $query = ExemptableEntityQuery::scope($query);
-                                        $operator = match (ConnectionDriver::name($query->getConnection())) {
-                                            'pgsql' => 'ilike',
-                                            default => 'like',
-                                        };
+                                        $operator = 'ilike';
 
                                         if ($class === 'AIArmada\\Customers\\Models\\Customer') {
                                             return $query

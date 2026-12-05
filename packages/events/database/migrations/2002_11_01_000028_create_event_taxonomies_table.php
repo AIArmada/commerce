@@ -10,16 +10,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_taxonomies', 'event_taxonomies'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_taxonomies', 'event_taxonomies'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('code')->unique();
             $table->string('name');
             $table->text('description')->nullable();
             $table->boolean('is_hierarchical')->default(true);
             $table->boolean('is_active')->default(true);
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

@@ -10,11 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('promotions', 'jsonb');
-
         $promotionTable = (string) config('promotions.database.tables.promotions', 'promotions');
 
-        Schema::create($promotionTable, function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create($promotionTable, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('name');
@@ -37,7 +35,7 @@ return new class extends Migration
             $table->unsignedBigInteger('min_purchase_amount')->nullable();
             $table->unsignedInteger('min_quantity')->nullable();
 
-            $table->{$jsonColumnType}('conditions')->nullable();
+            $table->jsonb('conditions')->nullable();
 
             $table->timestampTz('starts_at')->nullable();
             $table->timestampTz('ends_at')->nullable();

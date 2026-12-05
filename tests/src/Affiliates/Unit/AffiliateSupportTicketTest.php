@@ -47,7 +47,7 @@ describe('AffiliateSupportTicket Model', function (): void {
         $id = $api->open((string) $this->affiliate->getKey(), 'Question', 'general', 'medium', 'Initial message', 'closed');
 
         expect($api->replyAsAffiliate((string) $this->affiliate->getKey(), $id, 'Follow-up'))->toBeTrue()
-            ->and($api->replyAsAffiliate('wrong-affiliate', $id, 'Not authorized'))->toBeFalse();
+            ->and($api->replyAsAffiliate('11111111-1111-4111-8111-000000000013', $id, 'Not authorized'))->toBeFalse();
 
         $ticket = AffiliateSupportTicket::query()->findOrFail($id);
 

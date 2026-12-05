@@ -49,9 +49,9 @@ it('PayoutQueueWidget table heading includes pending count', function (): void {
 
 it('UplineVisualizationWidget can mount with affiliate id', function (): void {
     $widget = new UplineVisualizationWidget;
-    $widget->mount('test-affiliate-id');
+    $widget->mount('11111111-1111-4111-8111-000000000002');
 
-    expect($widget->affiliateId)->toBe('test-affiliate-id');
+    expect($widget->affiliateId)->toBe('11111111-1111-4111-8111-000000000002');
 });
 
 it('UplineVisualizationWidget can mount without affiliate id', function (): void {
@@ -63,7 +63,7 @@ it('UplineVisualizationWidget can mount without affiliate id', function (): void
 
 it('UplineVisualizationWidget returns empty network data for non-existent affiliate', function (): void {
     $widget = new UplineVisualizationWidget;
-    $widget->mount('non-existent-id');
+    $widget->mount('11111111-1111-4111-8111-000000000001');
 
     expect($widget->getUplineData())->toBeEmpty();
 });

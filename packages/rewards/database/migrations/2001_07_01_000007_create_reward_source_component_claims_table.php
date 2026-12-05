@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
-        Schema::create(config('rewards.database.tables.source_component_claims', 'reward_source_component_claims'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('rewards.database.tables.source_component_claims', 'reward_source_component_claims'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->string('source_business_key', 191)->index();
@@ -21,7 +19,7 @@ return new class extends Migration
             $table->string('family_key', 64)->index();
             $table->foreignUuid('program_id')->index();
             $table->foreignUuid('award_id')->index();
-            $table->{$jsonType}('compatible_snapshot');
+            $table->jsonb('compatible_snapshot');
             $table->timestampTz('claimed_at');
             $table->timestampsTz();
 

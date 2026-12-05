@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Entitlements\Actions;
 
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\Rewards\Enums\RewardAdjustmentKind;
 use AIArmada\Rewards\Enums\RewardAdjustmentStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAdjustment;
@@ -197,7 +198,7 @@ final readonly class AppendRewardAdjustmentAction
             || ($existing->award_id === null ? null : (string) $existing->award_id) !== $awardId
             || ($existing->appeal_id === null ? null : (string) $existing->appeal_id) !== $appealId
             || ($existing->linked_adjustment_id === null ? null : (string) $existing->linked_adjustment_id) !== $linkedAdjustmentId
-            || $existing->amount_snapshot !== $amountSnapshot
+            || CanonicalJson::normalize($existing->amount_snapshot) !== CanonicalJson::normalize($amountSnapshot)
         ) {
             throw new InvalidArgumentException('Adjustment operation key is already bound to different terms; supply a fresh key.');
         }

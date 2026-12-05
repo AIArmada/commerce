@@ -10,14 +10,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('ticketing', 'json');
-
         $tableName = config('ticketing.database.tables.passes', 'ticket_passes');
         $connection = Schema::getConnection();
         $grammar = $connection->getQueryGrammar();
-        $driver = $connection->getDriverName();
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType, $tableName, $grammar, $driver): void {
+        Schema::create($tableName, function (Blueprint $table) use ($tableName, $grammar): void {
             $table->uuid('id')->primary();
             $table->uuid('ticketable_id');
             $table->string('ticketable_type');
@@ -35,7 +32,7 @@ return new class extends Migration
             $table->timestampTz('expired_at')->nullable();
             $table->timestampTz('transfer_expires_at')->nullable()->index();
             $table->text('status_reason')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->string('registration_type')->nullable();
             $table->foreignUuid('registration_id')->nullable()->index();
@@ -46,10 +43,8 @@ return new class extends Migration
 
             $table->index(['ticketable_id', 'ticketable_type']);
 
-            if (in_array($driver, ['pgsql', 'sqlite'], true)) {
-                $table->rawIndex('(' . $grammar->wrap('metadata->order_id') . ')', $tableName . '_order_id_idx');
-                $table->rawIndex('(' . $grammar->wrap('metadata->order_item_id') . ')', $tableName . '_order_item_id_idx');
-            }
+            $table->rawIndex('(' . $grammar->wrap('metadata->order_id') . ')', $tableName . '_order_id_idx');
+            $table->rawIndex('(' . $grammar->wrap('metadata->order_item_id') . ')', $tableName . '_order_item_id_idx');
         });
     }
 };

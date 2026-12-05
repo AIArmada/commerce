@@ -169,9 +169,9 @@ $affiliation->roles()->create([
 language_code)`. `Affiliation::is_primary` is exclusive within its affiliatable
 target. The owning Actions lock the parent and clear the matching
 siblings, including writes made through Filament relation managers. The
-database backstops are the driver-compatible unique indexes
+database backstops are the unique indexes
 `person_names_primary_unique` and `affiliations_primary_unique`. PostgreSQL
-and SQLite use partial unique indexes for affiliation primaries.
+uses a partial unique index for affiliation primaries.
 Affiliation target identity comparisons are byte-exact across supported
 databases; case and trailing spaces in polymorphic type values are significant.
 

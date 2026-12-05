@@ -75,11 +75,17 @@ final class OwnerSubscriptionsQuery
     /** @return Collection<int, UnifiedSubscription> */
     private function stripe(int $scanLimit, ?Model $selfOnlyActor): Collection
     {
+        $model = new Subscription;
+
+        if (! $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable())) {
+            return collect();
+        }
+
         try {
-            $query = OwnerScopedQuery::apply(Subscription::query())
+            $query = OwnerScopedQuery::apply($model->newQuery())
                 ->with('items')
                 ->orderByDesc('created_at')
-                ->orderByDesc((new Subscription)->getKeyName());
+                ->orderByDesc($model->getKeyName());
 
             $this->constrainToBillable($query, $selfOnlyActor);
             $models = $query->limit($scanLimit)->get();

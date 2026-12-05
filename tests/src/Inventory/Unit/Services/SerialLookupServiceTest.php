@@ -87,10 +87,10 @@ describe('SerialLookupService', function (): void {
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
             'batch_id' => $this->batch->id,
-            'order_id' => 'ORDER-123',
+            'order_id' => '018f0000-0000-7000-8000-000000000100',
         ]);
 
-        $found = $this->service->findByOrderId('ORDER-123');
+        $found = $this->service->findByOrderId('018f0000-0000-7000-8000-000000000100');
 
         expect($found)->not->toBeNull();
         expect($found->id)->toBe($serial->id);
@@ -102,10 +102,10 @@ describe('SerialLookupService', function (): void {
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
             'batch_id' => $this->batch->id,
-            'order_id' => 'ORDER-456',
+            'order_id' => '018f0000-0000-7000-8000-000000000101',
         ]);
 
-        $serials = $this->service->getAllByOrderId('ORDER-456');
+        $serials = $this->service->getAllByOrderId('018f0000-0000-7000-8000-000000000101');
 
         expect($serials)->toHaveCount(3);
     });
@@ -116,11 +116,11 @@ describe('SerialLookupService', function (): void {
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
             'batch_id' => $this->batch->id,
-            'customer_id' => 'CUST-789',
+            'customer_id' => '018f0000-0000-7000-8000-000000000102',
             'sold_at' => CarbonImmutable::now(),
         ]);
 
-        $serials = $this->service->getByCustomerId('CUST-789');
+        $serials = $this->service->getByCustomerId('018f0000-0000-7000-8000-000000000102');
 
         expect($serials)->toHaveCount(2);
     });
@@ -272,12 +272,12 @@ describe('SerialLookupService', function (): void {
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
             'batch_id' => $this->batch->id,
-            'customer_id' => 'CUST-001',
+            'customer_id' => '018f0000-0000-7000-8000-000000000103',
             'status' => SerialStatus::normalize(Sold::class),
             'warranty_expires_at' => CarbonImmutable::now()->addYear(),
         ]);
 
-        $items = $this->service->getCustomerWarrantyItems('CUST-001');
+        $items = $this->service->getCustomerWarrantyItems('018f0000-0000-7000-8000-000000000103');
 
         expect($items)->toHaveCount(1);
     });

@@ -201,13 +201,14 @@ describe('AffiliateLink Model', function (): void {
     });
 
     it('supports canonical share subject fields', function (): void {
+        $subjectId = (string) Str::uuid();
         $link = AffiliateLink::create([
             'affiliate_id' => $this->affiliate->id,
             'destination_url' => 'https://example.com/product',
             'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
             'subject_type' => 'product',
             'subject_key' => 'product:sku-123',
-            'subject_id' => 'sku-123',
+            'subject_id' => $subjectId,
             'subject_instance' => 'web',
             'subject_title_snapshot' => 'SKU 123',
             'subject_metadata' => [
@@ -219,7 +220,7 @@ describe('AffiliateLink Model', function (): void {
             ->and($link->subject_key)->toBe('product:sku-123')
             ->and($link->subject_instance)->toBe('web')
             ->and($link->subject_title_snapshot)->toBe('SKU 123')
-            ->and($link->subject_id)->toBe('sku-123')
+            ->and($link->subject_id)->toBe($subjectId)
             ->and(data_get($link->subject_metadata, 'subject_id'))->toBeNull();
     });
 

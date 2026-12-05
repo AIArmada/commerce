@@ -102,7 +102,7 @@ describe('CreateVoucher Action', function (): void {
             'code' => 'ACTION-PROMOTION-LINK',
             'type' => VoucherType::BuyXGetY,
             'value' => 0,
-            'promotion_id' => 'promotion-trace-1',
+            'promotion_id' => '01920000-0000-7000-8000-000000000701',
             'value_config' => [
                 'buy' => ['quantity' => 2],
                 'get' => ['quantity' => 1, 'discount' => '100%'],
@@ -111,7 +111,7 @@ describe('CreateVoucher Action', function (): void {
 
         expect($voucher)->toBeInstanceOf(VoucherData::class)
             ->and($voucher->code)->toBe('ACTION-PROMOTION-LINK')
-            ->and($voucher->promotionId)->toBe('promotion-trace-1')
+            ->and($voucher->promotionId)->toBe('01920000-0000-7000-8000-000000000701')
             ->and($voucher->valueConfig)->toBe([
                 'buy' => ['quantity' => 2],
                 'get' => ['quantity' => 1, 'discount' => '100%'],
@@ -258,7 +258,7 @@ describe('AddVoucherToWallet Action', function (): void {
 
             public function getKey(): string
             {
-                return 'user-123';
+                return '01920000-0000-7000-8000-000000000702';
             }
 
             public function getMorphClass(): string
@@ -273,7 +273,7 @@ describe('AddVoucherToWallet Action', function (): void {
         expect($wallet)->toBeInstanceOf(WalletClaimData::class)
             ->and($wallet->voucherId)->toBe($voucher->id)
             ->and($wallet->holderType)->toBe('user')
-            ->and($wallet->holderId)->toBe('user-123')
+            ->and($wallet->holderId)->toBe('01920000-0000-7000-8000-000000000702')
             ->and($wallet->metadata)->toBe(['source' => 'signup']);
     });
 
@@ -343,7 +343,7 @@ describe('RecordVoucherUsage Action', function (): void {
 
             public function getKey(): string
             {
-                return 'redeemer-123';
+                return '01920000-0000-7000-8000-000000000705';
             }
 
             public function getMorphClass(): string
@@ -365,7 +365,7 @@ describe('RecordVoucherUsage Action', function (): void {
         expect($usage->channel)->toBe('mobile_app')
             ->and($usage->metadata)->toBe(['order_id' => 'order-123'])
             ->and($usage->redeemedByType)->toBe('user')
-            ->and($usage->redeemedById)->toBe('redeemer-123')
+            ->and($usage->redeemedById)->toBe('01920000-0000-7000-8000-000000000705')
             ->and($usage->notes)->toBe('Applied during checkout');
     });
 

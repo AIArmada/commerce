@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\Communications\Enums\CommunicationCategory;
 use AIArmada\Communications\Enums\CommunicationDirection;
 use AIArmada\Communications\Enums\CommunicationPriority;
@@ -68,5 +69,5 @@ test('stores metadata as array', function (): void {
     $this->batch->update(['metadata' => ['campaign_id' => 'CAM-123', 'segment' => 'new-users']]);
     $fresh = CommunicationBatch::find($this->batch->id);
 
-    expect($fresh->metadata)->toBe(['campaign_id' => 'CAM-123', 'segment' => 'new-users']);
+    expect(CanonicalJson::normalize($fresh->metadata))->toBe(CanonicalJson::normalize(['campaign_id' => 'CAM-123', 'segment' => 'new-users']));
 });

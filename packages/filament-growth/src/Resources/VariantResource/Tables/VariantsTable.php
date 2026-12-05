@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentGrowth\Resources\VariantResource\Tables;
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentGrowth\Actions\DeleteSelectedVariants;
 use AIArmada\FilamentGrowth\Authorization\ExperimentAccess;
@@ -29,10 +28,7 @@ class VariantsTable
                     ->label('Experiment')
                     ->state(fn (Variant $record): string => VariantsTable::experimentName($record))
                     ->searchable(query: function (Builder $query, string $search): Builder {
-                        $operator = match (ConnectionDriver::name($query->getConnection())) {
-                            'pgsql' => 'ilike',
-                            default => 'like',
-                        };
+                        $operator = 'ilike';
 
                         return $query->whereIn(
                             $query->getModel()->qualifyColumn('experiment_id'),

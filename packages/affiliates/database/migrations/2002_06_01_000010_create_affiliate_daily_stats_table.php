@@ -31,8 +31,7 @@ return new class extends Migration
             $table->decimal('conversion_rate', 8, 4)->default(0);
             $table->decimal('epc_cents', 10, 4)->default(0);
 
-            $jsonType = commerce_json_column_type('affiliates', 'jsonb');
-            $table->addColumn($jsonType, 'breakdown')->nullable();
+            $table->jsonb('breakdown')->nullable();
 
             $table->timestampsTz();
 

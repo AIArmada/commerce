@@ -54,10 +54,10 @@ describe('RebuildSegmentsCommand', function (): void {
                 ->assertExitCode(0);
         });
 
-        it('handles non-existent segment', function (): void {
-            $this->artisan('customers:rebuild-segments', ['--segment' => 'non-existent'])
+        it('handles non-existent segment', function (string $segmentId): void {
+            $this->artisan('customers:rebuild-segments', ['--segment' => $segmentId])
                 ->assertExitCode(1);
-        });
+        })->with(['non-existent', '01920000-0000-7000-8000-000000000828']);
 
         it('handles manual segment', function (): void {
             $segment = Segment::create([

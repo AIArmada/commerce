@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_moderation_actions', 'event_moderation_actions'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_moderation_actions', 'event_moderation_actions'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('event_report_id')->nullable()->index();
             $table->string('actionable_type')->index();
@@ -28,7 +26,7 @@ return new class extends Migration
             $table->string('performed_by_id')->nullable()->index();
             $table->timestampTz('reversed_at')->nullable();
             $table->timestampTz('expired_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

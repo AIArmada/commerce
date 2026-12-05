@@ -462,7 +462,6 @@ use AIArmada\Addressing\Support\AddressingTableResolver;
 
 return [
     'database' => [
-        'json_column_type' => env('ADDRESSING_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => AddressingTableResolver::defaults(),
     ],
 

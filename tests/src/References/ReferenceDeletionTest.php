@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Enums\ReferenceContributorRole;
@@ -204,10 +205,10 @@ test('uses the configured media model for cascade deletion', function (): void {
         $table->string('disk');
         $table->string('conversions_disk')->nullable();
         $table->unsignedBigInteger('size');
-        $table->json('manipulations');
-        $table->json('custom_properties');
-        $table->json('generated_conversions');
-        $table->json('responsive_images');
+        $table->jsonb('manipulations');
+        $table->jsonb('custom_properties');
+        $table->jsonb('generated_conversions');
+        $table->jsonb('responsive_images');
         $table->unsignedInteger('order_column')->nullable()->index();
         $table->nullableTimestamps();
     });
@@ -399,11 +400,7 @@ test('reports failing deferred listeners and continues delivery', function (): v
 test('rejects cross-connection media models before cascade writes', function (): void {
     configureReferenceMedia();
 
-    config()->set('database.connections.references_secondary', [
-        'driver' => 'sqlite',
-        'database' => ':memory:',
-        'prefix' => '',
-    ]);
+    config()->set('database.connections.references_secondary', PostgresTestDatabase::isolatedConfiguration());
     DB::purge('references_secondary');
 
     Schema::connection('references_secondary')->create('reference_secondary_media', function (Blueprint $table): void {
@@ -417,10 +414,10 @@ test('rejects cross-connection media models before cascade writes', function ():
         $table->string('disk');
         $table->string('conversions_disk')->nullable();
         $table->unsignedBigInteger('size');
-        $table->json('manipulations');
-        $table->json('custom_properties');
-        $table->json('generated_conversions');
-        $table->json('responsive_images');
+        $table->jsonb('manipulations');
+        $table->jsonb('custom_properties');
+        $table->jsonb('generated_conversions');
+        $table->jsonb('responsive_images');
         $table->unsignedInteger('order_column')->nullable()->index();
         $table->nullableTimestamps();
     });

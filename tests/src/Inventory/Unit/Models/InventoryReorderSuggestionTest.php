@@ -259,11 +259,11 @@ describe('InventoryReorderSuggestion', function (): void {
                 'trigger_reason' => 'Test',
             ]);
 
-            $result = app(ApproveReorderSuggestion::class)->handle($suggestion, 'admin-user');
+            $result = app(ApproveReorderSuggestion::class)->handle($suggestion, '11111111-1111-4111-8111-000000000001');
 
             expect($result)->toBeTrue();
             expect($suggestion->fresh()->status)->toBe(ReorderSuggestionStatus::Approved);
-            expect($suggestion->fresh()->approved_by)->toBe('admin-user');
+            expect($suggestion->fresh()->approved_by)->toBe('11111111-1111-4111-8111-000000000001');
             expect($suggestion->fresh()->approved_at)->not->toBeNull();
         });
 
@@ -279,7 +279,7 @@ describe('InventoryReorderSuggestion', function (): void {
                 'trigger_reason' => 'Test',
             ]);
 
-            $result = app(ApproveReorderSuggestion::class)->handle($suggestion, 'admin-user');
+            $result = app(ApproveReorderSuggestion::class)->handle($suggestion, '11111111-1111-4111-8111-000000000001');
 
             expect($result)->toBeFalse();
         });
@@ -354,11 +354,11 @@ describe('InventoryReorderSuggestion', function (): void {
                 'trigger_reason' => 'Test',
             ]);
 
-            $result = app(AdvanceReorderSuggestion::class)->markOrdered($suggestion, 'PO-12345');
+            $result = app(AdvanceReorderSuggestion::class)->markOrdered($suggestion, '11111111-1111-4111-8111-000000000002');
 
             expect($result)->toBeTrue();
             expect($suggestion->fresh()->status)->toBe(ReorderSuggestionStatus::Ordered);
-            expect($suggestion->fresh()->order_id)->toBe('PO-12345');
+            expect($suggestion->fresh()->order_id)->toBe('11111111-1111-4111-8111-000000000002');
             expect($suggestion->fresh()->ordered_at)->not->toBeNull();
         });
 
@@ -374,7 +374,7 @@ describe('InventoryReorderSuggestion', function (): void {
                 'trigger_reason' => 'Test',
             ]);
 
-            $result = app(AdvanceReorderSuggestion::class)->markOrdered($suggestion, 'PO-12345');
+            $result = app(AdvanceReorderSuggestion::class)->markOrdered($suggestion, '11111111-1111-4111-8111-000000000002');
 
             expect($result)->toBeFalse();
         });
@@ -556,7 +556,7 @@ it('rejects stale reorder transitions after another worker advances the suggesti
     ]);
     $stale = $suggestion->fresh();
     expect(app(ApproveReorderSuggestion::class)->handle($suggestion))->toBeTrue();
-    expect(app(AdvanceReorderSuggestion::class)->markOrdered($suggestion, 'PO-STALE'))->toBeTrue()
+    expect(app(AdvanceReorderSuggestion::class)->markOrdered($suggestion, '11111111-1111-4111-8111-000000000003'))->toBeTrue()
         ->and(app(RejectReorderSuggestion::class)->handle($stale))->toBeFalse()
         ->and(app(AdvanceReorderSuggestion::class)->expire($stale))->toBeFalse()
         ->and($suggestion->fresh()->status)->toBe(ReorderSuggestionStatus::Ordered);

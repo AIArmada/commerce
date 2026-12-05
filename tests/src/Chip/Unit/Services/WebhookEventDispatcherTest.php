@@ -134,10 +134,10 @@ describe('WebhookEventDispatcher::dispatch', function (): void {
 
         $dispatcher->dispatch('payment.refunded', $payload);
 
-        Event::assertDispatched(PaymentRefunded::class, fn (PaymentRefunded $event): bool => $event->getPurchaseId() === 'purchase-123');
+        Event::assertDispatched(PaymentRefunded::class, fn (PaymentRefunded $event): bool => $event->getPurchaseId() === '11111111-1111-4111-8111-000000000001');
         Event::assertDispatched(CommercePaymentRefunded::class, fn (CommercePaymentRefunded $event): bool => $event->provider === 'chip'
-            && $event->paymentId === 'payment-123'
-            && $event->relatedPaymentId === 'purchase-123'
+            && $event->paymentId === '11111111-1111-4111-8111-000000000002'
+            && $event->relatedPaymentId === '11111111-1111-4111-8111-000000000001'
             && $event->amount === 1000
             && $event->currency === 'MYR');
     });
@@ -276,7 +276,7 @@ function createMinimalPurchasePayload(): array
 function createMinimalPaymentPayload(): array
 {
     return [
-        'id' => 'payment-123',
+        'id' => '11111111-1111-4111-8111-000000000002',
         'type' => 'payment',
         'event_type' => 'payment.refunded',
         'created_on' => time(),
@@ -295,7 +295,7 @@ function createMinimalPaymentPayload(): array
         ],
         'related_to' => [
             'type' => 'purchase',
-            'id' => 'purchase-123',
+            'id' => '11111111-1111-4111-8111-000000000001',
         ],
         'transaction_data' => [],
         'brand_id' => '550e8400-e29b-41d4-a716-446655440001',

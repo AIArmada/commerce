@@ -2837,6 +2837,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Signals/Feature/CommerceSignalFailureIsolationTest.php` | `1f4f75f43cbf0004c520a13c2fa754277cf69f31` | Consolidate | Share a single malformed automatic dispatch across reporting, later-listener continuation and ambient-owner restoration assertions; retain strict direct calls, active overrides, every independent outer transaction, commit/rollback, connection replacement, savepoint, retry and alert isolation regression. |
 
+## Merge with PostgreSQL-only main (PR #85)
+
+- Merged main `c78acb5d905c4758751c1a0eba3c5fd9a68af74e` into audited head `214be58a2f2d5bc0fa8bf0838456f2582c5499ad`. Three-way tree comparison reconciled all 104 overlapping paths; all 778 upstream-only changes and 792 PR-only changes were retained, with two intentional adaptations: the renamed ReferenceExportTest carries the prior cleanup to its new ReferenceIntegrity path, and the CHIP missing-purchase handler fixture uses a PostgreSQL-valid UUID. The three previously deleted overlapping duplicate suites remain deleted because upstream only changed their fixture identifiers; keeper coverage retained. Retained the new malformed/missing priceable dataset, batch pricing recovery assertions, native snapshot tests, and global slug uniqueness case from main. Converted merged UUID fixtures and JSONB assertions rather than reverting upstream database changes. No production or workflow differences from main.
+- Prior 100% review was verified for the pre-merge head. New and changed test blobs are not automatically credited: 2,138 of 2,413 conventional test files match the existing full-source ledger, and 275 need re-review after the upstream merge. Nonstandard support/fixture audit and final CI remain pending. A branch merge is not a PR merge or a test pass.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

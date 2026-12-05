@@ -11,7 +11,6 @@ All settings live in `config/links.php`.
 | Key | Default | Description |
 |---|---|---|
 | `database.table_prefix` | `''` | Prefix applied when a table name is not listed in `tables`. |
-| `database.json_column_type` | `jsonb` | Column type for JSON columns (`LINKS_JSON_COLUMN_TYPE`). |
 | `database.tables.links` | `tracked_links` | Link table name. |
 | `database.tables.clicks` | `tracked_link_clicks` | Click table name. |
 

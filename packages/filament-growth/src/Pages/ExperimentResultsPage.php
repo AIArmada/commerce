@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentGrowth\Pages;
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\FilamentGrowth\Resources\ExperimentResource;
@@ -265,10 +264,7 @@ final class ExperimentResultsPage extends Page implements HasForms
     {
         $query = ExperimentOwnership::scopeExperiments(Experiment::query());
 
-        $operator = match (ConnectionDriver::name($query->getConnection())) {
-            'pgsql' => 'ilike',
-            default => 'like',
-        };
+        $operator = 'ilike';
 
         return $query
             ->where('name', $operator, '%' . $search . '%')

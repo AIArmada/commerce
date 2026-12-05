@@ -10,13 +10,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('feedback', 'jsonb');
         $tableName = (string) config('feedback.database.table_prefix', '') . (string) config('feedback.database.tables.responses', 'feedback_responses');
         $indexName = str_replace(['.', '-', ' '], '_', (string) $tableName)
             . '_form_respondent_unique';
 
-        $addJsonColumn = function (Blueprint $table, string $column) use ($jsonColumnType): void {
-            $table->{$jsonColumnType}($column)->nullable();
+        $addJsonColumn = function (Blueprint $table, string $column): void {
+            $table->jsonb($column)->nullable();
         };
 
         $schema = Schema::connection($this->getConnection());
@@ -57,28 +56,18 @@ return new class extends Migration
         });
 
         $connection = $schema->getConnection();
-        $driver = $connection->getDriverName();
-
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Feedback respondent identity migration cannot run on unsupported database driver [%s].',
-                $driver,
-            ));
-        }
 
         $columns = ['feedback_form_id', 'respondent_type', 'respondent_id'];
         $grammar = $connection->getQueryGrammar();
         $wrappedColumns = implode(', ', array_map($grammar->wrap(...), $columns));
-        $booleanTrue = $driver === 'pgsql' ? 'true' : '1';
 
         $connection->statement(sprintf(
-            'create unique index %s on %s (%s) where %s in (\'submitted\', \'reviewed\') and %s = %s',
+            'create unique index %s on %s (%s) where %s in (\'submitted\', \'reviewed\') and %s IS TRUE',
             $grammar->wrap($indexName),
             $grammar->wrapTable($tableName),
             $wrappedColumns,
             $grammar->wrap('status'),
             $grammar->wrap('enforce_respondent_uniqueness'),
-            $booleanTrue,
         ));
     }
 };

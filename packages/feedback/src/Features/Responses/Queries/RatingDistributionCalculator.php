@@ -22,7 +22,18 @@ final class RatingDistributionCalculator
             ->pluck('count', 'rating')
             ->toArray();
 
-        return $results;
+        $distribution = [];
+
+        foreach ($results as $rating => $count) {
+            $key = (string) $rating;
+            if (str_contains($key, '.')) {
+                $key = mb_rtrim(mb_rtrim($key, '0'), '.');
+            }
+
+            $distribution[$key] = (int) $count;
+        }
+
+        return $distribution;
     }
 
     public function average(?string $formId = null, ?string $questionKey = null): ?float

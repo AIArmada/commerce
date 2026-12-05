@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\FilamentCashier\Fixtures;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 final class TenantRecord extends Model
 {
+    use HasUuids;
+
     protected $table = 'filament_cashier_tenant_records';
 
     protected $fillable = [

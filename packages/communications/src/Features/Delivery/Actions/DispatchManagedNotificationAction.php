@@ -198,6 +198,6 @@ final class DispatchManagedNotificationAction
 
     private function isUniqueConstraintViolation(QueryException $exception): bool
     {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
+        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

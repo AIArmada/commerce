@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -12,14 +11,9 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('affiliates.database.tables.affiliates', 'affiliates');
-        $jsonType = commerce_json_column_type('affiliates');
         $connection = Schema::getConnection();
 
-        if (! in_array(ConnectionDriver::name($connection), ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException('Affiliate code uniqueness requires PostgreSQL or SQLite; MySQL and MariaDB are not supported.');
-        }
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('code', 64)->index();
             $table->string('handle', 40)->unique();
@@ -43,7 +37,7 @@ return new class extends Migration
             $table->string('registration_actor_type')->nullable();
             $table->string('registration_actor_id', 64)->nullable();
             $table->index(['registration_actor_type', 'registration_actor_id']);
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampTz('activated_at')->nullable();
             $table->timestampTz('deactivated_at')->nullable();
             $table->timestampTz('paused_at')->nullable();

@@ -7,16 +7,20 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-beforeEach(function (): void {
-    $this->model = new class extends Model
-    {
-        use HasAddresses;
+final class HasAddressesTestOwner extends Model
+{
+    use HasAddresses;
+    use HasUuids;
 
-        protected $table = 'test_owners';
-    };
+    protected $table = 'test_owners';
+}
+
+beforeEach(function (): void {
+    $this->model = new HasAddressesTestOwner;
     $this->model->save();
 
     $this->address1 = Address::create(['line1' => 'Address 1', 'country_code' => 'MY']);
@@ -102,8 +106,8 @@ it('sets the primary pivot for the requested type when an address has multiple a
     $this->model->setPrimaryAddress($this->address1, type: 'billing');
 
     $addressablesTable = AddressingTableResolver::resolve('addressables');
-    expect(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'shipping')->value('is_primary'))->toBe(1)
-        ->and(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'billing')->value('is_primary'))->toBe(1);
+    expect(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'shipping')->value('is_primary'))->toBeTrue()
+        ->and(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'billing')->value('is_primary'))->toBeTrue();
 });
 
 it('rejects making an unattached address primary', function (): void {

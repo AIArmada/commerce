@@ -35,7 +35,7 @@ describe('HoldOrder', function (): void {
     it('places a processing order on hold and records held_at', function (): void {
         $order = makeOrder(Processing::class);
 
-        $result = OwnerContext::withOwner(null, fn (): Order => (new OrderHeld($order, 'Manual review', 'admin@test.com'))->handle());
+        $result = OwnerContext::withOwner(null, fn (): Order => (new OrderHeld($order, 'Manual review', '018f0000-0000-7000-8000-000000000391'))->handle());
 
         expect($result->status)->toBeInstanceOf(OnHold::class);
         expect($result->held_at)->not->toBeNull();
@@ -75,7 +75,7 @@ describe('FlagOrderAsFraud', function (): void {
     it('flags a processing order as fraud and records flagged_at', function (): void {
         $order = makeOrder(Processing::class);
 
-        $result = OwnerContext::withOwner(null, fn (): Order => (new OrderFlaggedAsFraud($order, 'Chargeback pattern', 'risk@test.com'))->handle());
+        $result = OwnerContext::withOwner(null, fn (): Order => (new OrderFlaggedAsFraud($order, 'Chargeback pattern', '018f0000-0000-7000-8000-000000000392'))->handle());
 
         expect($result->status)->toBeInstanceOf(Fraud::class);
         expect($result->flagged_at)->not->toBeNull();

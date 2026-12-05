@@ -94,3 +94,35 @@ it('binds JSON property paths for escaped matching and membership', function ():
         ->and($contains->pluck('id')->all())->toBe([$percent->id])
         ->and($membership->pluck('id')->all())->toBe([$percent->id]);
 });
+
+it('compares native JSONB numbers without casting mixed property values', function (): void {
+    [$property, $matching] = seedLikeEscapeEvents();
+    $matching->update([
+        'properties' => ['checkout' => ['attempts' => 12.5]],
+        'property_types' => ['checkout' => ['attempts' => 'number']],
+    ]);
+
+    foreach ([
+        ['not numeric', 'string'],
+        ['not numeric', 'number'],
+        ['100', 'string'],
+        [false, 'boolean'],
+        [null, 'null'],
+        [2, 'number'],
+    ] as [$value, $type]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'occurred_at' => CarbonImmutable::parse('2026-03-10 10:07:00'),
+            'event_name' => 'page.view',
+            'properties' => ['checkout' => ['attempts' => $value]],
+            'property_types' => ['checkout' => ['attempts' => $type]],
+        ]);
+    }
+
+    $matches = SignalCondition::applyToQuery(
+        SignalEvent::query()->where('tracked_property_id', $property->id),
+        [['field' => 'properties.checkout.attempts', 'operator' => 'greater_than', 'value' => '10']],
+    );
+
+    expect($matches->pluck('id')->all())->toBe([$matching->id]);
+});

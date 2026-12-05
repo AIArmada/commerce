@@ -32,13 +32,13 @@ describe('AdjustInventory', function (): void {
             'quantity_reserved' => 0,
         ]);
 
-        $movement = $this->action->handle($this->item, $this->location->id, 15, 'correction', 'Test note', 'user-1');
+        $movement = $this->action->handle($this->item, $this->location->id, 15, 'correction', 'Test note', '01920000-0000-7000-8000-000000000401');
 
         expect($movement->getMovementType())->toBe(MovementType::Adjustment);
         expect($movement->quantity)->toBe(5);
         expect($movement->reason)->toBe('correction');
         expect($movement->note)->toBe('Test note');
-        expect($movement->user_id)->toBe('user-1');
+        expect($movement->user_id)->toBe('01920000-0000-7000-8000-000000000401');
 
         expect($this->item->inventoryLevels()->where('location_id', $this->location->id)->sole()->quantity_on_hand)->toBe(15);
 

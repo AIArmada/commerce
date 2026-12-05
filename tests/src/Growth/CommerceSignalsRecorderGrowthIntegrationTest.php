@@ -85,12 +85,12 @@ function growthRecorderExperimentContext(User $owner, TrackedProperty $trackedPr
 it('records checkout and order signals with projected experiment context', function (): void {
     $owner = growthRecorderOwner();
     $trackedProperty = growthRecorderTrackedProperty($owner);
-    [$experiment, $variant] = growthRecorderExperimentContext($owner, $trackedProperty, 'customer-recorder-1', 'cart-recorder-1');
+    [$experiment, $variant] = growthRecorderExperimentContext($owner, $trackedProperty, '01920000-0000-7000-8000-000000000802', 'cart-recorder-1');
 
     $checkoutSession = OwnerContext::withOwner($owner, function () use ($owner): CheckoutSession {
         $session = CheckoutSession::query()->create([
             'cart_id' => 'cart-recorder-1',
-            'customer_id' => 'customer-recorder-1',
+            'customer_id' => '01920000-0000-7000-8000-000000000802',
             'grand_total' => 129900,
             'currency' => 'MYR',
             'selected_payment_gateway' => 'chip',
@@ -107,7 +107,7 @@ it('records checkout and order signals with projected experiment context', funct
 
     $order = OwnerContext::withOwner($owner, function () use ($owner, $checkoutSession): Order {
         $order = Order::query()->make([
-            'customer_id' => 'customer-recorder-1',
+            'customer_id' => '01920000-0000-7000-8000-000000000802',
             'grand_total' => 129900,
             'currency' => 'MYR',
             'metadata' => [
@@ -151,11 +151,11 @@ it('reads cart context from order metadata when strict missing-attribute protect
     try {
         $owner = growthRecorderOwner();
         $trackedProperty = growthRecorderTrackedProperty($owner);
-        [$experiment, $variant] = growthRecorderExperimentContext($owner, $trackedProperty, 'customer-recorder-strict', 'cart-recorder-strict');
+        [$experiment, $variant] = growthRecorderExperimentContext($owner, $trackedProperty, '01920000-0000-7000-8000-000000000804', 'cart-recorder-strict');
 
         $order = OwnerContext::withOwner($owner, function () use ($owner): Order {
             $order = Order::query()->make([
-                'customer_id' => 'customer-recorder-strict',
+                'customer_id' => '01920000-0000-7000-8000-000000000804',
                 'grand_total' => 90900,
                 'currency' => 'MYR',
                 'metadata' => [
@@ -187,11 +187,11 @@ it('uses the tracked property owner for growth enrichment when only a resolver o
     $owner = growthRecorderOwner();
     $foreignOwner = growthRecorderOwner();
     $trackedProperty = growthRecorderTrackedProperty($owner);
-    [$experiment, $variant] = growthRecorderExperimentContext($owner, $trackedProperty, 'customer-recorder-2', 'cart-recorder-2');
+    [$experiment, $variant] = growthRecorderExperimentContext($owner, $trackedProperty, '01920000-0000-7000-8000-000000000803', 'cart-recorder-2');
 
     $order = OwnerContext::withOwner($owner, function () use ($owner): Order {
         $order = Order::query()->make([
-            'customer_id' => 'customer-recorder-2',
+            'customer_id' => '01920000-0000-7000-8000-000000000803',
             'grand_total' => 219900,
             'currency' => 'MYR',
             'metadata' => [

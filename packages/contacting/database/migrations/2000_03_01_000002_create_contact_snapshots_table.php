@@ -11,9 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('contacting.database.tables.contact_snapshots', 'contact_snapshots');
-        $jsonColumnType = commerce_json_column_type('contacting', 'jsonb');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -34,8 +32,8 @@ return new class extends Migration
 
             $table->boolean('is_public')->default(true);
 
-            $table->{$jsonColumnType}('payload')->nullable();
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('payload')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestamps();
 

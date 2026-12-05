@@ -27,14 +27,14 @@ describe('AffiliatePayoutHold Model', function (): void {
             'affiliate_id' => $affiliate->id,
             'reason' => 'fraud_investigation',
             'notes' => 'Under review for suspicious activity',
-            'placed_by' => 'admin@example.com',
+            'placed_by' => '11111111-1111-4111-8111-000000000008',
         ]);
 
         expect($hold)->toBeInstanceOf(AffiliatePayoutHold::class)
             ->and($hold->getTable())->toBe('affiliate_payout_holds')
             ->and($hold->reason)->toBe('fraud_investigation')
             ->and($hold->notes)->toBe('Under review for suspicious activity')
-            ->and($hold->placed_by)->toBe('admin@example.com');
+            ->and($hold->placed_by)->toBe('11111111-1111-4111-8111-000000000008');
 
         expect(app(AffiliateDirectory::class)->findById($hold->refresh()->affiliate_id)?->id)->toBe($affiliate->id)
             ->and(method_exists($hold, 'affiliate'))->toBeFalse();

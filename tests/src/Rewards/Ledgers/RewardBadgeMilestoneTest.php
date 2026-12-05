@@ -131,7 +131,7 @@ it('records contributions into deterministic cycles and achieves exactly once', 
     $award = RewardAward::query()->whereKey($three['cycle']->award_id)->firstOrFail();
 
     expect($award->status)->toBe(RewardAwardStatus::Approved)
-        ->and($award->amount_snapshot)->toBe(['type' => 'points', 'points' => 25, 'unit' => 'pts'])
+        ->and($award->amount_snapshot)->toEqual(['type' => 'points', 'points' => 25, 'unit' => 'pts'])
         ->and($award->policy_version_id)->not->toBeNull()
         ->and($award->enrollment_id)->not->toBeNull()
         ->and($award->acceptance_id)->not->toBeNull()

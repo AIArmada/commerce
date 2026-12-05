@@ -177,12 +177,12 @@ describe('AffiliateProgramMembership Model', function (): void {
             'applied_at' => now(),
         ]);
 
-        app(MembershipReviewApi::class)->approve((string) $membership->getKey(), 'admin@example.com');
+        app(MembershipReviewApi::class)->approve((string) $membership->getKey(), '11111111-1111-4111-8111-000000000008');
 
         $membership->refresh();
         expect($membership->status)->toBe(MembershipStatus::Approved);
         expect($membership->approved_at)->not->toBeNull();
-        expect($membership->approved_by)->toBe('admin@example.com');
+        expect($membership->approved_by)->toBe('11111111-1111-4111-8111-000000000008');
     });
 
     test('approve method works without approver', function (): void {

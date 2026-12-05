@@ -25,10 +25,9 @@ return new class extends Migration
 
             $table->nullableUuidMorphs('owner');
 
-            $jsonType = commerce_json_column_type('affiliates', 'jsonb');
-            $table->addColumn($jsonType, 'override_rates')->nullable();
-            $table->addColumn($jsonType, 'benefits')->nullable();
-            $table->addColumn($jsonType, 'metadata')->nullable();
+            $table->jsonb('override_rates')->nullable();
+            $table->jsonb('benefits')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestampsTz();
 

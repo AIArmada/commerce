@@ -12,15 +12,16 @@ use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Services\ChipCollectService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 function storeChipPurchasePayload(array $overrides = []): array
 {
     return array_replace_recursive([
-        'id' => 'purchase-store-' . uniqid(),
+        'id' => (string) Str::uuid(),
         'type' => 'purchase',
         'created_on' => 1700000000,
         'updated_on' => 1700000000,
-        'brand_id' => 'brand-store',
+        'brand_id' => '018f0000-0000-7000-8000-000000000170',
         'status' => 'paid',
         'client' => [],
         'purchase' => [
@@ -49,7 +50,7 @@ it('rejects purchase resources without an ID before writing', function (): void 
 
 it('keeps refunded purchases terminal when a newer ordinary update arrives', function (): void {
     $store = new StoreChipWebhookPayload;
-    $id = 'purchase-refunded-terminal';
+    $id = '018f0000-0000-7000-8000-000000000171';
 
     $store->storePurchasePayload(storeChipPurchasePayload([
         'id' => $id,
@@ -71,7 +72,7 @@ it('keeps refunded purchases terminal when a newer ordinary update arrives', fun
 
 it('persists the provider payment method and falls back to the payment amount for the total', function (): void {
     $store = new StoreChipWebhookPayload;
-    $id = 'purchase-payment-total';
+    $id = '018f0000-0000-7000-8000-000000000172';
 
     $payload = storeChipPurchasePayload([
         'id' => $id,
@@ -121,7 +122,7 @@ it('keeps webhook signatures and transport payloads out of default model seriali
 
 it('refuses to mark a refunded purchase as paid', function (): void {
     $store = new StoreChipWebhookPayload;
-    $id = 'purchase-refunded-offline';
+    $id = '018f0000-0000-7000-8000-000000000173';
 
     $store->storePurchasePayload(storeChipPurchasePayload([
         'id' => $id,

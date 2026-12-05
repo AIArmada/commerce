@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Actions\ValidateContributorIdentity;
@@ -444,11 +445,7 @@ test('rejects malformed contributor reference ids before querying references', f
 });
 
 test('resolves contributor target connections like morph relations', function (): void {
-    config()->set('database.connections.references_secondary', [
-        'driver' => 'sqlite',
-        'database' => ':memory:',
-        'prefix' => '',
-    ]);
+    config()->set('database.connections.references_secondary', PostgresTestDatabase::isolatedConfiguration());
     DB::purge('references_secondary');
 
     Schema::connection('references_secondary')->create('secondary_contributors', function (Blueprint $table): void {

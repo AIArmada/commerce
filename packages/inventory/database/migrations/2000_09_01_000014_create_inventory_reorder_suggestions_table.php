@@ -34,9 +34,8 @@ return new class extends Migration
             $table->timestampTz('approved_at')->nullable();
             $table->foreignUuid('order_id')->nullable()->index();
             $table->timestampTz('ordered_at')->nullable();
-            $jsonType = commerce_json_column_type('inventory', 'jsonb');
-            $table->addColumn($jsonType, 'calculation_details')->nullable();
-            $table->addColumn($jsonType, 'metadata')->nullable();
+            $table->jsonb('calculation_details')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
 

@@ -2,7 +2,7 @@
 title: Installation
 ---
 
-PostgreSQL and SQLite are supported for engagement identity indexes, using partial unique indexes for owner-bound identities.
+PostgreSQL enforces engagement identity using partial unique indexes for owner-bound identities.
 
 ## Install
 
@@ -51,7 +51,6 @@ Schedule::command('engagement:reconcile-counters')->hourly();
 | Variable | Default | Description |
 |---|---|---|
 | `ENGAGEMENT_TABLE_PREFIX` | `engagement_` | Prefix for all engagement tables |
-| `ENGAGEMENT_JSON_COLUMN_TYPE` | `jsonb` | JSON column type |
 | `ENGAGEMENT_DEFAULT_FOLLOW_NOTIFICATION_LEVEL` | `all` | Default notification level for follows |
 | `ENGAGEMENT_DEFAULT_RESPONSE_VISIBILITY` | `public` | Default visibility for responses |
 | `ENGAGEMENT_REMINDER_BATCH_SIZE` | `100` | Reminders processed per batch |

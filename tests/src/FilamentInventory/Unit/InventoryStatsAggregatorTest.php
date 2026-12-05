@@ -33,7 +33,7 @@ beforeEach(function (): void {
 
     $levelA = InventoryLevel::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-1',
+        'inventoryable_id' => '01920000-0000-7000-8000-000000000501',
         'location_id' => $activeLocation->id,
         'quantity_on_hand' => 20,
         'reorder_point' => 10,
@@ -42,7 +42,7 @@ beforeEach(function (): void {
 
     $levelB = InventoryLevel::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-2',
+        'inventoryable_id' => '01920000-0000-7000-8000-000000000502',
         'location_id' => $activeLocation->id,
         'quantity_on_hand' => 3,
         'reorder_point' => 5,
@@ -51,7 +51,7 @@ beforeEach(function (): void {
 
     InventoryMovement::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-1',
+        'inventoryable_id' => '01920000-0000-7000-8000-000000000501',
         'from_location_id' => null,
         'to_location_id' => $activeLocation->id,
         'quantity' => 20,
@@ -61,7 +61,7 @@ beforeEach(function (): void {
 
     InventoryMovement::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-1',
+        'inventoryable_id' => '01920000-0000-7000-8000-000000000501',
         'from_location_id' => $activeLocation->id,
         'to_location_id' => null,
         'quantity' => 4,
@@ -71,7 +71,7 @@ beforeEach(function (): void {
 
     InventoryMovement::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-2',
+        'inventoryable_id' => '01920000-0000-7000-8000-000000000502',
         'from_location_id' => $activeLocation->id,
         'to_location_id' => $inactiveLocation->id,
         'quantity' => 2,
@@ -81,7 +81,7 @@ beforeEach(function (): void {
 
     InventoryMovement::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-2',
+        'inventoryable_id' => '01920000-0000-7000-8000-000000000502',
         'from_location_id' => $activeLocation->id,
         'to_location_id' => null,
         'quantity' => 1,
@@ -91,10 +91,10 @@ beforeEach(function (): void {
 
     InventoryAllocation::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-1',
+        'inventoryable_id' => '01920000-0000-7000-8000-000000000501',
         'location_id' => $activeLocation->id,
         'level_id' => $levelA->id,
-        'cart_id' => 'cart-1',
+        'cart_id' => '01920000-0000-7000-8000-000000000504',
         'quantity' => 2,
         'expires_at' => now()->addHour(),
     ]);
@@ -171,7 +171,7 @@ it('counts distinct skus under owner-scoped location relations without SQL alias
     OwnerContext::withOwner($ownerA, function () use ($locationA): void {
         InventoryLevel::create([
             'inventoryable_type' => 'Product',
-            'inventoryable_id' => 'sku-shared',
+            'inventoryable_id' => '01920000-0000-7000-8000-000000000503',
             'location_id' => $locationA->id,
             'quantity_on_hand' => 11,
             'quantity_reserved' => 1,
@@ -182,7 +182,7 @@ it('counts distinct skus under owner-scoped location relations without SQL alias
     OwnerContext::withOwner($ownerB, function () use ($locationB): void {
         InventoryLevel::create([
             'inventoryable_type' => 'Product',
-            'inventoryable_id' => 'sku-shared',
+            'inventoryable_id' => '01920000-0000-7000-8000-000000000503',
             'location_id' => $locationB->id,
             'quantity_on_hand' => 7,
             'quantity_reserved' => 0,

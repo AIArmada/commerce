@@ -8,6 +8,7 @@ use AIArmada\Promotions\Models\Promotion;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 describe('Promotion Model - Extended Tests', function (): void {
 
@@ -369,7 +370,7 @@ describe('Promotion Model - Extended Tests', function (): void {
 
                 protected $keyType = 'string';
             };
-            $otherOwner->id = 'store-123';
+            $otherOwner->id = '11111111-1111-4111-8111-000000000001';
             $otherOwner->setTable('stores');
 
             OwnerContext::withOwner($otherOwner, static fn () => Promotion::query()->create([
@@ -390,7 +391,7 @@ describe('Promotion Model - Extended Tests', function (): void {
             config(['promotions.owner.include_global' => true]);
 
             $prefix = uniqid();
-            $ownerId = 'owner-' . uniqid();
+            $ownerId = (string) Str::uuid();
 
             $owner = new class extends Model
             {
@@ -421,7 +422,7 @@ describe('Promotion Model - Extended Tests', function (): void {
 
                 protected $keyType = 'string';
             };
-            $otherOwner->id = 'other-store-' . uniqid();
+            $otherOwner->id = (string) Str::uuid();
             $otherOwner->setTable('stores');
 
             OwnerContext::withOwner($otherOwner, static fn () => Promotion::query()->create([
@@ -440,7 +441,7 @@ describe('Promotion Model - Extended Tests', function (): void {
             config(['promotions.owner.enabled' => true]);
 
             $prefix = uniqid();
-            $ownerId = 'owner-' . uniqid();
+            $ownerId = (string) Str::uuid();
 
             $owner = new class extends Model
             {
@@ -489,7 +490,7 @@ describe('Promotion Model - Extended Tests', function (): void {
 
                 protected $keyType = 'string';
             };
-            $otherOwner->id = 'store-' . uniqid();
+            $otherOwner->id = (string) Str::uuid();
             $otherOwner->setTable('stores');
 
             OwnerContext::withOwner($otherOwner, static fn () => Promotion::query()->create([

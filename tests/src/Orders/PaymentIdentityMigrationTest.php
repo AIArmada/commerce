@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Schema;
 
 it('includes the hardened payment identity index in the owning create migration', function (): void {
-    $table = 'order_payments_unique_fixture';
+    $table = 'payment_identity';
     $previous = config('orders.database.tables.order_payments');
     config()->set('orders.database.tables.order_payments', $table);
 

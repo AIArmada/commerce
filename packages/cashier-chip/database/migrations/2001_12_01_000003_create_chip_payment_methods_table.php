@@ -14,9 +14,7 @@ return new class extends Migration
         $tablePrefix = $databaseConfig['table_prefix'] ?? 'cashier_chip_';
         $tables = $databaseConfig['tables'] ?? [];
         $tableName = $tables['payment_methods'] ?? $tablePrefix . 'payment_methods';
-        $jsonColumnType = commerce_json_column_type('cashier-chip', 'jsonb');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonColumnType, $tableName): void {
+        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->uuidMorphs('billable');
@@ -25,7 +23,7 @@ return new class extends Migration
             $table->string('brand')->nullable();
             $table->string('last_four', 4)->nullable();
             $table->boolean('is_default')->default(false);
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['billable_type', 'billable_id', 'is_default'], $tableName . '_billable_default_idx');

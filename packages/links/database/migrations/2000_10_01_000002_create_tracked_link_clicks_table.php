@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('links', 'jsonb');
-
-        Schema::create(config('links.database.tables.clicks', 'tracked_link_clicks'), function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create(config('links.database.tables.clicks', 'tracked_link_clicks'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('link_id');
             $table->nullableUuidMorphs('owner');
@@ -34,7 +32,7 @@ return new class extends Migration
             $table->string('utm_campaign')->nullable();
             $table->string('utm_content')->nullable();
             $table->string('utm_term')->nullable();
-            $table->{$jsonColumnType}('properties')->nullable();
+            $table->jsonb('properties')->nullable();
             $table->timestampsTz();
 
             $table->index(['link_id', 'occurred_at']);

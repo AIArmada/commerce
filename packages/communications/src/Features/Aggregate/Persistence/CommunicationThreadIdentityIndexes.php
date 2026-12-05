@@ -4,28 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Communications\Features\Aggregate\Persistence;
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 
 final class CommunicationThreadIdentityIndexes
 {
-    public static function assertSupportedDriver(): void
-    {
-        $driver = ConnectionDriver::name(Schema::getConnection());
-
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Communications thread identity migration cannot run on unsupported database driver [%s].',
-                $driver,
-            ));
-        }
-    }
-
     public static function install(string $tableName): void
     {
-        self::assertSupportedDriver();
-
         $base = str_replace(['.', '-', ' '], '_', $tableName);
 
         self::create(

@@ -45,7 +45,7 @@ final readonly class ExportAddressingReferencesAction
 
         $connection = $this->records->connection();
 
-        if ($connection->getDriverName() === 'pgsql' && $connection->transactionLevel() > 0) {
+        if ($connection->transactionLevel() > 0) {
             throw new InvalidArgumentException('PostgreSQL reference exports cannot run inside an existing transaction because the snapshot boundary must be established before any queries.');
         }
 

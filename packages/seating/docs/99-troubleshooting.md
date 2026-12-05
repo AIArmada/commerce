@@ -28,4 +28,4 @@ Make sure seating migrations are loaded. If using the project test suite, verify
 
 ## Double allocation under concurrency
 
-`ConvertHoldsToAllocationsAction` converts physical seat holds and counts each seat against its section capacity. It locks seats, sections, holds, and allocations in that order. Repeating the same allocation can skip holds already processed. A conflicting allocation aborts the batch. PostgreSQL and SQLite also enforce at most one active allocation per seat with a partial unique index. SQLite does not exercise row-lock contention, so verify deletion and conversion races against PostgreSQL when concurrency matters.
+`ConvertHoldsToAllocationsAction` converts physical seat holds and counts each seat against its section capacity. It locks seats, sections, holds, and allocations in that order. Repeating the same allocation can skip holds already processed. A conflicting allocation aborts the batch. PostgreSQL also enforces at most one active allocation per seat with a partial unique index.

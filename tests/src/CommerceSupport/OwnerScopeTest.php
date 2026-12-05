@@ -416,7 +416,7 @@ it('resolves the owner scope config dynamically instead of freezing it at boot',
 it('qualifies global-only owner columns on joined queries', function (): void {
     DB::table('owner_scope_fixtures')->insert([
         ['label' => 'joined-global', 'owner_type' => null, 'owner_id' => null],
-        ['label' => 'joined-owned', 'owner_type' => 'user', 'owner_id' => 'joined-owner'],
+        ['label' => 'joined-owned', 'owner_type' => 'user', 'owner_id' => '018f0000-0000-7000-8000-000000000390'],
     ]);
 
     $labels = OwnerContext::withOwner(null, fn (): array => OwnerScopedFixture::query()

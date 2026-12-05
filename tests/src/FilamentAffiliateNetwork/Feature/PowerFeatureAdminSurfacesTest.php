@@ -285,7 +285,7 @@ describe('offer form livewire saves', function (): void {
         $offer = AffiliateOffer::query()->where('name', 'Live wiring offer')->firstOrFail();
 
         expect($offer->locking_days)->toBe(0)
-            ->and($offer->event_rates)->toBe([
+            ->and($offer->event_rates)->toEqual([
                 'purchase' => ['rate_base_bp' => 1500],
                 'signup' => ['rate_fixed_minor' => 500],
             ]);
@@ -321,7 +321,7 @@ describe('offer form livewire saves', function (): void {
             ->assertHasNoFormErrors();
 
         expect($offer->fresh()->locking_days)->toBe(0)
-            ->and($offer->fresh()->event_rates)->toBe([
+            ->and($offer->fresh()->event_rates)->toEqual([
                 'purchase' => ['rate_base_bp' => 2000],
                 'signup' => ['rate_fixed_minor' => 750],
                 'upgrade' => ['rate_base_bp' => 100],

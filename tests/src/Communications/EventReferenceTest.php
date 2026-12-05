@@ -12,6 +12,7 @@ use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationReference;
 use AIArmada\Communications\Models\Communication;
 use AIArmada\Communications\Support\EventReferenceNormalizer;
+use AIArmada\Events\Features\Catalog\Models\Event;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Notifiable;
@@ -92,17 +93,7 @@ test('manager accepts explicit event identity as context and attaches its refere
         }
     };
 
-    $event = new class extends Model
-    {
-        use HasUuids;
-
-        protected $guarded = [];
-
-        public function getTable(): string
-        {
-            return 'event_reference_test_models';
-        }
-    };
+    $event = new Event;
     $event->setAttribute('id', 'event-manager-123');
 
     $notification = new class extends Notification

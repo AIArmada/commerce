@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('moderation', 'jsonb');
-
-        Schema::create(config('moderation.database.tables.moderation_actions', 'moderation_actions'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('moderation.database.tables.moderation_actions', 'moderation_actions'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->nullableUuidMorphs('actionable');
@@ -20,7 +18,7 @@ return new class extends Migration
             $table->string('type');
             $table->string('reason');
             $table->text('notes')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index('type');

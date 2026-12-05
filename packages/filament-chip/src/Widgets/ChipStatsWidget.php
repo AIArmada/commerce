@@ -97,7 +97,7 @@ final class ChipStatsWidget extends BaseWidget
             ->where('is_test', false)
             ->where('created_on', '>=', $sinceTimestamp);
 
-        return (int) $query->sum(DB::raw(PurchaseRevenueExpressions::totalMinor($query)));
+        return (int) $query->sum(DB::raw(PurchaseRevenueExpressions::totalMinor()));
     }
 
     private function getSuccessRate(): float

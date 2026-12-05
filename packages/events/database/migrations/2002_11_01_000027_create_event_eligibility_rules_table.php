@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_eligibility_rules', 'event_eligibility_rules'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_eligibility_rules', 'event_eligibility_rules'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_id')->index();
             $table->uuid('event_occurrence_id')->nullable()->index();
@@ -20,10 +18,10 @@ return new class extends Migration
             $table->string('rule_type')->index();
             $table->string('operator')->index();
             $table->string('value')->nullable();
-            $table->{$jsonType}('value_json')->nullable();
+            $table->jsonb('value_json')->nullable();
             $table->string('effect')->index();
             $table->text('message')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

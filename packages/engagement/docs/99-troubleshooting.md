@@ -15,7 +15,7 @@ sure the package migrations have been run when deploying this behavior.
 
 > **warning**
 >
-> PostgreSQL and SQLite use owner/global partial unique indexes for engagement
+> PostgreSQL uses owner/global partial unique indexes for engagement
 > identities. Keep engagement rows owner-assigned (the default) to stay inside
 > the enforced path.
 

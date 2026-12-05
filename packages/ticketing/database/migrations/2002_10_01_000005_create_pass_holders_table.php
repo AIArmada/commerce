@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('ticketing', 'json');
-
-        Schema::create(config('ticketing.database.tables.pass_holders', 'ticket_pass_holders'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('ticketing.database.tables.pass_holders', 'ticket_pass_holders'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('pass_id')->index();
             $table->string('holder_type')->nullable();
@@ -21,7 +19,7 @@ return new class extends Migration
             $table->string('email')->nullable();
             $table->boolean('is_current')->default(true);
             $table->timestampTz('transferred_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
 

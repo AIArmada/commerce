@@ -73,12 +73,12 @@ describe('VoucherUsage Model', function (): void {
             'currency' => 'MYR',
             'channel' => VoucherUsage::CHANNEL_API,
             'redeemed_by_type' => 'user',
-            'redeemed_by_id' => 'user-123',
+            'redeemed_by_id' => '018f0000-0000-7000-8000-000000000625',
             'used_at' => now(),
         ]);
 
         expect($usage->refresh()->redeemed_by_type)->toBe('user')
-            ->and($usage->redeemed_by_id)->toBe('user-123');
+            ->and($usage->redeemed_by_id)->toBe('018f0000-0000-7000-8000-000000000625');
     });
 });
 

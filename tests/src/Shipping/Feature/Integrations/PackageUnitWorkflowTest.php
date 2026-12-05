@@ -209,7 +209,7 @@ it('requires the complete inspected unit and settles its net price and tax exact
 
     $pending = $refund->createPendingRefund($order->id, 1000, 'refund-1', 'Return', $metadata)[0];
     expect($refund->createPendingRefund($order->id, 1000, 'refund-1', 'Return', $metadata)[0])->toBe($pending)
-        ->and($order->refunds()->findOrFail($pending)->metadata['package_unit'])->toBe(['order_item_id' => $item->id, 'ordinal' => 1]);
+        ->and($order->refunds()->findOrFail($pending)->metadata['package_unit'])->toEqual(['order_item_id' => $item->id, 'ordinal' => 1]);
     expect(fn () => $refund->createPendingRefund($order->id, 1000, 'refund-again', 'Return', $metadata))->toThrow(DomainException::class, 'already');
     $refund->completePendingRefund($pending, 'provider-refund-1');
     $refund->completePendingRefund($pending, 'provider-refund-1');

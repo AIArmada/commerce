@@ -40,6 +40,7 @@ use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
@@ -782,7 +783,7 @@ describe('frozen payment request snapshot', function (): void {
         expect($tracker->creates)->toBe(1)
             ->and($claimed->status)->toBeInstanceOf(PaymentProcessing::class)
             ->and((int) $claimed->payment_attempts)->toBe(1)
-            ->and(data_get($claimed->payment_data, 'payment_attempt.request'))->toBe($firstSnapshot);
+            ->and(CanonicalJson::normalize(data_get($claimed->payment_data, 'payment_attempt.request')))->toBe(CanonicalJson::normalize($firstSnapshot));
 
         $paymentData = $claimed->payment_data ?? [];
         $paymentData['callback_token'] = 'mutated-callback-token-after-claim';
@@ -810,12 +811,12 @@ describe('frozen payment request snapshot', function (): void {
 
         expect($recovered->requiresRedirect())->toBeTrue()
             ->and($tracker->creates)->toBe(2)
-            ->and($tracker->requests[1]->toSnapshot())->toBe($firstSnapshot)
+            ->and(CanonicalJson::normalize($tracker->requests[1]->toSnapshot()))->toBe(CanonicalJson::normalize($firstSnapshot))
             ->and($tracker->requests[1]->paymentMethod)->toBe('card_frozen')
             ->and($tracker->requests[1]->metadata['cart_id'])->toBe('frozen-request-cart')
             ->and($tracker->requests[1]->metadata['customer_id'])->toBe('11111111-1111-1111-1111-111111111111')
             ->and((int) $fresh->payment_attempts)->toBe(1)
-            ->and(data_get($fresh->payment_data, 'payment_attempt.request'))->toBe($firstSnapshot)
+            ->and(CanonicalJson::normalize(data_get($fresh->payment_data, 'payment_attempt.request')))->toBe(CanonicalJson::normalize($firstSnapshot))
             ->and(data_get($fresh->payment_data, 'callback_token'))->toBe('mutated-callback-token-after-claim')
             ->and($fresh->selected_payment_gateway)->toBe('cashier');
     });
@@ -901,7 +902,7 @@ describe('frozen payment request snapshot', function (): void {
         expect($adopted->status)->toBe(PaymentClaimStatus::Adopted)
             ->and($adopted->provider)->toBeNull()
             ->and($adopted->paymentMethod)->toBeNull()
-            ->and($adopted->request)->toBe($requestSnapshot);
+            ->and(CanonicalJson::normalize($adopted->request))->toBe(CanonicalJson::normalize($requestSnapshot));
     });
 
     it('applies changed inputs to a genuine replacement generation with a new key', function (): void {

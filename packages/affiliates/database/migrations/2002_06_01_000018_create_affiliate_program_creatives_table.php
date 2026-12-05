@@ -23,8 +23,7 @@ return new class extends Migration
             $table->string('destination_url')->nullable();
             $table->string('tracking_code');
 
-            $jsonType = commerce_json_column_type('affiliates', 'jsonb');
-            $table->addColumn($jsonType, 'metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestampsTz();
 

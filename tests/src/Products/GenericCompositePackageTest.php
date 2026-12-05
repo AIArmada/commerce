@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\CompositeComponents;
+use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Products\Actions\CreateCompositeProduct;
 use AIArmada\Products\Actions\ReplaceProductComponents;
 use AIArmada\Products\Contracts\CompositeCapacityResolverInterface;
@@ -107,7 +108,10 @@ it('limits mixed packages only by finite component capacity', function (): void 
 
     $resolver->capacity[(string) $goods->id] = 12;
 
-    expect($package->fresh()->requires_shipping)->toBeTrue()
+    expect(app()->bound(InventoryService::class))->toBeFalse()
+        ->and($goods->getStockQuantity())->toBe(0)
+        ->and($goods->fresh())->not->toBeNull()
+        ->and($package->fresh()->requires_shipping)->toBeTrue()
         ->and($package->getBuyableAttributes()['requires_shipping'])->toBeTrue()
         ->and($package->compositeAvailability()->packages)->toBe(4)
         ->and($package->compositeAvailability()->components[1]['available'])->toBeNull()

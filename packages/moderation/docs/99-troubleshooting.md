@@ -28,7 +28,7 @@ If the target model is tenant-owned, `block()` and `recordModerationAction()` ex
 
 ## Metadata columns look wrong
 
-Set `MODERATION_JSON_COLUMN_TYPE` or `COMMERCE_JSON_COLUMN_TYPE` to match your database driver.
+Ensure the schema was created from the current PostgreSQL migrations, which use JSONB.
 
 ## Migration tables are missing
 

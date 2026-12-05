@@ -11,6 +11,7 @@ use AIArmada\Vouchers\Features\Wallet\Api\WalletTimestampTransition;
 use AIArmada\Vouchers\Features\Wallet\EntryPoints\Traits\HasVoucherWallet;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use AIArmada\Vouchers\Services\VoucherService;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ beforeEach(function (): void {
 
     Schema::dropIfExists('test_wallet_users');
     Schema::create('test_wallet_users', function ($table): void {
-        $table->id();
+        $table->uuid('id')->primary();
         $table->string('name');
         $table->string('email');
         $table->string('password')->nullable();
@@ -542,6 +543,7 @@ test('wallet entry knows if voucher can be used', function (): void {
 
 final class TestWalletUser extends Model
 {
+    use HasUuids;
     use HasVoucherWallet;
 
     protected $table = 'test_wallet_users';

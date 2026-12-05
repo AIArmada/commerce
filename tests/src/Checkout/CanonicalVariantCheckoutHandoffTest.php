@@ -6,6 +6,7 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Facades\Cart as CartFacade;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrderFromCart;
 use AIArmada\Products\Enums\ProductStatus;
@@ -64,7 +65,7 @@ it('captures canonical variant identity and shipping data in the checkout snapsh
         ->and($item['attributes']['purchasable_id'] ?? null)->toBe($variant->getKey())
         ->and($item['attributes']['product_id'] ?? null)->toBe($product->getKey())
         ->and($item['attributes']['weight'] ?? null)->toBe(1500)
-        ->and($item['attributes']['dimensions'] ?? null)->toBe(['length' => 20, 'width' => 10, 'height' => 5])
+        ->and(CanonicalJson::normalize($item['attributes']['dimensions'] ?? null))->toBe(['height' => 5, 'length' => 20, 'width' => 10])
         ->and($item['attributes']['requires_shipping'] ?? null)->toBeTrue()
         ->and($item['attributes']['is_taxable'] ?? null)->toBeTrue()
         ->and($item['attributes']['tax_class'] ?? null)->toBe('reduced')

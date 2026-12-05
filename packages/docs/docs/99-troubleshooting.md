@@ -307,14 +307,7 @@ Use `AIArmada\Docs\Data\DocData` when creating a document.
 
 **Error:** Migration fails on JSON columns.
 
-**Solution:** Configure JSON column type for your database:
-
-```php
-// config/docs.php
-'database' => [
-    // Configure the column type via commerce_json_column_type() helper or env var
-],
-```
+**Solution:** Ensure the schema was created from the current PostgreSQL migrations, which use JSONB.
 
 ### Heroicon Not Found
 

@@ -11,9 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('affiliates.database.tables.commission_templates', 'affiliate_commission_templates');
-        $jsonType = commerce_json_column_type('affiliates');
-
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name');
             $table->string('slug');
@@ -21,8 +19,8 @@ return new class extends Migration
             $table->boolean('is_default')->default(false);
             $table->string('default_owner_key', 64)->nullable()->unique();
             $table->boolean('is_active')->default(true);
-            $table->{$jsonType}('rules');
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('rules');
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
             $table->index(['is_default', 'is_active']);

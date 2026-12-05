@@ -13,8 +13,6 @@ use Carbon\CarbonImmutable;
 
 /**
  * Local analytics service - computes metrics from local data.
- *
- * Uses portable query-builder expressions supported by PostgreSQL and SQLite.
  */
 class LocalAnalyticsService implements PurchaseAnalytics
 {

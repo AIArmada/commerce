@@ -39,7 +39,7 @@ beforeEach(function (): void {
         $table->string('owner_id')->nullable();
         $table->string('status')->nullable();
         $table->boolean('is_test')->default(false);
-        $table->json('purchase')->nullable();
+        $table->jsonb('purchase')->nullable();
     });
 
     Schema::create('chip_bank_accounts', function (Blueprint $table): void {

@@ -8,9 +8,9 @@ title: Installation
 
 - PHP 8.5 or higher
 - Laravel 13.x or higher
-- PostgreSQL or SQLite
+- PostgreSQL
 
-MySQL and MariaDB are not supported. Affiliate code uniqueness is enforced by a functional `LOWER(code)` unique index, which the package only creates on PostgreSQL and SQLite; the migration fails fast on other drivers instead of silently dropping case-insensitive uniqueness.
+Affiliate code uniqueness is enforced by a functional `LOWER(code)` unique index in PostgreSQL.
 
 ## Install via Composer
 

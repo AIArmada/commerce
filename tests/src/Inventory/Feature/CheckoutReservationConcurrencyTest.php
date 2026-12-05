@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * @return list<array{success: bool, result?: array<string, mixed>, exception?: string, message?: string}>
  */
-function inventoryConcurrencyRunParallelAttempts(string $databasePath, Closure $attempt): array
+function inventoryConcurrencyRunParallelAttempts(Closure $attempt): array
 {
     $barrierPath = inventoryConcurrencyTemporaryPath('inv-barrier-');
     $readyPaths = [
@@ -41,9 +41,7 @@ function inventoryConcurrencyRunParallelAttempts(string $databasePath, Closure $
                 file_put_contents($readyPaths[$attemptNumber], 'ready', LOCK_EX);
 
                 try {
-                    config()->set('database.connections.testing.database', $databasePath);
-                    DB::purge('testing');
-                    DB::connection('testing')->statement('PRAGMA busy_timeout = 10000');
+                    DB::connection('testing')->statement("SET lock_timeout = '10s'");
 
                     while (! is_file($barrierPath)) {
                         usleep(1000);
@@ -62,6 +60,8 @@ function inventoryConcurrencyRunParallelAttempts(string $databasePath, Closure $
                 }
 
                 file_put_contents($resultPaths[$attemptNumber], json_encode($result, JSON_THROW_ON_ERROR), LOCK_EX);
+
+                DB::purge('testing');
 
                 exit(0);
             }
@@ -136,37 +136,15 @@ function inventoryConcurrencyTemporaryPath(string $prefix): string
     return $path;
 }
 
-function inventoryConcurrencyCreateDatabaseCopy(): string
+function inventoryConcurrencyCommitFixtures(): void
 {
-    $databasePath = inventoryConcurrencyTemporaryPath('inv-database-');
     $connection = DB::connection('testing');
 
     while ($connection->transactionLevel() > 0) {
         $connection->commit();
     }
 
-    $escapedPath = str_replace("'", "''", $databasePath);
-    $connection->statement("VACUUM INTO '{$escapedPath}'");
-
-    return $databasePath;
-}
-
-function inventoryConcurrencyUseDatabase(string $databasePath): void
-{
-    config()->set('database.connections.testing.database', $databasePath);
     DB::purge('testing');
-    DB::connection('testing')->statement('PRAGMA journal_mode = WAL');
-    DB::connection('testing')->statement('PRAGMA busy_timeout = 10000');
-}
-
-function inventoryConcurrencyRestoreDatabase(string $databasePath, string $originalDatabase): void
-{
-    config()->set('database.connections.testing.database', $originalDatabase);
-    DB::purge('testing');
-
-    if (is_file($databasePath)) {
-        unlink($databasePath);
-    }
 }
 
 it('concurrently creates exactly one level for an inventoryable and location', function (): void {
@@ -178,18 +156,10 @@ it('concurrently creates exactly one level for an inventoryable and location', f
         'name' => 'Concurrent Level Location',
         'code' => 'LOC-CONCURRENT-LEVEL',
     ]);
-    $originalDatabase = config('database.connections.testing.database');
-
-    if (! is_string($originalDatabase)) {
-        throw new RuntimeException('The testing database path must be a string.');
-    }
-
-    $databasePath = inventoryConcurrencyCreateDatabaseCopy();
+    inventoryConcurrencyCommitFixtures();
 
     try {
-        inventoryConcurrencyUseDatabase($databasePath);
-
-        $results = inventoryConcurrencyRunParallelAttempts($databasePath, function () use ($item, $location): array {
+        $results = inventoryConcurrencyRunParallelAttempts(function () use ($item, $location): array {
             $level = app(InventoryService::class)->getOrCreateLevel(
                 InventoryItem::query()->findOrFail($item->getKey()),
                 (string) $location->getKey(),
@@ -226,7 +196,7 @@ it('concurrently creates exactly one level for an inventoryable and location', f
                 ->where('location_id', $location->getKey())
                 ->count())->toBe(1);
     } finally {
-        inventoryConcurrencyRestoreDatabase($databasePath, $originalDatabase);
+        DB::purge('testing');
     }
 });
 
@@ -242,18 +212,10 @@ it('concurrently reserves stock with exactly one winner and no orphaned reservat
 
     app(InventoryService::class)->receive($item, (string) $location->getKey(), 10);
 
-    $originalDatabase = config('database.connections.testing.database');
-
-    if (! is_string($originalDatabase)) {
-        throw new RuntimeException('The testing database path must be a string.');
-    }
-
-    $databasePath = inventoryConcurrencyCreateDatabaseCopy();
+    inventoryConcurrencyCommitFixtures();
 
     try {
-        inventoryConcurrencyUseDatabase($databasePath);
-
-        $results = inventoryConcurrencyRunParallelAttempts($databasePath, function (int $attempt) use ($item): array {
+        $results = inventoryConcurrencyRunParallelAttempts(function (int $attempt) use ($item): array {
             $reference = 'concurrent-reservation-' . $attempt;
             $outcome = app(CheckoutReservationServiceInterface::class)->reserve(
                 reference: $reference,
@@ -296,11 +258,11 @@ it('concurrently reserves stock with exactly one winner and no orphaned reservat
             ->and(InventoryAllocation::query()->where('cart_id', $loserReference)->exists())->toBeFalse()
             ->and(InventoryLevel::query()->firstOrFail()->quantity_reserved)->toBe(6);
     } finally {
-        inventoryConcurrencyRestoreDatabase($databasePath, $originalDatabase);
+        DB::purge('testing');
     }
 });
 
-it('retries snapshot-upgrade refusals until a stalled writer releases the lock', function (): void {
+it('waits for a conflicting PostgreSQL row lock before reserving stock', function (): void {
     config()->set('inventory.owner.enabled', false);
     config()->set('inventory.models.product', InventoryItem::class);
 
@@ -312,17 +274,9 @@ it('retries snapshot-upgrade refusals until a stalled writer releases the lock',
 
     app(InventoryService::class)->receive($item, (string) $location->getKey(), 10);
 
-    $originalDatabase = config('database.connections.testing.database');
-
-    if (! is_string($originalDatabase)) {
-        throw new RuntimeException('The testing database path must be a string.');
-    }
-
-    $databasePath = inventoryConcurrencyCreateDatabaseCopy();
+    inventoryConcurrencyCommitFixtures();
 
     try {
-        inventoryConcurrencyUseDatabase($databasePath);
-
         $holdingPath = inventoryConcurrencyTemporaryPath('inv-holding-');
         $holderPid = pcntl_fork();
 
@@ -331,19 +285,15 @@ it('retries snapshot-upgrade refusals until a stalled writer releases the lock',
         }
 
         if ($holderPid === 0) {
-            config()->set('database.connections.testing.database', $databasePath);
-            DB::purge('testing');
-
             $connection = DB::connection('testing');
-            $connection->statement('BEGIN IMMEDIATE');
-            $connection->table((new InventoryLevel)->getTable())->limit(1)->update([
-                'quantity_on_hand' => DB::raw('quantity_on_hand'),
-            ]);
+            $connection->beginTransaction();
+            $connection->table((new InventoryLevel)->getTable())->lockForUpdate()->first();
             file_put_contents($holdingPath, 'holding', LOCK_EX);
 
             usleep(600000);
 
-            $connection->statement('ROLLBACK');
+            $connection->rollBack();
+            DB::purge('testing');
 
             exit(0);
         }
@@ -382,6 +332,6 @@ it('retries snapshot-upgrade refusals until a stalled writer releases the lock',
             }
         }
     } finally {
-        inventoryConcurrencyRestoreDatabase($databasePath, $originalDatabase);
+        DB::purge('testing');
     }
 });

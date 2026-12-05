@@ -354,6 +354,7 @@ it('treats the exact expiry instant as expired and includes batches expiring tod
             ->and($expired->canAllocate())->toBeFalse()
             ->and(InventoryBatch::query()->expired()->whereKey($expired->id)->exists())->toBeTrue()
             ->and($upcoming->isExpiringSoon(1))->toBeTrue()
+            ->and($upcoming->fresh()->expires_at->equalTo($now->addHours(2)))->toBeTrue()
             ->and(InventoryBatch::query()->expiringSoon(1)->whereKey($upcoming->id)->exists())->toBeTrue()
             ->and(InventoryBatch::query()->expiringSoon(1)->whereKey($expired->id)->exists())->toBeFalse();
     } finally {

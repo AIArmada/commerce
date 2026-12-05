@@ -8,7 +8,6 @@ return [
     'composite_buyable_types' => [],
     'database' => [
         'table_prefix' => 'product_',
-        'json_column_type' => env('PRODUCTS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'products' => 'products',
             'variants' => 'product_variants',

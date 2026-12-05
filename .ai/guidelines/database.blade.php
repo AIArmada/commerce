@@ -1,5 +1,10 @@
 # Database Guidelines
 
+## Database Engine
+- PostgreSQL is the only supported relational database engine in Commerce-owned code, migrations and tests.
+- Use PostgreSQL-native SQL and remove driver-specific compatibility branches rather than maintaining parallel implementations.
+- Database tests must use isolated disposable PostgreSQL schemas; pure unit tests must not require database initialization.
+
 ## Primary Keys
 - Use `uuid('id')->primary()` for primary keys.
 
@@ -27,9 +32,9 @@
 - Do not write data backfills or migrations that reinterpret legacy semantics; new columns start clean with no legacy null meaning.
 
 ## JSON Columns
-- JSON columns use the package's configured `json_column_type`; never hardcode `json` or `jsonb` in a migration.
+- Use PostgreSQL JSONB for all JSON columns in Commerce migrations and test schemas (`$table->jsonb(...)`). Do not add JSON type configuration or conditional JSON indexes.
 
 ## Verification
 - Ensure no constraints or cascades slipped in: `rg -n -- "constrained\(|cascadeOnDelete\(" packages/*/database`
 - Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
-- Ensure JSON columns use package config: `rg -n -- "->json\(|->jsonb\(" packages/*/database`
+- Reject plain JSON columns: `rg -n -- '->json\s*\(' packages/*/database demo/database tests/database`

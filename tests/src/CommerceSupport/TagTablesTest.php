@@ -26,9 +26,7 @@ it('creates tag tables with a configurable morph key type', function (): void {
 
     $idType = Schema::getColumnType('taggables', 'taggable_id');
 
-    // Default commerce-support morph key type is uuid (SQLite reports it
-    // as a string column, never as the integer morph key).
-    expect($idType)->not->toBe('integer');
+    expect($idType)->toBe('uuid');
 });
 
 it('creates tag tables with integer morph keys when configured', function (): void {
@@ -40,7 +38,7 @@ it('creates tag tables with integer morph keys when configured', function (): vo
     try {
         runTagTablesMigration();
 
-        expect(Schema::getColumnType('taggables', 'taggable_id'))->toBe('integer');
+        expect(Schema::getColumnType('taggables', 'taggable_id'))->toBe('int8');
     } finally {
         Schema::defaultMorphKeyType('uuid');
     }

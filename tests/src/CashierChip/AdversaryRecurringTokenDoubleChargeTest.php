@@ -30,7 +30,7 @@ uses(CashierChipTestCase::class);
 function adversaryTwoStepCreatedResponse(): array
 {
     return [
-        'id' => 'purchase_twostep_1',
+        'id' => '01920000-0000-7000-8000-000000006802',
         'created_on' => 1704067200,
         'updated_on' => 1704070800,
         'client' => ['email' => 'billable@example.com'],
@@ -45,12 +45,12 @@ function adversaryTwoStepCreatedResponse(): array
                 'tax_percent' => 0.0,
             ]],
         ],
-        'brand_id' => 'test_brand_id',
+        'brand_id' => '01920000-0000-7000-8000-000000006801',
         'issuer_details' => [],
         'transaction_data' => [],
         'status' => 'created',
         'status_history' => [],
-        'company_id' => 'company_123',
+        'company_id' => '01920000-0000-7000-8000-000000006803',
         'is_test' => true,
         'refund_availability' => 'all',
         'refundable_amount' => 1000,
@@ -69,6 +69,7 @@ function adversaryTwoStepChargedResponse(): array
 
 it('does not re-fire the recurring-token charge when a token charge is retried', function (): void {
     Cashier::unfake();
+    config()->set('chip.collect.brand_id', '01920000-0000-7000-8000-000000006801');
 
     $client = Mockery::mock(ChipCollectClient::class);
     $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
@@ -85,7 +86,7 @@ it('does not re-fire the recurring-token charge when a token charge is retried',
         });
     $client->shouldReceive('post')
         ->zeroOrMoreTimes()
-        ->with('purchases/purchase_twostep_1/charge/', Mockery::any(), Mockery::any())
+        ->with('purchases/01920000-0000-7000-8000-000000006802/charge/', Mockery::any(), Mockery::any())
         ->andReturnUsing(function () use (&$charges): array {
             $charges++;
 
@@ -102,7 +103,7 @@ it('does not re-fire the recurring-token charge when a token charge is retried',
 
         public function chipId(): ?string
         {
-            return 'chip_cus_twostep_1';
+            return '01920000-0000-7000-8000-000000006805';
         }
 
         public function hasChipId(): bool
@@ -138,8 +139,8 @@ it('does not re-fire the recurring-token charge when a token charge is retried',
 
     $options = ['idempotency_key' => 'adversary-twostep-key-1', 'currency' => 'MYR'];
 
-    $billable->charge(1000, 'recurring_token_twostep', $options);
-    $billable->charge(1000, 'recurring_token_twostep', $options);
+    $billable->charge(1000, '01920000-0000-7000-8000-000000006804', $options);
+    $billable->charge(1000, '01920000-0000-7000-8000-000000006804', $options);
 
     expect($creates)->toBe(1)
         ->and($charges)->toBe(1, 'Retried token charge re-fired the recurring-token charge on the same purchase.');

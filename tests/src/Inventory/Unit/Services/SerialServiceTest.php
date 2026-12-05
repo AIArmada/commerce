@@ -36,7 +36,7 @@ describe('SerialService', function (): void {
             SerialCondition::New,
             1000,
             CarbonImmutable::now()->addYear(),
-            'user-123'
+            '11111111-1111-4111-8111-000000000001'
         );
 
         expect($serial)->toBeInstanceOf(InventorySerial::class);
@@ -100,7 +100,7 @@ describe('SerialService', function (): void {
         ]);
         $newLocation = InventoryLocation::factory()->create();
 
-        $transferred = $this->service->transfer($serial, $newLocation->id, 'user-123', 'Moving to warehouse B');
+        $transferred = $this->service->transfer($serial, $newLocation->id, '11111111-1111-4111-8111-000000000001', 'Moving to warehouse B');
 
         expect($transferred->location_id)->toBe($newLocation->id);
     });
@@ -138,7 +138,7 @@ describe('SerialService', function (): void {
             'status' => SerialStatus::normalize(Available::class),
         ]);
 
-        $reserved = $this->service->reserve($serial, 'order-123', 'user-123');
+        $reserved = $this->service->reserve($serial, '11111111-1111-4111-8111-000000000002', '11111111-1111-4111-8111-000000000001');
 
         expect($reserved->status)->toBeInstanceOf(Reserved::class);
     });
@@ -150,7 +150,7 @@ describe('SerialService', function (): void {
             'status' => SerialStatus::normalize(Sold::class),
         ]);
 
-        $this->service->reserve($serial, 'order-123');
+        $this->service->reserve($serial, '11111111-1111-4111-8111-000000000002');
     })->throws(InvalidArgumentException::class);
 
     it('release serial', function (): void {
@@ -160,7 +160,7 @@ describe('SerialService', function (): void {
             'status' => SerialStatus::normalize(Reserved::class),
         ]);
 
-        $released = $this->service->release($serial, 'user-123');
+        $released = $this->service->release($serial, '11111111-1111-4111-8111-000000000001');
 
         expect($released->status)->toBeInstanceOf(Available::class);
     });
@@ -172,11 +172,11 @@ describe('SerialService', function (): void {
             'status' => SerialStatus::normalize(Reserved::class),
         ]);
 
-        $sold = $this->service->sell($serial, 'order-123', 'customer-456', 'user-123');
+        $sold = $this->service->sell($serial, '11111111-1111-4111-8111-000000000002', '11111111-1111-4111-8111-000000000003', '11111111-1111-4111-8111-000000000001');
 
         expect($sold->status)->toBeInstanceOf(Sold::class);
-        expect($sold->order_id)->toBe('order-123');
-        expect($sold->customer_id)->toBe('customer-456');
+        expect($sold->order_id)->toBe('11111111-1111-4111-8111-000000000002');
+        expect($sold->customer_id)->toBe('11111111-1111-4111-8111-000000000003');
     });
 
     it('ship serial', function (): void {
@@ -187,7 +187,7 @@ describe('SerialService', function (): void {
             'status' => SerialStatus::normalize(Sold::class),
         ]);
 
-        $shipped = $this->service->ship($serial, 'TRACK-123', 'user-123');
+        $shipped = $this->service->ship($serial, 'TRACK-123', '11111111-1111-4111-8111-000000000001');
 
         expect($shipped->status)->toBeInstanceOf(Shipped::class);
         expect($shipped->location_id)->toBeNull();
@@ -205,7 +205,7 @@ describe('SerialService', function (): void {
             $this->location->id,
             SerialCondition::Used,
             'Customer returned',
-            'user-123'
+            '11111111-1111-4111-8111-000000000001'
         );
 
         expect($returned->status)->toBeInstanceOf(Returned::class);
@@ -220,7 +220,7 @@ describe('SerialService', function (): void {
             'status' => SerialStatus::normalize(Returned::class),
         ]);
 
-        $inRepair = $this->service->startRepair($serial, 'Screen damage', 'user-123');
+        $inRepair = $this->service->startRepair($serial, 'Screen damage', '11111111-1111-4111-8111-000000000001');
 
         expect($inRepair->status)->toBeInstanceOf(InRepair::class);
     });
@@ -233,7 +233,7 @@ describe('SerialService', function (): void {
             'condition' => SerialCondition::Damaged->value,
         ]);
 
-        $repaired = $this->service->completeRepair($serial, SerialCondition::Refurbished, 'Repaired successfully', 'user-123');
+        $repaired = $this->service->completeRepair($serial, SerialCondition::Refurbished, 'Repaired successfully', '11111111-1111-4111-8111-000000000001');
 
         expect($repaired->status)->toBeInstanceOf(Available::class);
         expect($repaired->condition)->toBe(SerialCondition::Refurbished->value);
@@ -248,7 +248,7 @@ describe('SerialService', function (): void {
             'condition' => SerialCondition::Damaged->value,
         ]);
 
-        $disposed = $this->service->dispose($serial, 'Beyond repair', 'user-123');
+        $disposed = $this->service->dispose($serial, 'Beyond repair', '11111111-1111-4111-8111-000000000001');
 
         expect($disposed->status)->toBeInstanceOf(Disposed::class);
         expect($disposed->location_id)->toBeNull();
@@ -262,14 +262,14 @@ describe('SerialService', function (): void {
         ]);
 
         $newExpiry = CarbonImmutable::now()->addYears(2);
-        $updated = $this->service->updateWarranty($serial, $newExpiry, 'Extended warranty', 'user-123');
+        $updated = $this->service->updateWarranty($serial, $newExpiry, 'Extended warranty', '11111111-1111-4111-8111-000000000001');
 
         expect($updated->warranty_expires_at->toDateString())->toBe($newExpiry->toDateString());
     });
 
     it('returns complete history and respects its limit', function (): void {
         $serial = $this->service->register($this->item, 'SN-HISTORY', $this->location->id);
-        $this->service->reserve($serial->fresh(), 'order-123');
+        $this->service->reserve($serial->fresh(), '11111111-1111-4111-8111-000000000002');
         $this->service->release($serial->fresh());
 
         $history = app(SerialLookupService::class)->getHistory($serial, 10);

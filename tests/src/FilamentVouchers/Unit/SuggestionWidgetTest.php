@@ -77,7 +77,8 @@ it('applies suggestions by record key, resolving the code server-side', function
 
     $widget->applySuggestion("x'); DROP TABLE vouchers; --");
 
-    expect($widget->record->getKey())->toBe($cart->getKey());
+    expect($widget->record->getKey())->toBe($cart->getKey())
+        ->and(Voucher::query()->whereKey($voucher->getKey())->exists())->toBeTrue();
 });
 
 it('builds suggestion snapshots from the loaded voucher set without a second query', function (): void {

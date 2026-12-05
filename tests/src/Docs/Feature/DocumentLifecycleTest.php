@@ -166,7 +166,7 @@ it('deletes document history, versions, emails, approvals, and share links with 
         'body' => 'Body',
     ]);
     $doc->approvals()->create([
-        'requested_by' => 'requester',
+        'requested_by' => '01920000-0000-7000-8000-000000000818',
         'status' => 'pending',
     ]);
     $doc->shareLinks()->create([

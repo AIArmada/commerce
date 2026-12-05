@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Cache;
 function adversaryCrashPurchaseResponse(array $overrides = []): array
 {
     return array_replace_recursive([
-        'id' => 'purchase_crash_1',
+        'id' => '11111111-1111-4111-8111-000000000012',
         'created_on' => 1704067200,
         'updated_on' => 1704070800,
         'client' => ['email' => 'buyer@example.com'],
@@ -36,12 +36,12 @@ function adversaryCrashPurchaseResponse(array $overrides = []): array
                 'tax_percent' => 0.0,
             ]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '11111111-1111-4111-8111-000000000011',
         'issuer_details' => [],
         'transaction_data' => [],
         'status' => 'created',
         'status_history' => [],
-        'company_id' => 'company_123',
+        'company_id' => '11111111-1111-4111-8111-000000000013',
         'is_test' => true,
         'refund_availability' => 'all',
         'refundable_amount' => 1000,
@@ -73,7 +73,7 @@ it('does not re-post a purchase when the idempotency cache is lost after a succe
             'currency' => 'MYR',
             'products' => [['name' => 'Item', 'price' => 1000]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '11111111-1111-4111-8111-000000000011',
         'reference' => 'adversary-crash-session-1',
     ];
 

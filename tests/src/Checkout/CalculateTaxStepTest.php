@@ -110,7 +110,7 @@ it('uses the tax calculator contract for item and shipping tax', function (): vo
         ->and($session->tax_total)->toBe(66)
         ->and($session->tax_data['taxable_amount'])->toBe(1100)
         ->and($session->tax_data['breakdown'])->toHaveCount(2)
-        ->and($session->tax_data['lines']['line-1'])->toBe(['discount' => 100, 'additional_tax' => 54, 'included_tax' => 0])
+        ->and($session->tax_data['lines']['line-1'])->toEqual(['discount' => 100, 'additional_tax' => 54, 'included_tax' => 0])
         ->and($session->tax_data['shipping_additional_tax'])->toBe(12);
 });
 

@@ -10,7 +10,6 @@ title: Configuration
 return [
     'database' => [
         'table_prefix' => 'product_',
-        'json_column_type' => env('PRODUCTS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'products' => 'products',
             'variants' => 'product_variants',
@@ -81,7 +80,6 @@ return [
 
 - `database.table_prefix` is the fallback prefix used by model `getTable()` methods.
 - `database.tables.*` lets you override specific table names.
-- `database.json_column_type` is used for JSON-capable migrations and supports older database engines via `text`.
 - Migrations use the explicit `database.tables.*` names. The prefix remains a runtime fallback for installations that remap or omit a table entry.
 
 ### Defaults
@@ -137,11 +135,7 @@ The package reads collection limits and mime rules from `media.collections.*`, a
 
 ## Environment variables
 
-Only the JSON column type is environment-driven by default:
+All database JSON columns use PostgreSQL JSONB.
 
-```env
-PRODUCTS_JSON_COLUMN_TYPE=json
-COMMERCE_JSON_COLUMN_TYPE=json
-```
 
 If you want different owner or currency defaults, publish the config and change the values directly.

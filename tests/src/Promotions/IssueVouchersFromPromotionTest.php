@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Promotions\Actions\IssueVouchersFromPromotion;
 use AIArmada\Promotions\Enums\PromotionType;
@@ -13,19 +15,11 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 it('issues one-time vouchers linked to the source promotion', function (): void {
-    $owner = new class extends Model
-    {
-        public $incrementing = false;
-
-        protected $keyType = 'string';
-    };
-    $owner->id = 'store-launch-vouchers';
-    $owner->setTable('stores');
+    $owner = User::factory()->create();
 
     $promotion = OwnerContext::withOwner($owner, function () use ($owner): Promotion {
         $promotion = new Promotion([
@@ -55,7 +49,7 @@ it('issues one-time vouchers linked to the source promotion', function (): void 
 
     /** @var VoucherData $firstVoucher */
     $firstVoucher = $issued->first();
-    $storedVoucher = Voucher::query()->where('code', $firstVoucher->code)->firstOrFail();
+    $storedVoucher = OwnerContext::withOwner($owner, fn (): Voucher => Voucher::query()->where('code', $firstVoucher->code)->firstOrFail());
 
     expect($firstVoucher->type)->toBe(VoucherType::Percentage)
         ->and($firstVoucher->promotionId)->toBe($promotion->id)
@@ -65,14 +59,14 @@ it('issues one-time vouchers linked to the source promotion', function (): void 
         ->and((string) $storedVoucher->owner_id)->toBe((string) $promotion->owner_id)
         ->and($storedVoucher->metadata)->toBeNull()
         ->and($storedVoucher->value)->toBe(1000)
-        ->and($storedVoucher->target_definition)->toBe([
+        ->and(CanonicalJson::normalize($storedVoucher->target_definition))->toBe(CanonicalJson::normalize([
             'targeting' => [
                 'mode' => 'all',
                 'rules' => [
                     ['type' => 'cart_value', 'operator' => '>=', 'value' => 5000],
                 ],
             ],
-        ]);
+        ]));
 });
 
 it('requires explicit global context before issuing vouchers from a global promotion', function (): void {
@@ -136,7 +130,7 @@ it('retries generated codes after a unique collision', function (): void {
 
         if ($attempts === 1) {
             $previous = new PDOException('duplicate key');
-            $previous->errorInfo = ['23000', 1062, 'duplicate key'];
+            $previous->errorInfo = ['23505', 7, 'duplicate key'];
 
             throw new UniqueConstraintViolationException('testing', 'insert into vouchers', [], $previous);
         }
@@ -165,10 +159,8 @@ it('does not impersonate another promotion owner when promotion scoping is disab
     config()->set('promotions.owner.enabled', false);
     config()->set('vouchers.owner.enabled', true);
 
-    $owner = new class extends Model {};
-    $owner->setAttribute('id', 'issuer-a');
-    $other = new class extends Model {};
-    $other->setAttribute('id', 'issuer-b');
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
 
     $promotion = OwnerContext::withOwner($owner, function () use ($owner): Promotion {
         $promotion = new Promotion([
@@ -217,7 +209,7 @@ it('does not retry non-unique integrity violations and rolls back the batch', fu
     $service->shouldReceive('create')->once()->andReturnUsing(function () use (&$attempts): never {
         $attempts++;
         $previous = new PDOException('foreign key violation');
-        $previous->errorInfo = ['23000', 1452, 'foreign key constraint fails'];
+        $previous->errorInfo = ['23503', 7, 'foreign key constraint fails'];
 
         throw new QueryException('testing', 'insert into vouchers', [], $previous);
     });

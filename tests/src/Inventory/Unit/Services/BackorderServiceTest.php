@@ -43,8 +43,8 @@ describe('BackorderService', function (): void {
             $this->item,
             10,
             $this->location->id,
-            'order-123',
-            'customer-456',
+            '018f0000-0000-7000-8000-000000000450',
+            '01920000-0000-7000-8000-000000004501',
             BackorderPriority::High,
             CarbonImmutable::now()->addDays(7),
             'Urgent order'

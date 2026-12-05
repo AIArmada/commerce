@@ -59,7 +59,7 @@ final class Az06SpyAuthorizable implements Authorizable
 
 final class Az06MutatingRejectingTeamResolver implements PermissionsTeamResolver
 {
-    public const string REJECTED_TEAM = 'inner-rejected';
+    public const string REJECTED_TEAM = '018f0000-0000-7000-8000-000000000604';
 
     private int | string | null $teamId = null;
 
@@ -82,7 +82,7 @@ final class Az06MutatingRejectingTeamResolver implements PermissionsTeamResolver
 
 final class Az06DenyingGetterTeamResolver implements PermissionsTeamResolver
 {
-    public const string REJECTED_TEAM = 'inner-rejected';
+    public const string REJECTED_TEAM = '018f0000-0000-7000-8000-000000000604';
 
     private int | string | null $teamId = null;
 
@@ -103,7 +103,7 @@ final class Az06DenyingGetterTeamResolver implements PermissionsTeamResolver
 
 final class Az06FailingGetterTeamResolver implements PermissionsTeamResolver
 {
-    public const string REJECTED_TEAM = 'inner-rejected';
+    public const string REJECTED_TEAM = '018f0000-0000-7000-8000-000000000604';
 
     private int | string | null $teamId = null;
 
@@ -124,7 +124,7 @@ final class Az06FailingGetterTeamResolver implements PermissionsTeamResolver
 
 final class Az06StickyRejectingTeamResolver implements PermissionsTeamResolver
 {
-    public const string REJECTED_TEAM = 'inner-rejected';
+    public const string REJECTED_TEAM = '018f0000-0000-7000-8000-000000000604';
 
     private int | string | null $teamId = null;
 
@@ -166,7 +166,7 @@ final class Az06RejectingRestoreTeamResolver implements PermissionsTeamResolver
     {
         $value = $id instanceof Model ? $id->getKey() : $id;
 
-        if ($this->teamId === 'inner' && $value === 'outer') {
+        if ($this->teamId === '018f0000-0000-7000-8000-000000000601' && $value === '018f0000-0000-7000-8000-000000000600') {
             return;
         }
 
@@ -180,7 +180,7 @@ it('restores the previous team when a withScope setup mutates then throws', func
     $authz = app(Authz::class);
     $calls = 0;
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
     expect(function () use ($authz, &$calls): void {
         $authz->withScope(Az06MutatingRejectingTeamResolver::REJECTED_TEAM, function () use (&$calls): void {
@@ -189,7 +189,7 @@ it('restores the previous team when a withScope setup mutates then throws', func
     })->toThrow(ScopeResolutionException::class, 'az06-rejected-team-boom');
 
     expect($calls)->toBe(0)
-        ->and(getPermissionsTeamId())->toBe('outer');
+        ->and(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 });
 
 it('restores the previous team and skips the ability check when userCanInScope setup mutates then throws', function (): void {
@@ -197,13 +197,13 @@ it('restores the previous team and skips the ability check when userCanInScope s
 
     $user = new Az06SpyAuthorizable;
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
     $result = app(Authz::class)->userCanInScope($user, 'orders.view', Az06MutatingRejectingTeamResolver::REJECTED_TEAM);
 
     expect($result)->toBeFalse()
         ->and($user->checks)->toBe(0)
-        ->and(getPermissionsTeamId())->toBe('outer');
+        ->and(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 });
 
 it('restores the previous team when verification fails after a stored switch', function (): void {
@@ -212,7 +212,7 @@ it('restores the previous team when verification fails after a stored switch', f
     $authz = app(Authz::class);
     $calls = 0;
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
     expect(function () use ($authz, &$calls): void {
         $authz->withScope(Az06DenyingGetterTeamResolver::REJECTED_TEAM, function () use (&$calls): void {
@@ -221,13 +221,13 @@ it('restores the previous team when verification fails after a stored switch', f
     })->toThrow(ScopeResolutionException::class, 'az06-getter-boom');
 
     expect($calls)->toBe(0)
-        ->and(getPermissionsTeamId())->toBe('outer');
+        ->and(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 
     $user = new Az06SpyAuthorizable;
 
     expect($authz->userCanInScope($user, 'orders.view', Az06DenyingGetterTeamResolver::REJECTED_TEAM))->toBeFalse()
         ->and($user->checks)->toBe(0)
-        ->and(getPermissionsTeamId())->toBe('outer');
+        ->and(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 });
 
 it('propagates a non-scope verification failure after restoring the previous team', function (): void {
@@ -236,13 +236,13 @@ it('propagates a non-scope verification failure after restoring the previous tea
     $authz = app(Authz::class);
     $user = new Az06SpyAuthorizable;
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
     expect(fn () => $authz->userCanInScope($user, 'orders.view', Az06FailingGetterTeamResolver::REJECTED_TEAM))
         ->toThrow(RuntimeException::class, 'az06-getter-runtime-boom');
 
     expect($user->checks)->toBe(0)
-        ->and(getPermissionsTeamId())->toBe('outer');
+        ->and(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 });
 
 it('restores the enclosing team when a nested rejected scope fails setup', function (): void {
@@ -251,9 +251,9 @@ it('restores the enclosing team when a nested rejected scope fails setup', funct
     $authz = app(Authz::class);
     $observedInside = 'unset';
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
-    $authz->withScope('middle', function () use ($authz, &$observedInside): void {
+    $authz->withScope('018f0000-0000-7000-8000-000000000602', function () use ($authz, &$observedInside): void {
         try {
             $authz->withScope(Az06MutatingRejectingTeamResolver::REJECTED_TEAM, fn (): string => 'never');
         } catch (ScopeResolutionException) {
@@ -262,8 +262,8 @@ it('restores the enclosing team when a nested rejected scope fails setup', funct
         $observedInside = getPermissionsTeamId();
     });
 
-    expect($observedInside)->toBe('middle')
-        ->and(getPermissionsTeamId())->toBe('outer');
+    expect($observedInside)->toBe('018f0000-0000-7000-8000-000000000602')
+        ->and(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 });
 
 it('invalidates request-local permission state after a rejected switch', function (): void {
@@ -271,7 +271,7 @@ it('invalidates request-local permission state after a rejected switch', functio
 
     $user = az06User('az06-relations@example.com');
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
     $user->load('roles');
     $user->load('permissions');
@@ -283,7 +283,7 @@ it('invalidates request-local permission state after a rejected switch', functio
 
     expect($user->relationLoaded('roles'))->toBeFalse()
         ->and($user->relationLoaded('permissions'))->toBeFalse()
-        ->and(getPermissionsTeamId())->toBe('outer');
+        ->and(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 });
 
 it('still restores the entry team after successful setup and policy exceptions', function (): void {
@@ -292,30 +292,30 @@ it('still restores the entry team after successful setup and policy exceptions',
     $authz = app(Authz::class);
     $user = az06User('az06-successful@example.com');
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
-    $observed = $authz->withScope('team-a', fn (): int | string | null => getPermissionsTeamId());
+    $observed = $authz->withScope('018f0000-0000-7000-8000-000000000603', fn (): int | string | null => getPermissionsTeamId());
 
-    expect($observed)->toBe('team-a')
-        ->and(getPermissionsTeamId())->toBe('outer');
+    expect($observed)->toBe('018f0000-0000-7000-8000-000000000603')
+        ->and(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 
     Gate::define('orders.view', static function (): never {
         throw new RuntimeException('az06-policy-runtime-boom');
     });
 
-    expect(fn () => $authz->userCanInScope($user, 'orders.view', 'team-a'))
+    expect(fn () => $authz->userCanInScope($user, 'orders.view', '018f0000-0000-7000-8000-000000000603'))
         ->toThrow(RuntimeException::class, 'az06-policy-runtime-boom');
 
-    expect(getPermissionsTeamId())->toBe('outer');
+    expect(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 
     Gate::define('orders.update', static function (): never {
         throw new ScopeResolutionException('az06-policy-scope-boom');
     });
 
-    expect(fn () => $authz->userCanInScope($user, 'orders.update', 'team-a'))
+    expect(fn () => $authz->userCanInScope($user, 'orders.update', '018f0000-0000-7000-8000-000000000603'))
         ->toThrow(ScopeResolutionException::class, 'az06-policy-scope-boom');
 
-    expect(getPermissionsTeamId())->toBe('outer');
+    expect(getPermissionsTeamId())->toBe('018f0000-0000-7000-8000-000000000600');
 });
 
 it('fails loud when a rejected setup cannot be rolled back', function (): void {
@@ -324,7 +324,7 @@ it('fails loud when a rejected setup cannot be rolled back', function (): void {
     $authz = app(Authz::class);
     $calls = 0;
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
     $restorationException = null;
 
@@ -346,7 +346,7 @@ it('never converts a failed rollback into a denied scope', function (): void {
 
     $user = new Az06SpyAuthorizable;
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
     expect(fn () => app(Authz::class)->userCanInScope($user, 'orders.view', Az06StickyRejectingTeamResolver::REJECTED_TEAM))
         ->toThrow(ScopeRestorationException::class);
@@ -360,10 +360,10 @@ it('fails loud when the entry team cannot be restored after scoped work', functi
     $authz = app(Authz::class);
     $calls = 0;
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
     expect(function () use ($authz, &$calls): void {
-        $authz->withScope('inner', function () use (&$calls): bool {
+        $authz->withScope('018f0000-0000-7000-8000-000000000601', function () use (&$calls): bool {
             $calls++;
 
             return true;
@@ -378,9 +378,9 @@ it('fails loud when the entry team cannot be restored after an ability check', f
 
     $user = new Az06SpyAuthorizable;
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
-    expect(fn () => app(Authz::class)->userCanInScope($user, 'orders.view', 'inner'))
+    expect(fn () => app(Authz::class)->userCanInScope($user, 'orders.view', '018f0000-0000-7000-8000-000000000601'))
         ->toThrow(ScopeRestorationException::class);
 
     expect($user->checks)->toBe(1);
@@ -389,12 +389,12 @@ it('fails loud when the entry team cannot be restored after an ability check', f
 it('preserves a callback failure when the entry team cannot be restored', function (): void {
     az06UseResolver(Az06RejectingRestoreTeamResolver::class);
 
-    setPermissionsTeamId('outer');
+    setPermissionsTeamId('018f0000-0000-7000-8000-000000000600');
 
     $restorationException = null;
 
     try {
-        app(Authz::class)->withScope('inner', static function (): never {
+        app(Authz::class)->withScope('018f0000-0000-7000-8000-000000000601', static function (): never {
             throw new RuntimeException('az06-callback-boom');
         });
     } catch (ScopeRestorationException $restorationException) {

@@ -124,7 +124,7 @@ describe('AffiliateApiController', function (): void {
                 'url' => 'https://example.com/products',
                 'subject_type' => 'product',
                 'subject_key' => 'product:sku-123',
-                'subject_id' => 'sku-123',
+                'subject_id' => '11111111-1111-4111-8111-000000000015',
                 'subject_instance' => 'web',
                 'subject_title_snapshot' => 'SKU 123',
                 'subject_metadata' => [
@@ -142,7 +142,7 @@ describe('AffiliateApiController', function (): void {
                 ->and($link->subject_key)->toBe('product:sku-123')
                 ->and($link->subject_instance)->toBe('web')
                 ->and($link->subject_title_snapshot)->toBe('SKU 123')
-                ->and($link->subject_id)->toBe('sku-123')
+                ->and($link->subject_id)->toBe('11111111-1111-4111-8111-000000000015')
                 ->and(data_get($link->subject_metadata, 'subject_id'))->toBeNull();
         });
 

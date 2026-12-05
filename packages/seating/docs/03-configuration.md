@@ -10,7 +10,6 @@ Keys from `config/seating.php`:
 
 ```php
 'database' => [
-    'json_column_type' => env('SEATING_JSON_COLUMN_TYPE', 'json'),
     'tables' => [
         'seat_maps' => env('SEATING_TABLE_SEAT_MAPS', 'seat_maps'),
         'seat_sections' => env('SEATING_TABLE_SEAT_SECTIONS', 'seat_sections'),
@@ -51,7 +50,7 @@ Owner scoping configuration. When enabled, all seating models are scoped to the 
 - `include_global`: Include ownerless (global) records in owner-scoped queries (default: `false`).
 - `auto_assign_on_create`: Automatically assign the current owner to new records (default: `true`).
 
-JSON column type is controlled by `commerce_json_column_type('seating', 'json')`. Set `SEATING_JSON_COLUMN_TYPE=jsonb` in your `.env` to override.
+All database JSON columns use PostgreSQL JSONB.
 
 ## `scheduling.release_expired_holds`
 

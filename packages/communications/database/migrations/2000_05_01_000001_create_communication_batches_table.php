@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('communications', 'jsonb');
-
-        Schema::create(config('communications.database.tables.batches', 'communication_batches'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('communications.database.tables.batches', 'communication_batches'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('name')->nullable();
@@ -32,7 +30,7 @@ return new class extends Migration
             $table->timestampTz('cancelled_at')->nullable();
             $table->timestampTz('failed_at')->nullable();
             $table->timestampTz('expires_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['owner_type', 'owner_id', 'status']);

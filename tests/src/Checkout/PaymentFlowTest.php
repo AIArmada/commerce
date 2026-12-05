@@ -168,7 +168,7 @@ describe('PaymentCallbackController', function (): void {
     it('resolves cancellation sessions from either query parameter', function (string $parameter) use ($setConfig): void {
         $setConfig();
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-123',
+            'cart_id' => '018f0000-0000-7000-8000-000000000300',
             'selected_payment_gateway' => 'chip',
             'payment_data' => [
                 'callback_token' => 'valid-callback-token',
@@ -191,7 +191,7 @@ describe('PaymentCallbackController', function (): void {
     it('includes session id in failure redirect', function () use ($setConfig): void {
         $setConfig();
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-fail',
+            'cart_id' => '018f0000-0000-7000-8000-000000000303',
             'selected_payment_gateway' => 'chip',
             'payment_data' => [
                 'callback_token' => 'valid-callback-token',
@@ -215,7 +215,7 @@ describe('PaymentCallbackController', function (): void {
         $orderId = (string) Str::uuid();
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-completed-' . $callbackType,
+            'cart_id' => (string) Str::uuid(),
             'order_id' => $orderId,
             'status' => Completed::class,
             'completed_at' => now(),
@@ -269,7 +269,7 @@ describe('PaymentCallbackController', function (): void {
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-duplicate-success',
+            'cart_id' => '018f0000-0000-7000-8000-000000000306',
             'status' => AwaitingPayment::class,
             'selected_payment_gateway' => 'chip',
             'payment_redirect_url' => 'https://gateway.example.test/pay',
@@ -301,7 +301,7 @@ describe('PaymentCallbackController', function (): void {
     it('rejects callbacks without a valid token', function () use ($setConfig): void {
         $setConfig();
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-invalid-token',
+            'cart_id' => '018f0000-0000-7000-8000-000000000307',
             'selected_payment_gateway' => 'chip',
             'payment_data' => [
                 'callback_token' => 'valid-callback-token',
@@ -323,7 +323,7 @@ describe('PaymentCallbackController', function (): void {
     it('does not verify payment via user-controlled query params (prevents forged status=paid)', function () use ($setConfig): void {
         $setConfig();
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-forged-payment',
+            'cart_id' => '018f0000-0000-7000-8000-000000000308',
             'selected_payment_gateway' => 'chip',
             'grand_total' => 5000,
             'currency' => 'MYR',
@@ -350,7 +350,7 @@ describe('PaymentCallbackController', function (): void {
 describe('ProcessPaymentStep', function (): void {
     it('handles free orders without redundant status transitions', function (): void {
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-free',
+            'cart_id' => '018f0000-0000-7000-8000-000000000309',
             'grand_total' => 0,
             'currency' => 'USD',
         ]);
@@ -366,7 +366,7 @@ describe('ProcessPaymentStep', function (): void {
 
     it('preserves the stored checkout actor reference in payment_data for free orders', function (): void {
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-free-actor',
+            'cart_id' => '018f0000-0000-7000-8000-000000000310',
             'grand_total' => 0,
             'currency' => 'USD',
             'payment_data' => [
@@ -402,7 +402,7 @@ describe('ProcessPaymentStep', function (): void {
         app()->instance(PaymentGatewayResolverInterface::class, $mockResolver);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-callback-token',
+            'cart_id' => '018f0000-0000-7000-8000-000000000311',
             'selected_payment_gateway' => 'chip',
             'grand_total' => 1000,
             'currency' => 'MYR',
@@ -446,7 +446,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-create-order',
+            'cart_id' => '018f0000-0000-7000-8000-000000000312',
             'cart_snapshot' => [
                 'items' => [
                     [
@@ -503,7 +503,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-payment-failed',
+            'cart_id' => '018f0000-0000-7000-8000-000000000313',
             'cart_snapshot' => ['items' => []],
             'payment_data' => [
                 'type' => 'card',
@@ -564,7 +564,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-retry-safe',
+            'cart_id' => '018f0000-0000-7000-8000-000000000314',
             'cart_snapshot' => ['items' => []],
             'payment_data' => [
                 'type' => 'card',
@@ -629,7 +629,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-paid-inventory-order',
+            'cart_id' => '018f0000-0000-7000-8000-000000000315',
             'selected_payment_gateway' => 'chip',
             'payment_id' => 'pay_paid_inventory_123',
             'cart_snapshot' => [
@@ -643,7 +643,7 @@ describe('CreateOrderStep', function (): void {
             ],
             'pricing_data' => [
                 'inventory_reservation' => [
-                    'reference' => 'test-cart-paid-inventory-order',
+                    'reference' => '018f0000-0000-7000-8000-000000000315',
                     'state' => 'active',
                     'expires_at' => now()->addMinutes(15)->toIso8601String(),
                 ],
@@ -692,7 +692,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-paid-without-confirm',
+            'cart_id' => '018f0000-0000-7000-8000-000000000316',
             'selected_payment_gateway' => 'chip',
             'payment_id' => 'pay_without_confirm_123',
             'cart_snapshot' => [
@@ -706,7 +706,7 @@ describe('CreateOrderStep', function (): void {
             ],
             'pricing_data' => [
                 'inventory_reservation' => [
-                    'reference' => 'test-cart-paid-without-confirm',
+                    'reference' => '018f0000-0000-7000-8000-000000000316',
                     'state' => 'active',
                     'expires_at' => now()->addMinutes(15)->toIso8601String(),
                 ],
@@ -748,7 +748,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-free-inventory-order',
+            'cart_id' => '018f0000-0000-7000-8000-000000000317',
             'cart_snapshot' => [
                 'items' => [
                     [
@@ -760,7 +760,7 @@ describe('CreateOrderStep', function (): void {
             ],
             'pricing_data' => [
                 'inventory_reservation' => [
-                    'reference' => 'test-cart-free-inventory-order',
+                    'reference' => '018f0000-0000-7000-8000-000000000317',
                     'state' => 'active',
                     'expires_at' => now()->addMinutes(15)->toIso8601String(),
                 ],
@@ -813,7 +813,7 @@ describe('CreateOrderStep', function (): void {
             ->withArgs(function (array $orderData, array $items) use ($customer): bool {
                 expect($orderData['customer_id'])->toBe($customer->id)
                     ->and($orderData['customer_type'])->toBe($customer->getMorphClass())
-                    ->and(data_get($orderData, 'metadata.cart_id'))->toBe('test-cart-priced-order')
+                    ->and(data_get($orderData, 'metadata.cart_id'))->toBe('018f0000-0000-7000-8000-000000000318')
                     ->and(data_get($orderData, 'metadata.cart_snapshot_id'))->toBe('snapshot-row-123')
                     ->and(data_get($orderData, 'metadata.cart_identifier'))->toBe('public-cart-identifier-123')
                     ->and(data_get($orderData, 'metadata.cart_instance'))->toBe('public-checkout')
@@ -833,7 +833,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-priced-order',
+            'cart_id' => '018f0000-0000-7000-8000-000000000318',
             'customer_id' => $customer->id,
             'cart_snapshot' => [
                 'id' => 'snapshot-row-123',
@@ -906,7 +906,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-voucher-order',
+            'cart_id' => '018f0000-0000-7000-8000-000000000319',
             'cart_snapshot' => [
                 'items' => [
                     [
@@ -966,7 +966,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-explicit-purchasable',
+            'cart_id' => '018f0000-0000-7000-8000-000000000320',
             'cart_snapshot' => [
                 'items' => [
                     [
@@ -998,7 +998,7 @@ describe('CreateOrderStep', function (): void {
     it('reserves inventory against the checkout cart id', function (): void {
         $inventoryService = mock(CheckoutReservationServiceInterface::class);
         $outcome = new ReservationOutcome(
-            reference: 'test-cart-reserve-reference',
+            reference: '018f0000-0000-7000-8000-000000000322',
             state: 'active',
             expiresAt: now()->addSeconds(900)->toIso8601String(),
             lines: [
@@ -1007,13 +1007,13 @@ describe('CreateOrderStep', function (): void {
         );
         $inventoryService->shouldReceive('reserve')
             ->once()
-            ->with('test-cart-reserve-reference', Mockery::on(fn ($lines) => count($lines) === 1), 900)
+            ->with('018f0000-0000-7000-8000-000000000322', Mockery::on(fn ($lines) => count($lines) === 1), 900)
             ->andReturn($outcome);
 
         app()->instance(CheckoutReservationServiceInterface::class, $inventoryService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-reserve-reference',
+            'cart_id' => '018f0000-0000-7000-8000-000000000322',
             'cart_snapshot' => [
                 'items' => [
                     [
@@ -1031,23 +1031,23 @@ describe('CreateOrderStep', function (): void {
         $step = app(ReserveInventoryStep::class);
 
         expect($step->handle($session)->isSuccessful())->toBeTrue()
-            ->and(data_get($session->fresh()->pricing_data, 'inventory_reservation.reference'))->toBe('test-cart-reserve-reference');
+            ->and(data_get($session->fresh()->pricing_data, 'inventory_reservation.reference'))->toBe('018f0000-0000-7000-8000-000000000322');
     });
 
     it('releases reserved inventory against the checkout cart id during rollback', function (): void {
         $inventoryService = mock(CheckoutReservationServiceInterface::class);
         $inventoryService->shouldReceive('release')
             ->once()
-            ->with('test-cart-release-reference')
-            ->andReturn(new ReservationOutcome('test-cart-release-reference', 'released'));
+            ->with('018f0000-0000-7000-8000-000000000323')
+            ->andReturn(new ReservationOutcome('018f0000-0000-7000-8000-000000000323', 'released'));
 
         app()->instance(CheckoutReservationServiceInterface::class, $inventoryService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-release-reference',
+            'cart_id' => '018f0000-0000-7000-8000-000000000323',
             'pricing_data' => [
                 'inventory_reservation' => [
-                    'reference' => 'test-cart-release-reference',
+                    'reference' => '018f0000-0000-7000-8000-000000000323',
                     'state' => 'active',
                     'expires_at' => now()->addMinutes(15)->toIso8601String(),
                 ],
@@ -1102,7 +1102,7 @@ describe('CreateOrderStep', function (): void {
         app()->instance(OrderServiceInterface::class, $orderService);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-free-failure',
+            'cart_id' => '018f0000-0000-7000-8000-000000000324',
             'cart_snapshot' => ['items' => [['name' => 'Free Item', 'quantity' => 1, 'price' => 0]]],
             'payment_data' => ['type' => 'free_order'],
             'subtotal' => 0,
@@ -1123,7 +1123,7 @@ describe('CreateOrderStep', function (): void {
 describe('CheckoutService', function (): void {
     it('bridges chip purchase paid events into checkout success callbacks', function (): void {
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-chip-paid',
+            'cart_id' => '018f0000-0000-7000-8000-000000000325',
             'status' => AwaitingPayment::class,
             'selected_payment_gateway' => 'chip',
         ]);
@@ -1150,7 +1150,7 @@ describe('CheckoutService', function (): void {
 
     it('bridges chip purchase payment failure events into checkout failure callbacks', function (): void {
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-chip-failure',
+            'cart_id' => '018f0000-0000-7000-8000-000000000326',
             'status' => AwaitingPayment::class,
             'selected_payment_gateway' => 'chip',
         ]);
@@ -1177,7 +1177,7 @@ describe('CheckoutService', function (): void {
 
     it('bridges chip purchase cancelled events into checkout cancel callbacks', function (): void {
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-chip-cancelled',
+            'cart_id' => '018f0000-0000-7000-8000-000000000327',
             'status' => AwaitingPayment::class,
             'selected_payment_gateway' => 'chip',
         ]);
@@ -1204,7 +1204,7 @@ describe('CheckoutService', function (): void {
 
     it('ignores duplicate chip purchase paid events for already completed sessions', function (): void {
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-chip-completed',
+            'cart_id' => '018f0000-0000-7000-8000-000000000328',
             'status' => Completed::class,
             'selected_payment_gateway' => 'chip',
             'completed_at' => now(),
@@ -1222,7 +1222,7 @@ describe('CheckoutService', function (): void {
 
     it('ignores chip purchase events for checkout sessions using another gateway', function (): void {
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-chip-wrong-gateway',
+            'cart_id' => '018f0000-0000-7000-8000-000000000329',
             'status' => AwaitingPayment::class,
             'selected_payment_gateway' => 'cashier',
         ]);
@@ -1291,7 +1291,7 @@ describe('CheckoutService', function (): void {
         );
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-checkout-complete',
+            'cart_id' => '018f0000-0000-7000-8000-000000000330',
             'step_states' => [
                 'complete_order' => 'pending',
             ],
@@ -1429,7 +1429,7 @@ describe('CheckoutService', function (): void {
         );
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-retry-payment',
+            'cart_id' => '018f0000-0000-7000-8000-000000000331',
             'status' => PaymentFailed::class,
             'selected_payment_gateway' => 'repair-stub',
             'grand_total' => 1000,
@@ -1557,7 +1557,7 @@ describe('CheckoutService', function (): void {
         );
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-post-payment-phase',
+            'cart_id' => '018f0000-0000-7000-8000-000000000332',
             'status' => AwaitingPayment::class,
             'selected_payment_gateway' => 'chip',
             'currency' => 'MYR',
@@ -1584,7 +1584,7 @@ describe('CheckoutService', function (): void {
         Event::fake([CheckoutCompleted::class]);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-checkout-completed-once',
+            'cart_id' => '018f0000-0000-7000-8000-000000000333',
         ]);
 
         $finalizer = new CheckoutFinalizer(app(Dispatcher::class));
@@ -1597,12 +1597,12 @@ describe('CheckoutService', function (): void {
 
     it('clears cart only after checkout completion', function (): void {
         $cartManager = mock(CartManagerInterface::class);
-        $cartManager->shouldReceive('getById')->once()->with('test-cart-clear')->andReturnNull();
+        $cartManager->shouldReceive('getById')->once()->with('018f0000-0000-7000-8000-000000000334')->andReturnNull();
 
         $finalizer = new CheckoutFinalizer(app(Dispatcher::class), $cartManager);
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-clear',
+            'cart_id' => '018f0000-0000-7000-8000-000000000334',
             'cart_snapshot' => ['version' => 1],
         ]);
 
@@ -1612,7 +1612,7 @@ describe('CheckoutService', function (): void {
             ->and($session->fresh()->status instanceof Completed)->toBeTrue();
 
         $failSession = CheckoutSession::forceCreate([
-            'cart_id' => 'test-cart-clear-fail',
+            'cart_id' => '018f0000-0000-7000-8000-000000000335',
             'step_states' => ['fail_step' => 'pending'],
             'current_step' => 'fail_step',
         ]);
@@ -1766,7 +1766,7 @@ it('clears only the purchased cart revision when checkout completes', function (
 })->with([false, true]);
 
 it('does not clear a cart when its purchased revision is unknown', function (): void {
-    $session = CheckoutSession::forceCreate(['cart_id' => 'unknown-cart-revision']);
+    $session = CheckoutSession::forceCreate(['cart_id' => (string) Str::uuid()]);
     $manager = mock(CartManagerInterface::class);
     $manager->shouldNotReceive('getById');
 

@@ -13,12 +13,20 @@ use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
 use AIArmada\Products\Models\Product;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\Cart\InMemoryStorage;
 
 final class ContextTestBuyable extends Model implements Buyable
 {
     public $timestamps = false;
+
+    public $incrementing = false;
+
+    protected $table = 'context_test_buyables';
+
+    protected $keyType = 'string';
 
     protected $guarded = [];
 
@@ -99,6 +107,12 @@ final class ContextTestValidator implements ContextualBuyableValidatorInterface
     }
 }
 
+beforeEach(function (): void {
+    Schema::create('context_test_buyables', function (Blueprint $table): void {
+        $table->string('id')->primary();
+    });
+});
+
 it('canonicalizes purchase selections without losing list ordering', function (): void {
     $one = new PurchaseContext(['window' => 'am', 'options' => ['b' => 2, 'a' => [3, 1]]]);
     $two = new PurchaseContext(['options' => ['a' => [3, 1], 'b' => 2], 'window' => 'am']);
@@ -126,6 +140,7 @@ it('rejects unsupported or modified purchase context values', function (): void 
 it('keeps contextual cart lines separate and aggregates identical selections', function (): void {
     $cart = new Cart(new InMemoryStorage, 'contextual-cart');
     $buyable = new ContextTestBuyable;
+    $buyable->save();
     $am = new PurchaseContext(['window' => 'am']);
     $sameAm = new PurchaseContext(['window' => 'am']);
     $pm = new PurchaseContext(['window' => 'pm']);
@@ -150,6 +165,7 @@ it('keeps contextual cart lines separate and aggregates identical selections', f
 it('rejects changing selection of an existing contextual line', function (): void {
     $cart = new Cart(new InMemoryStorage, 'contextual-guard');
     $buyable = new ContextTestBuyable;
+    $buyable->save();
     $am = new PurchaseContext(['window' => 'am']);
     $pm = new PurchaseContext(['window' => 'pm']);
     $item = $cart->addBuyable($buyable, 1, [], 'selected-service', $am);

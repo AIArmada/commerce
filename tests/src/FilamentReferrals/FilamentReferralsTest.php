@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentReferrals\FilamentReferralsTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentReferrals\FilamentReferralsPlugin;
 use AIArmada\FilamentReferrals\Resources\ReferralInviteResource\Pages\ListReferralInvites;
@@ -115,15 +116,15 @@ it('creates a program with enabled reward specifications when another driver is 
         fn (): ReferralProgram => ReferralProgram::query()->where('slug', $slug)->firstOrFail(),
     );
 
-    expect($program->referrer_reward)->toBe([
+    expect(CanonicalJson::normalize($program->referrer_reward))->toBe(CanonicalJson::normalize([
         'driver' => 'manual',
         'amount_minor' => 1250,
         'currency' => 'MYR',
-    ])->and($program->referee_reward)->toBe([
+    ]))->and(CanonicalJson::normalize($program->referee_reward))->toBe(CanonicalJson::normalize([
         'driver' => 'reward_points',
         'points' => 40,
         'family_key' => 'referee-join',
-    ]);
+    ]));
 
     Livewire::actingAs($owner)
         ->test(ListReferralPrograms::class)
@@ -236,7 +237,7 @@ it('rejects a disabled reward driver during program edit without changing its sp
         ->call('save')
         ->assertHasFormErrors(['referrer_reward.driver' => 'in']);
 
-    expect($program->fresh()->referrer_reward)->toBe($originalReward);
+    expect(CanonicalJson::normalize($program->fresh()->referrer_reward))->toBe(CanonicalJson::normalize($originalReward));
 });
 
 it('hides invites that belong to another owner from the invite list', function (): void {

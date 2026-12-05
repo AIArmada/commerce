@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Customers\Models\Customer;
@@ -85,7 +86,7 @@ it('preserves the full participant payload when resolving an event checkout inte
         expect($cartItems)->toHaveCount(1)
             ->and($cartItems[0]['id'] ?? null)->toBe($ticketType->id)
             ->and($cartItems[0]['quantity'] ?? null)->toBe(1)
-            ->and($cartItems[0]['attributes']['participants'] ?? null)->toBe([
+            ->and(CanonicalJson::normalize($cartItems[0]['attributes']['participants'] ?? null))->toBe(CanonicalJson::normalize([
                 [
                     'name' => 'Alice Example',
                     'email' => 'alice@example.com',
@@ -97,7 +98,7 @@ it('preserves the full participant payload when resolving an event checkout inte
                     'status' => 'active',
                     'is_primary' => true,
                 ],
-            ]);
+            ]));
     });
 });
 
@@ -171,7 +172,7 @@ it('preserves the full participant payload when resolving a session checkout int
             ->and($cartItems[0]['attributes']['purchasable_type'] ?? null)->toBe(TicketType::class)
             ->and($cartItems[0]['attributes']['ticket_type_id'] ?? null)->toBe($ticketType->id)
             ->and($cartItems[0]['attributes']['event_session_id'] ?? null)->toBe($session->id)
-            ->and($cartItems[0]['attributes']['participants'] ?? null)->toBe([
+            ->and(CanonicalJson::normalize($cartItems[0]['attributes']['participants'] ?? null))->toBe(CanonicalJson::normalize([
                 [
                     'name' => 'Alice Example',
                     'email' => 'alice@example.com',
@@ -184,6 +185,6 @@ it('preserves the full participant payload when resolving a session checkout int
                     'status' => 'active',
                     'is_primary' => true,
                 ],
-            ]);
+            ]));
     });
 });

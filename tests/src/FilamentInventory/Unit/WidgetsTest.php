@@ -32,7 +32,7 @@ it('builds inventory stats widget stats', function (): void {
 
     InventoryLevel::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-1',
+        'inventoryable_id' => '018f0000-0000-7000-8000-000000000451',
         'location_id' => $location->id,
         'quantity_on_hand' => 10,
         'quantity_reserved' => 2,
@@ -60,7 +60,7 @@ it('builds low inventory alerts widget table', function (): void {
 
     $low = InventoryLevel::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-low',
+        'inventoryable_id' => '018f0000-0000-7000-8000-000000000452',
         'location_id' => $location->id,
         'quantity_on_hand' => 2,
         'quantity_reserved' => 0,
@@ -82,7 +82,7 @@ it('builds movement trends chart data', function (): void {
 
     InventoryMovement::create([
         'inventoryable_type' => 'Product',
-        'inventoryable_id' => 'sku-1',
+        'inventoryable_id' => '018f0000-0000-7000-8000-000000000451',
         'from_location_id' => null,
         'to_location_id' => $location->id,
         'quantity' => 5,

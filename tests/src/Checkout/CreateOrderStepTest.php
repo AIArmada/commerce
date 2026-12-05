@@ -40,7 +40,7 @@ use Illuminate\Support\Str;
 function createCheckoutAmountReconciliationSession(array $paymentData, int $grandTotal = 1000): CheckoutSession
 {
     $session = CheckoutSession::forceCreate([
-        'cart_id' => 'cart-amount-reconciliation-' . Str::random(8),
+        'cart_id' => (string) Str::uuid(),
         'cart_snapshot' => ['items' => []],
         'payment_data' => array_merge([
             'type' => 'card',

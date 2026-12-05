@@ -46,6 +46,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use SensitiveParameter;
 use Symfony\Component\HttpFoundation\HeaderBag;
@@ -283,6 +284,10 @@ class ChipGateway extends AbstractGateway
      */
     public function retrieveSubscription(string $subscriptionId): ?SubscriptionContract
     {
+        if (! Str::isUuid($subscriptionId)) {
+            return null;
+        }
+
         try {
             $subscriptionQuery = OwnerScopedQuery::apply(CashierChip::$subscriptionModel::query());
             $subscription = $subscriptionQuery->whereKey($subscriptionId)->first();
@@ -734,7 +739,7 @@ class ChipGateway extends AbstractGateway
 
         $owner = BillingOwnerScope::resolveOwner($config);
 
-        if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
+        if (! Str::isUuid($purchaseId) || ($owner === null && ! OwnerContext::isExplicitGlobal())) {
             throw new AuthorizationException('Purchase is not accessible in the current owner scope.');
         }
 

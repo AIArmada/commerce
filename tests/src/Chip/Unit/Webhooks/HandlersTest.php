@@ -14,7 +14,7 @@ it('skips webhook events without a local purchase', function (string $handlerCla
     assert(is_subclass_of($handlerClass, WebhookHandler::class));
     $handler = app($handlerClass);
 
-    foreach ([[], ['id' => 'purchase_123']] as $rawPayload) {
+    foreach ([[], ['id' => '01920000-0000-7000-8000-000000000827']] as $rawPayload) {
         $result = $handler->handle(new EnrichedWebhookPayload(
             event: $event,
             rawPayload: $rawPayload,

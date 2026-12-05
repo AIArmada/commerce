@@ -12,10 +12,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('addressing', 'jsonb');
         $tableName = AddressingTableResolver::resolve('countries');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('iso2', 2)->unique();
             $table->string('name');
@@ -31,7 +30,7 @@ return new class extends Migration
             $table->decimal('longitude', 10, 7)->nullable();
             $table->string('emoji')->nullable();
             $table->string('emojiU')->nullable();
-            $table->{$jsonColumnType}('translations')->nullable();
+            $table->jsonb('translations')->nullable();
             $table->timestamps();
         });
 

@@ -386,7 +386,7 @@ describe('bounded condition search', function (): void {
         $method = new ReflectionMethod(ApplyConditionAction::class, 'resolveConditionLabel');
 
         expect($method->invoke(null, $condition->id))->toBe('Label Scope Check');
-        expect($method->invoke(null, 'missing-id'))->toBeNull();
+        expect($method->invoke(null, '01920000-0000-7000-8000-000000000101'))->toBeNull();
     });
 });
 

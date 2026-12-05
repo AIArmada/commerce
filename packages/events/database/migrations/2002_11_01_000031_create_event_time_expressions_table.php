@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_time_expressions', 'event_time_expressions'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_time_expressions', 'event_time_expressions'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_id')->index();
             $table->uuid('event_occurrence_id')->nullable()->index();
@@ -24,11 +22,11 @@ return new class extends Migration
             $table->integer('offset_minutes')->nullable();
             $table->string('display_label')->nullable();
             $table->string('resolver_class')->nullable();
-            $table->{$jsonType}('resolver_context')->nullable();
+            $table->jsonb('resolver_context')->nullable();
             $table->timestampTz('resolved_starts_at')->nullable();
             $table->timestampTz('resolved_ends_at')->nullable();
             $table->timestampTz('resolved_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

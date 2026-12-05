@@ -7,6 +7,7 @@ use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ it('invalidates authorization verdicts after schema-qualified revocations', func
     if ($configureSchema) {
         foreach (['model_has_roles', 'model_has_permissions'] as $key) {
             $table = config("permission.table_names.{$key}");
-            config()->set("permission.table_names.{$key}", 'main.' . $table);
+            config()->set("permission.table_names.{$key}", DB::connection()->getConfig('search_path') . '.' . $table);
         }
     }
 
@@ -40,7 +41,7 @@ it('invalidates authorization verdicts after schema-qualified revocations', func
 
     foreach (['model_has_roles', 'model_has_permissions'] as $key) {
         $table = config("permission.table_names.{$key}");
-        DB::table($configureSchema ? $table : 'main.' . $table)
+        DB::table($configureSchema ? $table : DB::connection()->getConfig('search_path') . '.' . $table)
             ->where('model_id', $user->getKey())->delete();
     }
 
@@ -233,18 +234,23 @@ it('isolates identical user identities on different database connections', funct
     $user->assignRole($role);
     $user->givePermissionTo(Permission::findOrCreate('connection.*', 'web'));
 
-    config()->set('database.connections.authz_cache_isolation', [
-        'driver' => 'sqlite',
-        'database' => ':memory:',
-        'prefix' => '',
-    ]);
+    while (DB::transactionLevel() > 0) {
+        DB::commit();
+    }
+
+    $schema = (string) DB::connection()->getConfig('search_path');
+    config()->set('database.connections.authz_cache_isolation', PostgresTestDatabase::isolatedConfiguration());
     $isolated = DB::connection('authz_cache_isolation');
     $tables = [(new User)->getTable(), ...array_values(config('permission.table_names'))];
 
     try {
         foreach (array_unique($tables) as $table) {
-            $definition = DB::selectOne('select sql from sqlite_master where type = ? and name = ?', ['table', $table]);
-            $isolated->statement($definition->sql);
+            $grammar = $isolated->getQueryGrammar();
+            $isolated->statement(sprintf(
+                'CREATE TABLE %s (LIKE %s INCLUDING ALL)',
+                $grammar->wrapTable($table),
+                $grammar->wrapTable($schema . '.' . $table),
+            ));
         }
         $isolated->table($user->getTable())->insert($user->getAttributes());
         $other = User::on('authz_cache_isolation')->findOrFail($user->getKey());

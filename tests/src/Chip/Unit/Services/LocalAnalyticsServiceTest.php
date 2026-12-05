@@ -7,6 +7,7 @@ use AIArmada\Chip\Data\TransactionMetrics;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\Collect\Queries\LocalAnalyticsService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     $this->service = new LocalAnalyticsService;
@@ -20,9 +21,9 @@ function createPurchase(array $attributes): Purchase
 
     $purchase = new Purchase;
     $purchase->forceFill(array_merge([
-        'id' => uniqid('p-'),
+        'id' => (string) Str::uuid(),
         'type' => 'purchase',
-        'brand_id' => 'brand-1',
+        'brand_id' => '018f0000-0000-7000-8000-000000000160',
         'created_on' => now()->timestamp,
         'updated_on' => now()->timestamp,
         'status' => 'paid',

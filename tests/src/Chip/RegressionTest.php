@@ -235,7 +235,7 @@ describe('idempotency reservations expire', function (): void {
         $ledger = new PurchaseIdempotencyLedger;
         $fingerprint = hash('sha256', 'payload');
 
-        $stub = $ledger->reserve('brand-1', 'repair-key-1', $fingerprint, [
+        $stub = $ledger->reserve('11111111-1111-4111-8111-000000000001', 'repair-key-1', $fingerprint, [
             'client' => ['email' => 'a@example.com'],
             'purchase' => ['total' => 100],
         ]);
@@ -244,15 +244,15 @@ describe('idempotency reservations expire', function (): void {
         $metadata['chip_idempotency']['reserved_at'] = time() - 90000;
         $stub->forceFill(['metadata' => $metadata])->save();
 
-        expect(fn () => $ledger->find('brand-1', 'repair-key-1', $fingerprint))
+        expect(fn () => $ledger->find('11111111-1111-4111-8111-000000000001', 'repair-key-1', $fingerprint))
             ->toThrow(ChipValidationException::class, 'requires reconciliation');
 
-        expect(fn () => $ledger->reserve('brand-1', 'repair-key-1', $fingerprint, []))
+        expect(fn () => $ledger->reserve('11111111-1111-4111-8111-000000000001', 'repair-key-1', $fingerprint, []))
             ->toThrow(ChipValidationException::class, 'requires reconciliation');
 
         expect($ledger->releaseReconciledReservation((string) $stub->getKey()))->toBeTrue();
 
-        $fresh = $ledger->reserve('brand-1', 'repair-key-1', $fingerprint, []);
+        $fresh = $ledger->reserve('11111111-1111-4111-8111-000000000001', 'repair-key-1', $fingerprint, []);
 
         expect($fresh->exists)->toBeTrue();
     });
@@ -260,12 +260,12 @@ describe('idempotency reservations expire', function (): void {
     it('releases only a specifically confirmed expired reservation', function (): void {
         $ledger = new PurchaseIdempotencyLedger;
 
-        $expired = $ledger->reserve('brand-1', 'repair-prune-old', hash('sha256', 'a'), []);
+        $expired = $ledger->reserve('11111111-1111-4111-8111-000000000001', 'repair-prune-old', hash('sha256', 'a'), []);
         $metadata = $expired->metadata;
         $metadata['chip_idempotency']['reserved_at'] = time() - 90000;
         $expired->forceFill(['metadata' => $metadata])->save();
 
-        $fresh = $ledger->reserve('brand-1', 'repair-prune-new', hash('sha256', 'b'), []);
+        $fresh = $ledger->reserve('11111111-1111-4111-8111-000000000001', 'repair-prune-new', hash('sha256', 'b'), []);
 
         $this->artisan('chip:prune-idempotency-stubs')->assertFailed();
         $this->artisan('chip:prune-idempotency-stubs', ['--dry-run' => true])->assertSuccessful();
@@ -281,7 +281,7 @@ describe('idempotency reservations expire', function (): void {
     it('excludes stubs from transaction metrics', function (): void {
         regressionPurchase(['status' => 'paid', 'created_at' => CarbonImmutable::now()]);
 
-        (new PurchaseIdempotencyLedger)->reserve('brand-1', 'repair-metric-stub', hash('sha256', 'c'), []);
+        (new PurchaseIdempotencyLedger)->reserve('11111111-1111-4111-8111-000000000001', 'repair-metric-stub', hash('sha256', 'c'), []);
 
         $metrics = (new LocalAnalyticsService)->getTransactionMetrics(
             CarbonImmutable::now()->subDay(),
@@ -302,7 +302,7 @@ describe('sync runs under explicit context when scoped', function (): void {
 
         $action = new SyncChipRecordsFromApiAction(new StoreChipWebhookPayload);
 
-        $summary = OwnerContext::withOwner(null, fn () => $action->handle(['purchase-missing-1']));
+        $summary = OwnerContext::withOwner(null, fn () => $action->handle(['11111111-1111-4111-8111-000000000005']));
 
         expect($summary['processed'])->toBe(1)
             ->and($summary['failed'])->toBe(1);
@@ -334,7 +334,7 @@ describe('failed deliveries can be reclaimed', function (): void {
             'id' => $purchase->id,
             'type' => 'purchase',
             'status' => 'paid',
-            'brand_id' => 'brand-123',
+            'brand_id' => '11111111-1111-4111-8111-000000000004',
             'is_test' => true,
             'created_on' => time(),
             'updated_on' => time(),
@@ -444,7 +444,7 @@ describe('refund sync accumulates without double counting', function (): void {
         $purchase = regressionPurchase(['purchase' => ['total' => 10000, 'currency' => 'MYR']]);
 
         $refund = PaymentData::from([
-            'id' => 'payment-repair-refund-1',
+            'id' => '11111111-1111-4111-8111-000000000002',
             'type' => 'payment',
             'related_to' => ['type' => 'purchase', 'id' => $purchase->id],
             'payment' => [
@@ -456,7 +456,7 @@ describe('refund sync accumulates without double counting', function (): void {
 
         $payment = new Payment;
         $payment->forceFill([
-            'id' => 'payment-repair-refund-1',
+            'id' => '11111111-1111-4111-8111-000000000002',
             'purchase_id' => $purchase->id,
             'payment_type' => 'refund',
             'is_outgoing' => true,
@@ -647,7 +647,7 @@ describe('per-owner rate limit keys', function (): void {
 describe('robustness nits', function (): void {
     it('tolerates a malformed webhook event timestamp', function (): void {
         $enriched = EnrichedWebhookPayload::fromPayload('purchase.paid', [
-            'id' => 'purchase-repair-ts',
+            'id' => '11111111-1111-4111-8111-000000000006',
             'type' => 'purchase',
             'created_on' => 'not-a-date-at-all-!!!',
         ]);
@@ -720,7 +720,7 @@ describe('paid handler refreshes denormalized columns', function (): void {
             'id' => $purchase->id,
             'type' => 'purchase',
             'status' => 'paid',
-            'brand_id' => 'brand-123',
+            'brand_id' => '11111111-1111-4111-8111-000000000004',
             'created_on' => time(),
             'updated_on' => 1704070800,
             'client' => ['email' => 'test@example.com'],
@@ -863,7 +863,7 @@ it('rolls back a refund when its purchase state cannot be saved', function (): v
     config()->set('chip.owner.enabled', false);
     $purchase = regressionPurchase(['purchase' => ['total' => 10000, 'currency' => 'MYR']]);
     $refund = PaymentData::from([
-        'id' => 'refund-cancelled-write',
+        'id' => '11111111-1111-4111-8111-000000000003',
         'type' => 'payment',
         'related_to' => ['type' => 'purchase', 'id' => $purchase->id],
         'payment' => ['amount' => 3000, 'currency' => 'MYR', 'payment_type' => 'refund'],
@@ -877,7 +877,7 @@ it('rolls back a refund when its purchase state cannot be saved', function (): v
         expect(fn () => app(SyncPurchaseRefundState::class)->handle($refund, (string) $purchase->getKey()))
             ->toThrow(RuntimeException::class, 'Unable to persist purchase refund state.');
 
-        expect(Payment::query()->whereKey('refund-cancelled-write')->exists())->toBeFalse();
+        expect(Payment::query()->whereKey('11111111-1111-4111-8111-000000000003')->exists())->toBeFalse();
     } finally {
         Purchase::setEventDispatcher($dispatcher);
     }

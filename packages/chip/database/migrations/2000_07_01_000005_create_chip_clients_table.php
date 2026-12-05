@@ -36,9 +36,8 @@ return new class extends Migration
             $table->string('shipping_zip_code', 32)->nullable();
             $table->string('shipping_state', 128)->nullable();
 
-            $jsonType = (string) commerce_json_column_type('chip', 'jsonb');
-            $table->{$jsonType}('cc')->nullable();
-            $table->{$jsonType}('bcc')->nullable();
+            $table->jsonb('cc')->nullable();
+            $table->jsonb('bcc')->nullable();
 
             $table->string('legal_name', 128)->nullable();
             $table->string('brand_name', 128)->nullable();
@@ -48,7 +47,7 @@ return new class extends Migration
             $table->string('bank_account', 34)->nullable();
             $table->string('bank_code', 11)->nullable();
 
-            $table->nullableMorphs('owner');
+            $table->nullableUuidMorphs('owner');
 
             $table->timestampsTz();
 

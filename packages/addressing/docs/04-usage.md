@@ -1192,7 +1192,7 @@ Each level prefers the literal address string, then the canonical name for the r
 
 ## Proximity & Distance Queries
 
-`GeoDistance` builds an index-friendly bounding box pre-filter and a driver-safe clamped Haversine SQL expression (`min/max` on SQLite, `least/greatest` on PostgreSQL/MySQL) so identical coordinates cannot throw `acos(1.0000000000000002)` domain errors:
+`GeoDistance` builds an index-friendly bounding box pre-filter and a PostgreSQL clamped Haversine SQL expression (`least/greatest`) so identical coordinates cannot throw `acos(1.0000000000000002)` domain errors:
 
 ```php
 use AIArmada\Addressing\Support\GeoDistance;

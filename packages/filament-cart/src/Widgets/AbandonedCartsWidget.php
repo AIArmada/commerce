@@ -6,7 +6,6 @@ namespace AIArmada\FilamentCart\Widgets;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Support\CartMoney;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentCart\Resources\CartResource;
 use Carbon\CarbonImmutable;
@@ -94,9 +93,9 @@ final class AbandonedCartsWidget extends BaseWidget
     }
 
     /**
-     * Apply a driver-aware metadata search clause.
+     * Apply a metadata search clause.
      *
-     * PostgreSQL JSON/JSONB columns cannot be searched with LIKE directly,
+     * PostgreSQL JSONB columns cannot be searched with LIKE directly,
      * so cast metadata to text first.
      *
      * @param  Builder<Cart>  $query
@@ -104,15 +103,8 @@ final class AbandonedCartsWidget extends BaseWidget
     private function applyMetadataSearch(Builder $query, string $search): Builder
     {
         $pattern = LikeSearch::contains($search);
-        $driver = ConnectionDriver::name($query->getModel()->getConnection());
 
-        if ($driver === 'pgsql') {
-            return $query->whereRaw('CAST(metadata AS TEXT) ILIKE ? ' . LikeSearch::escapeClause($query), [$pattern]);
-        }
-
-        LikeSearch::whereLike($query, 'metadata', $pattern);
-
-        return $query;
+        return $query->whereRaw('CAST(metadata AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(), [$pattern]);
     }
 
     private function getItemsCount(Cart $record): int

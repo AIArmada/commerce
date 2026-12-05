@@ -43,8 +43,8 @@ describe('ProcessChipWebhook', function (): void {
         $payload = [
             'event_type' => $eventType,
             'type' => 'purchase',
-            'id' => 'purchase-123',
-            'brand_id' => 'brand-123',
+            'id' => '11111111-1111-4111-8111-000000000001',
+            'brand_id' => '11111111-1111-4111-8111-000000000005',
             'status' => $status,
             'is_test' => true,
             'purchase' => ['total' => 10000, 'currency' => 'MYR'],
@@ -78,8 +78,8 @@ describe('ProcessChipWebhook', function (): void {
         $payload = [
             'event_type' => 'purchase.paid',
             'type' => 'purchase',
-            'id' => 'purchase-double-delivery-123',
-            'brand_id' => 'brand-123',
+            'id' => '11111111-1111-4111-8111-000000000002',
+            'brand_id' => '11111111-1111-4111-8111-000000000005',
             'status' => 'paid',
             'is_test' => true,
             'purchase' => ['total' => 10000, 'currency' => 'MYR'],
@@ -106,7 +106,7 @@ describe('ProcessChipWebhook', function (): void {
 
     it('does not collapse distinct events for the same purchase into a single delivery', function (): void {
         $payload = WebhookFactory::purchasePaid([
-            'id' => 'purchase-distinct-events',
+            'id' => '11111111-1111-4111-8111-000000000003',
             'updated_on' => 1704067200,
         ]);
 
@@ -127,7 +127,7 @@ describe('ProcessChipWebhook', function (): void {
         $payload = [
             'event_type' => 'unknown.event',
             'type' => 'purchase',
-            'id' => 'purchase-123',
+            'id' => '11111111-1111-4111-8111-000000000001',
         ];
 
         $webhookCall = WebhookCall::create([
@@ -144,7 +144,7 @@ describe('ProcessChipWebhook', function (): void {
     });
 
     it('dispatches PayoutSuccess event', function (): void {
-        $payload = WebhookFactory::payoutSuccess(['id' => 'payout-success-99901']);
+        $payload = WebhookFactory::payoutSuccess(['id' => '11111111-1111-4111-8111-000000000012']);
 
         $webhookCall = WebhookCall::create([
             'name' => Webhook::WEBHOOK_NAME,
@@ -159,7 +159,7 @@ describe('ProcessChipWebhook', function (): void {
     });
 
     it('dispatches PayoutFailed event', function (): void {
-        $payload = WebhookFactory::payoutFailed(['id' => 'payout-failed-99902']);
+        $payload = WebhookFactory::payoutFailed(['id' => '11111111-1111-4111-8111-000000000013']);
 
         $webhookCall = WebhookCall::create([
             'name' => Webhook::WEBHOOK_NAME,
@@ -174,7 +174,7 @@ describe('ProcessChipWebhook', function (): void {
     });
 
     it('dispatches PayoutPending event', function (): void {
-        $payload = WebhookFactory::payoutPending(['id' => 'payout-pending-123']);
+        $payload = WebhookFactory::payoutPending(['id' => '11111111-1111-4111-8111-000000000014']);
 
         $webhookCall = WebhookCall::create([
             'name' => Webhook::WEBHOOK_NAME,
@@ -192,14 +192,14 @@ describe('ProcessChipWebhook', function (): void {
         $payload = [
             'event_type' => 'payment.refunded',
             'type' => 'payment',
-            'id' => 'payment-refund-123',
-            'brand_id' => 'brand-123',
+            'id' => '11111111-1111-4111-8111-000000000008',
+            'brand_id' => '11111111-1111-4111-8111-000000000005',
             'status' => 'refunded',
             'is_test' => true,
             'created_on' => time(),
             'updated_on' => time(),
             'client' => ['email' => 'test@example.com'],
-            'related_to' => ['type' => 'purchase', 'id' => 'purchase-123'],
+            'related_to' => ['type' => 'purchase', 'id' => '11111111-1111-4111-8111-000000000001'],
             'payment' => [
                 'amount' => 10000,
                 'currency' => 'MYR',
@@ -220,22 +220,22 @@ describe('ProcessChipWebhook', function (): void {
         $processor = new ProcessChipWebhook($webhookCall);
         $processor->handle();
 
-        Event::assertDispatched(PaymentRefunded::class, fn (PaymentRefunded $event): bool => $event->getPurchaseId() === 'purchase-123'
+        Event::assertDispatched(PaymentRefunded::class, fn (PaymentRefunded $event): bool => $event->getPurchaseId() === '11111111-1111-4111-8111-000000000001'
             && $event->getAmount() === 10000);
 
         Event::assertDispatched(WebhookReceived::class, fn (WebhookReceived $event): bool => $event->payment !== null
-            && $event->payment->getPaymentId() === 'payment-refund-123'
-            && $event->getPurchaseId() === 'purchase-123');
+            && $event->payment->getPaymentId() === '11111111-1111-4111-8111-000000000008'
+            && $event->getPurchaseId() === '11111111-1111-4111-8111-000000000001');
     });
 
     it('synchronizes a local purchase for completed refund webhooks', function (): void {
         $purchase = tap(new Purchase, fn (Purchase $p) => $p->forceFill([
-            'id' => 'purchase-123',
+            'id' => '11111111-1111-4111-8111-000000000001',
             'type' => 'purchase',
             'status' => 'paid',
-            'brand_id' => 'brand-123',
-            'company_id' => 'company-123',
-            'client_id' => 'client-123',
+            'brand_id' => '11111111-1111-4111-8111-000000000005',
+            'company_id' => '11111111-1111-4111-8111-000000000006',
+            'client_id' => '11111111-1111-4111-8111-000000000007',
             'created_on' => time(),
             'updated_on' => time(),
             'client' => ['email' => 'test@example.com'],
@@ -263,14 +263,14 @@ describe('ProcessChipWebhook', function (): void {
         $payload = [
             'event_type' => 'payment.refunded',
             'type' => 'payment',
-            'id' => 'payment-refund-partial-123',
-            'brand_id' => 'brand-123',
+            'id' => '11111111-1111-4111-8111-000000000009',
+            'brand_id' => '11111111-1111-4111-8111-000000000005',
             'status' => 'refunded',
             'is_test' => true,
             'created_on' => time(),
             'updated_on' => time(),
             'client' => ['email' => 'test@example.com'],
-            'related_to' => ['type' => 'purchase', 'id' => 'purchase-123'],
+            'related_to' => ['type' => 'purchase', 'id' => '11111111-1111-4111-8111-000000000001'],
             'payment' => [
                 'amount' => 3000,
                 'currency' => 'MYR',
@@ -303,12 +303,12 @@ describe('ProcessChipWebhook', function (): void {
         config(['chip.webhooks.store_webhooks' => false]);
 
         $purchase = tap(new Purchase, fn (Purchase $p) => $p->forceFill([
-            'id' => 'purchase-storeless-refund-123',
+            'id' => '11111111-1111-4111-8111-000000000004',
             'type' => 'purchase',
             'status' => 'paid',
-            'brand_id' => 'brand-123',
-            'company_id' => 'company-123',
-            'client_id' => 'client-123',
+            'brand_id' => '11111111-1111-4111-8111-000000000005',
+            'company_id' => '11111111-1111-4111-8111-000000000006',
+            'client_id' => '11111111-1111-4111-8111-000000000007',
             'created_on' => time(),
             'updated_on' => time(),
             'client' => ['email' => 'test@example.com'],
@@ -339,8 +339,8 @@ describe('ProcessChipWebhook', function (): void {
             'payload' => [
                 'event_type' => 'payment.refunded',
                 'type' => 'payment',
-                'id' => 'payment-refund-storeless-1',
-                'brand_id' => 'brand-123',
+                'id' => '11111111-1111-4111-8111-000000000010',
+                'brand_id' => '11111111-1111-4111-8111-000000000005',
                 'status' => 'refunded',
                 'is_test' => true,
                 'created_on' => time(),
@@ -371,8 +371,8 @@ describe('ProcessChipWebhook', function (): void {
             'payload' => [
                 'event_type' => 'payment.refunded',
                 'type' => 'payment',
-                'id' => 'payment-refund-storeless-2',
-                'brand_id' => 'brand-123',
+                'id' => '11111111-1111-4111-8111-000000000011',
+                'brand_id' => '11111111-1111-4111-8111-000000000005',
                 'status' => 'refunded',
                 'is_test' => true,
                 'created_on' => time(),
@@ -406,8 +406,8 @@ describe('ProcessChipWebhook', function (): void {
             $payload = [
                 'event_type' => 'purchase.paid',
                 'type' => 'purchase',
-                'id' => 'purchase-123',
-                'brand_id' => 'brand-123',
+                'id' => '11111111-1111-4111-8111-000000000001',
+                'brand_id' => '11111111-1111-4111-8111-000000000005',
                 'status' => 'paid',
                 'is_test' => true,
                 'purchase' => ['total' => 10000, 'currency' => 'MYR'],
@@ -424,7 +424,7 @@ describe('ProcessChipWebhook', function (): void {
             $payload = [
                 'event_type' => 'payout.success',
                 'type' => 'payout',
-                'id' => 'payout-123',
+                'id' => '11111111-1111-4111-8111-000000000015',
             ];
 
             $dispatcher = app(WebhookEventDispatcher::class);

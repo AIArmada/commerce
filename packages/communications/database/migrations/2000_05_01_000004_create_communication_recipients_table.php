@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('communications', 'jsonb');
-
-        Schema::create(config('communications.database.tables.recipients', 'communication_recipients'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('communications.database.tables.recipients', 'communication_recipients'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('communication_id')->index();
@@ -23,8 +21,8 @@ return new class extends Migration
             $table->string('display_name')->nullable();
             $table->string('locale')->nullable();
             $table->string('timezone')->nullable();
-            $table->{$jsonType}('snapshot')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('snapshot')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['communication_id', 'role']);

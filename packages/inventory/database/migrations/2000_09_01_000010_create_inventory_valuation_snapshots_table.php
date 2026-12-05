@@ -26,9 +26,8 @@ return new class extends Migration
             $table->string('currency', 3)->default('MYR');
             $table->integer('sku_count');
             $table->integer('variance_from_previous_minor')->nullable();
-            $jsonType = commerce_json_column_type('inventory', 'jsonb');
-            $table->addColumn($jsonType, 'breakdown')->nullable();
-            $table->addColumn($jsonType, 'metadata')->nullable();
+            $table->jsonb('breakdown')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
 

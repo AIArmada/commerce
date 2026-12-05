@@ -306,12 +306,12 @@ jobs:
     needs: [changes, dependencies, phpstan]
     if: (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -319,9 +319,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql:rw,size=1g
-          --shm-size=256m
-          --health-cmd pg_isready
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -345,6 +344,10 @@ jobs:
         with:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Configure PostgreSQL test locks
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/configure-postgres-tests.sh
       - name: Run Pest
         env:
           ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
@@ -352,6 +355,104 @@ jobs:
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
           SHARD: ${{ matrix.shard }}
         run: vendor/bin/pest --no-tia --colors=always --parallel --shard="$SHARD/18"
+
+  postgres-integration:
+    name: PostgreSQL spatial and concurrency integration
+    needs: [changes, dependencies, phpstan]
+    if: (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19-trixie
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+        ports:
+          - 5432:5432
+          - 127.0.0.1:45432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, pcntl, posix'
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Configure PostgreSQL test locks
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Install spatial extensions
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec --user root "$POSTGRES_CONTAINER" apt-get update
+          docker exec --user root "$POSTGRES_CONTAINER" apt-get install -y --no-install-recommends postgresql-19-postgis-3 postgresql-19-h3
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d commerce_test -c 'CREATE EXTENSION postgis' -c 'CREATE EXTENSION h3'
+      - name: Verify PostGIS, geohash and H3
+        env:
+          ADDRESSING_SPATIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/commerce_test
+        run: vendor/bin/pest --no-tia --fail-on-skipped tests/src/Addressing/Support/SpatialLocationTest.php
+      - name: Provision isolated rewards race database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres \
+            -c "CREATE ROLE share_rewards_test LOGIN CREATEDB PASSWORD 'postgres'" \
+            -c 'CREATE DATABASE share_rewards_test OWNER share_rewards_test'
+      - name: Verify PostgreSQL engine concurrency
+        env:
+          AFFILIATES_ENGINE_PGSQL_DATABASE: affeng_ci
+          AFFILIATES_ENGINE_PGSQL_PASSWORD: postgres
+          CART_ENGINE_PGSQL_DATABASE: carteng_ci
+          CART_ENGINE_PGSQL_PASSWORD: postgres
+          CHECKOUT_ENGINE_PGSQL_DATABASE: chkeng_ci
+          CHECKOUT_ENGINE_PGSQL_PASSWORD: postgres
+          COMMUNICATIONS_ENGINE_PGSQL_DATABASE: comeng_ci
+          COMMUNICATIONS_ENGINE_PGSQL_PASSWORD: postgres
+          ORDERS_ENGINE_PGSQL_DATABASE: ordeng_ci
+          ORDERS_ENGINE_PGSQL_PASSWORD: postgres
+          SIGNALS_ENGINE_PGSQL_DATABASE: sigeng_ci
+          SIGNALS_ENGINE_PGSQL_HOST: 127.0.0.1
+          SIGNALS_ENGINE_PGSQL_PORT: 5432
+          SIGNALS_ENGINE_PGSQL_USER: postgres
+          SIGNALS_ENGINE_PGSQL_PASSWORD: postgres
+          REWARDS_ENGINE_PGSQL_PASSWORD: postgres
+        run: |
+          status=0
+          for suite in \
+            tests/src/Affiliates/Engine \
+            tests/src/Cart/Feature/Engine \
+            tests/src/Checkout/Engine \
+            tests/src/Communications/Engine \
+            tests/src/Orders/Engine \
+            tests/src/Signals/Feature/Engine \
+            tests/src/Rewards/Core/RewardCoreRaceTest.php \
+            tests/src/Rewards/Ledgers/RewardLedgerRaceTest.php \
+            tests/src/Rewards/Ledgers/RewardPayoutPostgresRaceTest.php \
+            tests/src/Rewards/Ledgers/RewardAdminRecipientLabelPostgresTest.php; do
+            vendor/bin/pest --no-tia --fail-on-skipped "$suite" || status=1
+          done
+          exit "$status"
 
   affiliate-pdf:
     needs: [changes, dependencies, phpstan]
@@ -362,7 +463,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -370,9 +471,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql:rw,size=1g
-          --shm-size=256m
-          --health-cmd pg_isready
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -406,6 +506,10 @@ jobs:
           echo "AFFILIATE_PDF_NODE_MODULES=$RUNNER_TEMP/affiliate-pdf/node_modules" >> "$GITHUB_ENV"
           echo "AFFILIATE_PDF_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Configure PostgreSQL test locks
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/configure-postgres-tests.sh
       - name: Verify real affiliate PDFs
         env:
           AFFILIATE_REAL_PDF_TEST: '1'
@@ -418,7 +522,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, workflow-lint, dependencies, rector, pint, phpstan, tests, dune-architecture, affiliate-pdf]
+    needs: [changes, workflow-lint, dependencies, rector, pint, phpstan, tests, dune-architecture, affiliate-pdf, postgres-integration]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

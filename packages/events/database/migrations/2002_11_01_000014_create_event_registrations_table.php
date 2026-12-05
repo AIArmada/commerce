@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_registrations', 'event_registrations'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_registrations', 'event_registrations'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('event_id')->index();
             $table->foreignUuid('event_occurrence_id')->nullable()->index();
@@ -46,12 +44,12 @@ return new class extends Migration
             $table->timestampTz('last_state_change_at')->nullable()->index();
             $table->text('status_reason')->nullable();
             $table->text('notes')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->foreignUuid('parent_registration_id')->nullable()->index();
             $table->boolean('is_bundle_root')->default(false)->index();
-            $table->{$jsonType}('pass_entitlements')->nullable();
+            $table->jsonb('pass_entitlements')->nullable();
             $table->string('idempotency_key')->nullable()->index();
             $table->index(
                 ['event_id', 'idempotency_key'],

@@ -14,8 +14,6 @@ return new class extends Migration
         $tableName = (string) config('products.database.tables.categories', 'product_categories');
 
         Schema::create($tableName, function (Blueprint $table): void {
-            $jsonColumnType = commerce_json_column_type('products', 'jsonb');
-
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -36,7 +34,7 @@ return new class extends Migration
             $table->string('meta_title')->nullable();
             $table->text('meta_description')->nullable();
 
-            $table->{$jsonColumnType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
 
             $table->timestampsTz();
 

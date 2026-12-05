@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = (string) commerce_json_column_type('referrals', (string) config('referrals.database.json_column_type', 'jsonb'));
-
-        Schema::create(config('referrals.database.tables.invites', 'referral_invites'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('referrals.database.tables.invites', 'referral_invites'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('program_id')->index();
             $table->nullableUuidMorphs('referrer');
@@ -27,7 +25,7 @@ return new class extends Migration
             $table->timestampTz('rewarded_at')->nullable();
             $table->timestampTz('expired_at')->nullable();
             $table->timestampTz('revoked_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index(['program_id', 'invitee_hash', 'status'], 'referral_invites_claim_lookup_idx');

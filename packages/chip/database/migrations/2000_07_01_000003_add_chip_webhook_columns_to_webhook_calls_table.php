@@ -18,12 +18,10 @@ return new class extends Migration
             return;
         }
 
-        $jsonType = (string) commerce_json_column_type('chip', 'jsonb');
-
-        Schema::table('webhook_calls', function (Blueprint $table) use ($jsonType): void {
+        Schema::table('webhook_calls', function (Blueprint $table): void {
             $table->string('title', 100)->nullable();
 
-            $table->{$jsonType}('events')->nullable();
+            $table->jsonb('events')->nullable();
 
             $table->string('callback', 500)->nullable();
 

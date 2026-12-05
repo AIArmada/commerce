@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\PromotionsServiceProvider;
 use AIArmada\Promotions\Support\IssuedVoucherTrackingState;
@@ -46,19 +47,12 @@ it('cascades promotion target deletion at the database boundary', function (): v
     $originalConnection = DB::getDefaultConnection();
     $connection = 'promotion-cascade';
 
-    config(['database.connections.' . $connection => [
-        'driver' => 'sqlite',
-        'database' => ':memory:',
-        'prefix' => '',
-        'foreign_key_constraints' => true,
-    ]]);
+    config(['database.connections.' . $connection => PostgresTestDatabase::isolatedConfiguration()]);
 
     DB::setDefaultConnection($connection);
     Schema::clearResolvedInstance('db.schema');
 
     try {
-        expect((int) DB::selectOne('PRAGMA foreign_keys')->foreign_keys)->toBe(1);
-
         $migrationDirectory = dirname(__DIR__, 3) . '/packages/promotions/database/migrations';
 
         foreach (glob($migrationDirectory . '/*.php') as $file) {

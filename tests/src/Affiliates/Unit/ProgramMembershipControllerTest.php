@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\EntryPoints\Http\ProgramMembershipController;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 
@@ -61,5 +62,21 @@ describe('ProgramMembershipController', function (): void {
         expect(json_decode($before->getContent(), true))->toBe(['member' => false, 'status' => null])
             ->and(json_decode($after->getContent(), true)['member'])->toBeTrue()
             ->and($missing->getStatusCode())->toBe(404);
+    });
+
+    test('malformed UUIDs are treated as missing programs or memberships', function (): void {
+        $affiliate = createTestAffiliate();
+        $program = joinableProgram();
+        $controller = app(ProgramMembershipController::class);
+        $reader = app(ProgramMembershipReader::class);
+        $affiliateId = (string) $affiliate->getKey();
+        $programId = (string) $program->getKey();
+
+        expect($controller->join($affiliate->code, 'invalid-id')->getStatusCode())->toBe(404)
+            ->and($controller->membership($affiliate->code, 'invalid-id')->getStatusCode())->toBe(404)
+            ->and($reader->programExists('invalid-id'))->toBeFalse()
+            ->and($reader->find('invalid-id', $programId))->toBeNull()
+            ->and($reader->find($affiliateId, 'invalid-id'))->toBeNull()
+            ->and($reader->programIds('invalid-id'))->toBe([]);
     });
 });

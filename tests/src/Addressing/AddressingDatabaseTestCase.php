@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * The monorepo TestCase boots 60+ providers; addressing action, model,
  * and support tests only touch addressing and commerce-support tables,
- * so this case boots those two packages on in-memory SQLite. Owner
+ * so this case boots those two packages in an isolated PostgreSQL schema. Owner
  * resolution mirrors the monorepo case (fixed fixture owner) because
  * address owner mode is explicitly enabled for these tests.
  */
@@ -73,13 +73,13 @@ abstract class AddressingDatabaseTestCase extends AddressingGeographyTestCase
 
         Schema::dropIfExists('test_owners');
         Schema::create('test_owners', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->timestamps();
         });
 
         Schema::dropIfExists('test_models');
         Schema::create('test_models', function (Blueprint $table): void {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->timestamps();
         });
 

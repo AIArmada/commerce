@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Communications\Engine;
 
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\Communications\CommunicationsServiceProvider;
 use Illuminate\Foundation\Application;
@@ -32,11 +33,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
         $app['config']->set('app.timezone', 'UTC');
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
 
         $connection = $this->engineConnectionConfig($this->engineParams());
         $app['config']->set('database.connections.' . $this->engineConnection, $connection);
@@ -83,7 +80,6 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $schema = $this->engineSchemaName();
         $this->engineSchema = $schema;
 
-        config()->set('communications.database.json_column_type', 'jsonb');
         config()->set('database.default', $this->engineConnection);
         config()->set('database.connections.' . $this->engineConnection . '.search_path', $schema);
         config()->set('database.connections.' . $this->engineConnection . '.application_name', 'comeng_' . $schema);
@@ -119,6 +115,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
             $pdo = new PDO(
                 'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=' . $params['database'],
                 $params['user'],
+                $params['password'],
             );
             $pdo->exec('DROP SCHEMA IF EXISTS "' . str_replace('"', '""', $schema) . '" CASCADE');
         } catch (Throwable) {
@@ -177,7 +174,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
             'port' => $params['port'],
             'database' => $params['database'] !== '' ? $params['database'] : 'postgres',
             'username' => $params['user'],
-            'password' => '',
+            'password' => $params['password'],
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
@@ -188,7 +185,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
     }
 
     /**
-     * @return array{host: string, port: string, user: string, database: string}
+     * @return array{host: string, port: string, user: string, password: string, database: string}
      */
     private function engineParams(): array
     {
@@ -199,12 +196,13 @@ abstract class CommunicationsEngineTestCase extends Orchestra
             'host' => $read('HOST', '127.0.0.1'),
             'port' => $read('PORT', '5432'),
             'user' => $read('USER', 'postgres'),
+            'password' => $read('PASSWORD', ''),
             'database' => mb_trim($read('DATABASE', '')),
         ];
     }
 
     /**
-     * @param  array{host: string, port: string, user: string, database: string}  $params
+     * @param  array{host: string, port: string, user: string, password: string, database: string}  $params
      */
     private function provisionEngineDatabase(array $params): void
     {
@@ -213,6 +211,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $pdo = new PDO(
             'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=postgres',
             $params['user'],
+            $params['password'],
         );
         $exists = $pdo->query("SELECT 1 FROM pg_database WHERE datname = '" . str_replace("'", "''", $database) . "'")->fetchColumn();
 
@@ -230,7 +229,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
     }
 
     /**
-     * @param  array{host: string, port: string, user: string, database: string}  $params
+     * @param  array{host: string, port: string, user: string, password: string, database: string}  $params
      */
     private function provisionEngineSchema(array $params, string $schema): void
     {
@@ -239,6 +238,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $pdo = new PDO(
             'pgsql:host=' . $params['host'] . ';port=' . $params['port'] . ';dbname=' . $params['database'],
             $params['user'],
+            $params['password'],
         );
         $pdo->exec('CREATE SCHEMA IF NOT EXISTS "' . str_replace('"', '""', $schema) . '"');
     }

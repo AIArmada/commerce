@@ -135,7 +135,7 @@ describe('AnalyzeFraud', function (): void {
             config(['affiliates.tracking.block_self_referral' => true]);
             config(['auth.providers.users.model' => User::class]);
 
-            $this->affiliate->forceFill(['owner_id' => 'user-123', 'owner_type' => (new User)->getMorphClass()])->save();
+            $this->affiliate->forceFill(['owner_id' => '11111111-1111-4111-8111-000000000001', 'owner_type' => (new User)->getMorphClass()])->save();
 
             $conversion = AffiliateConversion::create([
                 'commission_currency' => 'USD',
@@ -147,7 +147,7 @@ describe('AnalyzeFraud', function (): void {
                 'commission_minor' => 1000,
                 'status' => PendingConversion::class,
                 'occurred_at' => now(),
-                'actor_user_id' => 'user-123',
+                'actor_user_id' => '11111111-1111-4111-8111-000000000001',
             ]);
 
             Event::fake([FraudSignalDetected::class]);

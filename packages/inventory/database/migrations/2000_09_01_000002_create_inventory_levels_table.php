@@ -26,8 +26,7 @@ return new class extends Migration
             $table->decimal('unit_conversion_factor', 10, 4)->default(1);
             $table->unsignedInteger('lead_time_days')->nullable();
             $table->nullableUuidMorphs('owner');
-            $jsonType = commerce_json_column_type('inventory', 'jsonb');
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->unique(

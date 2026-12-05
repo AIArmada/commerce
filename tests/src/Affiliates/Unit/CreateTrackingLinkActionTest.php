@@ -74,7 +74,7 @@ test('it records an attributed outcome without requiring a cart', function (): v
         'affiliate_code' => $this->affiliate->code,
         'subject_type' => 'event',
         'subject_key' => 'event:ramadan',
-        'subject_id' => 'event-id',
+        'subject_id' => '11111111-1111-4111-8111-000000000012',
         'subject_instance' => 'web',
     ]);
 
@@ -84,7 +84,7 @@ test('it records an attributed outcome without requiring a cart', function (): v
         businessKey: 'tracking-link-test:event_checkin:event-checkin-1',
         payload: [
             'status' => ApprovedConversion::class,
-            'subject_id' => 'event-id',
+            'subject_id' => '11111111-1111-4111-8111-000000000012',
             'dispatch_event' => false,
         ],
     );

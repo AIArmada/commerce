@@ -36,7 +36,7 @@ it('keeps primary application guards and rejects direct duplicate writes', funct
         ->and($secondContact->fresh()?->is_primary)->toBeTrue();
 
     $contactMethodsTable = (new ContactMethod)->getTable();
-    expect(fn () => DB::table($contactMethodsTable)->insert([
+    expect(fn () => DB::transaction(fn () => DB::table($contactMethodsTable)->insert([
         'id' => (string) Str::uuid(),
         'contactable_type' => $customer->getMorphClass(),
         'contactable_id' => $customer->getKey(),
@@ -48,7 +48,7 @@ it('keeps primary application guards and rejects direct duplicate writes', funct
         'is_primary' => true,
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(QueryException::class);
 
     $firstProfile = $customer->addSocialProfile(new SocialProfileData(
         platform: 'facebook',
@@ -67,7 +67,7 @@ it('keeps primary application guards and rejects direct duplicate writes', funct
         ->and($secondProfile->fresh()?->is_primary)->toBeTrue();
 
     $socialProfilesTable = (new SocialProfile)->getTable();
-    expect(fn () => DB::table($socialProfilesTable)->insert([
+    expect(fn () => DB::transaction(fn () => DB::table($socialProfilesTable)->insert([
         'id' => (string) Str::uuid(),
         'socialable_type' => $customer->getMorphClass(),
         'socialable_id' => $customer->getKey(),
@@ -79,7 +79,7 @@ it('keeps primary application guards and rejects direct duplicate writes', funct
         'is_primary' => true,
         'created_at' => now(),
         'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(QueryException::class);
 });
 
 it('reports dirty primary contact data without deleting it during preflight', function (): void {
@@ -127,15 +127,15 @@ it('reports dirty primary contact data without deleting it during preflight', fu
     $connection = Schema::getConnection();
     $grammar = $connection->getQueryGrammar();
 
-    expect(fn () => $connection->statement(sprintf(
-        'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s = 1 AND %s IS NOT NULL AND %s IS NOT NULL',
+    expect(fn () => $connection->transaction(fn () => $connection->statement(sprintf(
+        'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s = TRUE AND %s IS NOT NULL AND %s IS NOT NULL',
         $grammar->wrap('contact_methods_primary_unique'),
         $grammar->wrapTable($tableName),
         implode(', ', array_map($grammar->wrap(...), ['contactable_type', 'contactable_id', 'type', 'purpose'])),
         $grammar->wrap('is_primary'),
         $grammar->wrap('contactable_type'),
         $grammar->wrap('contactable_id'),
-    )))->toThrow(QueryException::class);
+    ))))->toThrow(QueryException::class);
 
     expect(DB::table($tableName)
         ->where('contactable_id', $customer->getKey())

@@ -11,9 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonColumnType = commerce_json_column_type('addressing', 'jsonb');
-
-        Schema::create(AddressingTableResolver::resolve('resolution_gaps'), function (Blueprint $table) use ($jsonColumnType): void {
+        Schema::create(AddressingTableResolver::resolve('resolution_gaps'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('source', 50);
@@ -26,7 +24,7 @@ return new class extends Migration
             $table->unsignedBigInteger('hits')->default(1);
             $table->timestampTz('first_seen_at')->nullable();
             $table->timestampTz('last_seen_at')->nullable();
-            $table->{$jsonColumnType}('context')->nullable();
+            $table->jsonb('context')->nullable();
             $table->string('status', 20)->default('open');
             $table->foreignUuid('matched_area_id')->nullable()->index();
             $table->string('matched_by')->nullable();

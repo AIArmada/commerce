@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
-        Schema::create(config('rewards.database.tables.milestone_cycles', 'reward_milestone_cycles'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('rewards.database.tables.milestone_cycles', 'reward_milestone_cycles'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->string('recipient_type', 64)->index();
@@ -24,7 +22,7 @@ return new class extends Migration
             $table->unsignedInteger('window_days');
             $table->unsignedInteger('target_count');
             $table->unsignedInteger('current_count');
-            $table->{$jsonType}('reward_snapshot');
+            $table->jsonb('reward_snapshot');
             $table->string('status', 16)->index();
             $table->foreignUuid('award_id')->nullable()->index();
             $table->timestampTz('achieved_at')->nullable();

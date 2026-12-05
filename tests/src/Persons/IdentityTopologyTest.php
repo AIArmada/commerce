@@ -63,16 +63,16 @@ it('links a person when UpdateCustomerProfile receives a person key', function (
     expect($customer->fresh()?->person_id)->toBe($person->getKey());
 });
 
-it('rejects an unknown person key during customer creation', function (): void {
+it('rejects an unknown person key during customer creation', function (string $personId): void {
     expect(fn (): Customer => OwnerContext::withOwner(null, fn (): Customer => (new CreateCustomer)->execute(
         'unknown-person-' . uniqid() . '@example.com',
         ['first_name' => 'Unknown', 'last_name' => 'Person'],
         [],
         null,
         true,
-        'missing-person-id',
+        $personId,
     )))->toThrow(ModelNotFoundException::class);
-});
+})->with(['missing-person-id', '01920000-0000-7000-8000-000000000809']);
 
 it('keeps an existing person link when an update omits personId', function (): void {
     $customer = OwnerContext::withOwner(null, function (): Customer {

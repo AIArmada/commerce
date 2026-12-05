@@ -24,8 +24,8 @@ describe('DocApproval', function (): void {
 
         $approval = DocApproval::create([
             'doc_id' => $doc->id,
-            'requested_by' => 'user-1',
-            'assigned_to' => 'user-2',
+            'requested_by' => '01920000-0000-7000-8000-000000000801',
+            'assigned_to' => '01920000-0000-7000-8000-000000000802',
             'status' => DocApprovalStatus::Pending,
         ]);
 
@@ -41,8 +41,8 @@ describe('DocApproval', function (): void {
 
         $approval = DocApproval::create([
             'doc_id' => $doc->id,
-            'requested_by' => 'user-1',
-            'assigned_to' => 'user-2',
+            'requested_by' => '01920000-0000-7000-8000-000000000801',
+            'assigned_to' => '01920000-0000-7000-8000-000000000802',
             'status' => DocApprovalStatus::Pending,
         ]);
 
@@ -62,8 +62,8 @@ describe('DocApproval', function (): void {
 
         $approval = DocApproval::create([
             'doc_id' => $doc->id,
-            'requested_by' => 'user-1',
-            'assigned_to' => 'user-2',
+            'requested_by' => '01920000-0000-7000-8000-000000000801',
+            'assigned_to' => '01920000-0000-7000-8000-000000000802',
             'status' => DocApprovalStatus::Pending,
         ]);
 
@@ -82,8 +82,8 @@ describe('DocApproval', function (): void {
 
         $approval = DocApproval::create([
             'doc_id' => $doc->id,
-            'requested_by' => 'user-1',
-            'assigned_to' => 'user-2',
+            'requested_by' => '01920000-0000-7000-8000-000000000801',
+            'assigned_to' => '01920000-0000-7000-8000-000000000802',
             'status' => 'pending',
             'expires_at' => now()->addDays(3),
         ]);
@@ -97,15 +97,15 @@ describe('DocApproval', function (): void {
 
         DocApproval::create([
             'doc_id' => $doc->id,
-            'requested_by' => 'user-1',
-            'assigned_to' => 'user-2',
+            'requested_by' => '01920000-0000-7000-8000-000000000801',
+            'assigned_to' => '01920000-0000-7000-8000-000000000802',
             'status' => DocApprovalStatus::Approved,
         ]);
 
         DocApproval::create([
             'doc_id' => $doc->id,
-            'requested_by' => 'user-1',
-            'assigned_to' => 'user-3',
+            'requested_by' => '01920000-0000-7000-8000-000000000801',
+            'assigned_to' => '01920000-0000-7000-8000-000000000803',
             'status' => DocApprovalStatus::Pending,
         ]);
 
@@ -130,7 +130,7 @@ describe('DocVersion', function (): void {
                 'total_minor' => $doc->total_minor,
                 'status' => $doc->status->getValue(),
             ],
-            'changed_by' => 'user-1',
+            'changed_by' => '01920000-0000-7000-8000-000000000801',
             'change_summary' => 'Initial version',
         ]);
 
@@ -149,14 +149,14 @@ describe('DocVersion', function (): void {
             'doc_id' => $doc->id,
             'version_number' => 1,
             'snapshot' => ['status' => 'draft'],
-            'changed_by' => 'user-1',
+            'changed_by' => '01920000-0000-7000-8000-000000000801',
         ]);
 
         DocVersion::create([
             'doc_id' => $doc->id,
             'version_number' => 2,
             'snapshot' => ['status' => 'pending'],
-            'changed_by' => 'user-1',
+            'changed_by' => '01920000-0000-7000-8000-000000000801',
         ]);
 
         $doc->refresh();
@@ -184,7 +184,7 @@ describe('DocVersion', function (): void {
                 'subtotal_minor' => $doc->subtotal_minor,
                 'total_minor' => $doc->total_minor,
             ],
-            'changed_by' => 'user-1',
+            'changed_by' => '01920000-0000-7000-8000-000000000801',
         ]);
 
         expect($version->snapshot['items'])->toHaveCount(2)
@@ -198,14 +198,14 @@ describe('DocVersion', function (): void {
             'doc_id' => $doc->id,
             'version_number' => 1,
             'snapshot' => [],
-            'changed_by' => 'user-1',
+            'changed_by' => '01920000-0000-7000-8000-000000000801',
         ]);
 
         DocVersion::create([
             'doc_id' => $doc->id,
             'version_number' => 2,
             'snapshot' => [],
-            'changed_by' => 'user-1',
+            'changed_by' => '01920000-0000-7000-8000-000000000801',
         ]);
 
         $docId = $doc->id;

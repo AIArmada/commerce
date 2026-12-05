@@ -50,9 +50,8 @@ TICKETING_PASS_TRANSFERS_TABLE=my_pass_transfers
 
 ### JSON Column Type
 
-Use the `commerce_json_column_type('ticketing', 'json')` helper in migrations.
+All database JSON columns use PostgreSQL JSONB.
 
-- The package config defaults to `json`; use `TICKETING_JSON_COLUMN_TYPE=jsonb` on PostgreSQL when you need GIN indexing
 
 ## Defaults
 
@@ -189,7 +188,6 @@ implicitly visible to tenants.
 ```bash
 # .env
 TICKETING_TABLE_PREFIX=ticket_
-TICKETING_JSON_COLUMN_TYPE=json
 TICKETING_CURRENCY=MYR
 TICKETING_PASS_NO_PREFIX=PASS-
 TICKETING_BULK_TRANSFER_MAX=100
@@ -235,7 +233,7 @@ The migrations include optimized indexes for common queries:
 
 ### JSON Column Optimization
 
-For PostgreSQL, set `TICKETING_JSON_COLUMN_TYPE=jsonb` and add GIN indexes on metadata columns (manual migration):
+For frequently queried metadata, define appropriate GIN indexes in the owning migration:
 
 ```php
 Schema::table('ticket_passes', function (Blueprint $table) {

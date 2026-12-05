@@ -17,6 +17,7 @@ use AIArmada\Addressing\Features\Geography\Models\AddressAreaRole;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use Illuminate\Database\DatabaseServiceProvider;
 use Illuminate\Events\EventServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,7 +32,7 @@ use Throwable;
  * The monorepo TestCase boots every package plus Filament/Livewire and
  * rebuilds unrelated tables per test (~2.2s overhead each). Geography
  * tests only touch addressing models, so this case boots addressing
- * alone on in-memory SQLite with addressing migrations only.
+ * alone with addressing migrations only.
  */
 abstract class AddressingGeographyTestCase extends Orchestra
 {
@@ -55,11 +56,7 @@ abstract class AddressingGeographyTestCase extends Orchestra
     protected function defineEnvironment($app): void
     {
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
     }
 
     protected function defineDatabaseMigrations(): void

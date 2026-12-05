@@ -144,7 +144,7 @@ it('submits manual payouts as submitted and confirms them with spend', function 
 
     expect($confirmed->status)->toBe(RewardPayoutRequestStatus::Confirmed);
 
-    expect(RewardBudgetMovement::query()->where('program_id', $program->getKey())
+    expect((int) RewardBudgetMovement::query()->where('program_id', $program->getKey())
         ->where('kind', RewardBudgetMovementKind::Spend)->sum('amount_minor'))->toBe((int) $request->amount_minor)
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe(0);
 });
@@ -273,7 +273,7 @@ it('maps executor outcomes honestly without duplicating money', function (): voi
 
     expect($confirmed->status)->toBe(RewardPayoutRequestStatus::Confirmed)
         ->and($confirmed->provider_reference)->toBe('REF-1')
-        ->and(RewardBudgetMovement::query()->where('program_id', $program->getKey())
+        ->and((int) RewardBudgetMovement::query()->where('program_id', $program->getKey())
             ->where('kind', RewardBudgetMovementKind::Spend)->sum('amount_minor'))->toBe((int) $request->amount_minor);
 
     expect(fn () => SubmitRewardPayoutAction::run($request->refresh(), 'user', $staff, 'staff'))

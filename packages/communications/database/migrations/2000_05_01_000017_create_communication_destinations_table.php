@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('communications', 'jsonb');
-
-        Schema::create(config('communications.database.tables.destinations', 'communication_destinations'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('communications.database.tables.destinations', 'communication_destinations'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('recipient_type');
@@ -23,7 +21,7 @@ return new class extends Migration
             $table->string('status')->default('active')->index();
             $table->boolean('is_primary')->default(false);
             $table->timestampTz('verified_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->string('platform', 32)->nullable()->index();
             $table->string('app_version', 50)->nullable();
             $table->string('device_label', 255)->nullable();

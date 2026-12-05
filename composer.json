@@ -4,6 +4,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.5",
+        "ext-pdo_pgsql": "*",
         "ysfkaya/filament-phone-input": "^4.2.6"
     },
     "require-dev": {

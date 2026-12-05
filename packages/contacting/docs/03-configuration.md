@@ -11,7 +11,6 @@ The package publishes a config file at `config/contacting.php`.
 ```php
 'database' => [
     'table_prefix' => env('CONTACTING_TABLE_PREFIX', ''),
-    'json_column_type' => env('CONTACTING_JSON_COLUMN_TYPE', 'json'),
     'tables' => [
         'contact_methods' => env('CONTACTING_TABLE_CONTACT_METHODS', $tablePrefix . 'contact_methods'),
         'social_profiles' => env('CONTACTING_TABLE_SOCIAL_PROFILES', $tablePrefix . 'social_profiles'),
@@ -32,12 +31,9 @@ CONTACTING_TABLE_CONTACT_SNAPSHOTS=custom_snapshots
 CONTACTING_TABLE_PREFIX=org_
 ```
 
-## JSON Column Type
+## JSONB columns
 
-The shipped `contacting.database.json_column_type` defaults to `json`. Migrations
-resolve the column type through `commerce_json_column_type('contacting', 'json')`,
-which prefers `CONTACTING_JSON_COLUMN_TYPE`, then `COMMERCE_JSON_COLUMN_TYPE`,
-then the config value.
+All database JSON columns use PostgreSQL JSONB.
 
 ## Defaults
 

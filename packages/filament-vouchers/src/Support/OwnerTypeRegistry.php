@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Support;
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -111,10 +110,7 @@ final class OwnerTypeRegistry
 
         /** @var class-string<Model> $modelClass */
         $query = $modelClass::query()->limit($limit);
-        $operator = match (ConnectionDriver::name($query->getConnection())) {
-            'pgsql' => 'ilike',
-            default => 'like',
-        };
+        $operator = 'ilike';
 
         $search = $search ? mb_trim($search) : null;
         $searchableColumns = Arr::wrap($definition['search_attributes'] ?? []);

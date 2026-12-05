@@ -17,7 +17,7 @@ final readonly class SetAddressAreaBoundaryAction implements AddressAreaBoundary
         $area = ModelResolver::areaClass()::query()->findOrFail($areaId);
 
         $connection = $area->getConnection();
-        SpatialLocation::requireEnabled($connection, 'postgis');
+        SpatialLocation::requireEnabled('postgis');
 
         $boundary = null;
 

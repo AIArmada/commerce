@@ -10,18 +10,16 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('rewards', 'jsonb');
-
-        Schema::create(config('rewards.database.tables.program_versions', 'reward_program_versions'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('rewards.database.tables.program_versions', 'reward_program_versions'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->foreignUuid('program_id')->index();
             $table->unsignedInteger('version');
             $table->timestampTz('effective_from');
             $table->string('material_terms_hash', 64)->index();
-            $table->{$jsonType}('rules');
-            $table->{$jsonType}('terms');
-            $table->{$jsonType}('compatible_with');
+            $table->jsonb('rules');
+            $table->jsonb('terms');
+            $table->jsonb('compatible_with');
             $table->string('published_by_type', 64)->nullable();
             $table->foreignUuid('published_by_id')->nullable()->index();
             $table->timestampTz('published_at')->index();

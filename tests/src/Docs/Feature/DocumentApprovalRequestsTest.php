@@ -13,12 +13,12 @@ it('creates pending approval requests and removes them through the domain contra
     $doc = Doc::factory()->create();
     $requests = app(DocumentApprovalRequests::class);
 
-    $id = $requests->request((string) $doc->getKey(), '1', '2', now()->addDay(), 'Review');
+    $id = $requests->request((string) $doc->getKey(), '01920000-0000-7000-8000-000000000819', '01920000-0000-7000-8000-000000000820', now()->addDay(), 'Review');
 
     $approval = $doc->approvals()->findOrFail($id);
     expect($approval->isPending())->toBeTrue()
-        ->and((string) $approval->requested_by)->toBe('1')
-        ->and((string) $approval->assigned_to)->toBe('2');
+        ->and((string) $approval->requested_by)->toBe('01920000-0000-7000-8000-000000000819')
+        ->and((string) $approval->assigned_to)->toBe('01920000-0000-7000-8000-000000000820');
 
     $requests->remove((string) $doc->getKey(), [$id]);
     expect($doc->approvals()->whereKey($id)->exists())->toBeFalse();
@@ -28,10 +28,10 @@ it('rejects expired requests and preserves approval evidence atomically', functi
     $doc = Doc::factory()->create();
     $requests = app(DocumentApprovalRequests::class);
 
-    expect(fn () => $requests->request((string) $doc->getKey(), '1', expiresAt: now()->subDay()))
+    expect(fn () => $requests->request((string) $doc->getKey(), '01920000-0000-7000-8000-000000000819', expiresAt: now()->subDay()))
         ->toThrow(ValidationException::class);
 
-    $pending = $requests->request((string) $doc->getKey(), '1');
+    $pending = $requests->request((string) $doc->getKey(), '01920000-0000-7000-8000-000000000819');
     $settled = DocApproval::factory()->create(['doc_id' => $doc->getKey(), 'status' => DocApprovalStatus::Approved]);
 
     expect(fn () => $requests->remove((string) $doc->getKey(), [$pending, (string) $settled->getKey()]))
@@ -45,7 +45,7 @@ it('rejects approval removal from another document', function (): void {
     $doc = Doc::factory()->create();
     $other = Doc::factory()->create();
     $requests = app(DocumentApprovalRequests::class);
-    $id = $requests->request((string) $other->getKey(), '1');
+    $id = $requests->request((string) $other->getKey(), '01920000-0000-7000-8000-000000000819');
 
     expect(fn () => $requests->remove((string) $doc->getKey(), [$id]))
         ->toThrow(ModelNotFoundException::class);

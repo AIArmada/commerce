@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Tests;
 
 use AIArmada\Chip\ChipServiceProvider;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\FilamentChip\FilamentChipServiceProvider;
 use AIArmada\FilamentChip\Tests\Fixtures\TestPanelProvider;
@@ -30,11 +31,7 @@ class TestCase extends Orchestra
         $app['config']->set('chip.collect.api_key', 'test-api-key');
         $app['config']->set('chip.collect.brand_id', 'test-brand-id');
 
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'prefix' => '',
-        ]);
+        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
 
         $app['config']->set('session.driver', 'array');
     }

@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Cache;
 function adversaryKeylessPurchaseResponse(array $overrides = []): array
 {
     return array_replace_recursive([
-        'id' => 'purchase_keyless_1',
+        'id' => '018f0000-0000-7000-8000-000000000140',
         'created_on' => 1704067200,
         'updated_on' => 1704070800,
         'client' => ['email' => 'buyer@example.com'],
@@ -40,12 +40,12 @@ function adversaryKeylessPurchaseResponse(array $overrides = []): array
                 'tax_percent' => 0.0,
             ]],
         ],
-        'brand_id' => 'brand_test',
+        'brand_id' => '018f0000-0000-7000-8000-000000000141',
         'issuer_details' => [],
         'transaction_data' => [],
         'status' => 'created',
         'status_history' => [],
-        'company_id' => 'company_123',
+        'company_id' => '018f0000-0000-7000-8000-000000000142',
         'is_test' => true,
         'refund_availability' => 'all',
         'refundable_amount' => 1000,
@@ -58,7 +58,7 @@ it('refuses to create a keyless checkout purchase instead of posting it unprotec
     $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
     $posts = 0;
 
-    $client->shouldReceive('getBrandId')->zeroOrMoreTimes()->andReturn('brand_test');
+    $client->shouldReceive('getBrandId')->zeroOrMoreTimes()->andReturn('018f0000-0000-7000-8000-000000000141');
     $client->shouldReceive('post')
         ->zeroOrMoreTimes()
         ->with('purchases/', Mockery::any(), Mockery::on(function ($headers): bool {

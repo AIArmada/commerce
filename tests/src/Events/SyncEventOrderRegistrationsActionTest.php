@@ -23,7 +23,7 @@ it('handles repeated order lifecycle events idempotently', function (): void {
     $refunded = EventRegistration::factory()->create([
         'event_id' => $event->id,
         'status' => 'confirmed',
-        'external_order_id' => 'order-refunded',
+        'external_order_id' => '01920000-0000-7000-8000-000000000810',
         'external_order_type' => 'order',
     ]);
 
@@ -33,8 +33,8 @@ it('handles repeated order lifecycle events idempotently', function (): void {
         ->and($action->handle('order-paid', 'order', 'paid'))->toBe(1)
         ->and($action->handle('order-cancelled', 'order', 'cancelled'))->toBe(1)
         ->and($action->handle('order-cancelled', 'order', 'cancelled'))->toBe(1)
-        ->and($action->handle('order-refunded', 'order', 'refunded'))->toBe(1)
-        ->and($action->handle('order-refunded', 'order', 'refunded'))->toBe(1);
+        ->and($action->handle('01920000-0000-7000-8000-000000000810', 'order', 'refunded'))->toBe(1)
+        ->and($action->handle('01920000-0000-7000-8000-000000000810', 'order', 'refunded'))->toBe(1);
 
     $refunded->refresh();
 
@@ -82,7 +82,7 @@ it('keeps cancellation and refund transitions and payment state in one terminal 
     $refunded = EventRegistration::factory()->create([
         'event_id' => $event->id,
         'status' => 'refund_pending',
-        'external_order_id' => 'order-refund-terminal',
+        'external_order_id' => '01920000-0000-7000-8000-000000000811',
         'external_order_type' => 'order',
         'payment_status' => 'paid',
         'metadata' => ['refund' => ['original_status' => 'confirmed']],
@@ -92,8 +92,8 @@ it('keeps cancellation and refund transitions and payment state in one terminal 
 
     $action->handle('order-cancel-terminal', 'order', 'cancelled');
     $action->handle('order-cancel-terminal', 'order', 'cancelled');
-    $action->handle('order-refund-terminal', 'order', 'refunded');
-    $action->handle('order-refund-terminal', 'order', 'refunded');
+    $action->handle('01920000-0000-7000-8000-000000000811', 'order', 'refunded');
+    $action->handle('01920000-0000-7000-8000-000000000811', 'order', 'refunded');
 
     $cancelled->refresh();
     $refunded->refresh();

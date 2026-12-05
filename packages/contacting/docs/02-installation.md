@@ -9,8 +9,7 @@ title: Contacting Installation
 - PHP 8.5+
 - Laravel 10+
 - `aiarmada/commerce-support`
-- PostgreSQL and SQLite (partial unique indexes enforce primary contact identity)
-- PostgreSQL or SQLite (partial unique indexes enforce primary contact identity)
+- PostgreSQL (partial unique indexes enforce primary contact identity)
 
 ## Install via Composer
 

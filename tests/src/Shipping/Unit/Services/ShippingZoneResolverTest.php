@@ -25,7 +25,7 @@ describe('ShippingZoneResolver', function (): void {
     it('falls back to default zone when no match', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'name' => 'Default Zone',
             'code' => 'default',
             'type' => 'country',
@@ -45,7 +45,7 @@ describe('ShippingZoneResolver', function (): void {
             state: 'ON'
         );
 
-        $zone = $this->resolver->resolve($address, 'test-owner-123', 'TestOwner');
+        $zone = $this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($zone)->toBeInstanceOf(ShippingZone::class);
         expect($zone->name)->toBe('Default Zone');
@@ -61,7 +61,7 @@ describe('ShippingZoneResolver', function (): void {
             city: 'London'
         );
 
-        $zone = $this->resolver->resolve($address, 'test-owner-123', 'TestOwner');
+        $zone = $this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($zone)->toBeNull();
     });
@@ -69,7 +69,7 @@ describe('ShippingZoneResolver', function (): void {
     it('resolves and caches the matching zone until cache is cleared', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'name' => 'US Zone',
             'code' => 'US',
             'type' => 'country',
@@ -88,14 +88,14 @@ describe('ShippingZoneResolver', function (): void {
             state: 'NY'
         );
 
-        $zone1 = $this->resolver->resolve($address, 'test-owner-123', 'TestOwner');
+        $zone1 = $this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
         expect($zone1)->toBeInstanceOf(ShippingZone::class);
         expect($zone1?->name)->toBe('US Zone');
-        expect($this->resolver->resolve($address, 'test-owner-123', 'TestOwner'))->toBe($zone1);
+        expect($this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner'))->toBe($zone1);
 
         $this->resolver->clearCache();
 
-        $zone2 = $this->resolver->resolve($address, 'test-owner-123', 'TestOwner');
+        $zone2 = $this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($zone2?->name)->toBe('US Zone');
         expect($zone2)->not->toBe($zone1);
@@ -127,7 +127,7 @@ describe('ShippingZoneResolver', function (): void {
     it('can get all matching zones', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'name' => 'US Zone',
             'code' => 'US',
             'type' => 'country',
@@ -138,7 +138,7 @@ describe('ShippingZoneResolver', function (): void {
 
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'name' => 'Default Zone',
             'code' => 'default',
             'type' => 'country',
@@ -158,7 +158,7 @@ describe('ShippingZoneResolver', function (): void {
             state: 'NY'
         );
 
-        $zones = $this->resolver->resolveAll($address, 'test-owner-123', 'TestOwner');
+        $zones = $this->resolver->resolveAll($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($zones)->toHaveCount(2);
         expect($zones->first()->name)->toBe('US Zone');
@@ -167,7 +167,7 @@ describe('ShippingZoneResolver', function (): void {
     it('can check if address is serviceable', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'name' => 'US Zone',
             'code' => 'US',
             'type' => 'country',
@@ -195,14 +195,14 @@ describe('ShippingZoneResolver', function (): void {
             city: 'London'
         );
 
-        expect($this->resolver->isServiceable($serviceableAddress, 'test-owner-123', 'TestOwner'))->toBeTrue();
-        expect($this->resolver->isServiceable($nonServiceableAddress, 'test-owner-123', 'TestOwner'))->toBeFalse();
+        expect($this->resolver->isServiceable($serviceableAddress, '11111111-1111-4111-8111-000000000001', 'TestOwner'))->toBeTrue();
+        expect($this->resolver->isServiceable($nonServiceableAddress, '11111111-1111-4111-8111-000000000001', 'TestOwner'))->toBeFalse();
     });
 
     it('can test zone matching with details', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'name' => 'US Zone',
             'code' => 'US',
             'type' => 'country',
@@ -221,7 +221,7 @@ describe('ShippingZoneResolver', function (): void {
             state: 'NY'
         );
 
-        $result = $this->resolver->test($address, 'test-owner-123', 'TestOwner');
+        $result = $this->resolver->test($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($result['matched'])->toBeTrue();
         expect($result['zone'])->toBeInstanceOf(ShippingZone::class);
@@ -239,7 +239,7 @@ describe('ShippingZoneResolver', function (): void {
             city: 'London'
         );
 
-        $result = $this->resolver->test($address, 'test-owner-123', 'TestOwner');
+        $result = $this->resolver->test($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($result['matched'])->toBeFalse();
         expect($result['zone'])->toBeNull();
@@ -249,7 +249,7 @@ describe('ShippingZoneResolver', function (): void {
     it('provides test result for default zone match', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'name' => 'Default Zone',
             'code' => 'default',
             'type' => 'country',
@@ -268,7 +268,7 @@ describe('ShippingZoneResolver', function (): void {
             city: 'London'
         );
 
-        $result = $this->resolver->test($address, 'test-owner-123', 'TestOwner');
+        $result = $this->resolver->test($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($result['matched'])->toBeTrue();
         expect($result['zone'])->toBeInstanceOf(ShippingZone::class);
@@ -279,7 +279,7 @@ describe('ShippingZoneResolver', function (): void {
     it('can get applicable rates for address', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'name' => 'US Zone',
             'code' => 'US',
             'type' => 'country',
@@ -320,7 +320,7 @@ describe('ShippingZoneResolver', function (): void {
             state: 'NY'
         );
 
-        $rates = $resolver->getApplicableRates($address, null, 'test-owner-123', 'TestOwner');
+        $rates = $resolver->getApplicableRates($address, null, '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($rates)->toHaveCount(2);
     });
@@ -328,7 +328,7 @@ describe('ShippingZoneResolver', function (): void {
     it('can filter applicable rates by carrier', function (): void {
         $zone = ShippingZone::create([
             'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
+            'owner_id' => '11111111-1111-4111-8111-000000000001',
             'name' => 'US Zone',
             'code' => 'US',
             'type' => 'country',
@@ -367,7 +367,7 @@ describe('ShippingZoneResolver', function (): void {
             state: 'NY'
         );
 
-        $rates = $this->resolver->getApplicableRates($address, 'fedex', 'test-owner-123', 'TestOwner');
+        $rates = $this->resolver->getApplicableRates($address, 'fedex', '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($rates)->toHaveCount(1);
         expect($rates->first()->carrier_code)->toBe('fedex');
@@ -383,7 +383,7 @@ describe('ShippingZoneResolver', function (): void {
             city: 'London'
         );
 
-        $rates = $this->resolver->getApplicableRates($address, null, 'test-owner-123', 'TestOwner');
+        $rates = $this->resolver->getApplicableRates($address, null, '11111111-1111-4111-8111-000000000001', 'TestOwner');
 
         expect($rates)->toBeEmpty();
     });

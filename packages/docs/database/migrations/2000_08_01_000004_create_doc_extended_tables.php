@@ -13,9 +13,8 @@ return new class extends Migration
         $database = config('docs.database', []);
         $tablePrefix = $database['table_prefix'] ?? 'docs_';
         $tables = $database['tables'] ?? [];
-        $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
         $paymentsTable = $tables['doc_payments'] ?? $tablePrefix . 'payments';
-        Schema::create($paymentsTable, function (Blueprint $table) use ($paymentsTable, $jsonType): void {
+        Schema::create($paymentsTable, function (Blueprint $table) use ($paymentsTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('status', 50)->default('paid');
@@ -28,7 +27,7 @@ return new class extends Migration
             $table->timestampTz('paid_at');
             $table->timestampTz('refunded_at')->nullable();
             $table->text('notes')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->unique(['doc_id', 'transaction_id'], $paymentsTable . '_doc_transaction_unique');
@@ -56,7 +55,7 @@ return new class extends Migration
         });
 
         $emailsTable = $tables['doc_emails'] ?? $tablePrefix . 'emails';
-        Schema::create($emailsTable, function (Blueprint $table) use ($emailsTable, $jsonType): void {
+        Schema::create($emailsTable, function (Blueprint $table) use ($emailsTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('doc_id');
@@ -74,7 +73,7 @@ return new class extends Migration
             $table->unsignedInteger('open_count')->default(0);
             $table->unsignedInteger('click_count')->default(0);
             $table->text('failure_reason')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
             $table->index('doc_id', $emailsTable . '_doc_id_index');
@@ -83,12 +82,12 @@ return new class extends Migration
         });
 
         $versionsTable = $tables['doc_versions'] ?? $tablePrefix . 'versions';
-        Schema::create($versionsTable, function (Blueprint $table) use ($versionsTable, $jsonType): void {
+        Schema::create($versionsTable, function (Blueprint $table) use ($versionsTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('doc_id');
             $table->unsignedInteger('version_number');
-            $table->{$jsonType}('snapshot');
+            $table->jsonb('snapshot');
             $table->text('change_summary')->nullable();
             $table->string('changed_by')->nullable();
             $table->timestampTz('created_at')->nullable();
@@ -122,7 +121,7 @@ return new class extends Migration
         });
 
         $einvoiceTable = $tables['doc_einvoice_submissions'] ?? $tablePrefix . 'einvoice_submissions';
-        Schema::create($einvoiceTable, function (Blueprint $table) use ($einvoiceTable, $jsonType): void {
+        Schema::create($einvoiceTable, function (Blueprint $table) use ($einvoiceTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('doc_id');
@@ -131,8 +130,8 @@ return new class extends Migration
             $table->string('long_id')->nullable();
             $table->string('status')->default('pending');
             $table->string('validation_status')->nullable();
-            $table->{$jsonType}('errors')->nullable();
-            $table->{$jsonType}('warnings')->nullable();
+            $table->jsonb('errors')->nullable();
+            $table->jsonb('warnings')->nullable();
             $table->longText('ubl_xml')->nullable();
             $table->string('qr_code_url')->nullable();
             $table->timestampTz('submitted_at')->nullable();

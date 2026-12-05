@@ -7,12 +7,10 @@ namespace AIArmada\Affiliates\Features\Identity\Queries;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateCohortMember;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use LogicException;
-use RuntimeException;
 
 final readonly class ReadAffiliateReporting implements AffiliateReportingReader
 {
@@ -49,12 +47,7 @@ final readonly class ReadAffiliateReporting implements AffiliateReportingReader
 
     public function cohorts(CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $driver = ConnectionDriver::name((new Affiliate)->getConnection());
-        $dateFormat = match ($driver) {
-            'pgsql' => "to_char(created_at, 'YYYY-MM')",
-            'sqlite' => "strftime('%Y-%m', created_at)",
-            default => throw new RuntimeException("Unsupported database driver [{$driver}] for affiliate cohorts."),
-        };
+        $dateFormat = "to_char(created_at, 'YYYY-MM')";
 
         $cohorts = [];
 

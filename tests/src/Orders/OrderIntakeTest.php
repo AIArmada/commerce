@@ -236,14 +236,14 @@ it('throws conflict exception when retry has different customer', function (): v
     $createOrder = new CreateOrder;
 
     OwnerContext::withOwner(null, fn () => $createOrder->execute(
-        orderData: ['currency' => 'MYR', 'subtotal' => 5000, 'grand_total' => 5000, 'customer_id' => '1'],
+        orderData: ['currency' => 'MYR', 'subtotal' => 5000, 'grand_total' => 5000, 'customer_id' => '01920000-0000-7000-8000-000000004601'],
         items: [['name' => 'Test Item', 'quantity' => 1, 'unit_price' => 5000, 'currency' => 'MYR']],
         intakeSource: 'checkout',
         intakeId: 'test-1',
     ));
 
     expect(fn () => OwnerContext::withOwner(null, fn () => $createOrder->execute(
-        orderData: ['currency' => 'MYR', 'subtotal' => 5000, 'grand_total' => 5000, 'customer_id' => '2'],
+        orderData: ['currency' => 'MYR', 'subtotal' => 5000, 'grand_total' => 5000, 'customer_id' => '01920000-0000-7000-8000-000000004602'],
         items: [['name' => 'Test Item', 'quantity' => 1, 'unit_price' => 5000, 'currency' => 'MYR']],
         intakeSource: 'checkout',
         intakeId: 'test-1',

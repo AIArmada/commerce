@@ -30,6 +30,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\TextSize;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 final class PriceSimulator extends Page
@@ -129,7 +130,7 @@ final class PriceSimulator extends Page
                                     ->toArray();
                             })
                             ->getOptionLabelUsing(function ($value): ?string {
-                                if ($value === null || ! $this->productsPackageAvailable()) {
+                                if (! is_string($value) || ! Str::isUuid($value) || ! $this->productsPackageAvailable()) {
                                     return null;
                                 }
 
@@ -199,7 +200,7 @@ final class PriceSimulator extends Page
                                     ->toArray();
                             })
                             ->getOptionLabelUsing(function ($value): ?string {
-                                if ($value === null || ! $this->productsPackageAvailable()) {
+                                if (! is_string($value) || ! Str::isUuid($value) || ! $this->productsPackageAvailable()) {
                                     return null;
                                 }
 
@@ -263,7 +264,7 @@ final class PriceSimulator extends Page
                                     ->toArray();
                             })
                             ->getOptionLabelUsing(function ($value): ?string {
-                                if ($value === null || ! class_exists(Customer::class)) {
+                                if (! is_string($value) || ! Str::isUuid($value) || ! class_exists(Customer::class)) {
                                     return null;
                                 }
 
@@ -345,7 +346,7 @@ final class PriceSimulator extends Page
         $customer = null;
 
         $customerId = Arr::get($data, 'customer_id');
-        if (is_string($customerId) && $customerId !== '' && class_exists(Customer::class)) {
+        if (is_string($customerId) && Str::isUuid($customerId) && class_exists(Customer::class)) {
             $query = CatalogReference::applyOwnerScope(Customer::query(), 'customers', includeGlobal: $this->customerIncludesGlobal());
             $customer = $query->find($customerId);
         }
@@ -402,7 +403,7 @@ final class PriceSimulator extends Page
 
         $id = $productType === 'product' ? ($data['product_id'] ?? null) : ($data['variant_id'] ?? null);
 
-        if ((! is_string($id) && ! is_int($id)) || $id === '') {
+        if (! is_string($id) || ! Str::isUuid($id)) {
             return null;
         }
 

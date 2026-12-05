@@ -24,7 +24,7 @@ beforeEach(function (): void {
 function chipCollectPurchaseResponse(array $overrides = []): array
 {
     $base = [
-        'id' => 'purchase_123',
+        'id' => '018f0000-0000-7000-8000-000000000385',
         'type' => 'purchase',
         'created_on' => strtotime('2024-01-01T00:00:00Z'),
         'updated_on' => strtotime('2024-01-01T00:05:00Z'),
@@ -39,12 +39,12 @@ function chipCollectPurchaseResponse(array $overrides = []): array
                 'quantity' => 1,
             ]],
         ],
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000382',
         'issuer_details' => [],
         'transaction_data' => [],
         'status' => 'created',
         'status_history' => [],
-        'company_id' => 'company_123',
+        'company_id' => '018f0000-0000-7000-8000-000000000383',
         'is_test' => true,
         'client_id' => 'client_123',
         'send_receipt' => false,
@@ -70,7 +70,7 @@ function chipCollectPurchaseResponse(array $overrides = []): array
         'product' => 'purchases',
         'created_from_ip' => null,
         'invoice_url' => null,
-        'checkout_url' => 'https://gate.chip-in.asia/checkout/purchase_123',
+        'checkout_url' => 'https://gate.chip-in.asia/checkout/018f0000-0000-7000-8000-000000000385',
         'direct_post_url' => null,
         'marked_as_paid' => false,
         'order_id' => null,
@@ -103,15 +103,15 @@ function chipCollectPaymentResponse(array $overrides = []): array
         'transaction_data' => [],
         'related_to' => [
             'type' => 'purchase',
-            'id' => 'purchase_123',
+            'id' => '018f0000-0000-7000-8000-000000000385',
         ],
         'reference_generated' => 'REFUND_123',
         'reference' => 'REF_123',
         'account_id' => 'account_123',
-        'company_id' => 'company_123',
+        'company_id' => '018f0000-0000-7000-8000-000000000383',
         'is_test' => true,
         'user_id' => null,
-        'brand_id' => 'brand_123',
+        'brand_id' => '018f0000-0000-7000-8000-000000000382',
         'status' => 'refunded',
     ];
 
@@ -134,7 +134,7 @@ describe('ChipCollectService Public Key', function (): void {
 describe('ChipCollectService Purchase Management', function (): void {
     it('can create a purchase', function (): void {
         $purchaseData = [
-            'id' => 'purchase_123',
+            'id' => '018f0000-0000-7000-8000-000000000385',
             'type' => 'payment',
             'created_on' => '2024-01-01T12:00:00Z',
             'updated_on' => '2024-01-01T12:00:00Z',
@@ -152,14 +152,14 @@ describe('ChipCollectService Purchase Management', function (): void {
                     ],
                 ],
             ],
-            'brand_id' => 'test_brand_id',
+            'brand_id' => '018f0000-0000-7000-8000-000000000380',
             'payment' => null,
             'issuer_details' => [],
             'transaction_data' => [],
             'status' => 'created',
             'status_history' => [],
             'viewed_on' => null,
-            'company_id' => 'company_123',
+            'company_id' => '018f0000-0000-7000-8000-000000000383',
             'is_test' => true,
             'user_id' => null,
             'billing_template_id' => null,
@@ -187,7 +187,7 @@ describe('ChipCollectService Purchase Management', function (): void {
             'product' => 'CHIP',
             'created_from_ip' => null,
             'invoice_url' => null,
-            'checkout_url' => 'https://gate.chip-in.asia/checkout/purchase_123',
+            'checkout_url' => 'https://gate.chip-in.asia/checkout/018f0000-0000-7000-8000-000000000385',
             'direct_post_url' => null,
             'marked_as_paid' => false,
             'order_id' => null,
@@ -201,7 +201,7 @@ describe('ChipCollectService Purchase Management', function (): void {
                     ['name' => 'Test Product', 'price' => 10000, 'quantity' => 1],
                 ],
             ],
-            'brand_id' => 'test_brand_id',
+            'brand_id' => '018f0000-0000-7000-8000-000000000380',
             'reference' => 'ORDER_001',
         ];
 
@@ -212,7 +212,7 @@ describe('ChipCollectService Purchase Management', function (): void {
         $purchase = $this->service->createPurchase($requestData);
 
         expect($purchase)->toBeInstanceOf(PurchaseData::class);
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000385');
         expect($purchase->status)->toBe('created');
         expect($purchase->reference)->toBe('ORDER_001');
     });
@@ -229,7 +229,7 @@ describe('ChipCollectService Purchase Management', function (): void {
                     ['name' => 'Test Product', 'price' => 10000, 'quantity' => 1],
                 ],
             ],
-            'brand_id' => 'test_brand_id',
+            'brand_id' => '018f0000-0000-7000-8000-000000000380',
         ];
 
         $this->client->shouldReceive('post')
@@ -249,7 +249,7 @@ describe('ChipCollectService Purchase Management', function (): void {
             'created_on' => '2024-01-01T12:00:00Z',
             'updated_on' => '2024-01-01T12:00:00Z',
             'client' => [
-                'id' => 'client_456',
+                'id' => '018f0000-0000-7000-8000-000000000386',
                 'email' => 'existing@example.com',
             ],
             'purchase' => [
@@ -262,16 +262,16 @@ describe('ChipCollectService Purchase Management', function (): void {
                     ],
                 ],
             ],
-            'brand_id' => 'test_brand_id',
+            'brand_id' => '018f0000-0000-7000-8000-000000000380',
             'payment' => null,
             'issuer_details' => [],
             'transaction_data' => [],
             'status' => 'created',
             'status_history' => [],
             'viewed_on' => null,
-            'company_id' => 'company_456',
+            'company_id' => '018f0000-0000-7000-8000-000000000384',
             'is_test' => true,
-            'client_id' => 'client_456',
+            'client_id' => '018f0000-0000-7000-8000-000000000386',
             'send_receipt' => false,
             'is_recurring_token' => false,
             'skip_capture' => false,
@@ -296,14 +296,14 @@ describe('ChipCollectService Purchase Management', function (): void {
         ];
 
         $requestData = [
-            'client_id' => 'client_456',
+            'client_id' => '018f0000-0000-7000-8000-000000000386',
             'purchase' => [
                 'currency' => 'MYR',
                 'products' => [
                     ['name' => 'Existing Customer Product', 'price' => 20000, 'quantity' => 1],
                 ],
             ],
-            'brand_id' => 'test_brand_id',
+            'brand_id' => '018f0000-0000-7000-8000-000000000380',
         ];
 
         $this->client->shouldReceive('post')
@@ -313,13 +313,13 @@ describe('ChipCollectService Purchase Management', function (): void {
         $purchase = $this->service->createPurchase($requestData);
 
         expect($purchase)->toBeInstanceOf(PurchaseData::class);
-        expect($purchase->client_id)->toBe('client_456');
+        expect($purchase->client_id)->toBe('018f0000-0000-7000-8000-000000000386');
         expect($purchase->client->email)->toBe('existing@example.com');
     });
 
     it('can retrieve a purchase', function (): void {
         $purchaseData = [
-            'id' => 'purchase_123',
+            'id' => '018f0000-0000-7000-8000-000000000385',
             'type' => 'payment',
             'created_on' => '2024-01-01T12:00:00Z',
             'updated_on' => '2024-01-01T12:00:00Z',
@@ -337,14 +337,14 @@ describe('ChipCollectService Purchase Management', function (): void {
                     ],
                 ],
             ],
-            'brand_id' => 'test_brand_id',
+            'brand_id' => '018f0000-0000-7000-8000-000000000380',
             'payment' => null,
             'issuer_details' => [],
             'transaction_data' => [],
             'status' => 'paid',
             'status_history' => [],
             'viewed_on' => null,
-            'company_id' => 'company_123',
+            'company_id' => '018f0000-0000-7000-8000-000000000383',
             'is_test' => true,
             'user_id' => null,
             'billing_template_id' => null,
@@ -372,26 +372,26 @@ describe('ChipCollectService Purchase Management', function (): void {
             'product' => 'CHIP',
             'created_from_ip' => null,
             'invoice_url' => null,
-            'checkout_url' => 'https://gate.chip-in.asia/checkout/purchase_123',
+            'checkout_url' => 'https://gate.chip-in.asia/checkout/018f0000-0000-7000-8000-000000000385',
             'direct_post_url' => null,
             'marked_as_paid' => false,
             'order_id' => null,
         ];
 
         $this->client->shouldReceive('get')
-            ->with('purchases/purchase_123/')
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/')
             ->andReturn($purchaseData);
 
-        $purchase = $this->service->getPurchase('purchase_123');
+        $purchase = $this->service->getPurchase('018f0000-0000-7000-8000-000000000385');
 
         expect($purchase)->toBeInstanceOf(PurchaseData::class);
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000385');
         expect($purchase->status)->toBe('paid');
     });
 
     it('can cancel a purchase', function (): void {
         $purchaseData = [
-            'id' => 'purchase_123',
+            'id' => '018f0000-0000-7000-8000-000000000385',
             'type' => 'payment',
             'created_on' => '2024-01-01T12:00:00Z',
             'updated_on' => '2024-01-01T12:00:00Z',
@@ -409,14 +409,14 @@ describe('ChipCollectService Purchase Management', function (): void {
                     ],
                 ],
             ],
-            'brand_id' => 'test_brand_id',
+            'brand_id' => '018f0000-0000-7000-8000-000000000380',
             'payment' => null,
             'issuer_details' => [],
             'transaction_data' => [],
             'status' => 'cancelled',
             'status_history' => [],
             'viewed_on' => null,
-            'company_id' => 'company_123',
+            'company_id' => '018f0000-0000-7000-8000-000000000383',
             'is_test' => true,
             'user_id' => null,
             'billing_template_id' => null,
@@ -444,17 +444,17 @@ describe('ChipCollectService Purchase Management', function (): void {
             'product' => 'CHIP',
             'created_from_ip' => null,
             'invoice_url' => null,
-            'checkout_url' => 'https://gate.chip-in.asia/checkout/purchase_123',
+            'checkout_url' => 'https://gate.chip-in.asia/checkout/018f0000-0000-7000-8000-000000000385',
             'direct_post_url' => null,
             'marked_as_paid' => false,
             'order_id' => null,
         ];
 
         $this->client->shouldReceive('post')
-            ->with('purchases/purchase_123/cancel/')
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/cancel/')
             ->andReturn($purchaseData);
 
-        $purchase = $this->service->cancelPurchase('purchase_123');
+        $purchase = $this->service->cancelPurchase('018f0000-0000-7000-8000-000000000385');
 
         expect($purchase)->toBeInstanceOf(PurchaseData::class);
         expect($purchase->status)->toBe('cancelled');
@@ -567,7 +567,7 @@ describe('ChipCollectService Client Management', function (): void {
             'phone' => '+60123456789',
             'full_name' => 'John Doe',
             'personal_code' => null,
-            'brand_id' => 'test_brand_id',
+            'brand_id' => '018f0000-0000-7000-8000-000000000380',
             'created_on' => '2024-01-01T12:00:00Z',
             'updated_on' => '2024-01-01T12:00:00Z',
         ];
@@ -597,7 +597,7 @@ describe('ChipCollectService Client Management', function (): void {
             'phone' => '+60123456789',
             'full_name' => 'John Doe',
             'personal_code' => null,
-            'brand_id' => 'test_brand_id',
+            'brand_id' => '018f0000-0000-7000-8000-000000000380',
             'created_on' => '2024-01-01T12:00:00Z',
             'updated_on' => '2024-01-01T12:00:00Z',
         ];
@@ -621,7 +621,7 @@ describe('ChipCollectService Client Management', function (): void {
                 'full_name' => 'John Doe',
             ],
             [
-                'id' => 'client_456',
+                'id' => '018f0000-0000-7000-8000-000000000386',
                 'email' => 'jane@example.com',
                 'full_name' => 'Jane Smith',
             ],
@@ -641,28 +641,28 @@ describe('ChipCollectService Purchase Actions', function (): void {
     it('returns PaymentData for a completed refund', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/refund/', ['amount' => 500])
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/refund/', ['amount' => 500])
             ->andReturn(chipCollectPaymentResponse([
                 'id' => 'payment_refund_123',
-                'related_to' => ['type' => 'purchase', 'id' => 'purchase_123'],
+                'related_to' => ['type' => 'purchase', 'id' => '018f0000-0000-7000-8000-000000000385'],
                 'payment' => ['amount' => 500],
             ]));
 
-        $refund = $this->service->refundPurchase('purchase_123', 500);
+        $refund = $this->service->refundPurchase('018f0000-0000-7000-8000-000000000385', 500);
 
         expect($refund)->toBeInstanceOf(PaymentData::class);
         expect($refund->getPaymentId())->toBe('payment_refund_123');
-        expect($refund->getRelatedPurchaseId())->toBe('purchase_123');
+        expect($refund->getRelatedPurchaseId())->toBe('018f0000-0000-7000-8000-000000000385');
         expect($refund->getAmountInCents())->toBe(500);
     });
 
     it('returns PurchaseData for a pending refund', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/refund/', ['amount' => 500])
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/refund/', ['amount' => 500])
             ->andReturn(chipCollectPurchaseResponse(['status' => 'pending_refund', 'refundable_amount' => 500]));
 
-        $purchase = $this->service->refundPurchase('purchase_123', 500);
+        $purchase = $this->service->refundPurchase('018f0000-0000-7000-8000-000000000385', 500);
 
         expect($purchase)->toBeInstanceOf(PurchaseData::class);
         expect($purchase->status)->toBe('pending_refund');
@@ -672,22 +672,22 @@ describe('ChipCollectService Purchase Actions', function (): void {
     it('can charge a recurring purchase using a token', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/charge/', ['recurring_token' => 'rt_456'])
-            ->andReturn(chipCollectPurchaseResponse(['id' => 'purchase_123', 'is_recurring_token' => true]));
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/charge/', ['recurring_token' => 'rt_456'])
+            ->andReturn(chipCollectPurchaseResponse(['id' => '018f0000-0000-7000-8000-000000000385', 'is_recurring_token' => true]));
 
-        $purchase = $this->service->chargePurchase('purchase_123', 'rt_456');
+        $purchase = $this->service->chargePurchase('018f0000-0000-7000-8000-000000000385', 'rt_456');
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000385');
         expect($purchase->is_recurring_token)->toBeTrue();
     });
 
     it('can capture a purchase without specifying an amount', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/capture/', [])
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/capture/', [])
             ->andReturn(chipCollectPurchaseResponse(['status' => 'paid']));
 
-        $purchase = $this->service->capturePurchase('purchase_123');
+        $purchase = $this->service->capturePurchase('018f0000-0000-7000-8000-000000000385');
 
         expect($purchase->status)->toBe('paid');
     });
@@ -695,10 +695,10 @@ describe('ChipCollectService Purchase Actions', function (): void {
     it('can release a purchase', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/release/')
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/release/')
             ->andReturn(chipCollectPurchaseResponse(['status' => 'released']));
 
-        $purchase = $this->service->releasePurchase('purchase_123');
+        $purchase = $this->service->releasePurchase('018f0000-0000-7000-8000-000000000385');
 
         expect($purchase->status)->toBe('released');
     });
@@ -706,10 +706,10 @@ describe('ChipCollectService Purchase Actions', function (): void {
     it('can mark a purchase as paid without timestamp', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/mark_as_paid/', [])
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/mark_as_paid/', [])
             ->andReturn(chipCollectPurchaseResponse(['status' => 'paid', 'marked_as_paid' => true]));
 
-        $purchase = $this->service->markPurchaseAsPaid('purchase_123');
+        $purchase = $this->service->markPurchaseAsPaid('018f0000-0000-7000-8000-000000000385');
 
         expect($purchase->status)->toBe('paid');
         expect($purchase->marked_as_paid)->toBeTrue();
@@ -718,26 +718,26 @@ describe('ChipCollectService Purchase Actions', function (): void {
     it('can resend a purchase invoice', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/resend_invoice/')
-            ->andReturn(chipCollectPurchaseResponse(['id' => 'purchase_123']));
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/resend_invoice/')
+            ->andReturn(chipCollectPurchaseResponse(['id' => '018f0000-0000-7000-8000-000000000385']));
 
-        $purchase = $this->service->resendInvoice('purchase_123');
+        $purchase = $this->service->resendInvoice('018f0000-0000-7000-8000-000000000385');
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000385');
     });
 
     it('can delete a recurring token for a purchase', function (): void {
         $this->client->shouldReceive('post')
             ->once()
-            ->with('purchases/purchase_123/delete_recurring_token/')
+            ->with('purchases/018f0000-0000-7000-8000-000000000385/delete_recurring_token/')
             ->andReturn(chipCollectPurchaseResponse([
-                'id' => 'purchase_123',
+                'id' => '018f0000-0000-7000-8000-000000000385',
                 'is_recurring_token' => false,
             ]));
 
-        $purchase = $this->service->deleteRecurringToken('purchase_123');
+        $purchase = $this->service->deleteRecurringToken('018f0000-0000-7000-8000-000000000385');
 
-        expect($purchase->id)->toBe('purchase_123');
+        expect($purchase->id)->toBe('018f0000-0000-7000-8000-000000000385');
         expect($purchase->is_recurring_token)->toBeFalse();
     });
 });
@@ -777,7 +777,7 @@ describe('ChipCollectService Account & Reporting', function (): void {
             'format' => 'csv',
             'timezone' => 'Europe/Oslo',
             'is_test' => false,
-            'company_uid' => 'company_456',
+            'company_uid' => '018f0000-0000-7000-8000-000000000384',
             'status' => 'queued',
             'created_on' => 1712070000,
             'updated_on' => 1712073600,
@@ -805,7 +805,7 @@ describe('ChipCollectService Account & Reporting', function (): void {
                 'format' => 'pdf',
                 'timezone' => 'UTC',
                 'is_test' => false,
-                'company_uid' => 'company_456',
+                'company_uid' => '018f0000-0000-7000-8000-000000000384',
                 'status' => 'finished',
                 'created_on' => 1712070000,
                 'updated_on' => 1712073600,
@@ -827,7 +827,7 @@ describe('ChipCollectService Account & Reporting', function (): void {
                 'format' => 'csv',
                 'timezone' => 'UTC',
                 'is_test' => false,
-                'company_uid' => 'company_456',
+                'company_uid' => '018f0000-0000-7000-8000-000000000384',
                 'status' => 'cancelled',
                 'created_on' => 1712070000,
                 'updated_on' => 1712073600,
@@ -849,7 +849,7 @@ describe('ChipCollectService Account & Reporting', function (): void {
                 'format' => 'csv',
                 'timezone' => 'UTC',
                 'is_test' => false,
-                'company_uid' => 'company_456',
+                'company_uid' => '018f0000-0000-7000-8000-000000000384',
                 'status' => 'queued',
                 'created_on' => 1712070000,
                 'updated_on' => 1712073600,
@@ -978,22 +978,22 @@ describe('ChipCollectService Utilities', function (): void {
         $products = [ProductData::from(['name' => 'Subscription', 'price' => 5000, 'quantity' => '1'])];
 
         $this->client->shouldReceive('getBrandId')
-            ->andReturn('brand_checkout');
+            ->andReturn('018f0000-0000-7000-8000-000000000381');
 
         $this->client->shouldReceive('post')
             ->once()
             ->with('purchases/', Mockery::on(function (array $payload) {
-                return $payload['brand_id'] === 'brand_checkout'
+                return $payload['brand_id'] === '018f0000-0000-7000-8000-000000000381'
                     && $payload['client']['email'] === 'checkout@example.com'
                     && $payload['purchase']['products'][0]['name'] === 'Subscription';
             }), Mockery::on(function ($headers) {
                 return str_starts_with($headers['Idempotency-Key'] ?? '', 'checkout-');
             }))
-            ->andReturn(chipCollectPurchaseResponse(['brand_id' => 'brand_checkout']));
+            ->andReturn(chipCollectPurchaseResponse(['brand_id' => '018f0000-0000-7000-8000-000000000381']));
 
         $purchase = $this->service->createCheckoutPurchase($products, $clientDetails, []);
 
-        expect($purchase->brand_id)->toBe('brand_checkout');
+        expect($purchase->brand_id)->toBe('018f0000-0000-7000-8000-000000000381');
     });
 
     it('reuses the same subscription service instance', function (): void {

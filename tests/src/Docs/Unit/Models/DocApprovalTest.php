@@ -16,7 +16,7 @@ test('doc approval status helpers', function (): void {
     expect($approval->isApproved())->toBeFalse();
     expect($approval->isRejected())->toBeFalse();
 
-    app(DocumentApprovals::class)->decide((string) $approval->doc_id, (string) $approval->getKey(), '1', true, 'Looks good', true);
+    app(DocumentApprovals::class)->decide((string) $approval->doc_id, (string) $approval->getKey(), '01920000-0000-7000-8000-000000000819', true, 'Looks good', true);
     $approval->refresh();
     expect($approval->isPending())->toBeFalse();
     expect($approval->isApproved())->toBeTrue();
@@ -24,7 +24,7 @@ test('doc approval status helpers', function (): void {
     expect($approval->approved_at)->not->toBeNull();
 
     $rejected = DocApproval::factory()->create(['status' => DocApprovalStatus::Pending]);
-    app(DocumentApprovals::class)->decide((string) $rejected->doc_id, (string) $rejected->getKey(), '1', false, 'Bad', true);
+    app(DocumentApprovals::class)->decide((string) $rejected->doc_id, (string) $rejected->getKey(), '01920000-0000-7000-8000-000000000819', false, 'Bad', true);
     $rejected->refresh();
     expect($rejected->isRejected())->toBeTrue();
     expect($rejected->comments)->toBe('Bad');
@@ -44,19 +44,19 @@ test('doc approval expiry', function (): void {
 });
 
 test('approval decisions cannot overwrite a settled or expired request', function (): void {
-    $approval = DocApproval::factory()->create(['assigned_to' => '2']);
+    $approval = DocApproval::factory()->create(['assigned_to' => '01920000-0000-7000-8000-000000000820']);
     $action = app(DocumentApprovals::class);
 
-    expect(fn () => $action->decide((string) $approval->doc_id, (string) $approval->getKey(), '3', true))
+    expect(fn () => $action->decide((string) $approval->doc_id, (string) $approval->getKey(), '01920000-0000-7000-8000-000000000821', true))
         ->toThrow(AccessDeniedHttpException::class);
 
-    $action->decide((string) $approval->doc_id, (string) $approval->getKey(), '2', true);
-    expect(fn () => $action->decide((string) $approval->doc_id, (string) $approval->getKey(), '2', false))
+    $action->decide((string) $approval->doc_id, (string) $approval->getKey(), '01920000-0000-7000-8000-000000000820', true);
+    expect(fn () => $action->decide((string) $approval->doc_id, (string) $approval->getKey(), '01920000-0000-7000-8000-000000000820', false))
         ->toThrow(AccessDeniedHttpException::class);
     expect($approval->refresh()->isApproved())->toBeTrue();
 
-    $expired = DocApproval::factory()->create(['assigned_to' => '2', 'expires_at' => now()->subDay()]);
-    expect(fn () => $action->decide((string) $expired->doc_id, (string) $expired->getKey(), '2', true))
+    $expired = DocApproval::factory()->create(['assigned_to' => '01920000-0000-7000-8000-000000000820', 'expires_at' => now()->subDay()]);
+    expect(fn () => $action->decide((string) $expired->doc_id, (string) $expired->getKey(), '01920000-0000-7000-8000-000000000820', true))
         ->toThrow(AccessDeniedHttpException::class);
     expect($expired->refresh()->isPending())->toBeTrue();
 });

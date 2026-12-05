@@ -15,6 +15,7 @@ use AIArmada\Cart\Tests\CartEngineTestCase;
 use AIArmada\Commerce\Tests\Addressing\AddressingDatabaseTestCase;
 use AIArmada\Commerce\Tests\Addressing\AddressingGeographyDataTestCase;
 use AIArmada\Commerce\Tests\Addressing\AddressingGeographyTestCase;
+use AIArmada\Commerce\Tests\Addressing\ReferenceExportTestCase;
 use AIArmada\Commerce\Tests\AffiliateNetwork\AffiliateNetworkTestCase;
 use AIArmada\Commerce\Tests\Affiliates\AffiliatesTestCase;
 use AIArmada\Commerce\Tests\Affiliates\Engine\AffiliatesEngineTestCase;
@@ -151,6 +152,8 @@ pest()->extend(FeedbackTestCase::class)->in('src/Feedback');
 pest()->extend(AddressingGeographyTestCase::class)->in('src/Addressing/Geography');
 
 pest()->extend(AddressingGeographyDataTestCase::class)->in('src/Addressing/GeographyData');
+
+pest()->extend(ReferenceExportTestCase::class)->in('src/Addressing/ReferenceIntegrity');
 
 pest()->extend(AddressingDatabaseTestCase::class)->in(
     'src/Addressing/Actions',

@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('events', 'jsonb');
-
-        Schema::create(config('events.database.tables.event_recurrence_rules', 'event_recurrence_rules'), function (Blueprint $table) use ($jsonType): void {
+        Schema::create(config('events.database.tables.event_recurrence_rules', 'event_recurrence_rules'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_id')->nullable()->index();
             $table->uuid('event_occurrence_id')->nullable()->index();
@@ -25,9 +23,9 @@ return new class extends Migration
             $table->string('recurrence_type')->index();
             $table->string('frequency')->index();
             $table->integer('interval')->default(1);
-            $table->{$jsonType}('days_of_week')->nullable();
-            $table->{$jsonType}('days_of_month')->nullable();
-            $table->{$jsonType}('months_of_year')->nullable();
+            $table->jsonb('days_of_week')->nullable();
+            $table->jsonb('days_of_month')->nullable();
+            $table->jsonb('months_of_year')->nullable();
             $table->date('starts_on')->nullable();
             $table->date('ends_on')->nullable();
             $table->integer('max_occurrences')->nullable();
@@ -47,7 +45,7 @@ return new class extends Migration
             $table->timestampTz('last_generated_at')->nullable();
             $table->timestampTz('disabled_at')->nullable();
             $table->timestampTz('archived_at')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
     }

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -26,29 +25,16 @@ return new class extends Migration
             $table->index(['person_id', 'is_primary'], 'person_names_person_primary_index');
         });
 
-        $driver = ConnectionDriver::name(Schema::getConnection());
-
-        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
-            throw new RuntimeException(sprintf(
-                'Person names identity index cannot run on unsupported database driver [%s].',
-                $driver,
-            ));
-        }
-
         $connection = Schema::getConnection();
         $grammar = $connection->getQueryGrammar();
         $columns = ['person_id', 'name_type', 'language_code'];
 
-        $predicate = $driver === 'pgsql'
-            ? sprintf('%s IS TRUE', $grammar->wrap('is_primary'))
-            : sprintf('%s = 1', $grammar->wrap('is_primary'));
-
         $connection->statement(sprintf(
-            'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s',
+            'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s IS TRUE',
             $grammar->wrap('person_names_primary_unique'),
             $grammar->wrapTable($tableName),
             implode(', ', array_map($grammar->wrap(...), $columns)),
-            $predicate,
+            $grammar->wrap('is_primary'),
         ));
     }
 };

@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
 use Throwable;
@@ -249,6 +250,10 @@ final class VoucherSuggestionsWidget extends Widget
 
     private function resolveVoucherForSuggestion(string $voucherId): ?Voucher
     {
+        if (! Str::isUuid($voucherId)) {
+            return null;
+        }
+
         $voucherQuery = $this->suggestionQuery();
 
         /** @var Voucher|null $voucher */

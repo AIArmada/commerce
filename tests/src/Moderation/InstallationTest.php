@@ -21,7 +21,6 @@ test('loads default package configuration', function (): void {
     expect(config('moderation.database.tables.moderation_actions'))->toBe('moderation_actions');
     expect(config('moderation.owner.enabled'))->toBeTrue();
     expect(config('moderation.defaults.block_duration_days'))->toBe(30);
-    expect(commerce_json_column_type('moderation'))->toBeString()->not->toBeEmpty();
 });
 
 test('both tables exist after migration', function (): void {
@@ -65,5 +64,5 @@ test('blockable morph uses a UUID column', function (): void {
         ->firstWhere('name', 'blockable_id');
 
     expect($column)->not->toBeNull()
-        ->and((string) $column['type_name'])->toContain('varchar');
+        ->and((string) $column['type_name'])->toBe('uuid');
 });
