@@ -19,10 +19,8 @@ use AIArmada\Shipping\Features\Shipments\States\Pending;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
 
 uses(TestCase::class);
 
@@ -64,12 +62,7 @@ describe('CarrierPerformanceWidget', function (): void {
     });
 
     it('builds chart data and options', function (): void {
-        Schema::dropIfExists('test_owners');
-        Schema::create('test_owners', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->timestamps();
-        });
+        $this->resetUuidTestOwners();
 
         $owner = WidgetTestOwner::query()->create(['name' => 'Owner A']);
 
@@ -137,12 +130,7 @@ describe('PendingActionsWidget', function (): void {
     it('scopes pending shipment count to current owner plus global', function (): void {
         config()->set('shipping.owner.enabled', true);
         config()->set('shipping.owner.include_global', true);
-        Schema::dropIfExists('test_owners');
-        Schema::create('test_owners', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->timestamps();
-        });
+        $this->resetUuidTestOwners();
 
         $ownerA = WidgetTestOwner::query()->create(['name' => 'Owner A']);
         $ownerB = WidgetTestOwner::query()->create(['name' => 'Owner B']);

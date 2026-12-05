@@ -10,8 +10,6 @@ use AIArmada\Customers\Models\Customer;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 require_once __DIR__ . '/Fixtures/CustomersTestOwner.php';
 
@@ -39,13 +37,7 @@ function createHasProfileTestCustomer(array $attributes): Customer
 }
 
 beforeEach(function (): void {
-    Schema::dropIfExists('test_owners');
-
-    Schema::create('test_owners', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('name');
-        $table->timestamps();
-    });
+    $this->resetUuidTestOwners();
 });
 
 class TestUserWithProfile extends Model

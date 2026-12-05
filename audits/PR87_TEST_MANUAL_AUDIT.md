@@ -3324,3 +3324,20 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentOrders/Integration/OrderTimelineWidgetTest.php` | `171b43975715dfd10c7cdc90b4e41aafedca4e96` | Simplify | Reuse identical UUID owner table setup and shared fixed/null owner resolver; retain existing owner identities, resets, test cases and assertions. |
 | `tests/src/Orders/OrderServiceTest.php` | `5955019d146e3b57cc10af6f1710222e71dddf61` | Simplify | Reuse identical UUID owner table setup and shared fixed/null owner resolver; retain existing owner identities, resets, test cases and assertions. |
 | `tests/src/Orders/OrderIntakeTest.php` | `2f37813e61b20d4def10c91007ab72747326249c` | Simplify | Reuse identical UUID owner table setup; retain existing owner identities, resets, test cases and assertions. |
+
+## Customer and Filament UUID fixture follow-up
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/Customers/GlobalSegmentUniquenessTest.php` | `67668df767e5cd816884da0557fc1421cabc796f` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+| `tests/src/Customers/CustomerPolicyIsolationTest.php` | `3d27bb9619cb21a88e5fe95acb91ed418d2d1d26` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+| `tests/src/Customers/PoliciesTest.php` | `58a7a30cffe82a3226946162bd5c46566f86d366` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+| `tests/src/Customers/CrossTenantIsolationTest.php` | `999ec0b1e76bca7c973f8dbccb994b35754ad1c3` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+| `tests/src/Customers/CustomerEmailUniquenessTest.php` | `d6901bb02e63c827ed14a22bca7c76d51d947fb4` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+| `tests/src/Customers/AddressPolicyTest.php` | `1459deeca3af2cb7948f086c6721f31d0b135330` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+| `tests/src/Customers/HasCustomerProfileTest.php` | `6a3e7c8f8120b11cb913ae9e446ea3f66587648e` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+| `tests/src/FilamentShipping/Unit/WidgetsTest.php` | `e69f22b7c4da4f61ef87ebccea9737c8aec4d9b2` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+| `tests/src/FilamentShipping/Unit/OwnerScopingTest.php` | `41888cfa617303c3a7b54c5141c0ba9fce95fadb` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+| `tests/src/FilamentProducts/Unit/OwnerScopingTest.php` | `7aac77842fbeeca480c5039fe506b3916352b9ca` | Simplify | Reuse identical root UUID owner-table reset; preserve test cases, owner model identity and isolation. |
+
+Reviewed the other indexed owner-table definitions: Products uses an isolated Orchestra base, FilamentVouchers adds a display_name field, and Addressing omits name. These nonidentical/independent fixtures remain separate. Runtime verification required.
