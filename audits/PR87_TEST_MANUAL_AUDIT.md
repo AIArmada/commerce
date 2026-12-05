@@ -75,9 +75,11 @@
 
 - Follow-up at baseline `090cf4c93713add614d63b5f1a38a2e325e5f30d`: ten full-source reviews, seven edited files, 19 net declarations and 240 net lines removed. Added explicit geography export metadata exclusions; preserved independent owner, replay and transaction boundaries. Runtime validation pending.
 
+- Follow-up at baseline `68b0c1df2592ee87e4f73c15ffdd2ffdc176331d`: 10 full-source reviews, five edited files, five redundant declarations and 155 net lines removed. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2272/2410** files; 138 pending. Full coverage is not claimed.
+Reviewed **2282/2410** files; 128 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -86,9 +88,9 @@ Reviewed **2272/2410** files; 138 pending. Full coverage is not claimed.
 | AffiliateNetwork | 50 | 54 | In progress |
 | Affiliates | 128 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
-| Cart | 94 | 101 | In progress |
+| Cart | 95 | 101 | In progress |
 | Cashier | 46 | 47 | In progress |
-| CashierChip | 58 | 62 | In progress |
+| CashierChip | 59 | 62 | In progress |
 | Checkout | 44 | 57 | In progress |
 | Chip | 87 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
@@ -102,11 +104,11 @@ Reviewed **2272/2410** files; 138 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
-| Events | 76 | 81 | In progress |
+| Events | 77 | 81 | In progress |
 | Feedback | 13 | 15 | In progress |
 | FilamentAddressing | 15 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
-| FilamentAffiliates | 39 | 42 | In progress |
+| FilamentAffiliates | 40 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 1 | 1 | Reviewed |
 | FilamentCart | 26 | 31 | In progress |
@@ -145,24 +147,24 @@ Reviewed **2272/2410** files; 138 pending. Full coverage is not claimed.
 | Inventory | 90 | 98 | In progress |
 | Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
-| Membership | 23 | 24 | In progress |
+| Membership | 24 | 24 | Reviewed |
 | Moderation | 9 | 9 | Reviewed |
 | Orders | 67 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
-| Persons | 4 | 6 | In progress |
+| Persons | 5 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 46 | 53 | In progress |
+| Products | 47 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 6 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 26 | 36 | In progress |
+| Rewards | 27 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 69 | 73 | In progress |
-| Signals | 64 | 70 | In progress |
+| Signals | 65 | 70 | In progress |
 | Tax | 29 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
-| Vouchers | 51 | 56 | In progress |
+| Vouchers | 52 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2580,6 +2582,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Signals/Feature/AffiliatesIntegrationTest.php` | `c6aceb00cac3456ad38793ce3084f1db499c1b69` | Keep | Distinct attribution, conversion, forged event and duplicate delivery behaviors. |
 | `tests/src/Communications/ActionsTest.php` | `40205f8e08c4936bc791bb7caed5af03f0807e8b` | Keep | Independent delivery mutations, suppression lifecycle, owner references and sensitive payload redaction. |
 | `tests/src/Affiliates/Unit/AttributionConversionOwnerScopingTest.php` | `7d091f57dcdc11b40b85127cac9d1c43761c8ea0` | Keep | Distinct attribution/conversion owner boundary, corruption, hidden history, statistics and beneficiary locking. |
+
+| `tests/src/Events/CreateEventRegistrationsStepTest.php` | `299c2dd3fb5d13dd8baca367a559a45242f29e7f` | Consolidate | Removed duplicated purchaser contact-method fallback; broader snapshot test verifies email, phone and multiple participants. |
+| `tests/src/Membership/Unit/RegressionTest.php` | `902eb8ccfd981fbcb159b8d692b15006606091b3` | Consolidate | Merged pre-expiry validity and persisted expiry checks; corrected misleading test names. |
+| `tests/src/Products/Actions/ProductActionsTest.php` | `a6d6d78269dde71bf374634996e43202fea9e69e` | Consolidate | Combined identical draft activation scenarios, retaining publication and exact event count. |
+| `tests/src/Signals/Feature/IngestionTest.php` | `6aac2d46fc42b866abe109d957774918e9fb3a22` | Consolidate | Corrected name: fixture submits no client idempotency key; repeated-event semantics remain covered. |
+| `tests/src/Vouchers/Unit/VoucherWalletTest.php` | `8a4b9fc048ecce7c7519a9c8e9f9163b90890ab5` | Consolidate | Combined identical active/expired fixtures; retained both expiry and eligibility checks. |
+| `tests/src/FilamentAffiliates/Unit/ProcessAffiliatePayoutTest.php` | `878957c7370d351c104c2d4cf08ac08384964a46` | Keep | Distinct payout authorization, provider results, stale-response fencing, integrity and override paths. |
+| `tests/src/Rewards/Ledgers/RewardLedgerClosureTest.php` | `7a005491d2de3e238635b6b1fc6e9cf3ffc841c5` | Keep | Distinct reservation, debit and refund identity, frozen rules, corrected milestone and merit overrides. |
+| `tests/src/Cart/Feature/Engine/CartMergeSourceRaceTest.php` | `8e2d8c4486e7c21dcd6eb21452fb5b7f3333018d` | Keep | Independent real PostgreSQL races for source mutations, recreation and competing consumers. |
+| `tests/src/CashierChip/Unit/RenewSubscriptionsCommandTest.php` | `18ffa2e8b9f6a4e0f372bc9c5786f797c1dd8380` | Keep | Distinct charge quantities, zero and unknown prices, lease claims, token selection and transport recovery. |
+| `tests/src/Persons/PersonIntegrityGuardsTest.php` | `1019bc1b3cdccc21c6a1c7fcfc9c0b448f924129` | Keep | Independent validation, ownership, stale order, cancellation and atomic deletion guards. |
 
 ## Resume procedure
 
