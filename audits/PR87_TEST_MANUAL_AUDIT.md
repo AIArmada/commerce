@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **236/2420** files; 2184 pending. Full coverage is not claimed.
+Reviewed **256/2414** files; 2158 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -22,8 +22,8 @@ Reviewed **236/2420** files; 2184 pending. Full coverage is not claimed.
 | Cashier | 18 | 47 | In progress |
 | CashierChip | 0 | 62 | Pending |
 | Checkout | 12 | 57 | In progress |
-| Chip | 0 | 96 | Pending |
-| CommerceSupport | 0 | 76 | Pending |
+| Chip | 6 | 94 | In progress |
+| CommerceSupport | 1 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 0 | 34 | Pending |
@@ -41,10 +41,10 @@ Reviewed **236/2420** files; 2184 pending. Full coverage is not claimed.
 | FilamentAffiliates | 0 | 42 | Pending |
 | FilamentAuthz | 0 | 20 | Pending |
 | FilamentAuthzScoped | 0 | 1 | Pending |
-| FilamentCart | 0 | 31 | Pending |
+| FilamentCart | 6 | 31 | In progress |
 | FilamentCashier | 0 | 18 | Pending |
 | FilamentCashierChip | 0 | 10 | Pending |
-| FilamentChip | 4 | 9 | In progress |
+| FilamentChip | 5 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
@@ -61,7 +61,7 @@ Reviewed **236/2420** files; 2184 pending. Full coverage is not claimed.
 | FilamentOrders | 0 | 13 | Pending |
 | FilamentOrganizations | 5 | 5 | Reviewed |
 | FilamentPersons | 4 | 4 | Reviewed |
-| FilamentPricing | 0 | 19 | Pending |
+| FilamentPricing | 2 | 17 | In progress |
 | FilamentProducts | 0 | 18 | Pending |
 | FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
@@ -70,16 +70,16 @@ Reviewed **236/2420** files; 2184 pending. Full coverage is not claimed.
 | FilamentSeating | 3 | 3 | Reviewed |
 | FilamentShipping | 0 | 12 | Pending |
 | FilamentSignals | 0 | 17 | Pending |
-| FilamentTax | 0 | 14 | Pending |
+| FilamentTax | 1 | 12 | In progress |
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 0 | 31 | Pending |
 | Growth | 0 | 36 | Pending |
 | Inventory | 0 | 98 | Pending |
-| Jnt | 0 | 57 | Pending |
+| Jnt | 2 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 0 | 24 | Pending |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 0 | 72 | Pending |
+| Orders | 1 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 0 | 18 | Pending |
@@ -347,6 +347,43 @@ Reviewed **236/2420** files; 2184 pending. Full coverage is not claimed.
 | `tests/src/Events/Regression/SideEffectAndModeInheritanceTest.php` | `3a3a5b9d951c275b55bd3b205be49d282d539d1f` | Strengthen | Verify approval actually succeeds before deliberate rollback, preventing an unrelated exception from satisfying the regression; preserve inherited and cloned policies. |
 
 Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
+
+| `tests/src/FilamentChip/Feature/AccountTurnoverWidgetTest.php` | `a579cad36f040ee67caca5e4c64f6389db83ecd7` | Keep | Separate cold, warm, full failure, partial failure and company-data owner guards; retain remote-call counts and minor-unit mapping. |
+| `tests/src/FilamentCart/Unit/Pages/PagesTest.php` | `88c3069d0919fa5d1d61329559b693b15e3f3306` | Keep | Dashboard navigation configuration is a separate public page contract. |
+| `tests/src/FilamentCart/Unit/Resources/ResourcesTest.php` | `f80d601a38bdc1781cdeae008cb551d4c1be4366` | Keep | Checks all three resource registration surfaces; generic cart check overlaps partly with CartResourceConfigTest but item and condition surfaces remain independent. |
+| `tests/src/FilamentCart/Feature/Filament/CartResourceConfigTest.php` | `229d8aaa8b6b5d2c46347cceaf07bc16762387ff` | Keep | Actual navigation and route configuration, create denial and interval normalization. |
+| `tests/src/FilamentCart/Feature/Widgets/DashboardWidgetsTest.php` | `c8e0df84270883e201950211d8ba1b1f405e3548` | Keep | Uses snapshot subtotal rather than stale conflicting metadata; verifies formatted currency. |
+| `tests/src/FilamentCart/Unit/Events/EventsTest.php` | `9e10677ac4726a76c29bbc690f39538ade33bd6a` | Keep | Tests actual scalar snapshot payload across four different event types; cross-package placement merits separate infrastructure review. |
+| `tests/src/FilamentCart/Unit/Listeners/ApplyGlobalConditionsStateGuardTest.php` | `13d70c6a025400d784331801103183f5bb8049ca` | Keep | Protects against process-static request state leakage; source guard remains pending comparison with behavioral cart regressions. |
+| `tests/src/Chip/Unit/Enums/AdditionalEnumsTest.php` | `da39af578a6e891c5c9abaf678b0a08ab6498d27` | Keep | Rejects undocumented billing event and recognizes purchase events. |
+| `tests/src/Chip/Unit/Enums/FpxBankTest.php` | `be2ea36a8e866666030fc878bcbacb7de1726fc1` | Keep | Case normalization and unknown-code rejection. |
+| `tests/src/Chip/Unit/Enums/RequestClientDetailTest.php` | `e889fa3529acd27b81bd2d902d7e8e8a9ffa2664` | Keep | Exact provider-facing field values and order. |
+| `tests/src/Chip/Unit/Enums/SendInstructionStateTest.php` | `14465e65eb37733afe1557db0677b13d1097c2c0` | Keep | Deletion eligibility positive and terminal-state negative cases. |
+| `tests/src/Jnt/Unit/Facades/JntExpressFacadeTest.php` | `38ca8c97f39369a0223e3a26fbdf534790a97abc` | Keep | Actual facade binding and service alias. |
+| `tests/src/Jnt/Unit/Cart/ConditionProviderRegistryTest.php` | `a3154e3baa5fd2fc3ae14574f564ba9547cd4eee` | Keep | Cross-package service registration contract. |
+| `tests/src/Orders/ConfigurationTest.php` | `b60acbe4db1423f92c40fc5725b6615c34939936` | Keep | Public invoice company contact settings; not a framework assertion. |
+| `tests/src/CommerceSupport/Architecture/MonorepoTestLayoutTest.php` | `9329a1c218f5ac7f80143be75ab36bf764a26aeb` | Keep | Monorepo-specific directory boundary. |
+| `tests/src/Chip/Unit/Gateways/ChipWebhookHandlerTest.php` | `853f70b7c442bf9cb3b09ec640f6cf5c7edcd8a3` | Keep | Direct DTO signature verification, invalid/missing input, status mappings and related-purchase refund handling; distinct from HTTP request mapper boundary. |
+| `tests/src/FilamentPricing/Unit/Resources/PriceListResourceTest.php` | `113006591b4ff4f8675145494e01642620ee4748` | Keep | Actual resource table columns, pages and relation-manager registration. |
+| `tests/src/Chip/Unit/FacadesAndGatewaysTest.php` | `13e6ea9cf5fbf74d2dc957a918f9b7d261525933` | Consolidate | Co-locate real facade bindings; parameterize all eight HTTP request event-type cases, including blocked status and original missing-ID cases; preserve signature forwarding, parsed payload, metadata and refund. |
+| `tests/src/FilamentTax/Unit/Resources/TaxResourcesTest.php` | `0b7cdcfeac8830ece688d738a3d04955ac8d085d` | Consolidate | Parameterize class, rate and zone forms, exact column and page expectations; retain zone relation-manager contract. |
+| `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php` | `10b091a92253108fedff2569fb8851872b9c8097` | Consolidate | Build each real manager table once and retain form, columns and morph eager-load assertions. |
+
+Removed after full review: `tests/src/Chip/Unit/Facades/ChipFacadeTest.php` (blob `9d8fe9623b420030695621236e1d46d8c63a59db`); assertions retained in `tests/src/Chip/Unit/FacadesAndGatewaysTest.php`.
+
+Removed after full review: `tests/src/Chip/Unit/Facades/ChipSendFacadeTest.php` (blob `7415f2736cd9efb92728c46bdab62e2cd1a9faff`); assertions retained in `tests/src/Chip/Unit/FacadesAndGatewaysTest.php`.
+
+Removed after full review: `tests/src/FilamentTax/Unit/Resources/TaxClassResourceTest.php` (blob `8046306ebd4e929a87fd7ca8cda2f1f0f6111641`); assertions retained in `tests/src/FilamentTax/Unit/Resources/TaxResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentTax/Unit/Resources/TaxRateResourceTest.php` (blob `06a4b68c26c0e12b1060335611ff2228e1079731`); assertions retained in `tests/src/FilamentTax/Unit/Resources/TaxResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentTax/Unit/Resources/TaxZoneResourceTest.php` (blob `db0f92f6fa70aefd47f09cc15a61678f69bbfe92`); assertions retained in `tests/src/FilamentTax/Unit/Resources/TaxResourcesTest.php`.
+
+Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/PricesRelationManagerTest.php` (blob `359905d6b7b87c9fe5408d6c7f9e1b4966f17356`); assertions retained in `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php`.
+
+Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/TiersRelationManagerTest.php` (blob `12130cb32b193f687fc8bba1b2f3a06dfd4e2ac6`); assertions retained in `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php`.
+
+Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationTableEagerLoadTest.php` (blob `79219e848406de99eabc6ab6d8000c50d6f7e39e`); assertions retained in `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php`.
 
 ## Resume procedure
 

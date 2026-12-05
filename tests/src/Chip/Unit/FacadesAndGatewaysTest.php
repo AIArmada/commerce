@@ -5,10 +5,12 @@ declare(strict_types=1);
 use AIArmada\Chip\Data\PaymentData;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Facades\Chip;
+use AIArmada\Chip\Facades\ChipSend;
 use AIArmada\Chip\Gateways\ChipGateway;
 use AIArmada\Chip\Gateways\ChipPaymentIntent;
 use AIArmada\Chip\Gateways\ChipWebhookHandler;
 use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\Chip\Services\ChipSendService;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus;
 use AIArmada\CommerceSupport\EntryPoints\Http\WebhookRequestMapper;
@@ -16,6 +18,21 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 
 describe('Chip Facade', function (): void {
+    it('resolves the configured collect service through the facade', function (): void {
+        config()->set('chip.collect.api_key', 'collect-key');
+        config()->set('chip.collect.brand_id', 'brand-123');
+
+        expect(Chip::getFacadeRoot())->toBe(app(ChipCollectService::class));
+    });
+
+    it('resolves the configured send service through the facade', function (): void {
+        config()->set('chip.send.api_key', 'test-key');
+        config()->set('chip.send.api_secret', 'test-secret');
+        config()->set('chip.send.environment', 'sandbox');
+
+        expect(ChipSend::getFacadeRoot())->toBe(app(ChipSendService::class));
+    });
+
     it('uses the configured webhook route', function (): void {
         foreach (['/chip/webhooks', '/custom/chip/hook'] as $route) {
             Config::set('chip.webhooks.route', $route);
@@ -23,7 +40,6 @@ describe('Chip Facade', function (): void {
             expect(Chip::webhookUrl())->toContain($route);
         }
     });
-
 });
 
 describe('ChipWebhookHandler', function (): void {
@@ -38,78 +54,26 @@ describe('ChipWebhookHandler', function (): void {
     });
 
     describe('getEventType', function (): void {
-        it('returns the documented purchase.paid event type', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'id' => 'purchase-123',
-                'event_type' => 'purchase.paid',
-                'status' => 'paid',
-            ]));
+        it('returns the documented event type without deriving it from status', function (string $eventType, string $status): void {
+            $payload = ['event_type' => $eventType, 'status' => $status];
 
-            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.paid');
-        });
+            if ($eventType === 'purchase.paid') {
+                $payload['id'] = 'purchase-123';
+            }
 
-        it('returns the documented purchase.cancelled event type', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'event_type' => 'purchase.cancelled',
-                'status' => 'cancelled',
-            ]));
+            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode($payload));
 
-            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.cancelled');
-        });
-
-        it('returns the documented purchase.payment_failure event type', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'event_type' => 'purchase.payment_failure',
-                'status' => 'error',
-            ]));
-
-            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.payment_failure');
-        });
-
-        it('does not derive an event type from a blocked status', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'event_type' => 'purchase.payment_failure',
-                'status' => 'blocked',
-            ]));
-
-            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.payment_failure');
-        });
-
-        it('returns the documented purchase.hold event type', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'event_type' => 'purchase.hold',
-                'status' => 'hold',
-            ]));
-
-            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.hold');
-        });
-
-        it('returns the documented purchase.preauthorized event type', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'event_type' => 'purchase.preauthorized',
-                'status' => 'preauthorized',
-            ]));
-
-            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.preauthorized');
-        });
-
-        it('returns the documented purchase.pending_execute event type', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'event_type' => 'purchase.pending_execute',
-                'status' => 'pending_execute',
-            ]));
-
-            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.pending_execute');
-        });
-
-        it('returns the documented purchase.pending_refund event type', function (): void {
-            $request = Request::create('/webhook', 'POST', [], [], [], [], json_encode([
-                'event_type' => 'purchase.pending_refund',
-                'status' => 'pending_refund',
-            ]));
-
-            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe('purchase.pending_refund');
-        });
+            expect($this->handler->getEventType(WebhookRequestMapper::fromRequest($request)))->toBe($eventType);
+        })->with([
+            ['purchase.paid', 'paid'],
+            ['purchase.cancelled', 'cancelled'],
+            ['purchase.payment_failure', 'error'],
+            ['purchase.payment_failure', 'blocked'],
+            ['purchase.hold', 'hold'],
+            ['purchase.preauthorized', 'preauthorized'],
+            ['purchase.pending_execute', 'pending_execute'],
+            ['purchase.pending_refund', 'pending_refund'],
+        ]);
     });
 
     describe('verifyWebhook', function (): void {
@@ -184,7 +148,6 @@ describe('ChipPaymentIntent', function (): void {
 
         expect($intent->getMetadata())->toBe(['order_id' => 123]);
     });
-
 });
 
 describe('ChipGateway', function (): void {
