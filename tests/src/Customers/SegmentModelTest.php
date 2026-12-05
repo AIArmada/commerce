@@ -70,7 +70,7 @@ describe('Segment Model', function (): void {
 
     describe('Relationships', function (): void {
 
-        it('can add customers', function (): void {
+        it('can add and remove customers', function (): void {
             $segment = Segment::create([
                 'name' => 'With Customers ' . uniqid(),
                 'slug' => 'with-customers-' . uniqid(),
@@ -87,26 +87,11 @@ describe('Segment Model', function (): void {
 
             expect($segment->customers)->toHaveCount(1)
                 ->and($segment->customers->first()->id)->toBe($customer->id);
-        });
 
-        it('can remove customers', function (): void {
-            $segment = Segment::create([
-                'name' => 'Remove Customer ' . uniqid(),
-                'slug' => 'remove-customer-' . uniqid(),
-            ]);
-
-            $customer = Customer::create([
-                'first_name' => 'To',
-                'last_name' => 'Remove',
-                'email' => 'to-remove-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
-
-            app(AssignCustomerToSegment::class)->execute($customer, $segment);
             app(RemoveCustomerFromSegment::class)->execute($customer, $segment);
-
-            expect($segment->fresh()->customers)->toHaveCount(0);
+            expect($segment->fresh()->customers)->toBeEmpty();
         });
+
     });
 
     describe('Helpers', function (): void {

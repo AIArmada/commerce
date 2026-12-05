@@ -127,7 +127,8 @@ describe('AffiliateCommissionTemplate Model', function (): void {
         $default = AffiliateCommissionTemplate::getDefault();
 
         expect($default)->not->toBeNull()
-            ->and($default->name)->toBe('Default Template');
+            ->and($default->name)->toBe('Default Template')
+            ->and(AffiliateCommissionTemplate::default()->pluck('name')->all())->toBe(['Default Template']);
     });
 
     it('getDefault returns null when no default template', function (): void {
@@ -165,29 +166,6 @@ describe('AffiliateCommissionTemplate Model', function (): void {
 
         expect($activeTemplates)->toHaveCount(1)
             ->and($activeTemplates->first()->name)->toBe('Active Template');
-    });
-
-    it('scope default filters correctly', function (): void {
-        AffiliateCommissionTemplate::create([
-            'name' => 'Not Default',
-            'slug' => 'not-default',
-            'is_default' => false,
-            'is_active' => true,
-            'rules' => [],
-        ]);
-
-        AffiliateCommissionTemplate::create([
-            'name' => 'Default Template',
-            'slug' => 'default',
-            'is_default' => true,
-            'is_active' => true,
-            'rules' => [],
-        ]);
-
-        $defaultTemplates = AffiliateCommissionTemplate::default()->get();
-
-        expect($defaultTemplates)->toHaveCount(1)
-            ->and($defaultTemplates->first()->name)->toBe('Default Template');
     });
 
     it('getCommissionRules returns rules array', function (): void {

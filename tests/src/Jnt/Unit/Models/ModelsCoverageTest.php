@@ -201,14 +201,8 @@ describe('JntOrderParcel model', function (): void {
         $parcel->height = '30';
 
         expect($parcel->getVolume())->toBe(6000.0);
-    });
 
-    it('returns null volume when dimensions missing', function (): void {
-        $parcel = new JntOrderParcel;
-        $parcel->length = '10';
         $parcel->width = null;
-        $parcel->height = '30';
-
         expect($parcel->getVolume())->toBeNull();
     });
 

@@ -36,6 +36,9 @@ describe('TaxExemption', function (): void {
         $this->assertInstanceOf(TaxExemption::class, $exemption);
         $this->assertEquals('customer-123', $exemption->exemptable_id);
         $this->assertEquals('Non-profit organization', $exemption->reason);
+        $this->assertInstanceOf(TaxZone::class, $exemption->taxZone);
+        $this->assertEquals($zone->id, $exemption->taxZone->id);
+        $this->assertEquals('App\\Models\\Customer', $exemption->exemptable_type);
         $this->assertInstanceOf(ApprovedState::class, $exemption->status);
     });
 
@@ -155,28 +158,6 @@ describe('TaxExemption', function (): void {
         $this->assertCount(2, $zone1Exemptions);
         $this->assertCount(1, $zone2Exemptions);
         $this->assertEquals('All zones', $zone2Exemptions->first()->reason);
-    });
-
-    it('relationships', function (): void {
-        $zone = TaxZone::create([
-            'name' => 'Test Zone',
-            'code' => 'TEST',
-            'is_active' => true,
-        ]);
-
-        $exemption = TaxExemption::create([
-            'exemptable_id' => 'customer-123',
-            'exemptable_type' => 'App\\Models\\Customer',
-            'tax_zone_id' => $zone->id,
-            'reason' => 'Test exemption',
-            'status' => ApprovedState::class,
-        ]);
-
-        $this->assertInstanceOf(TaxZone::class, $exemption->taxZone);
-        $this->assertEquals($zone->id, $exemption->taxZone->id);
-
-        $this->assertEquals('customer-123', $exemption->exemptable_id);
-        $this->assertEquals('App\\Models\\Customer', $exemption->exemptable_type);
     });
 
     it('is active method', function (): void {

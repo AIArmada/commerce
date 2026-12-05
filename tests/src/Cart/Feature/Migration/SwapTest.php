@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Cart\CartManager;
 use AIArmada\Cart\Conditions\ConditionTarget;
-use AIArmada\Cart\Facades\Cart;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMigrationService;
 use AIArmada\Cart\Features\LiveCart\Persistence\DatabaseStorage;
 use AIArmada\Cart\Storage\CartRevision;
@@ -77,8 +76,7 @@ it('refuses to swap when the target identifier already holds a cart', function (
             'name' => 'user_discount',
             'type' => 'discount',
             'target' => 'cart@cart_subtotal/aggregate',
-            'target_definition' => conditionTargetDefinition('cart@cart_subtotal/aggregate'),
-            'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
+                'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
             'value' => '15%',
         ],
     ];
@@ -128,8 +126,7 @@ it('transfers source cart when target cart does not exist', function (): void {
             'name' => 'discount',
             'type' => 'discount',
             'target' => 'cart@cart_subtotal/aggregate',
-            'target_definition' => conditionTargetDefinition('cart@cart_subtotal/aggregate'),
-            'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
+                'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
             'value' => '10%',
         ],
     ];
@@ -172,27 +169,8 @@ it('swaps even when source cart is empty', function (): void {
 });
 
 it('returns false when swapping non-existent cart', function (): void {
-    $connection = app('db')->connection();
-    $connection->getSchemaBuilder()->dropIfExists('carts_swap_test_3');
-    $connection->getSchemaBuilder()->create('carts_swap_test_3', function ($table): void {
-        $table->uuid('id')->primary();
-        $table->string('identifier')->index();
-        $table->string('owner_type')->nullable();
-        $table->string('owner_id')->nullable();
-        $table->string('owner_scope')->default('global');
-        $table->string('instance')->default('default')->index();
-        $table->longText('items')->nullable();
-        $table->longText('conditions')->nullable();
-        $table->longText('metadata')->nullable();
-        $table->timestamp('expires_at')->nullable()->index();
-        $table->timestamps();
-        $table->unique(['owner_scope', 'identifier', 'instance']);
-    });
+    $result = $this->cartMigration->swap('non_existent_session', 'user_42', 'default');
 
-    $storage = new DatabaseStorage($connection, 'carts_swap_test_3');
-    $migration = new CartMigrationService;
-
-    $result = $migration->swap('non_existent_session', 'user_42', 'default');
     expect($result)->toBeFalse();
 });
 
