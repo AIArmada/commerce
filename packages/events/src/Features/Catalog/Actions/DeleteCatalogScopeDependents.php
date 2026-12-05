@@ -23,11 +23,13 @@ use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventRevision;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Events\Features\Catalog\Support\EventDeletionScope;
 use AIArmada\Events\Platform\ExtensionRegistry;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class DeleteCatalogScopeDependents
 {
@@ -75,8 +77,10 @@ final class DeleteCatalogScopeDependents
 
         DB::transaction(function () use ($scopeType, $scopeId, $column, $morphClass): void {
             if ($scopeType === 'event') {
-                $this->deleteThroughModels(ModelResolver::occurrenceClass(), 'event_id', $scopeId);
-                $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_id', $scopeId);
+                app(EventDeletionScope::class)->whileDeleting($scopeId, function () use ($scopeId): void {
+                    $this->deleteThroughModels(ModelResolver::occurrenceClass(), 'event_id', $scopeId);
+                    $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_id', $scopeId);
+                });
             }
 
             if ($scopeType === 'occurrence') {
@@ -106,7 +110,9 @@ final class DeleteCatalogScopeDependents
             ->where($column, $scopeId)
             ->chunkById(200, function (iterable $children): void {
                 foreach ($children as $child) {
-                    $child->delete();
+                    if (! $child->delete()) {
+                        throw new RuntimeException('Event dependent deletion was vetoed.');
+                    }
                 }
             });
     }
@@ -122,7 +128,9 @@ final class DeleteCatalogScopeDependents
             ->where('seriesable_id', $scopeId)
             ->chunkById(200, function (iterable $children): void {
                 foreach ($children as $child) {
-                    $child->delete();
+                    if (! $child->delete()) {
+                        throw new RuntimeException('Event dependent deletion was vetoed.');
+                    }
                 }
             });
     }
