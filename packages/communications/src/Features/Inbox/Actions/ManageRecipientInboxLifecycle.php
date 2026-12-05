@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Communications\Features\Inbox\Actions;
 
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
-use AIArmada\Communications\Features\RecipientRouting\Api\RecipientLifecycleGuard;
+use AIArmada\Communications\Platform\RecipientReferenceGuard;
+use AIArmada\Communications\Platform\RecipientSnapshotRowGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -13,7 +14,7 @@ use RuntimeException;
 
 final readonly class ManageRecipientInboxLifecycle
 {
-    public function __construct(private RecipientLifecycleGuard $recipients) {}
+    public function __construct(private RecipientReferenceGuard $recipients, private RecipientSnapshotRowGuard $rows) {}
 
     /** @return list<array<string, mixed>> */
     public function snapshot(Model $recipient): array
@@ -37,7 +38,7 @@ final readonly class ManageRecipientInboxLifecycle
     {
         $this->transaction($recipient, function (Model $locked) use ($snapshot): void {
             foreach ($snapshot as $row) {
-                if (! $this->recipients->matches($locked, $row, NotificationInbox::ownerScopeConfig()) || NotificationInbox::forOwner()->whereKey($row['id'])->exists()) {
+                if (! $this->rows->matches($locked, $row, NotificationInbox::ownerScopeConfig()) || NotificationInbox::forOwner()->whereKey($row['id'])->exists()) {
                     continue;
                 }
 

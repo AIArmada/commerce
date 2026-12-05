@@ -6,7 +6,7 @@ namespace AIArmada\Communications\Features\RecipientRouting\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
-use AIArmada\Communications\Features\RecipientRouting\Queries\RecipientReferenceGuard;
+use AIArmada\Communications\Platform\RecipientReferenceGuard;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;

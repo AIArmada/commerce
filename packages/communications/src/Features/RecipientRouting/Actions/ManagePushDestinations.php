@@ -6,7 +6,7 @@ namespace AIArmada\Communications\Features\RecipientRouting\Actions;
 
 use AIArmada\Communications\Features\RecipientRouting\Data\PushDestinationData;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
-use AIArmada\Communications\Features\RecipientRouting\Queries\RecipientReferenceGuard;
+use AIArmada\Communications\Platform\RecipientReferenceGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;

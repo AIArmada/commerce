@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Communications\Features\RecipientRouting\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
-use AIArmada\Communications\Features\RecipientRouting\Queries\RecipientReferenceGuard;
+use AIArmada\Communications\Platform\RecipientReferenceGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -18,7 +19,7 @@ final readonly class SaveRecipientPreference
 {
     public function __construct(private RecipientReferenceGuard $recipients) {}
 
-    /** @param array<string, mixed> $attributes */
+    /** @param  array<string, mixed> $attributes */
     public function create(Model $recipient, array $attributes): CommunicationPreference
     {
         $record = new CommunicationPreference;
@@ -39,7 +40,7 @@ final readonly class SaveRecipientPreference
         });
     }
 
-    /** @param array<string, mixed> $attributes */
+    /** @param  array<string, mixed> $attributes */
     public function update(Model $recipient, CommunicationPreference $record, array $attributes): CommunicationPreference
     {
         return $record->getConnection()->transaction(function () use ($recipient, $attributes, $record): CommunicationPreference {
@@ -104,7 +105,7 @@ final readonly class SaveRecipientPreference
                 $record->fill($key->attributes());
                 $config = CommunicationPreference::ownerScopeConfig();
                 if ($config->enabled) {
-                    $owner = \AIArmada\CommerceSupport\Support\OwnerContext::resolveConfigured($config);
+                    $owner = OwnerContext::resolveConfigured($config);
                     if ($owner !== null) {
                         $record->assignOwner($owner);
                     }

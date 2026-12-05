@@ -6,7 +6,7 @@ namespace AIArmada\Communications\Features\RecipientRouting\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
-use AIArmada\Communications\Features\RecipientRouting\Queries\RecipientReferenceGuard;
+use AIArmada\Communications\Platform\RecipientReferenceGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -16,7 +16,7 @@ final readonly class SaveRecipientDestination
 {
     public function __construct(private RecipientReferenceGuard $recipients) {}
 
-    /** @param array<string, mixed> $attributes */
+    /** @param  array<string, mixed> $attributes */
     public function create(Model $recipient, array $attributes, string $status = 'active'): CommunicationDestination
     {
         $record = new CommunicationDestination;
@@ -40,7 +40,7 @@ final readonly class SaveRecipientDestination
         });
     }
 
-    /** @param array<string, mixed> $attributes */
+    /** @param  array<string, mixed> $attributes */
     public function update(Model $recipient, CommunicationDestination $record, array $attributes, ?string $status = null): CommunicationDestination
     {
         return $record->getConnection()->transaction(function () use ($recipient, $attributes, $record, $status): CommunicationDestination {

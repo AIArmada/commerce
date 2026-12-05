@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Communications\Features\RecipientRouting\Queries;
+namespace AIArmada\Communications\Platform;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 final readonly class RecipientSnapshotRowGuard
 {
-    /** @param array<string, mixed> $row */
+    /** @param  array<string, mixed> $row */
     public function matches(Model $recipient, array $row, OwnerScopeConfig $config): bool
     {
         if (! is_string($row['id'] ?? null) || ! Str::isUuid($row['id'])

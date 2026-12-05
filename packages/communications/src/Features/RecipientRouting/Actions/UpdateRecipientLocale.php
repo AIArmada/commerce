@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Communications\Features\RecipientRouting\Actions;
 
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
-use AIArmada\Communications\Features\RecipientRouting\Queries\RecipientReferenceGuard;
+use AIArmada\Communications\Platform\RecipientReferenceGuard;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
