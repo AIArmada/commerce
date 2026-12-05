@@ -18,10 +18,12 @@ class DuneCoverageTests(unittest.TestCase):
             path = self.package / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
+        (self.package / "tools/arch-writes.php").touch()
         self.manifest = {
             "scripts": {
                 "arch:boundaries": "@php tools/package-check.php",
                 "arch:writes": ["@php tools/arch-writes.php"],
+                "arch:check": ["@arch:boundaries", "@arch:writes"],
             },
         }
 
@@ -34,6 +36,22 @@ class DuneCoverageTests(unittest.TestCase):
                 with self.subTest(name=name, value=value):
                     scripts = {**self.manifest["scripts"], name: value}
                     self.assertTrue(coverage.coverage_errors(self.package, {"scripts": scripts}))
+
+    def test_real_invocations_required(self):
+        for name, commands in (
+            ("arch:boundaries", ["echo ok", "@php tools/package-check.php --diff-base=main", "@php tools/package-check.php || true"]),
+            ("arch:writes", ["echo ok", "@php tools/arch-writes.php --skip", "@php ../../vendor/bin/phpstan analyse --no-progress"]),
+            ("arch:check", [[], ["@arch:boundaries"], ["@arch:writes", "@arch:boundaries"]]),
+        ):
+            for command in commands:
+                with self.subTest(name=name, command=command):
+                    scripts = {**self.manifest["scripts"], name: command}
+                    self.assertTrue(coverage.coverage_errors(self.package, {"scripts": scripts}))
+        for suffix in ([], ["--debug"]):
+            scripts = {**self.manifest["scripts"], "arch:writes": " ".join(coverage.DIRECT_WRITE + suffix)}
+            self.assertEqual(coverage.coverage_errors(self.package, {"scripts": scripts}), [])
+        (self.package / "tools/arch-writes.php").unlink()
+        self.assertTrue(coverage.coverage_errors(self.package, self.manifest))
 
     def test_missing_checker(self):
         for name in coverage.REQUIRED_FILES:

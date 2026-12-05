@@ -3,6 +3,11 @@ import pathlib
 import shlex
 import subprocess
 import sys
+import importlib.util
+
+spec = importlib.util.spec_from_file_location("dune_coverage", pathlib.Path(__file__).with_name("check-dune-coverage.py"))
+coverage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(coverage)
 
 
 def run_command(package, name, args):
@@ -34,27 +39,16 @@ def run_command(package, name, args):
 
 def main():
     package = pathlib.Path(sys.argv[1])
-    scripts = json.loads((package / "composer.json").read_text()).get("scripts", {})
+    manifest = json.loads((package / "composer.json").read_text())
+    errors = coverage.coverage_errors(package, manifest)
+    if errors:
+        print("\n".join(errors), file=sys.stderr, flush=True)
+        return 1
+    invocations, _ = coverage.architecture_invocations(package, manifest["scripts"])
     failed = False
-    for name in ("arch:boundaries", "arch:writes"):
-        if not scripts.get(name):
-            print(f"[{package.name} {name}] missing architecture script", file=sys.stderr)
+    for name, args in invocations.items():
+        if run_command(package, name, args):
             failed = True
-            continue
-        commands = scripts[name] if isinstance(scripts[name], list) else [scripts[name]]
-        parsed = [shlex.split(command) for command in commands]
-        if all(args and args[0] == "@php" and not any(
-            arg in ("&&", "||", "|", ";", ">", "<") for arg in args
-        ) for args in parsed):
-            invocations = [["php", *args[1:]] for args in parsed]
-        else:
-            # Execute complex Composer definitions once, without repeating
-            # any earlier direct commands from the same script.
-            invocations = [["composer", name]]
-        for args in invocations:
-            if run_command(package, name, args):
-                failed = True
-                break
     return int(failed)
 
 

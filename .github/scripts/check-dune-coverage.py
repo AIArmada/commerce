@@ -11,6 +11,44 @@ REQUIRED_FILES = (
     "tools/Architecture/PackageOwnedWriteRule.php",
 )
 
+DIRECT_WRITE = [
+    "@php", "../../vendor/bin/phpstan", "analyse", "-c",
+    "tools/package-phpstan.neon",
+    "--autoload-file=tools/Architecture/PackageOwnedWriteRule.php",
+    "--no-progress",
+]
+BOUNDARY = ["@php", "tools/package-check.php"]
+WRAPPER = ["@php", "tools/arch-writes.php"]
+
+
+def architecture_invocations(package, scripts):
+    errors = []
+    invocations = {}
+    for name in ARCH_SCRIPTS:
+        commands = scripts.get(name)
+        commands = [commands] if isinstance(commands, str) else commands
+        if not isinstance(commands, list) or len(commands) != 1 or not isinstance(commands[0], str):
+            errors.append(f"{package.name}: expected one canonical invocation for {name}")
+            continue
+        try:
+            args = shlex.split(commands[0])
+        except ValueError as error:
+            errors.append(f"{package.name}: invalid invocation in {name}: {error}")
+            continue
+        if name == "arch:boundaries":
+            allowed = args == BOUNDARY
+        elif args == WRAPPER:
+            allowed = (package / "tools/arch-writes.php").is_file()
+        else:
+            allowed = args in (DIRECT_WRITE, DIRECT_WRITE + ["--debug"])
+        if not allowed:
+            errors.append(f"{package.name}: noncanonical or missing checker invocation for {name}")
+            continue
+        invocations[name] = ["php", *args[1:]]
+    if scripts.get("arch:check") != ["@arch:boundaries", "@arch:writes"]:
+        errors.append(f"{package.name}: arch:check must invoke boundaries and writes in order")
+    return invocations, errors
+
 
 def coverage_errors(package, manifest):
     errors = []
@@ -20,22 +58,11 @@ def coverage_errors(package, manifest):
     if package.name == "csuite":
         if manifest.get("type") != "metapackage":
             errors.append("csuite: expected Composer metapackage")
-        if any(name in scripts for name in ARCH_SCRIPTS):
+        if any(name in scripts for name in (*ARCH_SCRIPTS, "arch:check")):
             errors.append("csuite: metapackage must not declare runtime architecture scripts")
         return errors
-    for name in ARCH_SCRIPTS:
-        commands = scripts.get(name)
-        commands = [commands] if isinstance(commands, str) else commands
-        if not isinstance(commands, list) or not commands or any(
-            not isinstance(command, str) or not command.strip() for command in commands
-        ):
-            errors.append(f"{package.name}: missing or empty Composer script {name}")
-            continue
-        try:
-            if any(not shlex.split(command) for command in commands):
-                errors.append(f"{package.name}: empty invocation in {name}")
-        except ValueError as error:
-            errors.append(f"{package.name}: invalid invocation in {name}: {error}")
+    _, invocation_errors = architecture_invocations(package, scripts)
+    errors.extend(invocation_errors)
     for path in REQUIRED_FILES:
         if not (package / path).is_file():
             errors.append(f"{package.name}: missing {path}")
