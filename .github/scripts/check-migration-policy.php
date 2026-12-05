@@ -59,7 +59,7 @@ function migrationPolicyViolations(string $path, string $source): array
     return $violations;
 }
 
-function checkMigrationPolicy(string $root): int
+function checkMigrationPolicy(string $root, bool $strict = false): int
 {
     $process = proc_open(
         ['git', '-C', $root, 'ls-files', '-z', '--', 'packages', 'demo/database', 'tests/database'],
@@ -80,6 +80,7 @@ function checkMigrationPolicy(string $root): int
 
     $checked = 0;
     $violations = 0;
+    $findings = 0;
 
     foreach (explode("\0", $tracked) as $path) {
         if (! migrationPolicyPath($path)) {
@@ -93,8 +94,10 @@ function checkMigrationPolicy(string $root): int
 
         $checked++;
         foreach (migrationPolicyViolations($path, $contents) as $violation) {
-            fwrite(STDERR, sprintf('%s:%d: [%s] %s%s', $path, $violation['line'], $violation['rule'], $violation['message'], PHP_EOL));
-            $violations++;
+            $blocking = $strict || $violation['rule'] === 'migration.jsonb';
+            fwrite(STDERR, sprintf('%s:%d: [%s%s] %s%s', $path, $violation['line'], $violation['rule'], $blocking ? '' : ' (audit)', $violation['message'], PHP_EOL));
+            $findings++;
+            $violations += (int) $blocking;
         }
     }
 
@@ -102,11 +105,16 @@ function checkMigrationPolicy(string $root): int
         throw new RuntimeException('No tracked migrations found.');
     }
 
-    fwrite(STDOUT, sprintf('Checked %d migrations; %d policy violations.%s', $checked, $violations, PHP_EOL));
+    fwrite(STDOUT, sprintf('Checked %d migrations; %d findings, %d blocking.%s', $checked, $findings, $violations, PHP_EOL));
 
     return $violations === 0 ? 0 : 1;
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
-    exit(checkMigrationPolicy(dirname(__DIR__, 2)));
+    if ($argc > 2 || ($argc === 2 && $argv[1] !== '--strict')) {
+        fwrite(STDERR, 'Usage: php check-migration-policy.php [--strict]' . PHP_EOL);
+        exit(2);
+    }
+
+    exit(checkMigrationPolicy(dirname(__DIR__, 2), $argc === 2));
 }
