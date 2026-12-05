@@ -43,7 +43,8 @@ describe('AffiliatePayout Model', function (): void {
             ->and($payout->status)->toBeInstanceOf(PendingPayout::class)
             ->and($payout->total_minor)->toBe(50000)
             ->and($payout->conversion_count)->toBe(5)
-            ->and($payout->currency)->toBe('USD');
+            ->and($payout->currency)->toBe('USD')
+            ->and($payout->external_reference)->toBeNull();
     });
 
     it('has polymorphic payee relationship', function (): void {
@@ -86,21 +87,6 @@ describe('AffiliatePayout Model', function (): void {
             ->and($history->forPayout($payout->id))->toHaveCount(1);
     });
 
-    it('returns affiliate accessor when payee is affiliate', function (): void {
-        $payout = AffiliatePayout::create([
-            'reference' => 'PAY-' . uniqid(),
-            'payee_type' => Affiliate::class,
-            'payee_id' => $this->affiliate->id,
-            'status' => PendingPayout::class,
-            'total_minor' => 50000,
-            'conversion_count' => 5,
-            'currency' => 'USD',
-        ]);
-
-        expect($payout->payee)->toBeInstanceOf(Affiliate::class)
-            ->and($payout->payee->id)->toBe($this->affiliate->id);
-    });
-
     it('stores payout total in minor units', function (): void {
         $payout = AffiliatePayout::create([
             'reference' => 'PAY-' . uniqid(),
@@ -128,20 +114,6 @@ describe('AffiliatePayout Model', function (): void {
         ]);
 
         expect($payout->external_reference)->toBe('EXT-REF-123');
-    });
-
-    it('returns null external_reference when not set', function (): void {
-        $payout = AffiliatePayout::create([
-            'reference' => 'PAY-' . uniqid(),
-            'payee_type' => Affiliate::class,
-            'payee_id' => $this->affiliate->id,
-            'status' => PendingPayout::class,
-            'total_minor' => 50000,
-            'conversion_count' => 5,
-            'currency' => 'USD',
-        ]);
-
-        expect($payout->external_reference)->toBeNull();
     });
 
     it('casts metadata as array', function (): void {
