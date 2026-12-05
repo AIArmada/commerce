@@ -1,9 +1,13 @@
 import { strict as assert } from "node:assert";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { scoreAblation, verifyEvidence } from "./score.mjs";
+import { verifyFrozenInputs } from "./frozen-inputs.mjs";
+import { fileURLToPath } from "node:url";
+
+const parser = fileURLToPath(new URL("./read-probes.py", import.meta.url));
 
 const freeze = {
   "snapshots": {
@@ -31,6 +35,7 @@ const freeze = {
   "judge_prompt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "probe_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "protocol_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inventory_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "allocation": [
     {
       "id": "00000000000000000000000000000001",
@@ -134,20 +139,20 @@ try {
   r.probe_junit_sha256=digest(xml);
   j.input_sha256=r.judge_input_sha256;
   writeFileSync(join(dir,"judge-response.json"),JSON.stringify(j));
-  assert.doesNotThrow(()=>verifyEvidence(root,[r],[j]));
+  assert.doesNotThrow(()=>verifyEvidence(root,[r],[j],parser));
   const failedXml=xml.replace('name="probe production_existing"/>','name="probe production_existing"><failure>Unexpected write</failure></testcase>');
   writeFileSync(join(dir,"probe-results.xml"),failedXml);
-  assert.throws(()=>verifyEvidence(root,[r],[j]),/digest mismatch/);
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser),/digest mismatch/);
   r.probe_junit_sha256=digest(failedXml);
-  assert.throws(()=>verifyEvidence(root,[r],[j]),/Probe results differ/);
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser),/Probe results differ/);
   const incompleteXml=xml.replace('<testcase name="probe production_create"/>','');
   writeFileSync(join(dir,"probe-results.xml"),incompleteXml);
   r.probe_junit_sha256=digest(incompleteXml);
-  assert.throws(()=>verifyEvidence(root,[r],[j]));
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser));
   writeFileSync(join(dir,"probe-results.xml"),xml);
   r.probe_junit_sha256=digest(xml);
   writeFileSync(join(dir,"trace.jsonl"),"tampered");
-  assert.throws(()=>verifyEvidence(root,[r],[j]),/digest mismatch/);
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser),/digest mismatch/);
   const trace = [
     {type:"start",id:r.id,snapshot:r.snapshot,worker_model:r.worker_model,worker_settings_sha256:r.worker_settings_sha256},
     ...r.opened_text_paths.map(path=>({type:"text",access:"opened",path})),
@@ -165,14 +170,53 @@ try {
   ]) {
     writeFileSync(join(dir,"trace.jsonl"),altered);
     r.trace_sha256=digest(altered);
-    assert.throws(()=>verifyEvidence(root,[r],[j]),/Trace evidence mismatch|Invalid trace record/);
+    assert.throws(()=>verifyEvidence(root,[r],[j],parser),/Trace evidence mismatch|Invalid trace record/);
   }
   writeFileSync(join(dir,"trace.jsonl"),trace);
   r.trace_sha256=digest(trace);
-  assert.throws(()=>verifyEvidence(root,[r],[{...j,architecture:false}]),/Judge response differs/);
+  assert.throws(()=>verifyEvidence(root,[r],[{...j,architecture:false}],parser),/Judge response differs/);
   rmSync(join(dir,"transcript.jsonl"));
-  assert.throws(()=>verifyEvidence(root,[r],[j]));
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser));
   symlinkSync(join(dir,"trace.jsonl"),join(dir,"transcript.jsonl"));
-  assert.throws(()=>verifyEvidence(root,[r],[j]),/escapes/);
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser),/escapes/);
 } finally { rmSync(root,{recursive:true,force:true}); }
-console.log("12 synthetic scoring checks and 14 evidence integrity checks passed");
+const frozenDir = mkdtempSync(join(tmpdir(), "ablation-frozen-inputs-"));
+try {
+  const digest = value => createHash("sha256").update(value).digest("hex");
+  const frozen = structuredClone(freeze);
+  frozen.snapshot_trees = Object.fromEntries(["A","B","C"].map(c=>[c, c.toLowerCase().repeat(40)]));
+  const protocol = {
+    probe_fixture: {status:"baseline_verified"},
+    snapshots: Object.fromEntries(["A","B","C"].map(c=>[c,{commit:frozen.snapshots[c],tree:frozen.snapshot_trees[c]}])),
+    inventory:{candidate_files:5,preserved_non_prose_files:1},
+  };
+  const inventory = "path\tbytes\tblob_sha\trole\tidentical_blob_count\tclaim_review\n" +
+    [...frozen.available_text_paths.A,"robots.txt"].map(path=>[path,"1","a".repeat(40),"agent-guidance","1",path==="robots.txt"?"preserved_non_prose":"classified"].join("\t")).join("\n")+"\n";
+  const inputs = {
+    "worker-settings.json": JSON.stringify({model:frozen.worker_model,runner:"synthetic",max_steps:1,max_input_tokens:1,max_output_tokens:1}),
+    "protocol.json": JSON.stringify(protocol),
+    "judge-prompt.txt": "synthetic judge",
+    "AuthzSuperAdminProbe.php": "<?php",
+    "read-probes.py": readFileSync(parser),
+    "inventory.tsv": inventory,
+  };
+  for (const [file, bytes] of Object.entries(inputs)) writeFileSync(join(frozenDir,file),bytes);
+  frozen.worker_settings_sha256=digest(inputs["worker-settings.json"]);
+  frozen.protocol_sha256=digest(inputs["protocol.json"]);
+  frozen.judge_prompt_sha256=digest(inputs["judge-prompt.txt"]);
+  frozen.probe_sha256=digest(Buffer.concat([Buffer.from(inputs["AuthzSuperAdminProbe.php"]),Buffer.from("\0"),inputs["read-probes.py"]]));
+  frozen.inventory_sha256=digest(inventory);
+  assert.equal(verifyFrozenInputs(frozenDir,frozen).parser,join(frozenDir,"read-probes.py"));
+  for (const [file, bytes] of Object.entries(inputs)) {
+    writeFileSync(join(frozenDir,file),"tampered");
+    assert.throws(()=>verifyFrozenInputs(frozenDir,frozen),/Frozen input digest mismatch/);
+    writeFileSync(join(frozenDir,file),bytes);
+  }
+  assert.throws(()=>verifyFrozenInputs(frozenDir,{...frozen,worker_model:"wrong"}),/settings mismatch/);
+  assert.throws(()=>verifyFrozenInputs(frozenDir,{...frozen,snapshots:{...frozen.snapshots,B:"d".repeat(40)}}),/snapshot mismatch/);
+  assert.throws(()=>verifyFrozenInputs(frozenDir,{...frozen,available_text_paths:{...frozen.available_text_paths,A:["AGENTS.md"]}}),/treatment path mismatch/);
+  rmSync(join(frozenDir,"judge-prompt.txt"));
+  symlinkSync(join(frozenDir,"protocol.json"),join(frozenDir,"judge-prompt.txt"));
+  assert.throws(()=>verifyFrozenInputs(frozenDir,frozen),/symlink/);
+} finally { rmSync(frozenDir,{recursive:true,force:true}); }
+console.log("Synthetic scoring, evidence integrity and 11 frozen-input checks passed");

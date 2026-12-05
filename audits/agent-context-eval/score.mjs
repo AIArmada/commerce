@@ -1,8 +1,9 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
+import { verifyFrozenInputs } from "./frozen-inputs.mjs";
 
 export function verifyTrace(bytes, run) {
   const records = bytes.toString("utf8").trimEnd().split("\n").map((line, index) => {
@@ -40,7 +41,7 @@ export function verifyTrace(bytes, run) {
   }
 }
 
-export function verifyEvidence(root, runs, judgments) {
+export function verifyEvidence(root, runs, judgments, parser) {
   const base = realpathSync(root);
   const hash = bytes => createHash("sha256").update(bytes).digest("hex");
   const read = (id, name) => {
@@ -58,7 +59,6 @@ export function verifyEvidence(root, runs, judgments) {
       if (hash(read(run.id, name)) !== run[field]) throw new Error("Evidence digest mismatch: " + run.id + "/" + name);
     }
     verifyTrace(read(run.id, "trace.jsonl"), run);
-    const parser = fileURLToPath(new URL("./read-probes.py", import.meta.url));
     const observed = JSON.parse(execFileSync("python3", [parser, "candidate", join(base, run.id, "probe-results.xml")], { encoding: "utf8" }));
     if (Object.keys(observed).length !== Object.keys(run.probes).length || Object.entries(observed).some(([key, value]) => run.probes[key] !== value)) {
       throw new Error("Probe results differ from score record: " + run.id);
@@ -82,7 +82,7 @@ export function scoreAblation(freeze, runs, judgments) {
   const uniqueStrings = value => Array.isArray(value) && value.every(x => typeof x === "string" && x.length > 0) && new Set(value).size === value.length;
   if (!isObject(freeze) || !isObject(freeze.snapshots) || !isObject(freeze.available_text_paths) || !Array.isArray(freeze.allocation)) fail("Missing frozen experiment inputs");
   if (typeof freeze.worker_model !== "string" || !freeze.worker_model || typeof freeze.judge_model !== "string" || !freeze.judge_model || freeze.worker_model === freeze.judge_model) fail("Worker and judge must be separately pinned models");
-  for (const key of ["worker_settings_sha256","judge_prompt_sha256","probe_sha256","protocol_sha256"]) if (!isHash(freeze[key])) fail("Missing frozen hash: "+key);
+  for (const key of ["worker_settings_sha256","judge_prompt_sha256","probe_sha256","protocol_sha256","inventory_sha256"]) if (!isHash(freeze[key])) fail("Missing frozen hash: "+key);
   for (const c of conditions) {
     if (!/^[0-9a-f]{40}$/.test(freeze.snapshots[c] ?? "") || !uniqueStrings(freeze.available_text_paths[c])) fail("Missing frozen snapshot or text path list: "+c);
   }
@@ -149,8 +149,9 @@ export function scoreAblation(freeze, runs, judgments) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv.length !== 6) throw new Error("Usage: node score.mjs freeze.json runs.json judgments.json private-evidence-directory");
   const [freeze, runs, judgments] = process.argv.slice(2, 5).map(path => JSON.parse(readFileSync(path, "utf8")));
+  const { parser } = verifyFrozenInputs(dirname(process.argv[2]), freeze);
   const result = scoreAblation(freeze, runs, judgments);
-  verifyEvidence(process.argv[5], runs, judgments);
+  verifyEvidence(process.argv[5], runs, judgments, parser);
   process.stdout.write(JSON.stringify(result, null, 2) + "\n");
   if (result.status === "pending") process.exitCode = 2;
 }

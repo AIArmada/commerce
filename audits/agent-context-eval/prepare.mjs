@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { verifyFrozenInputs } from "./frozen-inputs.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const [freezePath, outputPath] = process.argv.slice(2);
@@ -10,6 +11,7 @@ if (process.argv.length !== 4) throw new Error("usage: node prepare.mjs private-
 const frozen = JSON.parse(readFileSync(freezePath, "utf8"));
 const base = resolve(outputPath);
 const coordinator = realpathSync(dirname(resolve(freezePath)));
+verifyFrozenInputs(coordinator, frozen);
 const within = (child, parent) => { const r = relative(parent, child); return r === "" || (!r.startsWith(".." + sep) && r !== ".." && !isAbsolute(r)); };
 if (within(base, coordinator) || within(coordinator, base) || within(base, realpathSync(root)) || within(realpathSync(root), base)) throw new Error("Keep workspace, source repository and coordinator separate.");
 if (!Array.isArray(frozen.allocation) || frozen.allocation.length !== 9) throw new Error("Expected nine frozen assignments.");

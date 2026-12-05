@@ -33,7 +33,8 @@ requireValue(typeof settings.runner === "string" && settings.runner.trim() !== "
 const protocolBytes = text(join(here, "../agent-context-preregistration.json"));
 const protocol = JSON.parse(protocolBytes);
 requireValue(protocol.probe_fixture.status === "baseline_verified", "Baseline has not reproduced the preregistered task.");
-const inventory = text(join(here, "../agent-context-inventory.tsv")).toString("utf8").trimEnd().split("\n").slice(1).map(line => line.split("\t"));
+const inventoryBytes = text(join(here, "../agent-context-inventory.tsv"));
+const inventory = inventoryBytes.toString("utf8").trimEnd().split("\n").slice(1).map(line => line.split("\t"));
 const preserved = new Set(inventory.filter(row => row[5] === "preserved_non_prose").map(row => row[0]));
 const isPreserved = path => path === "demo/public/robots.txt" || /^docs\/agents\/audit\/[^/]+\.(py|json)$/.test(path);
 requireValue(inventory.every(row => preserved.has(row[0]) === isPreserved(row[0])), "Unexpected non-prose treatment exclusion");
@@ -94,6 +95,7 @@ const result = {
     judge_prompt_sha256: hash(judgePrompt),
     probe_sha256: hash(Buffer.concat([probes, Buffer.from("\0"), parser])),
     protocol_sha256: hash(protocolBytes),
+    inventory_sha256: hash(inventoryBytes),
     allocation
 };
 for (const [name, bytes] of [
@@ -102,7 +104,8 @@ for (const [name, bytes] of [
     ["judge-prompt.txt", judgePrompt],
     ["AuthzSuperAdminProbe.php", probes],
     ["read-probes.py", parser],
-    ["protocol.json", protocolBytes]
+    ["protocol.json", protocolBytes],
+    ["inventory.tsv", inventoryBytes]
 ]) {
     writeFileSync(join(output, name), bytes, { flag: "wx", mode: 0o600 });
 }
