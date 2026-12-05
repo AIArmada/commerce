@@ -391,3 +391,26 @@ it('rejects event-bypassing zone builder deletion while allowing model destructi
         ->and($rate->fresh())->toBeNull()
         ->and(DB::table($table)->where('tax_zone_id', $zone->id)->exists())->toBeFalse();
 });
+
+it('preserves an owned zone and all rates when another owner references it', function () use ($bindOwner): void {
+    config(['tax.owner.enabled' => true]);
+    $owner = User::query()->create(['name' => 'Zone Owner', 'email' => 'foreign-rate-zone@example.com', 'password' => 'secret']);
+    $other = User::query()->create(['name' => 'Rate Owner', 'email' => 'foreign-rate-owner@example.com', 'password' => 'secret']);
+
+    $bindOwner($owner);
+    $zone = TaxZone::factory()->create();
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+    $foreignId = (string) Str::uuid();
+
+    DB::table($rate->getTable())->insert([
+        ...$rate->getAttributes(),
+        'id' => $foreignId,
+        'owner_type' => $other->getMorphClass(),
+        'owner_id' => $other->getKey(),
+    ]);
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(AuthorizationException::class, 'Cannot delete an owned tax zone while rates outside its owner scope exist.')
+        ->and($zone->fresh())->not->toBeNull()
+        ->and($rate->fresh())->not->toBeNull()
+        ->and(TaxRate::withoutOwnerScope()->whereKey($foreignId)->exists())->toBeTrue();
+});

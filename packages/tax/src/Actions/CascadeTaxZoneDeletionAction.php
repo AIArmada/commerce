@@ -10,6 +10,7 @@ use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 final readonly class CascadeTaxZoneDeletionAction
@@ -66,8 +67,9 @@ final readonly class CascadeTaxZoneDeletionAction
                 $hasOwnedRates = TaxRate::query()
                     ->withoutOwnerScope()
                     ->where('zone_id', $zone->id)
-                    ->whereNotNull('owner_type')
-                    ->whereNotNull('owner_id')
+                    ->where(static fn (Builder $query): Builder => $query
+                        ->whereNotNull('owner_type')
+                        ->orWhereNotNull('owner_id'))
                     ->exists();
 
                 if ($hasOwnedRates) {
@@ -84,6 +86,20 @@ final readonly class CascadeTaxZoneDeletionAction
                 $zone->areas()->detach();
 
                 return;
+            }
+
+            $hasForeignRates = TaxRate::query()
+                ->withoutOwnerScope()
+                ->where('zone_id', $zone->id)
+                ->where(static fn (Builder $query): Builder => $query
+                    ->whereNull('owner_type')
+                    ->orWhereNull('owner_id')
+                    ->orWhere('owner_type', '!=', $zone->owner_type)
+                    ->orWhere('owner_id', '!=', $zone->owner_id))
+                ->exists();
+
+            if ($hasForeignRates) {
+                throw new AuthorizationException('Cannot delete an owned tax zone while rates outside its owner scope exist.');
             }
 
             TaxRate::query()

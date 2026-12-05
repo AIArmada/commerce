@@ -20,12 +20,12 @@ use AIArmada\Tax\Actions\CascadeTaxZoneDeletionAction;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Database\Factories\TaxZoneFactory;
 use AIArmada\Tax\Persistence\TaxZoneBuilder;
+use AIArmada\Tax\Persistence\TaxZoneDeletionModel;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -55,7 +55,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool|null $prices_include_tax
  * @property bool|null $shipping_taxable
  */
-class TaxZone extends Model implements Auditable
+class TaxZone extends TaxZoneDeletionModel implements Auditable
 {
     use DeletesAtomically;
     use HasCommerceAudit;
