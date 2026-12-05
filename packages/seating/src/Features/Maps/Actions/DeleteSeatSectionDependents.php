@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\Seating\Features\Maps\Actions;
 
 use AIArmada\Seating\Features\Maps\Models\Seat;
+use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use LogicException;
 
 final readonly class DeleteSeatSectionDependents
 {
@@ -17,6 +19,8 @@ final readonly class DeleteSeatSectionDependents
     public function handle(SeatSection $section): void
     {
         $section->getConnection()->transaction(function () use ($section): void {
+            SeatMap::query()->whereKey($section->seat_map_id)->lockForUpdate()->firstOrFail();
+
             $seats = Seat::query()
                 ->where('seat_section_id', $section->getKey())
                 ->orderBy('seat_section_id')
@@ -39,6 +43,8 @@ final readonly class DeleteSeatSectionDependents
                 $this->assertSameOwner($lockedSection);
             }
 
+            app(AssertSeatSectionsUnreferenced::class)->handle([(string) $lockedSection->getKey()]);
+
             $this->reservations->deleteForSection(
                 sectionId: (string) $lockedSection->getKey(),
                 seatIds: $seats->modelKeys(),
@@ -47,7 +53,9 @@ final readonly class DeleteSeatSectionDependents
             );
 
             foreach ($seats as $seat) {
-                $seat->delete();
+                if ($seat->delete() !== true) {
+                    throw new LogicException('Seat deletion was cancelled.');
+                }
             }
         });
     }

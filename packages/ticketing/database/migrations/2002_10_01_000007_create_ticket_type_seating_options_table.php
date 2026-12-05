@@ -20,6 +20,7 @@ return new class extends Migration
             $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
+            $table->foreign('seat_section_id')->references('id')->on(config('seating.database.tables.seat_sections', 'seat_sections'))->restrictOnDelete();
         });
     }
 };

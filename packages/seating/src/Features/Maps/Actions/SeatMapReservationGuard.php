@@ -47,6 +47,8 @@ final class SeatMapReservationGuard
 
         $sections->clone()->orderBy('id')->lockForUpdate()->get(['id']);
 
+        app(AssertSeatSectionsUnreferenced::class)->handle(array_values(array_map(strval(...), $sectionIds)));
+
         $holds = static fn (Builder $query): Builder => $query
             ->withoutGlobalScope(OwnerScope::class)
             ->when(! $includeHistory, fn (Builder $active): Builder => $active->whereNull('converted_at')->where('expires_at', '>', now()));

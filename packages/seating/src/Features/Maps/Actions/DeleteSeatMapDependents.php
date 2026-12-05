@@ -9,12 +9,15 @@ use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use LogicException;
 
 final readonly class DeleteSeatMapDependents
 {
     public function handle(SeatMap $seatMap): void
     {
         $seatMap->getConnection()->transaction(function () use ($seatMap): void {
+            SeatMap::query()->whereKey($seatMap->getKey())->lockForUpdate()->firstOrFail();
+
             if (SeatMap::ownerScopeConfig()->enabled) {
                 $this->assertSameOwner($seatMap);
             }
@@ -45,7 +48,9 @@ final readonly class DeleteSeatMapDependents
                     ->get();
 
                 foreach ($sections as $section) {
-                    $section->delete();
+                    if ($section->delete() !== true) {
+                        throw new LogicException('Seat-section deletion was cancelled.');
+                    }
                 }
             }
         });
