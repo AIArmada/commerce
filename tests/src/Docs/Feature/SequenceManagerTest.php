@@ -23,6 +23,11 @@ test('it creates default sequence when none exists', function (): void {
         ->toBeInstanceOf(DocSequence::class)
         ->and($sequence->doc_type)->toBe(DocType::Invoice)
         ->and($sequence->is_active)->toBeTrue();
+
+    $found = $manager->getActiveSequence('invoice');
+
+    expect($found)->not->toBeNull()
+        ->and($found->id)->toBe($sequence->id);
 });
 
 test('it generates document numbers for invoice type', function (): void {
@@ -33,7 +38,13 @@ test('it generates document numbers for invoice type', function (): void {
 
     expect($number1)->toBeString()
         ->and($number2)->toBeString()
-        ->and($number1)->not->toBe($number2);
+        ->and($number1)->not->toBe($number2)
+        ->and($number1)->toStartWith('INV');
+
+    $numericParts = array_filter(explode('-', $number1), 'is_numeric');
+    $numericPart = array_pop($numericParts);
+
+    expect($numericPart)->toBe('000001');
 });
 
 test('it generates document numbers using DocType enum', function (): void {
@@ -42,17 +53,6 @@ test('it generates document numbers using DocType enum', function (): void {
     $number = $manager->generate(DocType::Invoice);
 
     expect($number)->toBeString();
-});
-
-test('it gets active sequence for doc type', function (): void {
-    $manager = app(SequenceManager::class);
-
-    $sequence = $manager->createDefaultSequence('invoice');
-
-    $found = $manager->getActiveSequence('invoice');
-
-    expect($found)->not->toBeNull()
-        ->and($found->id)->toBe($sequence->id);
 });
 
 test('it returns null when no active sequence exists', function (): void {
@@ -132,25 +132,6 @@ test('different doc types have independent sequences', function (): void {
 
     expect($invoiceParsed['number'])->toBe(2)
         ->and($receiptParsed['number'])->toBe(2);
-});
-
-test('sequence uses configured prefix', function (): void {
-    $manager = app(SequenceManager::class);
-
-    $number = $manager->generate('invoice');
-
-    expect($number)->toStartWith('INV');
-});
-
-test('sequence respects padding configuration', function (): void {
-    $manager = app(SequenceManager::class);
-
-    $number = $manager->generate('invoice');
-
-    $numericParts = array_filter(explode('-', $number), 'is_numeric');
-    $numericPart = array_pop($numericParts);
-
-    expect($numericPart)->toBe('000001');
 });
 
 test('rejects nonpositive reserved numbers', function (): void {

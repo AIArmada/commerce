@@ -13,51 +13,53 @@
 
 - Continuation at baseline `b0952252e26a079d2ad65ebdc0d3950b4635471e`: completed full-source review of 100 previously pending test files, smallest blobs then path order, including the earlier preliminary screens. Consolidated 10 test files and removed 14 redundant test declarations without deleting entire files. Kept distinct provider, financial, authorization, rollback and query-budget cases. Generic smoke and misleading sequential concurrency tests are retained where equivalent independent coverage has not yet been established. Runtime verification remains pending.
 
+- Continuation at baseline `e58ab7ccdae3cc01c4c3750270a5afb5f3ab5d10`: full-source review of 100 additional pending files, smallest blobs then path order. Consolidated 15 test files, removed 25 redundant declarations and 204 net lines; no files deleted. Preserved distinct failure, ownership, financial, provider, concurrency and integration cases. Runtime verification remains pending.
+
 ## Coverage
 
-Reviewed **1515/2410** files; 895 pending. Full coverage is not claimed.
+Reviewed **1615/2410** files; 795 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 310 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
-| AffiliateNetwork | 24 | 54 | In progress |
-| Affiliates | 48 | 135 | In progress |
+| AffiliateNetwork | 28 | 54 | In progress |
+| Affiliates | 56 | 135 | In progress |
 | Authz | 8 | 18 | In progress |
-| Cart | 50 | 101 | In progress |
-| Cashier | 28 | 47 | In progress |
-| CashierChip | 42 | 62 | In progress |
-| Checkout | 20 | 57 | In progress |
-| Chip | 56 | 94 | In progress |
+| Cart | 58 | 101 | In progress |
+| Cashier | 31 | 47 | In progress |
+| CashierChip | 45 | 62 | In progress |
+| Checkout | 22 | 57 | In progress |
+| Chip | 62 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 15 | 34 | In progress |
+| Communications | 19 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 11 | 26 | In progress |
+| Customers | 13 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
-| Docs | 21 | 36 | In progress |
+| Docs | 23 | 36 | In progress |
 | Engagement | 15 | 21 | In progress |
 | Events | 51 | 81 | In progress |
-| Feedback | 5 | 15 | In progress |
+| Feedback | 8 | 15 | In progress |
 | FilamentAddressing | 8 | 16 | In progress |
 | FilamentAffiliateNetwork | 4 | 10 | In progress |
-| FilamentAffiliates | 17 | 42 | In progress |
-| FilamentAuthz | 15 | 20 | In progress |
+| FilamentAffiliates | 19 | 42 | In progress |
+| FilamentAuthz | 16 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
-| FilamentCart | 21 | 31 | In progress |
-| FilamentCashier | 4 | 18 | In progress |
+| FilamentCart | 23 | 31 | In progress |
+| FilamentCashier | 5 | 18 | In progress |
 | FilamentCashierChip | 5 | 10 | In progress |
 | FilamentChip | 5 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
-| FilamentCustomers | 15 | 21 | In progress |
-| FilamentDocs | 22 | 31 | In progress |
+| FilamentCustomers | 19 | 21 | In progress |
+| FilamentDocs | 23 | 31 | In progress |
 | FilamentEngagement | 4 | 4 | Reviewed |
-| FilamentEvents | 28 | 35 | In progress |
+| FilamentEvents | 29 | 35 | In progress |
 | FilamentFeedback | 5 | 5 | Reviewed |
 | FilamentGrowth | 1 | 6 | In progress |
 | FilamentInventory | 13 | 13 | Reviewed |
@@ -68,7 +70,7 @@ Reviewed **1515/2410** files; 895 pending. Full coverage is not claimed.
 | FilamentOrganizations | 5 | 5 | Reviewed |
 | FilamentPersons | 4 | 4 | Reviewed |
 | FilamentPricing | 17 | 17 | Reviewed |
-| FilamentProducts | 8 | 18 | In progress |
+| FilamentProducts | 11 | 18 | In progress |
 | FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
 | FilamentReferrals | 2 | 2 | Reviewed |
@@ -78,29 +80,29 @@ Reviewed **1515/2410** files; 895 pending. Full coverage is not claimed.
 | FilamentSignals | 17 | 17 | Reviewed |
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
-| FilamentVouchers | 25 | 31 | In progress |
-| Growth | 17 | 36 | In progress |
-| Inventory | 35 | 98 | In progress |
-| Jnt | 30 | 57 | In progress |
+| FilamentVouchers | 26 | 31 | In progress |
+| Growth | 21 | 36 | In progress |
+| Inventory | 42 | 98 | In progress |
+| Jnt | 32 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 15 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 38 | 72 | In progress |
+| Orders | 42 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 28 | 53 | In progress |
+| Products | 30 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 5 | 36 | In progress |
+| Rewards | 6 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 45 | 73 | In progress |
-| Signals | 20 | 70 | In progress |
-| Tax | 13 | 31 | In progress |
+| Shipping | 50 | 73 | In progress |
+| Signals | 28 | 70 | In progress |
+| Tax | 16 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
-| Ticketing | 17 | 25 | In progress |
-| Vouchers | 20 | 56 | In progress |
+| Ticketing | 19 | 25 | In progress |
+| Vouchers | 21 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -1731,6 +1733,107 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Orders/OrderLifecycleIntegrationTest.php` | `c85b6a01f1d1dce149520a6dd04afee10ad7f6c5` | Keep | Full creation through completion with persisted payment/shipment evidence, return and cancellation refunds. |
 | `tests/src/Affiliates/Feature/ScheduledPayoutConcurrencyTest.php` | `bddd4566fe0f0c044b35a65765df533b4cb76dab` | Keep | Repeated claim idempotency, holds, pending payouts, funding and dry-run behavior; not a simultaneous worker race. |
 | `tests/src/FilamentAffiliates/Unit/PayoutQueueWidgetActionsTest.php` | `aab3d5101aed9b6456358b6323bc068751227f48` | Keep | Authorized payout processing and unauthorized state preservation. |
+
+| `tests/src/Signals/Unit/Services/ReportBoundsTest.php` | `fba221eb67eaf5cf4ec3229261766a6165660004` | Keep | Default windows, maximum scan bounds and report-specific query controls. |
+| `tests/src/Shipping/Unit/Services/RateCarrierCircuitTest.php` | `a4c35bec9b1b090b0140fa14f5be37bc8daef287` | Keep | Carrier error isolation, failure thresholds, fallback behavior and fanout timeout. |
+| `tests/src/Cart/Feature/Database/StorageTest.php` | `725a3ad4a7d122cc82ba476798d71f45563b2852` | Keep | Database storage items, conditions, metadata and instances; retain sequential concurrency-labeled cases pending keeper comparison. |
+| `tests/src/Orders/OrderPaidSettlementTest.php` | `f8d7f5ecfaca65fa0dd6fd7260b16d672c69bc0e` | Keep | Partial settlement notification suppression, completed settlement and retry behavior. |
+| `tests/src/Growth/ProjectionDecompositionTest.php` | `5aaaeb901c45725e0e41f07197d5a33d96cfcd86` | Consolidate | Combine assignment projection and context merging on one shared fixture. |
+| `tests/src/Shipping/Feature/RecordTrackingEventTest.php` | `3955284ae3f51c5bcf4ff914e76c06ac9184f423` | Keep | Tracking persistence, status transitions, duplicates, late and terminal updates, and veto rollback. |
+| `tests/src/Chip/Feature/StoreChipWebhookPayloadTest.php` | `a6f210951b06b13b004034a9562a1bf9fcf213a3` | Keep | Terminal refund payloads, missing identity, payment fallback and hidden webhook data. |
+| `tests/src/Shipping/Feature/Models/ReturnAuthorizationItemTest.php` | `d2e262e5497158386c98fa1d1597a0c0ca4f59cb` | Consolidate | Combine default return item creation and parent relationship checks; retain quantity boundaries. |
+| `tests/src/Affiliates/Unit/PayoutProviderIdempotencyTest.php` | `3477f4f53de3e4a57016913b45f5a9840c862590` | Keep | Provider idempotency, ambiguous outcomes and reversal boundaries. |
+| `tests/src/Ticketing/Feature/IssuePassesActionTest.php` | `075a21b020679b9b21542ff7dc4b715f2aaca945` | Keep | Issuance atomicity, uniqueness and batch events; successful stub case has limited independent evidence. |
+| `tests/src/Signals/Feature/PublicSignalIngestionTest.php` | `1a777c9cadd591e446dabdd11c260186f386052d` | Keep | Public ingestion receipts, replay, malformed/foreign/inactive input and browser policy. |
+| `tests/src/Affiliates/Unit/AdditionalEventsTest.php` | `7470741f01c834700a1563ac2da2bf9264106dc6` | Consolidate | Combine activation event trait checks; retain rank and tier event behavior. |
+| `tests/src/Chip/Feature/Console/ChipHealthCheckCommandTest.php` | `47a56dfce23cb01e4333d49f9e9962fd8d7485a0` | Consolidate | Combine default successful command invocation and operational summary; preserve selection, credentials, connectivity and verbosity. |
+| `tests/src/Communications/EventReferenceTest.php` | `8a9ac37c243f7bf1940cfeea2b667a96d180aa0b` | Keep | Event reference normalization, idempotency and different manager entry shapes. |
+| `tests/src/Inventory/Unit/FefoStrategyTest.php` | `fa22d41b3c5424e7a15b10bbf8c151fe9abfd56d` | Consolidate | Combine empty allocation, fulfillment and recommendation; assert complete FEFO ordering and preserve eligibility/location constraints. |
+| `tests/src/FilamentCustomers/Feature/OwnerScopeUniquenessTest.php` | `ac80d1a7df8e3513f0407433e880a6359a538d7a` | Keep | Custom owner-scoped uniqueness across independent resource forms and disabled mode. |
+| `tests/src/Docs/Feature/DocumentSharePdfTest.php` | `1d408cc4f7db3a1ae4e7f538d34ec9b57e6059ac` | Keep | PDF artifact reuse, stale/missing artifact behavior, failure, owner scope and transaction boundaries. |
+| `tests/src/Communications/SupportServicesTest.php` | `d564d7d3069610b70fdab7a4666786eb9e8c6144` | Keep | Consent, destination protection, hashing, hints, locks and redaction. |
+| `tests/src/Chip/Feature/WebhookMonitorTest.php` | `2692bd2e44dad5b253980a9c2370ec09bf391465` | Keep | Webhook health metrics, status and hourly query behavior. |
+| `tests/src/FilamentDocs/Unit/MiscRegressionTest.php` | `ab653ea7226145701cf84e370da2cb6076dc8940` | Keep | Slug collision, approval and permission expiry regressions. |
+| `tests/src/Inventory/Feature/OwnerSavingGuardTest.php` | `93277d760a6ab86e7020fdbd0b7bc3ad7038e290` | Keep | Owner persistence guards, global/location ownership and auto-assignment policy. |
+| `tests/src/Ticketing/Feature/TicketTypeIntegrityTest.php` | `ede154a43906f22f2d43f90c868b8d3630b43602` | Keep | Ticket type integrity, uniqueness, idempotency, status and cascade behavior. |
+| `tests/src/Chip/Feature/PackageBootstrapTest.php` | `e613359b2891430f8f6e21c6c85f8c590ae2d6ba` | Keep | Package boot, credential configuration and webhook registration. |
+| `tests/src/Customers/CustomerEmailUniquenessTest.php` | `df0ad18b90510fc35ffbb6e05666bfa8e8a2eae5` | Keep | Normalized email uniqueness across owner/global scope and foreign records. |
+| `tests/src/FilamentCart/Feature/Actions/ApplyConditionActionOwnerScopingTest.php` | `0427e8c0e953ae715456076606d18c0fc703f3a4` | Consolidate | Remove repeated identical configuration writes; keep owner lookup and dynamic item exclusions. |
+| `tests/src/AffiliateNetwork/Unit/NetworkJoinTest.php` | `833e75b1b8d59d5760a514101f95907fc4e7a6f4` | Keep | Network enrollment identity, affiliation and ledger linkage. |
+| `tests/src/Products/ScopedCompositeCapacityTest.php` | `8def6380ec8cd30d3a5fe6b491cd92b87db3f4bc` | Keep | Shared component capacity and independent owner scope. |
+| `tests/src/AffiliateNetwork/Unit/Services/RemoteCatalogClientTest.php` | `8d79ad3cdae494f929cfa489b5f0c990a0160422` | Keep | Remote catalog HTTP status, size limits, token, encoding and malformed schema. |
+| `tests/src/Inventory/Unit/Cart/CartManagerWithInventoryTest.php` | `a08e2394eabff2d4aec7af42dec18ac3449987f8` | Keep | Inventory reservation and rollback with explicit cart integration. |
+| `tests/src/FilamentCashier/Unit/CustomerPortalStripeBranchesTest.php` | `4914cb9e06fc33439dfa51870c2ec0cbb9566100` | Keep | Stripe customer portal billability, invoice branches and date ordering. |
+| `tests/src/Feedback/FeedbackFormStructureTest.php` | `46349406a795fe091e1f24d1cf4e9e99c2ebb3da` | Keep | Form structure, template copying and partial updates. |
+| `tests/src/Shipping/Feature/Policies/ZonePolicyOwnerBoundaryTest.php` | `df65eb3f099396b4f4b89ea501369b90aae42269` | Keep | Shipping zone policy and source/destination rate ownership. |
+| `tests/src/CashierChip/Unit/InvoicePaymentTest.php` | `07d3cd370cfac43ce4d5c0b18e06127715d42063` | Consolidate | Combine identical purchase getters and amount/currency fixtures; remove repeated error status assertion, retain other states and serialization. |
+| `tests/src/Shipping/Unit/Services/RateCacheInvalidationTest.php` | `ebdf35b0e50566d4de42a1ea91e393b7dd876d7c` | Keep | Non-taggable cache and partitioned invalidation behavior. |
+| `tests/src/Signals/Unit/Actions/EvaluateAlertRulesTest.php` | `1f109a3dfa359ad1cea073d7ae278a01634abc9b` | Keep | Alert evaluation, cooldown, dry run and global rule behavior. |
+| `tests/src/CashierChip/Unit/GatewayChargeIdempotencyTest.php` | `cadc74e2e75f268e86a6fd2a5679e927fa1fcd65` | Keep | Idempotent payment versus distinct attempts and attribution. |
+| `tests/src/Tax/Unit/Actions/TaxMutationCancellationTest.php` | `16645eb1e56303dcc610250c784f0eae4ba99df4` | Keep | Bulk mutation rollback, lifecycle cancellation and UUID validation. |
+| `tests/src/Cashier/Unit/CartConfigurationTest.php` | `2d919121dafc163b8e6bb04e704d9acaf6345e19` | Keep | Canonical inventory config, explicit cart and persistence requirements. |
+| `tests/src/Checkout/EnsureCheckoutOfferProductTest.php` | `c181bae9c5428ccd8a8777b4136441b004c4b2cb` | Keep | Offer product creation, pricing, stock without restocking, replay and global scope. |
+| `tests/src/Cart/Feature/Conditions/StoredConditionActionsOwnerScopingTest.php` | `e0a946a3f9de74907e0ff138aef235816b4d4fa3` | Keep | Cross-owner stored-condition actions and type-specific removal. |
+| `tests/src/FilamentProducts/Integration/RelationManagersTest.php` | `fb5228298e5da32b1a9690309d49deec3ce486f8` | Keep | Relation manager mutations, visibility and sorting boundary. |
+| `tests/src/Signals/Unit/Services/ReportingVisibilityTest.php` | `0de5311b173dd8b5c0d7905b779b54cd5413f8e3` | Keep | Tenant-only reporting filters and inclusive global aggregates. |
+| `tests/src/FilamentCart/Feature/SnapshotOwnerScopingContractTest.php` | `916941128a2d40c51715fd26f323e72875b95597` | Keep | Model-specific cart snapshot ownership contract. |
+| `tests/src/Affiliates/Feature/ConversionReversalClawsBackBalancesTest.php` | `35615a57e465ccd0c8ca9dc0b29130ac436233dc` | Keep | Conversion reversal state, balance claws-back and replay. |
+| `tests/src/Affiliates/Unit/DerivedTablesOwnerScopingTest.php` | `9e448dda016765d76d4c9211b60fed45d5c4905c` | Keep | Derived affiliate table owner boundaries. |
+| `tests/src/Inventory/Unit/Models/InventoryMovementTest.php` | `f3f709341f6e00c6a72b51e99c3ff6ee85040676` | Consolidate | Combine receipt enum and predicate checks; retain relationships and query scopes. |
+| `tests/src/Cart/Feature/ConditionOwnerScopingContractTest.php` | `f7ccbb87ad9378b3e8b4c344015ffb4ddc8b985f` | Keep | Model-specific condition ownership contract. |
+| `tests/src/Affiliates/Unit/AffiliateIdOwnerScopingTest.php` | `803598df5224f9815b953a9bb5170a6114bc5d14` | Keep | Affiliate links, support tickets, tax documents and memberships owner scope. |
+| `tests/src/Growth/IdentityFallbackUserTypeTest.php` | `caedae5b76ab623f9383e9a1c5da9704905b1285` | Keep | Authenticated identity stamp mismatches and correct attribution. |
+| `tests/src/Communications/CommunicationsFakeTest.php` | `c628e382f162bc493cbc276bf50d3ba92dbdd2c6` | Consolidate | Remove redundant exact-count case already asserted before fake reset; keep negative assertion paths. |
+| `tests/src/AffiliateNetwork/Unit/Models/ScopesByBelongsToOwnerTest.php` | `7f21465fb4070eed29924c17c6bd7a95ee2ed17e` | Keep | Direct, inherited and dotted owner paths, and forbidden reparenting. |
+| `tests/src/Products/PolymorphicCompositeBuyableTest.php` | `65be5634bbdf2cbb33163a6667b39e2d86a403b4` | Keep | Registered polymorphic buyable and foreign/global identity rejection. |
+| `tests/src/FilamentAuthz/Unit/ImpersonationScopeGuardTest.php` | `7aa39ff4dbaedbb6a6b86c515aec9e07b2d6bb99` | Keep | Role/direct permission scope, query visibility and global administrator behavior. |
+| `tests/src/Signals/Feature/AlertDestinationSecurityTest.php` | `fddea90c243d295a40e15daef677782d0c653d1f` | Keep | Tenant alert destinations, secret storage and dispatch restrictions. |
+| `tests/src/Docs/Feature/SequenceManagerTest.php` | `4eecbd2785e5c2dd3734e12fbc79e6b7b2a0b369` | Consolidate | Combine default creation/lookup and generated-number format checks; retain enum, reservation, preview and settings constraints. |
+| `tests/src/FilamentVouchers/Integration/CartOwnerScopingTest.php` | `098c62840f99215c350f461e224653f6a49bfbb4` | Keep | Cart bridge tenant and global owner enforcement independent of voucher settings. |
+| `tests/src/Orders/OrdersServiceProviderTest.php` | `da48cbd632417ec549441ee77c61f24e2e9dbb83` | Keep | Listener registration flags and actual notification routing. |
+| `tests/src/Cart/Feature/Engine/CartEmptyCleanupRaceTest.php` | `33560a495fdd21b24040a0d62a872df00dd4b847` | Keep | Actual multiprocess PostgreSQL empty-cart cleanup race across both modes. |
+| `tests/src/Vouchers/Unit/VoucherConditionTest.php` | `ed429efb9841a0d6c2b313046bef33d80bf049cb` | Keep | Voucher target, cap, round trip and changed terms. |
+| `tests/src/Jnt/Feature/CancellationReliabilityTest.php` | `b1d2190ac00e7d34de0bfca3240737ebffcf7608` | Keep | Cancellation races, timestamps, unknown outcome, retry and veto. |
+| `tests/src/FilamentCustomers/Feature/CustomerResourceManualSegmentsTest.php` | `ddde9140dbbac9c22d1174eea4b856e1216ce60a` | Keep | Manual segments and distinct foreign-customer/foreign-segment boundaries. |
+| `tests/src/Feedback/FeedbackTestimonialTest.php` | `a961323bf224db1c5ea348fa01e0155bfdfc9d19` | Keep | Testimonial permissions, ownership, replay and lifecycle veto. |
+| `tests/src/Cart/Unit/Conditions/ScopeResolversTest.php` | `fe8eb2e729c58964bdf35c3dedec4a6e8fe28ceb` | Consolidate | Combine resolver type and scope checks; keep percentage, fixed, fee and ordering calculations. |
+| `tests/src/Inventory/Unit/Reports/InventoryReconciliationReportTest.php` | `5c62e9cbb1b320a920ff7b3d866939d860c1a1e4` | Keep | Bookkeeping drift, query bounds and owner-specific movement matching. |
+| `tests/src/Inventory/Unit/Console/CreateValuationSnapshotCommandTest.php` | `81adebeda351902dd018b85ceec6969af051568c` | Consolidate | Combine identical default and weighted-average command invocations; preserve explicit methods, invalid options and date/location cases. |
+| `tests/src/FilamentEvents/Integration/EditRecordConsistencyTest.php` | `bf29dc6b98535109e737ba65f36ca139486d07cf` | Keep | All domain-delegating edit entry points and metadata extension. |
+| `tests/src/Tax/Unit/ExemptionAndResolverTest.php` | `83ca5dcb36f29e3aa1d6b520f393b59bfae5d9dc` | Keep | Privileged exemption fields, cache invalidation and validity constraints. |
+| `tests/src/Affiliates/Unit/PayoutReversalLeaseTest.php` | `f208a4fe493af3f721fb02afae98918dfe78c381` | Keep | Reversal lease, ambiguity and provider transport transaction boundary. |
+| `tests/src/Orders/ChildParentIntegrityUnscopedTest.php` | `262d00cbcd65244afd28786d43ab0811eb0704c7` | Consolidate | Combine persisted payment transition and child update case; preserve parent integrity, missing rows and refund guards. |
+| `tests/src/FilamentCustomers/Feature/SegmentRebuildPageTest.php` | `80e7919e5b41397274d24200e73df186c34b9a00` | Keep | Queued rebuild command, authorization and bounded queries. |
+| `tests/src/Jnt/Feature/OwnerScopingTest.php` | `d2befd643521f63dc8a535cfd7e52e72b206ebad` | Keep | Orphaned/missing owner, explicit global and malformed tuple boundaries. |
+| `tests/src/CashierChip/Unit/MoreListenersTest.php` | `03e3d7347f56351f507d54b0b60a2f8c5bbd289f` | Keep | Payment failure dispatch, past-due transition and preauthorization guards. |
+| `tests/src/Signals/Feature/Engine/SignalsEngineListenerRetryTest.php` | `a780fcb38293d5813c4fa0331f1888c769ef122b` | Keep | Real PostgreSQL retry and exhausted reporting behavior. |
+| `tests/src/Chip/Unit/Webhooks/WebhookUtilitiesTest.php` | `b50be6f29dc137e42ba990cb5ca2e0d296a28d8c` | Keep | Webhook event filtering and cryptographic signature paths. |
+| `tests/src/Inventory/Unit/Console/CleanupExpiredAllocationsCommandTest.php` | `b7854e643cb83d3dff8667234b8299efa6bac2ee` | Keep | Expired allocations, dry run and reservation-only owners. |
+| `tests/src/Affiliates/Unit/ProgramCatalogQueryTest.php` | `bb22278812c1edd1a286c2f8b78b7975ff873058` | Keep | Catalog commission defaults, rules, promotions and private visibility. |
+| `tests/src/Signals/Feature/IdentityObservationBoundsTest.php` | `6b88f8e5ed348305dd49bb81c442aee11789a47a` | Keep | Chronological identity bounds through public/trusted ingestion and reports. |
+| `tests/src/Growth/ExperimentPresetInitializationTest.php` | `cdf279c8f975488bb7e979085d83989a461f0662` | Keep | Module presets, defaults, custom types and stale settings. |
+| `tests/src/FilamentProducts/Integration/RelationshipSelectOwnerBoundaryTest.php` | `aeb8ab990a8b9c02e4abe2ed7f728da9ed30431d` | Keep | Actual relationship sync with tenant boundary validation. |
+| `tests/src/Tax/Unit/Models/TaxClassReplacementTest.php` | `e0a2085a7b777b53358aee8299597c7b704b5ec8` | Keep | Tax class replacement, reserved defaults, rejection and deterministic locking. |
+| `tests/src/FilamentAffiliates/Unit/AffiliateStatsAggregatorTest.php` | `4b509e3695494129ec13138ea32187f4ded54897` | Keep | Multi-currency aggregation, FX conversion and adjustment counts. |
+| `tests/src/Customers/AddressAndGroupsTest.php` | `7930580cc151bc2134723cd24172b64840b03434` | Keep | Primary and typed addresses, groups and segments; active-group count assertion is weak. |
+| `tests/src/FilamentCustomers/Feature/SegmentFilterQueryTest.php` | `15fe3aa17ed713001a7f6cac23ceed67cfa1c0d3` | Keep | Owner-scoped filter search, label resolution and multi-select. |
+| `tests/src/Feedback/FeedbackOwnerIsolationTest.php` | `8ce3123e79255b2215aa1aec814a84618f205b2a` | Keep | Every feedback model's owner scope and independent global template policy. |
+| `tests/src/Checkout/StepExecutorTest.php` | `d769c90e59768ff20232020aaf7f114edcff6561` | Keep | Step execution, dependency and failure origin; order/skip assertions are limited. |
+| `tests/src/Growth/CascadeOwnershipTest.php` | `83df8c4dce55c93779d6bfdb13c6ace117fd9bfb` | Keep | Owner-specific cascade cleanup and preservation of drifted rows. |
+| `tests/src/Cart/Feature/Migration/MigrationBackendAtomicityTest.php` | `a1c7c27f6660a3e78f62e72470080bb369d47316` | Keep | Backend merge revision, metadata and source-consumption races on both doubles. |
+| `tests/src/Cashier/Unit/ChipOwnerResolutionTest.php` | `a4b6bba29f767d8751621b4256f8a4aab63f76f6` | Keep | CHIP owner/global lookup and refund guards before provider access. |
+| `tests/src/FilamentAffiliates/Unit/AffiliatePayoutsTableTest.php` | `1053f9a6c6a32e1bce520509ab372b1f3c8b6c65` | Keep | Payout gate failure notification, successful completion and state-specific row actions. |
+| `tests/src/Communications/DTOsTest.php` | `f90e4d4f52e92d2726d134a50fa288d6dafd3727` | Keep | DTO defaults, overrides, provider timestamp and immutable framework-independent contracts. |
+| `tests/src/Cart/Unit/Events/HasCartEventDataTest.php` | `2e3a1a295315cc36dcb8e3a907b2f7e70d5987c9` | Consolidate | Combine metadata event cart getters and initialization; retain trait uniqueness and serialization. |
+| `tests/src/FilamentProducts/Integration/CatalogAuthorizationAndCountsTest.php` | `2451dcc5045978f51dfe552995e57a1266709abe` | Keep | Catalog resource authorization, eager counts and canonical schema. |
+| `tests/src/Cashier/Unit/ExceptionsTest.php` | `d95df0ddb257ef9398cde948fa771f999ff6c8ee` | Keep | Distinct exception factory and diagnostic contracts. |
+| `tests/src/Affiliates/Unit/MultiCurrencyPayoutTest.php` | `f17478978a87e2eb2689f1147a9948f6325f1284` | Consolidate | Combine scheduled currency claims, pending-payout isolation and untouched foreign-currency conversion assertions. |
+| `tests/src/Orders/PartialPaymentSettlementTest.php` | `840831db191966b291d4217200b087ace94b7bdc` | Keep | Partial payment, exact settlement, overpayment, replay and nonpayable state rejection. |
+| `tests/src/AffiliateNetwork/Unit/Services/SiteVerificationServiceTest.php` | `8b188e12aa0260004c97a229f9573b43dfecc3b7` | Keep | Token rotation, verification strategies, SSRF denial and instructions. |
+| `tests/src/Cart/Unit/Services/MigrationServiceTest.php` | `c0655a0a612a6c7a00af6d16d42db486af5df6f1` | Keep | Cart migration and scalar identifier contracts, authenticated/guest isolation. |
+| `tests/src/Chip/Unit/Exceptions/ExceptionsTest.php` | `abc84c1a694487429695cb45602b2aab92ec8d1e` | Keep | Distinct CHIP error envelopes, malformed/scalar bodies and validator mapping. |
+| `tests/src/Rewards/InstallationTest.php` | `83fe20b830614f5dad61435d8359581f031f9949` | Keep | Installation, schema, fail-closed bindings, command and feature ownership contracts. |
+| `tests/src/Signals/Unit/Services/SignalEventConditionQueryServiceTest.php` | `a2f96c1263cd254ef770879caa4db64ec2888cb4` | Keep | SQL and in-memory typed property matching, including fail-closed numeric and boolean behavior. |
 
 ## Resume procedure
 

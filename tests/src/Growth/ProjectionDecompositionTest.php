@@ -90,7 +90,7 @@ function growthProjectionDecompositionFixture(): array
     return compact('owner', 'trackedProperty', 'experiment', 'variant', 'identity', 'assignment', 'source');
 }
 
-it('resolves the assignment used by projection on the shared fixture', function (): void {
+it('resolves and merges the projected assignment context', function (): void {
     $fixture = growthProjectionDecompositionFixture();
 
     /** @var Collection<int, Assignment> $assignments */
@@ -115,21 +115,6 @@ it('resolves the assignment used by projection on the shared fixture', function 
         fn (): array => app(BuildExperimentSignalProperties::class)->contextForAssignment($assignments->firstOrFail()),
     );
 
-    expect($assignments->modelKeys())->toBe([$fixture['assignment']->getKey()])
-        ->and($projected['experiment_contexts'][0])->toEqual($expectedContext);
-});
-
-it('merges the projected context into the same output on the shared fixture', function (): void {
-    $fixture = growthProjectionDecompositionFixture();
-
-    $projected = OwnerContext::withOwner(
-        $fixture['owner'],
-        fn (): array => app(ProjectExperimentContextIntoSignalProperties::class)->handle(
-            $fixture['source'],
-            $fixture['trackedProperty'],
-        ),
-    );
-
     $merged = OwnerContext::withOwner(
         $fixture['owner'],
         fn (): array => app(ExperimentContextMerger::class)->merge(
@@ -138,5 +123,7 @@ it('merges the projected context into the same output on the shared fixture', fu
         ),
     );
 
-    expect($merged)->toBe($projected);
+    expect($assignments->modelKeys())->toBe([$fixture['assignment']->getKey()])
+        ->and($projected['experiment_contexts'][0])->toEqual($expectedContext)
+        ->and($merged)->toBe($projected);
 });

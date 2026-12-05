@@ -26,6 +26,8 @@ describe('ReturnAuthorizationItem Model', function (): void {
         expect($item->quantity_requested)->toBe(1);
         expect($item->quantity_approved)->toBe(0);
         expect($item->quantity_received)->toBe(0);
+        expect($item->returnAuthorization)->toBeInstanceOf(ReturnAuthorization::class);
+        expect($item->returnAuthorization->id)->toBe($rma->id);
     });
 
     it('can create return authorization item with all fields', function (): void {
@@ -60,23 +62,6 @@ describe('ReturnAuthorizationItem Model', function (): void {
         expect($item->reason)->toBe('defective');
         expect($item->condition)->toBe('damaged');
         expect($item->metadata)->toBe(['notes' => 'Box was crushed']);
-    });
-
-    it('belongs to a return authorization', function (): void {
-        $rma = ReturnAuthorization::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'type' => 'refund',
-            'reason' => 'defective',
-        ]);
-
-        $item = ReturnAuthorizationItem::create([
-            'return_authorization_id' => $rma->id,
-            'name' => 'Test Item',
-        ]);
-
-        expect($item->returnAuthorization)->toBeInstanceOf(ReturnAuthorization::class);
-        expect($item->returnAuthorization->id)->toBe($rma->id);
     });
 
     it('checks if item is fully approved', function (): void {

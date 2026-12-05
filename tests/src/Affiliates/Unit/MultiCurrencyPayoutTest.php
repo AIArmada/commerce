@@ -93,12 +93,15 @@ describe('Multi-currency payouts', function (): void {
             ->and(balanceFor($affiliate, 'MYR')->available_minor)->toBe(2000);
     });
 
-    test('scheduled claims pay each currency balance separately', function (): void {
+    test('scheduled claims isolate currency conversions, balances and pending payouts', function (): void {
         $affiliate = createPayoutTestAffiliate();
         recordApprovedConversion($affiliate, 'USD', 6000);
-        recordApprovedConversion($affiliate, 'MYR', 8000);
+        $myr = recordApprovedConversion($affiliate, 'MYR', 8000);
 
         $usdOperation = ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'USD');
+        expect($myr->fresh()->affiliate_payout_id)->toBeNull()
+            ->and(ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'USD'))->toBeNull();
+
         $myrOperation = ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'MYR');
 
         expect($usdOperation->currency)->toBe('USD')
@@ -109,27 +112,6 @@ describe('Multi-currency payouts', function (): void {
             ->and(balanceFor($affiliate, 'MYR')->available_minor)->toBe(0);
     });
 
-    test('scheduled allocation sweeps only its own currency conversions', function (): void {
-        $affiliate = createPayoutTestAffiliate();
-        recordApprovedConversion($affiliate, 'USD', 6000);
-        $myr = recordApprovedConversion($affiliate, 'MYR', 8000);
-
-        $operation = ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'USD');
-
-        expect($operation->amount_minor)->toBe(6000)
-            ->and($myr->fresh()->affiliate_payout_id)->toBeNull();
-    });
-
-    test('a pending payout blocks only its own currency', function (): void {
-        $affiliate = createPayoutTestAffiliate();
-        recordApprovedConversion($affiliate, 'USD', 6000);
-        recordApprovedConversion($affiliate, 'MYR', 8000);
-
-        ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'USD');
-
-        expect(ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'USD'))->toBeNull()
-            ->and(ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'MYR'))->not->toBeNull();
-    });
 });
 
 test('scheduled claims default to the affiliate currency when omitted', function (): void {
