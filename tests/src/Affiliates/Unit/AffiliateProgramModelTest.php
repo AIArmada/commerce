@@ -34,7 +34,8 @@ describe('AffiliateProgram Model', function (): void {
         expect($program)->toBeInstanceOf(AffiliateProgram::class)
             ->and($program->getTable())->toBe('affiliate_programs')
             ->and($program->name)->toBe('Test Program')
-            ->and($program->status)->toBe(ProgramStatus::Active);
+            ->and($program->status)->toBe(ProgramStatus::Active)
+            ->and($program->commission_type)->toBe(CommissionType::Percentage);
     });
 
     it('auto-generates slug from name on creation', function (): void {
@@ -97,6 +98,7 @@ describe('AffiliateProgram Model', function (): void {
         expect($tiers)->toHaveCount(2)
             ->and($tiers->first()->name)->toBe('Silver')
             ->and($tiers->last()->name)->toBe('Gold');
+        expect(AffiliateProgramTier::query()->where('program_id', $program->getKey())->orderBy('level')->first()?->name)->toBe('Silver');
     });
 
     it('belongs to many affiliates through memberships', function (): void {
@@ -128,6 +130,7 @@ describe('AffiliateProgram Model', function (): void {
 
         $program->refresh();
         expect(app(ProgramMembershipReader::class)->programIds((string) $affiliate->getKey()))->toBe([$program->id]);
+        expect(app(ProgramMembershipReader::class)->find((string) $affiliate->getKey(), (string) $program->getKey()))->not->toBeNull();
     });
 
     it('stores creatives for a program', function (): void {
@@ -151,37 +154,6 @@ describe('AffiliateProgram Model', function (): void {
 
         $program->refresh();
         expect(AffiliateProgramCreative::query()->where('program_id', $program->id)->count())->toBe(1);
-    });
-
-    it('has many memberships', function (): void {
-        $program = AffiliateProgram::create([
-            'name' => 'Test Program',
-            'status' => ProgramStatus::Active,
-            'requires_approval' => false,
-            'visibility' => ProgramVisibility::Public,
-            'default_commission_rate_basis_points' => 1000,
-            'commission_type' => CommissionType::Percentage,
-            'cookie_lifetime_days' => 30,
-        ]);
-
-        $affiliate = Affiliate::create([
-            'code' => 'TEST-001',
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => 'percentage',
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        AffiliateProgramMembership::create([
-            'affiliate_id' => $affiliate->id,
-            'program_id' => $program->id,
-            'status' => MembershipStatus::Approved,
-            'applied_at' => now(),
-        ]);
-
-        $program->refresh();
-        expect(app(ProgramMembershipReader::class)->find((string) $affiliate->getKey(), (string) $program->getKey()))->not->toBeNull();
     });
 
     it('isActive returns true when status is active and within date range', function (): void {
@@ -415,37 +387,6 @@ describe('AffiliateProgram Model', function (): void {
         expect(app(ProgramEligibilityReader::class)->canJoin((string) $affiliate->getKey(), (string) $program->getKey()))->toBeFalse();
     });
 
-    it('getDefaultTier returns lowest level tier', function (): void {
-        $program = AffiliateProgram::create([
-            'name' => 'Test Program',
-            'status' => ProgramStatus::Active,
-            'requires_approval' => false,
-            'visibility' => ProgramVisibility::Public,
-            'default_commission_rate_basis_points' => 1000,
-            'commission_type' => CommissionType::Percentage,
-            'cookie_lifetime_days' => 30,
-        ]);
-
-        AffiliateProgramTier::create([
-            'program_id' => $program->id,
-            'name' => 'Bronze',
-            'level' => 1,
-            'commission_rate_basis_points' => 500,
-        ]);
-
-        AffiliateProgramTier::create([
-            'program_id' => $program->id,
-            'name' => 'Silver',
-            'level' => 2,
-            'commission_rate_basis_points' => 1000,
-        ]);
-
-        $defaultTier = AffiliateProgramTier::query()->where('program_id', $program->getKey())->orderBy('level')->first();
-
-        expect($defaultTier)->not->toBeNull()
-            ->and($defaultTier->name)->toBe('Bronze');
-    });
-
     it('scope active filters correctly', function (): void {
         AffiliateProgram::create([
             'name' => 'Active Program',
@@ -509,35 +450,6 @@ describe('AffiliateProgram Model', function (): void {
 
         expect($publicPrograms)->toHaveCount(1)
             ->and($publicPrograms->first()->name)->toBe('Public Program');
-    });
-
-    it('casts status as enum', function (): void {
-        $program = AffiliateProgram::create([
-            'name' => 'Test Program',
-            'status' => ProgramStatus::Active,
-            'requires_approval' => false,
-            'visibility' => ProgramVisibility::Public,
-            'default_commission_rate_basis_points' => 1000,
-            'commission_type' => CommissionType::Percentage,
-            'cookie_lifetime_days' => 30,
-        ]);
-
-        expect($program->status)->toBeInstanceOf(ProgramStatus::class)
-            ->and($program->status)->toBe(ProgramStatus::Active);
-    });
-
-    it('casts commission_type as enum', function (): void {
-        $program = AffiliateProgram::create([
-            'name' => 'Test Program',
-            'status' => ProgramStatus::Active,
-            'requires_approval' => false,
-            'visibility' => ProgramVisibility::Public,
-            'default_commission_rate_basis_points' => 1000,
-            'commission_type' => CommissionType::Percentage,
-            'cookie_lifetime_days' => 30,
-        ]);
-
-        expect($program->commission_type)->toBeInstanceOf(CommissionType::class);
     });
 
     it('casts boolean fields correctly', function (): void {

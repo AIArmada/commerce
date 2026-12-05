@@ -81,22 +81,24 @@
 
 - Follow-up at baseline `c2527e67b9276f45119e2b49fb2f72baf8ddaa24`: 10 full-source reviews, five edited files, 11 redundant declarations and 108 net lines removed. Strengthened permissive collection and attribute filters. Runtime validation pending.
 
+- Follow-up at baseline `b6a660b34c719841b00b422366a4af03aef7e456`: 10 full-source reviews, five edited files, 10 redundant declarations and 185 net lines removed. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2302/2410** files; 108 pending. Full coverage is not claimed.
+Reviewed **2312/2410** files; 98 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 329 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
-| AffiliateNetwork | 51 | 54 | In progress |
-| Affiliates | 129 | 135 | In progress |
+| AffiliateNetwork | 53 | 54 | In progress |
+| Affiliates | 130 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 96 | 101 | In progress |
 | Cashier | 47 | 47 | Reviewed |
 | CashierChip | 60 | 62 | In progress |
-| Checkout | 45 | 57 | In progress |
-| Chip | 87 | 94 | In progress |
+| Checkout | 47 | 57 | In progress |
+| Chip | 88 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -140,7 +142,7 @@ Reviewed **2302/2410** files; 108 pending. Full coverage is not claimed.
 | FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
 | FilamentReferrals | 2 | 2 | Reviewed |
-| FilamentRewards | 2 | 4 | In progress |
+| FilamentRewards | 3 | 4 | In progress |
 | FilamentSeating | 3 | 3 | Reviewed |
 | FilamentShipping | 9 | 9 | Reviewed |
 | FilamentSignals | 17 | 17 | Reviewed |
@@ -148,16 +150,16 @@ Reviewed **2302/2410** files; 108 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 93 | 98 | In progress |
+| Inventory | 94 | 98 | In progress |
 | Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
 | Membership | 24 | 24 | Reviewed |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 67 | 72 | In progress |
+| Orders | 68 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 5 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 49 | 53 | In progress |
+| Products | 50 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 6 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
@@ -2619,6 +2621,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Rewards/Ledgers/RewardPointsLedgerTest.php` | `c946978d3c13aca2e21e465e11a0aa6ffebd828b` | Keep | Distinct point lot, expiry, reservation, refund, foreign identity, query budget and rollback paths. |
 | `tests/src/Checkout/ThirdPartyPaymentGatewayTest.php` | `58a0d22cb961167d7a4555d8159080e977ed77f9` | Keep | Independent adapter discovery, boot, callback, signed webhook, settlement and frozen customer contracts. |
 | `tests/src/Customers/PoliciesTest.php` | `07ba68e1e18c8a3c2f581696ecdd49caa364d693` | Keep | Separate permission checks and fail-closed authorization for customer and segment operations. |
+
+| `tests/src/Products/HasAttributesTraitTest.php` | `191c76c149c2ad83ebc856ad7440889e85af912b` | Consolidate | Combines attribute lifecycle assertions and makes code filter non-vacuous. |
+| `tests/src/Affiliates/Unit/AffiliateProgramModelTest.php` | `64f919dd7d5f68ca2a05d3524ab8fdb5111bdf33` | Consolidate | Reuses program creation, membership and ordered tier fixtures. |
+| `tests/src/Chip/Unit/Builders/PurchaseBuilderInterfaceTest.php` | `489473970626dc3f195636f7b58db09b26ddb3d7` | Consolidate | Identical checkout fixture retains notes omission and provider total fields. |
+| `tests/src/AffiliateNetwork/Feature/AttributionDecisionTest.php` | `52323b814f764743484b04549e53dec6752ac2e9` | Clarify | Corrects misleading title to match revenue preservation assertions. |
+| `tests/src/Inventory/Unit/Services/BatchServiceTest.php` | `ef0b7ae9d6931a1d3c5b3e573c23548bc84def26` | Consolidate | Combines positive and negative batch number lookup. |
+| `tests/src/Checkout/VouchersAdapterTest.php` | `aa23e7529c211dac6b79226975ab835c79fc29ed` | Keep | Distinct live and frozen vouchers, identity, event, commitment and monetary boundaries. |
+| `tests/src/Checkout/FrozenBillableIdentityTest.php` | `eaf492d6b73b5fc5977600295d0892a2cadc0129` | Keep | Distinct native, guest, owner, morph map and frozen identity protections. |
+| `tests/src/AffiliateNetwork/Unit/NetworkSeamTest.php` | `8feec32662bef2ad2f35003f0f31a25ea9cb2f43` | Keep | Architecture seams, adapters, eligibility, reconciliation and standalone identities. |
+| `tests/src/Orders/RefundPaymentCapacityTest.php` | `f8693941761417202002ea6b6ff16ad64388cd6e` | Keep | Independent monetary capacity, allocation, idempotency, events and currency cases. |
+| `tests/src/FilamentRewards/RewardAdminAuthzTest.php` | `604ace3e1e1bd9ea2bd1e182c920d20de937be21` | Keep | Separate real policy, permissive host, handler bypass and owner isolation checks. |
 
 ## Resume procedure
 
