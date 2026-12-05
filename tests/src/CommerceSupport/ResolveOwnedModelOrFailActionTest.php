@@ -23,10 +23,16 @@ beforeEach(function (): void {
     });
 });
 
-it('resolves an owner-scoped model for the matching owner', function (): void {
+it('resolves only the matching owner record', function (): void {
     $ownerA = User::query()->create([
         'name' => 'Owner A',
         'email' => 'owner-a-resolve-owned-action@example.com',
+        'password' => 'secret',
+    ]);
+
+    $ownerB = User::query()->create([
+        'name' => 'Owner B',
+        'email' => 'owner-b-resolve-owned-cross@example.com',
         'password' => 'secret',
     ]);
 
@@ -40,25 +46,8 @@ it('resolves an owner-scoped model for the matching owner', function (): void {
         owner: $ownerA,
     );
 
-    expect($resolved->label)->toBe('owner-a');
-});
-
-it('throws for cross-owner access', function (): void {
-    $ownerA = User::query()->create([
-        'name' => 'Owner A',
-        'email' => 'owner-a-resolve-owned-cross@example.com',
-        'password' => 'secret',
-    ]);
-
-    $ownerB = User::query()->create([
-        'name' => 'Owner B',
-        'email' => 'owner-b-resolve-owned-cross@example.com',
-        'password' => 'secret',
-    ]);
-
-    $ownerRecord = OwnerContext::withOwner($ownerA, fn () => ResolveOwnedModelFixture::query()->create([
-        'label' => 'owner-a',
-    ]));
+    expect($resolved->getKey())->toBe($ownerRecord->getKey())
+        ->and($resolved->label)->toBe('owner-a');
 
     expect(fn () => ResolveOwnedModelOrFailAction::run(
         modelClass: ResolveOwnedModelFixture::class,

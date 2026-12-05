@@ -11,31 +11,31 @@
 
 ## Coverage
 
-Reviewed **1019/2410** files; 1391 pending. Full coverage is not claimed.
+Reviewed **1034/2410** files; 1376 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 310 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 5 | 54 | In progress |
-| Affiliates | 14 | 135 | In progress |
+| Affiliates | 16 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
-| Cart | 16 | 101 | In progress |
+| Cart | 17 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 19 | 62 | In progress |
+| CashierChip | 20 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
-| Chip | 25 | 94 | In progress |
-| CommerceSupport | 23 | 76 | In progress |
+| Chip | 28 | 94 | In progress |
+| CommerceSupport | 24 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 5 | 34 | In progress |
+| Communications | 6 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
 | Customers | 3 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 15 | 36 | In progress |
-| Engagement | 6 | 21 | In progress |
+| Engagement | 7 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 2 | 15 | In progress |
 | FilamentAddressing | 6 | 16 | In progress |
@@ -50,7 +50,7 @@ Reviewed **1019/2410** files; 1391 pending. Full coverage is not claimed.
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
-| FilamentCustomers | 3 | 21 | In progress |
+| FilamentCustomers | 4 | 21 | In progress |
 | FilamentDocs | 8 | 31 | In progress |
 | FilamentEngagement | 4 | 4 | Reviewed |
 | FilamentEvents | 10 | 35 | In progress |
@@ -85,7 +85,7 @@ Reviewed **1019/2410** files; 1391 pending. Full coverage is not claimed.
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 18 | 53 | In progress |
+| Products | 19 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
@@ -96,7 +96,7 @@ Reviewed **1019/2410** files; 1391 pending. Full coverage is not claimed.
 | Tax | 6 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 9 | 25 | In progress |
-| Vouchers | 8 | 56 | In progress |
+| Vouchers | 11 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -1206,6 +1206,22 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Tax/Unit/CurrencyHandlingTest.php` | `e74e836f6acf429b4cb2a181188bad4f2f046275` | Keep | Calculator context normalization and DTO currency fallback, including invalid configured default. |
 | `tests/src/Jnt/Unit/Health/JntHealthCheckTest.php` | `38259c1b4aa384df1673c2ff68933b0024866fc7` | Consolidate | Remove constructor type assertion and share name/fluent timeout with a real warning check; retain configured success. |
 | `tests/src/CommerceSupport/SettingsExchangeRateProviderTest.php` | `2e59a3249ef63f4b25086a0513319aaaaddf451f` | Keep | Migrated settings, config fallback, saved precedence and dated rate history. |
+
+| `tests/src/Cart/Unit/Conditions/ConditionSelectorMatcherTest.php` | `4ad53551a407d531b3da18b62bebef365d6f739c` | Keep | Strict operators, conjunctive filters, missing attributes and numeric identifier DSL matching. |
+| `tests/src/Vouchers/Unit/VoucherServiceRecordUsageLimitsTest.php` | `c6848e74ec9c1d4433eafcea81832f59762da3c4` | Keep | Distinct global versus per-user enforcement and actual recorded event. |
+| `tests/src/FilamentCustomers/Unit/RelationManagersTest.php` | `a5c91028b2e1206a53463add50d93be40b7459fc` | Keep | Both real schema and table components for distinct relation managers. |
+| `tests/src/Chip/Unit/ResolveWebhookPurchaseIdTest.php` | `ed96682b1b866f10a1c93d206196dc8de7ad7c5d` | Consolidate | Shared payment payload verifies both resolver APIs; negative matrix retains missing type, unrelated type and empty related ID. |
+| `tests/src/Products/MeasurementNormalizerTest.php` | `d9f9c5c07c5d68490e7bb0135534cbcfd4d43d71` | Keep | Numeric conversions, missing and invalid measurements, aggregate weights and integer overflow. |
+| `tests/src/Vouchers/Architecture/PackageArchTest.php` | `9de96dbf48361ffa4dfc7b2eca85b9196dd50107` | Keep | Package-specific API, platform, feature and host application dependency boundaries. |
+| `tests/src/Communications/PublishTemplateActionTest.php` | `ba337acad8f15e338ae3a9851ac3a64966dca2ae` | Consolidate | Remove direct event constructor assertions subsumed by real dispatch assertions on all four payload fields. |
+| `tests/src/CashierChip/Unit/EventsTest.php` | `6fb10a12c445e64d4205394f1ce27d7a7576077f` | Consolidate | Shared billable and subscription references across distinct concrete event payload contracts; retain failure reason and renewed purchase ID. |
+| `tests/src/Vouchers/Unit/VoucherCascadeTest.php` | `ea45f2ec7c3f610dfbf7c577b3b6c151b59d4d12` | Keep | Both raw-model and service deletion cascade to usage and wallet. Main already converts this fixture to PostgreSQL via merged PR 85; recheck after sync. |
+| `tests/src/CommerceSupport/ResolveOwnedModelOrFailActionTest.php` | `ea1a7039be87769feb9a1397622bdb496e7d1f3e` | Consolidate | Matching and foreign owner resolution share persisted record and schema; exact returned record ID and authorization failure retained. |
+| `tests/src/Chip/Feature/OwnerResolutionTest.php` | `516514d4b847cec70d0ede7bc71d5c58f7028197` | Keep | Missing/unknown brand, empty/malformed mapping, missing type and nested owner identity. |
+| `tests/src/Chip/Feature/Console/SyncChipRecordsFromApiCommandTest.php` | `0571811e30747ea6451aedb437d7aeb3bdb5ab03` | Keep | Multiple purchases, normalized status filter and empty command input output. |
+| `tests/src/Affiliates/Unit/PayoutResultAndFacadeTest.php` | `3b4713f99303a8c4f6f7302ada3e16e00b4bc1d2` | Keep | Distinct success, failure, pending, explicit constructor and optional failure code contracts. |
+| `tests/src/Affiliates/Unit/CommissionCalculationResultTest.php` | `e8d45c0920636a7d24b59f426af48cf35c9a5a9a` | Consolidate | One populated DTO verifies exact serialization, totals, metadata and both bonus predicates; retain volume-only and zero bonus cases. |
+| `tests/src/Engagement/TraitDelegateParityTest.php` | `d7bba8a89c5eb6ed0dd8837118b825f46ccf6bbb` | Keep | Actual trait/manager parity and exact persisted follow identity and count. |
 
 ## Resume procedure
 

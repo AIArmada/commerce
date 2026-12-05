@@ -20,20 +20,6 @@ test('PublishTemplateAction handle throws for non-existent version', function ()
     $action->handle($nonExistentId);
 })->throws(ModelNotFoundException::class);
 
-test('TemplatePublished event has correct properties', function (): void {
-    $event = new TemplatePublished(
-        templateId: 'template-1',
-        versionId: 'version-1',
-        version: 1,
-        channel: 'email',
-    );
-
-    expect($event->templateId)->toBe('template-1');
-    expect($event->versionId)->toBe('version-1');
-    expect($event->version)->toBe(1);
-    expect($event->channel)->toBe('email');
-});
-
 test('PublishTemplateAction dispatches TemplatePublished event', function (): void {
     Event::fake();
 
