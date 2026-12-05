@@ -1,0 +1,7 @@
+{
+  "packages/chip/database/migrations/2000_07_01_000004_create_chip_bank_accounts_table.php": "ffddde7f20a6245f40bdc3d6e3b0829c46446e39",
+  "packages/promotions/database/migrations/2001_06_01_000001_create_promotions_table.php": "ac4a8a84de907a1f3b4d198b91c31c5cdd622ad0",
+  "packages/tax/database/migrations/2001_05_01_000001_create_tax_zones_table.php": "e0cb7e410cc1df1cf82f951fc6c07740cb59beda",
+  "packages/vouchers/database/migrations/2002_05_01_000002_create_voucher_usage_table.php": "4d273c26ab1bce6d9f7f8f0ed8da5b86dc9f5760",
+  "packages/vouchers/database/migrations/2002_05_01_000003_create_voucher_wallets_table.php": "7e3766b1b863da559a399709560ee7623df4a858"
+}

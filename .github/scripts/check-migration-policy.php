@@ -59,6 +59,17 @@ function migrationPolicyViolations(string $path, string $source): array
     return $violations;
 }
 
+function migrationPolicyIsBlocking(string $path, string $source, string $rule, array $baseline, bool $strict): bool
+{
+    if ($strict || $rule === 'migration.jsonb') {
+        return true;
+    }
+
+    $blob = sha1('blob ' . strlen($source) . "\0" . $source);
+
+    return ($baseline[$path] ?? null) !== $blob;
+}
+
 function checkMigrationPolicy(string $root, bool $strict = false): int
 {
     $process = proc_open(
@@ -78,6 +89,23 @@ function checkMigrationPolicy(string $root, bool $strict = false): int
         throw new RuntimeException('Cannot enumerate tracked migrations.');
     }
 
+    $baselinePath = $root . '/audits/migration-policy-debt.json';
+    $baselineSource = file_get_contents($baselinePath);
+    if ($baselineSource === false) {
+        throw new RuntimeException('Cannot read migration policy debt snapshot.');
+    }
+
+    $baseline = json_decode($baselineSource, true, flags: JSON_THROW_ON_ERROR);
+    if (! is_array($baseline)) {
+        throw new RuntimeException('Invalid migration policy debt snapshot.');
+    }
+    foreach ($baseline as $path => $blob) {
+        if (! is_string($path) || ! migrationPolicyPath($path) || ! is_string($blob) || preg_match('/^[a-f0-9]{40}$/D', $blob) !== 1) {
+            throw new RuntimeException('Invalid migration policy debt entry.');
+        }
+    }
+
+    $remainingDebt = [];
     $checked = 0;
     $violations = 0;
     $findings = 0;
@@ -94,10 +122,20 @@ function checkMigrationPolicy(string $root, bool $strict = false): int
 
         $checked++;
         foreach (migrationPolicyViolations($path, $contents) as $violation) {
-            $blocking = $strict || $violation['rule'] === 'migration.jsonb';
-            fwrite(STDERR, sprintf('%s:%d: [%s%s] %s%s', $path, $violation['line'], $violation['rule'], $blocking ? '' : ' (audit)', $violation['message'], PHP_EOL));
+            $blocking = migrationPolicyIsBlocking($path, $contents, $violation['rule'], $baseline, $strict);
+            if (! $blocking) {
+                $remainingDebt[$path] = true;
+            }
+            fwrite(STDERR, sprintf('%s:%d: [%s%s] %s%s', $path, $violation['line'], $violation['rule'], $blocking ? '' : ' (frozen debt)', $violation['message'], PHP_EOL));
             $findings++;
             $violations += (int) $blocking;
+        }
+    }
+
+    if (! $strict) {
+        foreach (array_diff_key($baseline, $remainingDebt) as $path => $blob) {
+            fwrite(STDERR, sprintf('%s: Remove stale or changed migration debt entry.%s', $path, PHP_EOL));
+            $violations++;
         }
     }
 

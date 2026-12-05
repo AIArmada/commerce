@@ -52,4 +52,22 @@ foreach ($paths as $path => $expected) {
     }
 }
 
-fwrite(STDOUT, sprintf('%d migration policy fixture checks passed.%s', count($cases) + count($paths), PHP_EOL));
+$source = '<?php $table->softDeletes();';
+$blob = sha1('blob ' . strlen($source) . "\0" . $source);
+$baseline = [$package => $blob];
+$ratchet = [
+    [$package, $source, 'migration.soft-delete', $baseline, false, false],
+    [$package, $source, 'migration.soft-delete', $baseline, true, true],
+    [$package, $source . ' ', 'migration.soft-delete', $baseline, false, true],
+    [$package, $source, 'migration.jsonb', $baseline, false, true],
+    [$package, $source, 'migration.soft-delete', [], false, true],
+    ['packages/other/database/migrations/new.php', $source, 'migration.soft-delete', $baseline, false, true],
+];
+
+foreach ($ratchet as [$path, $contents, $rule, $debt, $strict, $expected]) {
+    if (migrationPolicyIsBlocking($path, $contents, $rule, $debt, $strict) !== $expected) {
+        throw new RuntimeException('Unexpected migration debt decision: ' . $path);
+    }
+}
+
+fwrite(STDOUT, sprintf('%d migration policy fixture checks passed.%s', count($cases) + count($paths) + count($ratchet), PHP_EOL));
