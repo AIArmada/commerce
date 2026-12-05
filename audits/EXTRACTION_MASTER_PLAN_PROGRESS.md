@@ -164,3 +164,5 @@ Added independent PostgreSQL schemas and backend PID assertions for competing pe
 
 - CI 47550105353 passed PHPStan, Pint, Rector and Dune; 14 of 18 runtime shards passed. Corrected split seating migration order, persisted relation-manager fixture identity, ownership rollback mock resolution and multi-command seat-map architecture expectation. The isolated Events boot fixture explicitly registers Livewire.
 - Communications snapshot restoration now separates validated guarded identity and timestamps from mass-assignable payload in both routing and inbox lifecycle writers. Added strict Eloquent restoration, foreign-recipient rejection, idempotency and routing credential exclusion regression coverage. Exact candidate CI remains mandatory.
+
+- Integrate main `db26f317f1f965f6c398aa796d23448fd60a9910` CI optimizations; preserve all 18 shards, new PostgreSQL configuration and timing reports, extraction concurrency suites, and isolated Events check. Fresh full CI required.
