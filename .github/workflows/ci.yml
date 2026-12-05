@@ -295,10 +295,10 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
-      - name: Verify PostgreSQL JSONB migration policy
+      - name: Verify migration policies
         run: |
-          php .github/scripts/test-schema-jsonb.php
-          php .github/scripts/check-schema-jsonb.php
+          php .github/scripts/test-migration-policy.php
+          php .github/scripts/check-migration-policy.php
       - name: Verify Dune architecture
         env:
           CHANGED_PACKAGES: ${{ needs.changes.outputs.changed_packages }}

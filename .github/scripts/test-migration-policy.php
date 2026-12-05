@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/check-migration-policy.php';
+
+$package = 'packages/cart/database/migrations/create_cart.php';
+$demo = 'demo/database/migrations/create_users.php';
+$cases = [
+    [$package, '<?php $table->json("a");', ['migration.jsonb:1']],
+    [$package, "<?php\n\$table->\n /* comment */ JSON ('a');", ['migration.jsonb:3']],
+    [$package, '<?php $table->jsonb("a")->nullable();', []],
+    [$package, '<?php $table?->json("a");', ['migration.jsonb:1']],
+    [$package, '<?php $table->jsonSerialize(); json_encode([]);', []],
+    [$package, '<?php // $table->json("a");', []],
+    [$package, '<?php $text = \'$table->json("a");\';', []],
+    [$package, "<?php\n\$table->json('a');\n\$table->json('b');", ['migration.jsonb:2', 'migration.jsonb:3']],
+    [$package, '<?php $table->foreignUuid("owner_id")->nullable();', []],
+    [$package, '<?php $table->foreignUuid("owner_id")->constrained()->cascadeOnDelete();', ['migration.foreign-key:1', 'migration.foreign-key:1']],
+    [$package, '<?php $table->foreign("owner_id")->references("id")->on("owners");', ['migration.foreign-key:1']],
+    [$package, '<?php $table->foreignUuid("owner_id")->nullOnDelete();', ['migration.foreign-key:1']],
+    [$package, '<?php $table->softDeletesTz();', ['migration.soft-delete:1']],
+    [$package, '<?php $table->timestampTz("deleted_at")->nullable();', ['migration.soft-delete:1']],
+    [$package, '<?php $table->timestampTz("archived_at")->nullable();', []],
+    [$package, '<?php $table->string("deleted_at_reason");', []],
+    [$demo, '<?php $table->foreignId("user_id")->constrained(); $table->softDeletes();', []],
+    [$demo, '<?php $table->json("settings");', ['migration.jsonb:1']],
+];
+
+foreach ($cases as [$path, $source, $expected]) {
+    $actual = array_map(static fn (array $violation): string => $violation['rule'] . ':' . $violation['line'], migrationPolicyViolations($path, $source));
+    if ($actual !== $expected) {
+        throw new RuntimeException('Unexpected scan result: ' . $source);
+    }
+}
+
+$paths = [
+    $package => true,
+    'packages/commerce-support/database/migrations/create_table.php.stub' => true,
+    $demo => true,
+    'tests/database/migrations/cart/create_cart.php' => true,
+    'packages/addressing/src/Database/Migrations/SpatialSchema.php' => true,
+    'packages/cart/src/Features/Checkout/Database/Migrations/CreateCheckout.php' => true,
+    'packages/cart/src/Controller.php' => false,
+    'packages/cart/database/factories/CartFactory.php' => false,
+    'packages/cart/resources/boost/skills/assets/database/migrations/test.php' => false,
+];
+
+foreach ($paths as $path => $expected) {
+    if (migrationPolicyPath($path) !== $expected) {
+        throw new RuntimeException('Unexpected migration path: ' . $path);
+    }
+}
+
+fwrite(STDOUT, sprintf('%d migration policy fixture checks passed.%s', count($cases) + count($paths), PHP_EOL));
