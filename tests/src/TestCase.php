@@ -795,69 +795,6 @@ abstract class TestCase extends Orchestra
             $table->index('is_global');
         });
 
-        Schema::dropIfExists('cart_events');
-        Schema::create('cart_events', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('cart_id')->index();
-            $table->nullableUuidMorphs('owner');
-            $table->string('event_type', 100)->index();
-            $table->uuid('event_id')->unique();
-            $table->jsonb('payload');
-            $table->jsonb('metadata')->nullable();
-            $table->unsignedBigInteger('aggregate_version');
-            $table->unsignedBigInteger('stream_position');
-            $table->timestamp('occurred_at')->index();
-            $table->timestamps();
-
-            $table->index(['cart_id', 'stream_position'], 'idx_cart_events_stream');
-            $table->index(['cart_id', 'aggregate_version'], 'idx_cart_events_version');
-            $table->index(['event_type', 'occurred_at'], 'idx_cart_events_type_time');
-        });
-
-        Schema::dropIfExists('cart_fraud_signals');
-        Schema::create('cart_fraud_signals', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('cart_id')->index();
-            $table->nullableUuidMorphs('owner');
-            $table->string('user_id')->nullable()->index();
-            $table->string('ip_address')->nullable()->index();
-            $table->string('session_id')->nullable()->index();
-            $table->string('signal_type')->index();
-            $table->string('detector')->index();
-            $table->unsignedSmallInteger('score')->index();
-            $table->string('message');
-            $table->jsonb('metadata')->nullable();
-            $table->timestamp('created_at')->nullable()->index();
-        });
-
-        Schema::dropIfExists('stock_transactions');
-        Schema::create('stock_transactions', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuidMorphs('stockable');
-            $table->uuid('user_id')->nullable();
-            $table->integer('quantity');
-            $table->enum('type', ['in', 'out']);
-            $table->string('reason')->nullable();
-            $table->text('note')->nullable();
-            $table->timestamp('transaction_date')->useCurrent();
-            $table->timestamps();
-        });
-
-        Schema::dropIfExists('stock_reservations');
-        Schema::create('stock_reservations', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuidMorphs('stockable');
-            $table->string('cart_id')->nullable()->index();
-            $table->string('session_id')->nullable()->index();
-            $table->integer('quantity');
-            $table->timestamp('expires_at')->index();
-            $table->string('reference_type')->nullable();
-            $table->string('reference_id')->nullable();
-            $table->timestamps();
-
-            $table->index(['stockable_type', 'stockable_id', 'cart_id']);
-        });
-
         Schema::dropIfExists('test_products');
         Schema::create('test_products', function (Blueprint $table): void {
             $table->uuid('id')->primary();

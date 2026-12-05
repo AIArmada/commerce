@@ -53,7 +53,7 @@ it('discovers all filament plugin configs for publishing', function (): void {
 it('discovers and runs all package migrations', function (): void {
     $expectedTables = [
         'cart' => ['carts', 'cart_snapshots'],
-        'inventory' => ['stock_transactions'],
+        'inventory' => ['inventory_movements', 'inventory_reservations'],
         'vouchers' => ['vouchers', 'voucher_usage'],
         'chip' => ['chip_purchases', 'chip_payments'],
         'jnt' => ['jnt_orders'],

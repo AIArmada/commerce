@@ -177,7 +177,7 @@ Follow-up at `f846b17dcc7f5d85ed1f53da7da48fdef5dad90b`: all 22 remaining suppor
 | `tests/src/Rewards/Ledgers/Support/RewardLedgerFixtures.php` | `fc4b9556c535a56db80ea4bdf1bbc75d08bf8dfe` | Retain | Coherent reward policy/consent/source snapshots, lifecycle fixtures and distinct owned/global setup; retain. |
 | `tests/src/Signals/SignalsEngineTestCase.php` | `45ba1389cdcb1e50f1e4a540aad76795a89393bf` | Retain | Two physical connections and explicit isolation-level control; retain. |
 | `tests/src/Support/PostgresOrderSplitEnvironment.php` | `d28e88b21b47ae516e2b5f46f6e62b23e49b2bb5` | Retain | Separate orders and child databases, real migrations and restoration; retain cross-database regression harness. |
-| `tests/src/TestCase.php` | `a654031be2079427cc2fd01ce5b59dd482bf8535` | Simplify/strengthen | Remove obsolete is_guest repair: both the loaded canonical customers base migration and local fallback table already define is_guest. Retain remaining fixture schemas pending separate schema-parity verification. |
+| `tests/src/TestCase.php` | `a524814091924b01098e823f3bf23dd6bdcbb066` | Simplify/strengthen | Remove obsolete is_guest repair: both the loaded canonical customers base migration and local fallback table already define is_guest. Retain remaining fixture schemas pending separate schema-parity verification. |
 
 ## Usage verification follow-up
 
@@ -203,7 +203,7 @@ At `76da312613de7777def9e5e912cdbad12ac06d71`, compared the six canonical custom
 | Path | Reviewed/final blob | Decision | Rationale |
 | --- | --- | --- | --- |
 | `tests/src/Inventory/InventoryTestCase.php` | `6c485432cf9c78c10ecaf30e6b0ad4a375c6b6a5` | Simplify | Remove redundant migration registration already inherited from root. |
-| `tests/src/TestCase.php` | `a654031be2079427cc2fd01ce5b59dd482bf8535` | Simplify | Remove unused obsolete customer_customer_group pivot; retain canonical group_members and other fixtures. |
+| `tests/src/TestCase.php` | `a524814091924b01098e823f3bf23dd6bdcbb066` | Simplify | Remove unused obsolete customer_customer_group pivot; retain canonical group_members and other fixtures. |
 
 ## Fixture and provider follow-up
 
@@ -218,3 +218,17 @@ At `f8e3ad8ad9fdfa9206cda265b6ecadd3351030e8`, scanned all 82 PHP blobs in the E
 | `tests/src/Events/Helpers.php` | `66a5c05e57510796ef4899f945e3a0d51b08b095` | Remove | No caller in all 82 Events PHP blobs; indexed search and PR diff show no other code reference. |
 
 Current support inventory expected 137 files, with 17 baseline removals. Reference checks remain scoped rather than a checkout-wide grep; runtime validation pending.
+
+## Obsolete root schemas and validation hook follow-up
+
+At `98a137508d31568534a2a9277810d5d4c82c13f6`, exact-source scan of all 80 CommerceSupport PHP blobs found SupportValidationHook only in its own declaration. Indexed repository search likewise returns only that declaration; all 954 PR patches were checked for newly added code references. Root Pest and the active LivewireTestingServiceProvider do not register it. Removed the orphaned hook; retained the active provider and error-bag initialization.
+
+Compared current canonical Cart and Inventory migrations/config against the copied root schemas. The old cart_events and cart_fraud_signals tables have no current canonical migrations or indexed runtime consumers. The old stock_transactions and stock_reservations schemas have been superseded by inventory_movements and inventory_reservations; indexed stock_transactions references are confined to the root fixture, previously removed standalone fixture migration and the legacy discovery test. No new references to any of these four tables in the 954-file PR patch. Removed the four root-only schemas, and corrected the discovery test to check actual inventory migration table names rather than a table fabricated by the test harness. The discovery file is outside the configured phpunit.xml tests/src suite; it is not credited as a conventional test or as verified runtime coverage. Kept the nonidentical cart/customer/order/checkout schemas for further parity checks instead of silently replacing them. No production code changed.
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/TestCase.php` | `a524814091924b01098e823f3bf23dd6bdcbb066` | Simplify | Remove four obsolete root-only tables; canonical inventory migrations already loaded. |
+| `tests/Feature/Package/PackageDiscoverabilityTest.php` | `2e0b0276094eddebf5e34cb3b7519202b087df2b` | Correct | Replace obsolete stock_transactions assertion with canonical inventory movement/reservation tables; existing file outside default suite. |
+| `tests/src/CommerceSupport/SupportValidationHook.php` | `7072fc240291088857fb476a28d1d939328ea7a6` | Remove | No consumer in 80 exact CommerceSupport files, indexed search or PR code additions; actual Livewire provider retained. |
+
+Expected 136 support files and 18 baseline removals; scoped reference evidence, not complete checkout-wide grep. Runtime validation remains required.
