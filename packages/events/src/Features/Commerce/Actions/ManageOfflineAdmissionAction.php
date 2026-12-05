@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionParticipantInput;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentMethod;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentState;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionReceipt;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionRecordedData;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionRecorder;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionService;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
@@ -29,7 +33,6 @@ use AIArmada\Orders\States\Processing;
 use AIArmada\Orders\States\Refunded;
 use AIArmada\Orders\States\Returned;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
-use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
@@ -51,23 +54,19 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
         private CreateRegistrationsFromOrderAction $registrations,
         private IssueEventRegistrationPassesAction $issuePasses,
         private SyncEventOrderRegistrationsAction $sync,
+        private ?OfflineAdmissionRecorder $recorder = null,
     ) {}
 
-    /**
-     * @param  array<string, mixed>  $participant
-     * @param  (Closure(string, array<string, mixed>): void)|null  $recorded
-     */
     public function issue(
         string $eventId,
         string $ticketTypeId,
-        array $participant,
+        OfflineAdmissionParticipantInput $participant,
         Authenticatable $actor,
         string $requestId,
-        string $paymentState,
+        OfflineAdmissionPaymentState $paymentState,
         OfflineAdmissionPaymentMethod $method,
         ?string $paymentReference = null,
         ?string $notes = null,
-        ?Closure $recorded = null,
         ?string $evidenceFingerprint = null,
     ): OfflineAdmissionReceipt {
         if (! $actor instanceof Model) {
@@ -83,23 +82,15 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
         $this->authorize($eventId, $actor);
         $this->assertUuid($ticketTypeId);
 
-        if (! in_array($paymentState, ['pending', 'confirmed'], true) || ($method === OfflineAdmissionPaymentMethod::Complimentary && $paymentState !== 'confirmed')) {
+        if ($method === OfflineAdmissionPaymentMethod::Complimentary && $paymentState !== OfflineAdmissionPaymentState::Confirmed) {
             throw new InvalidArgumentException('Choose a valid offline payment state.');
         }
 
-        if (is_string($participant['participant_id'] ?? null) && mb_trim($participant['participant_id']) === '') {
-            unset($participant['participant_id']);
-        }
-
-        if (isset($participant['participant_id']) && (! is_string($participant['participant_id']) || ! Str::isUuid($participant['participant_id']))) {
-            throw new InvalidArgumentException('Invalid participant identifier.');
-        }
-
-        $participant = $this->normalizeParticipant($participant);
+        $participant = $participant->toArray();
         $fingerprint = $this->requestFingerprint($eventId, $ticketTypeId, $participant, $actor, $paymentState, $method, $paymentReference, $notes, $evidenceFingerprint);
         $intakeId = hash('sha256', $eventId . '|' . $actor->getMorphClass() . '|' . $actor->getKey() . '|' . $requestId);
         $connection = $this->connection();
-        $receipt = $connection->transaction(function () use ($eventId, $ticketTypeId, $participant, $actor, $paymentState, $method, $paymentReference, $notes, $recorded, $fingerprint, $intakeId): OfflineAdmissionReceipt {
+        $receipt = $connection->transaction(function () use ($eventId, $ticketTypeId, $participant, $actor, $paymentState, $method, $paymentReference, $notes, $fingerprint, $intakeId): OfflineAdmissionReceipt {
             EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
             $this->catalog->authorizeManageAdmissions($actor, $eventId);
 
@@ -109,6 +100,7 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
                 ->first();
 
             if ($existing !== null) {
+                $existing = $this->lockOrder((string) $existing->getKey());
                 $offline = $this->offlineMetadata($existing, $eventId);
 
                 if (($offline['request_fingerprint'] ?? null) !== $fingerprint) {
@@ -131,7 +123,7 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
             $scopeId = $scope['event_session_id'] ?? $scope['event_occurrence_id'] ?? $eventId;
             $basePrice = max(0, (int) ($ticket->price ?? 0));
 
-            if ($basePrice === 0 && $paymentState === 'pending') {
+            if ($basePrice === 0 && $paymentState === OfflineAdmissionPaymentState::Pending) {
                 throw new InvalidArgumentException('A free admission does not need a pending payment.');
             }
 
@@ -150,7 +142,7 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
                 'recorded_by_type' => $actor->getMorphClass(),
                 'recorded_by_id' => (string) $actor->getKey(),
                 'payment_method' => $method->value,
-                'payment_state' => $paymentState,
+                'payment_state' => $paymentState->value,
                 'payment_reference' => $reference,
             ];
 
@@ -216,9 +208,16 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
             );
 
             $registrationId = $ids[0] ?? throw new InvalidArgumentException('The offline admission registration could not be created.');
-            $recorded?->__invoke($registrationId, $participant);
+            $this->recorder?->record(new OfflineAdmissionRecordedData(
+                registrationId: $registrationId,
+                eventId: $eventId,
+                actorType: $actor->getMorphClass(),
+                actorId: (string) $actor->getKey(),
+                participantType: $participant['participant_type'] ?? null,
+                participantId: $participant['participant_id'] ?? null,
+            ));
 
-            if ($paymentState === 'confirmed') {
+            if ($paymentState === OfflineAdmissionPaymentState::Confirmed) {
                 if ($amount === 0) {
                     $this->fulfillment->confirmFree($intake->id);
                 } else {
@@ -233,7 +232,7 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
             return $this->receipt($order, $registrationId, []);
         });
 
-        return $paymentState === 'confirmed' ? $this->settle($eventId, $receipt->orderId) : $receipt;
+        return $paymentState === OfflineAdmissionPaymentState::Confirmed ? $this->settle($eventId, $receipt->orderId) : $receipt;
     }
 
     public function confirm(
@@ -395,13 +394,15 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
         string $ticketTypeId,
         array $participant,
         Model $actor,
-        string $paymentState,
+        OfflineAdmissionPaymentState $paymentState,
         OfflineAdmissionPaymentMethod $method,
         ?string $reference,
         ?string $notes,
         ?string $evidenceFingerprint,
     ): string {
-        unset($participant['metadata']);
+        if ($evidenceFingerprint !== null) {
+            unset($participant['metadata']);
+        }
 
         $payload = $this->canonicalize([
             'event' => $eventId,
@@ -409,7 +410,7 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
             'participant' => $participant,
             'actor_type' => $actor->getMorphClass(),
             'actor_id' => (string) $actor->getKey(),
-            'payment_state' => $paymentState,
+            'payment_state' => $paymentState->value,
             'payment_method' => $method->value,
             'reference' => mb_trim((string) $reference),
             'notes' => mb_trim((string) $notes),
@@ -462,48 +463,6 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
     private function receipt(Order $order, string $registrationId, array $passes): OfflineAdmissionReceipt
     {
         return new OfflineAdmissionReceipt((string) $order->getKey(), $registrationId, $passes, (int) $order->grand_total, (string) $order->currency);
-    }
-
-    /**
-     * @param  array<string, mixed>  $participant
-     * @return array<string, mixed>
-     */
-    private function normalizeParticipant(array $participant): array
-    {
-        $name = mb_trim((string) ($participant['name'] ?? ''));
-
-        if ($name === '') {
-            throw new InvalidArgumentException('A participant name is required.');
-        }
-
-        $normalized = [
-            'name' => mb_substr($name, 0, 150),
-            'is_primary' => true,
-            'is_purchaser' => (bool) ($participant['is_purchaser'] ?? false),
-        ];
-
-        foreach (['email', 'phone', 'participant_type', 'participant_id', 'relationship_to_registrant'] as $key) {
-            $value = $participant[$key] ?? null;
-
-            if (is_scalar($value) && mb_trim((string) $value) !== '') {
-                $normalized[$key] = $key === 'email'
-                    ? mb_strtolower(mb_trim((string) $value))
-                    : mb_trim((string) $value);
-            }
-        }
-
-        if (is_array($participant['metadata'] ?? null)) {
-            $normalized['metadata'] = $participant['metadata'];
-        }
-
-        if (is_array($participant['answers'] ?? null) && $participant['answers'] !== []) {
-            $normalized['answers'] = array_values(array_filter(
-                $participant['answers'],
-                is_array(...),
-            ));
-        }
-
-        return $normalized;
     }
 
     private function normalizeReference(?string $reference): string
