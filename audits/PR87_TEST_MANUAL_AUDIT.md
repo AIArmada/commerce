@@ -9,9 +9,11 @@
 
 - CI run [47490271071](https://github.com/AIArmada/commerce/actions/runs/47490271071) found five formatting failures and two failed persistence assertions in the event pricing observer test. Corrected whitespace and unused import findings and exercised the actual transactional EnsureTicketTypeAction for rejection/rollback; retained both typed exception and absent-row assertions. Direct raw writes invoke the saved observer after persistence, a separate production-hardening concern outside this test-only PR. Revalidate latest head before merge.
 
+- Continuation at baseline `e911d1879f74d7f5177bca3fe98f99f08bee0c63`: screened 100 previously pending files (smallest blobs, then path order) for redundant setup, test declarations and weak assertions. Completed full-source manual review of 18 of these; 82 preliminary screens are not credited as manual coverage. Consolidated eight test files; no files deleted. Preserved distinct security, financial, rollback and provider contract cases. Fresh CI remains required.
+
 ## Coverage
 
-Reviewed **1397/2410** files; 1013 pending. Full coverage is not claimed.
+Reviewed **1415/2410** files; 995 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -20,27 +22,27 @@ Reviewed **1397/2410** files; 1013 pending. Full coverage is not claimed.
 | AffiliateNetwork | 18 | 54 | In progress |
 | Affiliates | 39 | 135 | In progress |
 | Authz | 5 | 18 | In progress |
-| Cart | 41 | 101 | In progress |
-| Cashier | 25 | 47 | In progress |
-| CashierChip | 39 | 62 | In progress |
+| Cart | 42 | 101 | In progress |
+| Cashier | 26 | 47 | In progress |
+| CashierChip | 42 | 62 | In progress |
 | Checkout | 18 | 57 | In progress |
-| Chip | 50 | 94 | In progress |
+| Chip | 51 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 13 | 34 | In progress |
+| Communications | 14 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 8 | 26 | In progress |
+| Customers | 9 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
-| Docs | 18 | 36 | In progress |
+| Docs | 19 | 36 | In progress |
 | Engagement | 15 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 3 | 15 | In progress |
 | FilamentAddressing | 7 | 16 | In progress |
 | FilamentAffiliateNetwork | 4 | 10 | In progress |
-| FilamentAffiliates | 11 | 42 | In progress |
+| FilamentAffiliates | 12 | 42 | In progress |
 | FilamentAuthz | 15 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
 | FilamentCart | 16 | 31 | In progress |
@@ -76,24 +78,24 @@ Reviewed **1397/2410** files; 1013 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 19 | 31 | In progress |
 | Growth | 13 | 36 | In progress |
-| Inventory | 30 | 98 | In progress |
-| Jnt | 21 | 57 | In progress |
+| Inventory | 32 | 98 | In progress |
+| Jnt | 22 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 11 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 33 | 72 | In progress |
+| Orders | 35 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 26 | 53 | In progress |
+| Products | 27 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 4 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 41 | 73 | In progress |
+| Shipping | 42 | 73 | In progress |
 | Signals | 18 | 70 | In progress |
-| Tax | 10 | 31 | In progress |
+| Tax | 11 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 17 | 25 | In progress |
 | Vouchers | 16 | 56 | In progress |
@@ -1607,6 +1609,25 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentCart/Feature/BadgeAuthorizationTest.php` | `3639b17dfff43318e7ee3273a1b4850b3c6040f0` | Keep | Missing owner rejection and isolated cached badge/dashboard/widget counts. |
 | `tests/src/Orders/MassAssignmentTest.php` | `3703e23012cd38ffa6aab4d756ddc99c36e0ec1c` | Keep | Order/payment/refund/item forged fields and legitimate lifecycle transitions. |
 | `tests/src/Cashier/Unit/ManagesGatewayTest.php` | `d65c26bc68bf51a6d2ce8f9abe470ab8384c54ff` | Keep | Gateway selection, preferred gateway persistence, provider identity and method contract; repeated fixtures eligible for consolidation. |
+
+| `tests/src/Communications/CommunicationSuppressionPreferenceTest.php` | `00edac4172d47c4c3faaa4ae1536aa57dfd76923` | Consolidate | Combine suppression create/metadata/lift and preference metadata using persisted records; retain scope and resolver restrictions. |
+| `tests/src/FilamentAffiliates/Unit/AffiliateConversionPolicyTest.php` | `07b9ed34cb76293082806f79644c2f19b4340200` | Keep | Independent update and approval permissions plus explicit denial. |
+| `tests/src/CashierChip/Unit/FakeChipRefundTest.php` | `b2b4dc8b816710d526b927e327f12e9712a096ac` | Consolidate | One pending-to-completed refund sequence preserves union type, one-shot behavior and amount validation. |
+| `tests/src/CashierChip/AdversaryRecurringTokenDoubleChargeTest.php` | `1a3523df34711b444f628f1146c7ca512ad0a38b` | Keep | Real service and cache demonstrate recurring-token charge idempotency at the transport boundary. |
+| `tests/src/Orders/CreateOrderReceiptDocTest.php` | `06a80228d22df21c58905f63feb4a3b9d63fcd0f` | Consolidate | Verify paid receipt metadata and replay identity on one order; retain unsettled and injected-contract guards. |
+| `tests/src/Orders/OrderOutboxSweepTest.php` | `bfdb87e1e2ebca9e730cfb6f3821f570e2f28151` | Keep | Independent claim timeout, retention, dead-letter and artisan execution boundaries. |
+| `tests/src/Products/EnsureProductBySlugPostgresConcurrencyTest.php` | `3a95e278c6eba37f558cde3b104115380406d2ab` | Keep | Actual PostgreSQL concurrent writes verify single persisted product identity. |
+| `tests/src/Docs/Unit/Actions/RecordDocPaymentPaidAtTest.php` | `7e0dc907ff265fde7d87488661014920a1ce6b53` | Keep | Explicit/default timestamp, malformed inputs, transaction replay validation and no financial evidence on rejection. |
+| `tests/src/Inventory/Unit/Listeners/ReleaseInventoryOnCartClearTest.php` | `e607edc7790c1691b2761fc99475c34290d11193` | Keep | Distinct event identifier shapes and missing-identifier, destroy and composite identifier paths. |
+| `tests/src/Jnt/Unit/Exceptions/JntApiExceptionTest.php` | `d8caa51ec13c562cff04d23a77d01e0af8cee9cf` | Keep | Preserve per-operation provider error mappings and structured/null response contracts. |
+| `tests/src/Customers/RebuildSegmentsCommandTest.php` | `5f9c1f3d4d50273757f9b0ddc0acda7906627843` | Consolidate | One command metadata contract and shared registration; retain each execution option and exit status. |
+| `tests/src/Shipping/Feature/Actions/CreateShipmentTest.php` | `5dfac6fb26059d102c8b95c4ade4396316e42bc6` | Consolidate | Remove duplicate draft and misleading empty-reference case that actually submitted a nonempty reference; keep minimal/full creation and owner denial. |
+| `tests/src/CashierChip/Unit/SubscriptionItemTest.php` | `39d2a9b6a5daaf08f488771331da5b948791b983` | Consolidate | Verify persisted item and parent quantity/price together; retain independent boundary, invalid and trial/grace cases. |
+| `tests/src/Cashier/Unit/AbstractGatewayTest.php` | `f3279182db3565994f7211c1866c71fe075f5e54` | Keep | Gateway configuration, formatting and extension-surface contract; weak format checks warrant separate strengthening. |
+| `tests/src/Chip/Unit/Gateways/ChipPaymentIntentTest.php` | `6085d93bd0b4bc688f46b9c76d733f27e5b50a44` | Consolidate | One public adapter projection and distinct exact timestamps; retain refundable Money case without changing provider contract. |
+| `tests/src/Tax/Unit/Data/TaxResultDataTest.php` | `17db1a874ce1796587d90b813af7499bbb5c67c3` | Keep | Distinct amount/rate formatting, exempt versus zero rate and compound tax combinations. |
+| `tests/src/Inventory/Unit/InventoryAllocatedTest.php` | `c188f3631ef27057a2524093bdff226bc2a65f71` | Consolidate | One multi-allocation fixture for payload, quantity sum and unique locations; keep actual rollback and after-commit interface. |
+| `tests/src/Cart/Unit/Conditions/Pipeline/ConditionPipelineResultTest.php` | `cb9c687731f45e6a918e84984c867518b17a041a` | Keep | Enum/string lookups, missing phase, subtotal/total selection and fallback arithmetic and serialization. |
 
 ## Resume procedure
 

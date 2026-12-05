@@ -7,40 +7,24 @@ use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use Illuminate\Contracts\Console\Kernel;
 
 describe('RebuildSegmentsCommand', function (): void {
-    describe('Instantiation', function (): void {
-        it('has correct signature', function (): void {
-            $command = new RebuildSegmentsCommand;
+    it('exposes the command name, description and supported options', function (): void {
+        $command = new RebuildSegmentsCommand;
+        $definition = $command->getDefinition();
 
-            expect($command->getName())->toBe('customers:rebuild-segments');
-        });
-
-        it('has correct description', function (): void {
-            $command = new RebuildSegmentsCommand;
-
-            expect($command->getDescription())->toBe('Rebuild automatic customer segment memberships');
-        });
-
-        it('has segment option defined', function (): void {
-            $command = new RebuildSegmentsCommand;
-            $definition = $command->getDefinition();
-
-            expect($definition->hasOption('segment'))->toBeTrue();
-        });
-
-        it('has dry-run option defined', function (): void {
-            $command = new RebuildSegmentsCommand;
-            $definition = $command->getDefinition();
-
-            expect($definition->hasOption('dry-run'))->toBeTrue();
-        });
+        expect($command->getName())->toBe('customers:rebuild-segments')
+            ->and($command->getDescription())->toBe('Rebuild automatic customer segment memberships')
+            ->and($definition->hasOption('segment'))->toBeTrue()
+            ->and($definition->hasOption('dry-run'))->toBeTrue();
     });
 
     describe('Handle Method via Artisan', function (): void {
-        it('handles empty segments', function (): void {
-            Segment::query()->where('is_automatic', true)->whereNull('deactivated_at')->delete();
-
+        beforeEach(function (): void {
             $this->app->make(Kernel::class)
                 ->registerCommand(new RebuildSegmentsCommand);
+        });
+
+        it('handles empty segments', function (): void {
+            Segment::query()->where('is_automatic', true)->whereNull('deactivated_at')->delete();
 
             $this->artisan('customers:rebuild-segments')
                 ->assertExitCode(0);
@@ -54,9 +38,6 @@ describe('RebuildSegmentsCommand', function (): void {
                 'conditions' => [],
             ]);
 
-            $this->app->make(Kernel::class)
-                ->registerCommand(new RebuildSegmentsCommand);
-
             $this->artisan('customers:rebuild-segments')
                 ->assertExitCode(0);
         });
@@ -69,17 +50,11 @@ describe('RebuildSegmentsCommand', function (): void {
                 'conditions' => [],
             ]);
 
-            $this->app->make(Kernel::class)
-                ->registerCommand(new RebuildSegmentsCommand);
-
             $this->artisan('customers:rebuild-segments', ['--segment' => $segment->id])
                 ->assertExitCode(0);
         });
 
         it('handles non-existent segment', function (): void {
-            $this->app->make(Kernel::class)
-                ->registerCommand(new RebuildSegmentsCommand);
-
             $this->artisan('customers:rebuild-segments', ['--segment' => 'non-existent'])
                 ->assertExitCode(1);
         });
@@ -90,9 +65,6 @@ describe('RebuildSegmentsCommand', function (): void {
                 'slug' => 'manual-' . uniqid(),
                 'is_automatic' => false,
             ]);
-
-            $this->app->make(Kernel::class)
-                ->registerCommand(new RebuildSegmentsCommand);
 
             $this->artisan('customers:rebuild-segments', ['--segment' => $segment->id])
                 ->assertExitCode(0);
@@ -106,9 +78,6 @@ describe('RebuildSegmentsCommand', function (): void {
                 'conditions' => [],
             ]);
 
-            $this->app->make(Kernel::class)
-                ->registerCommand(new RebuildSegmentsCommand);
-
             $this->artisan('customers:rebuild-segments', ['--dry-run' => true])
                 ->assertExitCode(0);
         });
@@ -120,9 +89,6 @@ describe('RebuildSegmentsCommand', function (): void {
                 'is_automatic' => true,
                 'conditions' => [],
             ]);
-
-            $this->app->make(Kernel::class)
-                ->registerCommand(new RebuildSegmentsCommand);
 
             $this->artisan('customers:rebuild-segments', [
                 '--segment' => $segment->id,
