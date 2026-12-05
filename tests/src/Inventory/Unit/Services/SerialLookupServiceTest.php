@@ -41,31 +41,15 @@ describe('SerialLookupService', function (): void {
 
         expect($found)->not->toBeNull();
         expect($found->id)->toBe($serial->id);
+        expect($this->service->findBySerialNumberOrFail('SN-12345')->id)->toBe($serial->id);
     });
 
     it('returns null when serial not found', function (): void {
         $found = $this->service->findBySerialNumber('NONEXISTENT');
 
         expect($found)->toBeNull();
+        expect(fn () => $this->service->findBySerialNumberOrFail('NONEXISTENT'))->toThrow(ModelNotFoundException::class);
     });
-
-    it('finds serial by serial number or fails', function (): void {
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'batch_id' => $this->batch->id,
-            'serial_number' => 'SN-12345',
-        ]);
-
-        $serial = $this->service->findBySerialNumberOrFail('SN-12345');
-
-        expect($serial->serial_number)->toBe('SN-12345');
-    });
-
-    it('throws exception when serial not found', function (): void {
-        $this->service->findBySerialNumberOrFail('NONEXISTENT');
-    })->throws(ModelNotFoundException::class);
 
     it('searches serials by partial serial number', function (): void {
         InventorySerial::factory()->create([
@@ -152,6 +136,7 @@ describe('SerialLookupService', function (): void {
         $serials = $this->service->getForModel($this->item);
 
         expect($serials)->toHaveCount(2);
+        expect($this->service->getByBatch($this->batch->id))->toHaveCount(2);
     });
 
     it('gets serials at location', function (): void {
@@ -165,19 +150,6 @@ describe('SerialLookupService', function (): void {
         $serials = $this->service->getAtLocation($this->location->id);
 
         expect($serials)->toHaveCount(3);
-    });
-
-    it('gets serials by batch', function (): void {
-        InventorySerial::factory()->count(2)->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'batch_id' => $this->batch->id,
-        ]);
-
-        $serials = $this->service->getByBatch($this->batch->id);
-
-        expect($serials)->toHaveCount(2);
     });
 
     it('gets serials by status', function (): void {

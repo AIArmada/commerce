@@ -60,23 +60,6 @@ describe('PerformanceBonusQueries', function (): void {
     });
 
     describe('awardBonuses', function (): void {
-        test('returns count of awarded bonuses', function (): void {
-            $bonuses = [
-                [
-                    'affiliate_id' => $this->affiliate->id,
-                    'affiliate_name' => $this->affiliate->name,
-                    'bonus_type' => 'top_performer',
-                    'amount_minor' => 5000,
-                    'reason' => 'Test bonus',
-                    'metrics' => ['test' => true],
-                ],
-            ];
-
-            $result = app(PerformanceBonusPosting::class)->award($bonuses);
-
-            expect($result)->toBe(1);
-        });
-
         test('does not award the same bonus period twice', function (): void {
             $bonuses = [
                 [
@@ -244,16 +227,10 @@ describe('PerformanceBonusQueries', function (): void {
     });
 
     describe('getLeaderboard', function (): void {
-        test('returns an array', function (): void {
-            $result = $this->service->getLeaderboard();
-
-            expect($result)->toBeArray();
-        });
-
         test('returns an empty array when no conversions', function (): void {
             $result = $this->service->getLeaderboard();
 
-            expect($result)->toBeEmpty();
+            expect($result)->toBe([]);
         });
 
         test('includes affiliates with approved conversions', function (): void {

@@ -79,21 +79,23 @@
 
 - Follow-up at baseline `a9f662da895bfcd2507eeabf02c5a6b142e74c09`: 10 full-source reviews, five edited files, 10 redundant declarations and 118 net lines removed. Runtime validation pending.
 
+- Follow-up at baseline `c2527e67b9276f45119e2b49fb2f72baf8ddaa24`: 10 full-source reviews, five edited files, 11 redundant declarations and 108 net lines removed. Strengthened permissive collection and attribute filters. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2292/2410** files; 118 pending. Full coverage is not claimed.
+Reviewed **2302/2410** files; 108 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 329 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 51 | 54 | In progress |
-| Affiliates | 128 | 135 | In progress |
+| Affiliates | 129 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 96 | 101 | In progress |
 | Cashier | 47 | 47 | Reviewed |
 | CashierChip | 60 | 62 | In progress |
-| Checkout | 44 | 57 | In progress |
+| Checkout | 45 | 57 | In progress |
 | Chip | 87 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
@@ -102,7 +104,7 @@ Reviewed **2292/2410** files; 118 pending. Full coverage is not claimed.
 | CompositeCheckout | 1 | 1 | Reviewed |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 24 | 26 | In progress |
+| Customers | 25 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
@@ -113,7 +115,7 @@ Reviewed **2292/2410** files; 118 pending. Full coverage is not claimed.
 | FilamentAffiliates | 40 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 1 | 1 | Reviewed |
-| FilamentCart | 27 | 31 | In progress |
+| FilamentCart | 28 | 31 | In progress |
 | FilamentCashier | 17 | 18 | In progress |
 | FilamentCashierChip | 9 | 10 | In progress |
 | FilamentChip | 9 | 9 | Reviewed |
@@ -146,7 +148,7 @@ Reviewed **2292/2410** files; 118 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 92 | 98 | In progress |
+| Inventory | 93 | 98 | In progress |
 | Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
 | Membership | 24 | 24 | Reviewed |
@@ -155,18 +157,18 @@ Reviewed **2292/2410** files; 118 pending. Full coverage is not claimed.
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 5 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 47 | 53 | In progress |
+| Products | 49 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 6 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 27 | 36 | In progress |
+| Rewards | 28 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 70 | 73 | In progress |
-| Signals | 66 | 70 | In progress |
+| Signals | 67 | 70 | In progress |
 | Tax | 29 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
-| Vouchers | 52 | 56 | In progress |
+| Vouchers | 53 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2606,6 +2608,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Cashier/Unit/OwnerScopedQueryTest.php` | `6e58e2f80c135bd40290b5cc064c60fd2923aec7` | Keep | Distinct scope configurations, native and billable mapping, tuple qualification and fail-closed paths. |
 | `tests/src/FilamentCart/Feature/RegressionTest.php` | `fde0f282de7dc34ccef4428a247ed464612104c1` | Keep | Independent UI access, URL security, notifications, caching, owner checks and query budgets. |
 | `tests/src/FilamentAddressing/PostalCodeAdminCapabilitiesTest.php` | `18bb05227d6cc318f9a6aeb82470e319e76e3f22` | Keep | Distinct importer, exporter, mounted UI, identity lock, authorization, read-only and model overrides. |
+
+| `tests/src/Inventory/Unit/Services/SerialLookupServiceTest.php` | `073020649ec7f7f17a707f6f8a432eff3e43164a` | Consolidate | Combined exact and missing lookup contracts, and identical model/batch fixture; preserved distinct lookup APIs. |
+| `tests/src/Vouchers/Unit/VoucherScopeAndCheckoutTest.php` | `ecb2decf847b25374da4c5134c0f6e4f21572204` | Consolidate | Combined identical wallet and expiry fixtures, retaining snapshot identity and database live-scope assertions. |
+| `tests/src/Products/CollectionModelTest.php` | `4c129e3c2096c88df633077e54b7f49dcaaaaa92` | Consolidate | Replaced four permissive positive-only filter assertions with exact inclusion/exclusion checks; removed tautological count >= 0 test. |
+| `tests/src/Products/AttributeModelTest.php` | `7e50441202b82a7a50480d9b479a08e07900d40e` | Consolidate | Combined casting/serialization and options helpers; scopes now assert both inclusion and exclusion. |
+| `tests/src/Affiliates/Unit/PerformanceBonusServiceTest.php` | `f14f342631bab5032c0acaf1053c8369915b3b2d` | Consolidate | Existing replay test verifies successful award count; exact empty-array check subsumes standalone type assertion. |
+| `tests/src/Signals/Feature/SignalModelOwnershipTest.php` | `40997be720fe82dcf5d4f48f6700f1900503ed0b` | Keep | Independent owner boundaries, property mismatch, immutable relations, dangling references and batch authorization. |
+| `tests/src/FilamentCart/Unit/Services/CartConditionBatchRemovalTest.php` | `5f121bb81aeaa3b69f1e9527ef4e6cae60382574` | Keep | Separate success, load and sync failures, identity collision, stale snapshot and global context scenarios. |
+| `tests/src/Rewards/Ledgers/RewardPointsLedgerTest.php` | `c946978d3c13aca2e21e465e11a0aa6ffebd828b` | Keep | Distinct point lot, expiry, reservation, refund, foreign identity, query budget and rollback paths. |
+| `tests/src/Checkout/ThirdPartyPaymentGatewayTest.php` | `58a0d22cb961167d7a4555d8159080e977ed77f9` | Keep | Independent adapter discovery, boot, callback, signed webhook, settlement and frozen customer contracts. |
+| `tests/src/Customers/PoliciesTest.php` | `07ba68e1e18c8a3c2f581696ecdd49caa364d693` | Keep | Separate permission checks and fail-closed authorization for customer and segment operations. |
 
 ## Resume procedure
 

@@ -116,19 +116,8 @@ describe('wallet helper queries', function (): void {
         $expiredWallets = $user->getExpiredVouchers();
 
         expect($available->pluck('voucher_id')->all())->toBe([$active->id])
+            ->and($available->first()->voucherSnapshot()?->id)->toBe($active->id)
             ->and($expiredWallets->pluck('voucher_id')->all())->toBe([$expired->id]);
-    });
-
-    it('reads wallet voucher states in batches without exposing persistence models', function (): void {
-        $user = scopeWalletUser('wallet-count');
-
-        $voucher = scopeVoucher();
-        $user->addVoucherToWallet($voucher->code);
-
-        $available = $user->getAvailableVouchers();
-
-        expect($available)->toHaveCount(1)
-            ->and($available->first()->voucherSnapshot()?->id)->toBe($voucher->id);
     });
 
     it('honors the wallet listing limit', function (): void {
@@ -202,6 +191,10 @@ describe('voucher expiry is derived from the date', function (): void {
             ->and($upcoming->fresh()->isExpired())->toBeFalse()
             ->and($upcoming->fresh()->effective_status)->toBeInstanceOf(Active::class)
             ->and($upcoming->fresh()->canBeRedeemed())->toBeTrue();
+
+        $liveIds = Voucher::query()->live()->pluck('id');
+        expect($liveIds)->toContain($upcoming->id)
+            ->and($liveIds)->not->toContain($pastDue->id);
     });
 
     it('keeps a depleted past-due voucher depleted', function (): void {
@@ -221,15 +214,6 @@ describe('voucher expiry is derived from the date', function (): void {
             ->and($stored->fresh()->effective_status)->toBeInstanceOf(Expired::class);
     });
 
-    it('excludes past-due vouchers from the live scope', function (): void {
-        $pastDue = scopeVoucher(['expires_at' => now()->subMinute()]);
-        $live = scopeVoucher(['expires_at' => now()->addDay()]);
-
-        $liveIds = Voucher::query()->live()->pluck('id');
-
-        expect($liveIds)->toContain($live->id)
-            ->and($liveIds)->not->toContain($pastDue->id);
-    });
 });
 
 describe('voucher code uniqueness', function (): void {
