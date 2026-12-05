@@ -11,18 +11,18 @@
 
 ## Coverage
 
-Reviewed **661/2411** files; 1750 pending. Full coverage is not claimed.
+Reviewed **685/2411** files; 1726 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 310 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 1 | 54 | In progress |
-| Affiliates | 1 | 135 | In progress |
+| Affiliates | 8 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
-| Cart | 1 | 101 | In progress |
+| Cart | 10 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 1 | 62 | In progress |
+| CashierChip | 9 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 7 | 94 | In progress |
 | CommerceSupport | 5 | 76 | In progress |
@@ -828,6 +828,31 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Support/CountryAddressCascadeTest.php` | `6218636d0321987e1bc6fb104a6e6796f1443652` | Keep | Retain independent hierarchy role ordering, parent narrowing, fallback, successor and grouping gates. |
 | `tests/src/Addressing/Traits/HasAddressesPrimaryAddressTest.php` | `61df1ce16b08abb6d32e8bf3486d68310393d631` | Keep | Retain all cache visibility, partial preload, mutated attributes, pivot ownership and override regressions. |
 | `tests/src/Addressing/Actions/FormatAddressActionTest.php` | `064ba0f7b3fc7acba8d45b51f131898b837e1b25` | Keep | Retain country-specific facade output, generic fallback, sparse and zero values, case normalization and seeded name coverage. |
+
+| `tests/src/Affiliates/Feature/HeldMinorMigrationTest.php` | `372720b51d0704e4c207f06913eb05efc3497472` | Strengthen | Verify the default on the exact inserted conversion instead of an arbitrary row. |
+| `tests/src/Affiliates/Feature/IdentityImmutabilityTest.php` | `7f8b4391d83abf452b610252dbdcf0edffa8b167` | Keep | Independent persisted seal immutability and unclaimed null-seal contracts. |
+| `tests/src/Affiliates/Feature/MigrationsPublishingTest.php` | `64efeb7f226c50f51bf205b38022990c5e2f0650` | Keep | Migration registration, absence of unsupported credentials and console command discovery. |
+| `tests/src/Affiliates/Unit/AffiliateDataTest.php` | `11503c9dd84be3d6cb0f13ecd193a20ae7eaa30b` | Consolidate | Include status in the existing serialization mapping assertion. |
+| `tests/src/Affiliates/Unit/BonusMonthTest.php` | `7c65ac2623e8bb08e55d4a303cc8761aebbc348d` | Keep | Distinct month boundaries, blank default and invalid input variants. |
+| `tests/src/Affiliates/Unit/CommissionCalculatorTest.php` | `fcb38882ae930c23c8324f6db9004cf009f6bfa5` | Keep | Exact percentage basis points and fixed minor units through configured pricing and model casts. |
+| `tests/src/Affiliates/Unit/FraudRuleTest.php` | `8a741ebf7c765527ce81244919f5b5a62f724897` | Keep | Distinct temporal, same-IP and positive risk controls. |
+| `tests/src/Cart/Feature/Events/CartClearedEventTest.php` | `f023e05d5b15aacdf97d724d06f111d074b612f5` | Strengthen | Reset event fake after setup clear; consolidate populated-cart dispatch and payload; keep independent empty-cart dispatch. |
+| `tests/src/Cart/Feature/PaymentIntent/PaymentIntentTest.php` | `c871ce313474887a4f6489c5ee661b7be6b293e9` | Keep | Distinct payment metadata round trip, normalized amount, total and missing-key behavior. |
+| `tests/src/Cart/Unit/Conditions/ConditionPresetsOctaneTest.php` | `4c6649cc8f85ebbcaaa81af6139e22da8c2b4112` | Keep | Mutation and restoration of static rules factory using a real negative control. |
+| `tests/src/Cart/Unit/Helpers/CartHelpersTest.php` | `ad5ea968dba87213210c5cfe76bc0f424d80a2e4` | Keep | Default versus named facade instance behavior and item retrieval. |
+| `tests/src/Cart/Unit/Models/CartModelAuditingAndActivityCoverageTest.php` | `6cc642c10667901a3c3c04af4d7729eb62884d26` | Consolidate | One contract checks both models for audit and activity integration. |
+| `tests/src/Cart/Unit/RulePresetsOctaneTest.php` | `a834d40218031be41e517ae8de09a7ec393d0606` | Keep | Separate request and queue-worker event restoration boundaries. |
+| `tests/src/Cart/Unit/Storage/StorageVersionAndIdTest.php` | `9cfe6496c1e73bca1c5b9d299110b1dd8a428fd4` | Keep | Database facade ID and version contract; update version behavior retained. |
+| `tests/src/Cart/Unit/Support/CartLimitsTest.php` | `1d47de94ca7f304446ae96a68725abf19550ae87` | Keep | Valid config mapping and negative or zero clamping. |
+| `tests/src/Cart/Unit/SyncJobUniquenessTest.php` | `c1dad4f707da7e3eaab8b06b719a0e5d08697973` | Keep | Queue uniqueness across duplicate, different cart and global owner identity. |
+| `tests/src/CashierChip/Feature/ChargeRateLimitTest.php` | `44b7940b5d7a8ccb21d27d31ecda83bf15c7baed` | Keep | Distinct billable morph namespaces and shared provider client quota. |
+| `tests/src/CashierChip/Feature/DuneFeatureCatalogTest.php` | `a96cbe844f6d9333ab2a801f5291bbefc084cf06` | Keep | Package-specific feature ownership and declared write contract. |
+| `tests/src/CashierChip/Feature/ManagesCustomerTest.php` | `34ef9011faa6092e6f062db666eae016957fd047` | Consolidate | Combine default creation, lookup and update; preserve separate explicit creation options. |
+| `tests/src/CashierChip/Unit/CashierTest.php` | `0637db3a4df70e0ea5df1efe51aa6068dbfcc836` | Keep | Null lookup, persisted billable lookup and facade fake reset contracts. |
+| `tests/src/CashierChip/Unit/ExceptionsTest.php` | `5b28ba7f1383c7bc8565b84fe02e22a491d89f5d` | Keep | Coupon minimum error formatting and exception hierarchy contract. |
+| `tests/src/CashierChip/Unit/HandlesPaymentFailuresTest.php` | `92f66c1110f81ddfb3dfb99e5036d7f822dc998b` | Keep | Incomplete payment propagation and one-shot ignore behavior. |
+| `tests/src/CashierChip/Unit/InteractsWithChipTest.php` | `7a5c362d9f9f180383c0bba8de7cc0cd59f87603` | Consolidate | Assert resolved fake type and repeated service identity in one fixture. |
+| `tests/src/CashierChip/Unit/ProratesTest.php` | `8e2be73b23b37cc6289c9c22daed35945bc8ed79` | Consolidate | One subscription exercises default and all explicit proration transitions. |
 
 ## Resume procedure
 
