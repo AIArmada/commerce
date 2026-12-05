@@ -1,5 +1,6 @@
 import json
 import pathlib
+import re
 import shlex
 import sys
 
@@ -92,7 +93,7 @@ def architecture_config_errors(package, manifest):
     namespace = config.get("namespace")
     autoload = manifest.get("autoload", {})
     psr4 = autoload.get("psr-4", {}) if isinstance(autoload, dict) else {}
-    if not isinstance(namespace, str) or not namespace or not isinstance(psr4, dict) or psr4.get(namespace + "\\") != "src/":
+    if not isinstance(namespace, str) or not namespace or not isinstance(psr4, dict) or psr4.get(namespace + "\\") not in ("src", "src/"):
         errors.append(f"{package.name}: architecture namespace must match Composer src PSR-4 mapping")
     if config.get("layout") == "single" and any((package / "src/Features").glob("*/feature.json")):
         errors.append(f"{package.name}: feature manifests require modular architecture enforcement")
@@ -102,6 +103,74 @@ def architecture_config_errors(package, manifest):
             errors.append(f"{package.name}: architecture antiSlop.{key} must be true")
     if not isinstance(config.get("exceptions"), list):
         errors.append(f"{package.name}: architecture exceptions must be a list")
+    return errors
+
+
+def write_config_errors(package, source):
+    prefix = f"{package.name}: "
+    lines = [line.rstrip() for line in source.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    blocks = {}
+    current = None
+    for line in lines:
+        if re.fullmatch(r"[A-Za-z]+:", line):
+            current = line[:-1]
+            if current in blocks:
+                return [prefix + f"duplicate write config block {current}"]
+            blocks[current] = []
+        elif current is None or not line.startswith("    ") or "\t" in line:
+            return [prefix + "noncanonical write config structure"]
+        else:
+            blocks[current].append(line)
+    if not {"parameters", "services"} <= blocks.keys() or blocks.keys() - {"parameters", "services", "expandRelativePaths"}:
+        return [prefix + "write config requires parameters and services without external includes"]
+    parameters = {}
+    current = None
+    for line in blocks["parameters"]:
+        match = re.fullmatch(r"    ([A-Za-z]+):(?: (.*))?", line)
+        if match:
+            current, value = match.groups()
+            if current in parameters:
+                return [prefix + f"duplicate write config parameter {current}"]
+            parameters[current] = [value or ""]
+        elif current is None or not line.startswith("        "):
+            return [prefix + "noncanonical write config parameter structure"]
+        else:
+            parameters[current].append(line)
+    allowed = {
+        "customRulesetUsed": [["true"]],
+        "paths": [["", "        - ../src"], ["", "        - ../src", "        - ../config"]],
+        "configDirectories": [
+            ["", "        - ../config"],
+            ["", "        - %currentWorkingDirectory%/config"],
+            ["", "        - %currentWorkingDirectory%/config", f"        - %currentWorkingDirectory%/packages/{package.name}/config"],
+        ],
+        "excludePaths": [["", "        analyse:", "            - ../database/migrations/*", "            - ../src/Features/*/Database/Migrations/*"]],
+        "tmpDir": [[f"../../../build/phpstan-arch-{package.name}"]],
+        "reportUnmatchedIgnoredErrors": [["false"]],
+        "ignoreErrors": [["", "        - identifier: 'larastan.noEnvCallsOutsideOfConfig'"]],
+    }
+    errors = []
+    for key in ("customRulesetUsed", "paths", "tmpDir"):
+        if key not in parameters:
+            errors.append(prefix + f"missing write config parameter {key}")
+    for key, value in parameters.items():
+        if key not in allowed or value not in allowed[key]:
+            errors.append(prefix + f"unsupported or unsafe write config parameter {key}")
+    if "ignoreErrors" in parameters and parameters.get("reportUnmatchedIgnoredErrors") != ["false"]:
+        errors.append(prefix + "architecture-only Larastan ignore requires explicit unmatched handling")
+    if "expandRelativePaths" in blocks and blocks["expandRelativePaths"] != ["    - '[parameters][configDirectories][]'"]:
+        errors.append(prefix + "unsafe write config relative path expansion")
+    service = [
+        "    -",
+        r"        class: PackageArchitecture\StaticAnalysis\PackageOwnedWriteRule",
+    ]
+    tags = ["        tags:", "            - phpstan.rules.rule"]
+    allowed_services = [service + tags] + [
+        service + ["        arguments:", f"            projectRoot: {value}"] + tags
+        for value in ("null", "%currentWorkingDirectory%", f"%currentWorkingDirectory%/packages/{package.name}")
+    ]
+    if blocks["services"] not in allowed_services:
+        errors.append(prefix + "write config must register the owning-write rule with its canonical tag and root")
     return errors
 
 
@@ -122,6 +191,9 @@ def coverage_errors(package, manifest):
         if not (package / path).is_file():
             errors.append(f"{package.name}: missing {path}")
     errors.extend(architecture_config_errors(package, manifest))
+    write_config = package / "tools/package-phpstan.neon"
+    if write_config.is_file():
+        errors.extend(write_config_errors(package, write_config.read_text(encoding="utf-8")))
     return errors
 
 

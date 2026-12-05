@@ -30,6 +30,21 @@ class DuneCoverageTests(unittest.TestCase):
             "exceptions": [],
         }
         self.write_config(self.config)
+        self.neon = """parameters:
+    customRulesetUsed: true
+    paths:
+        - ../src
+    tmpDir: ../../../build/phpstan-arch-example
+
+services:
+    -
+        class: PackageArchitecture\\StaticAnalysis\\PackageOwnedWriteRule
+        arguments:
+            projectRoot: %currentWorkingDirectory%
+        tags:
+            - phpstan.rules.rule
+"""
+        self.write_neon(self.neon)
         self.manifest = {
             "autoload": {"psr-4": {"Example\\": "src/"}},
             "scripts": {
@@ -41,6 +56,9 @@ class DuneCoverageTests(unittest.TestCase):
 
     def write_config(self, value):
         (self.package / "tools/architecture.json").write_text(json.dumps(value), encoding="utf-8")
+
+    def write_neon(self, value):
+        (self.package / "tools/package-phpstan.neon").write_text(value, encoding="utf-8")
 
     def test_complete_package(self):
         self.assertEqual(coverage.coverage_errors(self.package, self.manifest), [])
@@ -93,6 +111,8 @@ class DuneCoverageTests(unittest.TestCase):
                 path.touch()
                 if name == "tools/architecture.json":
                     self.write_config(self.config)
+                elif name == "tools/package-phpstan.neon":
+                    self.write_neon(self.neon)
 
     def test_config_cannot_disable_checks(self):
         for key in coverage.REQUIRED_ANTI_SLOP:
@@ -117,6 +137,46 @@ class DuneCoverageTests(unittest.TestCase):
         feature.touch()
         self.assertIn("example: feature manifests require modular architecture enforcement", coverage.coverage_errors(self.package, self.manifest))
         self.write_config({**self.config, "layout": "modular"})
+        self.assertEqual(coverage.coverage_errors(self.package, self.manifest), [])
+
+    def test_composer_src_directory_spelling(self):
+        for value in ("src", "src/"):
+            manifest = {**self.manifest, "autoload": {"psr-4": {"Example\\": value}}}
+            self.assertEqual(coverage.coverage_errors(self.package, manifest), [])
+        for value in ("src-other", "src/../other", ["src/"], None):
+            manifest = {**self.manifest, "autoload": {"psr-4": {"Example\\": value}}}
+            self.assertTrue(coverage.coverage_errors(self.package, manifest))
+
+    def test_write_config_cannot_disable_rule(self):
+        for value in (
+            self.neon.replace("../src", "../empty"),
+            self.neon.replace("phpstan.rules.rule", "other"),
+            self.neon.replace("customRulesetUsed: true", "customRulesetUsed: false"),
+            self.neon.replace("    customRulesetUsed: true\n", ""),
+            self.neon.replace("    paths:\n        - ../src\n", ""),
+            self.neon.replace("    paths:", "    paths:\n        - ../other"),
+            self.neon.replace("    paths:", "    paths:\n        - ../src"),
+            self.neon.replace("    paths:", "    excludePaths:\n        analyse:\n            - ../src/*\n    paths:"),
+            self.neon.replace("    paths:", "    ignoreErrors:\n        - identifier: packageArchitecture.writeLocation\n    paths:"),
+            self.neon.replace("    paths:", "    ignoreErrors: [.*]\n    paths:"),
+            self.neon.replace("projectRoot: %currentWorkingDirectory%", "projectRoot: /tmp"),
+            self.neon.replace("services:", "services:\n    - echo"),
+            "includes:\n    - skip.neon\n" + self.neon,
+            self.neon + "\nparameters:\n    paths: []\n",
+        ):
+            with self.subTest(value=value):
+                self.write_neon(value)
+                self.assertTrue(coverage.coverage_errors(self.package, self.manifest))
+
+    def test_canonical_write_config_variants(self):
+        for root in ("null", "%currentWorkingDirectory%/packages/example"):
+            self.write_neon(self.neon.replace("%currentWorkingDirectory%", root))
+            self.assertEqual(coverage.coverage_errors(self.package, self.manifest), [])
+        self.write_neon(self.neon.replace("        arguments:\n            projectRoot: %currentWorkingDirectory%\n", ""))
+        self.assertEqual(coverage.coverage_errors(self.package, self.manifest), [])
+        self.write_neon(self.neon.replace("    paths:\n        - ../src", "    configDirectories:\n        - ../config\n    paths:\n        - ../src\n        - ../config").replace("\nservices:", "\nexpandRelativePaths:\n    - '[parameters][configDirectories][]'\n\nservices:"))
+        self.assertEqual(coverage.coverage_errors(self.package, self.manifest), [])
+        self.write_neon(self.neon.replace("    paths:", "    reportUnmatchedIgnoredErrors: false\n    ignoreErrors:\n        - identifier: 'larastan.noEnvCallsOutsideOfConfig'\n    excludePaths:\n        analyse:\n            - ../database/migrations/*\n            - ../src/Features/*/Database/Migrations/*\n    paths:"))
         self.assertEqual(coverage.coverage_errors(self.package, self.manifest), [])
 
     def test_invalid_config_json(self):

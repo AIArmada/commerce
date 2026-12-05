@@ -79,6 +79,14 @@ def phpstan_policy_violations(source, command):
             sections[current].append(line.strip())
         else:
             errors.append(f"line {number}: unsupported PHPStan configuration structure")
+    if sections.get("paths") != ["", "- packages", "- stubs/phpstan/trait_usage_harness.php"]:
+        errors.append("root PHPStan must analyse all packages and the trait usage harness")
+    if sections.get("excludePaths") != [
+        "", "analyseAndScan:", "- vendor", "- 'packages/*/vendor/*'",
+        "- '*/Testing/*'", "- 'packages/*/resources/data/*'",
+        "- 'packages/*/resources/boost/*/assets/*'",
+    ]:
+        errors.append("root PHPStan exclusions must match the canonical non-production paths")
     if sections.get("level") != ["8"]:
         errors.append("root PHPStan level must be 8")
     if sections.get("reportUnmatchedIgnoredErrors") != ["true"]:
@@ -108,6 +116,14 @@ class CommandTests(unittest.TestCase):
         source = """parameters:
     paths:
         - packages
+        - stubs/phpstan/trait_usage_harness.php
+    excludePaths:
+        analyseAndScan:
+            - vendor
+            - 'packages/*/vendor/*'
+            - '*/Testing/*'
+            - 'packages/*/resources/data/*'
+            - 'packages/*/resources/boost/*/assets/*'
     level: 8
     reportUnmatchedIgnoredErrors: true
     ignoreErrors:
@@ -117,6 +133,10 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(phpstan_policy_violations(source, command), [])
         for changed in (
             source.replace("level: 8", "level: 6"),
+            source.replace("- packages\n", "- packages/cart\n"),
+            source.replace("        - stubs/phpstan/trait_usage_harness.php\n", ""),
+            source.replace("- vendor", "- packages"),
+            source.replace("            - vendor\n", "            - vendor\n            - 'packages/*/src/*'\n"),
             source.replace("level: 8", "level: 8\n    level: 0"),
             source.replace("reportUnmatchedIgnoredErrors: true", "reportUnmatchedIgnoredErrors: false"),
             source.replace("missingType.generics", "argument.type"),
