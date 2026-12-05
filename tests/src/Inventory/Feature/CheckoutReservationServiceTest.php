@@ -194,6 +194,9 @@ describe('CheckoutReservationService', function (): void {
 
         expect($outcome->state)->toBe('committed');
         expect($outcome->orderId)->toBe('ORDER-001');
+        $found = $this->reservationService->find('ref-commit');
+        expect($found->state)->toBe('committed');
+        expect($found->orderId)->toBe('ORDER-001');
 
         $level = $this->inventoryService->getLevel($this->item, $this->location->id)?->fresh();
         expect($level?->quantity_reserved)->toBe(0);
@@ -238,16 +241,6 @@ describe('CheckoutReservationService', function (): void {
 
         $group = InventoryReservation::query()->where('reference', 'ref-extend')->first();
         expect($group?->ttl_seconds)->toBe(1800);
-    });
-
-    it('find returns correct state', function (): void {
-        $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 1)];
-        $this->reservationService->reserve('ref-find', $lines, 900);
-        $this->reservationService->commit('ref-find', 'ORDER-FIND');
-
-        $outcome = $this->reservationService->find('ref-find');
-        expect($outcome->state)->toBe('committed');
-        expect($outcome->orderId)->toBe('ORDER-FIND');
     });
 
     it('throws on duplicate active reserve', function (): void {
@@ -414,7 +407,7 @@ describe('CheckoutReservationService', function (): void {
         expect($second->state)->toBe('released');
     });
 
-    it('maintains stock invariants under concurrent reserve and release', function (): void {
+    it('maintains stock invariants when reserving again after release', function (): void {
         $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 3)];
 
         $reserved = $this->reservationService->reserve('ref-concurrent-a', $lines, 900);

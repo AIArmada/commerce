@@ -87,18 +87,20 @@
 
 - Follow-up at baseline `5c047013c09a699659a375f03d8194efe22b0fd3`: 10 full-source reviews, three edited files, 8 redundant declarations and 94 net lines removed. Runtime validation pending.
 
+- Follow-up at baseline `41bbebdb28919fee75d7425fe254965d047e26eb`: 10 full-source reviews, four edited files, 8 redundant declarations and 87 net lines removed. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2332/2410** files; 78 pending. Full coverage is not claimed.
+Reviewed **2342/2410** files; 68 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 329 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 54 | 54 | Reviewed |
-| Affiliates | 131 | 135 | In progress |
+| Affiliates | 132 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
-| Cart | 96 | 101 | In progress |
+| Cart | 97 | 101 | In progress |
 | Cashier | 47 | 47 | Reviewed |
 | CashierChip | 61 | 62 | In progress |
 | Checkout | 48 | 57 | In progress |
@@ -122,7 +124,7 @@ Reviewed **2332/2410** files; 78 pending. Full coverage is not claimed.
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 1 | 1 | Reviewed |
 | FilamentCart | 28 | 31 | In progress |
-| FilamentCashier | 17 | 18 | In progress |
+| FilamentCashier | 18 | 18 | Reviewed |
 | FilamentCashierChip | 9 | 10 | In progress |
 | FilamentChip | 9 | 9 | Reviewed |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
@@ -153,8 +155,8 @@ Reviewed **2332/2410** files; 78 pending. Full coverage is not claimed.
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
-| Growth | 33 | 36 | In progress |
-| Inventory | 95 | 98 | In progress |
+| Growth | 34 | 36 | In progress |
+| Inventory | 97 | 98 | In progress |
 | Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
 | Membership | 24 | 24 | Reviewed |
@@ -167,9 +169,9 @@ Reviewed **2332/2410** files; 78 pending. Full coverage is not claimed.
 | Promotions | 14 | 14 | Reviewed |
 | References | 7 | 7 | Reviewed |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 29 | 36 | In progress |
+| Rewards | 31 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 70 | 73 | In progress |
+| Shipping | 72 | 73 | In progress |
 | Signals | 68 | 70 | In progress |
 | Tax | 30 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
@@ -2658,6 +2660,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/CashierChip/Feature/RenewalAmountMismatchTest.php` | `f751ed85214a2e03584dc27ce8653f53a4c0d145` | Keep | Distinct frozen claims, monetary mismatch, replay and rollback. |
 | `tests/src/Chip/Unit/Builders/PurchaseBuilderTest.php` | `e180877ab4aaee6eec95ba1ec31701b3d141b825` | Keep | Independent provider wire fields, fluent API aliases, quantities and validation. |
 | `tests/src/Docs/RegressionTest.php` | `6dfc47cfd6f398ed59e21d9c4cb14092621b98db` | Keep | Distinct numbering, storage, rendering, delivery, security and payment regressions. |
+
+| `tests/src/Affiliates/Unit/AffiliateProgramCreativeTest.php` | `df6e5584b92359676a0fd3cb91a5c62e8606559c` | Consolidate | Checks relationship type and persisted program identity in creation fixture. |
+| `tests/src/Inventory/Unit/Models/InventoryReorderSuggestionTest.php` | `592b5c1571ec020981988b20c8150150decfac57` | Consolidate | Shares relationship and enum fixtures. |
+| `tests/src/Inventory/Feature/CheckoutReservationServiceTest.php` | `486af81a8a37dbf6cb48573a85f88b5d354a35a3` | Consolidate | Checks persisted commit through find; corrects misleading concurrency label. |
+| `tests/src/Cart/Unit/Collections/CartCollectionTest.php` | `5c92a3107e13283c138a2e9581c01d7a5f0c6ca7` | Consolidate | Checks retrieval before removal, exact quantity-filter identities and actual duplicate-name deduplication. |
+| `tests/src/Rewards/Ledgers/RewardPayoutCoreTest.php` | `6bf11ed843c43a4378e2b7e05e23d06faae75a05` | Keep | Distinct durable payout, confirmation, replay, binding and payee lifecycle guards. |
+| `tests/src/Growth/ProjectExperimentContextIntoSignalPropertiesTest.php` | `e236434f3693621d4b627078d3734d95c8fcce21` | Keep | Distinct source payloads, strict model mode, tenant policies and replay context. |
+| `tests/src/Shipping/Unit/Policies/PoliciesTest.php` | `5b6c766334ee8bfc7cef318c09d9e591f16dfc38` | Keep | Distinct operations, permission branches, state and global ownership restrictions. |
+| `tests/src/Shipping/Unit/Services/RateShoppingEngineTest.php` | `05730086fbbcfa733619556517900a89e217433c` | Keep | Distinct quote selection, cache, carrier error, fallback and concurrency behavior. |
+| `tests/src/Rewards/Ledgers/RewardFinanceLedgerTest.php` | `8bb7a995fcabac9a45f89c21f2d5c9446dd8115a` | Keep | Independent recovery, expiration, job ownership, monetary consistency and rollback. |
+| `tests/src/FilamentCashier/Feature/CoverageBoostTest.php` | `d55c387cb241095fc17697ab80d16996cb47c2a0` | Keep | Mixed smoke test includes concrete gateway formatting, filtering, policy and portal calls; avoid wholesale deletion without runtime coverage evidence. |
 
 ## Resume procedure
 

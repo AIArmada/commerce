@@ -20,40 +20,7 @@ beforeEach(function (): void {
 
 describe('InventoryReorderSuggestion', function (): void {
     describe('relationships', function (): void {
-        it('has inventoryable morph to relation', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'status' => ReorderSuggestionStatus::Pending,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Normal,
-                'trigger_reason' => 'Below reorder point',
-            ]);
-
-            expect($suggestion->inventoryable)->not->toBeNull();
-            expect($suggestion->inventoryable->id)->toBe($this->item->id);
-        });
-
-        it('belongs to location', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'status' => ReorderSuggestionStatus::Pending,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Normal,
-                'trigger_reason' => 'Below reorder point',
-            ]);
-
-            expect($suggestion->location)->not->toBeNull();
-            expect($suggestion->location->id)->toBe($this->location->id);
-        });
-
-        it('belongs to supplier leadtime', function (): void {
+        it('resolves inventoryable, location and supplier leadtime relationships', function (): void {
             $supplierLeadtime = InventorySupplierLeadtime::create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
@@ -70,6 +37,7 @@ describe('InventoryReorderSuggestion', function (): void {
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
                 'supplier_leadtime_id' => $supplierLeadtime->id,
+                'location_id' => $this->location->id,
                 'status' => ReorderSuggestionStatus::Pending,
                 'current_stock' => 10,
                 'reorder_point' => 20,
@@ -80,6 +48,10 @@ describe('InventoryReorderSuggestion', function (): void {
 
             expect($suggestion->supplierLeadtime)->not->toBeNull();
             expect($suggestion->supplierLeadtime->id)->toBe($supplierLeadtime->id);
+            expect($suggestion->inventoryable)->not->toBeNull();
+            expect($suggestion->inventoryable->id)->toBe($this->item->id);
+            expect($suggestion->location)->not->toBeNull();
+            expect($suggestion->location->id)->toBe($this->location->id);
         });
     });
 
@@ -483,7 +455,7 @@ describe('InventoryReorderSuggestion', function (): void {
     });
 
     describe('casts', function (): void {
-        it('casts status to enum', function (): void {
+        it('casts status and urgency to enums', function (): void {
             $suggestion = InventoryReorderSuggestion::create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
@@ -491,25 +463,11 @@ describe('InventoryReorderSuggestion', function (): void {
                 'current_stock' => 10,
                 'reorder_point' => 20,
                 'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Normal->value,
-                'trigger_reason' => 'Test',
-            ]);
-
-            expect($suggestion->status)->toBe(ReorderSuggestionStatus::Pending);
-        });
-
-        it('casts urgency to enum', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'status' => ReorderSuggestionStatus::Pending,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
                 'urgency' => ReorderUrgency::Critical->value,
                 'trigger_reason' => 'Test',
             ]);
 
+            expect($suggestion->status)->toBe(ReorderSuggestionStatus::Pending);
             expect($suggestion->urgency)->toBe(ReorderUrgency::Critical);
         });
 
