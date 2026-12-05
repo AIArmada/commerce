@@ -11,6 +11,8 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Queries\MembershipMembersQuery;
+use AIArmada\Membership\Support\MembershipApplicationModel;
+use AIArmada\Membership\Support\MembershipInvitationModel;
 use AIArmada\Membership\Support\MembershipSubjectDeletionVetoed;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Collection;
@@ -107,12 +109,12 @@ trait HasMembers
 
     public function applications(): MorphMany
     {
-        return $this->morphMany(MembershipApplication::class, 'subject');
+        return $this->morphMany(MembershipApplicationModel::resolve(), 'subject');
     }
 
     /** @return MorphMany<MembershipInvitation, $this> */
     public function invitations(): MorphMany
     {
-        return $this->morphMany(MembershipInvitation::class, 'subject');
+        return $this->morphMany(MembershipInvitationModel::resolve(), 'subject');
     }
 }

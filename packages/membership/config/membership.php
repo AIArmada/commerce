@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Models\MembershipInvitation;
 
 return [
@@ -13,6 +14,7 @@ return [
     ],
 
     'models' => [
+        'application' => MembershipApplication::class,
         'invitation' => MembershipInvitation::class,
     ],
 

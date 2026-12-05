@@ -208,3 +208,20 @@ it('does not announce an application whose persistence is vetoed', function (): 
 
     Event::assertNotDispatched(MembershipApplicationSubmitted::class);
 });
+
+it('uses the configured application model for lifecycle writes and subject relations', function (): void {
+    config()->set('membership.models.application', ConfiguredMembershipApplication::class);
+    $savedStatuses = [];
+    ConfiguredMembershipApplication::saved(static function (ConfiguredMembershipApplication $application) use (&$savedStatuses): void {
+        $savedStatuses[] = $application->status;
+    });
+
+    $application = ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Configured application.');
+    RejectMembershipApplicationAction::make()->handle($application, $this->user);
+
+    expect($application)->toBeInstanceOf(ConfiguredMembershipApplication::class)
+        ->and($this->subject->applications()->first())->toBeInstanceOf(ConfiguredMembershipApplication::class)
+        ->and($savedStatuses)->toBe([ApplicationStatus::Pending, ApplicationStatus::Rejected]);
+});
+
+final class ConfiguredMembershipApplication extends MembershipApplication {}

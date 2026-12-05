@@ -65,7 +65,7 @@ final class ApproveMembershipApplicationAction
 
             $lockedApplication = $this->guard->findApplicationOrFail((string) $guardedApplication->getKey(), lockForUpdate: true);
 
-            if ($lockedApplication->subject_type !== $lockedSubject->getMorphClass() || (string) $lockedApplication->subject_id !== (string) $lockedSubject->getKey()) {
+            if ($lockedApplication->getRawOriginal('subject_type') !== $lockedSubject->getMorphClass() || (string) $lockedApplication->subject_id !== (string) $lockedSubject->getKey()) {
                 throw new RuntimeException('Membership request subject changed during processing.');
             }
 

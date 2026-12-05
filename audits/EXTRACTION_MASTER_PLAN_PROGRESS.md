@@ -45,3 +45,6 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 
 - Candidate `9738bbb3` passed full CI (47516181132). Candidate `2432bc3f` passed PHPStan and Rector but failed Pint and Dune (actor DTO importing Eloquent). Moved actor construction into support and corrected identified formatting; subsequent CI required.
 - Added direct PostgreSQL uniqueness and bidirectional conflict regression tests. Configured invitation model resolver preserves host auditing in package writer and guarded reads; consumer wiring pending.
+
+- Reject acceptance of a stale invitation once the recipient has become a member; do not mutate the existing role. Added package and consumer regression coverage.
+- Resolve the configured application model for package application writers and relations so host persistence hooks remain active. Use stored morph identity for package approval and notification mapping. Runtime verification pending.

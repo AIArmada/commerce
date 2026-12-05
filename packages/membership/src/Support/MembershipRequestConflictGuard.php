@@ -9,7 +9,6 @@ use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Exceptions\AlreadyMemberException;
 use AIArmada\Membership\Exceptions\PendingApplicationConflictException;
 use AIArmada\Membership\Exceptions\PendingInvitationConflictException;
-use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Queries\MembershipMembersQuery;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
@@ -34,7 +33,7 @@ final readonly class MembershipRequestConflictGuard
             }
         }
 
-        foreach (MembershipApplication::query()
+        foreach (MembershipApplicationModel::make()->newQuery()
             ->where('subject_type', $subject->getMorphClass())
             ->where('subject_id', $subject->getKey())
             ->where('status', ApplicationStatus::Pending)
@@ -75,7 +74,7 @@ final readonly class MembershipRequestConflictGuard
 
     private function assertConnections(Model $subject): void
     {
-        if ((new MembershipApplication)->getConnection() !== $subject->getConnection()
+        if (MembershipApplicationModel::make()->getConnection() !== $subject->getConnection()
             || MembershipInvitationModel::make()->getConnection() !== $subject->getConnection()) {
             throw new RuntimeException('Membership requests and their subject must share a database connection.');
         }

@@ -12,6 +12,7 @@ use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Persistence\MembershipUniqueViolation;
 use AIArmada\Membership\Queries\MembershipApplicationMapper;
 use AIArmada\Membership\Support\LockedMembershipSubject;
+use AIArmada\Membership\Support\MembershipApplicationModel;
 use AIArmada\Membership\Support\MembershipRequestConflictGuard;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
@@ -56,7 +57,7 @@ final class ApplyForMembershipAction
         $subjectType = $subject->getMorphClass();
         $subjectId = (string) $subject->getKey();
         $applicantId = (string) $user->getKey();
-        $connection = (new MembershipApplication)->getConnection();
+        $connection = MembershipApplicationModel::make()->getConnection();
 
         if ($connection !== $subject->getConnection() || $connection !== $user->getConnection()) {
             throw new RuntimeException('Membership applications and their subject must share a database connection.');
@@ -77,7 +78,7 @@ final class ApplyForMembershipAction
 
                 $this->conflicts->assertApplicationAvailable($locked, $user);
 
-                $application = new MembershipApplication;
+                $application = MembershipApplicationModel::make();
                 $application->fill([
                     'subject_type' => $subjectType,
                     'subject_id' => $subjectId,
@@ -116,7 +117,7 @@ final class ApplyForMembershipAction
      */
     private function pendingApplicationQuery(string $subjectType, string $subjectId, string $applicantId): Builder
     {
-        return MembershipApplication::query()
+        return MembershipApplicationModel::make()->newQuery()
             ->where('subject_type', $subjectType)
             ->where('subject_id', $subjectId)
             ->where('applicant_id', $applicantId)
@@ -151,7 +152,7 @@ final class ApplyForMembershipAction
             return true;
         }
 
-        $tableName = mb_strtolower((new MembershipApplication)->getTable());
+        $tableName = mb_strtolower(MembershipApplicationModel::make()->getTable());
 
         return str_contains($message, $tableName)
             && str_contains($message, 'subject_type')
