@@ -113,3 +113,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Exposed the existing registration deletion lifecycle through DeleteRegistrationDependents::deleteRegistration, preserving the configured model's transactional delete and veto return value, so consumer adapters no longer directly invoke Eloquent deletion. Also tightened affiliation selected-key handling for nullable institutional references.
 
 - Wave 6 references: contributor attachment takes shared target-row locks in the same transaction, deletion takes an exclusive target-row lock and checks contributor links across reference owners; Ilmu360 maps the typed in-use error. Cross-connection attachment is rejected because a single database transaction cannot guarantee the invariant. Runtime and contention verification pending.
+
+- Added PostgreSQL two-connection regression for both lock orders (deletion check blocks attachment; attachment blocks deletion check), in-use rejection after commit and missing-target rejection after deletion. Execution remains pending CI.
