@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentMethod;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionReceipt;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionService;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Events\Platform\EventTicketScope;
@@ -37,7 +38,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
-final readonly class ManageOfflineAdmissionAction
+final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionService
 {
     public function __construct(
         private CatalogApi $catalog,
@@ -60,13 +61,25 @@ final readonly class ManageOfflineAdmissionAction
         string $eventId,
         string $ticketTypeId,
         array $participant,
-        Model & Authenticatable $actor,
+        Authenticatable $actor,
+        string $requestId,
         string $paymentState,
         OfflineAdmissionPaymentMethod $method,
         ?string $paymentReference = null,
         ?string $notes = null,
         ?Closure $recorded = null,
+        ?string $evidenceFingerprint = null,
     ): OfflineAdmissionReceipt {
+        if (! $actor instanceof Model) {
+            throw new InvalidArgumentException('A persisted admission actor is required.');
+        }
+
+        $this->assertUuid($requestId);
+
+        if ($evidenceFingerprint !== null && preg_match('/^[a-f0-9]{64}$/D', $evidenceFingerprint) !== 1) {
+            throw new InvalidArgumentException('Invalid offline admission evidence fingerprint.');
+        }
+
         $this->authorize($eventId, $actor);
         $this->assertUuid($ticketTypeId);
 
@@ -83,9 +96,30 @@ final readonly class ManageOfflineAdmissionAction
         }
 
         $participant = $this->normalizeParticipant($participant);
+        $fingerprint = $this->requestFingerprint($eventId, $ticketTypeId, $participant, $actor, $paymentState, $method, $paymentReference, $notes, $evidenceFingerprint);
+        $intakeId = hash('sha256', $eventId . '|' . $actor->getMorphClass() . '|' . $actor->getKey() . '|' . $requestId);
         $connection = $this->connection();
-        $receipt = $connection->transaction(function () use ($eventId, $ticketTypeId, $participant, $actor, $paymentState, $method, $paymentReference, $notes, $recorded): OfflineAdmissionReceipt {
+        $receipt = $connection->transaction(function () use ($eventId, $ticketTypeId, $participant, $actor, $paymentState, $method, $paymentReference, $notes, $recorded, $fingerprint, $intakeId): OfflineAdmissionReceipt {
             EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+            $this->catalog->authorizeManageAdmissions($actor, $eventId);
+
+            $existing = Order::query()->forOwner(includeGlobal: false)
+                ->where('intake_source', 'offline_event_admission')
+                ->where('intake_id', $intakeId)
+                ->first();
+
+            if ($existing !== null) {
+                $offline = $this->offlineMetadata($existing, $eventId);
+
+                if (($offline['request_fingerprint'] ?? null) !== $fingerprint) {
+                    throw new InvalidArgumentException('This admission request ID was already used with different inputs.');
+                }
+
+                $registration = $this->registration($eventId, (string) $existing->getKey());
+
+                return $this->receipt($existing, $registration->id, $this->registrationsApi->passIdsForRegistration($registration->id));
+            }
+
             $ticket = TicketType::query()->with('ticketable')->whereKey($ticketTypeId)->lockForUpdate()->firstOrFail();
             $scope = EventTicketScope::ids($ticket);
 
@@ -112,6 +146,7 @@ final readonly class ManageOfflineAdmissionAction
             $offline = [
                 'event_id' => $eventId,
                 'ticket_type_id' => $ticketTypeId,
+                'request_fingerprint' => $fingerprint,
                 'recorded_by_type' => $actor->getMorphClass(),
                 'recorded_by_id' => (string) $actor->getKey(),
                 'payment_method' => $method->value,
@@ -154,10 +189,15 @@ final readonly class ManageOfflineAdmissionAction
                     'metadata' => ['offline_admission' => $offline],
                 ]],
                 intakeSource: 'offline_event_admission',
-                intakeId: (string) Str::uuid(),
+                intakeId: $intakeId,
             );
 
             $order = $this->lockOrder($intake->id);
+
+            if (($this->offlineMetadata($order, $eventId)['request_fingerprint'] ?? null) !== $fingerprint) {
+                throw new InvalidArgumentException('This admission request ID was already used with different inputs.');
+            }
+
             $item = $order->items()->sole();
             $ids = $this->registrations->handle(
                 scopeType: $scopeType,
@@ -199,11 +239,15 @@ final readonly class ManageOfflineAdmissionAction
     public function confirm(
         string $eventId,
         string $orderId,
-        Model & Authenticatable $actor,
+        Authenticatable $actor,
         OfflineAdmissionPaymentMethod $method,
         ?string $paymentReference = null,
         ?string $notes = null,
     ): OfflineAdmissionReceipt {
+        if (! $actor instanceof Model) {
+            throw new InvalidArgumentException('A persisted admission actor is required.');
+        }
+
         $this->authorize($eventId, $actor);
         $this->assertUuid($orderId);
 
@@ -212,8 +256,9 @@ final readonly class ManageOfflineAdmissionAction
         }
 
         $this->connection()->transaction(function () use ($eventId, $orderId, $actor, $method, $paymentReference, $notes): void {
-            $order = $this->lockOrder($orderId);
             EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+            $order = $this->lockOrder($orderId);
+            $this->catalog->authorizeManageAdmissions($actor, $eventId);
             $offline = $this->offlineMetadata($order, $eventId);
             $registration = $this->registration($eventId, $orderId);
             $this->registrationsApi->lock($registration->id);
@@ -322,10 +367,63 @@ final readonly class ManageOfflineAdmissionAction
 
     private function authorize(string $eventId, Model & Authenticatable $actor): void
     {
+        if (! $actor->exists) {
+            throw new InvalidArgumentException('A persisted admission actor is required.');
+        }
+
         $this->assertUuid($eventId);
         $this->assertUuid((string) $actor->getKey());
         EventWriteGuard::findOrFail($eventId);
         $this->catalog->authorizeManageAdmissions($actor, $eventId);
+    }
+
+    /** @param array<string, mixed> $participant */
+    private function requestFingerprint(
+        string $eventId,
+        string $ticketTypeId,
+        array $participant,
+        Model $actor,
+        string $paymentState,
+        OfflineAdmissionPaymentMethod $method,
+        ?string $reference,
+        ?string $notes,
+        ?string $evidenceFingerprint,
+    ): string {
+        unset($participant['metadata']);
+
+        $payload = $this->canonicalize([
+            'event' => $eventId,
+            'ticket' => $ticketTypeId,
+            'participant' => $participant,
+            'actor_type' => $actor->getMorphClass(),
+            'actor_id' => (string) $actor->getKey(),
+            'payment_state' => $paymentState,
+            'payment_method' => $method->value,
+            'reference' => mb_trim((string) $reference),
+            'notes' => mb_trim((string) $notes),
+            'evidence' => $evidenceFingerprint,
+        ]);
+
+        return hash_hmac('sha256', json_encode($payload, JSON_THROW_ON_ERROR), (string) config('app.key'));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $value
+     * @return array<array-key, mixed>
+     */
+    private function canonicalize(array $value): array
+    {
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = $this->canonicalize($item);
+            }
+        }
+
+        return $value;
     }
 
     private function assertUuid(string $id): void
