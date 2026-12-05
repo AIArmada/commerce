@@ -47,6 +47,7 @@ describe('MovementAnalysisReport', function (): void {
             $summary = $this->report->getMovementSummaryByType();
 
             expect($summary)->toHaveCount(2);
+            expect($summary->first())->toHaveKeys(['movement_type', 'count', 'total_quantity', 'total_value']);
         });
 
         it('filters by location', function (): void {
@@ -68,25 +69,6 @@ describe('MovementAnalysisReport', function (): void {
             expect($summary)->not->toBeEmpty();
         });
 
-        it('returns correct data structure', function (): void {
-            InventoryMovement::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'from_location_id' => $this->location->id,
-                'type' => MovementType::Receipt,
-                'quantity' => 100,
-                'occurred_at' => now()->subDays(5),
-            ]);
-
-            $summary = $this->report->getMovementSummaryByType();
-
-            expect($summary->first())->toHaveKeys([
-                'movement_type',
-                'count',
-                'total_quantity',
-                'total_value',
-            ]);
-        });
     });
 
     describe('getDailyMovementTrends', function (): void {
@@ -97,18 +79,7 @@ describe('MovementAnalysisReport', function (): void {
             $trends = $this->report->getDailyMovementTrends($startDate, $endDate);
 
             expect($trends->count())->toBe(6);
-        });
-
-        it('returns correct data structure for each day', function (): void {
-            $trends = $this->report->getDailyMovementTrends();
-
-            expect($trends->first())->toHaveKeys([
-                'date',
-                'receipts',
-                'shipments',
-                'adjustments',
-                'transfers',
-            ]);
+            expect($trends->first())->toHaveKeys(['date', 'receipts', 'shipments', 'adjustments', 'transfers']);
         });
 
         it('aggregates movements by day and type', function (): void {
@@ -166,6 +137,7 @@ describe('MovementAnalysisReport', function (): void {
             $movers = $this->report->getTopMovers(10);
 
             expect($movers->first()['inventoryable_id'])->toBe($item2->getKey());
+            expect($movers->first())->toHaveKeys(['inventoryable_type', 'inventoryable_id', 'movement_count', 'total_quantity_moved', 'avg_quantity_per_movement']);
         });
 
         it('respects limit parameter', function (): void {
@@ -186,26 +158,6 @@ describe('MovementAnalysisReport', function (): void {
             expect($movers)->toHaveCount(3);
         });
 
-        it('returns correct data structure', function (): void {
-            InventoryMovement::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'from_location_id' => $this->location->id,
-                'type' => MovementType::Receipt,
-                'quantity' => 10,
-                'occurred_at' => now()->subDay(),
-            ]);
-
-            $movers = $this->report->getTopMovers();
-
-            expect($movers->first())->toHaveKeys([
-                'inventoryable_type',
-                'inventoryable_id',
-                'movement_count',
-                'total_quantity_moved',
-                'avg_quantity_per_movement',
-            ]);
-        });
     });
 
     describe('getSlowMovers', function (): void {
@@ -229,37 +181,9 @@ describe('MovementAnalysisReport', function (): void {
             $movers = $this->report->getSlowMovers(10, 30);
 
             expect($movers)->not->toBeEmpty();
+            expect($movers->first())->toHaveKeys(['inventoryable_type', 'inventoryable_id', 'current_quantity', 'last_movement_at', 'days_since_movement']);
         });
 
-        it('returns correct data structure', function (): void {
-            InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 100,
-            ]);
-
-            InventoryMovement::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'from_location_id' => $this->location->id,
-                'type' => MovementType::Receipt,
-                'quantity' => 100,
-                'occurred_at' => now()->subDays(45),
-            ]);
-
-            $movers = $this->report->getSlowMovers(10, 30);
-
-            if ($movers->isNotEmpty()) {
-                expect($movers->first())->toHaveKeys([
-                    'inventoryable_type',
-                    'inventoryable_id',
-                    'current_quantity',
-                    'last_movement_at',
-                    'days_since_movement',
-                ]);
-            }
-        });
     });
 
     describe('getMovementVelocity', function (): void {
@@ -343,28 +267,7 @@ describe('MovementAnalysisReport', function (): void {
             $analysis = $this->report->getAdjustmentAnalysis();
 
             expect($analysis)->toHaveCount(2);
-        });
-
-        it('returns correct data structure', function (): void {
-            InventoryMovement::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'from_location_id' => $this->location->id,
-                'type' => MovementType::Adjustment,
-                'quantity' => 5,
-                'reason' => 'cycle_count',
-                'occurred_at' => now()->subDays(5),
-            ]);
-
-            $analysis = $this->report->getAdjustmentAnalysis();
-
-            expect($analysis->first())->toHaveKeys([
-                'reason',
-                'count',
-                'total_positive',
-                'total_negative',
-                'net_adjustment',
-            ]);
+            expect($analysis->first())->toHaveKeys(['reason', 'count', 'total_positive', 'total_negative', 'net_adjustment']);
         });
 
         it('handles null reason as unknown', function (): void {

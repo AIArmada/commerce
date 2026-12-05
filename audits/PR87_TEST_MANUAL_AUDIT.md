@@ -53,21 +53,23 @@
 
 - Follow-up at baseline `771872cdfabc08b6ae9f934fb01d674c5892e346`: eight full-source reviews, three consolidated files, seven test declarations and 127 net lines removed; five retained.
 
+- Follow-up at baseline `acda42c9c1073c730c625199efcee35dd5cf37fb`: eight full-source reviews, four consolidated files, 16 declarations and 237 net lines removed; four retained.
+
 ## Coverage
 
-Reviewed **2177/2410** files; 233 pending. Full coverage is not claimed.
+Reviewed **2185/2410** files; 225 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 324 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 43 | 54 | In progress |
-| Affiliates | 117 | 135 | In progress |
+| Affiliates | 118 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 92 | 101 | In progress |
 | Cashier | 44 | 47 | In progress |
-| CashierChip | 57 | 62 | In progress |
-| Checkout | 43 | 57 | In progress |
+| CashierChip | 58 | 62 | In progress |
+| Checkout | 44 | 57 | In progress |
 | Chip | 85 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
@@ -82,9 +84,9 @@ Reviewed **2177/2410** files; 233 pending. Full coverage is not claimed.
 | Engagement | 19 | 21 | In progress |
 | Events | 73 | 81 | In progress |
 | Feedback | 13 | 15 | In progress |
-| FilamentAddressing | 12 | 16 | In progress |
+| FilamentAddressing | 13 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
-| FilamentAffiliates | 36 | 42 | In progress |
+| FilamentAffiliates | 37 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
 | FilamentCart | 26 | 31 | In progress |
@@ -120,7 +122,7 @@ Reviewed **2177/2410** files; 233 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 30 | 31 | In progress |
 | Growth | 33 | 36 | In progress |
-| Inventory | 77 | 98 | In progress |
+| Inventory | 79 | 98 | In progress |
 | Jnt | 49 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
@@ -129,7 +131,7 @@ Reviewed **2177/2410** files; 233 pending. Full coverage is not claimed.
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 42 | 53 | In progress |
+| Products | 43 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 5 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
@@ -2452,6 +2454,15 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Products/NestedCompositePackageTest.php` | `7cd2393bf7835013388a460205fe24547f195993` | Keep | Distinct nested quantity, pricing, stock, rollback, provenance and query-budget cases. |
 | `tests/src/Signals/Feature/Engine/SignalsEngineDeliveryRaceTest.php` | `a89153805a4186b92d206854e03ad6fc1d28f4bf` | Keep | Real concurrent terminal-state and paused-transport regressions. |
 | `tests/src/Checkout/CanonicalTaxSnapshotTest.php` | `0e7570b764cdbd6a72f080bddcda2a85bae6555b` | Keep | Distinct canonical allocations, payment validation, jurisdiction and memoization. |
+
+| `tests/src/Products/OwnerScopingTest.php` | `6cc9645314363b33002a2396c978ec71ce7e787d` | Consolidate | Share category product relationship and correlated count fixture, retain both access checks. |
+| `tests/src/Inventory/Unit/Models/InventorySerialTest.php` | `a1b6d075c70a10df1d5109b01356b64831b66cee` | Consolidate | Combine serial creation, relationship, warranty, status scope and transition assertions without losing distinct outcomes. |
+| `tests/src/FilamentAddressing/AddressFormSchemaTest.php` | `7f22babc16e7e506f075d6af9639b3deafea2011` | Consolidate | Share district narrowing and fallback fixture. |
+| `tests/src/Inventory/Unit/Reports/MovementAnalysisReportTest.php` | `0cc77587cbfce19c42b3c82f16f8c2b7cf35d960` | Consolidate | Move schema assertions into existing populated report tests; eliminate conditional assertion that could pass vacuously. |
+| `tests/src/CashierChip/Feature/SyncChipPurchaseStatusTest.php` | `ae761d07f7e383b897b65606c357190428342457` | Keep | Distinct payment success/failure dispatch and reconciliation/late-payment accounting outcomes. |
+| `tests/src/FilamentAffiliates/Unit/UpdateAffiliateFraudSignalStatusActionTest.php` | `ac68cffda3a8ad07c6555c629c62cad05ef76cfb` | Keep | Distinct authorization permissions, cross-tenant denial, review metadata and payout accounting. |
+| `tests/src/Checkout/CheckoutCompensationTest.php` | `9166bad6fdb1a0540154c47de2ba07c8003cab51` | Keep | Reverse-order compensation, rollback audit and provider refund uncertainty/retry. |
+| `tests/src/Affiliates/Unit/OrderCommissionAttributionListenerTest.php` | `3d6d2b14b2d4b3e2e9cc2e8da230b3bf681a1682` | Keep | Distinct commission scope, key namespaces, frozen attribution, zero values and replay accounting. |
 
 ## Resume procedure
 

@@ -155,7 +155,7 @@ it('clears only child roles when a parent area changes', function (): void {
     expect($cleared)->toBe([]);
 });
 
-it('narrows region-parented options to the selected district', function (): void {
+it('narrows region-parented options and falls back without district selection', function (): void {
     $ids = narrowedWorld();
 
     $field = collect(AddressFormSchema::make())
@@ -172,14 +172,8 @@ it('narrows region-parented options to the selected district', function (): void
         $ids['mukim_one'] => 'Mukim One',
         $ids['mukim_two'] => 'Mukim Two',
     ]);
-});
 
-it('falls back to state scope without a district selection', function (): void {
-    $ids = narrowedWorld();
 
-    $field = collect(AddressFormSchema::make())
-        ->first(fn ($component): bool => $component->getName() === 'area_assignments.narrow_subdivision');
-    $callback = (new ReflectionProperty($field, 'getSearchResultsUsing'))->getValue($field);
     $results = $callback('mukim', static fn (string $path): ?string => match ($path) {
         'country_code' => 'MY',
         'state_id' => $ids['state'],
