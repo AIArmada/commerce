@@ -24,6 +24,7 @@ use AIArmada\Events\Features\Registrations\Queries\DefaultEventRegistrationQuest
 use AIArmada\Events\Features\Registrations\Queries\DefaultEventRegistrationScopeResolver;
 use AIArmada\Events\Features\Registrations\Queries\EloquentRegistrationDeletionPreflight;
 use AIArmada\Events\Features\Registrations\Queries\EloquentRegistrationsApi;
+use AIArmada\Events\Features\Registrations\Support\RegistrationDeletionBatch;
 use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -45,6 +46,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(EventRegistrationQuestionResolver::class, DefaultEventRegistrationQuestionResolver::class);
         $app->bind(EventRefundEligibility::class, DefaultEventRefundEligibility::class);
 
+        $app->scoped(RegistrationDeletionBatch::class);
         $app->bind(RegistrationDeletionPreflight::class, EloquentRegistrationDeletionPreflight::class);
         $app->bind(RegistrationsApi::class, EloquentRegistrationsApi::class);
     }

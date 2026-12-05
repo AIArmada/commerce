@@ -11,8 +11,11 @@ use SplMinHeap;
 
 final class RegistrationDeletionTree
 {
-    /** @return list<string> */
-    public function forEvent(string $eventId): array
+    /**
+     * @param  list<string>|null  $roots
+     * @return list<string>
+     */
+    public function forEvent(string $eventId, ?array $roots = null): array
     {
         $class = ModelResolver::registrationClass();
 
@@ -84,6 +87,18 @@ final class RegistrationDeletionTree
             throw new LogicException('A registration parent cycle prevents safe recursive deletion.');
         }
 
-        return $ordered;
+        if ($roots === null) {
+            return $ordered;
+        }
+
+        $selected = array_fill_keys($roots, true);
+
+        foreach (array_reverse($ordered) as $id) {
+            if ($parents[$id] !== null && isset($selected[$parents[$id]])) {
+                $selected[$id] = true;
+            }
+        }
+
+        return array_values(array_filter($ordered, static fn (string $id): bool => isset($selected[$id])));
     }
 }
