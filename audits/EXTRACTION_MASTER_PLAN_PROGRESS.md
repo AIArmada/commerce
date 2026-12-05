@@ -109,3 +109,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Corrected PHPStan collection-count diagnostic from run 47533311396 by plucking the locked title keys and counting the resulting array. The SELECT retains its shared row locks; no aggregate lock bypass or static-analysis suppression.
 
 - Wave 6 Persons affiliations: package synchronization, attach/update/update-for-institution/detach/record deletion compose SaveAffiliation under the person lock. Typed selection and nullable-field patch data, explicit host subject-validation contract, exact subject scoping, dependent role cleanup and duplicate/ambiguous selection rejection. Host audit integration and runtime/query-count verification pending.
+
+- Exposed the existing registration deletion lifecycle through DeleteRegistrationDependents::deleteRegistration, preserving the configured model's transactional delete and veto return value, so consumer adapters no longer directly invoke Eloquent deletion. Also tightened affiliation selected-key handling for nullable institutional references.

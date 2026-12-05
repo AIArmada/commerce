@@ -25,6 +25,11 @@ final readonly class DeleteRegistrationDependents
         private ParticipantAttendanceDeletion $attendance,
     ) {}
 
+    public function deleteRegistration(EventRegistration $registration): ?bool
+    {
+        return $registration->delete();
+    }
+
     public function handle(EventRegistration $registration): void
     {
         $connection = $registration->getConnection();

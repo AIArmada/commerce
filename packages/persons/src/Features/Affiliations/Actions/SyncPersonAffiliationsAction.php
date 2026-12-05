@@ -43,14 +43,14 @@ final readonly class SyncPersonAffiliationsAction
             $existing = $this->query($person)->whereNotNull('institution_id')->orderBy('id')->lockForUpdate()->get();
             $byInstitution = $existing->groupBy('institution_id');
 
-            foreach ($selected as $institutionId => $row) {
+            foreach (array_keys($selected) as $institutionId) {
                 if (($byInstitution->get($institutionId)?->count() ?? 0) > 1) {
                     throw new InvalidArgumentException('A selected institution has multiple affiliations; select records explicitly.');
                 }
             }
 
             foreach ($existing as $record) {
-                if (! isset($selected[$record->institution_id])) {
+                if (! isset($selected[(string) $record->institution_id])) {
                     $this->writer->delete($person, $record);
                 }
             }
