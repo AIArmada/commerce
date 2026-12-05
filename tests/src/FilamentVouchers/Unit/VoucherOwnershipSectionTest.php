@@ -20,13 +20,11 @@ function voucherFormSectionHeadings(): array
         ->all();
 }
 
-it('hides the ownership section while owner mode is off', function (): void {
+it('shows the ownership section only when owner mode is enabled', function (): void {
     config()->set('vouchers.owner.enabled', false);
 
     expect(voucherFormSectionHeadings())->not->toContain('Ownership');
-});
 
-it('shows the ownership section when owner mode is on', function (): void {
     config()->set('vouchers.owner.enabled', true);
     config()->set('filament-vouchers.owners', [
         ['model' => User::class, 'label' => 'User'],

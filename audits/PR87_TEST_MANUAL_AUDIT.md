@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **802/2411** files; 1609 pending. Full coverage is not claimed.
+Reviewed **829/2411** files; 1582 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -60,21 +60,21 @@ Reviewed **802/2411** files; 1609 pending. Full coverage is not claimed.
 | FilamentJnt | 11 | 11 | Reviewed |
 | FilamentLinks | 2 | 2 | Reviewed |
 | FilamentMembership | 3 | 3 | Reviewed |
-| FilamentOrders | 0 | 13 | Pending |
+| FilamentOrders | 3 | 13 | In progress |
 | FilamentOrganizations | 5 | 5 | Reviewed |
 | FilamentPersons | 4 | 4 | Reviewed |
 | FilamentPricing | 17 | 17 | Reviewed |
-| FilamentProducts | 0 | 18 | Pending |
+| FilamentProducts | 4 | 18 | In progress |
 | FilamentPromotions | 6 | 6 | Reviewed |
 | FilamentReferences | 3 | 3 | Reviewed |
 | FilamentReferrals | 2 | 2 | Reviewed |
 | FilamentRewards | 1 | 4 | In progress |
 | FilamentSeating | 3 | 3 | Reviewed |
 | FilamentShipping | 9 | 9 | Reviewed |
-| FilamentSignals | 0 | 17 | Pending |
+| FilamentSignals | 7 | 17 | In progress |
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
-| FilamentVouchers | 1 | 31 | In progress |
+| FilamentVouchers | 14 | 31 | In progress |
 | Growth | 0 | 36 | Pending |
 | Inventory | 1 | 98 | In progress |
 | Jnt | 2 | 57 | In progress |
@@ -973,6 +973,34 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/FilamentEvents/Unit/ConfiguredFormExtensionsTest.php` | `fce114bf5a0af1fcbb7fb99752509d71bccd1691` | Keep | Deduplicated configured extensions, invalid class filtering and fresh components. |
 | `tests/src/FilamentEvents/Unit/EventResourceExtensibilityTest.php` | `5f2e045e7d9e8fd54f52eb483c2b8ce70bc42aa8` | Consolidate | Successful subclass declaration proves non-final class; keep extension hook and relation contract. |
 | `tests/src/FilamentEvents/Unit/EventsRelationManagerTest.php` | `8780566a21cba82b72f6cb1fb3b022e2af323704` | Keep | Relationship name, title, related resource and adapter type contract. |
+
+| `tests/src/FilamentOrders/Arch/PackageArchTest.php` | `3738aaebb78773cf3464e9527e6ece6dcd23614a` | Keep | Package-specific architectural boundaries. |
+| `tests/src/FilamentOrders/Feature/UnpaidOrdersFilterTest.php` | `68b07bf9a2c4e4e64e38e12e0f5d04005666187e` | Consolidate | Exact selected fixture IDs replace three overlapping inclusion/exclusion checks. |
+| `tests/src/FilamentOrders/Integration/TimelineGuardsTest.php` | `a8f6daeb9441b9be1769f16000cb7219074896bf` | Keep | Pagination guard and server-side note validation for valid and invalid input. |
+| `tests/src/FilamentProducts/Integration/CategorySelectQueryTest.php` | `f590e4c058839f22272480e82a8ed075f3c58d3e` | Strengthen | Retain SQL projection assertions; reliably disable query logging in finally. |
+| `tests/src/FilamentProducts/Integration/CoverageBoostTest.php` | `a07ebcbedca3f377ad0127228e32ef3c6b3ab6b2` | Keep | Distinct resource build smoke tests and plugin registration; compare against other plugin surfaces in final pass. |
+| `tests/src/FilamentProducts/Unit/CatalogImportFileTest.php` | `4f6e4f9c1198aadc390f967e9932acc092248bd3` | Keep | Ambiguous path rejection, actual file preservation and successful deletion. |
+| `tests/src/FilamentProducts/Unit/OwnerDisabledDashboardTest.php` | `a57ebd196c2612fdfcf33076bb6894e5e4194db3` | Keep | No-owner catalog and independent widget wrapper checks. |
+| `tests/src/FilamentSignals/Unit/FilamentSignalsServiceProviderTest.php` | `b4bcdc2c8f2b25ec8590f0853a92d63ea2bc8325` | Keep | Package config declaration and actual singleton registration. |
+| `tests/src/FilamentSignals/Unit/InteractionRuleScannerSecurityTest.php` | `2a75b92f0dfb6166bc0aaf61564afc4c3753ba1d` | Keep | Private host, redirect and response byte-cap transport guards. |
+| `tests/src/FilamentSignals/Unit/ResourceNavigationConfigTest.php` | `9f2fc48984885b90eef66bf58a3863c9083de46d` | Keep | Distinct configurable resource navigation groups and ordering. |
+| `tests/src/FilamentSignals/Unit/SavedSignalReportResourceTest.php` | `9052ed1bf2151dcf5a4ec4edbc99173a9ec7e5c9` | Strengthen | One exact ID query per owner; retain policy registration and both ownership directions. |
+| `tests/src/FilamentSignals/Unit/SignalGoalResourceTest.php` | `8bfec54cc1b7dc429f8d81c139031ac927140d13` | Strengthen | Exact ID selection for both owners instead of count and first-row query. |
+| `tests/src/FilamentSignals/Unit/SignalSegmentResourceTest.php` | `8fc8c56642766d21bce1a408f16ac677cc1e2896` | Strengthen | Verify each owner's exact ID with one query per owner. |
+| `tests/src/FilamentSignals/Unit/TrackedPropertyResourceTest.php` | `9059db15cf9b950786ab239e796958706896396a` | Strengthen | Verify exact IDs after each owner switch. |
+| `tests/src/FilamentVouchers/Integration/ConfigurationPagesTest.php` | `a62d178c5bf4db446e7b3f8c25826b06a5d3d94f` | Keep | Read-only configuration and both actual mounted values. |
+| `tests/src/FilamentVouchers/Unit/BulkGenerateActionTest.php` | `a7a8af239a077c1e67f44aad34994b40a856dad9` | Consolidate | Move excessive count to existing invalid input dataset; preserve no-row assertions and all cases. |
+| `tests/src/FilamentVouchers/Unit/ConditionTargetDisplayTest.php` | `4659003ee45dcf2bcb064ec214c421f7784e06ff` | Keep | Invalid fallback and valid definition round trip. |
+| `tests/src/FilamentVouchers/Unit/EditVoucherPageTest.php` | `91ee58acfd89a4ec67df5a347e36cb6b1e32d6e3` | Keep | Hydration, validation failure, target and metadata preservation. |
+| `tests/src/FilamentVouchers/Unit/FilamentVouchersPluginTest.php` | `e7ab74fd273649c3023ef9093b5ead345fb2c0c1` | Keep | Actual resource, page and widget registration. |
+| `tests/src/FilamentVouchers/Unit/GlobalCreationGuardTest.php` | `c60d51afd13b0bb9277fc58c84217d6f5622cf3c` | Consolidate | Single creation fixture proves no-context rejection and explicit global permission; preserve bulk guard. |
+| `tests/src/FilamentVouchers/Unit/ModelVoucherTest.php` | `0756bb4ea07ba8971e473d2d2156e5a1b8c9183a` | Keep | Global null owner label and assigned-owner display. |
+| `tests/src/FilamentVouchers/Unit/MoneyParsingStrictnessTest.php` | `889c7d44760c94e6a48e0501284c9379bec1eefa` | Keep | Exact minor-unit and basis-point parsing plus invalid and empty inputs. |
+| `tests/src/FilamentVouchers/Unit/NavigationBadgeCacheTest.php` | `59cb05c767455ce4a506f645c45b028f9e00d565` | Keep | Cache regression across an actual new voucher. |
+| `tests/src/FilamentVouchers/Unit/RedemptionChartFilterTest.php` | `4a78de35606204151481f26bbb8ef240a4d743e6` | Keep | Forged range clamping versus valid range point counts. |
+| `tests/src/FilamentVouchers/Unit/VoucherFormRulesTest.php` | `70930cc8c409a86c83620c8e0ee9a34649b285fa` | Keep | Percentage cap and exact fractional upline normalization. |
+| `tests/src/FilamentVouchers/Unit/VoucherOwnershipSectionTest.php` | `ddc257d5e872b86d42cdf1618bad41e2765a8666` | Consolidate | Exercise disabled and enabled schema visibility in one toggle lifecycle. |
+| `tests/src/FilamentVouchers/Unit/VoucherWalletStatsWidgetTest.php` | `986a5f5fdd14b9320ca87177692af6792968c346` | Keep | Real wallet fixture and two-query budget. |
 
 ## Resume procedure
 
