@@ -9,7 +9,6 @@ uses(TestCase::class);
 use AIArmada\FilamentTax\Resources\TaxExemptionResource;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource\Pages\CreateTaxExemption;
 use AIArmada\Tax\Models\TaxClass;
-use AIArmada\Tax\Models\TaxExemption;
 use Filament\Forms\Components\FileUpload;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
@@ -67,55 +66,11 @@ it('builds tax exemption resource form schema', function (): void {
         ->and($fileUpload->isDownloadable())->toBeFalse();
 });
 
-it('builds tax exemption resource table definition', function (): void {
-    $livewire = Mockery::mock(HasTable::class);
+it('exposes the tax exemption administration table and pages', function (): void {
+    $table = TaxExemptionResource::table(Table::make(Mockery::mock(HasTable::class)));
 
-    $table = TaxExemptionResource::table(Table::make($livewire));
-
-    expect($table->getColumns())->not()->toBeEmpty();
-});
-
-it('defines pages for tax exemptions', function (): void {
-    $pages = TaxExemptionResource::getPages();
-
-    expect($pages)->toHaveKeys(['index', 'create', 'view', 'edit']);
-});
-
-it('returns a navigation badge when exemptions are expiring soon', function (): void {
-    config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
-
-    TaxExemption::query()->delete();
-    TaxClass::query()->delete();
-
-    $class = TaxClass::create([
-        'name' => 'Standard',
-        'slug' => 'standard',
-        'is_active' => true,
-    ]);
-
-    TaxExemption::create([
-        'exemptable_type' => TaxClass::class,
-        'exemptable_id' => $class->id,
-        'reason' => 'Test',
-        'status' => 'approved',
-        'expires_at' => now()->addDays(10),
-    ]);
-
-    foreach (['pending', 'rejected', 'revoked', 'expired'] as $status) {
-        TaxExemption::create([
-            'exemptable_type' => TaxClass::class,
-            'exemptable_id' => $class->id,
-            'reason' => 'Not renewable',
-            'status' => $status,
-            'expires_at' => now()->addDays(10),
-        ]);
-    }
-
-    TaxExemption::factory()->approved()->create(['expires_at' => now()->addDays(10)]);
-
-    expect(TaxExemptionResource::getNavigationBadge())
-        ->toBe('1')
-        ->and(TaxExemptionResource::getNavigationBadgeColor())->toBe('warning');
+    expect(array_keys($table->getColumns()))->toContain('exemptable_id', 'certificate_number', 'taxZone.name', 'status', 'starts_at', 'expires_at')
+        ->and(TaxExemptionResource::getPages())->toHaveKeys(['index', 'create', 'view', 'edit']);
 });
 
 it('rejects unsupported exemptable entities through the canonical create action', function (): void {

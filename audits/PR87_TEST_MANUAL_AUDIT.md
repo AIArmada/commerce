@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **256/2414** files; 2158 pending. Full coverage is not claimed.
+Reviewed **267/2414** files; 2147 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -70,7 +70,7 @@ Reviewed **256/2414** files; 2158 pending. Full coverage is not claimed.
 | FilamentSeating | 3 | 3 | Reviewed |
 | FilamentShipping | 0 | 12 | Pending |
 | FilamentSignals | 0 | 17 | Pending |
-| FilamentTax | 1 | 12 | In progress |
+| FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 0 | 31 | Pending |
 | Growth | 0 | 36 | Pending |
@@ -384,6 +384,18 @@ Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListRe
 Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/TiersRelationManagerTest.php` (blob `12130cb32b193f687fc8bba1b2f3a06dfd4e2ac6`); assertions retained in `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php`.
 
 Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationTableEagerLoadTest.php` (blob `79219e848406de99eabc6ab6d8000c50d6f7e39e`); assertions retained in `tests/src/FilamentPricing/Unit/Resources/PriceListResource/RelationManagers/RelationManagersTest.php`.
+
+| `tests/src/FilamentTax/Arch/PackageArchTest.php` | `10b8939501f56a06c4bab61a168c43d9f09b4a79` | Keep | Package-specific architecture, strict types, forbidden debugging and host dependencies. |
+| `tests/src/FilamentTax/Feature/OwnerScopingTest.php` | `9d12159308f4fdbbacf5530498539f0c1ebd19d9` | Keep | Distinct scoped resource and badge reads, certificate path/download guard and global write prohibition. |
+| `tests/src/FilamentTax/Unit/FilamentTaxPluginTest.php` | `be8c80d3fbdf7f7a2d72317cf576e4eb02308f70` | Keep | Exact enabled and disabled registration payloads; not merely plugin existence. |
+| `tests/src/FilamentTax/Unit/Policies/TaxExemptionPolicyStateTest.php` | `1a538a24027fa03d8c3dde050f79a49065ea8d04` | Keep | Lifecycle-dependent mutation, approval, rejection, renewal and download policy outcomes. |
+| `tests/src/FilamentTax/Unit/Support/FilamentTaxAuthzTest.php` | `95f8594e9989dc99cdf9421a6b3c2af7edd9c8ac` | Keep | Guest and authenticated denial and grant at actual page and action boundaries. |
+| `tests/src/FilamentTax/Unit/Support/ValidateExemptableEntityActionTest.php` | `0ec0d5c4a5c35a8778a57ab5d24ab1742fb57084` | Keep | Integer IDs, canonical aliases, missing/unregistered/foreign entities and host-approved global models. |
+| `tests/src/FilamentTax/Unit/Widgets/TaxStatsWidgetTest.php` | `fb48eeeea7ce9af130e70c91fbaa228fc386b121` | Keep | Exact active counts excluding inactive/expired/unregistered entities; separate aggregate query budget. |
+| `tests/src/FilamentTax/Unit/Widgets/ZoneCoverageWidgetTest.php` | `1f4a0514fcfe250854144d82cf4aadb03ef704b9` | Keep | Real zone/rate rendering, count and percentage format. |
+| `tests/src/FilamentTax/Feature/RegressionTest.php` | `5a43a16f902b96d2585f5f70c99b2c489ae73453` | Consolidate | Move repeated expiring badge fixture, cache and widget eager-loading checks to the shared expiring exemption test; retain resource eager loads, authorization, validation, owner and country preset regressions. |
+| `tests/src/FilamentTax/Unit/Resources/TaxExemptionResourceTest.php` | `66b0527ba36ce4b5f2bac71e1dcb2930ad37f75c` | Strengthen | Combine table and route contract with real column names; relocate overlapping badge fixture while preserving private certificate upload and forged entity guard. |
+| `tests/src/FilamentTax/Unit/Widgets/ExpiringExemptionsWidgetTest.php` | `bf08ca840c51188d562fd2fa29f5fb7b07d2aa0a` | Consolidate | One fixture checks exact expiring identity, exclusion of later/pending/rejected/revoked/expired/unregistered exemptions, eager loading, badge count/color and zero-query cache hit; restore log/cache in finally. |
 
 ## Resume procedure
 
