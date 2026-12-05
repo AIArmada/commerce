@@ -8,6 +8,7 @@ use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
+use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Tests\Fixtures\FakeInvitationChannel;
 use AIArmada\Membership\Tests\Fixtures\RegistersFakeInvitationChannel;
@@ -96,22 +97,21 @@ it('normalizes the email recipient', function (): void {
     expect($invitation->recipient)->toBe('uppercase@example.com');
 });
 
-it('reuses a pending invitation for the same subject, recipient, and role', function (): void {
-    $first = InviteMemberAction::make()->handle(
+it('rejects a pending invitation regardless of requested role', function (): void {
+    InviteMemberAction::make()->handle(
         subject: $this->subject,
         recipient: 'pending@example.com',
         role: MemberRole::Viewer,
         inviter: $this->inviter,
     );
-    $second = InviteMemberAction::make()->handle(
+    expect(fn () => InviteMemberAction::make()->handle(
         subject: $this->subject,
         recipient: ' PENDING@example.com ',
-        role: MemberRole::Viewer,
+        role: MemberRole::Admin,
         inviter: $this->inviter,
-    );
+    ))->toThrow(PendingInvitationExistsException::class);
 
-    expect($second->is($first))->toBeTrue()
-        ->and(MembershipInvitation::query()
+    expect(MembershipInvitation::query()
             ->where('subject_id', $this->subject->getKey())
             ->where('recipient', 'pending@example.com')
             ->where('role', MemberRole::Viewer->spatieRoleName())
@@ -120,7 +120,7 @@ it('reuses a pending invitation for the same subject, recipient, and role', func
     Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });
 
-it('expires stale pending invitations without replacing an existing valid invitation', function (): void {
+it('expires stale pending invitations before issuing a replacement', function (): void {
     $attributes = [
         'subject_type' => $this->subject->getMorphClass(),
         'subject_id' => $this->subject->getKey(),
@@ -130,15 +130,13 @@ it('expires stale pending invitations without replacing an existing valid invita
     ];
 
     $expired = $this->withMembershipOwner(fn () => $this->createInvitation([...$attributes, 'expires_at' => now()->subDay()]));
-    $valid = $this->withMembershipOwner(fn () => $this->createInvitation([...$attributes, 'expires_at' => now()->addDay()]));
-
     $result = InviteMemberAction::make()->handle($this->subject, 'repeat@example.com', MemberRole::Viewer, $this->inviter);
 
-    expect($result->is($valid))->toBeTrue()
+    expect($result->is($expired))->toBeFalse()
         ->and($expired->fresh()->status)->toBe(InvitationStatus::Expired)
-        ->and($valid->fresh()->status)->toBe(InvitationStatus::Pending);
+        ->and($result->fresh()->status)->toBe(InvitationStatus::Pending);
 
-    Event::assertNotDispatched(MembershipInvitationSent::class);
+    Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });
 
 it('rejects a nonpositive default invitation lifetime', function (): void {

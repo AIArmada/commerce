@@ -36,3 +36,7 @@
 - [ ] Wave 7: all 18 applicable gates per wave; exact candidate consumer CI, no legacy or compatibility shims.
 
 Keep this ledger updated with verified commits, tests, callers and blockers. No merge before consumer validation.
+
+### Wave 1 implementation batch
+
+- Implemented verified-email actor snapshot after locking, PostgreSQL pending invitation uniqueness, typed duplicate exceptions and shared subject-locked conflict guard. Candidate tests and consumer updates still pending.

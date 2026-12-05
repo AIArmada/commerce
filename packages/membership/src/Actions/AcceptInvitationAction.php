@@ -65,10 +65,7 @@ final class AcceptInvitationAction
 
             $user = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
-            $actor = new InvitationActorData(
-                id: (string) $user->getKey(),
-                email: $this->emailFor($user),
-            );
+            $actor = InvitationActorData::fromUser($user);
 
             if (! $this->channels->verifyRecipient((string) $lockedInvitation->channel, (string) $lockedInvitation->recipient, $actor)) {
                 throw new RuntimeException('Invitation recipient identity could not be verified.');
@@ -94,14 +91,5 @@ final class AcceptInvitationAction
                 MembershipInvitationAccepted::dispatch($lockedInvitation);
             });
         });
-    }
-
-    private function emailFor(Model $user): ?string
-    {
-        $email = method_exists($user, 'getEmailForVerification')
-            ? $user->getEmailForVerification()
-            : $user->getAttribute('email');
-
-        return is_string($email) ? $email : null;
     }
 }

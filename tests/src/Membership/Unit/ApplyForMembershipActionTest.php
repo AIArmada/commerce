@@ -10,6 +10,7 @@ use AIArmada\Membership\Actions\RejectMembershipApplicationAction;
 use AIArmada\Membership\Contracts\MembershipApplicationNotifier;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Events\MembershipApplicationSubmitted;
+use AIArmada\Membership\Exceptions\PendingApplicationExistsException;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
@@ -112,20 +113,19 @@ it('allows multiple applications on the same subject', function (): void {
     expect(MembershipApplication::query()->where('subject_id', $this->subject->getKey())->count())->toBe(2);
 });
 
-it('reuses a pending application for the same subject and applicant', function (): void {
-    $first = ApplyForMembershipAction::make()->handle(
+it('rejects a pending application for the same subject and applicant', function (): void {
+    ApplyForMembershipAction::make()->handle(
         subject: $this->subject,
         user: $this->user,
         justification: 'First application.',
     );
-    $second = ApplyForMembershipAction::make()->handle(
+    expect(fn () => ApplyForMembershipAction::make()->handle(
         subject: $this->subject,
         user: $this->user,
         justification: 'Duplicate application.',
-    );
+    ))->toThrow(PendingApplicationExistsException::class);
 
-    expect($second->is($first))->toBeTrue()
-        ->and(MembershipApplication::query()
+    expect(MembershipApplication::query()
             ->where('subject_id', $this->subject->getKey())
             ->where('applicant_id', $this->user->getKey())
             ->where('status', ApplicationStatus::Pending)
@@ -165,11 +165,11 @@ it('preserves repeated terminal applications while deduplicating pending applica
         expect($application->fresh()->status)->toBe($status);
     }
 
-    $pending = ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Another application.');
-    $duplicate = ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Repeated application.');
+    ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Another application.');
+    expect(fn () => ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Repeated application.'))
+        ->toThrow(PendingApplicationExistsException::class);
 
-    expect($duplicate->is($pending))->toBeTrue()
-        ->and(MembershipApplication::query()->where('status', ApplicationStatus::Rejected)->count())->toBe(2)
+    expect(MembershipApplication::query()->where('status', ApplicationStatus::Rejected)->count())->toBe(2)
         ->and(MembershipApplication::query()->where('status', ApplicationStatus::Cancelled)->count())->toBe(2)
         ->and(MembershipApplication::query()->where('status', ApplicationStatus::Pending)->count())->toBe(1);
 });

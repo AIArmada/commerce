@@ -7,9 +7,12 @@ namespace AIArmada\Membership\Actions;
 use AIArmada\Membership\Contracts\MembershipApplicationNotifier;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Events\MembershipApplicationSubmitted;
+use AIArmada\Membership\Exceptions\PendingApplicationExistsException;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Persistence\MembershipUniqueViolation;
 use AIArmada\Membership\Queries\MembershipApplicationMapper;
+use AIArmada\Membership\Support\LockedMembershipSubject;
+use AIArmada\Membership\Support\MembershipRequestConflictGuard;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,7 +29,10 @@ final class ApplyForMembershipAction
 
     use AsAction;
 
-    public function __construct(private readonly MembershipSubjectGuard $subjectGuard) {}
+    public function __construct(
+        private readonly MembershipSubjectGuard $subjectGuard,
+        private readonly MembershipRequestConflictGuard $conflicts,
+    ) {}
 
     /** @param array<string, mixed> $meta */
     public function handle(Model $subject, Model $user, string $justification, array $meta = []): MembershipApplication
@@ -50,27 +56,26 @@ final class ApplyForMembershipAction
         $subjectType = $subject->getMorphClass();
         $subjectId = (string) $subject->getKey();
         $applicantId = (string) $user->getKey();
-        $created = false;
         $connection = (new MembershipApplication)->getConnection();
 
-        if ($connection !== $subject->getConnection()) {
+        if ($connection !== $subject->getConnection() || $connection !== $user->getConnection()) {
             throw new RuntimeException('Membership applications and their subject must share a database connection.');
         }
 
         try {
-            $application = $connection->transaction(function () use ($applicantId, $justification, $meta, $subject, $subjectId, $subjectType, &$created): MembershipApplication {
-                $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
-                $this->subjectGuard->validate($lockedSubject);
+            $application = LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($applicantId, $justification, $meta, $subjectId, $subjectType, $user): MembershipApplication {
+                $this->subjectGuard->validate($locked->subject());
+                $user = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
                 $existing = $this->pendingApplicationQuery($subjectType, $subjectId, $applicantId)
                     ->lockForUpdate()
                     ->first();
 
                 if ($existing instanceof MembershipApplication) {
-                    return $existing;
+                    throw new PendingApplicationExistsException('There is already a pending membership application.');
                 }
 
-                $created = true;
+                $this->conflicts->assertApplicationAvailable($locked, $user);
 
                 $application = new MembershipApplication;
                 $application->fill([
@@ -92,12 +97,7 @@ final class ApplyForMembershipAction
                 throw $exception;
             }
 
-            $created = false;
-            $application = $this->pendingApplicationQuery($subjectType, $subjectId, $applicantId)->firstOrFail();
-        }
-
-        if (! $created) {
-            return $application;
+            throw new PendingApplicationExistsException('There is already a pending membership application.', previous: $exception);
         }
 
         $connection->afterCommit(static function () use ($application): void {

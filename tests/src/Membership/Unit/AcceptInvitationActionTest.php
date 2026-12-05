@@ -33,6 +33,7 @@ beforeEach(function (): void {
         'email' => 'acceptor@app.com',
         'password' => 'secret',
     ]);
+    $this->acceptor->forceFill(['email_verified_at' => now()])->save();
     $this->invitation = $this->withMembershipOwner(fn (): MembershipInvitation => $this->createInvitation([
         'subject_type' => $this->subject->getMorphClass(),
         'subject_id' => $this->subject->getKey(),
@@ -216,6 +217,7 @@ it('rejects blank credentials without accepting the invitation', function (): vo
 });
 
 it('rejects an owner invitation even with a valid credential', function (): void {
+    $this->invitation->transitionStatusTo(InvitationStatus::Expired)->save();
     $invitation = $this->withMembershipOwner(fn (): MembershipInvitation => $this->createInvitation([
         'subject_type' => $this->subject->getMorphClass(),
         'subject_id' => $this->subject->getKey(),
@@ -230,4 +232,13 @@ it('rejects an owner invitation even with a valid credential', function (): void
 
     expect($invitation->fresh()->status)->toBe(InvitationStatus::Pending)
         ->and($this->subject->members()->count())->toBe(0);
+});
+
+it('rejects a matching email after verification is revoked', function (): void {
+    User::query()->whereKey($this->acceptor->getKey())->update(['email_verified_at' => null]);
+
+    expect(fn () => AcceptInvitationAction::make()->handle($this->invitation, $this->acceptor, 'known-invitation-token'))
+        ->toThrow(RuntimeException::class, 'Invitation recipient identity could not be verified.');
+
+    expect($this->invitation->fresh()->status)->toBe(InvitationStatus::Pending);
 });

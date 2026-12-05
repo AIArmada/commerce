@@ -9,15 +9,19 @@ use AIArmada\Membership\Data\InvitationSentData;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
+use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Persistence\MembershipUniqueViolation;
 use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Support\LockedMembershipSubject;
+use AIArmada\Membership\Support\MembershipRequestConflictGuard;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -30,6 +34,7 @@ final class InviteMemberAction
     public function __construct(
         private readonly InvitationChannelManager $channels,
         private readonly MembershipSubjectGuard $subjectGuard,
+        private readonly MembershipRequestConflictGuard $conflicts,
     ) {}
 
     public function handle(
@@ -72,9 +77,7 @@ final class InviteMemberAction
                 throw new InvalidArgumentException('Membership invitations and their subject must share a database connection.');
             }
 
-            $existing = null;
-
-            foreach ($this->pendingInvitationQuery($subject, $channelName, $recipient, $role)
+            foreach ($this->pendingInvitationQuery($subject, $channelName, $recipient)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get() as $candidate) {
@@ -90,12 +93,10 @@ final class InviteMemberAction
                     continue;
                 }
 
-                $existing ??= $candidate;
+                throw new PendingInvitationExistsException('There is already a pending invitation for this recipient.');
             }
 
-            if ($existing !== null) {
-                return $existing;
-            }
+            $this->conflicts->assertInvitationAvailable($locked, $channelName, $recipient);
 
             if ($deadline->lessThanOrEqualTo(CarbonImmutable::now())) {
                 throw new InvalidArgumentException('The invitation expiry must be in the future.');
@@ -112,8 +113,17 @@ final class InviteMemberAction
                 'invited_by' => $inviter->getKey(),
             ]);
             $invitation->issue($token, $deadline);
-            if (! $invitation->save()) {
-                throw new RuntimeException('Membership invitation save was cancelled.');
+            try {
+                if (! $invitation->save()) {
+                    throw new RuntimeException('Membership invitation save was cancelled.');
+                }
+            } catch (QueryException $exception) {
+                if (MembershipUniqueViolation::matches($exception)
+                    && str_contains(MembershipUniqueViolation::detail($exception), 'membership_invitations_pending_unique')) {
+                    throw new PendingInvitationExistsException('There is already a pending invitation for this recipient.', previous: $exception);
+                }
+
+                throw $exception;
             }
 
             $delivery = new InvitationDeliveryData(
@@ -147,14 +157,13 @@ final class InviteMemberAction
     /**
      * @return Builder<MembershipInvitation>
      */
-    private function pendingInvitationQuery(Model $subject, string $channel, string $recipient, MemberRole $role): Builder
+    private function pendingInvitationQuery(Model $subject, string $channel, string $recipient): Builder
     {
         return MembershipInvitation::query()
             ->where('subject_type', $subject->getMorphClass())
             ->where('subject_id', $subject->getKey())
             ->where('channel', $channel)
             ->where('recipient', $recipient)
-            ->where('role', $role->spatieRoleName())
             ->where('status', InvitationStatus::Pending);
     }
 }

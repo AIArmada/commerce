@@ -9,6 +9,7 @@ use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
+use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Tests\Fixtures\FakeInvitationChannel;
@@ -108,23 +109,22 @@ it('rejects an unregistered channel instead of silently falling back', function 
 });
 
 it('keeps pending invitations unique per channel and recipient', function (): void {
-    $first = InviteMemberAction::make()->handle(
+    InviteMemberAction::make()->handle(
         subject: $this->subject,
         recipient: '+60123456789',
         role: MemberRole::Viewer,
         inviter: $this->inviter,
         channel: FakeInvitationChannel::CHANNEL,
     );
-    $second = InviteMemberAction::make()->handle(
+    expect(fn () => InviteMemberAction::make()->handle(
         subject: $this->subject,
         recipient: '+60123456789',
         role: MemberRole::Viewer,
         inviter: $this->inviter,
         channel: FakeInvitationChannel::CHANNEL,
-    );
+    ))->toThrow(PendingInvitationExistsException::class);
 
-    expect($second->is($first))->toBeTrue()
-        ->and(MembershipInvitation::query()
+    expect(MembershipInvitation::query()
             ->where('channel', FakeInvitationChannel::CHANNEL)
             ->where('recipient', '+60123456789')
             ->count())->toBe(1);
