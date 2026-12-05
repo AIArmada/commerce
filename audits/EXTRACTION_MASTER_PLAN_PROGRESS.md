@@ -105,3 +105,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Wave 6 Persons titles: package bulk synchronization reuses AssignTitleAction, locks person and selected titles, rejects duplicate/foreign IDs and conflicting title replacements, retains selected metadata on ID-only sync, and preserves transaction rollback/model events. Added identity and veto regressions; consumer cutover and runtime verification pending.
 
 - Wave 6 Persons names: typed name data and explicit locale, package-owned replacement, single-name patch/create and bounded deletion via SavePersonName. Preflight foreign/duplicate identifiers under the person lock, preserve per-language/type primary rules, and add rollback and explicit locale regressions. Host single-primary form policy remains outside Commerce.
+
+- Corrected PHPStan collection-count diagnostic from run 47533311396 by plucking the locked title keys and counting the resulting array. The SELECT retains its shared row locks; no aggregate lock bypass or static-analysis suppression.

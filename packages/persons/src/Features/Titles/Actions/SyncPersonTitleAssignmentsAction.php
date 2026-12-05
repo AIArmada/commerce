@@ -114,7 +114,9 @@ final readonly class SyncPersonTitleAssignmentsAction
             return;
         }
 
-        if (Title::query()->whereKey($titleIds)->orderBy('id')->sharedLock()->get(['id'])->count() !== count($titleIds)) {
+        $lockedIds = Title::query()->whereKey($titleIds)->orderBy('id')->sharedLock()->pluck('id')->all();
+
+        if (count($lockedIds) !== count($titleIds)) {
             throw new InvalidArgumentException('A selected title does not exist.');
         }
     }
