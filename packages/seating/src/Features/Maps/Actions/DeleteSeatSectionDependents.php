@@ -4,22 +4,31 @@ declare(strict_types=1);
 
 namespace AIArmada\Seating\Features\Maps\Actions;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
-use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use LogicException;
 
 final readonly class DeleteSeatSectionDependents
 {
-    public function __construct(private ReservationsApi $reservations) {}
-
     public function handle(SeatSection $section): void
     {
-        $section->getConnection()->transaction(function () use ($section): void {
-            SeatMap::query()->whereKey($section->seat_map_id)->lockForUpdate()->firstOrFail();
+        $connection = $section->getConnection();
+
+        if (! OwnerUiScope::canMutateRecord($section)) {
+            throw new AuthorizationException('The seat section is not writable in the current owner scope.');
+        }
+
+        if ((new SeatMap)->getConnection() !== $connection || (new SeatSection)->getConnection() !== $connection || (new Seat)->getConnection() !== $connection) {
+            throw new LogicException('Seat-section deletion requires a shared database connection.');
+        }
+
+        $connection->transaction(function () use ($section): void {
+            $mapId = $section->getRawOriginal('seat_map_id');
+            SeatMap::query()->whereKey($mapId)->lockForUpdate()->firstOrFail();
 
             $seats = Seat::query()
                 ->where('seat_section_id', $section->getKey())
@@ -30,14 +39,11 @@ final readonly class DeleteSeatSectionDependents
                 ->lockForUpdate()
                 ->get();
 
-            $lockedSection = SeatSection::query()
+            $lockedSection = OwnerUiScope::apply(SeatSection::query(), includeGlobal: false)
                 ->whereKey($section->getKey())
+                ->where('seat_map_id', $mapId)
                 ->lockForUpdate()
-                ->first();
-
-            if (! $lockedSection instanceof SeatSection) {
-                return;
-            }
+                ->firstOrFail();
 
             if (SeatSection::ownerScopeConfig()->enabled) {
                 $this->assertSameOwner($lockedSection);
@@ -45,12 +51,7 @@ final readonly class DeleteSeatSectionDependents
 
             app(AssertSeatSectionsUnreferenced::class)->handle([(string) $lockedSection->getKey()]);
 
-            $this->reservations->deleteForSection(
-                sectionId: (string) $lockedSection->getKey(),
-                seatIds: $seats->modelKeys(),
-                ownerType: $lockedSection->owner_type,
-                ownerId: $lockedSection->owner_id,
-            );
+            app(SeatMapReservationGuard::class)->assertSectionUnused($lockedSection);
 
             foreach ($seats as $seat) {
                 if ($seat->delete() !== true) {

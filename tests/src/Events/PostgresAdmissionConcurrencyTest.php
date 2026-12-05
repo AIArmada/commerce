@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Seating\Contracts\SeatingMode;
+use AIArmada\Seating\Exceptions\InsufficientSeatsException;
 use AIArmada\Seating\Features\Maps\Actions\ManageSeatMapAttachment;
 use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-it('serializes seat holds and detachment in both directions on PostgreSQL', function (): void {
+it('serializes seat holds against detachment and layout deletion in both directions on PostgreSQL', function (): void {
     if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
         $this->markTestSkipped('Set EVENTS_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
     }
@@ -112,6 +113,51 @@ it('serializes seat holds and detachment in both directions on PostgreSQL', func
             DB::setDefaultConnection('events_postgres_second');
             expect($reserve)->toThrow(ModelNotFoundException::class)
                 ->and(SeatHold::query()->count())->toBe(0);
+
+            DB::setDefaultConnection('events_postgres_first');
+
+            foreach (['seat', 'section'] as $target) {
+                $deletionMap = SeatMap::factory()->create(['status' => 'active']);
+                $deletionSection = SeatSection::factory()->create(['seat_map_id' => $deletionMap->id]);
+                $deletionSeat = Seat::factory()->available()->create(['seat_section_id' => $deletionSection->id]);
+
+                $delete = $target === 'seat'
+                    ? fn () => Seat::query()->findOrFail($deletionSeat->id)->delete()
+                    : fn () => SeatSection::query()->findOrFail($deletionSection->id)->delete();
+                $hold = fn () => app(EnsureSeatHoldAction::class)->handle($deletionMap->id, 1, SeatingMode::Assigned);
+
+                $first->transaction(function () use ($hold, $delete): void {
+                    expect($hold())->toHaveCount(1);
+                    DB::setDefaultConnection('events_postgres_second');
+
+                    try {
+                        expect($delete)->toThrow(QueryException::class, '55P03');
+                    } finally {
+                        DB::setDefaultConnection('events_postgres_first');
+                    }
+                });
+
+                expect($delete)->toThrow(ValidationException::class)
+                    ->and(SeatHold::query()->where('seat_id', $deletionSeat->id)->count())->toBe(1);
+
+                SeatHold::query()->where('seat_id', $deletionSeat->id)->delete();
+
+                $first->transaction(function () use ($hold, $delete): void {
+                    expect($delete())->toBeTrue();
+                    DB::setDefaultConnection('events_postgres_second');
+
+                    try {
+                        expect($hold)->toThrow(QueryException::class, '55P03');
+                    } finally {
+                        DB::setDefaultConnection('events_postgres_first');
+                    }
+                });
+
+                DB::setDefaultConnection('events_postgres_second');
+                expect($hold)->toThrow(InsufficientSeatsException::class)
+                    ->and(SeatHold::query()->where('seat_id', $deletionSeat->id)->exists())->toBeFalse();
+                DB::setDefaultConnection('events_postgres_first');
+            }
         });
     } finally {
         DB::setDefaultConnection($originalConnection);

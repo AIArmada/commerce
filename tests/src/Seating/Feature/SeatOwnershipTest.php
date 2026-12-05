@@ -18,7 +18,6 @@ use AIArmada\Seating\Features\Reservations\Actions\EnsureSeatHoldAction;
 use AIArmada\Seating\Features\Reservations\Actions\EnsureSectionAllocationAction;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
-use AIArmada\Seating\Features\Reservations\Persistence\SeatReservationCleaner;
 use AIArmada\Seating\Services\SeatLayoutRenderer;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
@@ -462,25 +461,24 @@ it('protects reservation history even when owner scoping is disabled', function 
         ->and($allocation->fresh())->not->toBeNull();
 });
 
-it('refuses cross-owner reservation cleanup without deleting residue', function (): void {
+it('refuses cross-owner reservation deletion without deleting residue', function (): void {
     $owner = User::factory()->create();
     $other = User::factory()->create();
-    $map = SeatMap::factory()->create();
-    $section = SeatSection::factory()->create(['seat_map_id' => $map->getKey()]);
-    $seat = Seat::factory()->available()->create(['seat_section_id' => $section->getKey()]);
-    $hold = SeatHold::factory()->create(['seat_id' => $seat->getKey()]);
-    $allocation = SeatAllocation::factory()->create(['seat_id' => $seat->getKey()]);
+    [$seat, $hold, $allocation] = OwnerContext::withOwner($owner, function (): array {
+        $map = SeatMap::factory()->create();
+        $section = SeatSection::factory()->create(['seat_map_id' => $map->getKey()]);
+        $seat = Seat::factory()->available()->create(['seat_section_id' => $section->getKey()]);
+
+        return [$seat, SeatHold::factory()->create(['seat_id' => $seat->getKey()]), SeatAllocation::factory()->create(['seat_id' => $seat->getKey()])];
+    });
 
     SeatHold::query()->withoutOwnerScope()->whereKey($hold->getKey())->update([
         'owner_type' => $other->getMorphClass(),
         'owner_id' => $other->getKey(),
     ]);
 
-    expect(fn () => OwnerContext::withOwner($owner, fn (): int => app(SeatReservationCleaner::class)->deleteForSeat(
-        seatId: (string) $seat->getKey(),
-        ownerType: $owner->getMorphClass(),
-        ownerId: $owner->getKey(),
-    )))->toThrow(AuthorizationException::class);
+    expect(fn () => OwnerContext::withOwner($owner, fn () => $seat->delete()))->toThrow(ValidationException::class)
+        ->and(Seat::query()->withoutOwnerScope()->whereKey($seat->getKey())->exists())->toBeTrue();
 
     expect(SeatHold::query()->withoutOwnerScope()->whereKey($hold->getKey())->exists())->toBeTrue()
         ->and(SeatAllocation::query()->withoutOwnerScope()->whereKey($allocation->getKey())->exists())->toBeTrue();

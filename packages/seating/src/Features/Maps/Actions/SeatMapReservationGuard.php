@@ -14,6 +14,36 @@ use LogicException;
 
 final class SeatMapReservationGuard
 {
+    public function assertSeatUnused(Seat $seat): void
+    {
+        $this->assertTransaction($seat);
+
+        if ($seat->holds()->withoutGlobalScope(OwnerScope::class)->exists() || $seat->allocations()->withoutGlobalScope(OwnerScope::class)->exists()) {
+            throw ValidationException::withMessages(['seat_map_ids' => 'The seat has reservations that prevent deletion.']);
+        }
+    }
+
+    public function assertSectionUnused(SeatSection $section): void
+    {
+        $this->assertTransaction($section);
+
+        if ($section->allocations()->withoutGlobalScope(OwnerScope::class)->exists()
+            || Seat::query()->withoutGlobalScope(OwnerScope::class)->where('seat_section_id', $section->getKey())
+                ->where(fn (Builder $query): Builder => $query
+                    ->whereHas('holds', fn (Builder $holds): Builder => $holds->withoutGlobalScope(OwnerScope::class))
+                    ->orWhereHas('allocations', fn (Builder $allocations): Builder => $allocations->withoutGlobalScope(OwnerScope::class)))->exists()) {
+            throw ValidationException::withMessages(['seat_map_ids' => 'The seat section has reservations that prevent deletion.']);
+        }
+    }
+
+    private function assertTransaction(Seat | SeatSection $record): void
+    {
+        $connection = $record->getConnection();
+        if ($connection->transactionLevel() === 0 || (new Seat)->getConnection() !== $connection || (new SeatSection)->getConnection() !== $connection) {
+            throw new LogicException('Seating reservation checks require a shared database transaction.');
+        }
+    }
+
     public function handle(SeatMap $map, bool $includeHistory): void
     {
         $connection = $map->getConnection();

@@ -49,6 +49,21 @@ it('rejects a stale host before creating an attached map', function (): void {
         ->and(SeatMap::query()->where('slug', 'stale-hall')->exists())->toBeFalse();
 });
 
+it('preserves reservation history when deleting individual seats and sections', function (): void {
+    $map = SeatMap::factory()->create();
+    $section = SeatSection::factory()->create(['seat_map_id' => $map->id]);
+    $seat = Seat::factory()->available()->create(['seat_section_id' => $section->id]);
+    $hold = SeatHold::factory()->create(['seat_id' => $seat->id, 'expires_at' => now()->subMinute()]);
+    $allocation = SeatAllocation::factory()->create(['seat_id' => $seat->id, 'status' => 'released', 'released_at' => now()]);
+
+    expect(fn () => $seat->delete())->toThrow(ValidationException::class)
+        ->and(fn () => $section->delete())->toThrow(ValidationException::class)
+        ->and($seat->fresh())->not->toBeNull()
+        ->and($section->fresh())->not->toBeNull()
+        ->and($hold->fresh())->not->toBeNull()
+        ->and($allocation->fresh())->not->toBeNull();
+});
+
 it('rejects scalar layout metadata', function (): void {
     expect(fn () => app(SaveSeatMap::class)->handle([
         'name' => 'Invalid hall',

@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Database\Factories\SeatFactory;
 use AIArmada\Seating\Enums\SeatStatus;
-use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
+use AIArmada\Seating\Features\Maps\Actions\GuardSeatDeletion;
 use AIArmada\Seating\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -48,11 +48,7 @@ class Seat extends Model
     protected static function booted(): void
     {
         static::deleting(function (self $seat): void {
-            app(ReservationsApi::class)->deleteForSeat(
-                seatId: (string) $seat->getKey(),
-                ownerType: $seat->owner_type,
-                ownerId: $seat->owner_id,
-            );
+            app(GuardSeatDeletion::class)->handle($seat);
         });
     }
 

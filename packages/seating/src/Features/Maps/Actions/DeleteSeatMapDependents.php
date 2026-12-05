@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Seating\Features\Maps\Actions;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -14,8 +15,17 @@ final readonly class DeleteSeatMapDependents
 {
     public function handle(SeatMap $seatMap): void
     {
-        $seatMap->getConnection()->transaction(function () use ($seatMap): void {
-            $seatMap = SeatMap::query()->whereKey($seatMap->getKey())->lockForUpdate()->firstOrFail();
+        if (! OwnerUiScope::canMutateRecord($seatMap)) {
+            throw new AuthorizationException('The seat map is not writable in the current owner scope.');
+        }
+
+        $connection = $seatMap->getConnection();
+        if ((new SeatMap)->getConnection() !== $connection || (new SeatSection)->getConnection() !== $connection) {
+            throw new LogicException('Seat-map deletion requires a shared database connection.');
+        }
+
+        $connection->transaction(function () use ($seatMap): void {
+            $seatMap = OwnerUiScope::apply(SeatMap::query(), includeGlobal: false)->whereKey($seatMap->getKey())->lockForUpdate()->firstOrFail();
 
             if (SeatMap::ownerScopeConfig()->enabled) {
                 $this->assertSameOwner($seatMap);
