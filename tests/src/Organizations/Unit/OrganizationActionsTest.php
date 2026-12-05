@@ -19,7 +19,10 @@ use AIArmada\Organizations\Enums\OrganizationVisibility;
 use AIArmada\Organizations\Http\Middleware\CurrentOrganizationMiddleware;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 uses(OrganizationsTestCase::class);
 
@@ -150,4 +153,19 @@ it('protects a transferred owner from generic membership demotion and removal', 
 
     expect($organization->ownerMember()->count())->toBe(1)
         ->and($organization->ownerMember()->first()?->is($target))->toBeTrue();
+});
+
+it('rejects a second organization owner at the database boundary', function (): void {
+    $creator = User::factory()->create();
+    $secondUser = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Database Protected Circle']);
+
+    expect(fn () => DB::transaction(fn () => DB::table($organization->membersTable())->insert([
+        'id' => (string) Str::uuid(),
+        'organization_id' => $organization->getKey(),
+        'user_id' => $secondUser->getKey(),
+        'role' => MemberRole::Owner->spatieRoleName(),
+    ])))->toThrow(UniqueConstraintViolationException::class);
+
+    expect($organization->ownerMember()->count())->toBe(1);
 });

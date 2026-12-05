@@ -48,3 +48,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 
 - Reject acceptance of a stale invitation once the recipient has become a member; do not mutate the existing role. Added package and consumer regression coverage.
 - Resolve the configured application model for package application writers and relations so host persistence hooks remain active. Use stored morph identity for package approval and notification mapping. Runtime verification pending.
+
+- Add PostgreSQL partial uniqueness on the configured organization owner role in the base organization-members migration. The role mapping must be stable for the lifetime of the schema. Direct duplicate-owner insertion has regression coverage; CI is pending.
