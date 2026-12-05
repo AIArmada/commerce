@@ -144,7 +144,7 @@ class Promotion extends Model implements Auditable
             $productClass,
             'promotionable',
             (string) config('promotions.database.tables.promotionables', 'promotionables')
-        );
+        )->using(PromotionTargetPivot::class);
     }
 
     /**
@@ -166,7 +166,7 @@ class Promotion extends Model implements Auditable
             $categoryClass,
             'promotionable',
             (string) config('promotions.database.tables.promotionables', 'promotionables')
-        );
+        )->using(PromotionTargetPivot::class);
     }
 
     /**

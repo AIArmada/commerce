@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Promotions\Actions\DeletePromotion;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\PromotionsServiceProvider;
 use AIArmada\Promotions\Support\IssuedVoucherTrackingState;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -149,6 +153,49 @@ it('rolls back promotion deletion if application target cleanup fails', function
 
     expect(Promotion::query()->whereKey($promotion->id)->exists())->toBeTrue()
         ->and(DB::table('promotionables')->where('promotion_id', $promotion->id)->count())->toBe(1);
+});
+
+it('rejects target attachment through a stale promotion after deletion without a foreign key', function (): void {
+    config()->set('promotions.owner.enabled', false);
+    Schema::table('promotionables', function (Blueprint $table): void {
+        $table->dropForeign(['promotion_id']);
+    });
+
+    $promotion = Promotion::factory()->automatic()->create();
+    $targetId = (string) Str::uuid();
+    $promotion->products()->attach($targetId);
+
+    expect(DB::table('promotionables')->where('promotion_id', $promotion->id)->count())->toBe(1)
+        ->and(app(DeletePromotion::class)->handle($promotion))->toBeTrue();
+
+    expect(fn () => $promotion->products()->attach($targetId))->toThrow(ModelNotFoundException::class);
+
+    expect(DB::table('promotionables')->where('promotion_id', $promotion->id)->exists())->toBeFalse();
+});
+
+it('rejects cross-owner target writes and overriding the promotion pivot identity', function (): void {
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', true);
+
+    $owner = User::factory()->create();
+    $owned = OwnerContext::withOwner($owner, fn (): Promotion => Promotion::factory()->automatic()->create());
+    $global = OwnerContext::withOwner(null, fn (): Promotion => Promotion::factory()->automatic()->create());
+    $targetId = (string) Str::uuid();
+
+    OwnerContext::withOwner($owner, function () use ($owned, $global, $targetId): void {
+        expect(fn () => $global->products()->attach($targetId))->toThrow(AuthorizationException::class)
+            ->and(fn () => $owned->products()->attach($targetId, ['promotion_id' => $global->id]))
+            ->toThrow(AuthorizationException::class);
+
+        $owned->products()->attach($targetId);
+
+        expect(DB::table('promotionables')->where('promotion_id', $owned->id)->count())->toBe(1)
+            ->and(DB::table('promotionables')->where('promotion_id', $global->id)->exists())->toBeFalse();
+
+        $owned->products()->detach($targetId);
+
+        expect(DB::table('promotionables')->where('promotion_id', $owned->id)->exists())->toBeFalse();
+    });
 });
 
 it('rejects duplicate global promotion codes while allowing automatic promotions', function (): void {
