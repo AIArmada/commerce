@@ -19,12 +19,18 @@ use Illuminate\Support\Facades\Event;
 it('dispatches creation events only after the outermost transaction commits', function (): void {
     Event::fake([VoucherCreated::class]);
 
-    $voucher = DB::transaction(fn () => CreateVoucher::run([
-        'code' => 'AFTER-COMMIT',
-        'type' => VoucherType::Fixed,
-        'value' => 100,
-        'currency' => 'USD',
-    ]));
+    $voucher = DB::transaction(function (): Voucher {
+        $voucher = CreateVoucher::run([
+            'code' => 'AFTER-COMMIT',
+            'type' => VoucherType::Fixed,
+            'value' => 100,
+            'currency' => 'USD',
+        ]);
+
+        Event::assertNotDispatched(VoucherCreated::class);
+
+        return $voucher;
+    });
 
     expect($voucher->code)->toBe('AFTER-COMMIT');
 

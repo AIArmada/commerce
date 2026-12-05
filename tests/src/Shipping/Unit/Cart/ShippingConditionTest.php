@@ -4,111 +4,42 @@ declare(strict_types=1);
 
 use AIArmada\Shipping\Features\Rates\EntryPoints\Cart\ShippingCondition;
 
-it('creates shipping condition with required fields', function (): void {
-    $condition = new ShippingCondition(
-        name: 'Standard Shipping',
-        type: 'shipping',
-        value: 1000,
-    );
-
-    expect($condition->asCartCondition())->not->toBeNull();
-    expect($condition->asCartCondition()->getName())->toBe('Standard Shipping');
-    expect($condition->asCartCondition()->getType())->toBe('shipping');
-    expect($condition->asCartCondition()->getValue())->toBe(1000);
-});
-
-it('creates shipping condition with carrier attribute', function (): void {
-    $condition = new ShippingCondition(
-        name: 'Express Shipping',
-        type: 'shipping',
-        value: 1500,
-        attributes: ['carrier' => 'jnt'],
-    );
-
-    expect($condition->getCarrier())->toBe('jnt');
-});
-
-it('creates shipping condition with service attribute', function (): void {
-    $condition = new ShippingCondition(
-        name: 'Express Shipping',
-        type: 'shipping',
-        value: 1500,
-        attributes: ['service' => 'express'],
-    );
-
-    expect($condition->getService())->toBe('express');
-});
-
-it('creates shipping condition with estimated days', function (): void {
-    $condition = new ShippingCondition(
-        name: 'Standard Shipping',
-        type: 'shipping',
-        value: 800,
-        attributes: ['estimated_days' => 5],
-    );
-
-    expect($condition->getEstimatedDays())->toBe(5);
-});
-
-it('creates shipping condition with quote id', function (): void {
-    $condition = new ShippingCondition(
-        name: 'Standard Shipping',
-        type: 'shipping',
-        value: 800,
-        attributes: ['quote_id' => 'QUOTE123'],
-    );
-
-    expect($condition->getQuoteId())->toBe('QUOTE123');
-});
-
-it('detects free shipping when value is zero', function (): void {
-    $condition = new ShippingCondition(
-        name: 'Free Shipping',
-        type: 'shipping',
-        value: 0,
-    );
-
-    expect($condition->isFreeShipping())->toBeTrue();
-});
-
-it('detects not free shipping when value is greater than zero', function (): void {
-    $condition = new ShippingCondition(
-        name: 'Standard Shipping',
-        type: 'shipping',
-        value: 500,
-    );
-
-    expect($condition->isFreeShipping())->toBeFalse();
-});
-
-it('formats value as FREE when free shipping', function (): void {
-    $condition = new ShippingCondition(
-        name: 'Free Shipping',
-        type: 'shipping',
-        value: 0,
-    );
-
-    expect($condition->getFormattedValue())->toBe('FREE');
-});
-
-it('formats value with currency when not free shipping', function (): void {
+it('exposes shipping quote attributes and converts to a cart condition', function (): void {
     $condition = new ShippingCondition(
         name: 'Standard Shipping',
         type: 'shipping',
         value: 1050,
-        attributes: ['currency' => 'MYR'],
+        attributes: [
+            'carrier' => 'jnt',
+            'service' => 'express',
+            'estimated_days' => 5,
+            'quote_id' => 'QUOTE123',
+            'currency' => 'MYR',
+            'order' => 100,
+        ],
     );
 
-    expect($condition->getFormattedValue())->toBe('10.50 MYR');
+    $cartCondition = $condition->asCartCondition();
+
+    expect($cartCondition->getName())->toBe('Standard Shipping')
+        ->and($cartCondition->getType())->toBe('shipping')
+        ->and($cartCondition->getValue())->toBe(1050)
+        ->and($cartCondition->getOrder())->toBe(100)
+        ->and($condition->getCarrier())->toBe('jnt')
+        ->and($condition->getService())->toBe('express')
+        ->and($condition->getEstimatedDays())->toBe(5)
+        ->and($condition->getQuoteId())->toBe('QUOTE123')
+        ->and($condition->isFreeShipping())->toBeFalse()
+        ->and($condition->getFormattedValue())->toBe('10.50 MYR');
 });
 
-it('respects custom order in attributes', function (): void {
+it('detects and formats free shipping', function (): void {
     $condition = new ShippingCondition(
-        name: 'Standard Shipping',
+        name: 'Free Shipping',
         type: 'shipping',
-        value: 500,
-        attributes: ['order' => 100],
+        value: 0,
     );
 
-    expect($condition->asCartCondition()->getOrder())->toBe(100);
+    expect($condition->isFreeShipping())->toBeTrue()
+        ->and($condition->getFormattedValue())->toBe('FREE');
 });

@@ -24,7 +24,9 @@ beforeEach(function (): void {
     $this->batch->save();
 });
 
-test('creates a batch with required attributes', function (): void {
+test('persists batch attributes and defaults', function (): void {
+    $this->batch->refresh();
+
     expect($this->batch->id)->toBeUuid();
     expect($this->batch->name)->toBe('Campaign Batch');
     expect($this->batch->purpose)->toBe('marketing-campaign');
@@ -35,31 +37,26 @@ test('creates a batch with required attributes', function (): void {
     expect($this->batch->queued_count)->toBe(0);
     expect($this->batch->completed_count)->toBe(0);
     expect($this->batch->failed_count)->toBe(0);
+    expect($this->batch->scheduled_at)->toBeNull();
+    expect($this->batch->started_at)->toBeNull();
+    expect($this->batch->completed_at)->toBeNull();
+    expect($this->batch->cancelled_at)->toBeNull();
+    expect($this->batch->failed_at)->toBeNull();
+    expect($this->batch->expires_at)->toBeNull();
 });
 
-test('batch has communications', function (): void {
-    (new Communication)->forceFill([
-        'direction' => CommunicationDirection::Outbound,
-        'category' => CommunicationCategory::Transactional,
-        'priority' => CommunicationPriority::Normal,
-        'purpose' => 'batch-test',
-        'status' => CommunicationStatus::Draft,
-        'batch_id' => $this->batch->id,
-    ])->save();
-
-    expect($this->batch->communications)->toHaveCount(1);
-});
-
-test('cascade delete removes communications', function (): void {
-    (new Communication)->forceFill([
+test('relates communications and cascade deletes them', function (): void {
+    $communication = (new Communication)->forceFill([
         'direction' => CommunicationDirection::Outbound,
         'category' => CommunicationCategory::Transactional,
         'priority' => CommunicationPriority::Normal,
         'purpose' => 'cascade-test',
         'status' => CommunicationStatus::Draft,
         'batch_id' => $this->batch->id,
-    ])->save();
+    ]);
+    $communication->save();
 
+    expect($this->batch->communications->modelKeys())->toBe([$communication->id]);
     expect(Communication::query()->count())->toBe(1);
 
     $this->batch->delete();
@@ -67,24 +64,9 @@ test('cascade delete removes communications', function (): void {
     expect(Communication::query()->count())->toBe(0);
 });
 
-test('casts counter fields as integers', function (): void {
-    expect($this->batch->requested_count)->toBeInt();
-    expect($this->batch->planned_count)->toBeInt();
-    expect($this->batch->completed_count)->toBeInt();
-});
-
 test('stores metadata as array', function (): void {
     $this->batch->update(['metadata' => ['campaign_id' => 'CAM-123', 'segment' => 'new-users']]);
     $fresh = CommunicationBatch::find($this->batch->id);
 
     expect($fresh->metadata)->toBe(['campaign_id' => 'CAM-123', 'segment' => 'new-users']);
-});
-
-test('lifecycle timestamps are nullable', function (): void {
-    expect($this->batch->scheduled_at)->toBeNull();
-    expect($this->batch->started_at)->toBeNull();
-    expect($this->batch->completed_at)->toBeNull();
-    expect($this->batch->cancelled_at)->toBeNull();
-    expect($this->batch->failed_at)->toBeNull();
-    expect($this->batch->expires_at)->toBeNull();
 });

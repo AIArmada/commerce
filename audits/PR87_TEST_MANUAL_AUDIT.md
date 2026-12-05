@@ -11,49 +11,49 @@
 
 ## Coverage
 
-Reviewed **1217/2410** files; 1193 pending. Full coverage is not claimed.
+Reviewed **1247/2410** files; 1163 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 310 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 14 | 54 | In progress |
-| Affiliates | 30 | 135 | In progress |
+| Affiliates | 32 | 135 | In progress |
 | Authz | 3 | 18 | In progress |
 | Cart | 34 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 29 | 62 | In progress |
-| Checkout | 15 | 57 | In progress |
-| Chip | 40 | 94 | In progress |
+| CashierChip | 30 | 62 | In progress |
+| Checkout | 16 | 57 | In progress |
+| Chip | 42 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 7 | 34 | In progress |
+| Communications | 10 | 34 | In progress |
 | CompositeCheckout | 0 | 1 | Pending |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 4 | 26 | In progress |
+| Customers | 6 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 16 | 36 | In progress |
-| Engagement | 11 | 21 | In progress |
+| Engagement | 12 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 2 | 15 | In progress |
 | FilamentAddressing | 6 | 16 | In progress |
 | FilamentAffiliateNetwork | 4 | 10 | In progress |
-| FilamentAffiliates | 5 | 42 | In progress |
+| FilamentAffiliates | 6 | 42 | In progress |
 | FilamentAuthz | 14 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
-| FilamentCart | 10 | 31 | In progress |
+| FilamentCart | 11 | 31 | In progress |
 | FilamentCashier | 1 | 18 | In progress |
 | FilamentCashierChip | 3 | 10 | In progress |
 | FilamentChip | 5 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
-| FilamentCustomers | 9 | 21 | In progress |
-| FilamentDocs | 10 | 31 | In progress |
+| FilamentCustomers | 10 | 21 | In progress |
+| FilamentDocs | 11 | 31 | In progress |
 | FilamentEngagement | 4 | 4 | Reviewed |
-| FilamentEvents | 18 | 35 | In progress |
+| FilamentEvents | 20 | 35 | In progress |
 | FilamentFeedback | 5 | 5 | Reviewed |
 | FilamentGrowth | 1 | 6 | In progress |
 | FilamentInventory | 13 | 13 | Reviewed |
@@ -74,10 +74,10 @@ Reviewed **1217/2410** files; 1193 pending. Full coverage is not claimed.
 | FilamentSignals | 17 | 17 | Reviewed |
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
-| FilamentVouchers | 16 | 31 | In progress |
-| Growth | 8 | 36 | In progress |
+| FilamentVouchers | 17 | 31 | In progress |
+| Growth | 10 | 36 | In progress |
 | Inventory | 24 | 98 | In progress |
-| Jnt | 15 | 57 | In progress |
+| Jnt | 16 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 8 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -85,18 +85,18 @@ Reviewed **1217/2410** files; 1193 pending. Full coverage is not claimed.
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 23 | 53 | In progress |
+| Products | 24 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
 | Rewards | 2 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 30 | 73 | In progress |
-| Signals | 9 | 70 | In progress |
-| Tax | 8 | 31 | In progress |
+| Shipping | 33 | 73 | In progress |
+| Signals | 10 | 70 | In progress |
+| Tax | 9 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 11 | 25 | In progress |
-| Vouchers | 13 | 56 | In progress |
+| Vouchers | 15 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -1424,6 +1424,37 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Membership/Unit/MemberRoleEnumTest.php` | `69d64f0d099ed94c0b22a769500bfd0e677088f1` | Keep | Default, custom, partial, ambiguous and malformed mappings are distinct. |
 | `tests/src/FilamentAffiliates/Unit/PortalPagesTest.php` | `2820d1f056a8bc3cd85cde9d61267fc62fa74a40` | Consolidate | Consolidate link mount and link view data fixture; retain each page view contract. |
 | `tests/src/FilamentEvents/Unit/CreateEventPagesTest.php` | `2e23001fb6b6df2c1cd410d2afb5b3d29a39547d` | Keep | Independent occurrence and session page entry points verify inherited fields, slug and ordering. |
+
+| `tests/src/Customers/VerifierCustomerEmailUniquenessTest.php` | `3b3bc28ee8e385db92c95b8482ce0618be63f767` | Keep | Real partial unique indexes and owner/global/customer-only normalization; reconcile migration with main. |
+| `tests/src/Shipping/Unit/Services/FreeShippingEvaluatorTest.php` | `30467fc9e9130f715436a3ccc7a3749cee59fa3a` | Keep | Disabled, absent threshold, above/exact/below threshold and configured/default currency cases retained. |
+| `tests/src/Jnt/Feature/Events/WaybillPrintedEventTest.php` | `b30a2bf87865419482f90d6713b960897dff3d94` | Consolidate | Combine base64/file-size and payload fixture; retain URL, missing tracking and dispatch. |
+| `tests/src/FilamentDocs/Unit/FilamentDocsPluginTest.php` | `465d11bbe151a1cc95a588885a4166548b757e90` | Keep | Default, disabled and customized resource registration exercise different plugin configurations. |
+| `tests/src/Communications/CommunicationTemplateTest.php` | `a71d7492dcc5a41ca24b3120bbd6f3821c13026d` | Consolidate | Combine version association and content persistence fixture; retain draft and cascade deletion. |
+| `tests/src/Shipping/Unit/Cart/ShippingConditionTest.php` | `b026449db8760c57109e58c80a74360f7c0ad63f` | Consolidate | Consolidate attribute conversion, paid formatting and free formatting into two complete fixtures. |
+| `tests/src/Growth/UnionNullCastTest.php` | `fc5ee38ecaadf0003a3f82e92deede083ecbf7b2` | Keep | SQLite-specific private helper/SQL assertions require reconciliation with PostgreSQL-only main; do not remove real batch behavior. |
+| `tests/src/Affiliates/Unit/WebhookDispatcherTest.php` | `e3ee6360449455b3e8e4f8622b9a586f24a8fc86` | Keep | Signed immutable delivery, destination deduplication, disabled path and unsafe endpoint queued behavior are distinct. |
+| `tests/src/CashierChip/Feature/RefundChipPaymentTest.php` | `d10b0c0e3422359e9a11513b7600abdc826bab65` | Keep | Full/partial refund plus foreign billable and scoped purchase denial; retain monetary and authorization boundaries. |
+| `tests/src/Checkout/CheckoutOwnerScopingTest.php` | `8c7e328e24fa678924e9b1f29577c91c76a4f741` | Keep | Owner assignment, disabled assignment, foreign resume and model mutation denial are distinct. |
+| `tests/src/Signals/Unit/OwnerScopedJobsTest.php` | `a85b8b0b4cd28904f28b419b112b90405a8f3986` | Keep | Separate alert and geocoding job owner mismatch guards. |
+| `tests/src/Customers/EventsTest.php` | `ebcaab74ad572743b0d6c701efa59ef71f1622c6` | Consolidate | Consolidate event identity checks with unsaved models; constructors only store supplied models/action and no persistence required. |
+| `tests/src/Vouchers/Unit/AfterCommitEventsTest.php` | `702b9dbc1e0934a5615c1a27c4dbd75b4f83a0c8` | Strengthen | Assert event not dispatched inside transaction as well as after commit; retain three distinct rollback paths. |
+| `tests/src/FilamentEvents/ApprovalQueueTest.php` | `573c2aae9e2b5d2547a89f77e7297bccd7c4d5f0` | Keep | Distinct scoped queue filtering and row-level authorization query budget. |
+| `tests/src/FilamentVouchers/Unit/VoucherStatsAggregatorTest.php` | `7ed462d1475f2b6f67f0f838c783dc0267988018` | Consolidate | Combine real metric assertions and two-query budget on same invocation; keep per-voucher delegation. |
+| `tests/src/Shipping/Feature/Actions/ReconcileShipmentOperationTest.php` | `f7524b13a4723f36723312ec58ec876503d1d332` | Keep | Separate tracking state reconciliation cases and identity mismatch denial. |
+| `tests/src/Affiliates/Unit/AwardPerformanceBonusesCommandTest.php` | `b3af27f228c931d6753fe3ec86eddf67940434b7` | Keep | Dry run, repeat idempotency, type filtering and malformed CLI input are distinct. |
+| `tests/src/Vouchers/Unit/HasVoucherOwnershipTraitTest.php` | `7d78f6533b98c5005be5cfef60195564de82ca93` | Keep | Owner tuple filtering and usage relation; direct queries do not exercise ownership trait, revisit after owner/schema sync. |
+| `tests/src/Chip/Unit/ExceptionsAndHealthTest.php` | `bacb22100c4898c973511c1902c05477bca067cc` | Keep | Missing credentials, account and brand paths, failed response and exception are distinct provider health contracts. |
+| `tests/src/Communications/CommunicationBatchTest.php` | `a5189a8cb3c90aabc98120d12f37cfc71eed2aa6` | Consolidate | Consolidate persisted defaults/types/timestamps and communication relationship/cascade; retain metadata round trip. |
+| `tests/src/FilamentEvents/Integration/ParticipantNavigationBadgeTest.php` | `1b4fd383cf6b831e14e9835754b766050f895bdd` | Keep | Badge visibility, denial and configured model owner isolation remain distinct. |
+| `tests/src/Tax/Unit/Models/TaxZoneAreaMatchingTest.php` | `1456ed939731f4630d2be12296f14ab64a4574a5` | Keep | Area coverage cardinality, jurisdiction rejection, atomic country change and cache invalidation. |
+| `tests/src/Engagement/ContractBoundaryTest.php` | `5179f4c74454cf889ffaa9eb344e604939eee2ac` | Keep | Typed boundary rejection, detached data and absent identity checks are distinct. |
+| `tests/src/FilamentCustomers/Unit/ResourceSchemasTest.php` | `fb872f83186d65b7e4ff3a5548baa706845e8964` | Keep | Separate resource forms/tables and Contacting search contract; retain segment filter behavior. |
+| `tests/src/Products/PercentageCompositePricingTest.php` | `2c712832481a9c611dbd375a3f2328f492f8db92` | Keep | Exact integer arithmetic, nested rounding, fingerprint invalidation and out-of-range validation. |
+| `tests/src/FilamentAffiliates/Unit/Integrations/CartBridgeOwnerScopingTest.php` | `4cbf380ce63352664f6a232076be23d48d189032` | Keep | Cart URL cross-owner leak guard with persisted conversion and cart. |
+| `tests/src/Growth/FactoryOwnershipTest.php` | `d2c5d376af00444069ae83cae0d64b27378061c3` | Keep | Factory owned/global graph, immutable start time and mass-assignment protection. |
+| `tests/src/Chip/Unit/Data/PaymentDataObjectTest.php` | `a4b017c8c157b5995776270c933c1ffc7f66e077` | Consolidate | Remove identical fixture and repeated fee/net assertions; retain provider payload and timestamps. |
+| `tests/src/FilamentCart/Unit/Widgets/WidgetsTest.php` | `915546866eff5c37b587d0dbc593a291d37b3411` | Keep | PostgreSQL and non-PostgreSQL search SQL paths; reconcile latter with main database policy. |
+| `tests/src/Communications/CommunicationEventTest.php` | `3135aa97c0a2a471515096018f91edfbb0c8c6a7` | Keep | Distinct system event, associated delivery and provider payload contract. |
 
 ## Resume procedure
 
