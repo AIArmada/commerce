@@ -35,5 +35,22 @@ class FrozenTotalsTests(unittest.TestCase):
                     ledger.validate_frozen_totals(report, {**expected, key: expected[key] + 1})
 
 
+class ClaimCoverageTests(unittest.TestCase):
+    def test_overlapping_ranges_count_nonblank_lines_once(self):
+        self.assertEqual(ledger.claim_line_coverage({1, 3, 4, 6, 8, 9}, {"1-4", "3-6"}), {
+            "nonblank_lines": 6,
+            "covered_nonblank_lines": 4,
+            "uncovered_nonblank_lines": 2,
+            "uncovered_ranges": ["8-9"],
+        })
+
+    def test_missing_claims_and_empty_source(self):
+        self.assertEqual(ledger.claim_line_coverage({2, 4, 5, 7}, set())["uncovered_ranges"], ["2", "4-5", "7"])
+        self.assertEqual(ledger.claim_line_coverage(set(), {"1-3"})["uncovered_nonblank_lines"], 0)
+
+    def test_coverage_does_not_count_out_of_bounds_lines(self):
+        self.assertEqual(ledger.claim_line_coverage({1, 2}, {"1-9"})["covered_nonblank_lines"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

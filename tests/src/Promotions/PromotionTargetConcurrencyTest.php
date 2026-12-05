@@ -139,6 +139,8 @@ it('keeps deletion and target cleanup on the selected promotion connection', fun
         expect($second->table('promotions')->where('id', $promotion->id)->exists())->toBeTrue()
             ->and($second->table('promotionables')->where('promotion_id', $promotion->id)->count())->toBe(1);
 
+        expect($selected->exists)->toBeFalse();
+        $selected = Promotion::on('promotion_second')->findOrFail($promotion->id);
         config()->set('promotions.owner.enabled', true);
 
         expect(fn () => app(DeletePromotion::class)->handle($selected))->toThrow(AuthorizationException::class)
