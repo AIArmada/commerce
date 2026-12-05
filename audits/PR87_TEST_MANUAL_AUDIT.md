@@ -3120,6 +3120,16 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Signals/Feature/RecursivePrivacyFilterTest.php` | `5c94bd10af9cd810e1d149719b8511d908eed6d6` | Keep | Preserve nested map/list redaction, allowlist semantics, depth/node budgets, public endpoints, direct action, trusted recorder and key normalization. |
 | `tests/src/Ticketing/Feature/IssuanceSecurityTest.php` | `4cf6ec2e74fde47061636e2eaee7bffb9ee9d58b` | Keep | Independent issuance limits, collision retry, holder validation and authorization, transfer entrypoint, bounded random retry rollback and ownership modes. |
 
+| `tests/src/Seating/Feature/ConvertHoldsToAllocationsActionTest.php` | `74bbf160781c1f6206a4527e45b2ae5701e7288a` | Keep | Distinct ownership, active-allocation uniqueness at action and DB boundaries, stale/expired holds, bidirectional capacity, atomic rollback and persistence veto. |
+| `tests/src/Chip/Feature/ChipWebhookOwnerResolutionTest.php` | `14d564b703df73e089000916c748dc16b196423a` | Keep | Preserve mapped/unmapped/malformed brand ownership, disabled mode, cross-owner deduplication and forged queued metadata rejection. |
+| `tests/src/FilamentCashier/Unit/AdminSubscriptionScopeTest.php` | `53d95bfc3ec16ca3d229a1c4d6bfe91c1c158af9` | Keep | Distinct privileged lookup, cross-owner denial, bulk atomic validation, customer self-service boundary and successful cancellation event. |
+| `tests/src/FilamentCashier/Unit/CustomerPortalSubscriptionsTest.php` | `44857026d646bbd023b3ae1fc81e46de12f33d20` | Consolidate | Share identical subscription schema setup and remove redundant billable config assignments; preserve portal lifecycle, missing lookups and pagination cases. |
+| `tests/src/Engagement/ReminderCommandTest.php` | `f6c7ec8a80d48f291ef2d6d15817d81776cec077` | Keep | Independent due/terminal state, exactly-once command, tenant dispatch, selected cancellation, expiry, bounded reads, absent listener and partial uniqueness. |
+| `tests/src/CommerceSupportMigration/SettingsMigrationPathTest.php` | `2b6f2ca3ae9ebdb20f7d65dd8eaa02a6ec443746` | Keep | Actual subprocess harness validates both provider orders before and after independent config and route cache boundaries. |
+| `tests/src/Chip/Unit/Services/Collect/PurchaseIdempotencyTest.php` | `276e0a646cb4eef464870052275e3bafd9f53cb0` | Keep | Distinct credential/reservation, cache/durable replay, fingerprint conflict, deterministic projection, identity promotion and webhook-first adoption. |
+| `tests/src/Signals/Feature/CommerceIntegrationTest.php` | `ea6e8a88593fd25a458d917f2f7c781bd2b33266` | Keep | Independent event entrypoints and owner routing for checkout started, completed and order paid, including distinct payload and revenue contracts. |
+| `tests/src/Growth/CommerceSignalsRecorderGrowthIntegrationTest.php` | `67b08d54db75eb66208cf61f6eb5379e8040d443` | Keep | Preserve experiment attribution, strict missing-attribute mode, foreign ambient resolver and missing revenue failure. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
