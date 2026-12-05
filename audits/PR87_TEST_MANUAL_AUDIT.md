@@ -23,9 +23,11 @@
 
 - Continuation at baseline `20b95026b5e0d8d503e47acd3057375ffd7b1e1a`: completed 100 additional full-source reviews. Consolidated 16 test files, removing 37 redundant test declarations and 392 net test lines. All distinct owner, security, transaction, provider, currency and actual race cases retained. No production changes or complete test-file deletions. Runtime verification pending.
 
+- Continuation at baseline `2f8432e6bf3629aa5565cfc9bf47799885f7659e`: fetched and preliminarily screened 100 pending files in smallest-blob/path order for declarations, obvious duplicates and literal success assertions. Completed full-source review of seven selected files; consolidated four files, removing 52 Pest declarations and 235 net test lines, with no complete file deletions. The remaining 93 preliminary screens are not counted as manual coverage. Preserved distinct financial, provider, authorization and concurrency scenarios. Fresh CI required.
+
 ## Coverage
 
-Reviewed **1915/2410** files; 495 pending. Full coverage is not claimed.
+Reviewed **1922/2410** files; 488 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -2146,6 +2148,13 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Addressing/Actions/SavePostalCodeActionTest.php` | `e6039d6da8506c8163c73471e9977e74931c1857` | Keep | Postal code writer normalization, immutable identity, manual/imported coverage constraints and lock order. |
 | `tests/src/FilamentAffiliates/Unit/InteractsWithAffiliateTest.php` | `714a0e3859583d298a532ae0df7603a137e5ebaf` | Consolidated | Merge identical no-affiliate queries and zero/empty defaults into one fixture; retain per-currency formatting, portal actor and rank projection. |
 | `tests/src/Chip/Unit/Clients/ChipSendClientTest.php` | `2c7d5b6bdaf263972592e1d6b1d0b4d9810a7b22` | Keep | CHIP Send authentication, HMAC, HTTP verbs, provider errors, masked logging and rate-limit behavior. |
+| `tests/src/Jnt/Unit/Support/TypeTransformerTest.php` | `2f357b571a42128926fa9e0bb0988e25a9be915a` | Consolidated | Group carrier conversions by public method; keep all integer, float, string, rounding, flag, and money-boundary assertions. |
+| `tests/src/CashierChip/Unit/InvoiceTest.php` | `bd0badd14e4dd96ff0a8a671a1641d162f53744a` | Consolidated | Reuse identical paid/pending fixtures; retain statuses and financial assertions; verify serialization entry points agree. |
+| `tests/src/Cashier/Unit/ContractsTest.php` | `eee519739b65fd18791de56ff8f411c743d1a15e` | Consolidated | Fold redundant interface-existence declarations into method reflection contracts; keep provider-neutral exclusions. |
+| `tests/src/Affiliates/Unit/AffiliateUplineModelTest.php` | `78810d0a2594a439abbfce8f7982cc59e7379db7` | Consolidated | Reuse network fixtures for complementary queries; direct-children assertions duplicate the depth-one result; preserve depth and removal. |
+| `tests/src/Chip/Unit/Events/OtherEventsTest.php` | `cfac05e26c89d71439f0b443d611475a42aaa34f` | Keep | Distinct webhook resource types, malformed payloads, default values, live/test and raw/parsed accessor boundaries. |
+| `tests/src/Inventory/Unit/Strategies/AllocationContextTest.php` | `faded8739fff713fda801dca9999b3adc09c7d99` | Keep | Independent immutable builders, default/custom expiry, origin coordinate combinations and chained preservation of fields. |
+| `tests/src/Affiliates/Unit/AffiliateFraudSignalModelTest.php` | `4ce0c28b2aef211c833d0a7dd0113a50fe10e358` | Keep | Fraud status transitions, persisted reviewer data, severity, filtering and non-ORM identity resolution. |
 
 ## Resume procedure
 
