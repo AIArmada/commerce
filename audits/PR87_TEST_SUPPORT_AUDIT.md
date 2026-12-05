@@ -232,3 +232,13 @@ Compared current canonical Cart and Inventory migrations/config against the copi
 | `tests/src/CommerceSupport/SupportValidationHook.php` | `7072fc240291088857fb476a28d1d939328ea7a6` | Remove | No consumer in 80 exact CommerceSupport files, indexed search or PR code additions; actual Livewire provider retained. |
 
 Expected 136 support files and 18 baseline removals; scoped reference evidence, not complete checkout-wide grep. Runtime validation remains required.
+
+## Inherited configuration follow-up
+
+At `9131ba161c2697452ff9cbb2415c211c55223c69`, inspected all 42 test-base source files for provider, migration and setup inheritance and compared specialized environment configuration with the root. Removed exact duplicate provider/configuration settings from three bases; the distinct authorization team resolver, tenant flags, feedback owner policies and panel substitution remain. The seven permission/user settings in FilamentAuthz were compared directly against the parent, including complete nested arrays. Retained the copied root schemas because specialized bases (notably Persons) can replace migration registration, and nonidentical schemas need separate runtime validation. No test declarations, production files or CI configuration changed. Runtime validation remains required.
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/FilamentAddressing/FilamentAddressingTestCase.php` | `a47b5a29635b4650cedbe7dc1e4e54c704ab04c6` | Simplify | Remove repeated NotificationsServiceProvider registration; inherited registration retained and panel substitution unchanged. |
+| `tests/src/Feedback/FeedbackTestCase.php` | `d14e9f7a91c5606824da5a19167788b01b93f564` | Simplify | Remove repeated feedback.owner.enabled setting inherited from root; retain explicit include_global and auto_assign_on_create policies. |
+| `tests/src/FilamentAuthz/FilamentAuthzTestCase.php` | `e3d26fd58433ff903641e52db0116b1e1ee9fcd9` | Simplify | Inherit identical permission model, team mode, table, column, cache and user settings; retain distinct AuthzScopeTeamResolver and scope/tenant flags. |

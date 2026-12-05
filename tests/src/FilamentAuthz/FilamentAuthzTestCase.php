@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\FilamentAuthz;
 
-use AIArmada\Authz\Features\Authorization\Models\Permission;
-use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeTeamResolver;
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase as BaseTestCase;
-use DateInterval;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -19,32 +15,10 @@ abstract class FilamentAuthzTestCase extends BaseTestCase
     {
         parent::defineEnvironment($app);
 
-        $app['config']->set('permission.models.permission', Permission::class);
-        $app['config']->set('permission.models.role', Role::class);
-        $app['config']->set('permission.teams', true);
         $app['config']->set('permission.team_resolver', AuthzScopeTeamResolver::class);
-        $app['config']->set('permission.table_names', [
-            'roles' => 'roles',
-            'permissions' => 'permissions',
-            'model_has_permissions' => 'model_has_permissions',
-            'model_has_roles' => 'model_has_roles',
-            'role_has_permissions' => 'role_has_permissions',
-        ]);
-        $app['config']->set('permission.column_names', [
-            'role_pivot_key' => 'role_id',
-            'permission_pivot_key' => 'permission_id',
-            'model_morph_key' => 'model_id',
-            'team_foreign_key' => 'team_id',
-        ]);
-        $app['config']->set('permission.cache', [
-            'key' => 'spatie.permission.cache',
-            'store' => 'array',
-            'expiration_time' => DateInterval::createFromDateString('24 hours'),
-        ]);
 
         $app['config']->set('authz.scopes.enabled', true);
         $app['config']->set('filament-authz.scoped_to_tenant', true);
-        $app['config']->set('auth.providers.users.model', User::class);
     }
 
     protected function setUpDatabase(): void
