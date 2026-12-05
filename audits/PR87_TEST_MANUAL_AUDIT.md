@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **929/2411** files; 1482 pending. Full coverage is not claimed.
+Reviewed **935/2411** files; 1476 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -84,7 +84,7 @@ Reviewed **929/2411** files; 1482 pending. Full coverage is not claimed.
 | Orders | 18 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
-| Pricing | 8 | 18 | In progress |
+| Pricing | 14 | 18 | In progress |
 | Products | 18 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
@@ -1106,6 +1106,13 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Pricing/LifecycleHygieneTest.php` | `362796256bcbddeca0dbe18e0e1d3a7d3437b5b6` | Keep | Deactivation at model and calculator boundaries, application and database default uniqueness, effective-time parsing. |
 | `tests/src/Pricing/PriceListOwnerValidationTest.php` | `8e84a4bbe129f71b0796dbb3c448f374e919450b` | Keep | Distinct customer and segment cross-tenant guards, disabled owner scope enforcement, and independent stored owner defaults. |
 | `tests/src/Pricing/CurrencyResolutionTest.php` | `e2582336dfa55de21f8ad1e0ce261ce2ea984546` | Consolidate | Matching and mismatching default-list currencies use one fixture; retain separate mismatched price, customer, segment, tier, explicit list and per-currency default cases. |
+
+| `tests/src/Pricing/OwnerScopingTest.php` | `fc1bb1ba69ab3d4559e571e620ff92408c79e91c` | Keep | Separate explicit global scope guards for price lists and promotions, malformed owner rows, and include-global control. |
+| `tests/src/Pricing/OwnerSlugUniquenessTest.php` | `abb20f6467cb36e14ba8b228f4931ade1ec4a5ef` | Keep | Independent schema-level global and tenant slug uniqueness, idempotency and exact-owner ensure behavior. |
+| `tests/src/Pricing/PromotionTargetingAndValidationTest.php` | `ba9c6d5cc76ba42c8623c52f616d8982cc49101c` | Keep | Canonical and aliased morph resolution, integer range, unresolved id rules, independent validation errors and lifecycle transitions. |
+| `tests/src/Pricing/PriceTierModelExtendedTest.php` | `37e0fba649dfd05b8c5df6adcbc64e8412302439` | Consolidate | Share one deliberately unordered persisted tier matrix for ordered and quantity scopes; preserve exact amounts, bounds and relationship/cast assertions. |
+| `tests/src/Pricing/PriceModelExtendedTest.php` | `868467e17dd745f090915dccf7dc1301bb50e18f` | Consolidate | Share price-list fixtures for date predicates and SQL active scope, and compare-price positive, null and equal cases; retain exact persisted amount and relationship checks. |
+| `tests/src/Pricing/Feature/PricingOwnerScopeConsolidationTest.php` | `60694fd1fd939badc32e4f0b024acdf715836e5b` | Keep | Read isolation, write exclusion, explicit ownership, cancellation/deletion rollback and stale-copy rejection. |
 
 ## Resume procedure
 

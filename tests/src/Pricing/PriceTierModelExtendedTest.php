@@ -121,7 +121,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
     });
 
     describe('scopes', function (): void {
-        it('can filter by quantity using forQuantity scope', function (): void {
+        it('orders persisted tiers and filters them by quantity', function (): void {
             $priceList = PriceList::create([
                 'name' => 'Test List',
                 'slug' => 'tier-scope-' . uniqid(),
@@ -129,95 +129,29 @@ describe('PriceTier Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]);
 
-            $prefix = uniqid();
+            $itemId = 'tier-test-' . uniqid();
 
-            PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-test-{$prefix}",
-                'min_quantity' => 1,
-                'max_quantity' => 9,
-                'amount' => 1000,
-                'currency' => 'MYR',
-            ]);
+            foreach ([[50, null, 800], [10, 49, 900], [1, 9, 1000]] as [$min, $max, $amount]) {
+                PriceTier::create([
+                    'price_list_id' => $priceList->id,
+                    'tierable_type' => 'TestProduct',
+                    'tierable_id' => $itemId,
+                    'min_quantity' => $min,
+                    'max_quantity' => $max,
+                    'amount' => $amount,
+                    'currency' => 'MYR',
+                ]);
+            }
 
-            PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-test-{$prefix}",
-                'min_quantity' => 10,
-                'max_quantity' => 49,
-                'amount' => 900,
-                'currency' => 'MYR',
-            ]);
+            $allTiers = PriceTier::where('tierable_id', $itemId)->ordered()->get();
+            $tiers = PriceTier::where('tierable_id', $itemId)->forQuantity(25)->get();
 
-            PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-test-{$prefix}",
-                'min_quantity' => 50,
-                'max_quantity' => null,
-                'amount' => 800,
-                'currency' => 'MYR',
-            ]);
-
-            $tiers = PriceTier::where('tierable_id', "tier-test-{$prefix}")
-                ->forQuantity(25)
-                ->get();
-            $allTiers = PriceTier::where('tierable_id', "tier-test-{$prefix}")->orderBy('min_quantity')->get();
-
-            expect($allTiers->pluck('amount')->all())->toBe([1000, 900, 800])
-                ->and($allTiers->last()->max_quantity)->toBeNull();
-
-            expect($tiers)->toHaveCount(1)
+            expect($allTiers->pluck('min_quantity')->all())->toBe([1, 10, 50])
+                ->and($allTiers->pluck('amount')->all())->toBe([1000, 900, 800])
+                ->and($allTiers->last()->max_quantity)->toBeNull()
+                ->and($tiers->pluck('id')->all())->toBe([$allTiers[1]->id])
                 ->and($tiers->first()->min_quantity)->toBe(10)
                 ->and($tiers->first()->amount)->toBe(900);
-        });
-
-        it('can order tiers', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'tier-order-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $prefix = uniqid();
-
-            PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-ord-{$prefix}",
-                'min_quantity' => 50,
-                'amount' => 800,
-                'currency' => 'MYR',
-            ]);
-
-            PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-ord-{$prefix}",
-                'min_quantity' => 10,
-                'amount' => 900,
-                'currency' => 'MYR',
-            ]);
-
-            PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => "tier-ord-{$prefix}",
-                'min_quantity' => 1,
-                'amount' => 1000,
-                'currency' => 'MYR',
-            ]);
-
-            $tiers = PriceTier::where('tierable_id', "tier-ord-{$prefix}")
-                ->ordered()
-                ->get();
-
-            expect($tiers)->toHaveCount(3)
-                ->and($tiers->first()->min_quantity)->toBe(1)
-                ->and($tiers->last()->min_quantity)->toBe(50);
         });
     });
 
