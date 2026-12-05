@@ -130,6 +130,8 @@
 
 - Follow-up at baseline `f0c50149d85140ad9d2db1408ca67e0b45fef846`: one full-source review, one edited file, 5 net test lines removed. Current exact-blob coverage: 2,387/2,410; 23 pending. Runtime verification pending.
 
+- Follow-up at baseline `28c695a46ad13ea387f9beef4a355f9484386f2c`: one full-source review, one edited file, one redundant declaration and 14 net test lines removed. Current exact-blob coverage: 2,388/2,410; 22 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2777,6 +2779,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentCart/Feature/Cart/GlobalConditionsTest.php` | `6e19b1ef50d777b27cafbe647cc161202fcb2989` | Consolidate | Merge global snapshot flag and activation checks, empty-cart check with clear/rebuild lifecycle, and parameterize minimum item counts 2/3/4. Preserve both queue sync modes for total-at-least, all distinct target, deactivation, boundary and multi-rule scenarios. |
 
 | `tests/src/Chip/Unit/Services/ChipCollectServiceTest.php` | `56dc3e8bf265ece9a7b85e9b547d9c3e1b7de122` | Strengthen | Assert exact public key and remove assertions already implied by exact response equality. All distinct provider endpoint, request, response, cache, validation and token contracts preserved. No provider wire fixtures changed. |
+
+| `tests/src/Growth/ResolveExperimentAssignmentTest.php` | `9c27c2225c816fd4fd9b29f4b35fd50cdf1e352d` | Consolidate | Merge visitor-key priority into cross-session reuse, remove prefix assertion implied by exact key equality, and prove the weight-mutation hook actually ran. Preserve independent unique indexes, owner and direct-write fences, identity migration and query budget. |
 
 ## Resume procedure
 
