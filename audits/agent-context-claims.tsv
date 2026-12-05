@@ -10,7 +10,7 @@ AGENTS.md	361,548,563	PHPStan level 6 and explicit override	restates_code	phpsta
 .ai/guidelines/00-overview.blade.php	37-38	Scope verification and disclose skipped checks	irreducible_judgment	CI verifies code, not agent disclosure	candidate
 .ai/guidelines/00-overview.blade.php	42-43	GitHub issues and canonical triage labels	mechanically_enforceable	GitHub labels and issue automation; verify actual config	candidate
 .ai/guidelines/00-overview.blade.php	44,49-51,61	Package routing and context selection	irreducible_judgment	Test discovery cost and relevance in ablation	candidate
-.ai/guidelines/00-overview.blade.php	48,52-56,58	Context file presence, frontmatter and links/order	mechanically_enforceable	Generate from Composer and paths or validate using parser	candidate
+.ai/guidelines/00-overview.blade.php	48,52-56,58	Context file presence, frontmatter and links/order	mechanically_enforceable	CI check-package-routing.py validates presence, required frontmatter, manifest identity, section order and canonical document order; synthetic fixtures	implementation committed; CI verification pending
 .ai/guidelines/00-overview.blade.php	57,59	Package roles, related packages and boundary summaries	mechanically_enforceable	Extract dependencies/ownership from feature manifests; preserve semantic exceptions	candidate
 .ai/guidelines/00-overview.blade.php	60	Filament adapters do not own domain	mechanically_enforceable	Package import and write-owner checks; coverage not established	candidate
 .ai/guidelines/00-overview.blade.php	62	Canonical consumer docs and same-change updates	irreducible_judgment	Contract/doc snippet tests can partially automate	candidate

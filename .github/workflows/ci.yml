@@ -34,7 +34,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify package routing metadata
-        run: python3 .github/scripts/check-package-routing.py
+        run: |
+          python3 .github/scripts/test-package-routing.py
+          python3 .github/scripts/check-package-routing.py
       - name: Validate agent context audit ledger
         run: python3 .github/scripts/check-agent-context-ledger.py
       - name: Verify first-party skill commands

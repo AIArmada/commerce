@@ -1,7 +1,55 @@
 import json
 import pathlib
+import re
 import sys
 from collections import Counter
+
+
+
+CONTEXT_FIELDS = ("title", "package", "status", "surface", "family")
+CONTEXT_SECTIONS = ("Snapshot", "Read next", "Guardrails")
+DOC_ORDER = ("overview", "configuration", "usage", "troubleshooting", "installation")
+
+
+def context_errors(source, package, entry):
+    errors = []
+    lines = source.splitlines()
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        return [f"{package}: missing context frontmatter"]
+    end = lines.index("---", 1)
+    fields = {}
+    for line in lines[1:end]:
+        match = re.fullmatch(r"([a-z_]+):\s*(.*)", line)
+        if not match:
+            continue
+        key, value = match.groups()
+        if key in fields:
+            errors.append(f"{package}: duplicate context field: {key}")
+        fields[key] = value.strip()
+    for key in CONTEXT_FIELDS:
+        if not fields.get(key):
+            errors.append(f"{package}: missing context field: {key}")
+    for key, expected in (("package", package), ("surface", entry["surface"]), ("family", entry["family"])):
+        if fields.get(key) != expected:
+            errors.append(f"{package}: context/manifest mismatch: {key}")
+    headings = [(number, line[3:].strip()) for number, line in enumerate(lines[end + 1:], end + 1) if line.startswith("## ")]
+    names = [name for _, name in headings]
+    selected = [name for name in names if name in CONTEXT_SECTIONS]
+    if tuple(selected) != CONTEXT_SECTIONS:
+        errors.append(f"{package}: context sections must occur once in order: {', '.join(CONTEXT_SECTIONS)}")
+        return errors
+    snapshot = names.index("Snapshot")
+    snapshot_body = "\n".join(lines[headings[snapshot][0] + 1:headings[snapshot + 1][0]])
+    if entry["composer"] not in snapshot_body:
+        errors.append(f"{package}: missing Composer name in Snapshot")
+    read = names.index("Read next")
+    read_body = "\n".join(lines[headings[read][0] + 1:headings[read + 1][0]])
+    docs = entry["canonical_docs"]
+    expected_paths = [docs[key].removeprefix(f"packages/{package}/") for key in DOC_ORDER if key in docs and docs[key] != f"packages/{package}/CONTEXT.md"]
+    positions = [read_body.find(path) for path in expected_paths]
+    if any(position < 0 for position in positions) or positions != sorted(positions) or len(set(positions)) != len(positions):
+        errors.append(f"{package}: canonical documents missing or out of order in Read next")
+    return errors
 
 
 def validate(root):
@@ -42,6 +90,9 @@ def validate(root):
             require(path.startswith(f"packages/{package}/") and (root / path).is_file(), f"{package}: missing or misplaced document: {path}")
         require(set(entry["related_packages"]) <= set(packages), f"{package}: unknown related package")
         require(isinstance(entry["owner_scoped"], bool), f"{package}: owner_scoped must be boolean")
+        context = root / item["context"]
+        if context.is_file():
+            errors.extend(context_errors(context.read_text(encoding="utf-8"), package, entry))
 
     picker = (root / "PACKAGES.md").read_text(encoding="utf-8").splitlines()
     picker_names = [line.split("|")[1].strip().strip("`") for line in picker if line.startswith("| `")]
