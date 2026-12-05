@@ -203,10 +203,6 @@ public static function getNavigationSort(): ?int
 }
 ```
 
-### Run-time Overrides
-
-The `CommerceNavigation` engine (from `commerce-support`) supports overriding any navigation setting at runtime via `commerce-support.filament.navigation.items.{FQCN}`. Config-driven navigation is the foundation that makes this work — the engine reads a resource's config default, then merges runtime overrides on top.
-
 ## Verification
 
 - Run `php .github/scripts/check-filament-navigation.php`.
