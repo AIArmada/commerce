@@ -17,7 +17,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressAreaRole;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use Illuminate\Database\DatabaseServiceProvider;
 use Illuminate\Events\EventServiceProvider;
@@ -56,7 +55,7 @@ abstract class AddressingGeographyTestCase extends Orchestra
     protected function defineEnvironment($app): void
     {
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::workerConfiguration(static::class));
+        $app['config']->set('database.connections.testing', $this->postgresConfiguration());
     }
 
     protected function defineDatabaseMigrations(): void

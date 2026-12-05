@@ -15,6 +15,12 @@ trait RefreshPostgresDatabase
 {
     use RefreshDatabase;
 
+    /** @return array<string, mixed> */
+    protected function postgresConfiguration(): array
+    {
+        return PostgresTestDatabase::workerConfiguration(static::class);
+    }
+
     protected function setUpDatabaseRequirements(Closure $callback): void
     {
         parent::setUpDatabaseRequirements(function () use ($callback): void {
@@ -29,7 +35,8 @@ trait RefreshPostgresDatabase
                     $databaseReady
                         && $this->callbackException === null
                         && RefreshDatabaseState::$migrated
-                        && $app['config']->get('database.default') === 'testing',
+                        && $app['config']->get('database.default') === 'testing'
+                        && in_array('testing', $this->connectionsToTransact(), true),
                 );
             });
 
