@@ -107,3 +107,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Wave 6 Persons names: typed name data and explicit locale, package-owned replacement, single-name patch/create and bounded deletion via SavePersonName. Preflight foreign/duplicate identifiers under the person lock, preserve per-language/type primary rules, and add rollback and explicit locale regressions. Host single-primary form policy remains outside Commerce.
 
 - Corrected PHPStan collection-count diagnostic from run 47533311396 by plucking the locked title keys and counting the resulting array. The SELECT retains its shared row locks; no aggregate lock bypass or static-analysis suppression.
+
+- Wave 6 Persons affiliations: package synchronization, attach/update/update-for-institution/detach/record deletion compose SaveAffiliation under the person lock. Typed selection and nullable-field patch data, explicit host subject-validation contract, exact subject scoping, dependent role cleanup and duplicate/ambiguous selection rejection. Host audit integration and runtime/query-count verification pending.

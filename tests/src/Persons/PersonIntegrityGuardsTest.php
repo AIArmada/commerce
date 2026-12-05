@@ -2,13 +2,19 @@
 
 declare(strict_types=1);
 
+use AIArmada\Persons\Enums\AffiliationType;
 use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Enums\CredentialType;
 use AIArmada\Persons\Enums\PersonNameType;
 use AIArmada\Persons\Enums\PersonStatus;
 use AIArmada\Persons\Enums\TitleUsagePosition;
 use AIArmada\Persons\Features\Affiliations\Actions\SaveAffiliation;
+use AIArmada\Persons\Features\Affiliations\Actions\SyncPersonAffiliationsAction;
+use AIArmada\Persons\Features\Affiliations\Api\AffiliationSubjectValidator;
+use AIArmada\Persons\Features\Affiliations\Data\AffiliationPatchData;
+use AIArmada\Persons\Features\Affiliations\Data\InstitutionAffiliationData;
 use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
+use AIArmada\Persons\Features\Affiliations\Models\AffiliationRole;
 use AIArmada\Persons\Features\Credentials\Actions\AssignCredentialAction;
 use AIArmada\Persons\Features\Credentials\Actions\DeleteCredentialDefinition;
 use AIArmada\Persons\Features\Credentials\Models\CredentialAssignment;
@@ -560,4 +566,50 @@ it('rolls back earlier name changes when a later replacement is vetoed', functio
     ], 'ms'))->toThrow(RuntimeException::class, 'cancelled')
         ->and($name->fresh()->full_name)->toBe('Original')
         ->and($person->names()->count())->toBe(1);
+});
+
+it('synchronizes institution affiliations through guarded writers and cleans removed roles', function (): void {
+    config(['persons.models.institution' => Person::class]);
+
+    $person = Person::factory()->create();
+    $first = Person::factory()->create();
+    $second = Person::factory()->create();
+    $sync = app(SyncPersonAffiliationsAction::class);
+    $validator = new class implements AffiliationSubjectValidator
+    {
+        public function assertValid(string $subjectType, string $subjectId, array $institutionIds): void
+        {
+            if (Person::query()->whereKey($institutionIds)->count() !== count($institutionIds)) {
+                throw new InvalidArgumentException('Unknown institution.');
+            }
+        }
+    };
+
+    $original = $sync->attach($person, $first->id, new AffiliationPatchData(AffiliationType::Employee, 'Original', '2020-01-01', isPrimary: true), $validator);
+    $role = AffiliationRole::query()->create(['affiliation_id' => $original->id, 'role_name' => 'Lecturer']);
+
+    expect(fn () => $sync->handle($person, [new InstitutionAffiliationData((string) Str::uuid(), AffiliationType::Member, null, true)], $validator))
+        ->toThrow(InvalidArgumentException::class, 'Unknown institution')
+        ->and($original->fresh()->is_primary)->toBeTrue();
+
+    $sync->handle($person, [
+        new InstitutionAffiliationData($first->id, AffiliationType::Member, 'Edited', false),
+        new InstitutionAffiliationData($second->id, AffiliationType::Member, 'New', true),
+    ], $validator);
+
+    expect($original->fresh()->affiliation_type)->toBe(AffiliationType::Employee)
+        ->and($original->fresh()->joined_at?->toDateString())->toBe('2020-01-01')
+        ->and($original->fresh()->position)->toBe('Edited')
+        ->and($original->fresh()->is_primary)->toBeFalse()
+        ->and($role->fresh())->not->toBeNull();
+
+    $sync->update($person, $original->id, new AffiliationPatchData(clearPosition: true, clearJoinedAt: true));
+
+    expect($original->fresh()->position)->toBeNull()
+        ->and($original->fresh()->joined_at)->toBeNull();
+
+    expect($sync->detach($person, [$first->id]))->toBe(1)
+        ->and($original->fresh())->toBeNull()
+        ->and($role->fresh())->toBeNull()
+        ->and(Affiliation::query()->where('affiliatable_id', $person->id)->where('is_primary', true)->sole()->institution_id)->toBe($second->id);
 });
