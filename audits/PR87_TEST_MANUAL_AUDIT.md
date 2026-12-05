@@ -107,6 +107,9 @@
 
 - Follow-up at baseline `e3c1870dc56aea6b59c032c71a25215829a1ef18`: inspected both country geography datasets and assertion harnesses; 400 distinct canonical source IDs across 145 provider cases and 228 distinct provider label cases retained, plus independent hierarchy and state-override contract tests.
 
+- Follow-up at baseline `8a1a95ec5b822c9c377876bc3a72ab650da33071`: two full-source reviews, two edited files, one redundant declaration and 17 net test lines removed. Current exact-blob coverage: 2,374/2,410; 36 pending. Runtime verification pending.
+
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2728,6 +2731,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Addressing/GeographyData/CountryAreaNamesTest.php` | `3743507275ff851bb131d53faea3633f98ee7066` | Keep | Distinct 400 canonical source IDs across 145 providers. No duplicate provider row or source ID. |
 | `tests/src/Addressing/GeographyData/CountryAreaTypeLabelsTest.php` | `f40fbe4177b5a67fab2b2a0bd7e3a57dc7b30b51` | Keep | 228 distinct provider datasets; exact localized labels and overrides, independent interface and hierarchy consistency tests. |
+
+| `tests/src/FilamentCashierChip/Feature/RegressionTest.php` | `79df71f86650bbbfef2e9753f14bba8abbd14760` | Consolidate | Remove redundant customer refetch and repeated infolist state evaluation; retain separate billing, owner, security, queue and performance regressions. |
+| `tests/src/Feedback/RegressionTest.php` | `ccd859fe19526dd96d11874b5e278b6f013ecc16` | Consolidate | Assert the one-query analytics budget using the existing populated response fixture; preserve distinct owner, validation, lifecycle, database index and token contracts. |
 
 ## Resume procedure
 

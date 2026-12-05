@@ -541,8 +541,7 @@ it('monthly normalization guards zero interval counts', function (): void {
 });
 
 it('previous churn uses the same active base as current churn', function (): void {
-    User::query()->create(['name' => 'A', 'email' => 'repair-r1-9@example.com']);
-    $owner = User::query()->where('email', 'repair-r1-9@example.com')->firstOrFail();
+    $owner = User::query()->create(['name' => 'A', 'email' => 'repair-r1-9@example.com']);
 
     regression_createSubscription($owner, [
         'chip_status' => SubscriptionStatus::Canceled,
@@ -703,15 +702,6 @@ it('subscription infolist tolerates a missing customer', function (): void {
 
     expect($entry)->not->toBeNull();
 
-    $thrown = null;
-
-    try {
-        $entry->model($subscription)->getState();
-    } catch (Throwable $e) {
-        $thrown = $e;
-    }
-
-    expect($thrown)->toBeNull();
     expect($entry->model($subscription)->getState())->toBeNull();
 });
 

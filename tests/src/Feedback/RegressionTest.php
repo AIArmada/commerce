@@ -254,7 +254,7 @@ it('sums per-question maxima for the response max score', function (): void {
         ->and((float) $response->fresh()->max_score)->toBe(9.0);
 });
 
-it('separates completed responses from pending review', function (): void {
+it('separates completed responses from pending review in a single query', function (): void {
     $form = regressionPublishedForm('Review Metrics');
     FeedbackResponse::query()->create([
         'feedback_form_id' => $form->id, 'status' => 'submitted', 'is_anonymous' => true,
@@ -266,23 +266,16 @@ it('separates completed responses from pending review', function (): void {
         'feedback_form_id' => $form->id, 'status' => 'draft', 'is_anonymous' => true,
     ]);
 
-    $live = app(FeedbackAnalyticsQuery::class)->calculateLive($form->id);
-
-    expect($live->totalResponses)->toBe(3)
-        ->and($live->completedResponses)->toBe(2)
-        ->and($live->pendingReview)->toBe(1);
-});
-
-it('calculates live analytics in a single query', function (): void {
-    $form = regressionPublishedForm('Single Query Analytics');
-
     $queries = 0;
     DB::listen(function () use (&$queries): void {
         $queries++;
     });
-    app(FeedbackAnalyticsQuery::class)->calculateLive($form->id);
+    $live = app(FeedbackAnalyticsQuery::class)->calculateLive($form->id);
 
-    expect($queries)->toBe(1);
+    expect($live->totalResponses)->toBe(3)
+        ->and($live->completedResponses)->toBe(2)
+        ->and($live->pendingReview)->toBe(1)
+        ->and($queries)->toBe(1);
 });
 
 it('scores preloaded choice questions without extra queries', function (): void {
