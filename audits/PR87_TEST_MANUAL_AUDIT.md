@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1113/2410** files; 1297 pending. Full coverage is not claimed.
+Reviewed **1119/2410** files; 1291 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -25,7 +25,7 @@ Reviewed **1113/2410** files; 1297 pending. Full coverage is not claimed.
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 28 | 94 | In progress |
-| CommerceSupport | 57 | 76 | In progress |
+| CommerceSupport | 63 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 7 | 34 | In progress |
@@ -1309,6 +1309,13 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/CommerceSupport/PublicHttpUrlGuardTest.php` | `18bb4b5e3d8e4ce23301110e47340cbc84c181b9` | Keep | Distinct SSRF address ranges, resolver failure, mixed DNS results, IPv6 pin formatting and test opt-in lifecycle. |
 | `tests/src/CommerceSupport/SupportServiceProviderTest.php` | `8eb721899de0b956a73b4efd869510b304c1bc47` | Keep | Optional dependency and owner resolver configuration boundaries, runtime migration registration and webhook migration gating. |
 | `tests/src/CommerceSupport/OwnerWriteGuardTest.php` | `843dd7db285a24af8ff59946e26e1986b585927f` | Strengthen | Assert exact owned and explicitly allowed global record identities; retain cross-owner denial, disabled and unscoped models, pinned scope and malformed UUID rejection. |
+
+| `tests/src/CommerceSupport/OwnerIdentificationMiddlewareTest.php` | `aa07f54b47ba05a9fb030f17a79c1ada331ea310` | Simplify | Remove illustrative fake-subclass domain and auth algorithms which test the fixture rather than package code; retain resolved owner, global and successive-request replacement. |
+| `tests/src/CommerceSupport/OwnerScopedIdsTest.php` | `f3eba6d9cf943f26d454a2cd96a8c14ca064b45b` | Consolidate | Reuse foreign record and owner fixture for ensureAllowed rejection; retain global, missing context, pinned and override cases. |
+| `tests/src/CommerceSupport/OwnerUniqueRuleTest.php` | `d4a029b889f4f0cb8f7d904a52f7b9de71657efd` | Strengthen | Add actual foreign-owner collision to existing scoped uniqueness test; retain missing, global, override, pinned and disabled contexts. |
+| `tests/src/CommerceSupport/ReportWorkflowTest.php` | `5813ddba6e207a74c7ba394922f00cef6bd37c16` | Keep | Mass-assignment security for three models, authorized transitions, unauthorized denial and terminal idempotence. |
+| `tests/src/CommerceSupport/OwnerScopeConfigFactoryTest.php` | `69dff2d5b3f46f79bf82f434ab5f25c0ab97db63` | Keep | Distinct defaults, five-field inheritance, explicit overrides, null/blank and boolean normalization, live static config caching. |
+| `tests/src/CommerceSupport/OctaneLifecycleTest.php` | `87516420bc41ff8f7dbe766cf79e45dd99989df3` | Keep | Direct state flush, registry flush, provider independence, joint-provider idempotence and task/tick/queue event behavior. |
 
 ## Resume procedure
 

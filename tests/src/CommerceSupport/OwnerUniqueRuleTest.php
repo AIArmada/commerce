@@ -53,12 +53,16 @@ it('scopes uniqueness to the resolved owner', function (): void {
         'password' => 'secret',
     ]);
 
+    $ownerB = User::factory()->create();
+
     OwnerContext::withOwner($ownerA, fn (): Model => OwnerUniqueRuleFixture::query()->create(['code' => 'TAKEN']));
+    OwnerContext::withOwner($ownerB, fn (): Model => OwnerUniqueRuleFixture::query()->create(['code' => 'FOREIGN']));
 
     $rule = OwnerContext::withOwner($ownerA, fn (): Unique => ownerUniqueRule());
 
     expect(Validator::make(['code' => 'TAKEN'], ['code' => $rule])->fails())->toBeTrue()
-        ->and(Validator::make(['code' => 'FREE'], ['code' => $rule])->passes())->toBeTrue();
+        ->and(Validator::make(['code' => 'FREE'], ['code' => $rule])->passes())->toBeTrue()
+        ->and(Validator::make(['code' => 'FOREIGN'], ['code' => $rule])->passes())->toBeTrue();
 });
 
 it('scopes uniqueness to global rows in explicit global context', function (): void {
