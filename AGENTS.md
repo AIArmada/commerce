@@ -99,7 +99,8 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 - Never add database-level constraints or cascades: no `->constrained()`, no `->cascadeOnDelete()`, no FK constraints.
 - Enforce cascades and integrity in application logic through models, Actions, and services.
-- No soft deletes: never use the `SoftDeletes` trait and never add `deleted_at` columns.
+- Do not implement application soft deletion (`SoftDeletes`, `softDeletes()`, `softDeletesTz()`). Preserve externally defined lifecycle fields, including CHIP Send `deleted_at`, when required by the verified provider contract. A provider timestamp is not an Eloquent soft-delete mechanism.
+- Before changing third-party integrations, compare the official versioned API contract and preserve required fields, signatures, identifiers, status semantics and payload formats. Generic installed skill examples do not override verified provider contracts or Commerce-owned database policy.
 
 ## Lifecycle Columns
 
