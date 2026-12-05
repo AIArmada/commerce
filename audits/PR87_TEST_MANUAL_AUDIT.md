@@ -105,13 +105,15 @@
 
 - Follow-up at baseline `7505e7863ec3432c4df5f83aaae86b8cfbfb8d34`: manually inspected condition model and reward award evaluation; consolidated four tests and strengthened exact query membership and zero-write rejection. 41 net test lines removed.
 
+- Follow-up at baseline `e3c1870dc56aea6b59c032c71a25215829a1ef18`: inspected both country geography datasets and assertion harnesses; 400 distinct canonical source IDs across 145 provider cases and 228 distinct provider label cases retained, plus independent hierarchy and state-override contract tests.
+
 ## Coverage
 
-Reviewed **2370/2410** files; 40 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
+Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 333 | 337 | In progress |
+| Addressing | 335 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 54 | 54 | Reviewed |
 | Affiliates | 134 | 135 | In progress |
@@ -2723,6 +2725,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Cart/Unit/Models/ConditionModelTest.php` | `bd674b92e82d546109069b82bd4f725cf439e6b0` | Consolidate | Fold UUID and boolean accessor tests into equivalent persisted fixtures. Assert exact scope membership rather than vacuous every predicates. |
 | `tests/src/Rewards/Ledgers/RewardAwardEvaluationTest.php` | `3262052567c9216f181e129e9e8a357f0a523908` | Strengthen | Retain distinct award, rejection, hold, consent, correction, cap, role and snapshot branches; assert no award after both unknown-source paths and correct misleading role description. |
+
+| `tests/src/Addressing/GeographyData/CountryAreaNamesTest.php` | `3743507275ff851bb131d53faea3633f98ee7066` | Keep | Distinct 400 canonical source IDs across 145 providers. No duplicate provider row or source ID. |
+| `tests/src/Addressing/GeographyData/CountryAreaTypeLabelsTest.php` | `f40fbe4177b5a67fab2b2a0bd7e3a57dc7b30b51` | Keep | 228 distinct provider datasets; exact localized labels and overrides, independent interface and hierarchy consistency tests. |
 
 ## Resume procedure
 
