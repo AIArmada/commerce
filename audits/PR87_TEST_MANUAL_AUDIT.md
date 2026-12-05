@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **82/2421** files; 2339 pending. Full coverage is not claimed.
+Reviewed **90/2421** files; 2331 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -45,7 +45,7 @@ Reviewed **82/2421** files; 2339 pending. Full coverage is not claimed.
 | FilamentCashier | 0 | 18 | Pending |
 | FilamentCashierChip | 0 | 10 | Pending |
 | FilamentChip | 0 | 9 | Pending |
-| FilamentCommerceSupport | 0 | 8 | Pending |
+| FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 0 | 4 | Pending |
 | FilamentCustomers | 0 | 21 | Pending |
@@ -183,6 +183,14 @@ Reviewed **82/2421** files; 2339 pending. Full coverage is not claimed.
 | `tests/src/Links/ManageLinksTest.php` | `c010c06f56bb03364fd73f1bb8db7c2076a52220` | Keep | Management action contracts, input validation, deletion hooks, subject immutability and cancelled mutations. |
 | `tests/src/Links/OwnerIsolationTest.php` | `534fbf5999ecad1d99b2d5bfbc8ae33e647db45f` | Strengthen | Create a real click before testing owner visibility; assert global deletion actually removed row; preserve context and fallback isolation. |
 | `tests/src/Links/RedirectTest.php` | `146d11e74e9edde493fc7edf9e25e2617c304111` | Keep | Different query-byte preservation and precedence paths, bot/privacy behavior, malformed inputs and tracking-failure races. |
+| `tests/src/FilamentCommerceSupport/Arch/PackageArchTest.php` | `f3b86e5ab1151e40bb887684fb7803e7923c0934` | Keep | Package-specific architecture and public contract boundaries. |
+| `tests/src/FilamentCommerceSupport/AuditsRelatedStateChangesTest.php` | `822aee4cb253c2a789acf03e6c053f2f7cce76e9` | Keep | Audit event old/new snapshots, no-change suppression, contract eligibility and locked frontend state. |
+| `tests/src/FilamentCommerceSupport/FilamentCommerceSupportTest.php` | `19e248249ebb56aed28ecdceb62caa930bfa4f30` | Consolidate | Remove weaker disabled plugin registration duplicate; group merge verifies exact existing and added configuration together. |
+| `tests/src/FilamentCommerceSupport/ManageCommerceNavigationTest.php` | `7131160edb65a3eaa6f1a612186fc35c2517c1db` | Keep | Settings form canonical group resolution and default hidden state. |
+| `tests/src/FilamentCommerceSupport/ManageExchangeRatesTest.php` | `f32cf4de4b4009dfff6bb78c5086f63ae6c79195` | Keep | Distinct permission checks, form/action wiring, storage failures, normalization and immutable exchange history. |
+| `tests/src/FilamentCommerceSupport/NavigationConfiguratorLifecycleTest.php` | `2560082fe75bf73ea55841100e83ed2b76d690c4` | Keep | Settings-saved lifecycle and long-lived worker recapture regressions. |
+| `tests/src/FilamentCommerceSupport/NavigationRegressionTest.php` | `6e77c40c7f93a80efc65237cac8ab90ff89e0e12` | Consolidate | Search already exercises enum option construction; strengthen malformed sidebar expected structure, preserve registration combinations and validation guards. |
+| `tests/src/FilamentCommerceSupport/ReferenceDataResourceSecurityTest.php` | `514ea72447e1f6eef592a1afe640f1bd9ec29ff4` | Keep | Read-only and writable policy, per-resource flags independent of navigation engine. |
 
 ## Resume procedure
 

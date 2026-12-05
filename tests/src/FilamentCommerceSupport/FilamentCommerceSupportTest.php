@@ -3,12 +3,10 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\Filament\CommerceNavigation;
-use AIArmada\FilamentCommerceSupport\FilamentCommerceSupportPlugin;
 use AIArmada\FilamentCommerceSupport\Pages\ManageCommerceNavigation;
 use AIArmada\FilamentCommerceSupport\Settings\CommerceNavigationSettings;
 use AIArmada\FilamentCommerceSupport\Support\NavigationConfigurator;
 use Filament\Navigation\NavigationItem;
-use Filament\Panel;
 
 beforeEach(function (): void {
     config()->set('filament-commerce-support.navigation.enabled', true);
@@ -30,24 +28,6 @@ it('uses config-driven settings navigation without a static group property', fun
         ->not->toContain('$navigationGroup');
 });
 
-it('registers the canonical commerce navigation engine', function (): void {
-    config()->set('filament-commerce-support.navigation.enabled', false);
-    config()->set('filament-commerce-support.exchange_rates.enabled', false);
-
-    $panel = Mockery::mock(Panel::class);
-    $panel->shouldReceive('navigation')
-        ->once()
-        ->with(Mockery::type(Closure::class))
-        ->andReturnSelf();
-    $panel->shouldReceive('resources')
-        ->once()
-        ->andReturnSelf();
-
-    (new FilamentCommerceSupportPlugin(app()))->register($panel);
-
-    expect($panel)->toBeInstanceOf(Panel::class);
-});
-
 it('merges groups into commerce-support config via navigation configurator', function (): void {
     config()->set('commerce-support.filament.navigation.groups', [
         'Catalog' => ['label' => 'Catalog', 'sort' => 10],
@@ -64,7 +44,8 @@ it('merges groups into commerce-support config via navigation configurator', fun
     $groups = config('commerce-support.filament.navigation.groups');
 
     expect($groups)->toHaveKeys(['Catalog', 'Operations'])
-        ->and($groups['Operations']['label'])->toBe('Operations');
+        ->and($groups['Operations'])->toBe(['label' => 'Operations', 'sort' => 20])
+        ->and($groups['Catalog'])->toBe(['label' => 'Catalog', 'sort' => 10]);
 });
 
 it('merges overrides into commerce-support config via navigation configurator', function (): void {
@@ -138,25 +119,6 @@ it('does not merge when navigation is disabled', function (): void {
     NavigationConfigurator::apply();
 
     expect(config('commerce-support.filament.navigation.groups'))->toBe([]);
-});
-
-it('merges settings groups without overriding existing code config', function (): void {
-    config()->set('commerce-support.filament.navigation.groups', [
-        'Catalog' => ['label' => 'Catalog', 'sort' => 10],
-    ]);
-
-    $settings = mock(CommerceNavigationSettings::class, function ($mock): void {
-        $mock->groups = ['Operations' => ['label' => 'Operations', 'sort' => 20]];
-        $mock->overrides = [];
-    });
-    app()->instance(CommerceNavigationSettings::class, $settings);
-
-    NavigationConfigurator::apply();
-
-    expect(config('commerce-support.filament.navigation.groups.Catalog'))->toBe([
-        'label' => 'Catalog',
-        'sort' => 10,
-    ]);
 });
 
 final class FilamentCommerceNavigationFixture {}
