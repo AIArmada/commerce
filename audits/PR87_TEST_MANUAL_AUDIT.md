@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **939/2411** files; 1472 pending. Full coverage is not claimed.
+Reviewed **949/2411** files; 1462 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -60,7 +60,7 @@ Reviewed **939/2411** files; 1472 pending. Full coverage is not claimed.
 | FilamentJnt | 11 | 11 | Reviewed |
 | FilamentLinks | 2 | 2 | Reviewed |
 | FilamentMembership | 3 | 3 | Reviewed |
-| FilamentOrders | 3 | 13 | In progress |
+| FilamentOrders | 13 | 13 | Reviewed |
 | FilamentOrganizations | 5 | 5 | Reviewed |
 | FilamentPersons | 4 | 4 | Reviewed |
 | FilamentPricing | 17 | 17 | Reviewed |
@@ -1118,6 +1118,17 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Pricing/CrossTenantIsolationTest.php` | `8b6f77ae2434981dbae7e81877f8ea99ff337a0b` | Keep | Independent cross-tenant, unresolved-owner, auto-assignment, malformed tuple, morph alias and global/tenant reference guards. |
 | `tests/src/Pricing/PriceListModelExtendedTest.php` | `29c8389b17a85eafa4e9a28aa05e7aa246911eaa` | Consolidate | One persisted schedule matrix verifies all active predicates and exact SQL scope results; retain default, ownership, cascade and rollback boundaries. |
 | `tests/src/Pricing/PriceCalculatorTest.php` | `d213a996e244ff8d836c2ff085aa9211635cbc5b` | Consolidate | Fold base breakdown into base calculation and remove DTO property reflection contract already asserted by PriceResultDTOTest; assert actual fallback values for unmatched context. |
+
+| `tests/src/FilamentOrders/Integration/CoverageBoostTest.php` | `6ff4902a4b6b691ea2713c70e812b4a39e131c49` | Strengthen | Plugin registration asserts actual resource and widget registrations; retain independent schema smoke boundaries. |
+| `tests/src/FilamentOrders/Integration/OrderTimelineOwnerContextTest.php` | `41a8c6f128004649deb6ba79d566bdca6978c5dc` | Consolidate | Mount and stable hydration share a visible order fixture; retain cross-owner mount, owner switch and locked properties. |
+| `tests/src/FilamentOrders/Integration/OrderTimelineWidgetTest.php` | `965e2609bcc912ba639a2869f7dbbc4074f955f2` | Keep | Payment, note, shipment and creation event composition under a scoped order. |
+| `tests/src/FilamentOrders/Integration/ViewOrderActionHandlersTest.php` | `68850686ae778d6505f177c46cc398793fbb1eeb` | Keep | Mocked payment and shipping failure handlers each execute against their own order state. |
+| `tests/src/FilamentOrders/Integration/ViewOrderHeaderActionsTest.php` | `6b2be92ad5e1abd80e5f21d293d227b8d103ea86` | Consolidate | Processing shipping and invoice feature visibility share the same authorized processing order fixture; retain pending confirmation. |
+| `tests/src/FilamentOrders/Unit/OwnerScopingTest.php` | `ad9a644f4baf019f7084b311eabd247abf1dd0ef` | Keep | Resource-level owner plus global selection excludes another owner's order. |
+| `tests/src/FilamentOrders/Unit/Persistence/FilamentOrdersCacheTest.php` | `14ca2bb80e78a5862c42bee9d5df8ceb556d3084` | Keep | Owner/global cache tags, malformed owner, terminal revenue exclusion and cached query budget. |
+| `tests/src/FilamentOrders/Unit/Widgets/OrderStatsWidgetTest.php` | `6baae792e0a14fcd05fe0d120249fcecec65b9c9` | Keep | Scoped revenue and order count with currency, date and foreign-owner negative controls. |
+| `tests/src/FilamentOrders/Unit/Widgets/OrderStatusDistributionWidgetTest.php` | `2133008c43271bc0e9d602c41ace38d0fde5dd5f` | Keep | Exact chart values and labels for owner plus global records excluding foreign rows. |
+| `tests/src/FilamentOrders/Feature/InvoiceDownloadRouteTest.php` | `95b67383d0c47802a16f06f56a93b9a071b92d6d` | Keep | Distinct HTTP cross-tenant, permission, missing owner, explicit global, malformed ID and success paths. |
 
 ## Resume procedure
 
