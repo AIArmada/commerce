@@ -11,8 +11,11 @@ for path in sorted(glob.glob("packages/*/composer.json")):
     if selected is not None and package.name not in selected:
         continue
     scripts = json.loads(pathlib.Path(path).read_text()).get("scripts", {})
-    if not any(name in scripts for name in ("arch:boundaries", "arch:writes")):
+    if package.name == "csuite":
         continue
+    for name in ("arch:boundaries", "arch:writes"):
+        if not scripts.get(name):
+            raise SystemExit(f"{package.name}: missing architecture script {name}")
     vendor = package / "vendor"
     if not vendor.exists() and not vendor.is_symlink():
         vendor.symlink_to("../../vendor", target_is_directory=True)

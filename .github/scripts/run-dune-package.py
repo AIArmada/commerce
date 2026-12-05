@@ -37,7 +37,9 @@ def main():
     scripts = json.loads((package / "composer.json").read_text()).get("scripts", {})
     failed = False
     for name in ("arch:boundaries", "arch:writes"):
-        if name not in scripts:
+        if not scripts.get(name):
+            print(f"[{package.name} {name}] missing architecture script", file=sys.stderr)
+            failed = True
             continue
         commands = scripts[name] if isinstance(scripts[name], list) else [scripts[name]]
         parsed = [shlex.split(command) for command in commands]
