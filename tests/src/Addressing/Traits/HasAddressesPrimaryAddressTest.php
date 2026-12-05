@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
+use AIArmada\Addressing\Features\AddressLifecycle\Actions\SavePrimaryAddressAction;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -11,6 +14,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
     $this->host = new class extends Model
@@ -272,4 +276,56 @@ it('suppresses include_global for cached addresses when overridden', function ()
     );
 
     expect($suppressed)->toBeNull();
+});
+
+it('preserves shared addresses and removes only the selected primary attachment', function (): void {
+    $owner = User::factory()->create();
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+    $writer = app(SavePrimaryAddressAction::class);
+    $attachments = app(AddressAttachmentWriter::class);
+
+    OwnerContext::withOwner($owner, function () use ($first, $second, $writer, $attachments): void {
+        $type = $first->getMorphClass();
+        $firstId = (string) $first->getKey();
+        $secondId = (string) $second->getKey();
+        $id = $writer->save($type, $firstId, null, ['line1' => 'Original', 'country_code' => 'MY'], [], existingType: 'primary');
+        $attachments->attach($id, $type, $secondId, 'primary', true);
+
+        expect(fn () => $writer->save($type, $firstId, $id, ['line1' => 'Changed'], null, existingType: 'primary'))
+            ->toThrow(ValidationException::class, 'A shared address cannot be edited.')
+            ->and(Address::query()->findOrFail($id)->line1)->toBe('Original');
+
+        $writer->clear($type, $firstId, $id, 'primary');
+
+        expect(Address::query()->whereKey($id)->exists())->toBeTrue()
+            ->and(Addressable::query()->where('address_id', $id)->where('addressable_id', $firstId)->exists())->toBeFalse()
+            ->and(Addressable::query()->where('address_id', $id)->where('addressable_id', $secondId)->exists())->toBeTrue();
+
+        $writer->save($type, $secondId, $id, ['line1' => 'Updated'], null, existingType: 'primary');
+
+        expect(Address::query()->findOrFail($id)->line1)->toBe('Updated');
+
+        $writer->clear($type, $secondId, $id, 'primary');
+
+        expect(Address::query()->whereKey($id)->exists())->toBeFalse();
+    });
+});
+
+it('rolls back primary detachment when address deletion is vetoed', function (): void {
+    $owner = User::factory()->create();
+    $subject = User::factory()->create();
+    $writer = app(SavePrimaryAddressAction::class);
+
+    OwnerContext::withOwner($owner, function () use ($subject, $writer): void {
+        $type = $subject->getMorphClass();
+        $subjectId = (string) $subject->getKey();
+        $id = $writer->save($type, $subjectId, null, ['line1' => 'Vetoed', 'country_code' => 'MY'], [], existingType: 'primary');
+        Address::deleting(static fn (Address $address): bool => $address->getKey() !== $id);
+
+        expect(fn () => $writer->clear($type, $subjectId, $id, 'primary'))
+            ->toThrow(RuntimeException::class, 'The primary address could not be deleted.')
+            ->and(Address::query()->whereKey($id)->exists())->toBeTrue()
+            ->and(Addressable::query()->where('address_id', $id)->where('addressable_id', $subjectId)->exists())->toBeTrue();
+    });
 });

@@ -12,7 +12,8 @@
     ],
     "table:addresses": [
       "AIArmada\\Addressing\\Features\\AddressLifecycle\\Actions\\SaveAddressAction",
-      "AIArmada\\Addressing\\Features\\AddressLifecycle\\Actions\\ClearAddressGeographyReferencesAction"
+      "AIArmada\\Addressing\\Features\\AddressLifecycle\\Actions\\ClearAddressGeographyReferencesAction",
+      "AIArmada\\Addressing\\Features\\AddressLifecycle\\Actions\\SavePrimaryAddressAction"
     ],
     "table:address_area_assignments": [
       "AIArmada\\Addressing\\Features\\AddressLifecycle\\Actions\\SyncAddressAreaAssignmentsAction",
