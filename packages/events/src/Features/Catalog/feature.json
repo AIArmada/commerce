@@ -9,7 +9,8 @@
       "AIArmada\\Events\\Features\\Catalog\\Actions\\SynchronizeEventContent",
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CreateEventFromSubmissionAction",
       "AIArmada\\Events\\Features\\Catalog\\Actions\\ManageEventAction",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\DefaultEventLifecycleWorkflow"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\DefaultEventLifecycleWorkflow",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\ConfigureEventAdmissionAction"
     ],
     "table:event_occurrences": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\BatchCreateOccurrencesAction",
@@ -21,7 +22,8 @@
       "AIArmada\\Events\\Features\\Catalog\\Actions\\EnsureOccurrenceAction",
       "AIArmada\\Events\\Features\\Catalog\\Actions\\SyncPrimaryEventOccurrenceAction",
       "AIArmada\\Events\\Features\\Catalog\\Actions\\UpdateEventOccurrenceAction",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\CreateEventFromSubmissionAction"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\CreateEventFromSubmissionAction",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\ConfigureEventAdmissionAction"
     ],
     "table:event_sessions": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventSessionAction",
@@ -43,7 +45,8 @@
     ],
     "table:event_access_policies": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\ConfigureEventAdmissionAction"
     ],
     "table:event_materials": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
