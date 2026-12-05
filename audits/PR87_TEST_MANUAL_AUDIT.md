@@ -3222,6 +3222,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `a95bb5d709877594aa44f930cf78992287122bc1`: two full-source reviews, 8 fewer declarations and 71 net test lines removed. Runtime verification pending.
 
+| `tests/src/Orders/OrderServiceTest.php` | `3a4ffb23a3bf33f94899f80e17dd0fd4a44d5e41` | Consolidate | Share draft order for item and address administration, preserving monetary, persisted contact and nonmutation assertions. Retain distinct cart tax, owner, lifecycle and refund paths. |
+| `tests/src/Persons/PersonIdentityModelsTest.php` | `375ec5fd1854743b1c31b1e8c961e56b7a1167af` | Consolidate | Share primary-name replacement and independent type scope fixtures; preserve all distinct identity, ordering, privacy, schema and rollback cases. |
+
+- Follow-up at baseline `8201599298e0b8d84ec18f7fa29503dae6f9d2b2`: two full-source reviews, 2 fewer declarations and 21 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

@@ -150,7 +150,7 @@ describe('Order actions', function (): void {
             });
         });
 
-        it('can add items to an order', function (): void {
+        it('adds items and billing addresses to a draft order', function (): void {
             $order = Order::create([
                 'order_number' => 'ORD-SVC2-' . uniqid(),
                 'status' => Created::class,
@@ -173,16 +173,6 @@ describe('Order actions', function (): void {
                 ->and($item->quantity)->toBe(3)
                 ->and($item->unit_price)->toBe(2000)
                 ->and($item->total)->toBe(6180);
-        });
-
-        it('can add addresses to an order', function (): void {
-            $order = Order::create([
-                'order_number' => 'ORD-SVC3-' . uniqid(),
-                'status' => Created::class,
-                'currency' => 'MYR',
-                'subtotal' => 0,
-                'grand_total' => 0,
-            ]);
 
             $addressData = [
                 'first_name' => 'John',
