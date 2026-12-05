@@ -3112,6 +3112,14 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 - `tests/src/Shipping/Unit/Services/ShippingZoneResolverTest.php` at `bc7779fc18a811ce91db8a2c4ffc66dfd1926f8d`
 - `tests/src/CommerceSupport/WebhookOwnerDedupTest.php` at `404155f6165597ea2d95444453a940ff6dac8d5b`
 
+## Additional full-source reviews
+
+| File | Blob | Disposition | Reason |
+| --- | --- | --- | --- |
+| `tests/src/Communications/AutoCaptureTest.php` | `c11de5e9f990f55081b876bf94dd288cf888a09b` | Keep | Distinct aggregate creation, multi-channel deduplication, delivery transition, disabled feature, unknown family, allowlist and managed-context boundaries. |
+| `tests/src/Signals/Feature/RecursivePrivacyFilterTest.php` | `5c94bd10af9cd810e1d149719b8511d908eed6d6` | Keep | Preserve nested map/list redaction, allowlist semantics, depth/node budgets, public endpoints, direct action, trusted recorder and key normalization. |
+| `tests/src/Ticketing/Feature/IssuanceSecurityTest.php` | `4cf6ec2e74fde47061636e2eaee7bffb9ee9d58b` | Keep | Independent issuance limits, collision retry, holder validation and authorization, transfer entrypoint, bounded random retry rollback and ownership modes. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
