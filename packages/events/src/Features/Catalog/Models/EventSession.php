@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Catalog\Models;
 
 use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
 use AIArmada\CommerceSupport\Contracts\InheritsOwnerScope;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
@@ -93,6 +94,7 @@ use Spatie\ModelStates\HasStates;
  */
 class EventSession extends Model implements HasMedia, InheritsOwnerScope
 {
+    use DeletesAtomically;
     use HasContactMethods;
     use HasFactory;
     use HasSocialProfiles;

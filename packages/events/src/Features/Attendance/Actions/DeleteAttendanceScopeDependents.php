@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Attendance\Actions;
 
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceDeletion;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use InvalidArgumentException;
@@ -33,21 +34,27 @@ final class DeleteAttendanceScopeDependents implements ParticipantAttendanceDele
         });
     }
 
-    public function deleteForParticipant(string $eventId, string $participantId): void
+    public function deleteForParticipant(string $eventId, string $registrationId, string $participantId): void
     {
         $class = ModelResolver::attendanceClass();
         $connection = (new $class)->getConnection();
 
-        $connection->transaction(function () use ($class, $connection, $eventId, $participantId): void {
+        $connection->transaction(function () use ($class, $connection, $eventId, $registrationId, $participantId): void {
             $event = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
 
             if ($event->getConnection() !== $connection) {
                 throw new LogicException('Attendance and event must share a database connection.');
             }
 
+            $participant = app(RegistrationsApi::class)->findParticipant($participantId);
+
+            if ($participant === null || $participant->registrationId !== $registrationId || ($participant->eventId !== '' && $participant->eventId !== $eventId)) {
+                throw new LogicException('Participant does not belong to the registration and event being deleted.');
+            }
+
             $query = $class::query()->where('event_registration_participant_id', $participantId);
 
-            if ($query->clone()->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)->where('event_id', '!=', $eventId)->exists()) {
+            if ($query->clone()->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)->where(fn ($foreign) => $foreign->where('event_id', '!=', $eventId)->orWhere(fn ($registration) => $registration->whereNotNull('event_registration_id')->where('event_registration_id', '!=', $registrationId)))->exists()) {
                 throw new LogicException('A participant attendance belongs to a different event.');
             }
 

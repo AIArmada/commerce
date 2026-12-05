@@ -46,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class DefaultRegistrationService implements RegistrationServiceInterface
 {
@@ -63,15 +64,19 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             throw new InvalidArgumentException('An event_id is required to create a registration.');
         }
 
-        EventWriteGuard::findOrFail($data['event_id']);
-
-        $this->validateScopeLinkage($data);
-        $this->validateRegistrationFields($data);
-        $this->validateItems($data);
-        $this->validateParticipants($data);
-        $this->validateAnswers($data['answers'] ?? null, 'answers');
-
         $registration = $this->connection()->transaction(function () use ($data): EventRegistration {
+            $event = EventWriteGuard::findOrFail($data['event_id'], lockForUpdate: true);
+
+            if ($event->getConnection() !== $this->connection()) {
+                throw new InvalidArgumentException('Event and registrations must share a database connection.');
+            }
+
+            $this->validateScopeLinkage($data);
+            $this->validateRegistrationFields($data);
+            $this->validateItems($data);
+            $this->validateParticipants($data);
+            $this->validateAnswers($data['answers'] ?? null, 'answers');
+
             $registrationClass = ModelResolver::registrationClass();
             $initialStatus = $data['status'] ?? Pending::class;
 
@@ -103,7 +108,10 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
                 'last_state_change_at',
             ]));
             $registration->initializeStatus($initialStatus);
-            $registration->save();
+
+            if (! $registration->save()) {
+                throw new RuntimeException('Registration creation was vetoed.');
+            }
 
             $scopeFields = $registration->scopeFields();
 

@@ -8,6 +8,8 @@ use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\EventTicketScope;
+use AIArmada\Events\Platform\EventWriteGuard;
+use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Features\TicketTypes\Actions\ExpandTicketTypeComponentsAction;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Database\Eloquent\Collection;
@@ -36,11 +38,23 @@ final class CreateEventComponentRegistrationsAction
     public function handle(string $parentRegistrationId, int $multiplier = 1, array $options = []): array
     {
         return DB::transaction(function () use ($parentRegistrationId, $multiplier, $options): array {
+            $class = ModelResolver::registrationClass();
+            $reference = $class::query()->whereKey($parentRegistrationId)->firstOrFail();
+            $event = EventWriteGuard::findOrFail((string) $reference->getAttribute('event_id'), lockForUpdate: true);
+
+            if ($event->getConnection() !== $reference->getConnection() || $reference->getConnection() !== DB::connection()) {
+                throw new InvalidArgumentException('Component registration expansion requires a shared database connection.');
+            }
+
             /** @var EventRegistration $parentRegistration */
-            $parentRegistration = EventRegistration::query()
+            $parentRegistration = $class::query()
                 ->whereKey($parentRegistrationId)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($parentRegistration->event_id !== (string) $event->getKey()) {
+                throw new InvalidArgumentException('Parent registration event changed before component expansion.');
+            }
 
             $parentRegistration->loadMissing([
                 'items.ticketType',

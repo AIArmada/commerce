@@ -65,7 +65,7 @@ final readonly class DeleteRegistrationDependents
                 $this->deleteDependent($answer);
             }
 
-            $this->attendance->deleteForParticipant($eventId, (string) $participant->getKey());
+            $this->attendance->deleteForParticipant($eventId, $id, (string) $participant->getKey());
             $this->deleteDependent($participant);
         }
 
@@ -82,8 +82,25 @@ final readonly class DeleteRegistrationDependents
         }
     }
 
+    /** @param  list<string>|null  $roots */
+    public function deleteTree(string $eventId, ?array $roots = null): void
+    {
+        $class = ModelResolver::registrationClass();
+        $connection = (new $class)->getConnection();
+
+        $connection->transaction(function () use ($eventId, $roots, $connection): void {
+            $event = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+
+            if ($event->getConnection() !== $connection) {
+                throw new LogicException('Event and registrations must share a database connection.');
+            }
+
+            $this->deleteOrdered($this->tree->forEvent($eventId, $roots));
+        });
+    }
+
     /** @param  list<string>  $ordered */
-    public function deleteOrdered(array $ordered): void
+    private function deleteOrdered(array $ordered): void
     {
         $class = ModelResolver::registrationClass();
 
