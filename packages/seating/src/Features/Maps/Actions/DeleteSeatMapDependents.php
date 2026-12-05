@@ -21,7 +21,7 @@ final readonly class DeleteSeatMapDependents
                 $this->assertSameOwner($seatMap);
             }
 
-            app(SeatMapReservationGuard::class)->assertUnused($seatMap, includeHistory: true);
+            app(SeatMapReservationGuard::class)->handle($seatMap, includeHistory: true);
 
             $sectionIds = SeatSection::query()
                 ->where('seat_map_id', $seatMap->getKey())

@@ -61,7 +61,7 @@ final class ManageSeatMapAttachment
                 throw ValidationException::withMessages(['seat_map_ids' => 'The seat map does not belong to the specified source host.']);
             }
 
-            app(SeatMapReservationGuard::class)->assertUnused($map, includeHistory: true);
+            app(SeatMapReservationGuard::class)->handle($map, includeHistory: true);
             $map->seatable()->associate($destination);
 
             if (! $map->save()) {
@@ -107,7 +107,7 @@ final class ManageSeatMapAttachment
                 throw ValidationException::withMessages(['seat_map_ids' => 'The selected seat map belongs to another host.']);
             }
 
-            app(SeatMapReservationGuard::class)->assertUnused($map, includeHistory: $attach);
+            app(SeatMapReservationGuard::class)->handle($map, includeHistory: $attach);
 
             if ($attach) {
                 $map->seatable()->associate($lockedHost);

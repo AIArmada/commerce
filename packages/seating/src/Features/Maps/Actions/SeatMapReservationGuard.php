@@ -14,7 +14,7 @@ use LogicException;
 
 final class SeatMapReservationGuard
 {
-    public function assertUnused(SeatMap $map, bool $includeHistory): void
+    public function handle(SeatMap $map, bool $includeHistory): void
     {
         $connection = $map->getConnection();
 

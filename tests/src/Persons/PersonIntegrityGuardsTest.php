@@ -475,11 +475,12 @@ it('synchronizes titles atomically while retaining selected assignment identitie
     $category = TitleCategory::create(['code' => 'sync-titles', 'name' => 'Sync titles']);
     $titles = [];
 
-    foreach (['First', 'Second', 'Third'] as $name) {
+    foreach (['First', 'Second', 'Third'] as $index => $name) {
         $titles[] = Title::create([
             'category_id' => $category->id,
             'name' => $name,
             'usage_position' => TitleUsagePosition::BeforeName,
+            'sort_order' => $index + 1,
         ]);
     }
 
@@ -515,7 +516,7 @@ it('rolls back a title synchronization when a later assignment save is vetoed', 
     $person = Person::factory()->create();
     $category = TitleCategory::create(['code' => 'sync-veto', 'name' => 'Sync veto']);
     $first = Title::create(['category_id' => $category->id, 'name' => 'First', 'usage_position' => TitleUsagePosition::BeforeName]);
-    $second = Title::create(['category_id' => $category->id, 'name' => 'Second', 'usage_position' => TitleUsagePosition::BeforeName]);
+    $second = Title::create(['category_id' => $category->id, 'name' => 'Second', 'usage_position' => TitleUsagePosition::BeforeName, 'sort_order' => 1]);
     $original = app(AssignTitleAction::class)->execute($person, $first->id);
 
     TitleAssignment::creating(static fn (TitleAssignment $assignment): bool => $assignment->title_id !== $second->id);

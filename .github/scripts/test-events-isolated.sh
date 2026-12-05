@@ -6,8 +6,8 @@ workspace="$(mktemp -d)"
 trap 'rm -rf "$workspace"' EXIT
 
 jq -n --arg path "$root/packages/*" \
-    --arg framework "$(jq -r '(.packages + .["packages-dev"])[] | select(.name == "laravel/framework") | .version' "$root/composer.lock")" \
-    --arg testbench "$(jq -r '(.packages + .["packages-dev"])[] | select(.name == "orchestra/testbench") | .version' "$root/composer.lock")" \
+    --arg framework "$(jq -r '."require-dev"["laravel/framework"]' "$root/composer.json")" \
+    --arg testbench "$(jq -r '."require-dev"["orchestra/testbench"]' "$root/composer.json")" \
     --arg phpunit "$(jq -r '(.packages + .["packages-dev"])[] | select(.name == "phpunit/phpunit") | .version' "$root/composer.lock")" \
     '{
         "name": "aiarmada/events-isolation-test",

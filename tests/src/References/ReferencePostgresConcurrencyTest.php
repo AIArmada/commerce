@@ -11,6 +11,7 @@ use AIArmada\References\Enums\ReferenceType;
 use AIArmada\References\Exceptions\ContributorInUseException;
 use AIArmada\References\Models\Reference;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
@@ -98,6 +99,25 @@ test('serializes contributor attachment and deletion on PostgreSQL in both direc
 
         expect($first->selectOne('SELECT pg_backend_pid() AS pid')->pid)
             ->not->toBe($second->selectOne('SELECT pg_backend_pid() AS pid')->pid);
+
+        $first->getSchemaBuilder()->create('media', function (Blueprint $table): void {
+            $table->id();
+            $table->uuidMorphs('model');
+            $table->uuid()->nullable()->unique();
+            $table->string('collection_name');
+            $table->string('name');
+            $table->string('file_name');
+            $table->string('mime_type')->nullable();
+            $table->string('disk');
+            $table->string('conversions_disk')->nullable();
+            $table->unsignedBigInteger('size');
+            $table->jsonb('manipulations');
+            $table->jsonb('custom_properties');
+            $table->jsonb('generated_conversions');
+            $table->jsonb('responsive_images');
+            $table->unsignedInteger('order_column')->nullable()->index();
+            $table->nullableTimestamps();
+        });
 
         $work = Reference::on('references_first')->create(['type' => ReferenceType::Book, 'title' => 'Work']);
         $target = Reference::on('references_first')->create(['type' => ReferenceType::Book, 'title' => 'Contributor']);

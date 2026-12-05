@@ -10,7 +10,7 @@ use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 it('persists structured layout metadata without double encoding', function (): void {
@@ -45,7 +45,7 @@ it('rejects a stale host before creating an attached map', function (): void {
         'name' => 'Stale hall',
         'slug' => 'stale-hall',
         'status' => 'active',
-    ], host: $stale))->toThrow(ModelNotFoundException::class)
+    ], host: $stale))->toThrow(AuthorizationException::class)
         ->and(SeatMap::query()->where('slug', 'stale-hall')->exists())->toBeFalse();
 });
 

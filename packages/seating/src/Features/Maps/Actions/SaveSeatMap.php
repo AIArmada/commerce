@@ -33,6 +33,10 @@ final readonly class SaveSeatMap
 
         return $connection->transaction(function () use ($attributes, $record, $host): SeatMap {
             if ($host !== null) {
+                if (! OwnerUiScope::canMutateHost($host)) {
+                    throw new AuthorizationException('The seat-map host is not writable in the current owner scope.');
+                }
+
                 $host = $host->newQuery()->whereKey($host->getKey())->lockForUpdate()->firstOrFail();
 
                 if (! OwnerUiScope::canMutateHost($host)) {
@@ -58,7 +62,7 @@ final readonly class SaveSeatMap
 
             $map->fill($attributes);
             if ($map->exists && $map->isDirty(['layout_metadata', 'version', 'status'])) {
-                app(SeatMapReservationGuard::class)->assertUnused($map, includeHistory: false);
+                app(SeatMapReservationGuard::class)->handle($map, includeHistory: false);
             }
 
             if (! $map->save()) {
