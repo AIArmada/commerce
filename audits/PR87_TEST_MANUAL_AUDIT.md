@@ -2812,6 +2812,9 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Rewards/RewardOwnerScopingTest.php` | `0ecc13b1bc47f7f3df6fd69f37e3cabfe5b78b41` | Keep | Distinct owner contract wrappers, foreign program/award/adjustment/recovery/enrollment guards, refund and reservation replay, expiry, scoped directories, funding, payees and global-program balance isolation. Preserve each independent authorization boundary. |
 
+| `tests/src/Events/VenueFacilitiesTest.php` | `a400bd63b2ed6afec63a4c5f07d4aa1b5a8c4a35` | Consolidate | Share a catalog across all three facility shapes and combine seeding idempotency with customized reseeding; assert deleted wide and template rows are absent. Preserve independent owner deletion, scope, remapped tables, invalid IDs and rollback boundaries. |
+| `tests/src/Customers/RegressionTest.php` | `e71d467ef95194ffad408fee57d0fadfce647db4` | Consolidate | Combine default consent with opt-in/out lifecycle; require exact matching count, clarify sequential profile reuse (not a race). Preserve independent owner, authorization, uniqueness, veto and transaction rollback cases. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
