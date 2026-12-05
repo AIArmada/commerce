@@ -173,11 +173,56 @@ class PhpstanOwnershipTests(unittest.TestCase):
                              r"public function run(\Illuminate\Database\ConnectionInterface $db): void { $db->table('alpha')->get(); }")
                 source_class(root, "src/EntryPoints/Write.php",
                              r"public function run(\Illuminate\Contracts\Cache\Repository $cache): void { $cache->put('probe', 1); }")
-                manifest(root, "Alpha", {"table:alpha": [writer("Alpha", "Write"), writer("Alpha", "ForeignWrite")]})
+                source_class(root, "src/Features/Alpha/Actions/DynamicWrite.php",
+                             r"public function run(\Illuminate\Database\Query\Builder $query): void { $query->delete(); }")
+                source_class(root, "src/Features/Alpha/Actions/DynamicUnlisted.php",
+                             r"public function run(\Illuminate\Database\Query\Builder $query): void { $query->delete(); }")
+                source_class(root, "src/Features/Alpha/Actions/CacheWrite.php",
+                             r"public function run(\Illuminate\Contracts\Cache\Repository $cache): void { $cache->put('probe', 1); }")
+                source_class(root, "src/Features/Alpha/Actions/CacheUnlisted.php",
+                             r"public function run(\Illuminate\Contracts\Cache\Repository $cache): void { $cache->put('probe', 1); }")
+                source_class(root, "src/Features/Alpha/Actions/CacheWrongKind.php",
+                             r"public function run(\Illuminate\Contracts\Cache\Repository $cache): void { $cache->put('probe', 1); }")
+                source_class(root, "src/Features/Alpha/Actions/UnknownTable.php",
+                             r"public function run(\Illuminate\Database\ConnectionInterface $db): void { $db->table('undeclared')->delete(); }")
+                manifest(root, "Alpha", {
+                    "table:alpha": [writer("Alpha", name) for name in (
+                        "Write", "ForeignWrite", "DynamicWrite", "CacheWrongKind", "UnknownTable",
+                    )],
+                    "store:alpha": [writer("Alpha", "CacheWrite")],
+                })
                 self.analyse(root, rule, {
                     ("src/Features/Alpha/Actions/ForeignWrite.php", "packageArchitecture.foreignWrite"),
                     ("src/Features/Alpha/Actions/Unlisted.php", "packageArchitecture.writeOwner"),
                     ("src/EntryPoints/Write.php", "packageArchitecture.writeLocation"),
+                    ("src/Features/Alpha/Actions/DynamicUnlisted.php", "packageArchitecture.writeOwner"),
+                    ("src/Features/Alpha/Actions/CacheUnlisted.php", "packageArchitecture.writeOwner"),
+                    ("src/Features/Alpha/Actions/CacheWrongKind.php", "packageArchitecture.writeOwner"),
+                    ("src/Features/Alpha/Actions/UnknownTable.php", "packageArchitecture.writeOwner"),
+                })
+
+            with self.subTest(rule=rule.relative_to(ROOT), layout="single"), tempfile.TemporaryDirectory(prefix="dune-single-write-") as tmp:
+                root = pathlib.Path(tmp)
+                (root / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
+                write(root, "tools/architecture.json", json.dumps({**CONFIG, "layout": "single"}))
+                database = r"public function run(\Illuminate\Database\Query\Builder $query): void { $query->delete(); }"
+                cache = r"public function run(\Illuminate\Contracts\Cache\Repository $cache): void { $cache->put('probe', 1); }"
+                for directory in ("Actions", "Persistence", "Drivers", "EntryPoints", "Services", "Models"):
+                    source_class(root, f"src/{directory}/DatabaseWrite.php", database)
+                    source_class(root, f"src/{directory}/CacheWrite.php", cache)
+                source_class(root, "src/Queries/Read.php",
+                             r"public function run(\Illuminate\Database\Query\Builder $query): void { $query->get(); }")
+                source_class(root, "src/EntryPoints/NullsafeWrite.php",
+                             r"public function run(?\Illuminate\Database\Query\Builder $query): void { $query?->delete(); }")
+                source_class(root, "src/EntryPoints/StaticWrite.php",
+                             r"public function run(): void { \Illuminate\Support\Facades\Cache::put('probe', 1); }")
+                self.analyse(root, rule, {
+                    (f"src/{directory}/{operation}.php", "packageArchitecture.writeLocation")
+                    for directory in ("EntryPoints", "Services", "Models")
+                    for operation in ("DatabaseWrite", "CacheWrite")
+                } | {
+                    ("src/EntryPoints/NullsafeWrite.php", "packageArchitecture.writeLocation"),
+                    ("src/EntryPoints/StaticWrite.php", "packageArchitecture.writeLocation"),
                 })
 
 
