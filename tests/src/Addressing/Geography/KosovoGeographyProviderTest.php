@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Kosovo\KosovoGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 38 municipalities under 7 districts with parent links', function (): void {
+it('ships 38 municipalities under seven districts with verified codes, names and parent links', function (): void {
     $areas = app(KosovoGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -25,34 +25,21 @@ it('ships 38 municipalities under 7 districts with parent links', function (): v
         ->and($byId->get('xk:municipality:novo-brdo')->parentSourceId)->toBe('xk:district:pristina')
         ->and($byId->get('xk:municipality:klina')->parentSourceId)->toBe('xk:district:peja')
         ->and($byId->get('xk:municipality:north-mitrovica')->parentSourceId)->toBe('xk:district:mitrovica');
-});
 
-it('exposes the corrected Gjakova district slug and name', function (): void {
-    $areas = app(KosovoGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('xk:district:gjakova')->name)->toBe('Gjakova')
-        ->and($areas->get('xk:district:gjakova')->code)->toBe('XDG')
-        ->and($areas->get('xk:district:gjakova')->type)->toBe('district')
-        ->and($areas->has('xk:district:gjakove'))->toBeFalse();
-});
-
-it('pins the internal district codes', function (): void {
-    $byId = app(KosovoGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
+    expect($byId->get('xk:district:gjakova')->name)->toBe('Gjakova')
+        ->and($byId->get('xk:district:gjakova')->code)->toBe('XDG')
+        ->and($byId->get('xk:district:gjakova')->type)->toBe('district')
+        ->and($byId->has('xk:district:gjakove'))->toBeFalse();
 
     // No ISO 3166-2:XK entry exists (XK is user-assigned), so these codes
     // are an internal scheme, pinned as-is. PEJ/PRI break the X-prefix
     // pattern; that inconsistency is deliberate-record, not a typo to fix.
     expect($byId->get('xk:district:ferizaj')->code)->toBe('XUF')
-        ->and($byId->get('xk:district:gjakova')->code)->toBe('XDG')
         ->and($byId->get('xk:district:gjilan')->code)->toBe('XGJ')
         ->and($byId->get('xk:district:mitrovica')->code)->toBe('XKM')
         ->and($byId->get('xk:district:peja')->code)->toBe('PEJ')
         ->and($byId->get('xk:district:pristina')->code)->toBe('XPI')
         ->and($byId->get('xk:district:prizren')->code)->toBe('PRI');
-});
-
-it('uses the district-table municipality spellings', function (): void {
-    $byId = app(KosovoGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     expect($byId->get('xk:municipality:strpce')->name)->toBe('Štrpce')
         ->and($byId->get('xk:municipality:suva-reka')->name)->toBe('Suva Reka')
@@ -66,7 +53,7 @@ it('uses the district-table municipality spellings', function (): void {
         ->and($byId->get('xk:municipality:hani-i-elezit')->name)->toBe('Hani i Elezit');
 });
 
-it('links the 127 Posta e Kosoves office codes to municipalities', function (): void {
+it('links Kosovo office codes and excludes transit and codeless municipalities', function (): void {
     $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
     $source = new CsvPostalCodeSource('XK', $dir . '/kosovo-postal-codes.csv', $dir . '/kosovo-postal-code-areas.csv', 'aiarmada.addressing.kosovo');
 
@@ -94,14 +81,8 @@ it('links the 127 Posta e Kosoves office codes to municipalities', function (): 
         ->and((string) $byCode->get('31030')->areaSourceId)->toBe('xk:municipality:peja')
         ->and((string) $byCode->get('60520')->areaSourceId)->toBe('xk:municipality:gjilan')
         ->and((string) $byCode->get('40700')->areaSourceId)->toBe('xk:municipality:skenderaj');
-});
 
-it('leaves the transit centre and codeless municipalities unlinked', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('XK', $dir . '/kosovo-postal-codes.csv', $dir . '/kosovo-postal-code-areas.csv', 'aiarmada.addressing.kosovo');
-
-    $byCode = $source->postalCodes()->collect()->keyBy->code;
-    $linkedAreas = $source->postalCodes()->collect()->map->areaSourceId->all();
+    $linkedAreas = $postcodes->map->areaSourceId->all();
 
     expect($byCode->has('10020'))->toBeFalse()
         ->and($byCode->has('20070'))->toBeFalse()

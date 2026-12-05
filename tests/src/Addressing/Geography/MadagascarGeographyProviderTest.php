@@ -5,21 +5,17 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Madagascar\MadagascarGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 114 districts under regions with parent links', function (): void {
+it('ships six provinces, 24 regions and 114 districts with verified names and parents', function (): void {
     $areas = app(MadagascarGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
-    $l3 = $areas->where('type', 'district');
+    $districts = $areas->where('type', 'district');
 
-    expect($l3)->toHaveCount(114)
-        ->and($l3->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue()
+    expect($districts)->toHaveCount(114)
+        ->and($districts->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue()
         ->and($byId->get('mg:district:antananarivo-renivohitra')->name)->toBe('Antananarivo-Renivohitra')
         ->and($byId->get('mg:district:toamasina-i')->parentSourceId)->toBe('mg:region:atsinanana')
         ->and($byId->get('mg:district:maroantsetra')->parentSourceId)->toBe('mg:region:ambatosoa');
-});
 
-it('ships 6 ISO provinces with 24 regions on the WP table scheme', function (): void {
-    $areas = app(MadagascarGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l3 = $areas->where('level', 3);
 
     expect($areas->where('level', 1))->toHaveCount(6)

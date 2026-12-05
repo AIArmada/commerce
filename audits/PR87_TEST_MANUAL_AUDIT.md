@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **445/2411** files; 1966 pending. Full coverage is not claimed.
+Reviewed **456/2411** files; 1955 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 113 | 337 | In progress |
+| Addressing | 124 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -596,6 +596,18 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/KazakhstanGeographyProviderTest.php` | `06fddaa12837995ece6b2b09cc2875d6b4461c2c` | Consolidate | Exact Shymkent singleton code set subsumes repeated individual mapping and count. |
 | `tests/src/Addressing/Geography/IraqGeographyProviderTest.php` | `70c91c81a51e326c6d5d1a7f92394d8f04d7fc62` | Keep | Distinct governorate identities and district/postcode distribution and boundary retargets. |
 | `tests/src/Addressing/Geography/KenyaGeographyProviderTest.php` | `be0fcae700572d9fc8e913d8c5d80a65a874b1ec` | Keep | Distinct county and constituency identities, postcode retargets, fills and exclusions. |
+
+| `tests/src/Addressing/Geography/KosovoGeographyProviderTest.php` | `af74b3437f472dc4fd73b3a1303978977311487f` | Consolidate | Share hierarchy and postcode sources, eliminate repeated Gjakova code check, preserve all absent IDs and links. |
+| `tests/src/Addressing/Geography/KyrgyzstanGeographyProviderTest.php` | `af157f5ad8b50a2f884d6d56ce2a4d469ed40808` | Consolidate | Share district hierarchy and canonical spellings; retain separate state mappings and postal corrections. |
+| `tests/src/Addressing/Geography/LaosGeographyProviderTest.php` | `4a5da951427a8435c5ff33a0d7414cc4664267e5` | Consolidate | Share first- and second-level area source; preserve Vientiane split and district identity checks. |
+| `tests/src/Addressing/Geography/LesothoGeographyProviderTest.php` | `46843d1a86e9b255cf1198b760af1eb5e6ff617e` | Consolidate | Share district and constituency hierarchy source; retain exact parent distribution and excluded duplicate ID. |
+| `tests/src/Addressing/Geography/LiberiaGeographyProviderTest.php` | `096b30921f926fd5f35f94cba1be8ba76401f270` | Consolidate | Share area source across county, district and census errata checks; retain distinct name and ID safeguards. |
+| `tests/src/Addressing/Geography/LuxembourgGeographyProviderTest.php` | `6b2a9481ef009f84bdf740b778e93d435a0b8010` | Consolidate | Share postal collection across fills, duals and exclusions; preserve all exact links. |
+| `tests/src/Addressing/Geography/MadagascarGeographyProviderTest.php` | `f44dd6e6d36c6245659125f86636028cc8922093` | Consolidate | Share materialized hierarchy source; preserve separate district type and level predicates and postal flags. |
+| `tests/src/Addressing/Geography/LatviaGeographyProviderTest.php` | `6b91a23aca8cd8a4f2c70932d1cf054cb862add9` | Keep | Distinct hierarchy merger and postal duals and remaps. |
+| `tests/src/Addressing/Geography/LebanonGeographyProviderTest.php` | `b6bfdbca85e5a40fac0d2127c15c9ce5a7bdb2a4` | Keep | Distinct governorate distribution, exact dual links and excluded localities. |
+| `tests/src/Addressing/Geography/LibyaGeographyProviderTest.php` | `f439b0e8ded03366988e8aa3aacc25f0222530e3` | Keep | Distinct parent distribution, codes and remapped district parents. |
+| `tests/src/Addressing/Geography/LiechtensteinGeographyProviderTest.php` | `6fffde89a25abecf5455475476751c3bda10a043` | Keep | All commune code identities and exact postcode mappings and exclusion. |
 
 ## Resume procedure
 
