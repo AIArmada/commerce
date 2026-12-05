@@ -35,9 +35,9 @@ This pass read 38 complete source files. Seven redundant/empty Pest configuratio
 | `tests/src/Addressing/ReferenceExportTestCase.php` | `f652705dc3250a2507714737e0f07260c7d394c5` | Retain | Disables test transactions for reference export; registered by root. |
 | `tests/src/Cashier/Fixtures/UnscopedRecord.php` | `8c0f410cc05176355588c373dacdd64f1c22d8d9` | Retain | Negative control without owner trait; usage check deferred. |
 | `tests/src/Customers/Fixtures/CustomersTestOwner.php` | `c98f8815d331f8af49f84c608a69e5f3d3d1599f` | Retain | Distinct UUID owner fixture; usage check deferred. |
-| `tests/src/FilamentOrders/Fixtures/TestOwner.php` | `5348b94ab00245cbd1becba6351e7d4c780d7c7d` | Retain | Suite-specific owner model identity; do not collapse polymorphic types without verifying consumers. |
-| `tests/src/FilamentSeating/Fixtures/TestOwner.php` | `c955b6e24c1b76c7296b074d4941687417d6b1cb` | Retain | Suite-specific owner model identity; do not collapse polymorphic types without verifying consumers. |
-| `tests/src/FilamentProducts/Fixtures/TestOwner.php` | `111302efffa39343f4098309f1af31b8470f703d` | Retain | Suite-specific owner model identity; do not collapse polymorphic types without verifying consumers. |
+| `tests/src/FilamentOrders/Fixtures/TestOwner.php` | `ae02d766f610f18047b61e7fc09d1b4eda57aaf2` | Retain | Suite-specific owner model identity; do not collapse polymorphic types without verifying consumers. |
+| `tests/src/FilamentSeating/Fixtures/TestOwner.php` | `cc442ff3d9a6599fe4b643609ce081f610f7e7c0` | Retain | Suite-specific owner model identity; do not collapse polymorphic types without verifying consumers. |
+| `tests/src/FilamentProducts/Fixtures/TestOwner.php` | `d46bcbf0ee2d4eba58a63de412aed0a61d043e2f` | Retain | Suite-specific owner model identity; do not collapse polymorphic types without verifying consumers. |
 | `tests/src/Cashier/Fixtures/PlainOwnerScopedRecord.php` | `bd69576e8ee38b5ecd27acae21539951cabd125f` | Retain | Generic owner-scoped record independent of billable models; usage check deferred. |
 | `tests/src/CommerceSupport/Fixtures/TestOwner.php` | `71beedf836f802d088be5625700ee6641cd8337b` | Retain | Base UUID owner fixture inherited by several suites. |
 | `tests/src/FilamentInventory/Fixtures/TestOwner.php` | `697a0a1aea2f6ff6dc081c3720cc86007000088f` | Retain | Dedicated inventory owner table; usage check deferred. |
@@ -122,7 +122,7 @@ Follow-up at `67a8eb59fedf6a30a0247ffb43cb2fbde5ac91a8`: 50 additional complete 
 | `tests/src/AffiliateCashPosting/Support/CashPostingFailureInjector.php` | `b6feb807150c820afde3d57a6d0830df25aec3f5` | Retain | Separate pre-write and post-mutation failure controls for money rollback. |
 | `tests/src/Rewards/Ledgers/Support/FakeRewardSourceFactReader.php` | `1aaee674f9e38b1412ee02b12514dd5de3d50ccc` | Retain | Scripted facts with batch/read-count observability. |
 | `tests/src/TestPanelProvider.php` | `49f995bd2788ef06526c2549a26bcf8a79ad1304` | Retain | Shared admin panel registration, plugins and middleware. |
-| `tests/src/Tax/TaxTestCase.php` | `d3c9d2d9d9c5d20dfe1569975699231453835c21` | Simplify | Seed geography and settings; remove duplicate assignment of the same database repository configuration. |
+| `tests/src/Tax/TaxTestCase.php` | `200b66cf2a359b4a2707bafec5c0a44c3cc6603a` | Simplify | Seed geography and settings; remove duplicate assignment of the same database repository configuration. |
 | `tests/src/Chip/Fixtures/WebhookFixtures.php` | `d077df29f6cdb6e03c0062c283acca6bc41870b1` | Retain | Raw fixture decoding, payload override and event creation; usage verification pending. |
 | `tests/src/Support/PostgresOrderLockWorker.php` | `cb2365448a70800e16b9f71ff557bd2fb3b19b63` | Retain | Actual independent PDO transaction contention and timeout result. |
 | `tests/database/migrations/create_documents_tables.php` | `a903321c8a860290c1f145a6d2a1cbdc907b104f` | Retain | Dedicated document fixture schema; compare actual consumers before deleting. |
@@ -204,3 +204,17 @@ At `76da312613de7777def9e5e912cdbad12ac06d71`, compared the six canonical custom
 | --- | --- | --- | --- |
 | `tests/src/Inventory/InventoryTestCase.php` | `6c485432cf9c78c10ecaf30e6b0ad4a375c6b6a5` | Simplify | Remove redundant migration registration already inherited from root. |
 | `tests/src/TestCase.php` | `a654031be2079427cc2fd01ce5b59dd482bf8535` | Simplify | Remove unused obsolete customer_customer_group pivot; retain canonical group_members and other fixtures. |
+
+## Fixture and provider follow-up
+
+At `f8e3ad8ad9fdfa9206cda265b6ecadd3351030e8`, scanned all 82 PHP blobs in the Events test subtree against their exact tree hashes. The only createEventOwner reference is its own declaration; the indexed repository search likewise returns only that declaration. No added code references to the function or its file appear in the 950-file PR patch; root Pest and Composer configuration do not load it. Removed this orphaned helper. The three owner subclasses inherit HasUuids from the shared SupportTestOwner; removed redundant trait imports and composition but preserved separate class identities and morph types. Removed duplicate LaravelSettingsServiceProvider registration from TaxTestCase because its parent already registers it. Retained the tax provider and all settings configuration. Verified live indexed references to the Octane shim, Cashier Tenant and FilamentInventory TestOwner; retained them. SupportValidationHook remains a candidate pending exact-source consumer verification. No production code or conventional test declarations changed.
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/FilamentOrders/Fixtures/TestOwner.php` | `ae02d766f610f18047b61e7fc09d1b4eda57aaf2` | Simplify | Inherit UUID trait from shared owner fixture; preserve morph identity. |
+| `tests/src/FilamentProducts/Fixtures/TestOwner.php` | `d46bcbf0ee2d4eba58a63de412aed0a61d043e2f` | Simplify | Inherit UUID trait from shared owner fixture; preserve morph identity. |
+| `tests/src/FilamentSeating/Fixtures/TestOwner.php` | `cc442ff3d9a6599fe4b643609ce081f610f7e7c0` | Simplify | Inherit UUID trait from shared owner fixture; preserve morph identity. |
+| `tests/src/Tax/TaxTestCase.php` | `200b66cf2a359b4a2707bafec5c0a44c3cc6603a` | Simplify | Remove duplicate settings provider registration; preserve tax provider and repository configuration. |
+| `tests/src/Events/Helpers.php` | `66a5c05e57510796ef4899f945e3a0d51b08b095` | Remove | No caller in all 82 Events PHP blobs; indexed search and PR diff show no other code reference. |
+
+Current support inventory expected 137 files, with 17 baseline removals. Reference checks remain scoped rather than a checkout-wide grep; runtime validation pending.
