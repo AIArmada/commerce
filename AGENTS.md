@@ -118,8 +118,7 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Verification
 
-- Ensure no constraints or cascades slipped in: `rg -n -- "constrained\(|cascadeOnDelete\(" packages/*/database`
-- Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
+- Run `php .github/scripts/check-migration-policy.php` (CI also runs its fixtures).
 
 === .ai/development rules ===
 

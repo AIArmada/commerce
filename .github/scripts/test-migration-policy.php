@@ -75,4 +75,37 @@ foreach ($ratchet as [$path, $contents, $rule, $debt, $strict, $expected]) {
     }
 }
 
-fwrite(STDOUT, sprintf('%d migration policy fixture checks passed.%s', count($cases) + count($paths) + count($ratchet), PHP_EOL));
+$runtimeCases = [
+    ['<?php use Illuminate\Database\Eloquent\SoftDeletes;', 1],
+    ['<?php use Illuminate\Database\Eloquent\SoftDeletes as DeletesSoftly;', 1],
+    ['<?php class Example { use \Illuminate\Database\Eloquent\SoftDeletes; }', 1],
+    ['<?php class Example { use SoftDeletes; }', 1],
+    ['<?php use Illuminate\Database\Eloquent\{Model, SoftDeletes as DeletesSoftly};', 1],
+    ['<?php class Example { use softdeletes; }', 1],
+    ['<?php $field = "deleted_at";', 0],
+    ['<?php // use SoftDeletes;', 0],
+    ['<?php $text = "SoftDeletes";', 0],
+    ['<?php use Other\SoftDeletesMetadata;', 0],
+];
+
+foreach ($runtimeCases as [$source, $expected]) {
+    if (count(runtimePolicyViolations($source)) !== $expected) {
+        throw new RuntimeException('Unexpected runtime scan result: ' . $source);
+    }
+}
+
+$runtimePaths = [
+    'packages/cart/src/Models/Cart.php' => true,
+    'packages/chip/src/Features/Send/Data/BankAccount.php' => true,
+    'packages/cart/database/migrations/create_cart.php' => false,
+    'packages/cart/resources/boost/skills/assets/src/Example.php' => false,
+    'tests/src/Cart/Unit/CartTest.php' => false,
+];
+
+foreach ($runtimePaths as $path => $expected) {
+    if (runtimePolicyPath($path) !== $expected) {
+        throw new RuntimeException('Unexpected runtime path: ' . $path);
+    }
+}
+
+fwrite(STDOUT, sprintf('%d migration policy fixture checks passed.%s', count($cases) + count($paths) + count($ratchet) + count($runtimeCases) + count($runtimePaths), PHP_EOL));

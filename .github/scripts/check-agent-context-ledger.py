@@ -144,6 +144,8 @@ def main():
             raise ValueError("Usage: check-agent-context-ledger.py [--baseline COMMIT]")
         report["baseline_range_audit"] = baseline_range_report(root.parent, inventory, claims, sys.argv[2])
     print(json.dumps(report, indent=2))
+    if report.get("baseline_range_audit", {}).get("out_of_bounds_ranges"):
+        raise ValueError("Frozen claim source ranges exceed original source line counts")
 
 
 if __name__ == "__main__":

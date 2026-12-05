@@ -7,6 +7,29 @@ function migrationPolicyPath(string $path): bool
     return preg_match('~^(?:packages/[^/]+/(?:database/migrations|src/(?:Features/[^/]+/)?Database/Migrations)|(?:demo|tests)/database/migrations)/.+\.php(?:\.stub)?$~D', $path) === 1;
 }
 
+function runtimePolicyPath(string $path): bool
+{
+    return preg_match('~^packages/[^/]+/src/.+\.php$~D', $path) === 1;
+}
+
+function runtimePolicyViolations(string $source): array
+{
+    $violations = [];
+
+    foreach (token_get_all($source) as $token) {
+        if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
+            continue;
+        }
+
+        $parts = explode('\\', $token[1]);
+        if (strtolower((string) end($parts)) === 'softdeletes') {
+            $violations[] = ['line' => $token[2], 'rule' => 'runtime.soft-delete', 'message' => 'Do not reference the Eloquent SoftDeletes trait in package source.'];
+        }
+    }
+
+    return $violations;
+}
+
 function migrationPolicyViolations(string $path, string $source): array
 {
     $tokens = array_values(array_filter(
@@ -117,17 +140,33 @@ function checkMigrationPolicy(string $root, bool $strict = false): int
 
     $remainingDebt = [];
     $checked = 0;
+    $runtimeChecked = 0;
     $violations = 0;
     $findings = 0;
 
     foreach (explode("\0", $tracked) as $path) {
-        if (! migrationPolicyPath($path)) {
+        $migration = migrationPolicyPath($path);
+        $runtime = runtimePolicyPath($path);
+        if (! $migration && ! $runtime) {
             continue;
         }
 
         $contents = file_get_contents($root . '/' . $path);
         if ($contents === false) {
             throw new RuntimeException('Cannot read ' . $path);
+        }
+
+        if ($runtime) {
+            $runtimeChecked++;
+            foreach (runtimePolicyViolations($contents) as $violation) {
+                fwrite(STDERR, sprintf('%s:%d: [%s] %s%s', $path, $violation['line'], $violation['rule'], $violation['message'], PHP_EOL));
+                $findings++;
+                $violations++;
+            }
+        }
+
+        if (! $migration) {
+            continue;
         }
 
         $checked++;
@@ -149,11 +188,11 @@ function checkMigrationPolicy(string $root, bool $strict = false): int
         }
     }
 
-    if ($checked === 0) {
-        throw new RuntimeException('No tracked migrations found.');
+    if ($checked === 0 || $runtimeChecked === 0) {
+        throw new RuntimeException('No tracked migrations or package source found.');
     }
 
-    fwrite(STDOUT, sprintf('Checked %d migrations; %d findings, %d blocking.%s', $checked, $findings, $violations, PHP_EOL));
+    fwrite(STDOUT, sprintf('Checked %d migrations and %d package source files; %d findings, %d blocking.%s', $checked, $runtimeChecked, $findings, $violations, PHP_EOL));
 
     return $violations === 0 ? 0 : 1;
 }
