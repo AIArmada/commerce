@@ -73,16 +73,18 @@
 
 - Follow-up at baseline `f6e5bcb1b3d24557c50933c667a6b8ad181608fa`: ten full-source reviews, six edited files, seven net declarations and 86 net lines removed. Fixed overwritten revenue fixture keys and a disabled fraud rule probe that previously populated the wrong key. Runtime validation pending.
 
+- Follow-up at baseline `090cf4c93713add614d63b5f1a38a2e325e5f30d`: ten full-source reviews, seven edited files, 19 net declarations and 240 net lines removed. Added explicit geography export metadata exclusions; preserved independent owner, replay and transaction boundaries. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2262/2410** files; 148 pending. Full coverage is not claimed.
+Reviewed **2272/2410** files; 138 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 328 | 337 | In progress |
+| Addressing | 329 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 50 | 54 | In progress |
-| Affiliates | 126 | 135 | In progress |
+| Affiliates | 128 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 94 | 101 | In progress |
 | Cashier | 46 | 47 | In progress |
@@ -92,7 +94,7 @@ Reviewed **2262/2410** files; 148 pending. Full coverage is not claimed.
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
-| Communications | 32 | 34 | In progress |
+| Communications | 33 | 34 | In progress |
 | CompositeCheckout | 1 | 1 | Reviewed |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
@@ -100,9 +102,9 @@ Reviewed **2262/2410** files; 148 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
-| Events | 75 | 81 | In progress |
+| Events | 76 | 81 | In progress |
 | Feedback | 13 | 15 | In progress |
-| FilamentAddressing | 14 | 16 | In progress |
+| FilamentAddressing | 15 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
 | FilamentAffiliates | 39 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
@@ -117,7 +119,7 @@ Reviewed **2262/2410** files; 148 pending. Full coverage is not claimed.
 | FilamentCustomers | 21 | 21 | Reviewed |
 | FilamentDocs | 31 | 31 | Reviewed |
 | FilamentEngagement | 4 | 4 | Reviewed |
-| FilamentEvents | 34 | 35 | In progress |
+| FilamentEvents | 35 | 35 | Reviewed |
 | FilamentFeedback | 5 | 5 | Reviewed |
 | FilamentGrowth | 4 | 6 | In progress |
 | FilamentInventory | 13 | 13 | Reviewed |
@@ -140,7 +142,7 @@ Reviewed **2262/2410** files; 148 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 88 | 98 | In progress |
+| Inventory | 90 | 98 | In progress |
 | Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
@@ -156,7 +158,7 @@ Reviewed **2262/2410** files; 148 pending. Full coverage is not claimed.
 | Rewards | 26 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 69 | 73 | In progress |
-| Signals | 63 | 70 | In progress |
+| Signals | 64 | 70 | In progress |
 | Tax | 29 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
@@ -2567,6 +2569,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentAffiliates/Unit/RegressionTest.php` | `48e2dfefe77e46a66f799ded028ea0adf3661cad` | Keep | Independent payout restoration, authz, XSS, export, settings validation, owner filtering and report safety. |
 | `tests/src/FilamentAuthzScoped/UserAuthzFormTest.php` | `9993a0fdc0856ae07bbae051ca8e83462e7525c3` | Keep | Role mode, active scope vs no team, mutation authorization, resource binding and disclosure boundaries. |
 | `tests/src/Rewards/Ledgers/RewardCorrectionSweepTest.php` | `5efb4dca9967f7a02dc1f034217cc722ff96605a` | Keep | Independent explicit correction, queue and CLI surfaces, orphaned owner and tenant-safe financial reversal. |
+
+| `tests/src/FilamentEvents/Integration/ResourceSurfaceTest.php` | `e512e088de2fa62b4d9be2283e6a0302f366b08c` | Consolidate | Manually adding a resource to a vendor panel only tests the vendor method; retain actual resource behavior. |
+| `tests/src/FilamentAddressing/AreaAdminCapabilitiesTest.php` | `421a22455a46ae1cad19bb6e45cf6436e44673e5` | Consolidate | Mounted create/edit/delete actions and provider protection already exercise alias action registration. |
+| `tests/src/Addressing/Actions/ReferenceExportTest.php` | `8844fae321e84ecd6e41daa6d054c2ce32b759ab` | Strengthen | Assert both relationship and link metadata secrets are excluded from export, using existing fixtures. |
+| `tests/src/Events/CreateRegistrationsFromOrderActionTest.php` | `e3dd5d40d0b8908e712aca9fc30d9cbbb5f57c47` | Consolidate | Preserve occurrence ticket identity in the existing paid registration and pass retry fixture. |
+| `tests/src/Inventory/Unit/Models/InventorySupplierLeadtimeTest.php` | `c593be7b394048b8ac93a32a76129d0c4c5446b9` | Consolidate | Share persisted model casting and scope fixtures; retain distinct minimum, multiple, overflow and rollback behavior. |
+| `tests/src/Inventory/Unit/Models/InventoryLevelTest.php` | `0d1be94584bf2fa9a322a270ad0d08c6a525db26` | Consolidate | Combine stock creation and relationships, available quantity bounds; remove duplicated fixture keys. |
+| `tests/src/Affiliates/Unit/RankQualificationServiceTest.php` | `9fe4c470ae45eb9373ab1d039fbdeb5bf1a16dd9` | Consolidate | Share rank transition/history and replay, exact metric shape and amounts; remove redundant batch count and refresh checks. |
+| `tests/src/Signals/Feature/AffiliatesIntegrationTest.php` | `c6aceb00cac3456ad38793ce3084f1db499c1b69` | Keep | Distinct attribution, conversion, forged event and duplicate delivery behaviors. |
+| `tests/src/Communications/ActionsTest.php` | `40205f8e08c4936bc791bb7caed5af03f0807e8b` | Keep | Independent delivery mutations, suppression lifecycle, owner references and sensitive payload redaction. |
+| `tests/src/Affiliates/Unit/AttributionConversionOwnerScopingTest.php` | `7d091f57dcdc11b40b85127cac9d1c43761c8ea0` | Keep | Distinct attribution/conversion owner boundary, corruption, hidden history, statistics and beneficiary locking. |
 
 ## Resume procedure
 

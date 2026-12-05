@@ -222,6 +222,8 @@ it('exports all twelve global reference types without instance or arbitrary payl
             ->and($json)->not->toContain('source payload secret')
             ->and($json)->not->toContain('arbitrary metadata secret')
             ->and($json)->not->toContain('postcode metadata secret')
+            ->and($json)->not->toContain('relationship metadata secret')
+            ->and($json)->not->toContain('link metadata secret')
             ->and($json)->not->toContain('addresses')
             ->and(fileperms($path) & 0777)->toBe(0600);
     } finally {
