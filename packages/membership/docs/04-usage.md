@@ -124,10 +124,9 @@ use AIArmada\Membership\Actions\AcceptInvitationAction;
 AcceptInvitationAction::run($invitation, $user, $rawTokenFromRequest);
 ```
 
-Pass the raw invitation credential as the third argument whenever the host
-resolves the invitation by id or route-model binding instead of by token-hash
-lookup. Acceptance is rejected when the credential does not match the
-invitation.
+Always pass the non-empty raw invitation credential as the third argument,
+regardless of how the host resolved the invitation. Acceptance rejects invalid
+credentials and ownership invitations.
 
 Acceptance is recipient-bound on every channel. The email verifier compares
 the accepting user's email with the stored recipient. Hosts should enforce

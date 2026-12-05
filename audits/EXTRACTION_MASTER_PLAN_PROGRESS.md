@@ -20,7 +20,8 @@
 - [x] Update directly identified event tests and package docs. Regression checks distinguish delivery token from serialized event.
 - [ ] Run candidate CI; no green status claimed for changes.
 - [ ] Verify and wire Ilmu360 email channel, delivery failure recovery, exact-ref consumer callers.
-- [ ] Enforce mandatory nonempty acceptance token, lock invitee and verify contacts.
+- [x] Require nonempty matching acceptance token, lock invitee on the same database connection and reject Owner invitations at issue/accept boundaries. Updated targeted tests and docs.
+- [ ] Add verified contact state and verify after locking invitee; audit remaining callers and run concurrency tests.
 - [ ] Implement PostgreSQL partial uniqueness, typed conflicts, bidirectional invitation/application exclusion.
 - [ ] Enforce owner bootstrap/transfer/removal/demotion invariants and role revocation on subject deletion.
 - [ ] Execute PostgreSQL concurrency/rollback tests and validate Ilmu360 against exact candidate commit before merging.

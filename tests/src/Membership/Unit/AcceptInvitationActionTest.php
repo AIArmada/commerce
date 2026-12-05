@@ -40,7 +40,7 @@ beforeEach(function (): void {
         'role' => MemberRole::Admin->spatieRoleName(),
         'invited_by' => $this->inviter->getKey(),
         'expires_at' => now()->addDays(7),
-    ]));
+    ], 'known-invitation-token'));
 });
 
 it('creates invitations in the active owner scope', function (): void {
@@ -59,6 +59,7 @@ it('accepts a valid invitation', function (): void {
     AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
+        token: 'known-invitation-token',
     );
 
     expect($this->invitation->fresh())
@@ -70,11 +71,13 @@ it('rejects replaying an accepted invitation', function (): void {
     AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
+        token: 'known-invitation-token',
     );
 
     expect(fn () => AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
+        token: 'known-invitation-token',
     ))->toThrow(RuntimeException::class, 'Invitation is no longer valid.');
 
     expect($this->subject->members()->count())->toBe(1);
@@ -84,6 +87,7 @@ it('adds user as member on acceptance', function (): void {
     AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
+        token: 'known-invitation-token',
     );
 
     $this->subject->load('members');
@@ -94,6 +98,7 @@ it('dispatches MembershipInvitationAccepted event', function (): void {
     AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
+        token: 'known-invitation-token',
     );
 
     Event::assertDispatched(MembershipInvitationAccepted::class);
@@ -107,6 +112,7 @@ it('throws on expired invitation', function (): void {
     AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
+        token: 'known-invitation-token',
     );
 });
 
@@ -118,6 +124,7 @@ it('throws on revoked invitation', function (): void {
     AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
+        token: 'known-invitation-token',
     );
 });
 
@@ -129,6 +136,7 @@ it('throws on already accepted invitation', function (): void {
     AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
+        token: 'known-invitation-token',
     );
 });
 
@@ -142,6 +150,7 @@ it('rejects an accepting user who does not own the recipient identity', function
     expect(fn () => AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $otherUser,
+        token: 'known-invitation-token',
     ))->toThrow(RuntimeException::class, 'Invitation recipient identity could not be verified.');
 
     expect($this->invitation->fresh()->accepted_at)->toBeNull();
@@ -156,6 +165,7 @@ it('rolls back acceptance when role assignment fails', function (): void {
     expect(fn () => AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $userWithoutRoles,
+        token: 'known-invitation-token',
     ))->toThrow(InvalidArgumentException::class);
 
     expect($this->invitation->fresh()->accepted_at)->toBeNull()
@@ -166,7 +176,7 @@ it('does not dispatch lifecycle side effects for a rolled back host transaction'
     DB::beginTransaction();
 
     try {
-        AcceptInvitationAction::make()->handle(invitation: $this->invitation, user: $this->acceptor);
+        AcceptInvitationAction::make()->handle(invitation: $this->invitation, user: $this->acceptor, token: 'known-invitation-token');
         Event::assertNotDispatched(MembershipInvitationAccepted::class);
     } finally {
         DB::rollBack();
@@ -189,9 +199,35 @@ it('accepts invitations when membership owner scoping is disabled', function ():
     AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
+        token: 'known-invitation-token',
     );
 
     expect($this->invitation->fresh())
         ->accepted_at->not->toBeNull()
         ->accepted_by->toBe($this->acceptor->getKey());
+});
+
+it('rejects blank credentials without accepting the invitation', function (): void {
+    expect(fn () => AcceptInvitationAction::make()->handle($this->invitation, $this->acceptor, ''))
+        ->toThrow(RuntimeException::class, 'Invitation token is invalid.');
+
+    expect($this->invitation->fresh()->status)->toBe(InvitationStatus::Pending)
+        ->and($this->subject->members()->count())->toBe(0);
+});
+
+it('rejects an owner invitation even with a valid credential', function (): void {
+    $invitation = $this->withMembershipOwner(fn (): MembershipInvitation => $this->createInvitation([
+        'subject_type' => $this->subject->getMorphClass(),
+        'subject_id' => $this->subject->getKey(),
+        'recipient' => 'acceptor@app.com',
+        'role' => MemberRole::Owner->spatieRoleName(),
+        'invited_by' => $this->inviter->getKey(),
+        'expires_at' => now()->addDays(7),
+    ], 'owner-invitation-token'));
+
+    expect(fn () => AcceptInvitationAction::make()->handle($invitation, $this->acceptor, 'owner-invitation-token'))
+        ->toThrow(RuntimeException::class, 'Ownership invitations cannot be accepted through the standard flow.');
+
+    expect($invitation->fresh()->status)->toBe(InvitationStatus::Pending)
+        ->and($this->subject->members()->count())->toBe(0);
 });

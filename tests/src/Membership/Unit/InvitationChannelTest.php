@@ -178,6 +178,7 @@ it('refuses a custom channel acceptance without a trusted verifier match', funct
     expect(fn () => AcceptInvitationAction::make()->handle(
         invitation: $invitation,
         user: $acceptor,
+        token: $this->fakeChannel->deliveries[0]->token,
     ))->toThrow(RuntimeException::class, 'Invitation recipient identity could not be verified.');
 
     expect($invitation->fresh())
@@ -200,11 +201,12 @@ it('refuses acceptance when a channel has no registered verifier', function (): 
         'role' => MemberRole::Viewer->spatieRoleName(),
         'invited_by' => $this->inviter->getKey(),
         'expires_at' => now()->addDay(),
-    ]));
+    ], 'known-no-verifier-token'));
 
     expect(fn () => AcceptInvitationAction::make()->handle(
         invitation: $invitation,
         user: $acceptor,
+        token: 'known-no-verifier-token',
     ))->toThrow(RuntimeException::class, 'Invitation recipient identity could not be verified.');
 });
 
@@ -238,6 +240,7 @@ it('isolates custom channel invitations by owner', function (): void {
     expect(fn () => OwnerContext::withOwner($ownerA, fn () => AcceptInvitationAction::make()->handle(
         invitation: $invitationB,
         user: $acceptor,
+        token: $this->fakeChannel->deliveries[0]->token,
     )))->toThrow(AuthorizationException::class);
 
     expect($invitationB->fresh()->status)->toBe(InvitationStatus::Pending)

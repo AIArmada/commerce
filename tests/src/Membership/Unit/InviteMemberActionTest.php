@@ -177,3 +177,15 @@ it('refuses an invitation attributed to a non-user model', function (): void {
 
     expect($this->subject->invitations()->count())->toBe(0);
 });
+
+it('rejects ownership invitations before persistence or delivery', function (): void {
+    expect(fn () => InviteMemberAction::make()->handle(
+        $this->subject,
+        'owner@example.com',
+        MemberRole::Owner,
+        $this->inviter,
+    ))->toThrow(InvalidArgumentException::class, 'Ownership invitations are not allowed through the standard flow.');
+
+    expect(MembershipInvitation::query()->count())->toBe(0);
+    Event::assertNotDispatched(MembershipInvitationSent::class);
+});

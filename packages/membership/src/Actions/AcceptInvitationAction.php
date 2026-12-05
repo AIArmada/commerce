@@ -26,7 +26,7 @@ final class AcceptInvitationAction
         private readonly MembershipSubjectGuard $guard,
     ) {}
 
-    public function handle(MembershipInvitation $invitation, Model $user, ?string $token = null): void
+    public function handle(MembershipInvitation $invitation, Model $user, string $token): void
     {
         MembershipUserModel::assertPersisted($user);
 
@@ -55,9 +55,15 @@ final class AcceptInvitationAction
                 throw new RuntimeException('Invitation is no longer valid.');
             }
 
-            if ($token !== null && ! $lockedInvitation->matchesToken($token)) {
+            if (mb_trim($token) === '' || ! $lockedInvitation->matchesToken($token)) {
                 throw new RuntimeException('Invitation token is invalid.');
             }
+
+            if ($user->getConnection() !== $lockedSubject->getConnection()) {
+                throw new RuntimeException('Membership invitees and their subject must share a database connection.');
+            }
+
+            $user = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
             $actor = new InvitationActorData(
                 id: (string) $user->getKey(),
@@ -72,6 +78,10 @@ final class AcceptInvitationAction
 
             if ($role === null) {
                 throw new RuntimeException('Invitation contains an invalid membership role.');
+            }
+
+            if ($role === MemberRole::Owner) {
+                throw new RuntimeException('Ownership invitations cannot be accepted through the standard flow.');
             }
 
             if (! $lockedInvitation->transitionStatusTo(InvitationStatus::Accepted, $user)->save()) {

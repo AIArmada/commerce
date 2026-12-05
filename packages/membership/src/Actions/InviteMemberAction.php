@@ -42,6 +42,10 @@ final class InviteMemberAction
     ): MembershipInvitation {
         MembershipUserModel::assertPersisted($inviter);
 
+        if ($role === MemberRole::Owner) {
+            throw new InvalidArgumentException('Ownership invitations are not allowed through the standard flow.');
+        }
+
         $channelName = $channel ?? $this->channels->defaultChannelName();
         $channelDriver = $this->channels->channel($channelName);
         $recipient = $channelDriver->normalize($recipient);
