@@ -83,7 +83,7 @@ Treat these rules as stable:
 - explicit global or cross-owner access should be deliberate and greppable,
 - UI filtering is not authorization.
 
-Known exceptions (by design, documented in each package context): `organizations` (org IS the owner), `persons` (shared identity), `addressing` (shared reference data v1), `authz` (Spatie teams instead of HasOwner), `cashier` (helper only).
+Known exceptions (by design, documented in each package context): `organizations` (org IS the owner), `persons` (shared identity), `addressing` (global geography reference data only; addresses, attachments and snapshots are owner-scoped), `authz` (Spatie teams instead of HasOwner), `cashier` (helper only).
 
 ### 5. Server-side validation is mandatory
 
@@ -115,7 +115,7 @@ Use these routing rules before editing code or docs.
 | roles, permissions, scopes, wildcards, impersonation core | `authz` | `filament-authz`, `commerce-support`, `membership` |
 | authz scopes, panel/page/widget authorization, impersonation UI | `filament-authz` | `authz`, paired Filament package |
 | tenant aggregate, ownership transfer, current-org context | `organizations` | `membership`, `filament-organizations` |
-| join/invite/member-role flows for any model | `membership` | `organizations`, `authz` |
+| join/invite/member-role flows for any model | `membership` | `organizations`, `authz`, `filament-membership` |
 | member-get-member referrals, invite claims, host qualification, and two-sided referral rewards | `referrals` | `filament-referrals`, `commerce-support`, `affiliates`, `rewards`, `vouchers` |
 | referral program, invite, and reward admin UI | `filament-referrals` | `referrals` |
 | org admin UI | `filament-organizations` | `organizations`, `membership` |
@@ -161,7 +161,7 @@ Use these routing rules before editing code or docs.
 
 ## Family map
 
-- **Foundation**: `commerce-support`, `authz`, `membership`, `organizations`, `addressing`, `contacting`, `filament-authz`, `filament-commerce-support`, `filament-organizations`, `filament-addressing`, `filament-contacting`
+- **Foundation**: `commerce-support`, `authz`, `membership`, `organizations`, `addressing`, `contacting`, `filament-authz`, `filament-commerce-support`, `filament-organizations`, `filament-addressing`, `filament-contacting`, `filament-membership`
 - **Communications**: `communications`, `filament-communications`
 - **Governance and safety**: `moderation`
 - **Knowledge and references**: `references`, `filament-references`
@@ -191,7 +191,7 @@ Before shipping a change:
 The AI-oriented retrieval layer lives in:
 
 - `CONTEXT.md` — 30-second dispatch
-- `PACKAGES.md` — 60-second picker (all 69 packages, 1 line + triggers)
+- `PACKAGES.md` — 60-second picker (all packages, 1 line + triggers)
 - `llms.txt` — LLM entrypoint (points here)
 - `docs/ai/package-index.json` — lightweight greppable index (keywords, triggers, pairs, owner scope)
 - `docs/ai/package-manifests.json` — full manifest (composer names, canonical docs, related)

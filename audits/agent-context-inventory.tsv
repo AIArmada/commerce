@@ -148,12 +148,12 @@ path	bytes	blob_sha	role	identical_blob_count	claim_review
 .opencode/skills/livewire-development/reference/javascript-hooks.md	1072	d6a44170abafa12999281f94eba14799ea65817c	agent-guidance	3	pending
 .opencode/skills/pest-testing/SKILL.md	4832	da77001352d17bcad5c7e048af569d0688628138	agent-guidance	3	pending
 AGENTS.md	40050	1e958c6baccd40f0370eeb5517765810046fd98a	root-instruction	1	partial
-CONTEXT-MAP.md	11883	4c956ec2dd7a21200def95746210cfe7ac7ec315	routing	1	pending
-CONTEXT.md	2892	1edb6c7244988968f192bcbda7aa9658d3de24b1	routing	1	pending
+CONTEXT-MAP.md	11883	4c956ec2dd7a21200def95746210cfe7ac7ec315	routing	1	classified_groups_evidence_pending
+CONTEXT.md	2892	1edb6c7244988968f192bcbda7aa9658d3de24b1	routing	1	classified_groups_evidence_pending
 CONTRIBUTING.md	911	dbee6af41636ca91fc849bda8e718029291a0702	documentation-candidate	1	pending
 INSTALLATION.md	5736	531ebcc74416efe5f7cd42ca3745771ffbe24a58	documentation-candidate	1	pending
 OPEN-ISSUES.md	51431	358d5d68b3876e1b013ffd5f4c93324864a8a0f2	documentation-candidate	1	pending
-PACKAGES.md	24250	bbaecc4a759997cd06cae0f29c181fe095107248	documentation-candidate	1	pending
+PACKAGES.md	24250	bbaecc4a759997cd06cae0f29c181fe095107248	documentation-candidate	1	classified_groups_evidence_pending
 README.md	1869	ff3fb9f395c9ae620f058ce232796be6fa3fe0d9	documentation-candidate	1	pending
 audits/FINAL_REPAIR_AUDIT.md	21583	32d0a9b6b694b95369c4330537249652c04622b2	audit-or-agent-doc	1	pending
 audits/README.md	12202	60121124d9f16e803268083931d36c90c38a3716	audit-or-agent-doc	1	pending
@@ -526,7 +526,7 @@ docs/agents/domain.md	1135	44d4932d634e418564b94dee6831d50d8c832006	audit-or-age
 docs/agents/geography-verification.md	47731	940f4d6b670c07f2212f98aaffc9ade8f1cef642	audit-or-agent-doc	1	pending
 docs/agents/issue-tracker.md	832	0e8f3c5e1495b06c420c97994b2195b19649d6b1	audit-or-agent-doc	1	pending
 docs/agents/triage-labels.md	927	432115c2b69b6dda8d68529b06150843ec309218	audit-or-agent-doc	1	pending
-docs/ai/01-overview.md	5258	5c6e709c76bbbb10528e4d34c119d173f5dd3562	documentation-candidate	1	pending
+docs/ai/01-overview.md	5258	5c6e709c76bbbb10528e4d34c119d173f5dd3562	documentation-candidate	1	classified_groups_evidence_pending
 docs/chip-collect-support-questions.md	14595	ad47b4a0e474cfe5ead1253c9c04aa47741e3732	documentation-candidate	1	pending
 docs/index.md	5600	22e616d1e05d3b8fc067c552ae18151172286b11	documentation-candidate	1	pending
 docs/research/addressing-source-of-truth-implementation-plan-2026-10-15.md	59772	956fb3e178d8608922b1f613d2255e70727506ee	documentation-candidate	1	pending
@@ -543,7 +543,7 @@ docs/research/fresh-architecture.md	10163	775867bd140c0357278fc71708df2d6b514483
 docs/research/links-replacement-study.md	20348	6709f024c1e081028cdcc037d33ab8db2776aa6e	documentation-candidate	1	pending
 docs/research/marketplace-gaps-plan.md	12626	77ff62d2d8af529806a2d5439d0d8a5a632bf417	documentation-candidate	1	pending
 docs/research/membership-replacement-study.md	5492	a1100b7cf3d78813c3a951175821cc1802d9325d	documentation-candidate	1	pending
-llms.txt	2368	7dded77227aba706260394b562da83908b14da74	routing	1	pending
+llms.txt	2368	7dded77227aba706260394b562da83908b14da74	routing	1	classified_groups_evidence_pending
 packages/addressing/CONTEXT.md	5118	c35d5c3c2445678254bfae3cacc19dd8b118264b	routing	1	pending
 packages/addressing/README.md	2125	98d5392b2b254a78fe9693909679364f622f6b9d	documentation-candidate	1	pending
 packages/addressing/database/seeders/README.md	489	d30da6320d5172b4f922c10ceda0deb18c63a4c6	documentation-candidate	1	pending

@@ -4,8 +4,8 @@
   "composer": "aiarmada/addressing",
   "surface": "domain",
   "family": "foundation",
-  "status": "planned",
-  "summary": "Reusable address domain: polymorphic addresses, country/area/state/city/postcode reference data, snapshots, formatting, and import pipeline.",
+  "status": "current",
+  "summary": "Owner-scoped reusable addresses and snapshots; global geographic reference data and import pipeline.",
   "keywords": [
    "address",
    "addresses",
@@ -17,9 +17,9 @@
    "snapshot",
    "formatting"
   ],
-  "use_when": "Storing, validating, formatting, or importing addresses / geographic areas.",
-  "skip_when": "Tenant scoping (explicit non-goal in v1) or org identity \u2014 see organizations.",
-  "owner": "No owner scoping by design (v1); shared reference data.",
+  "use_when": "Storing, validating, formatting, attaching, or importing addresses / geographic areas.",
+  "skip_when": "Tenant/org identity \u2014 see organizations; contact points \u2014 see contacting.",
+  "owner": "Address, Addressable, AddressSnapshot and ResolutionGap are owner-scoped; reference geography is global. Attaching records and addresses must share owner context.",
   "paired": "filament-addressing",
   "context": "packages/addressing/CONTEXT.md",
   "overview": "packages/addressing/docs/01-overview.md"
@@ -1122,8 +1122,8 @@
   ],
   "use_when": "Join/invite flows for any model.",
   "skip_when": "Org aggregate itself \u2014 see organizations; permissions \u2014 see authz.",
-  "owner": "Owner-scoped (both models).",
-  "paired": null,
+  "owner": "Applications and invitations are owner-scoped; host-extensible membership pivots use the subject boundary.",
+  "paired": "filament-membership",
   "context": "packages/membership/CONTEXT.md",
   "overview": "packages/membership/docs/01-overview.md"
  },
@@ -1286,9 +1286,9 @@
    "slug"
   ],
   "use_when": "Citations or reference hierarchies.",
-  "skip_when": "No owner scope, no admin UI ships.",
-  "owner": "No owner scope by design.",
-  "paired": null,
+  "skip_when": "No reference or citation domain is involved.",
+  "owner": "Owner-scoped by default; disable only for an intentionally global installation.",
+  "paired": "filament-references",
   "context": "packages/references/CONTEXT.md",
   "overview": "packages/references/docs/01-overview.md"
  },
@@ -1506,5 +1506,44 @@
   "paired": "referrals",
   "context": "packages/filament-referrals/CONTEXT.md",
   "overview": "packages/filament-referrals/docs/01-overview.md"
+ },
+ {
+  "package": "filament-membership",
+  "composer": "aiarmada/filament-membership",
+  "surface": "adapter",
+  "family": "foundation",
+  "status": "current",
+  "summary": "Reusable Filament v5 relation managers for membership subjects; no panel-wide resources.",
+  "keywords": [
+   "filament",
+   "membership-ui",
+   "invitation-ui",
+   "application-ui"
+  ],
+  "use_when": "Integrating member, invitation and application relation managers into an authorized host subject resource.",
+  "skip_when": "Membership domain behavior \u2014 see membership; organization integration \u2014 see filament-organizations.",
+  "owner": "Subject authorization and scope are required; direct addition disabled by default.",
+  "paired": "membership",
+  "context": "packages/filament-membership/CONTEXT.md",
+  "overview": "packages/filament-membership/CONTEXT.md"
+ },
+ {
+  "package": "filament-references",
+  "composer": "aiarmada/filament-references",
+  "surface": "adapter",
+  "family": "knowledge-and-references",
+  "status": "current",
+  "summary": "Filament v5 reference admin: works, editions, parts, contributors and reference media.",
+  "keywords": [
+   "filament",
+   "reference-ui",
+   "bibliography"
+  ],
+  "use_when": "Administering bibliographic references from a Filament panel.",
+  "skip_when": "Reference domain behavior \u2014 see references.",
+  "owner": "Owner-scoped reference queries and policy checks; host allowlists contributor morph types.",
+  "paired": "references",
+  "context": "packages/filament-references/CONTEXT.md",
+  "overview": "packages/filament-references/docs/01-overview.md"
  }
 ]
