@@ -957,14 +957,6 @@ abstract class TestCase extends Orchestra
             });
         }
 
-        if (! Schema::hasTable('customer_customer_group')) {
-            Schema::create('customer_customer_group', function (Blueprint $table): void {
-                $table->uuid('customer_id');
-                $table->uuid('customer_group_id');
-                $table->primary(['customer_id', 'customer_group_id']);
-            });
-        }
-
         if (! Schema::hasTable('customer_segment_customer')) {
             Schema::create('customer_segment_customer', function (Blueprint $table): void {
                 $table->uuid('customer_id');

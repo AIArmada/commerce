@@ -19,13 +19,6 @@ abstract class InventoryTestCase extends TestCase
         return $providers;
     }
 
-    protected function defineDatabaseMigrations(): void
-    {
-        parent::defineDatabaseMigrations();
-
-        $this->loadMigrationsFrom(__DIR__ . '/../../../packages/inventory/database/migrations');
-    }
-
     protected function setUpDatabase(): void
     {
         parent::setUpDatabase();

@@ -100,7 +100,7 @@ Follow-up at `67a8eb59fedf6a30a0247ffb43cb2fbde5ac91a8`: 50 additional complete 
 | `tests/src/FilamentAddressing/FilamentAddressingTestCase.php` | `5d6ff767b31c45cc2d1fe795a728974458857b21` | Retain | Enables address/snapshot resources and substitutes panel. |
 | `tests/src/FilamentSignals/FilamentSignalsTestCase.php` | `b91ea7c74b699a348bd89198c913b1720c6e0dd6` | Retain | Registers UI providers over signals harness. |
 | `tests/database/migrations/create_carts_table.php` | `8f89eab07d30fcca1657bb0c593f1ae7b43b632f` | Retain | Fixture storage schema including version and scope uniqueness; usage verification pending. |
-| `tests/src/Inventory/InventoryTestCase.php` | `95ea71889c85e4f8c3957fa981652b15745f09d8` | Simplify | Remove pass-through setUp override; retain actual provider, migrations and dedicated fixture table. |
+| `tests/src/Inventory/InventoryTestCase.php` | `6c485432cf9c78c10ecaf30e6b0ad4a375c6b6a5` | Simplify | Remove pass-through setUp override; retain actual provider, migrations and dedicated fixture table. |
 | `tests/Support/CreativeRaceFilesystemAdapter.php` | `14fb9d95a6a92ef463d4f8eadfe91068083c02ba` | Retain | Independent filesystem synchronization gate for race tests. |
 | `tests/src/CompositeCheckout/CompositeCheckoutTestCase.php` | `a1504d67638a4ffc8111d5da971b5c558da15a89` | Retain | Real provider integration including ordering-dependent action registration. |
 | `tests/src/CashierChip/CashierChipWithStripeTestCase.php` | `2f8e6da0250c031f788cdeb1859d1317463eaacc` | Retain | Dual-provider migration isolation; distinct from CHIP-only harness. |
@@ -177,7 +177,7 @@ Follow-up at `f846b17dcc7f5d85ed1f53da7da48fdef5dad90b`: all 22 remaining suppor
 | `tests/src/Rewards/Ledgers/Support/RewardLedgerFixtures.php` | `fc4b9556c535a56db80ea4bdf1bbc75d08bf8dfe` | Retain | Coherent reward policy/consent/source snapshots, lifecycle fixtures and distinct owned/global setup; retain. |
 | `tests/src/Signals/SignalsEngineTestCase.php` | `45ba1389cdcb1e50f1e4a540aad76795a89393bf` | Retain | Two physical connections and explicit isolation-level control; retain. |
 | `tests/src/Support/PostgresOrderSplitEnvironment.php` | `d28e88b21b47ae516e2b5f46f6e62b23e49b2bb5` | Retain | Separate orders and child databases, real migrations and restoration; retain cross-database regression harness. |
-| `tests/src/TestCase.php` | `69c7d03a5712843fbfcff45bd8a96aa78cf16d3f` | Simplify/strengthen | Remove obsolete is_guest repair: both the loaded canonical customers base migration and local fallback table already define is_guest. Retain remaining fixture schemas pending separate schema-parity verification. |
+| `tests/src/TestCase.php` | `a654031be2079427cc2fd01ce5b59dd482bf8535` | Simplify/strengthen | Remove obsolete is_guest repair: both the loaded canonical customers base migration and local fallback table already define is_guest. Retain remaining fixture schemas pending separate schema-parity verification. |
 
 ## Usage verification follow-up
 
@@ -195,3 +195,12 @@ At `d84340f37d34f1e3161519c0e3cc89d10ea14a01`, scanned all 59 Cashier and 96 CHI
 | `tests/database/migrations/create_vouchers_tables.php` | `ae68d0a590a350287af6358b7ba87914922a49c3` | Remove | Obsolete integer IDs and decimal amounts conflict with canonical UUID and integer minor-unit schema; root and voucher engine load canonical migrations. |
 
 Verified live references at the same head (retain): ChiplessBillableUser in `tests/src/Cashier/Unit/GatewaysTest.php`; CustomTupleRecord, OwnerKeySubscription, OwnerScopedBillableUser, PlainOwnerScopedRecord, ShadowSubscription and UnscopedRecord in `tests/src/Cashier/Unit/OwnerScopedQueryTest.php`; CustomersTestOwner in `tests/src/Customers/CustomerResolverTest.php`; FilamentAddressingPanelUser in `tests/src/FilamentAddressing/AddressCanonicalDetailsTest.php`; FilamentFeedbackTestCase in `tests/src/FilamentFeedback/Unit/WidgetsTest.php`. Retain ShadowUser as the ShadowSubscription relationship target. No test declarations or production files changed. Current support inventory expected 138 files; 16 baseline removals accounted for. Further fixture usage and shared root schema parity review remain open.
+
+## Shared schema follow-up
+
+At `76da312613de7777def9e5e912cdbad12ac06d71`, compared the six canonical customer base migrations against root test setup, examined root migration and provider registration, and checked six specialized test bases. Removed the duplicate InventoryTestCase migration registration (the parent already loads that exact directory), and removed the obsolete root-only customer_customer_group pivot. Indexed reference search found only its declaration; all 950 PR file patches were checked for newly added references and none were found. The canonical membership pivot is customer_group_members. Retained the distinct InventoryServiceProvider registration and inventory_test_products fixture. The PersonsTestCase overrides root migration loading, so the six customer fallback definitions are not assumed unreachable; canonical schema replacement and other copied schemas need runtime verification. No conventional test declarations changed.
+
+| Path | Reviewed/final blob | Decision | Rationale |
+| --- | --- | --- | --- |
+| `tests/src/Inventory/InventoryTestCase.php` | `6c485432cf9c78c10ecaf30e6b0ad4a375c6b6a5` | Simplify | Remove redundant migration registration already inherited from root. |
+| `tests/src/TestCase.php` | `a654031be2079427cc2fd01ce5b59dd482bf8535` | Simplify | Remove unused obsolete customer_customer_group pivot; retain canonical group_members and other fixtures. |
