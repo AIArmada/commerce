@@ -50,7 +50,11 @@ def validate(inventory, claims):
     for path, _, _, _, _, review in inventory:
         if (review == "pending") == (path in covered):
             raise ValueError(f"Inventory/claim status mismatch: {path}")
+    pending_guidance = sorted(row[0] for row in inventory if row[3] == "agent-guidance" and row[0] not in covered)
+    if pending_guidance:
+        raise ValueError("Missing agent-guidance claim groups: " + ", ".join(pending_guidance))
     return {
+        "pending_agent_guidance_files": len(pending_guidance),
         "candidate_files": len(paths),
         "candidate_bytes": sum(int(row[1]) for row in inventory),
         "files_with_claim_groups": len(covered),
