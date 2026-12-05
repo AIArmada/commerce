@@ -2835,6 +2835,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Signals/Feature/AffiliateLifecycleIntegrationTest.php` | `36df239e3960a9dcbf57dba3de57436dabb56e83` | Consolidate | Parameterize absent and ambiguous property routing with all three lifecycle outputs and strict recorder calls; preserve zero persisted events in both variants. Retain all distinct source, owner enforcement, privacy, deduplication, transaction timing and forged-reference regressions. |
 
+| `tests/src/Signals/Feature/CommerceSignalFailureIsolationTest.php` | `1f4f75f43cbf0004c520a13c2fa754277cf69f31` | Consolidate | Share a single malformed automatic dispatch across reporting, later-listener continuation and ambient-owner restoration assertions; retain strict direct calls, active overrides, every independent outer transaction, commit/rollback, connection replacement, savepoint, retry and alert isolation regression. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
