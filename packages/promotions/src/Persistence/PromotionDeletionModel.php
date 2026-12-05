@@ -8,9 +8,10 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
-trait DeletesPromotionAtomically
+abstract class PromotionDeletionModel extends Model
 {
     public function delete(): ?bool
     {
