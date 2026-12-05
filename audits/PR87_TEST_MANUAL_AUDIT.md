@@ -11,18 +11,18 @@
 
 ## Coverage
 
-Reviewed **989/2410** files; 1421 pending. Full coverage is not claimed.
+Reviewed **1004/2410** files; 1406 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 310 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 5 | 54 | In progress |
-| Affiliates | 13 | 135 | In progress |
+| Affiliates | 14 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
-| Cart | 13 | 101 | In progress |
+| Cart | 15 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
-| CashierChip | 16 | 62 | In progress |
+| CashierChip | 17 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 23 | 94 | In progress |
 | CommerceSupport | 22 | 76 | In progress |
@@ -34,8 +34,8 @@ Reviewed **989/2410** files; 1421 pending. Full coverage is not claimed.
 | Csuite | 1 | 1 | Reviewed |
 | Customers | 2 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
-| Docs | 10 | 36 | In progress |
-| Engagement | 5 | 21 | In progress |
+| Docs | 13 | 36 | In progress |
+| Engagement | 6 | 21 | In progress |
 | Events | 51 | 81 | In progress |
 | Feedback | 2 | 15 | In progress |
 | FilamentAddressing | 6 | 16 | In progress |
@@ -77,9 +77,9 @@ Reviewed **989/2410** files; 1421 pending. Full coverage is not claimed.
 | FilamentVouchers | 14 | 31 | In progress |
 | Growth | 3 | 36 | In progress |
 | Inventory | 22 | 98 | In progress |
-| Jnt | 8 | 57 | In progress |
+| Jnt | 9 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
-| Membership | 6 | 24 | In progress |
+| Membership | 7 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
 | Orders | 18 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
@@ -92,11 +92,11 @@ Reviewed **989/2410** files; 1421 pending. Full coverage is not claimed.
 | Rewards | 0 | 36 | Pending |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 23 | 73 | In progress |
-| Signals | 8 | 70 | In progress |
+| Signals | 9 | 70 | In progress |
 | Tax | 5 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
-| Ticketing | 8 | 25 | In progress |
-| Vouchers | 5 | 56 | In progress |
+| Ticketing | 9 | 25 | In progress |
+| Vouchers | 8 | 56 | In progress |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -1174,6 +1174,22 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Communications/CommunicationsManagerTest.php` | `81913d984ea1cf89e4adc02a67a460e949cd533d` | Keep | Real notification manager creates a persisted record; custom table mapping contract. |
 | `tests/src/Ticketing/PassTransferOwnerScopeTest.php` | `b9cd779bde94368a3d813fbd0b8850bea47ffb58` | Keep | Model-disabled scope and custom owner-column authorization guard with positive and negative controls. |
 | `tests/src/Vouchers/Unit/VoucherTypeEnumTest.php` | `0f5f97c505f469fcdefa0dbbae5397291af91280` | Consolidate | Canonical type matrix now includes exact descriptions for all seven values, retaining partition and execution semantics. |
+
+| `tests/src/Affiliates/Unit/PayoutMinimumsSettingsTest.php` | `d164b529c1d4c4e31827383aeef53791f500f97a` | Consolidate | Settings group and migration defaults use the same loaded settings contract; preserve config fallback and saved precedence. |
+| `tests/src/Docs/Unit/Models/DocEmailTemplateTest.php` | `5db941359ef8f8b0847e5b3a4a984e80e80f8a62` | Keep | Real owner-scoped slug uniqueness and one-pass malformed placeholder rendering. |
+| `tests/src/Cart/Feature/Conditions/ConditionResolverTest.php` | `769b4fb4f68b8cd0e913fc5f2aaaf0e552984ac3` | Keep | Interface conversion, registered callback and unsupported input exception. |
+| `tests/src/Docs/Unit/Models/DocVersionTest.php` | `f12810a921a0c629f3323cc0cdd2a34eca8b2732` | Consolidate | Diff only reads snapshots, so avoid two persisted document/version factories; preserve restore and foreign-owner guard. |
+| `tests/src/Jnt/Unit/OrderBuilderTest.php` | `ef27afa7b8cb788a94e4de9a308ac896b788016a` | Keep | Actual external payload mapping including integer monetary conversion, insurance and COD. |
+| `tests/src/Signals/Unit/Models/SignalsAuditingAndActivityCoverageTest.php` | `087fa1e77f0446ef2557e7ac1775584b4bd9391c` | Keep | Already consolidated control-plane and deliberately unaudited high-volume telemetry model contracts. |
+| `tests/src/Vouchers/Unit/VoucherDataMoneyTest.php` | `32b971027e8084c1a2b54a68f911711b6c62c088` | Keep | All float-rejection fields, noncanonical alias rejection, immutable snapshot round trip. |
+| `tests/src/Membership/Unit/MembershipCommandsTest.php` | `4770edf50ee00d17f5bfd3e408583998f3a399fd` | Consolidate | Canonical command and absence of host pivot generator share command registry lookup; preserve sync and pruning behavior. |
+| `tests/src/Vouchers/Unit/VoucherExceptionsTest.php` | `cdda104f0c51361d8662fefd86a4565b39b9d1e8` | Consolidate | One exception matrix preserves each concrete type and exact distinct public error message. |
+| `tests/src/Cart/Feature/OwnerFillableTest.php` | `85ead6c52045baf75cf226ee3952b91af0ccd43d` | Keep | Mass assignment cannot spoof owner for cart or condition; verifies actual assigned owner. |
+| `tests/src/Vouchers/Unit/Compound/CompoundEnumsTest.php` | `3e05551015bf60974b6c581159288ae73c83b665` | Keep | Complete distinct enum metadata and composite predicates already consolidated. |
+| `tests/src/Ticketing/Feature/PassLifecycleEventsTest.php` | `5688215710bb79355f5ec6892985ce5291e461bc` | Consolidate | Eliminate unused shared pass creation for void and expiry; preserve each distinct lifecycle event. |
+| `tests/src/Engagement/ResponseServiceTest.php` | `b6cc8238d885f5d54bb3ed176004bddf9c5494f3` | Consolidate | Response creation and update use a single persisted identity with exact active row; preserve cancelled restoration and privacy cases. |
+| `tests/src/CashierChip/Unit/ListenersTest.php` | `696231ca9cbea58163069995cea74b00662a7815` | Keep | Paid event without token and separate payment method token update. |
+| `tests/src/Docs/Feature/DocumentApprovalRequestsTest.php` | `da26a25d4e5f03aae554ad55d0546dc7d0eab33c` | Keep | Request/remove behavior, expired input, settled evidence rollback and other document rejection. |
 
 ## Resume procedure
 

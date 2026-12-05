@@ -28,8 +28,8 @@ test('doc version restore', function (): void {
 });
 
 test('doc version diff', function (): void {
-    $v1 = DocVersion::factory()->create(['snapshot' => ['field' => 'Old Value', 'static' => 'Same']]);
-    $v2 = DocVersion::factory()->create(['snapshot' => ['field' => 'New Value', 'static' => 'Same']]);
+    $v1 = new DocVersion(['snapshot' => ['field' => 'Old Value', 'static' => 'Same']]);
+    $v2 = new DocVersion(['snapshot' => ['field' => 'New Value', 'static' => 'Same']]);
 
     $diff = $v2->diff($v1);
 
