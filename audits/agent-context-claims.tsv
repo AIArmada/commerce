@@ -45,9 +45,9 @@ AGENTS.md	361,548,563	PHPStan level 6 and explicit override	restates_code	phpsta
 .ai/guidelines/filament.blade.php	4	Filament target major and v4 examples	restates_code	Composer requires v5.11.1; do not assume v4 API compatibility	candidate
 .ai/guidelines/filament.blade.php	5-6	Official plugin and action choices	irreducible_judgment	Dependency constraints and API lint can enforce specific choices	candidate
 .ai/guidelines/filament.blade.php	9	Tenant enforcement at UI boundaries	mechanically_enforceable	Owner isolation integration probes required	candidate
-.ai/guidelines/filament.blade.php	14-23,26-33,36-43	Navigation config and getters	mechanically_enforceable	AST/config check; not yet verified	candidate
+.ai/guidelines/filament.blade.php	14-23,26-33,36-43	Navigation config and getters	mechanically_enforceable	Token-aware check-filament-navigation.php rejects static declarations and literal flat config keys; inherited getters and config-backed sort semantics still require coverage	partial
 .ai/guidelines/filament.blade.php	46	CommerceNavigation runtime override semantics	restates_code	Inspect implementation and tests before deletion; consumer guidance distinct	candidate
-.ai/guidelines/filament.blade.php	49-50	Manual navigation grep	mechanically_enforceable	Replace with config/AST check	candidate
+.ai/guidelines/filament.blade.php	49-50	Manual navigation grep	mechanically_enforceable	Token-aware check-filament-navigation.php and 19 fixtures enforce static declarations and literal flat return-array navigation_group keys; nested Events override preserved; CI pending	pruned mechanically enforced portions
 .ai/guidelines/general.blade.php	3,7-8,11-13	Interaction, planning and ambiguity	irreducible_judgment	Conversation-specific; ablate	candidate
 .ai/guidelines/general.blade.php	16-18,21-26	Architecture-first and surgical change shape	irreducible_judgment	Diff scope and design tradeoffs; ablate	candidate
 .ai/guidelines/general.blade.php	29-35	Evidence and regression-first change process	irreducible_judgment	Automate behavioral checks where specified; intent remains contextual	candidate

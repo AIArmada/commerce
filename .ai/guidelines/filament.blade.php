@@ -22,7 +22,7 @@ Every `filament-*` package MUST use a nested `navigation.group` key in its confi
 Settings pages use `navigation.settings_group` instead of `navigation.group`.
 
 ### Resource/Page Standard
-Every Resource or Page MUST use `getNavigationGroup()` reading from config. Do NOT use the `$navigationGroup` static property:
+Every Resource or Page MUST use `getNavigationGroup()` reading from config:
 
 ```php
 public static function getNavigationGroup(): string | UnitEnum | null
@@ -45,5 +45,4 @@ public static function getNavigationSort(): ?int
 The `CommerceNavigation` engine (from `commerce-support`) supports overriding any navigation setting at runtime via `commerce-support.filament.navigation.items.{FQCN}`. Config-driven navigation is the foundation that makes this work — the engine reads a resource's config default, then merges runtime overrides on top.
 
 ## Verification
-- Verify no static `$navigationGroup` remains: `rg "static.*\\\$navigationGroup" packages/filament-*/src`
-- Verify config uses nested key: `rg "'navigation_group'" packages/filament-*/config` (should be empty)
+- Run `php .github/scripts/check-filament-navigation.php`.

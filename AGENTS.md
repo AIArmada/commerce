@@ -190,7 +190,7 @@ Settings pages use `navigation.settings_group` instead of `navigation.group`.
 
 ### Resource/Page Standard
 
-Every Resource or Page MUST use `getNavigationGroup()` reading from config. Do NOT use the `$navigationGroup` static property:
+Every Resource or Page MUST use `getNavigationGroup()` reading from config:
 
 ```php
 public static function getNavigationGroup(): string | UnitEnum | null
@@ -216,8 +216,7 @@ The `CommerceNavigation` engine (from `commerce-support`) supports overriding an
 
 ## Verification
 
-- Verify no static `$navigationGroup` remains: `rg "static.*\$navigationGroup" packages/filament-*/src`
-- Verify config uses nested key: `rg "'navigation_group'" packages/filament-*/config` (should be empty)
+- Run `php .github/scripts/check-filament-navigation.php`.
 
 === .ai/general rules ===
 
