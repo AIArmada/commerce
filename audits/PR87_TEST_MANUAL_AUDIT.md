@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **282/2414** files; 2132 pending. Full coverage is not claimed.
+Reviewed **293/2414** files; 2121 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -55,7 +55,7 @@ Reviewed **282/2414** files; 2132 pending. Full coverage is not claimed.
 | FilamentFeedback | 5 | 5 | Reviewed |
 | FilamentGrowth | 1 | 6 | In progress |
 | FilamentInventory | 0 | 13 | Pending |
-| FilamentJnt | 0 | 11 | Pending |
+| FilamentJnt | 11 | 11 | Reviewed |
 | FilamentLinks | 2 | 2 | Reviewed |
 | FilamentMembership | 3 | 3 | Reviewed |
 | FilamentOrders | 0 | 13 | Pending |
@@ -412,6 +412,18 @@ Removed after full review: `tests/src/FilamentPricing/Unit/Resources/PriceListRe
 | `tests/src/FilamentPricing/Unit/Resources/ResourceOwnerScopingTest.php` | `d763d533e0477fe4497348016b651fb31a090244` | Keep | Actual resource query owner filtering and explicit global context requirement. |
 | `tests/src/FilamentPricing/Unit/Support/CatalogReferenceTest.php` | `7e47afe46b4bfd90ac04ff5f3ed645a2a2c757eb` | Strengthen | Assert exact validated IDs alongside morph types; preserve invalid type, missing and foreign record rejection. |
 | `tests/src/FilamentPricing/Unit/Widgets/PricingStatsWidgetTest.php` | `748d62cc797a7d5627521c8327a9d0de26cf82af` | Keep | Exact labels, counts, use totals, active filtering and global suppression; distinct from include-global cross-tenant case. |
+
+| `tests/src/FilamentJnt/Feature/RenderingGuardsTest.php` | `fcc1f60b3ca991cd8f17abede060460bc513eefa` | Strengthen | Verify remapping returns a changed status after mutation; assert actual event memoized value and calls. |
+| `tests/src/FilamentJnt/Feature/ResourceOwnerScopingTest.php` | `c0417d27183c2d1bd73dc4ff2286bca5a3fb9741` | Consolidate | Reuse actual linked global, owned and foreign fixtures for both include-global modes; assert exact allowed IDs under strict scope. Preserve orphan and unresolved-owner checks. |
+| `tests/src/FilamentJnt/Unit/Actions/CancelOrderActionTest.php` | `c2a10371466eeefa078e659d6fec873b7dc96df6` | Consolidate | Use six invalid payload datasets with no domain mutation and exact notification; replace reflective invalid input checks; verify visibility even for authorized actor; preserve success, failure and owner authorization. |
+| `tests/src/FilamentJnt/Unit/Actions/PrintAwbActionAuthorizationTest.php` | `37629f418dbf61a67bc056b9f3d74e8e81746648` | Keep | Global guard, JS escaping, invalid inline PDF, unsafe URL and mismatched carrier identity. |
+| `tests/src/FilamentJnt/Unit/Actions/SyncTrackingActionPollingTest.php` | `21b86d18a039170c7a8aca41b2d5c4c921480268` | Keep | Real carrier request debounce at application boundary. |
+| `tests/src/FilamentJnt/Unit/Actions/SyncTrackingActionTest.php` | `6d98c4233ea57b6f121ff39998140e9c1740b3df` | Strengthen | Verify exact persisted order ID passed to sync domain action; ensure unauthenticated action cannot call domain. |
+| `tests/src/FilamentJnt/Unit/CoverageBoostTest.php` | `2d99b8e676bda67db8f4d6392dc5c846736caf48` | Keep | Actual resource rendering smoke and persisted infolist limit checks; broader resource surface is distinct from owner query guards. |
+| `tests/src/FilamentJnt/Unit/FilamentJntPluginTest.php` | `240f6613d3329c248cb73cefaea1847ff90992e6` | Keep | Real panel registry, config and fluent toggle paths. |
+| `tests/src/FilamentJnt/Unit/ServiceProviderTest.php` | `6904f65f880ac4bfaa83e9704f7006518fee3f02` | Keep | Exact package metadata and container singleton wiring; separate from panel registration. |
+| `tests/src/FilamentJnt/Unit/Tables/NormalizedStatusFilterTest.php` | `654366f98853737d1a422d6c9bd7027e49ad7f51` | Strengthen | Add actual non-delivered event as negative control against delivered filtering; preserve invalid filter inputs. |
+| `tests/src/FilamentJnt/Unit/Widgets/JntStatsWidgetTest.php` | `b9e53a7eb81c594c6c428bd9fce6a7c52b900768` | Strengthen | Replace trivial persisted model assertion with exact delivered, pending and problem aggregates while preserving all owner mode totals. |
 
 ## Resume procedure
 

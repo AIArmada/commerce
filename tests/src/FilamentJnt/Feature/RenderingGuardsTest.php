@@ -21,7 +21,7 @@ it('memoizes normalized status per model instance', function (): void {
     $mapper->shouldReceive('resolve')->andReturnUsing(function () use (&$mapperCalls): TrackingStatus {
         $mapperCalls++;
 
-        return TrackingStatus::Delivered;
+        return $mapperCalls === 1 ? TrackingStatus::Delivered : TrackingStatus::InTransit;
     });
     app()->instance(JntStatusMapper::class, $mapper);
 
@@ -32,7 +32,7 @@ it('memoizes normalized status per model instance', function (): void {
 
     $order->last_status = 'Out for delivery';
 
-    expect($order->getNormalizedStatus())->toBe(TrackingStatus::Delivered)
+    expect($order->getNormalizedStatus())->toBe(TrackingStatus::InTransit)
         ->and($mapperCalls)->toBe(2);
 
     Mockery::close();
@@ -53,10 +53,9 @@ it('memoizes tracking event status per model instance', function (): void {
     });
     app()->instance(JntStatusMapper::class, $mapper);
 
-    $event->getNormalizedStatus();
-    $event->getNormalizedStatus();
-
-    expect($mapperCalls)->toBe(1);
+    expect($event->getNormalizedStatus())->toBe(TrackingStatus::Delivered)
+        ->and($event->getNormalizedStatus())->toBe(TrackingStatus::Delivered)
+        ->and($mapperCalls)->toBe(1);
 
     Mockery::close();
 });
