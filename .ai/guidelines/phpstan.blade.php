@@ -4,7 +4,7 @@
 - Analyse per package, for example `packages/<pkg>/src`, not repo-wide.
 
 ## Rules
-- Do not add new `ignoreErrors` entries unless root-cause fixes are exhausted.
+- Verify the root analysis policy with `python3 .github/scripts/check-skill-commands.py`.
 
 ## Runtime Extensions
 - Before removing a method that static analysis reports as undefined, verify runtime extension sources first.

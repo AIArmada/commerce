@@ -94,7 +94,7 @@ AGENTS.md	361,548,563	PHPStan level 6 and explicit override	restates_code	phpsta
 .ai/guidelines/packages.blade.php	21	Integer minor units and currency	mechanically_enforceable	Typed money API and rounding/money probes	candidate
 .ai/guidelines/packages.blade.php	22	Use shared money primitives	mechanically_enforceable	Static boundary check and existing MoneyNormalizerTest/MoneyFormatterTest; not comprehensive	candidate
 .ai/guidelines/phpstan.blade.php	5,16	Scoped analysis command	mechanically_enforceable	Composer test:phpstan and CI; no hardcoded override	candidate
-.ai/guidelines/phpstan.blade.php	8	Avoid new ignoreErrors	mechanically_enforceable	Diff-aware config lint; not implemented	candidate
+.ai/guidelines/phpstan.blade.php	8	Avoid new ignoreErrors	mechanically_enforceable	check-skill-commands.py requires root PHPStan level 8, unmatched-error reporting and only missingType.generics; checks root Composer invocation and rejects alternate structure; fixtures added; CI pending	pruned mechanically enforced portions
 .ai/guidelines/phpstan.blade.php	11-13	Runtime extensions and root cause diagnosis	irreducible_judgment	PHPStan stubs/extension tests where available	candidate
 .ai/guidelines/spatie.blade.php	4-10	Preferred vendor package selection	irreducible_judgment	Composer lock encodes existing choices, not future architectural selection	candidate
 .ai/guidelines/test.blade.php	4-6,18-20,23-24	Parallel test commands and coverage	mechanically_enforceable	composer test:pest and CI already invoke Pest --parallel; local invocations not controlled	candidate

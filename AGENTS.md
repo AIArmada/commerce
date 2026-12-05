@@ -529,7 +529,7 @@ final readonly class CancelOrderController
 
 ## Rules
 
-- Do not add new `ignoreErrors` entries unless root-cause fixes are exhausted.
+- Verify the root analysis policy with `python3 .github/scripts/check-skill-commands.py`.
 
 ## Runtime Extensions
 

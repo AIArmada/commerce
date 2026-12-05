@@ -1,6 +1,7 @@
 import json
 import pathlib
 import re
+import shlex
 import sys
 import unittest
 
@@ -52,7 +53,93 @@ def installation_baseline(root):
     return {"laravel": int(laravel.group(1)), "postgresql": int(postgres.pop())}
 
 
+
+def phpstan_policy_violations(source, command):
+    errors = []
+    sections = {}
+    current = None
+    saw_parameters = False
+    for number, line in enumerate(source.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not saw_parameters:
+            if line != "parameters:":
+                errors.append(f"line {number}: expected canonical parameters block; external includes are not allowed")
+                break
+            saw_parameters = True
+            continue
+        match = re.fullmatch(r"    ([A-Za-z][A-Za-z0-9]*):(?:[ ]*(.*))?", line)
+        if match:
+            name, value = match.groups()
+            if name in sections:
+                errors.append(f"line {number}: duplicate PHPStan parameter {name}")
+            current = name
+            sections[name] = [value or ""]
+        elif current is not None and line.startswith("        ") and "\t" not in line:
+            sections[current].append(line.strip())
+        else:
+            errors.append(f"line {number}: unsupported PHPStan configuration structure")
+    if sections.get("level") != ["8"]:
+        errors.append("root PHPStan level must be 8")
+    if sections.get("reportUnmatchedIgnoredErrors") != ["true"]:
+        errors.append("PHPStan must report unmatched ignored errors")
+    ignores = sections.get("ignoreErrors", [])
+    if len(ignores) != 2 or ignores[0] != "" or not re.fullmatch(
+        r"""- identifier: (?:'missingType\.generics'|"missingType\.generics"|missingType\.generics)""",
+        ignores[1],
+    ):
+        errors.append("root PHPStan ignoreErrors must contain only identifier missingType.generics")
+    if any(key in sections for key in ("customRulesetUsed", "ignoreErrors!", "checkMissingIterableValueType")):
+        errors.append("root PHPStan must use its standard level-based ruleset")
+    try:
+        args = shlex.split(command) if isinstance(command, str) else []
+    except ValueError:
+        args = []
+    if args[:2] != ["phpstan", "analyse"] or any(
+        not re.fullmatch(r"--memory-limit=\d+[KMG]?|--no-progress", arg)
+        for arg in args[2:]
+    ):
+        errors.append("Composer test:phpstan must run root analysis without level, config or path overrides")
+    return errors
+
+
 class CommandTests(unittest.TestCase):
+    def test_root_phpstan_policy(self):
+        source = """parameters:
+    paths:
+        - packages
+    level: 8
+    reportUnmatchedIgnoredErrors: true
+    ignoreErrors:
+        - identifier: 'missingType.generics'
+"""
+        command = "phpstan analyse --memory-limit=2G"
+        self.assertEqual(phpstan_policy_violations(source, command), [])
+        for changed in (
+            source.replace("level: 8", "level: 6"),
+            source.replace("level: 8", "level: 8\n    level: 0"),
+            source.replace("reportUnmatchedIgnoredErrors: true", "reportUnmatchedIgnoredErrors: false"),
+            source.replace("missingType.generics", "argument.type"),
+            source + "        - identifier: argument.type\n",
+            source + "          path: packages/cart\n",
+            "includes:\n    - baseline.neon\n" + source,
+            source + "    customRulesetUsed: true\n",
+            source.replace("    level: 8", "    'level': 8"),
+            source.replace("    ignoreErrors:", "    ignoreErrors: []"),
+        ):
+            with self.subTest(source=changed):
+                self.assertTrue(phpstan_policy_violations(changed, command))
+        for changed in (
+            command + " --level=6",
+            command + " -c other.neon",
+            command + " packages/cart/src",
+            command + " --generate-baseline",
+            ["phpstan analyse", "echo done"],
+            "echo skipped",
+        ):
+            with self.subTest(command=changed):
+                self.assertTrue(phpstan_policy_violations(source, changed))
+
     def test_reject_overrides(self):
         for command in (
             "vendor/bin/phpstan analyse --level=6",
@@ -90,6 +177,13 @@ def main():
     if not paths:
         raise RuntimeError("No first-party skills found")
     failed = False
+    root_manifest = json.loads((root / "composer.json").read_text(encoding="utf-8"))
+    for error in phpstan_policy_violations(
+        (root / "phpstan.neon").read_text(encoding="utf-8"),
+        root_manifest.get("scripts", {}).get("test:phpstan"),
+    ):
+        print(f"PHPStan policy: {error}", file=sys.stderr)
+        failed = True
     for path in paths:
         for line in violations(path.read_text(encoding="utf-8")):
             print(f"{path.relative_to(root)}:{line}: use the configured PHPStan level; remove the command-line override", file=sys.stderr)
