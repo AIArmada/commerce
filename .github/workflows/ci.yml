@@ -38,7 +38,9 @@ jobs:
           python3 .github/scripts/test-package-routing.py
           python3 .github/scripts/check-package-routing.py
       - name: Validate agent context audit ledger
-        run: python3 .github/scripts/check-agent-context-ledger.py
+        run: |
+          python3 .github/scripts/test-agent-context-ledger.py
+          python3 .github/scripts/check-agent-context-ledger.py
       - name: Verify first-party skill commands
         run: python3 .github/scripts/check-skill-commands.py
       - uses: dorny/paths-filter@v4

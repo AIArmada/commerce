@@ -9,6 +9,8 @@ on:
       - 'audits/agent-context-inventory.tsv'
       - 'audits/agent-context-claims.tsv'
       - '.github/scripts/check-agent-context-ledger.py'
+      - '.github/scripts/test-agent-context-ledger.py'
+      - 'audits/agent-context-preregistration.json'
       - '.github/workflows/agent-context-baseline.yml'
 
 permissions:
@@ -51,6 +53,7 @@ jobs:
           persist-credentials: false
       - name: Verify score gate and preserve coordinator fixtures
         run: |
+          python3 .github/scripts/test-agent-context-ledger.py
           node audits/agent-context-eval/score.test.mjs
           mkdir -p "$RUNNER_TEMP/agent-context"
           cp audits/agent-context-eval/{AuthzSuperAdminProbe.php,read-probes.py} "$RUNNER_TEMP/agent-context/"

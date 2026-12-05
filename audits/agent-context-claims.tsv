@@ -37,7 +37,7 @@ AGENTS.md	361,548,563	PHPStan level 6 and explicit override	restates_code	phpsta
 .ai/guidelines/development.blade.php	8-10	No local launchers, credentials or machine paths	mechanically_enforceable	Tracked-file and secret/path lint; not implemented	candidate
 .ai/guidelines/development.blade.php	13	Immutable dates	mechanically_enforceable	Type/AST check for mutable date creation with explicit reviewed exceptions	candidate
 .ai/guidelines/development.blade.php	16-17	No compatibility code by default	irreducible_judgment	Deprecation/alias lint only catches subsets	candidate
-.ai/guidelines/docs.blade.php	4-6	Documentation paths and frontmatter	mechanically_enforceable	Manifest-derived structure check; not implemented	candidate
+.ai/guidelines/docs.blade.php	4-6	Canonical documentation paths, presence and nonempty title	mechanically_enforceable	check-package-routing.py canonical_layout_errors and canonical_doc_errors; test-package-routing.py fixtures and prior CI; directory deletion loophole now rejected, latest CI pending	pruned mechanically enforced portions
 .ai/guidelines/docs.blade.php	9	Executable examples	mechanically_enforceable	Compile/run examples against owning API; not implemented	candidate
 .ai/guidelines/docs.blade.php	10	Relative links	mechanically_enforceable	Markdown link validator; not implemented	candidate
 .ai/guidelines/docs.blade.php	11,14	Breaking-change explanation and useful callouts	irreducible_judgment	Consumer-facing value must be reviewed separately	candidate

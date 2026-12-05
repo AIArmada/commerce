@@ -71,7 +71,12 @@ def validate(inventory, claims):
     pending_guidance = sorted(row[0] for row in inventory if row[3] == "agent-guidance" and row[0] not in covered)
     if pending_guidance:
         raise ValueError("Missing agent-guidance claim groups: " + ", ".join(pending_guidance))
+    duplicate_groups = {blob: count for blob, count in counts.items() if count > 1}
+    blob_sizes = {row[2]: int(row[1]) for row in inventory}
     return {
+        "identical_blob_groups": len(duplicate_groups),
+        "redundant_blob_instances": sum(count - 1 for count in duplicate_groups.values()),
+        "redundant_blob_bytes": sum((count - 1) * blob_sizes[blob] for blob, count in duplicate_groups.items()),
         "pending_agent_guidance_files": len(pending_guidance),
         "candidate_files": len(paths),
         "candidate_bytes": sum(int(row[1]) for row in inventory),
@@ -134,14 +139,32 @@ def baseline_range_report(root, inventory, claims, baseline):
             "out_of_bounds_ranges": invalid}
 
 
+def validate_frozen_totals(report, expected):
+    for key, source in (
+        ("candidate_files", "candidate_files"),
+        ("candidate_bytes", "bytes"),
+        ("identical_blob_groups", "identical_blob_groups"),
+        ("redundant_blob_instances", "redundant_blob_instances"),
+        ("redundant_blob_bytes", "redundant_blob_bytes"),
+        ("preserved_non_prose_files", "preserved_non_prose_files"),
+        ("preserved_non_prose_bytes", "preserved_non_prose_bytes"),
+    ):
+        if report[key] != expected[source]:
+            raise ValueError(f"Frozen inventory total mismatch: {key}: {report[key]} != {expected[source]}")
+
+
 def main():
     root = pathlib.Path(__file__).resolve().parents[2] / "audits"
     inventory = load(root / "agent-context-inventory.tsv", INVENTORY_HEADER)
     claims = load(root / "agent-context-claims.tsv", CLAIM_HEADER)
     report = validate(inventory, claims)
+    protocol = json.loads((root / "agent-context-preregistration.json").read_text(encoding="utf-8"))
+    validate_frozen_totals(report, protocol["inventory"])
     if len(sys.argv) > 1:
         if len(sys.argv) != 3 or sys.argv[1] != "--baseline":
             raise ValueError("Usage: check-agent-context-ledger.py [--baseline COMMIT]")
+        if sys.argv[2] != protocol["baseline"]:
+            raise ValueError("Baseline must match the preregistered source commit")
         report["baseline_range_audit"] = baseline_range_report(root.parent, inventory, claims, sys.argv[2])
     print(json.dumps(report, indent=2))
     if report.get("baseline_range_audit", {}).get("out_of_bounds_ranges"):

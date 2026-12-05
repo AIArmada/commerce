@@ -73,6 +73,8 @@ def canonical_layout_errors(package, docs, has_docs_directory):
     context = f"packages/{package}/CONTEXT.md"
     expected = {key: f"packages/{package}/docs/{name}" for key, name in CANONICAL_DOC_NAMES.items()}
     if not has_docs_directory:
+        if package != "filament-membership":
+            return [f"{package}: missing canonical documentation directory"]
         expected = {"overview": context}
     if docs != expected:
         return [f"{package}: canonical documentation layout differs from expected: {expected}"]
