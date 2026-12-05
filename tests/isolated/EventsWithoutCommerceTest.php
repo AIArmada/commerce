@@ -25,6 +25,7 @@ use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Seating\SeatingServiceProvider;
 use AIArmada\Ticketing\TicketingServiceProvider;
 use Composer\InstalledVersions;
+use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\TestCase;
 use RuntimeException;
 
@@ -33,6 +34,7 @@ final class EventsWithoutCommerceTest extends TestCase
     protected function getPackageProviders($app): array
     {
         return [
+            LivewireServiceProvider::class,
             SupportServiceProvider::class,
             AddressingServiceProvider::class,
             CommunicationsServiceProvider::class,

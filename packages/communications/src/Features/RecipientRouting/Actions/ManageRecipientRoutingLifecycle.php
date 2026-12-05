@@ -53,7 +53,7 @@ final readonly class ManageRecipientRoutingLifecycle
                 && ! $this->base($locked)->exists() && ! CommunicationPreference::forOwner()->whereKey($row['id'])->exists()) {
                 $preference = new CommunicationPreference;
                 $preference->timestamps = false;
-                $preference->fill($row);
+                $preference->fill(array_diff_key($row, array_flip(['id', 'owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'created_at', 'updated_at'])));
                 $preference->recipient()->associate($locked);
                 $preference->forceFill(array_intersect_key($row, array_flip(['id', 'owner_type', 'owner_id', 'created_at', 'updated_at'])));
                 if (! $preference->save()) {
@@ -68,7 +68,7 @@ final readonly class ManageRecipientRoutingLifecycle
 
                 $destination = new CommunicationDestination;
                 $destination->timestamps = false;
-                $destination->fill(array_diff_key($row, array_flip(['address', 'external_id'])));
+                $destination->fill(array_diff_key($row, array_flip(['id', 'owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'status', 'created_at', 'updated_at', 'address', 'external_id'])));
                 $destination->recipient()->associate($locked);
                 $destination->forceFill(array_intersect_key($row, array_flip(['id', 'owner_type', 'owner_id', 'status', 'created_at', 'updated_at'])));
                 if (! $destination->save()) {

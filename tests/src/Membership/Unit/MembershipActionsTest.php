@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Actions\ChangeMemberRoleAction;
 use AIArmada\Membership\Actions\RemoveMemberAction;
+use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use AIArmada\Membership\Actions\TransferOwnershipAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
@@ -338,6 +339,7 @@ it('protects initial ownership and transfers it only between existing members', 
 });
 
 it('rolls back both ownership role changes when authz assignment fails', function (): void {
+    config()->set('authz.scopes.enabled', false);
     $target = User::query()->create(['name' => 'New owner', 'email' => 'new-owner@example.com', 'password' => 'secret']);
 
     AddMemberAction::make()->bootstrapOwner($this->subject, $this->user);
@@ -348,8 +350,9 @@ it('rolls back both ownership role changes when authz assignment fails', functio
     $api->shouldReceive('ensureRole')->once()->andReturn(new RoleRecord('role-id', 'admin', 'web', (string) $this->subject->getKey()));
     $api->shouldReceive('assignRole')->once()->andThrow(new RuntimeException('Assignment failed'));
     $this->app->instance(RoleAdministrationApi::class, $api);
+    $this->app->forgetInstance(SyncMembershipRolesAction::class);
 
-    expect(fn () => TransferOwnershipAction::run($this->subject, $this->user, $target))
+    expect(fn () => TransferOwnershipAction::make()->handle($this->subject, $this->user, $target))
         ->toThrow(RuntimeException::class, 'Assignment failed')
         ->and($this->subject->members()->whereKey($this->user->getKey())->sole()->pivot->role)->toBe(MemberRole::Owner->spatieRoleName())
         ->and($this->subject->members()->whereKey($target->getKey())->sole()->pivot->role)->toBe(MemberRole::Viewer->spatieRoleName());
