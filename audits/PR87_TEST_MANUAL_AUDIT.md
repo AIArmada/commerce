@@ -2827,6 +2827,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Checkout/PaymentFlowTest.php` | `2694ab546aa260cd67dec739726d78b19a572cf7` | Consolidate | Parameterize missing session, terminal failure/cancel and tax dependency cases with independent dataset rows; preserve callback security and provider payloads, free/paid reservation, retry, revision fencing and state contracts. Clarify missing cancel redirect; assert persisted order identity and incomplete confirmation before retry. |
 
+| `tests/src/Addressing/Geography/MalaysiaGeographyProviderTest.php` | `58b22fb691d5e73db12b98b652be67b4d18206cc` | Consolidate | Remove four exactly repeated assertions (Perlis locality roles and Selangor 42500/42920 primaries) covered in preceding cases; combine repeated secondary-list lookups without deleting any expected locality. Preserve all independent curated geography, import lifecycle, aliases, hierarchy and postal code regression facts. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

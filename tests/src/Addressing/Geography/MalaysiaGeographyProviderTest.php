@@ -717,12 +717,9 @@ it('places the Sarawak rectified postcodes on exactly one primary area', functio
         ->and($secondaries('94600'))->toContain('my:subdistrict:district:sarawak:asajaya:pekan-sadong-jaya')
         ->and($secondaries('94500'))->toContain('my:subdistrict:district:sarawak:lundu:pekan-sematan')
         ->and($secondaries('96410'))->toContain('my:subdistrict:district:sarawak:dalat:pekan-oya')
-        ->and($secondaries('98050'))->toContain('my:subdistrict:district:sarawak:marudi:pekan-bario')
-        ->and($secondaries('98050'))->toContain('my:subdistrict:district:sarawak:beluru:beluru')
+        ->and($secondaries('98050'))->toContain('my:subdistrict:district:sarawak:marudi:pekan-bario', 'my:subdistrict:district:sarawak:beluru:beluru')
         ->and($secondaries('98000'))->toContain('my:subdistrict:district:sarawak:beluru:beluru')
-        ->and($secondaries('95000'))->toContain('my:subdistrict:district:sarawak:pantu:pantu')
-        ->and($secondaries('95000'))->toContain('my:subdistrict:district:sarawak:pantu:lachau')
-        ->and($secondaries('95000'))->toContain('my:subdistrict:district:sarawak:pantu:sungai-tenggang')
+        ->and($secondaries('95000'))->toContain('my:subdistrict:district:sarawak:pantu:pantu', 'my:subdistrict:district:sarawak:pantu:lachau', 'my:subdistrict:district:sarawak:pantu:sungai-tenggang')
         ->and($secondaries('96000'))->toContain('my:subdistrict:district:sarawak:selangau:selangau')
         ->and($secondaries('94760'))->toContain('my:subdistrict:district:sarawak:tebedu:tebedu')
         ->and($secondaries('98200'))->toContain('my:subdistrict:district:sarawak:subis:batu-niah');
@@ -1277,9 +1274,7 @@ it('exposes the Perlis gazetted towns as bandar and pekan rows under the state',
     $roles = $provider->areaRoles();
 
     expect($roles['my:subdistrict:state:perlis:kangar'][0]['role'])->toBe('administrative_subdivision')
-        ->and($roles['my:subdistrict:state:perlis:kaki-bukit'][0]['role'])->toBe('administrative_subdivision')
-        ->and($roles['my:subdistrict:state:perlis:padang-besar'][0]['role'])->toBe('postal_locality')
-        ->and($roles['my:subdistrict:state:perlis:simpang-empat'][0]['role'])->toBe('postal_locality');
+        ->and($roles['my:subdistrict:state:perlis:kaki-bukit'][0]['role'])->toBe('administrative_subdivision');
 });
 
 it('exposes the Penang book-to-row bandars and the Sungei Bakap spelling', function (): void {
@@ -1459,9 +1454,7 @@ it('resolves the proven gap postcodes on their postal towns', function (): void 
         expect($byCode->has($code))->toBeFalse($code);
     }
 
-    expect($primaries('42920'))->toBe(['my:subdistrict:district:selangor:klang:pulau-indah'])
-        ->and($primaries('42500'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang'])
-        ->and($primaries('42507'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang'])
+    expect($primaries('42507'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang'])
         ->and($primaries('42509'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang']);
 
     $secondaries = static fn (string $code): array => $byCode->get($code, collect())
