@@ -330,7 +330,7 @@ final class OwnerScopedNoConfigFixture extends Model
     }
 }
 
-it('instance helpers honour custom owner column names', function (): void {
+it('instance helpers and owner relation honour custom owner column names', function (): void {
     Schema::dropIfExists('custom_col_fixtures');
     Schema::create('custom_col_fixtures', function (Blueprint $table): void {
         $table->id();
@@ -356,7 +356,8 @@ it('instance helpers honour custom owner column names', function (): void {
 
     expect($model->hasOwner())->toBeTrue()
         ->and($model->isGlobal())->toBeFalse()
-        ->and($model->belongsToOwner($owner))->toBeTrue();
+        ->and($model->belongsToOwner($owner))->toBeTrue()
+        ->and($model->owner?->getKey())->toBe($owner->getKey());
 
     expect(fn () => $model->removeOwner())
         ->toThrow(InvalidArgumentException::class, 'Owner cannot be removed from a persisted');
@@ -365,31 +366,6 @@ it('instance helpers honour custom owner column names', function (): void {
     $unsaved2->assignOwner($owner);
     $unsaved2->removeOwner();
     expect($unsaved2->isGlobal())->toBeTrue();
-
-    Schema::dropIfExists('custom_col_fixtures');
-});
-
-it('owner() relation honours custom owner column names', function (): void {
-    Schema::dropIfExists('custom_col_fixtures');
-    Schema::create('custom_col_fixtures', function (Blueprint $table): void {
-        $table->id();
-        $table->nullableMorphs('tenant');
-        $table->string('label');
-        $table->timestamps();
-    });
-
-    $owner = User::query()->create([
-        'name' => 'Relation Owner',
-        'email' => 'relation-owner@example.com',
-        'password' => 'secret',
-    ]);
-
-    $model = OwnerContext::withOwner($owner, fn () => CustomColFixture::query()->create(['label' => 'rel-test']));
-
-    $resolved = $model->owner;
-
-    expect($resolved)->not->toBeNull()
-        ->and($resolved->getKey())->toBe($owner->getKey());
 
     Schema::dropIfExists('custom_col_fixtures');
 });

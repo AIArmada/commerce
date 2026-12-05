@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1124/2410** files; 1286 pending. Full coverage is not claimed.
+Reviewed **1128/2410** files; 1282 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -25,7 +25,7 @@ Reviewed **1124/2410** files; 1286 pending. Full coverage is not claimed.
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
 | Chip | 28 | 94 | In progress |
-| CommerceSupport | 68 | 76 | In progress |
+| CommerceSupport | 72 | 76 | In progress |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
 | Communications | 7 | 34 | In progress |
@@ -1322,6 +1322,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/CommerceSupport/UrlSanitizerCacheTimeAndHttpTest.php` | `6f662eff724e3b79d0ebf1ca3c4512a2fa15ef81` | Keep | Independent URL obfuscation, cache versions, timezone precedence, relative URLs, mapped IPs, redirect and bounded response cases. |
 | `tests/src/CommerceSupport/OwnerContextTest.php` | `ce9c2cac80edfd8969f4e1b791d8afa9ae1db071` | Consolidate | Reuse persisted owner for optional and strict tuple resolution; preserve malformed, orphaned, HTTP and non-HTTP state isolation and restoration. |
 | `tests/src/CommerceSupport/OwnerCacheTest.php` | `2ee07f08dd8d18f9e672b900ba420e482930084b` | Keep pending sync | Distinct lock failures, cached null, transaction bypass, version invalidation and cache isolation; reconcile SQLite fixture with PostgreSQL main before further editing. |
+
+| `tests/src/CommerceSupport/OwnerLifecycleEventsTest.php` | `b9236d1ae551066bd9e7c39cb222f1ab6446dda4` | Consolidate | Reuse parameterized owner fixture; exact-once request event assertions subsume simple dispatch; retain nested events, sequence and both listener exception restorations. |
+| `tests/src/CommerceSupport/OwnerSignedDownloadTest.php` | `1dd000eed35f37b7584ecf2119e345bad7312fcc` | Consolidate | Authorize matching metadata in issuance test; preserve owner/user mismatch, malformed metadata, global context, invalid prefix and entropy checks. |
+| `tests/src/CommerceSupport/OwnerBatchRunnerTest.php` | `1363d4d22f60b580c33cfd4090916226bc0e92b1` | Consolidate | Check exact callback results and distinct owner discovery in shared fixture; retain aggregation, global sweep, malformed/orphan rejection and multi-model config behavior. |
+| `tests/src/CommerceSupport/OwnerScopeTest.php` | `a98a1d810a23f60123202ef0fad54810acda7ed4` | Consolidate | Verify custom column relation on existing persisted model; preserve scope queries, dynamic config, write guards, joined queries and scope-key cases. |
 
 ## Resume procedure
 

@@ -59,7 +59,7 @@ final class BatchRunnerFixture extends Model implements OwnerScopeConfigurable
     }
 }
 
-it('discovers owners and runs callback per owner', function (): void {
+it('discovers distinct owners and collects callback results per owner', function (): void {
     $ownerA = User::query()->create([
         'name' => 'Owner A',
         'email' => 'batch-a@example.com',
@@ -86,16 +86,17 @@ it('discovers owners and runs callback per owner', function (): void {
 
     $executedFor = collect();
 
-    $runner->forEach(function () use ($executedFor): int {
+    $results = $runner->forEach(function () use ($executedFor): string {
         $owner = OwnerContext::resolve();
         $executedFor->push($owner !== null ? $owner->getKey() : 'global');
 
-        return 0;
+        return 'result-' . ($owner?->getKey() ?? 'global');
     });
 
     expect($executedFor)->toHaveCount(2)
         ->and($executedFor)->toContain($ownerA->getKey())
-        ->and($executedFor)->toContain($ownerB->getKey());
+        ->and($executedFor)->toContain($ownerB->getKey())
+        ->and($results->all())->toEqualCanonicalizing(['result-' . $ownerA->getKey(), 'result-' . $ownerB->getKey()]);
 });
 
 it('runs once when an owner is already resolved', function (): void {
@@ -165,35 +166,6 @@ it('skips owner iteration when owner is disabled', function (): void {
     });
 
     expect($callCount)->toBe(1);
-});
-
-it('forEach collects per-owner results into a collection', function (): void {
-    $ownerA = User::query()->create([
-        'name' => 'ForEach A',
-        'email' => 'foreach-a@example.com',
-        'password' => 'secret',
-    ]);
-
-    $ownerB = User::query()->create([
-        'name' => 'ForEach B',
-        'email' => 'foreach-b@example.com',
-        'password' => 'secret',
-    ]);
-
-    DB::table('batch_runner_fixtures')->insert([
-        ['owner_type' => $ownerA->getMorphClass(), 'owner_id' => $ownerA->getKey(), 'label' => 'a'],
-        ['owner_type' => $ownerB->getMorphClass(), 'owner_id' => $ownerB->getKey(), 'label' => 'b'],
-    ]);
-
-    batchRunnerWithoutOwner();
-
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
-
-    config()->set('batch_runner_test.owner.enabled', true);
-
-    $results = $runner->forEach(fn (): string => 'result-' . (OwnerContext::resolve()?->getKey() ?? 'global'));
-
-    expect($results)->toHaveCount(2);
 });
 
 it('reduces integer results into a sum via run()', function (): void {
