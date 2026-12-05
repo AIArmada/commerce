@@ -2842,6 +2842,41 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 - Merged main `c78acb5d905c4758751c1a0eba3c5fd9a68af74e` into audited head `214be58a2f2d5bc0fa8bf0838456f2582c5499ad`. Three-way tree comparison reconciled all 104 overlapping paths; all 778 upstream-only changes and 792 PR-only changes were retained, with two intentional adaptations: the renamed ReferenceExportTest carries the prior cleanup to its new ReferenceIntegrity path, and the CHIP missing-purchase handler fixture uses a PostgreSQL-valid UUID. The three previously deleted overlapping duplicate suites remain deleted because upstream only changed their fixture identifiers; keeper coverage retained. Retained the new malformed/missing priceable dataset, batch pricing recovery assertions, native snapshot tests, and global slug uniqueness case from main. Converted merged UUID fixtures and JSONB assertions rather than reverting upstream database changes. No production or workflow differences from main.
 - Prior 100% review was verified for the pre-merge head. New and changed test blobs are not automatically credited: 2,138 of 2,413 conventional test files match the existing full-source ledger, and 275 need re-review after the upstream merge. Nonstandard support/fixture audit and final CI remain pending. A branch merge is not a PR merge or a test pass.
 
+## Post-merge reconciliation — 28 files
+
+- Re-reviewed 28 full sources against PostgreSQL-only merge head `cf405edce8eaf601650100aa16b28001ae668b60`. Three files consolidated, retaining all individual input cases; three fewer declarations and 26 net lines removed. No whole-file removals or production/workflow changes. Current conventional inventory: 2,166/2,413 matching reviewed hashes; 247 remaining. CI pending.
+
+| File | Reviewed blob | Disposition | Reason |
+| --- | --- | --- | --- |
+| `tests/src/Rewards/RewardDeadlockTest.php` | `eec3ac651eec21cf9170c2238fba2699e50df64a` | Retain | Distinct PostgreSQL deadlock and serialization retry SQLSTATE positives and negative controls. |
+| `tests/src/CommerceSupport/CanonicalJsonTest.php` | `d62b6f766005ffa09601ffee58d0bfd88b26b7bc` | Retain | Actual JSONB round trip, recursive key normalization, list ordering and scalar-type distinction. |
+| `tests/src/Orders/PaymentIdentityMigrationTest.php` | `d9e065db8bc262c7be21749de63b2cdac44fd11a` | Retain | Owning migration and custom table index name without obsolete index. |
+| `tests/src/Rewards/RewardUniqueViolationTest.php` | `98e43efb2c5f5f741114dbf69ea96bf9850505ca` | Retain | SQLSTATE matching and negative foreign-driver/error cases. |
+| `tests/src/Shipping/GlobalZoneUniquenessTest.php` | `b8ce41528ed8fef0fede1259c4d902016e8b98b2` | Retain | Shipping table global uniqueness and canonical scope key. |
+| `tests/src/Orders/PaymentIdentityConflictTest.php` | `15c6ad78a86b030e16443c92c90f372315027c89` | Retain | Domain translation of unique race and unrelated query exception propagation. |
+| `tests/src/PostgresHarness/PostgresTestDatabaseTest.php` | `8191887482a1d3c72526d230a98052a3c4cd06a0` | Retain | Real stale transaction and independent schema survival on worker reset. |
+| `tests/src/Chip/Unit/Webhooks/HandlersTest.php` | `429a1a3c9b98f35cd47468675c31fa8858162e7a` | Retain | Four distinct provider event handlers, empty and partial payloads, valid UUID fixture. |
+| `tests/src/Signals/Unit/Support/DuplicateKeyViolationTest.php` | `a135a3e5c58e99e1e20055cb931e2bccb489143f` | Consolidate | Single dataset covers unique SQLSTATE and all three negative cases, including missing error info. |
+| `tests/src/Docs/Feature/DocBodyUpdateTest.php` | `507d6b3a7ba68cc06ca1024f504da3629e4a7282` | Retain | Independent rich content, HTML normalization and clearing an existing nonempty body. |
+| `tests/src/CommerceSupport/ValidatesConfigurationTest.php` | `7ceb508a99ceb492f9ac8e6a9e1d0af27ba45ee7` | Consolidate | Shared validator and production environment fixture across enabled and disabled cases; restore environment and config in both. |
+| `tests/src/FilamentCart/Unit/Widgets/WidgetsTest.php` | `9d0434e9c0b1b8b8be2c98e57927a7ab0af46128` | Retain | Widget registration and PostgreSQL JSONB email search SQL are separate contracts. |
+| `tests/src/CommerceSupport/TagTablesTest.php` | `d33a41f62a2403ce5bd8f86076d99521b4f57c2b` | Retain | Independent default UUID, configurable integer morph key and configured table naming contracts. |
+| `tests/src/Cart/Feature/Conditions/ConditionProviderRegistryTest.php` | `83c065586078daed0bdda90f7b5cd6dbe0074bb4` | Retain | Provider attribution and repeated read version stability with JSONB nested attributes. |
+| `tests/src/CashierChip/Feature/CancelChipSubscriptionTest.php` | `c238ea34c235cd14a0bcc207f52eac4c6495856e` | Retain | Cancellation and past-due transition dispatch different events and audit values. |
+| `tests/src/Inventory/Unit/ReceiveInventoryTest.php` | `d40c3f1c54abd11099e1a78c3529d341958b3852` | Retain | Receipt movement and event metadata versus repeated receipt quantity and unique level persistence. |
+| `tests/src/Orders/PendingLedgerExerciseTest.php` | `df17a442c524e73fd9870edf989915891767ecd3` | Retain | Crash-window fail-closed behavior and explicit reconciliation recovery. |
+| `tests/src/Signals/Feature/GlobalUniquenessTest.php` | `4f1de121f7c7afac28ae1e26b7c289622305d908` | Retain | Global duplicate rejection and separate owner slug reuse with exact scope keys. |
+| `tests/src/Engagement/ModelFactoryTest.php` | `c76b9c3f28af11ef43fb9279ceb207bd3bc3d0f8` | Retain | Six public model factories exercise independent UUID-backed tables and persistence; no established equivalent factory coverage. |
+| `tests/src/Vouchers/Unit/VoucherCascadeTest.php` | `90794438aa82d8823a48fe88262adbb6452aca68` | Retain | Real FK cascades in isolated schema via both model and service deletion. |
+| `tests/src/Docs/GlobalTemplateUniquenessTest.php` | `b03215e6dd43dad4b98398547376a645258060c4` | Retain | Global and same-owner uniqueness with cross-owner reuse. |
+| `tests/src/Orders/CancelOrderTest.php` | `de3286f24798101df6635b0ed108fb4b5d7c1a29` | Retain | Successful cancellation, terminal-state refusal and stale-record rejection with persisted first reason. |
+| `tests/src/Vouchers/Unit/VoucherServiceRecordUsageLimitsTest.php` | `dbe15092453b47c5cf504b542565a1355068bb34` | Retain | Global and per-user usage caps and exact redemption event identity. |
+| `tests/src/Shipping/Feature/Actions/ReturnAuthorizationStateTransitionTest.php` | `ee37e29bad1c6ec04e0ab5b7222ce421e76bdaf5` | Retain | Distinct approve/reject audit fields and non-pending transition refusal. |
+| `tests/src/Vouchers/Unit/VoucherTest.php` | `3eed74f618a4070626b7fe96701e51c54f34900a` | Retain | Model usage-limit predicates and wallet counts/query budget are independent from service limit enforcement. |
+| `tests/src/Docs/Feature/DocumentApprovalRequestsTest.php` | `3704f8d21fd49a03ee9c21e8370e04ce0000cdd0` | Retain | Creation/removal, expiry, atomic evidence preservation and cross-document rejection. |
+| `tests/src/Engagement/TraitDelegateParityTest.php` | `5f8e324c9976135c4f745e35dad85f201bfe3a7e` | Retain | Public trait and manager share persisted follow identity and follower count. |
+| `tests/src/Pricing/OwnerScopedPricingReferenceTest.php` | `13958eb7716603316efbf45dcecd3f3c741c70b1` | Consolidate | Parameterize invalid concrete/non-model/abstract references; preserve broken aliases and default-column authorization controls. |
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

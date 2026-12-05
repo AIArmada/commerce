@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 
-it('skips validation in production console when validate_config is disabled', function (): void {
+it('respects configuration validation in the production console', function (bool $enabled): void {
     $environment = app()->environment();
+    $previous = config('chip.validate_config');
     app()->instance('env', 'production');
-    config()->set('chip.validate_config', false);
+    config()->set('chip.validate_config', $enabled);
 
     $validator = new class
     {
@@ -23,30 +24,18 @@ it('skips validation in production console when validate_config is disabled', fu
     };
 
     try {
-        expect(fn () => $validator->validate('chip', ['unit_test_missing_key']))->not->toThrow(RuntimeException::class);
+        $validate = fn () => $validator->validate('chip', ['unit_test_missing_key']);
+
+        if ($enabled) {
+            expect($validate)->toThrow(RuntimeException::class, 'Required configuration key [chip.unit_test_missing_key] is not set.');
+        } else {
+            expect($validate)->not->toThrow(RuntimeException::class);
+        }
     } finally {
         app()->instance('env', $environment);
+        config()->set('chip.validate_config', $previous);
     }
-});
-
-it('validates missing configuration in production console when validate_config is enabled', function (): void {
-    config()->set('chip.validate_config', true);
-
-    $validator = new class
-    {
-        use ValidatesConfiguration;
-
-        /**
-         * @param  array<string>  $requiredKeys
-         */
-        public function validate(string $configFile, array $requiredKeys): void
-        {
-            $this->validateConfiguration($configFile, $requiredKeys);
-        }
-    };
-
-    expect(fn () => $validator->validate('chip', ['unit_test_missing_key']))
-        ->toThrow(RuntimeException::class, 'Required configuration key [chip.unit_test_missing_key] is not set.');
-
-    config()->set('chip.validate_config', false);
-});
+})->with([
+    'disabled' => false,
+    'enabled' => true,
+]);
