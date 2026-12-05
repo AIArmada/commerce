@@ -60,6 +60,25 @@ def overview_index_errors(source, entries):
     return []
 
 
+CANONICAL_DOC_NAMES = {
+    "overview": "01-overview.md",
+    "installation": "02-installation.md",
+    "configuration": "03-configuration.md",
+    "usage": "04-usage.md",
+    "troubleshooting": "99-troubleshooting.md",
+}
+
+
+def canonical_layout_errors(package, docs, has_docs_directory):
+    context = f"packages/{package}/CONTEXT.md"
+    expected = {key: f"packages/{package}/docs/{name}" for key, name in CANONICAL_DOC_NAMES.items()}
+    if not has_docs_directory:
+        expected = {"overview": context}
+    if docs != expected:
+        return [f"{package}: canonical documentation layout differs from expected: {expected}"]
+    return []
+
+
 def canonical_doc_errors(source, path):
     lines = source.splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
@@ -105,6 +124,7 @@ def validate(root):
             require(pair != package and pair in indexed and indexed[pair]["paired"] == package, f"{package}: invalid reciprocal pair")
         require(item["context"] == f"packages/{package}/CONTEXT.md", f"{package}: invalid context path")
         require(item["overview"] == entry["canonical_docs"]["overview"], f"{package}: overview path drift")
+        errors.extend(canonical_layout_errors(package, entry["canonical_docs"], (root / "packages" / package / "docs").is_dir()))
         for path in [item["context"], *entry["canonical_docs"].values()]:
             require(path.startswith(f"packages/{package}/") and (root / path).is_file(), f"{package}: missing or misplaced document: {path}")
         for path in entry["canonical_docs"].values():

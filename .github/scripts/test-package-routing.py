@@ -91,5 +91,14 @@ class ContextTests(unittest.TestCase):
             self.assertTrue(routing.canonical_doc_errors(source, "overview.md"))
 
 
+    def test_canonical_layout(self):
+        docs = ENTRY["canonical_docs"]
+        self.assertEqual(routing.canonical_layout_errors("example", docs, True), [])
+        self.assertEqual(routing.canonical_layout_errors("example", {"overview": "packages/example/CONTEXT.md"}, False), [])
+        for changed in ({"overview": docs["overview"]}, {**docs, "usage": "packages/example/docs/usage.md"}, {**docs, "extra": "packages/example/docs/extra.md"}):
+            self.assertTrue(routing.canonical_layout_errors("example", changed, True))
+        self.assertTrue(routing.canonical_layout_errors("example", docs, False))
+
+
 if __name__ == "__main__":
     unittest.main()
