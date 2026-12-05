@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **480/2411** files; 1931 pending. Full coverage is not claimed.
+Reviewed **488/2411** files; 1923 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 148 | 337 | In progress |
+| Addressing | 156 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -636,6 +636,15 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/NamibiaGeographyProviderTest.php` | `ea70b500a7fd256303d8231d092368030c704d76` | Consolidate | Consolidate region and constituency hierarchy; retain postcode routing. |
 | `tests/src/Addressing/Geography/NauruGeographyProviderTest.php` | `a0dc356fbdbd8a00739a821927bfa3a8bdc308fb` | Keep | Distinct district and island-wide postal contracts. |
 | `tests/src/Addressing/Geography/NepalGeographyProviderTest.php` | `32a4fca8271f8b70d600d5163771b7516cdb2f58` | Consolidate | Consolidate hierarchy; remove no-multis assertion implied by equal unique and total counts. |
+
+| `tests/src/Addressing/Geography/NetherlandsGeographyProviderTest.php` | `2f656a9edecbeb5670ec074cacfc0878a2078227` | Keep | Independent hierarchy and postcode regression contracts. |
+| `tests/src/Addressing/Geography/NewCaledoniaGeographyProviderTest.php` | `145b37f8ec88f780b4e3f4ac64a0b5fac0e4f816` | Keep | Separate area and primary postcode mappings. |
+| `tests/src/Addressing/Geography/NewZealandGeographyProviderTest.php` | `9938967bb255d653108d00e046850961828a333b` | Consolidate | Consolidate territorial and locality source fixtures; retain roles and postcode regressions. |
+| `tests/src/Addressing/Geography/NicaraguaGeographyProviderTest.php` | `a8d6589c6dc7ff81e1f9f6cd579635a52451c9c7` | Consolidate | Consolidate region and municipality hierarchy; keep postal exclusions. |
+| `tests/src/Addressing/Geography/NigerGeographyProviderTest.php` | `ddd629c2d003ff0fb9e46e60d73ccf5bb6483caa` | Keep | Distinct area types, codes and parent identities. |
+| `tests/src/Addressing/Geography/NigeriaGeographyProviderTest.php` | `8e5a8b2838050ae69a49c60914ce844e447feb53` | Keep | Independent area and primary postcode contracts, including unique codes. |
+| `tests/src/Addressing/Geography/NiueGeographyProviderTest.php` | `ae4a00b6a28a6b56ef1797eb0f234a695c31e3c5` | Keep | Separate village hierarchy and island-wide postal contract. |
+| `tests/src/Addressing/Geography/NorthKoreaGeographyProviderTest.php` | `c81b972e8bcb9f6396651dc5e5e6ee634a251c6d` | Consolidate | Consolidate repeated hierarchy materialization and two identical special-city code assertions. |
 
 ## Resume procedure
 
