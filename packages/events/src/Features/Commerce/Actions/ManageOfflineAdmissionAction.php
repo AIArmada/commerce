@@ -21,9 +21,12 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Orders\Models\OrderPayment;
 use AIArmada\Orders\States\Canceled;
+use AIArmada\Orders\States\Completed;
 use AIArmada\Orders\States\Fraud;
 use AIArmada\Orders\States\PendingPayment;
+use AIArmada\Orders\States\Processing;
 use AIArmada\Orders\States\Refunded;
+use AIArmada\Orders\States\Returned;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -269,7 +272,11 @@ final readonly class ManageOfflineAdmissionAction
             EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
             $offline = $this->offlineMetadata($order, $eventId);
 
-            if (! $order->isPaid() || ($offline['payment_state'] ?? null) !== 'confirmed') {
+            $complimentary = (int) $order->grand_total === 0
+                && ($offline['payment_method'] ?? null) === OfflineAdmissionPaymentMethod::Complimentary->value
+                && ($order->status instanceof Processing || $order->status instanceof Completed);
+
+            if ((! $order->isPaid() && ! $complimentary) || ($offline['payment_state'] ?? null) !== 'confirmed') {
                 throw new InvalidArgumentException('The offline payment has not been confirmed.');
             }
 
@@ -287,7 +294,7 @@ final readonly class ManageOfflineAdmissionAction
     {
         $order = Order::query()->forOwner(includeGlobal: false)->whereKey($orderId)->lockForUpdate()->firstOrFail();
 
-        if ($order->status instanceof Canceled || $order->status instanceof Fraud || $order->status instanceof Refunded) {
+        if ($order->status instanceof Canceled || $order->status instanceof Fraud || $order->status instanceof Refunded || $order->status instanceof Returned) {
             throw new InvalidArgumentException('A terminal offline admission cannot be confirmed.');
         }
 
@@ -332,7 +339,7 @@ final readonly class ManageOfflineAdmissionAction
     {
         $connection = DB::connection();
 
-        foreach ([ModelResolver::eventClass(), ModelResolver::registrationClass(), TicketType::class, Order::class, OrderItem::class, OrderPayment::class] as $class) {
+        foreach ([ModelResolver::eventClass(), ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), ModelResolver::registrationClass(), TicketType::class, Order::class, OrderItem::class, OrderPayment::class] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new LogicException('Offline admission requires a shared database connection.');
             }
