@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Communications\Features\Inbox\Actions;
 
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
-use AIArmada\Communications\Features\RecipientRouting\Queries\RecipientReferenceGuard;
-use AIArmada\Communications\Features\RecipientRouting\Queries\RecipientSnapshotRowGuard;
+use AIArmada\Communications\Features\RecipientRouting\Api\RecipientLifecycleGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -14,12 +13,12 @@ use RuntimeException;
 
 final readonly class ManageRecipientInboxLifecycle
 {
-    public function __construct(private RecipientReferenceGuard $recipients, private RecipientSnapshotRowGuard $rows) {}
+    public function __construct(private RecipientLifecycleGuard $recipients) {}
 
     /** @return list<array<string, mixed>> */
     public function snapshot(Model $recipient): array
     {
-        return $this->transaction($recipient, fn (Model $locked): array => $this->query($locked)->get()->map(static fn (NotificationInbox $row): array => $row->attributesToArray())->all());
+        return $this->transaction($recipient, fn (Model $locked): array => array_values($this->query($locked)->get()->map(static fn (NotificationInbox $row): array => $row->attributesToArray())->all()));
     }
 
     public function detach(Model $recipient): void
@@ -33,12 +32,12 @@ final readonly class ManageRecipientInboxLifecycle
         });
     }
 
-    /** @param list<array<string, mixed>> $snapshot */
+    /** @param  list<array<string, mixed>> $snapshot */
     public function restore(Model $recipient, array $snapshot): void
     {
         $this->transaction($recipient, function (Model $locked) use ($snapshot): void {
             foreach ($snapshot as $row) {
-                if (! $this->rows->matches($locked, $row, NotificationInbox::ownerScopeConfig()) || NotificationInbox::forOwner()->whereKey($row['id'])->exists()) {
+                if (! $this->recipients->matches($locked, $row, NotificationInbox::ownerScopeConfig()) || NotificationInbox::forOwner()->whereKey($row['id'])->exists()) {
                     continue;
                 }
 
@@ -62,7 +61,9 @@ final readonly class ManageRecipientInboxLifecycle
 
     /**
      * @template T
-     * @param callable(Model): T $operation
+     *
+     * @param  callable(Model): T $operation
+     *
      * @return T
      */
     private function transaction(Model $recipient, callable $operation): mixed

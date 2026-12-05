@@ -22,7 +22,7 @@ final readonly class ManageRecipientRoutingLifecycle
     {
         return $this->transaction($recipient, fn (Model $locked): RecipientRoutingSnapshot => new RecipientRoutingSnapshot(
             $this->base($locked)->first()?->attributesToArray(),
-            $this->destinations($locked)->get()->map(static fn (CommunicationDestination $row): array => $row->attributesToArray())->all(),
+            array_values($this->destinations($locked)->get()->map(static fn (CommunicationDestination $row): array => $row->attributesToArray())->all()),
         ));
     }
 
@@ -95,7 +95,9 @@ final readonly class ManageRecipientRoutingLifecycle
 
     /**
      * @template T
-     * @param callable(Model): T $operation
+     *
+     * @param  callable(Model): T $operation
+     *
      * @return T
      */
     private function transaction(Model $recipient, callable $operation): mixed

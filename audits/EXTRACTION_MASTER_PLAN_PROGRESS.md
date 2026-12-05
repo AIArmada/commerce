@@ -75,3 +75,7 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Typed recipient preference upserts and default insertion, locale writes, system-only email synchronization, and recipient-locked push lifecycle are package-owned. Host notification catalog and authentication remain outside Commerce.
 - Routing and inbox snapshot/detach/restore helpers enforce recipient and owner tuples and keep routing credentials excluded from the snapshot, consistent with the existing deleted-account retention policy.
 - Remaining affiliate extraction and full verification pending.
+
+## Candidate CI correction
+
+- Exact candidate 8ab98bd1 failed PHPStan (three type errors), Pint (20 files), and Dune (cross-feature private imports in Communications and Events). Runtime jobs were skipped. Introduce a public recipient lifecycle validation seam, normalize snapshot lists, convert verified timestamps to immutable values, and resolve escalation event identity through the package guard. Candidate verification, remaining style issues, Waves 4–6 and Wave 7 gates remain open.

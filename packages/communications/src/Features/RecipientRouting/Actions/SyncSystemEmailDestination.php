@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Communications\Features\RecipientRouting\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use AIArmada\Communications\Features\RecipientRouting\Queries\RecipientReferenceGuard;
 use Carbon\CarbonInterface;
@@ -46,7 +47,7 @@ final readonly class SyncSystemEmailDestination
                     $destination->metadata = ['source' => 'account_email'];
                     $config = CommunicationDestination::ownerScopeConfig();
                     if ($config->enabled) {
-                        $owner = \AIArmada\CommerceSupport\Support\OwnerContext::resolveConfigured($config);
+                        $owner = OwnerContext::resolveConfigured($config);
                         if ($owner !== null) {
                             $destination->assignOwner($owner);
                         }
@@ -54,7 +55,7 @@ final readonly class SyncSystemEmailDestination
                 }
 
                 $destination->status = $verifiedAt === null ? 'inactive' : 'active';
-                $destination->verified_at = $verifiedAt;
+                $destination->verified_at = $verifiedAt?->toImmutable();
                 $destination->is_primary = true;
                 if (! $destination->save()) {
                     throw new RuntimeException('System email destination save was cancelled.');
