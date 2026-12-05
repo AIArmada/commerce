@@ -10,7 +10,7 @@ Core rule: **Make the locally obvious change the globally correct change. Unsafe
 2. **Forbidden dependencies fail mechanically:** Run `composer arch:check` from the affected package. CI validates the checker invocations and their configuration.
 3. **Every durable value has one obvious owner:** Each `table:*` and `store:*` belongs to exactly one feature in `app/Features/<Name>/feature.json`. Only listed `Actions/` or `Persistence/` classes in that feature may mutate it.
 4. **New product work adds isolated files, not branches in shared roots:** Place routes, views, migrations, and domain `Extensions/` inside the owning feature folder so `PlatformServiceProvider` discovers them automatically.
-5. **Exceptions are narrow, explicit, and expiry-dated:** Architecture exceptions live exclusively in `tools/architecture.json` with exact file, exact target, reason, owner, and expiry date (never wildcards).
+5. **Exceptions require justification:** Record why an exception is necessary; `composer arch:check` validates its scope and expiry.
 
 ### Five Public Nouns & Directory Boundaries
 

@@ -179,6 +179,47 @@ services:
         self.write_neon(self.neon.replace("    paths:", "    reportUnmatchedIgnoredErrors: false\n    ignoreErrors:\n        - identifier: 'larastan.noEnvCallsOutsideOfConfig'\n    excludePaths:\n        analyse:\n            - ../database/migrations/*\n            - ../src/Features/*/Database/Migrations/*\n    paths:"))
         self.assertEqual(coverage.coverage_errors(self.package, self.manifest), [])
 
+    def test_exception_metadata(self):
+        valid = {
+            "rule": "feature-private",
+            "file": "src/Features/Orders/Actions/PlaceOrder.php",
+            "target": "Example\\\\Features\\\\Stock\\\\Actions\\\\ReserveStock",
+            "reason": "temporary dependency",
+            "owner": "orders",
+            "expires": "2099-12-31",
+        }
+        self.write_config({**self.config, "exceptions": [valid]})
+        self.assertEqual(coverage.coverage_errors(self.package, self.manifest), [])
+        for field in valid:
+            for value in (None, "", " ", 1):
+                with self.subTest(field=field, value=value):
+                    self.write_config({**self.config, "exceptions": [{**valid, field: value}]})
+                    self.assertTrue(coverage.coverage_errors(self.package, self.manifest))
+            with self.subTest(missing=field):
+                self.write_config({**self.config, "exceptions": [{key: value for key, value in valid.items() if key != field}]})
+                self.assertTrue(coverage.coverage_errors(self.package, self.manifest))
+        for change in (
+            {"rule": "banSleep"}, {"file": "src/*"}, {"target": "Example?"}, {"expires": "2000-01-01"},
+            {"expires": "2099-02-29"}, {"expires": "20991231"}, {"expires": "2099-W01-1"},
+            {"extra": "unknown"},
+        ):
+            with self.subTest(change=change):
+                self.write_config({**self.config, "exceptions": [{**valid, **change}]})
+                self.assertTrue(coverage.coverage_errors(self.package, self.manifest))
+        for exceptions in ([valid, {**valid, "reason": "different"}], [None], ["ignore"], [[]]):
+            with self.subTest(exceptions=exceptions):
+                self.write_config({**self.config, "exceptions": exceptions})
+                self.assertTrue(coverage.coverage_errors(self.package, self.manifest))
+
+    def test_duplicate_architecture_json_keys(self):
+        for source in (
+            json.dumps(self.config)[:-1] + ', "exceptions": []}',
+            json.dumps(self.config).replace('"banSleep": true', '"banSleep": false, "banSleep": true'),
+        ):
+            with self.subTest(source=source):
+                (self.package / "tools/architecture.json").write_text(source, encoding="utf-8")
+                self.assertTrue(any("duplicate architecture JSON key" in error for error in coverage.coverage_errors(self.package, self.manifest)))
+
     def test_invalid_config_json(self):
         (self.package / "tools/architecture.json").write_text("{", encoding="utf-8")
         self.assertTrue(coverage.coverage_errors(self.package, self.manifest))

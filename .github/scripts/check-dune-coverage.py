@@ -1,3 +1,4 @@
+import datetime
 import json
 import pathlib
 import re
@@ -75,12 +76,53 @@ def architecture_invocations(package, scripts):
     return invocations, errors
 
 
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate architecture JSON key {key}")
+        result[key] = value
+    return result
+
+
+def exception_errors(package, exceptions):
+    prefix = f"{package.name}: "
+    if not isinstance(exceptions, list):
+        return [prefix + "architecture exceptions must be a list"]
+    fields = {"rule", "file", "target", "reason", "owner", "expires"}
+    errors = []
+    seen = set()
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    for index, exception in enumerate(exceptions):
+        label = prefix + f"architecture exception {index + 1}: "
+        if not isinstance(exception, dict) or set(exception) != fields or any(
+            not isinstance(value, str) or not value.strip() for value in exception.values()
+        ):
+            errors.append(label + "requires exactly rule, file, target, reason, owner and expires")
+            continue
+        if exception["rule"] not in ("feature-private", "driver-direct"):
+            errors.append(label + "unsupported exception rule")
+        if any(char in exception["file"] + exception["target"] for char in "*?"):
+            errors.append(label + "file and target must be exact, not wildcard patterns")
+        try:
+            expiry = datetime.date.fromisoformat(exception["expires"])
+            if expiry.isoformat() != exception["expires"] or expiry < today:
+                raise ValueError("noncanonical or expired date")
+        except ValueError:
+            errors.append(label + "expires must be a current or future YYYY-MM-DD date")
+        identity = (exception["rule"], exception["file"], exception["target"])
+        if identity in seen:
+            errors.append(label + "duplicate exception identity")
+        seen.add(identity)
+    return errors
+
+
 def architecture_config_errors(package, manifest):
     path = package / "tools/architecture.json"
     if not path.is_file():
         return []
     try:
-        config = json.loads(path.read_text(encoding="utf-8"))
+        config = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
     except (OSError, ValueError) as error:
         return [f"{package.name}: invalid architecture config: {error}"]
     if not isinstance(config, dict):
@@ -101,8 +143,7 @@ def architecture_config_errors(package, manifest):
     for key in REQUIRED_ANTI_SLOP:
         if not isinstance(anti_slop, dict) or anti_slop.get(key) is not True:
             errors.append(f"{package.name}: architecture antiSlop.{key} must be true")
-    if not isinstance(config.get("exceptions"), list):
-        errors.append(f"{package.name}: architecture exceptions must be a list")
+    errors.extend(exception_errors(package, config.get("exceptions")))
     return errors
 
 
