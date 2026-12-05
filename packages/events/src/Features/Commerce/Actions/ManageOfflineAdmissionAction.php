@@ -60,7 +60,7 @@ final readonly class ManageOfflineAdmissionAction
         string $eventId,
         string $ticketTypeId,
         array $participant,
-        Model&Authenticatable $actor,
+        Model & Authenticatable $actor,
         string $paymentState,
         OfflineAdmissionPaymentMethod $method,
         ?string $paymentReference = null,
@@ -199,7 +199,7 @@ final readonly class ManageOfflineAdmissionAction
     public function confirm(
         string $eventId,
         string $orderId,
-        Model&Authenticatable $actor,
+        Model & Authenticatable $actor,
         OfflineAdmissionPaymentMethod $method,
         ?string $paymentReference = null,
         ?string $notes = null,
@@ -320,7 +320,7 @@ final readonly class ManageOfflineAdmissionAction
             ?? throw new InvalidArgumentException('The offline admission must have exactly one root event registration.');
     }
 
-    private function authorize(string $eventId, Model&Authenticatable $actor): void
+    private function authorize(string $eventId, Model & Authenticatable $actor): void
     {
         $this->assertUuid($eventId);
         $this->assertUuid((string) $actor->getKey());

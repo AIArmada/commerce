@@ -116,7 +116,7 @@ final readonly class UpdateParticipantAttendanceAction
 
             $previous = $attendance !== null ? $this->previousStatus($attendance) : null;
             $now = CarbonImmutable::now();
-            $metadata = $attendance?->metadata ?? [];
+            $metadata = $attendance->metadata ?? [];
 
             if ($status === ParticipantAttendanceStatus::NotRecorded) {
                 Arr::set($metadata, 'attendance.cleared_at', $now->toIso8601String());
@@ -133,7 +133,7 @@ final readonly class UpdateParticipantAttendanceAction
                 Arr::set($metadata, 'attendance.updated_by_id', $data->actorId);
                 $decision = [
                     'attendance_type' => $status->value,
-                    'checked_in_at' => $status === ParticipantAttendanceStatus::Attended ? ($attendance?->checked_in_at ?? $now) : null,
+                    'checked_in_at' => $status === ParticipantAttendanceStatus::Attended ? ($attendance->checked_in_at ?? $now) : null,
                 ];
                 $logAction = 'attendance_updated';
             }

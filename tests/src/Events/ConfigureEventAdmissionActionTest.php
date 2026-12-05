@@ -45,4 +45,16 @@ it('rolls back admission configuration when seating capacity is invalid', functi
     expect($occurrence->fresh()->capacity)->toBe(10)
         ->and($event->accessPolicies()->whereNull('event_occurrence_id')->whereNull('event_session_id')->firstOrFail()->seating_required)->toBeTrue()
         ->and(TicketTypeSeatingOption::query()->where('ticket_type_id', $ticketType->getKey())->count())->toBe(1);
+
+    $mapId = SeatMap::query()->forHost($event)->sole()->id;
+    $action->handle($event->id, RegistrationMode::Required, PricingMode::Free, [$ticket], $seating);
+
+    expect(SeatMap::query()->forHost($event)->sole()->id)->toBe($mapId)
+        ->and($occurrence->ticketTypes()->sole()->id)->toBe($ticketType->id)
+        ->and(TicketTypeSeatingOption::query()->where('ticket_type_id', $ticketType->getKey())->count())->toBe(1);
+
+    $ticket['quota'] = 9;
+    expect(fn () => $action->handle($event->id, RegistrationMode::Required, PricingMode::Free, [$ticket], $seating))
+        ->toThrow(InvalidArgumentException::class, 'Event admission has already been configured with different inputs.')
+        ->and($occurrence->fresh()->capacity)->toBe(10);
 });

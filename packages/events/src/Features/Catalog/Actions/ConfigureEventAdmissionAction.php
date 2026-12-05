@@ -76,6 +76,24 @@ final readonly class ConfigureEventAdmissionAction
             throw new InvalidArgumentException('The event occurrence could not be configured.');
         }
 
+        $fingerprint = hash('sha256', json_encode($this->canonicalize([
+            'occurrence_id' => (string) $occurrence->getKey(),
+            'registration_mode' => $registrationMode->value,
+            'pricing_mode' => $pricingMode->value,
+            'tickets' => $tickets,
+            'seating' => $seating,
+        ]), JSON_THROW_ON_ERROR));
+
+        $existingFingerprint = $event->getAttribute('admission_configuration_hash');
+
+        if ($existingFingerprint !== null) {
+            if ($existingFingerprint !== $fingerprint) {
+                throw new InvalidArgumentException('Event admission has already been configured with different inputs.');
+            }
+
+            return;
+        }
+
         $totalQuota = 0;
         $requiresSeating = false;
         $codes = [];
@@ -97,7 +115,7 @@ final readonly class ConfigureEventAdmissionAction
             'issue_passes_for_free' => true,
         ];
 
-        if (! $occurrence->forceFill([...$flags, 'capacity' => $capacity])->save() || ! $event->forceFill($flags)->save()) {
+        if (! $occurrence->forceFill([...$flags, 'capacity' => $capacity])->save() || ! $event->forceFill([...$flags, 'admission_configuration_hash' => $fingerprint])->save()) {
             throw new RuntimeException('Admission scope persistence was cancelled.');
         }
 
@@ -147,6 +165,25 @@ final readonly class ConfigureEventAdmissionAction
                 $this->seatOptions->handle($occurrence, $event, $id, $map->id, $section->id, $ticket['max_quantity']);
             }
         }
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $value
+     * @return array<array-key, mixed>
+     */
+    private function canonicalize(array $value): array
+    {
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = $this->canonicalize($item);
+            }
+        }
+
+        return $value;
     }
 
     /**
