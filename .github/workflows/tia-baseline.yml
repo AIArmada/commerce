@@ -1,7 +1,6 @@
 name: TIA Baseline
 
 on:
-  schedule: [{ cron: '0 3 * * *' }]
   workflow_dispatch:
 
 concurrency:
@@ -24,9 +23,11 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048'
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=4g
           --shm-size=512m
           --health-cmd "pg_isready -U postgres -d commerce_test"
           --health-interval 10s
@@ -56,7 +57,7 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           coverage: pcov
-      - name: Configure PostgreSQL test locks
+      - name: Verify PostgreSQL test configuration
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/configure-postgres-tests.sh
