@@ -61,19 +61,21 @@
 
 - Follow-up at baseline `fe361112a21012a20831fc470fe0b6e8fb9e9df6`: six full-source reviews, three consolidated files, 20 redundant test declarations and 202 net test lines removed.
 
+- Follow-up at baseline `3a55c8f181a2a202bdc5e9b3cfc5d52087b0f132`: nine full-source reviews, three consolidated files, four redundant test declarations and 56 net test lines removed.
+
 ## Coverage
 
-Reviewed **2208/2410** files; 202 pending. Full coverage is not claimed.
+Reviewed **2217/2410** files; 193 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 326 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 45 | 54 | In progress |
-| Affiliates | 119 | 135 | In progress |
+| Affiliates | 120 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 92 | 101 | In progress |
-| Cashier | 45 | 47 | In progress |
+| Cashier | 46 | 47 | In progress |
 | CashierChip | 58 | 62 | In progress |
 | Checkout | 44 | 57 | In progress |
 | Chip | 86 | 94 | In progress |
@@ -84,7 +86,7 @@ Reviewed **2208/2410** files; 202 pending. Full coverage is not claimed.
 | CompositeCheckout | 1 | 1 | Reviewed |
 | Contacting | 13 | 13 | Reviewed |
 | Csuite | 1 | 1 | Reviewed |
-| Customers | 23 | 26 | In progress |
+| Customers | 24 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 35 | 36 | In progress |
 | Engagement | 19 | 21 | In progress |
@@ -107,7 +109,7 @@ Reviewed **2208/2410** files; 202 pending. Full coverage is not claimed.
 | FilamentEngagement | 4 | 4 | Reviewed |
 | FilamentEvents | 34 | 35 | In progress |
 | FilamentFeedback | 5 | 5 | Reviewed |
-| FilamentGrowth | 3 | 6 | In progress |
+| FilamentGrowth | 4 | 6 | In progress |
 | FilamentInventory | 13 | 13 | Reviewed |
 | FilamentJnt | 11 | 11 | Reviewed |
 | FilamentLinks | 2 | 2 | Reviewed |
@@ -126,10 +128,10 @@ Reviewed **2208/2410** files; 202 pending. Full coverage is not claimed.
 | FilamentSignals | 17 | 17 | Reviewed |
 | FilamentTax | 12 | 12 | Reviewed |
 | FilamentTicketing | 5 | 5 | Reviewed |
-| FilamentVouchers | 30 | 31 | In progress |
+| FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 80 | 98 | In progress |
-| Jnt | 50 | 57 | In progress |
+| Inventory | 82 | 98 | In progress |
+| Jnt | 51 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -141,7 +143,7 @@ Reviewed **2208/2410** files; 202 pending. Full coverage is not claimed.
 | Promotions | 14 | 14 | Reviewed |
 | References | 5 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 22 | 36 | In progress |
+| Rewards | 23 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 69 | 73 | In progress |
 | Signals | 62 | 70 | In progress |
@@ -2495,6 +2497,16 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/AffiliateNetwork/Unit/Services/OfferImportServiceTest.php` | `247bd7c71827de81b0d0e79326a0547679bd6fab` | Keep | Distinct remote precedence, partial import, locks and manual persistence. |
 | `tests/src/CompositeCheckout/CompositePackageCheckoutTest.php` | `0ddf70c63aee521fd4deadd733649c20c553b93b` | Keep | Distinct package inventory, shipping, price and payment boundaries. |
 | `tests/src/Signals/Feature/Engine/SignalsEngineSessionRaceTest.php` | `fe75aeced40a26921d2713075849dfd6a1fc5728` | Keep | Real concurrent session and lock regressions. |
+
+| `tests/src/Inventory/Unit/Services/ReplenishmentServiceTest.php` | `a7a23cac8254c982147564fd3b7b7823a5b287e8` | Consolidate | Shares pending and critical suggestion fixtures and asserts exact IDs. |
+| `tests/src/Affiliates/Unit/AffiliateConversionModelTest.php` | `4c1c78485dc953a0e1c9bd129da2d0d75eb711aa` | Consolidate | External reference already verified on persisted approved record. |
+| `tests/src/FilamentGrowth/Feature/PolicyAccessTest.php` | `9b6110dcc20e9da0a7e24b27aacf8a18410a56fa` | Consolidate | Shared experiment and variant authorization fixtures retain resource assertions. |
+| `tests/src/Cashier/Unit/StripeHardeningTest.php` | `d8d6a93f50c8b2c9569bdcc8156e54b112cf7df9` | Keep | Distinct provider endpoints, canonical customer and refund owner boundaries. |
+| `tests/src/Inventory/Unit/Listeners/CompositeInventoryDeductionTest.php` | `d7fa223852b22ca8a15fbb64f41d09a9558c9020` | Keep | Idempotence, immutable identity, recalled batches and rollback. |
+| `tests/src/Rewards/Ledgers/RewardManualPayoutLifecycleTest.php` | `be06062c9bea1ec2add4debab0271706bb7ea137` | Keep | Native cash settlement, missing operation or confirmation and frozen terms. |
+| `tests/src/FilamentVouchers/Unit/AffiliateReportingContextResolverTest.php` | `bc4af2502f5fe6a0866b0f53a9ffb8df4751f6d1` | Keep | Distinct reporting fallback, autoload, filtering, guard and UI contracts. |
+| `tests/src/Customers/CustomerResolverTest.php` | `bd71e97efed18ed8824e7e8216d51cdc05c4c069` | Keep | Guest identity, contact normalization, merge and owner isolation. |
+| `tests/src/Jnt/Unit/Services/BatchOperationsTest.php` | `3734621789647552f344a0aa42893d4bdfa61b66` | Keep | Distinct batch APIs, partial failures, owner context and end-to-end response composition. |
 
 ## Resume procedure
 

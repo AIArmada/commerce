@@ -219,21 +219,6 @@ describe('AffiliateConversion Model', function (): void {
         expect($conversion->affiliate_payout_id)->toBe($payout->id);
     });
 
-    test('stores external_reference', function (): void {
-        $conversion = AffiliateConversion::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'external_reference' => 'EXT-REF-001',
-            'subtotal_minor' => 25000,
-            'commission_minor' => 2500,
-            'commission_currency' => 'USD',
-            'status' => ApprovedConversion::class,
-            'occurred_at' => now(),
-        ]);
-
-        expect($conversion->external_reference)->toBe('EXT-REF-001');
-    });
-
     test('currency accessor returns commission_currency', function (): void {
         $conversion = AffiliateConversion::create([
             'affiliate_id' => $this->affiliate->id,
@@ -336,6 +321,8 @@ describe('AffiliateConversion Model', function (): void {
             'approved_at' => '2024-06-11 12:00:00',
         ]);
 
+        expect($conversion->occurred_at)->toBeInstanceOf(CarbonImmutable::class);
+        expect($conversion->occurred_at->format('Y-m-d'))->toBe('2024-06-10');
         expect($conversion->approved_at)->toBeInstanceOf(CarbonImmutable::class);
         expect($conversion->approved_at->format('Y-m-d'))->toBe('2024-06-11');
     });
