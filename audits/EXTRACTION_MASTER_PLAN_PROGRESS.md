@@ -103,3 +103,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Added real PostgreSQL two-connection contention regressions for all three atomic interaction removals and a concurrent response-type change. Tests require lock timeout before the winning transaction commits, then a no-op on retry. Execution pending.
 
 - Wave 6 Persons titles: package bulk synchronization reuses AssignTitleAction, locks person and selected titles, rejects duplicate/foreign IDs and conflicting title replacements, retains selected metadata on ID-only sync, and preserves transaction rollback/model events. Added identity and veto regressions; consumer cutover and runtime verification pending.
+
+- Wave 6 Persons names: typed name data and explicit locale, package-owned replacement, single-name patch/create and bounded deletion via SavePersonName. Preflight foreign/duplicate identifiers under the person lock, preserve per-language/type primary rules, and add rollback and explicit locale regressions. Host single-primary form policy remains outside Commerce.

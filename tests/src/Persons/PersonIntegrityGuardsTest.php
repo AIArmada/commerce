@@ -17,6 +17,8 @@ use AIArmada\Persons\Features\Identity\Actions\CreatePersonAction;
 use AIArmada\Persons\Features\Identity\Actions\DeletePersonAction;
 use AIArmada\Persons\Features\Identity\Actions\ReorderFeaturedPersonsAction;
 use AIArmada\Persons\Features\Identity\Actions\SavePersonName;
+use AIArmada\Persons\Features\Identity\Actions\SyncPersonNamesAction;
+use AIArmada\Persons\Features\Identity\Data\PersonNameData;
 use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Features\Titles\Actions\AssignTitleAction;
 use AIArmada\Persons\Features\Titles\Actions\DeleteTitle;
@@ -516,4 +518,46 @@ it('rolls back a title synchronization when a later assignment save is vetoed', 
         ->toThrow(RuntimeException::class, 'cancelled')
         ->and($original->fresh())->not->toBeNull()
         ->and($person->titleAssignments()->count())->toBe(1);
+});
+
+it('synchronizes names with an explicit locale and preserves other persons and primary groups', function (): void {
+    $person = Person::factory()->create();
+    $other = Person::factory()->create();
+    $sync = app(SyncPersonNamesAction::class);
+    $name = $sync->save($person, new PersonNameData(nameType: PersonNameType::Display, fullName: 'Original', isPrimary: true), 'ms');
+    $foreign = $sync->save($other, new PersonNameData(nameType: PersonNameType::Display, fullName: 'Other'), 'ar');
+
+    expect(fn () => $sync->handle($person, [new PersonNameData($foreign->id, PersonNameType::Display, 'Foreign')], 'ms'))
+        ->toThrow(InvalidArgumentException::class, 'does not belong')
+        ->and($name->fresh()->full_name)->toBe('Original');
+
+    $sync->handle($person, [
+        new PersonNameData($name->id, PersonNameType::Display, 'Edited', isPrimary: true),
+        new PersonNameData(nameType: PersonNameType::Display, fullName: 'Arabic', languageCode: 'ar', isPrimary: true),
+    ], 'ms');
+
+    expect($name->fresh()->full_name)->toBe('Edited')
+        ->and($name->fresh()->language_code)->toBe('ms')
+        ->and($person->names()->where('is_primary', true)->count())->toBe(2);
+
+    $sync->save($person, new PersonNameData($name->id, fullName: 'Patched'), 'en');
+
+    expect($name->fresh()->language_code)->toBe('ms')
+        ->and($sync->delete($person, [$name->id, $foreign->id]))->toBe(1)
+        ->and($foreign->fresh())->not->toBeNull();
+});
+
+it('rolls back earlier name changes when a later replacement is vetoed', function (): void {
+    $person = Person::factory()->create();
+    $sync = app(SyncPersonNamesAction::class);
+    $name = $sync->save($person, new PersonNameData(nameType: PersonNameType::Display, fullName: 'Original'), 'ms');
+
+    PersonName::creating(static fn (PersonName $record): bool => $record->full_name !== 'Rejected');
+
+    expect(fn () => $sync->handle($person, [
+        new PersonNameData($name->id, PersonNameType::Display, 'Edited'),
+        new PersonNameData(nameType: PersonNameType::Display, fullName: 'Rejected'),
+    ], 'ms'))->toThrow(RuntimeException::class, 'cancelled')
+        ->and($name->fresh()->full_name)->toBe('Original')
+        ->and($person->names()->count())->toBe(1);
 });
