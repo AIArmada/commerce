@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **73/2421** files; 2348 pending. Full coverage is not claimed.
+Reviewed **82/2421** files; 2339 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -76,7 +76,7 @@ Reviewed **73/2421** files; 2348 pending. Full coverage is not claimed.
 | Growth | 0 | 36 | Pending |
 | Inventory | 0 | 98 | Pending |
 | Jnt | 0 | 57 | Pending |
-| Links | 0 | 9 | Pending |
+| Links | 9 | 9 | Reviewed |
 | Membership | 0 | 24 | Pending |
 | Moderation | 9 | 9 | Reviewed |
 | Orders | 0 | 72 | Pending |
@@ -174,6 +174,15 @@ Reviewed **73/2421** files; 2348 pending. Full coverage is not claimed.
 | `tests/src/Moderation/ModerationActionTest.php` | `b3aff0f6da2bf9f3bd27f507adfadd194e80ea2e` | Consolidate | Minimal persisted action covers generated UUID and nullable actor; retain casts, morphs and custom table. |
 | `tests/src/Moderation/OwnerIsolationTest.php` | `579db394a19232856fbfe919df548869c4f12e63` | Keep | Both owner contexts, guarded ownership and separate tenant/global block expiry. |
 | `tests/src/Moderation/RegressionTest.php` | `69ae4f9d997cfef64e6fa95dde08e7d1c6a17b32` | Strengthen | Verify only one record after extension; preserve changed reason idempotence, expiry, actor/target guards, cancellation and payload limits. |
+| `tests/src/Links/Arch/PackageArchTest.php` | `fcf17c73967f88a9fee86b9934df817ea78de05e` | Keep | Package-specific architecture and dependency boundaries. |
+| `tests/src/Links/BrandedLinkTest.php` | `6d58861c005234dbc604273574a199d7324607f8` | Keep | Branded vs short route namespace, malformed handles/styles and click persistence. |
+| `tests/src/Links/ConsumerSeamsTest.php` | `53124791e5fb4feccd2eadc2e943b9aa6feb22a6` | Consolidate | Expiry keeper verifies event exclusivity and zero clicks; clarify subject test; retain signed URLs and consumer parameter precedence. |
+| `tests/src/Links/FallbackAndSubIdTest.php` | `9bfe7e9ccabbec362fd314b3647c26ebdaa629a8` | Consolidate | Sub-ID forwarding and persisted properties share one HTTP request; deactivation gone response covered by lifecycle test; preserve fallback validation. |
+| `tests/src/Links/InstallationTest.php` | `17e9152d798b9c8b07c6934068fdb7540cfd19b5` | Keep | Provider, loaded config, physical schema and declared dependency; correct misleading publish test name. |
+| `tests/src/Links/LinkLifecycleTest.php` | `58de04598dcbe7364a82dd0e513a89769e2810b7` | Consolidate | Remove redundant expiry HTTP test; strengthen prune to prove exact old/recent row disposition; keep stale counters, limits and rollback. |
+| `tests/src/Links/ManageLinksTest.php` | `c010c06f56bb03364fd73f1bb8db7c2076a52220` | Keep | Management action contracts, input validation, deletion hooks, subject immutability and cancelled mutations. |
+| `tests/src/Links/OwnerIsolationTest.php` | `534fbf5999ecad1d99b2d5bfbc8ae33e647db45f` | Strengthen | Create a real click before testing owner visibility; assert global deletion actually removed row; preserve context and fallback isolation. |
+| `tests/src/Links/RedirectTest.php` | `146d11e74e9edde493fc7edf9e25e2617c304111` | Keep | Different query-byte preservation and precedence paths, bot/privacy behavior, malformed inputs and tracking-failure races. |
 
 ## Resume procedure
 

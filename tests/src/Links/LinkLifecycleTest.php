@@ -7,7 +7,6 @@ use AIArmada\Links\Actions\DeactivateLink;
 use AIArmada\Links\Actions\ReactivateLink;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Events\LinkClickLimitReached;
-use AIArmada\Links\Events\LinkExpired;
 use AIArmada\Links\Exceptions\LinkUnavailableException;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
@@ -15,21 +14,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 
 const LINKS_LIFECYCLE_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
-
-test('expired links return gone and fire an event', function (): void {
-    Event::fake([LinkExpired::class]);
-
-    CreateLink::run([
-        'name' => 'Expired',
-        'slug' => 'expired-link',
-        'destination_url' => 'https://merchant.example/expired',
-        'expires_at' => CarbonImmutable::now()->subDay()->toDateTimeString(),
-    ]);
-
-    $this->get('/go/expired-link')->assertGone();
-
-    Event::assertDispatched(LinkExpired::class);
-});
 
 test('links with exhausted click limits return gone and fire an event', function (): void {
     Event::fake([LinkClickLimitReached::class]);
@@ -73,14 +57,14 @@ test('prune command deletes only old clicks', function (): void {
         'destination_url' => 'https://merchant.example/prunable',
     ]);
 
-    LinkClick::query()->create([
+    $old = LinkClick::query()->create([
         'link_id' => $link->id,
         'occurred_at' => CarbonImmutable::now()->subDays(400),
         'owner_type' => $link->owner_type,
         'owner_id' => $link->owner_id,
     ]);
 
-    LinkClick::query()->create([
+    $recent = LinkClick::query()->create([
         'link_id' => $link->id,
         'occurred_at' => CarbonImmutable::now(),
         'owner_type' => $link->owner_type,
@@ -89,7 +73,8 @@ test('prune command deletes only old clicks', function (): void {
 
     $this->artisan('links:prune-clicks')->assertExitCode(0);
 
-    expect(LinkClick::query()->count())->toBe(1);
+    expect(LinkClick::query()->whereKey($old->id)->exists())->toBeFalse()
+        ->and(LinkClick::query()->pluck('id')->all())->toBe([$recent->id]);
 });
 
 test('recording clicks from stale link instances preserves counters and first click', function (): void {

@@ -59,16 +59,11 @@ describe('fallback redirect gate', function (): void {
             ->and($gate->fallbackUrl($context, 'expired'))->toBeNull();
     });
 
-    test('a missing fallback produces a 410 for a blocked link', function (): void {
-        $link = linksFallbackLink('fallback-410');
-        $link->update(['deactivated_at' => now()]);
 
-        $this->get('/go/fallback-410')->assertGone();
-    });
 });
 
 describe('dynamic sub id forwarding', function (): void {
-    test('incoming sub ids pass through to the destination', function (): void {
+    test('incoming sub ids pass through to the destination and recorded click', function (): void {
         linksFallbackLink('subs-passthrough');
 
         $response = $this->get('/go/subs-passthrough?sub1=creator&sub2=story&sub3=hero');
@@ -79,6 +74,10 @@ describe('dynamic sub id forwarding', function (): void {
         expect($url)->toContain('sub1=creator')
             ->and($url)->toContain('sub2=story')
             ->and($url)->toContain('sub3=hero');
+
+        expect(LinkClick::query()->sole()->properties['sub_ids'] ?? [])->toBe([
+            'sub1' => 'creator', 'sub2' => 'story', 'sub3' => 'hero',
+        ]);
     });
 
     test('explicit link parameters win over incoming sub ids', function (): void {
@@ -104,16 +103,7 @@ describe('dynamic sub id forwarding', function (): void {
         expect($url)->not->toContain('sub1=');
     });
 
-    test('recorded clicks capture dynamic sub ids into properties', function (): void {
-        linksFallbackLink('subs-recorded');
 
-        $this->get('/go/subs-recorded?sub1=alpha&sub2=beta&sub3=gamma')->assertRedirect();
-
-        $click = LinkClick::query()->sole();
-        $subIds = $click->properties['sub_ids'] ?? [];
-
-        expect($subIds)->toBe(['sub1' => 'alpha', 'sub2' => 'beta', 'sub3' => 'gamma']);
-    });
 });
 
 test('fallback redirects refuse non-http URLs and credential-bearing destinations', function (string $fallback): void {
