@@ -120,6 +120,8 @@
 
 - Follow-up at baseline `f20b17f2e427bf6dfeb43c2db338be5df5a14249`: one full-source review, one edited file, 4 net test lines removed. Current exact-blob coverage: 2,382/2,410; 28 pending. Runtime verification pending.
 
+- Follow-up at baseline `48dd09e162f8126ba1368347ccac41eb43f87486`: one full-source review, one edited file, three redundant declarations and 65 net test lines removed. Current exact-blob coverage: 2,383/2,410; 27 pending. Runtime verification pending.
+
 ## Coverage
 
 Reviewed **2372/2410** files; 38 pending. Four reviewed CommerceSupport files also require main synchronization before final verification. Full coverage is not claimed.
@@ -2757,6 +2759,8 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Events/EventCloneActionsTest.php` | `930875646490cd292df281b8935187f58970b51b` | Consolidate | Merge the misleading runtime-data test (which created no registrations or attendances) into the default event-level clone case; retain actual occurrence exclusion. Service location smoke subsumed by the stronger scoped-location case with persisted clone identity. Preserve direct/service boundaries, template and media rollback, configured models and tenant checks. |
 
 | `tests/src/Rewards/Ledgers/RewardLedgerRepairTest.php` | `83e0767245413bfe43c9272294fd521e06ea6241` | Strengthen | Remove redundant fixture wrapper and correct claim-only test title. Distinct expiry, reservation, inherited refund terms, replay, transition chronology, cap, appeal, milestone and rollback cases preserved. |
+
+| `tests/src/Addressing/Actions/ImportAddressAreasActionTest.php` | `dd9ca69ce0672ff62b9c1d07d236456109493124` | Consolidate | Combine stable-identity upsert with updated field/count assertions, attach source payload and sync timestamp to successful import, and parameterize missing-parent failure across real and dry-run modes. Preserve distinct hierarchy, cycle, observer, deactivation, provider relationship and query-budget cases. |
 
 ## Resume procedure
 
