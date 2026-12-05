@@ -16,6 +16,10 @@ final readonly class CascadeTaxZoneDeletionAction
 {
     public function execute(TaxZone $zone): void
     {
+        if ($zone->getConnection() !== (new TaxRate)->getConnection() || $zone->getConnection() !== (new TaxExemption)->getConnection()) {
+            throw new AuthorizationException('Tax zone deletion must use the tax reference connection.');
+        }
+
         $query = $zone->newQuery()
             ->withoutOwnerScope()
             ->whereKey($zone->getKey());
@@ -68,6 +72,8 @@ final readonly class CascadeTaxZoneDeletionAction
                     ->whereNull('owner_id')
                     ->delete();
 
+                $zone->areas()->detach();
+
                 return;
             }
 
@@ -78,9 +84,12 @@ final readonly class CascadeTaxZoneDeletionAction
                 ->where('owner_id', $zone->owner_id)
                 ->delete();
 
+            $zone->areas()->detach();
+
             return;
         }
 
         $zone->rates()->delete();
+        $zone->areas()->detach();
     }
 }
