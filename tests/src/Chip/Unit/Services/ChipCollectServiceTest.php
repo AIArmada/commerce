@@ -560,7 +560,7 @@ describe('ChipCollectService Purchase Management', function (): void {
 });
 
 describe('ChipCollectService Client Management', function (): void {
-    it('can create a client', function (): void {
+    it('creates and retrieves a client with the expected transport contract', function (): void {
         $clientData = [
             'id' => 'client_123',
             'email' => 'john@example.com',
@@ -588,19 +588,6 @@ describe('ChipCollectService Client Management', function (): void {
         expect($client->id)->toBe('client_123');
         expect($client->email)->toBe('john@example.com');
         expect($client->full_name)->toBe('John Doe');
-    });
-
-    it('can retrieve a client', function (): void {
-        $clientData = [
-            'id' => 'client_123',
-            'email' => 'john@example.com',
-            'phone' => '+60123456789',
-            'full_name' => 'John Doe',
-            'personal_code' => null,
-            'brand_id' => '018f0000-0000-7000-8000-000000000380',
-            'created_on' => '2024-01-01T12:00:00Z',
-            'updated_on' => '2024-01-01T12:00:00Z',
-        ];
 
         $this->client->shouldReceive('get')
             ->with('clients/client_123/')
@@ -743,16 +730,14 @@ describe('ChipCollectService Purchase Actions', function (): void {
 });
 
 describe('ChipCollectService Account & Reporting', function (): void {
-    it('retrieves account balance', function (): void {
+    it('retrieves account balance with and without filters', function (): void {
         $this->client->shouldReceive('get')
             ->once()
             ->with('account/json/balance/')
             ->andReturn(['balance' => 10000]);
 
         expect($this->service->getAccountBalance())->toBe(['balance' => 10000]);
-    });
 
-    it('retrieves account balance with filters', function (): void {
         $this->client->shouldReceive('get')
             ->once()
             ->with('account/json/balance/?currency=MYR')

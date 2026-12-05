@@ -3262,6 +3262,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `72788178295cce2b60f2ffe16f82a9fc1eba079b`: two full-source reviews, 3 fewer declarations and 12 net test lines removed. Runtime verification pending.
 
+| `tests/src/Chip/Unit/Services/ChipCollectServiceTest.php` | `bd45ac1e78ba7c54d60a08bfe75c3a6b70a904ad` | Consolidate | Share identical client DTO fixture and balance transport setup; retain all endpoint and payload assertions and provider response cases. |
+| `tests/src/Checkout/CreateOrderStepTest.php` | `6d5da1854cec9f7e994c25b39a31d6942a377db3` | Consolidate | Parameterize order reconciliation failures while preserving each error, reconciliation field, warning and forbidden confirmation expectation. |
+
+- Follow-up at baseline `5731ba78568a87082cd04cfad0adb1ca6b76b7cd`: two full-source reviews, 4 fewer declarations and 67 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
