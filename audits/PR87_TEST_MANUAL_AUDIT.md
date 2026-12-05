@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1064/2410** files; 1346 pending. Full coverage is not claimed.
+Reviewed **1076/2410** files; 1334 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -20,7 +20,7 @@ Reviewed **1064/2410** files; 1346 pending. Full coverage is not claimed.
 | AffiliateNetwork | 14 | 54 | In progress |
 | Affiliates | 30 | 135 | In progress |
 | Authz | 2 | 18 | In progress |
-| Cart | 17 | 101 | In progress |
+| Cart | 29 | 101 | In progress |
 | Cashier | 18 | 47 | In progress |
 | CashierChip | 21 | 62 | In progress |
 | Checkout | 12 | 57 | In progress |
@@ -1255,6 +1255,19 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Affiliates/Unit/HistoricalRatesTest.php` | `4bdac97c951dd32b3950628cac98c426d248aed5` | Keep | Separate historical stamping, stored rate preference and reporting aggregation; retain all financial cases. |
 | `tests/src/Affiliates/Unit/MultiCurrencyAccountingTest.php` | `4fd8749425da936fa748bef65ee3ef1a1fe0797c` | Consolidate | Duplicate currency query subsumed by real balance routing with exact currency set and amounts; retain same-currency and approved accounting. |
 | `tests/src/Affiliates/Unit/Models/ModelsAuditingAndActivityCoverageTest.php` | `21c45957dd7fe08ea59c0afc58443ff71aaef34f` | Keep | Explicit audit/activity requirements for financial models and exclusion of analytics and free text. |
+
+| `tests/src/Cart/Unit/Conditions/ConditionTargetTest.php` | `e69eb388151b69dbf4d854ca6fe3410cebe660bf` | Consolidate | Move three standard builder DSL assertions to the corresponding preset tests; retain parser, invalid DSL, grouping and serialization. |
+| `tests/src/Cart/Unit/Conditions/Pipeline/ConditionPhaseResultTest.php` | `55832d71923f76d438fdf93375077761d82e5789` | Consolidate | Seven distinct phase and amount fixtures now share one data-driven assertion contract; all seven runtime cases retained. |
+| `tests/src/Cart/Unit/Conditions/TargetPresetsTest.php` | `ded5efc2e7696ee57174a1dda26530e11c20cb1a` | Consolidate | Retain all nine preset contracts and absorb three exact builder DSL checks from ConditionTargetTest. |
+| `tests/src/Cart/Unit/Models/CartCheckoutLineItemTest.php` | `0e77c8045ca0197edcb5976a75cece6e13edbf0b` | Consolidate | One plain attribute-tax line also verifies price, quantity, name and category passthrough; retain double-tax and allocation regressions. |
+| `tests/src/Cart/Unit/Models/CartModelTest.php` | `6bba23ac6f7ea59c320f16b875ef5c503882c1e4` | Keep | Distinct missing, explicit global, matching and mismatched owner write guarantees. |
+| `tests/src/Cart/Unit/Services/ServiceProviderTest.php` | `e93f2cd0d90b09e41edb77f4d40cb3a9bf93c75f` | Keep | Owner-mode resolution, global storage, canonical alias and decorated manager lifecycle are separate integration contracts. |
+| `tests/src/Cart/Unit/Storage/InMemoryHarnessSwapTest.php` | `7378c60cc00e331f8e73b0107ed237b76783a7d8` | Keep | Harness parity for occupied, same, missing and free identifiers; preserve storage state on rejected swaps. |
+| `tests/src/Cart/Unit/Services/ExampleRulesFactoryTest.php` | `cc2f2c5eb5d08f596ec2370c0af635108187493f` | Consolidate | Remove repeated callable-only assertions for alternate metadata; verify all ten advertised keys create default rules, configured cases and unknown-key rejection. |
+| `tests/src/Cart/Unit/Services/MigrationServiceResultTest.php` | `4e7f049ec1c2fbd05aa8d76e0f5f24829101cdcb` | Keep | Success and empty migration DTOs, invalid user identity across three entry points and explicit strategy selection. |
+| `tests/src/Cart/Unit/Exceptions/CartConflictExceptionTest.php` | `6013e51c8c40dea8fe47fad848c801d2ae93f736` | Consolidate | One cart-bearing exception verifies cart identity and comparison suggestion; preserve independent data-only, version and serialization paths. |
+| `tests/src/Cart/Feature/Events/CartDestroyedEventTest.php` | `6e1253104a317b757c5c08933ebb237928c6e2c2` | Consolidate | Combine dispatched event identity and serialized payload on populated destroy; retain empty and explicit-instance paths. |
+| `tests/src/Cart/Feature/Events/MetadataEventsTest.php` | `9fe4172045e7c85e00a4487447e70ef85d26b66b` | Consolidate | Combine dispatched event identity and serialized payload for addition and removal; retain multiplicity, missing-key and update paths. |
 
 ## Resume procedure
 

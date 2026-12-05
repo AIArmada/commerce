@@ -29,18 +29,22 @@ describe('CartCheckoutLineItem', function (): void {
             ->and($line->getLineItemTaxPercent())->toBe(0.0);
     });
 
-    it('passes an attribute tax rate through', function (): void {
+    it('passes attribute tax rate and line details through', function (): void {
         $item = new CartItem(
             id: 'product-1',
             name: 'Test Product',
             price: 10000,
-            quantity: 1,
-            attributes: ['tax_percent' => 8.0],
+            quantity: 2,
+            attributes: ['tax_percent' => 8.0, 'category' => 'Books'],
         );
 
         $line = new CartCheckoutLineItem($item);
 
-        expect($line->getLineItemTaxPercent())->toBe(8.0);
+        expect($line->getLineItemTaxPercent())->toBe(8.0)
+            ->and($line->getLineItemName())->toBe('Test Product')
+            ->and($line->getLineItemQuantity())->toBe(2)
+            ->and($line->getLineItemCategory())->toBe('Books')
+            ->and($line->getLineItemPrice()->getAmount())->toBe($item->getLineItemPrice()->getAmount());
     });
 
     it('zeroes the rate when a tax condition and an attribute rate coexist', function (): void {
@@ -63,23 +67,6 @@ describe('CartCheckoutLineItem', function (): void {
         $line = new CartCheckoutLineItem($item);
 
         expect($line->getLineItemTaxPercent())->toBe(0.0);
-    });
-
-    it('still passes price, quantity, and category through', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
-            name: 'Test Product',
-            price: 10000,
-            quantity: 2,
-            attributes: ['category' => 'Books'],
-        );
-
-        $line = new CartCheckoutLineItem($item);
-
-        expect($line->getLineItemName())->toBe('Test Product')
-            ->and($line->getLineItemQuantity())->toBe(2)
-            ->and($line->getLineItemCategory())->toBe('Books')
-            ->and($line->getLineItemPrice()->getAmount())->toBe($item->getLineItemPrice()->getAmount());
     });
 });
 

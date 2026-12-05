@@ -21,7 +21,7 @@ describe('CartConflictException', function (): void {
         expect($exception->getVersionDifference())->toBe(5);
     });
 
-    it('stores conflicted cart', function (): void {
+    it('stores conflicted cart and suggests comparison', function (): void {
         $manager = app(CartManagerInterface::class);
         $cart = $manager->getCartInstance('test-cart');
 
@@ -32,7 +32,8 @@ describe('CartConflictException', function (): void {
             conflictedCart: $cart
         );
 
-        expect($exception->getConflictedCart())->toBe($cart);
+        expect($exception->getConflictedCart())->toBe($cart)
+            ->and($exception->getResolutionSuggestions())->toContain('compare_with_current');
     });
 
     it('stores conflicted data', function (): void {
@@ -73,22 +74,6 @@ describe('CartConflictException', function (): void {
         expect($exception->isMinorConflict())->toBeFalse();
         expect($suggestions)->toContain('reload_cart');
         expect($suggestions)->toContain('manual_resolution_required');
-    });
-
-    it('includes cart comparison suggestion when cart is present', function (): void {
-        $manager = app(CartManagerInterface::class);
-        $cart = $manager->getCartInstance('test-cart');
-
-        $exception = new CartConflictException(
-            'Conflict',
-            attemptedVersion: 1,
-            currentVersion: 2,
-            conflictedCart: $cart
-        );
-
-        $suggestions = $exception->getResolutionSuggestions();
-
-        expect($suggestions)->toContain('compare_with_current');
     });
 
     it('converts to array for API responses', function (): void {
