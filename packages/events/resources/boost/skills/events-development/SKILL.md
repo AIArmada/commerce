@@ -81,7 +81,7 @@ under `packages/events/`.
 - Run package-related Pest/PHPUnit feature tests after any integration change
   (`./vendor/bin/pest --parallel tests/src/Events` from the monorepo root).
 - Static analysis: `php vendor/bin/phpstan analyse packages/events/src
-  packages/filament-events/src --level=6 --no-progress` from the monorepo root.
+  packages/filament-events/src --no-progress` from the monorepo root.
 - Architecture: `composer --working-dir=packages/events arch:check`.
 - Formatting: `./vendor/bin/pint --test` on changed files.
 

@@ -9,9 +9,6 @@
 - Core packages: Database -> Credentials/API -> Defaults -> Features/Behavior -> Integrations -> HTTP -> Webhooks -> Cache -> Logging.
 - Filament packages: Navigation -> Tables -> Features -> Resources.
 
-## JSON Columns
-- JSONB is mandatory for database JSON columns; do not expose a configurable JSON column type.
-
 ## Verification
 - Find config reads: `rg -n -- "config\('" packages/*/src packages/*/config`
 - Find unused keys (typical pattern): `rg -n -- "config\('pkg\." packages/*/config | cat`

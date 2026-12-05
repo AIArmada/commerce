@@ -19,7 +19,7 @@ Verification from the commerce monorepo root:
 
 ```bash
 composer --working-dir=packages/affiliates arch:check
-vendor/bin/phpstan analyse packages/affiliates/src --level=6
+vendor/bin/phpstan analyse packages/affiliates/src
 vendor/bin/pest --parallel tests/src/Affiliates
 ```
 

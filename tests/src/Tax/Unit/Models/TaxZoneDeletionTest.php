@@ -2,18 +2,23 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Actions\DeleteTaxZonesAction;
+use AIArmada\Tax\Actions\SaveTaxZoneAction;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -251,4 +256,161 @@ it('rolls back the entire bulk zone deletion when a later deletion is cancelled'
     expect($first->fresh())->not->toBeNull()
         ->and($last->fresh())->not->toBeNull()
         ->and($rate->fresh())->not->toBeNull();
+});
+
+it('cleans only the deleted zone area associations without a database cascade', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    Schema::table($table, function (Blueprint $table): void {
+        $table->dropForeign(['tax_zone_id']);
+    });
+
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $country = TaxGeography::country('MY');
+    $action = app(SaveTaxZoneAction::class);
+    $zone = $action->execute(['name' => 'Delete area coverage', 'code' => 'DELETE-COVERAGE', 'country_id' => $country->id, 'area_ids' => [$area->id]]);
+    $retained = $action->execute(['name' => 'Retain area coverage', 'code' => 'KEEP-COVERAGE', 'country_id' => $country->id, 'area_ids' => [$area->id]]);
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+
+    app(DeleteTaxZonesAction::class)->execute([$zone->id]);
+
+    expect($zone->fresh())->toBeNull()
+        ->and($rate->fresh())->toBeNull()
+        ->and(DB::table($table)->where('tax_zone_id', $zone->id)->exists())->toBeFalse()
+        ->and(DB::table($table)->where('tax_zone_id', $retained->id)->where('address_area_id', $area->id)->exists())->toBeTrue()
+        ->and($area->fresh())->not->toBeNull();
+});
+
+it('restores tax zone area associations when deletion is cancelled without a database cascade', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    Schema::table($table, function (Blueprint $table): void {
+        $table->dropForeign(['tax_zone_id']);
+    });
+
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $zone = app(SaveTaxZoneAction::class)->execute(['name' => 'Cancel area deletion', 'code' => 'CANCEL-COVERAGE', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+
+    TaxZone::deleting(fn (TaxZone $record): ?bool => $record->is($zone) ? false : null);
+
+    expect($zone->delete())->toBeFalse()
+        ->and($zone->fresh())->not->toBeNull()
+        ->and($rate->fresh())->not->toBeNull()
+        ->and(DB::table($table)->where('tax_zone_id', $zone->id)->where('address_area_id', $area->id)->exists())->toBeTrue();
+});
+
+it('cleans area associations and rates when zone deletion is quiet', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    Schema::table($table, function (Blueprint $table): void {
+        $table->dropForeign(['tax_zone_id']);
+    });
+
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $zone = app(SaveTaxZoneAction::class)->execute(['name' => 'Quiet zone', 'code' => 'QUIET-ZONE', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+
+    expect($zone->deleteQuietly())->toBeTrue()
+        ->and($zone->fresh())->toBeNull()
+        ->and($rate->fresh())->toBeNull()
+        ->and(DB::table($table)->where('tax_zone_id', $zone->id)->exists())->toBeFalse();
+});
+
+it('preserves exempted zones even when deletion is quiet', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $zone = TaxZone::factory()->create();
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+    $exemption = TaxExemption::factory()->create(['tax_zone_id' => $zone->id]);
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(ValidationException::class)
+        ->and($zone->fresh())->not->toBeNull()
+        ->and($rate->fresh())->not->toBeNull()
+        ->and($exemption->fresh()->tax_zone_id)->toBe($zone->id);
+});
+
+it('rejects quiet zone deletion outside the current owner context', function () use ($bindOwner): void {
+    config(['tax.owner.enabled' => true]);
+    $owner = User::query()->create(['name' => 'Quiet Owner', 'email' => 'quiet-zone-owner@example.com', 'password' => 'secret']);
+    $other = User::query()->create(['name' => 'Other Owner', 'email' => 'quiet-zone-other@example.com', 'password' => 'secret']);
+
+    $bindOwner($owner);
+    $zone = TaxZone::factory()->create();
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+
+    $bindOwner($other);
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(AuthorizationException::class)
+        ->and(TaxZone::withoutOwnerScope()->whereKey($zone->id)->exists())->toBeTrue()
+        ->and(TaxRate::withoutOwnerScope()->whereKey($rate->id)->exists())->toBeTrue();
+});
+
+it('requires explicit global context for quiet global zone deletion', function () use ($bindOwner): void {
+    config(['tax.owner.enabled' => true]);
+    $bindOwner(null);
+    $zone = OwnerContext::withOwner(null, fn () => TaxZone::factory()->create());
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(AuthorizationException::class)
+        ->and(TaxZone::withoutOwnerScope()->whereKey($zone->id)->exists())->toBeTrue();
+
+    expect(OwnerContext::withOwner(null, fn () => $zone->deleteQuietly()))->toBeTrue();
+});
+
+it('rejects changed zone deletion identity without removing either record', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $zone = TaxZone::factory()->create();
+    $other = TaxZone::factory()->create();
+    $originalId = $zone->id;
+    $zone->id = $other->id;
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(AuthorizationException::class)
+        ->and(TaxZone::query()->whereKey($originalId)->exists())->toBeTrue()
+        ->and(TaxZone::query()->whereKey($other->id)->exists())->toBeTrue();
+});
+
+it('rejects event-bypassing zone builder deletion while allowing model destruction', function (): void {
+    config(['tax.owner.enabled' => false]);
+    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    Schema::table($table, function (Blueprint $table): void {
+        $table->dropForeign(['tax_zone_id']);
+    });
+
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $zone = app(SaveTaxZoneAction::class)->execute(['name' => 'Bulk deletion guard', 'code' => 'BULK-ZONE-GUARD', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+
+    expect(fn () => TaxZone::query()->whereKey($zone->id)->delete())->toThrow(LogicException::class)
+        ->and(fn () => TaxZone::query()->whereKey($zone->id)->forceDelete())->toThrow(LogicException::class)
+        ->and(fn () => TaxZone::query()->truncate())->toThrow(LogicException::class)
+        ->and($zone->fresh())->not->toBeNull()
+        ->and($rate->fresh())->not->toBeNull()
+        ->and(DB::table($table)->where('tax_zone_id', $zone->id)->exists())->toBeTrue();
+
+    expect(TaxZone::destroy($zone->id))->toBe(1)
+        ->and($zone->fresh())->toBeNull()
+        ->and($rate->fresh())->toBeNull()
+        ->and(DB::table($table)->where('tax_zone_id', $zone->id)->exists())->toBeFalse();
+});
+
+it('preserves an owned zone and all rates when another owner references it', function () use ($bindOwner): void {
+    config(['tax.owner.enabled' => true]);
+    $owner = User::query()->create(['name' => 'Zone Owner', 'email' => 'foreign-rate-zone@example.com', 'password' => 'secret']);
+    $other = User::query()->create(['name' => 'Rate Owner', 'email' => 'foreign-rate-owner@example.com', 'password' => 'secret']);
+
+    $bindOwner($owner);
+    $zone = TaxZone::factory()->create();
+    $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
+    $foreignId = (string) Str::uuid();
+
+    DB::table($rate->getTable())->insert([
+        ...$rate->getAttributes(),
+        'id' => $foreignId,
+        'owner_type' => $other->getMorphClass(),
+        'owner_id' => $other->getKey(),
+    ]);
+
+    expect(fn () => $zone->deleteQuietly())->toThrow(AuthorizationException::class, 'Cannot delete an owned tax zone while rates outside its owner scope exist.')
+        ->and($zone->fresh())->not->toBeNull()
+        ->and($rate->fresh())->not->toBeNull()
+        ->and(TaxRate::withoutOwnerScope()->whereKey($foreignId)->exists())->toBeTrue();
 });

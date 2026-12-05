@@ -58,13 +58,12 @@ If owner scoping is enabled, verify the current owner context:
 
 ```php
 // config/promotions.php
-'features' => [
-    'owner' => [
-        'enabled' => true,      // Is this enabled?
-        'include_global' => true, // Are global rows included?
-    ],
+'owner' => [
+    'enabled' => true,
 ],
 ```
+
+The Filament resource explicitly excludes global rows from tenant-scoped queries even when the core package includes them. Select the intended owner context; do not bypass the resource scope to make records appear.
 
 ### Check Eloquent Query
 
@@ -95,36 +94,17 @@ $type->color();  // "success"
 
 ## Widget Not Displaying
 
-### Check Feature Toggle
+### Check Plugin Registration
 
 `PromotionStatsWidget` is always registered by the plugin — there is no
 `features.widgets` toggle. If the widget is missing, check that the plugin is
 registered and that the panel dashboard renders widgets.
 
-### Register Widget
-
-Ensure the widget is registered in your panel:
-
-```php
-public function panel(Panel $panel): Panel
-{
-    return $panel
-        ->widgets([
-            \AIArmada\FilamentPromotions\Widgets\PromotionStatsWidget::class,
-        ]);
-}
-```
-
 ## Form Validation Errors
 
 ### Unique Code Constraint
 
-The promo code must be unique. If editing a promotion, the constraint ignores the current record:
-
-```php
-TextInput::make('code')
-    ->unique(ignoreRecord: true),
-```
+The promo code must be unique within its owner scope. The shipped form uses `OwnerUniqueRule::scopeToOwner()` and ignores the current record on edit. Inspect the [core usage guide](../../promotions/docs/04-usage.md#code-uniqueness-is-per-owner) rather than replacing it with an unscoped unique rule.
 
 ### Required Fields
 
@@ -166,9 +146,9 @@ Adjust navigation sort:
 
 For large datasets, consider:
 
-1. Disable the navigation badge count
-2. Add database indexes
-3. Enable pagination
+1. Inspect the existing owner-scoped, 30-second cached navigation badge before changing it.
+2. Profile the query before adding indexes.
+3. Use pagination.
 
 ```php
 // Disable the badge in your own resource (PromotionResource is final)

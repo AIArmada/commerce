@@ -17,7 +17,7 @@ For the fastest AI-oriented entrypoint, start with `CONTEXT.md` (30 seconds), th
 3. `docs/ai/package-index.json`
 4. `docs/ai/package-manifests.json`
 5. `packages/<pkg>/CONTEXT.md`
-6. `packages/<pkg>/docs/01-overview.md`
+6. the package's indexed `overview` path
 7. the relevant installation, configuration, usage, and troubleshooting pages for the target package
 
 ## Monorepo shape
@@ -83,7 +83,7 @@ Treat these rules as stable:
 - explicit global or cross-owner access should be deliberate and greppable,
 - UI filtering is not authorization.
 
-Known exceptions (by design, documented in each package context): `organizations` (org IS the owner), `persons` (shared identity), `addressing` (shared reference data v1), `authz` (Spatie teams instead of HasOwner), `cashier` (helper only).
+Known exceptions (by design, documented in each package context): `organizations` (org IS the owner), `persons` (shared identity), `addressing` (global geography reference data only; addresses, attachments and snapshots are owner-scoped), `authz` (Spatie teams instead of HasOwner), `cashier` (helper only).
 
 ### 5. Server-side validation is mandatory
 
@@ -115,7 +115,7 @@ Use these routing rules before editing code or docs.
 | roles, permissions, scopes, wildcards, impersonation core | `authz` | `filament-authz`, `commerce-support`, `membership` |
 | authz scopes, panel/page/widget authorization, impersonation UI | `filament-authz` | `authz`, paired Filament package |
 | tenant aggregate, ownership transfer, current-org context | `organizations` | `membership`, `filament-organizations` |
-| join/invite/member-role flows for any model | `membership` | `organizations`, `authz` |
+| join/invite/member-role flows for any model | `membership` | `organizations`, `authz`, `filament-membership` |
 | member-get-member referrals, invite claims, host qualification, and two-sided referral rewards | `referrals` | `filament-referrals`, `commerce-support`, `affiliates`, `rewards`, `vouchers` |
 | referral program, invite, and reward admin UI | `filament-referrals` | `referrals` |
 | org admin UI | `filament-organizations` | `organizations`, `membership` |
@@ -161,18 +161,7 @@ Use these routing rules before editing code or docs.
 
 ## Family map
 
-- **Foundation**: `commerce-support`, `authz`, `membership`, `organizations`, `addressing`, `contacting`, `filament-authz`, `filament-commerce-support`, `filament-organizations`, `filament-addressing`, `filament-contacting`
-- **Communications**: `communications`, `filament-communications`
-- **Governance and safety**: `moderation`
-- **Knowledge and references**: `references`, `filament-references`
-- **Catalog and identity**: `persons`, `filament-persons`, `customers`, `filament-customers`, `products`, `filament-products`, `inventory`, `filament-inventory`, `pricing`, `filament-pricing`, `tax`, `filament-tax`, `ticketing`, `filament-ticketing`
-- **Growth and incentives**: `promotions`, `filament-promotions`, `vouchers`, `filament-vouchers`, `affiliates`, `filament-affiliates`, `affiliate-network`, `filament-affiliate-network`, `growth`, `filament-growth`, `engagement`, `filament-engagement`, `links`, `filament-links`, `rewards`, `referrals`, `filament-rewards`, `filament-referrals`
-- **Checkout flow**: `cart`, `filament-cart`, `checkout`, `orders`, `filament-orders`, `shipping`, `filament-shipping`, `jnt`, `filament-jnt`
-- **Payments and documents**: `chip`, `filament-chip`, `cashier`, `filament-cashier`, `cashier-chip`, `filament-cashier-chip`, `docs`, `filament-docs`
-- **Analytics and events**: `events`, `filament-events`, `signals`, `filament-signals`
-- **Feedback**: `feedback`, `filament-feedback`
-- **Venue**: `seating`, `filament-seating`
-- **Bundle**: `csuite`
+See the `families` mapping in [package-manifests.json](docs/ai/package-manifests.json) or the grouped [package picker](PACKAGES.md). CI checks both against the Composer package inventory.
 
 ## Editing checklist
 
@@ -191,7 +180,7 @@ Before shipping a change:
 The AI-oriented retrieval layer lives in:
 
 - `CONTEXT.md` — 30-second dispatch
-- `PACKAGES.md` — 60-second picker (all 69 packages, 1 line + triggers)
+- `PACKAGES.md` — 60-second picker (all packages, 1 line + triggers)
 - `llms.txt` — LLM entrypoint (points here)
 - `docs/ai/package-index.json` — lightweight greppable index (keywords, triggers, pairs, owner scope)
 - `docs/ai/package-manifests.json` — full manifest (composer names, canonical docs, related)

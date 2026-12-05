@@ -13,12 +13,12 @@ The `aiarmada/filament-cart` package is the Filament admin adapter for `aiarmada
 - Cart snapshot resources and read models owned by `aiarmada/cart`
 - Cart item and cart condition resources
 - Stored-condition UI actions that delegate to core cart actions
-- Live cart dashboard and recent activity widgets
+- Live cart dashboard, recent activity widgets, and abandonment marking
 - Snapshot synchronization configuration and display; synchronization itself is owned by `aiarmada/cart`
 
 ## What this package does not own
 
-- Recovery campaigns, local metrics tables, or alert-rule administration; those belong to `aiarmada/signals` and `aiarmada/filament-signals`
+- Recovery campaigns, local metrics tables, alert-rule administration, or alert log resources; those belong to `aiarmada/signals` and `aiarmada/filament-signals`
 - Cart persistence, cart condition calculation, or checkout conversion rules; those stay in `aiarmada/cart`
 - Tenant resolution itself; it consumes the owner context from the host app and `commerce-support`
 
@@ -39,20 +39,9 @@ The `aiarmada/filament-cart` package is the Filament admin adapter for `aiarmada
 - The plugin should mirror the owner-scoping behavior of `aiarmada/cart`
 - Admin filtering is not authorization; downstream mutations still rely on the core cart package to validate cart ownership and state before changes are persisted
 
-`aiarmada/filament-cart` provides a lean Filament v5 admin UI for cart snapshots, cart items, cart conditions, condition management, live monitoring, and abandonment marking.
-
-## What this package owns
-
-- Cart snapshot resources and read models.
-- Cart item and cart condition resources.
-- Stored condition management.
-- Live cart dashboard and recent activity widgets.
-- Snapshot synchronization from `aiarmada/cart` events.
-- Operational cart events for optional Signals ingestion.
-
 ## Optional analytics and alerts
 
-Filament Cart no longer owns recovery campaigns, local metrics tables, alert rule resources, or alert log resources. Use these packages when intelligence is required:
+Install the optional Signals packages when analytics and alerts are required:
 
 ```bash
 composer require aiarmada/signals aiarmada/filament-signals

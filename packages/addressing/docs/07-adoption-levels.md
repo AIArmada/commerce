@@ -8,7 +8,7 @@ title: Adoption Levels
 
 This document defines exact adoption levels for packages using `aiarmada/addressing`.
 
-Agents must assign one level before editing a package.
+Choose the level according to the address's ownership and lifetime.
 
 ## Level 0: No adoption
 
@@ -31,7 +31,7 @@ Typical uses:
 - provider payload mapping
 - tax context normalization
 - gateway adapter input
-- converting legacy fields into one shape
+- normalizing provider inputs into one shape
 
 Example:
 
@@ -165,19 +165,9 @@ This level is the canonical reusable-address path for customers and venues.
 writes. Billing and shipping defaults are typed `addressables` pivots selected
 through `primaryAddress()`; the cutover has no backfill or dual-read path.
 
-## Level 5: Storage migration and cleanup
+## Level 5: Storage replacement
 
-Use only after a package has already adopted Level 4 or Level 3 and tests prove new reads/writes are correct.
-
-Actions:
-
-1. Copy old data to new storage.
-2. Update reads and writes.
-3. Add regression tests.
-4. Deploy safely.
-5. Remove old columns/tables in a dedicated cleanup migration.
-
-Do not combine data-copy and deletion unless explicitly approved.
+For Commerce packages, move all affected reads and writes to the canonical contract, update the owning base migration, delete superseded storage and callers, and verify on a freshly migrated PostgreSQL database. No backfill or compatibility bridge belongs in the package.
 
 ## Level selection matrix
 
@@ -188,25 +178,8 @@ Do not combine data-copy and deletion unless explicitly approved.
 | Shipment origin/destination JSON | Level 3 |
 | Order billing/shipping address | Per-order `Address` copies (Level 4 mechanics, Level 3 intent) |
 | Event published address | Level 3 |
-| Customer saved address | Level 4, then Level 5 |
+| Customer saved address | Level 4 |
 | Venue/institution address | Level 4, then Level 5 |
 | Config company/vendor address string | Level 1 optional |
 | IP resolved location | Do not use full AddressData; use ResolvedLocationData |
 
-## Recommended monorepo rollout
-
-### First pass
-
-Use Level 1 and Level 2 to standardize names without migrations.
-
-### Second pass
-
-Use Level 3 for historical address snapshots and JSON casts.
-
-### Third pass
-
-Use Level 4 for customers, institutions, venues, and other reusable address owners.
-
-### Final pass
-
-Use Level 5 cleanup only after tests and docs prove all behavior moved.

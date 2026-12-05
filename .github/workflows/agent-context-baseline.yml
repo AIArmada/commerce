@@ -1,0 +1,99 @@
+name: Agent context baseline probes
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'audits/agent-context-eval/**'
+      - 'audits/agent-context-inventory.tsv'
+      - 'audits/agent-context-claims.tsv'
+      - '.github/scripts/check-agent-context-ledger.py'
+      - '.github/scripts/test-agent-context-ledger.py'
+      - 'audits/agent-context-preregistration.json'
+      - '.github/workflows/agent-context-baseline.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-context-baseline-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    if: github.head_ref == 'chore/agent-context-ablation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify score gate and preserve coordinator fixtures
+        run: |
+          python3 .github/scripts/test-agent-context-ledger.py
+          node audits/agent-context-eval/score.test.mjs
+          mkdir -p "$RUNNER_TEMP/agent-context"
+          cp audits/agent-context-eval/{AuthzSuperAdminProbe.php,read-probes.py} "$RUNNER_TEMP/agent-context/"
+          php -l "$RUNNER_TEMP/agent-context/AuthzSuperAdminProbe.php"
+          python3 -m py_compile "$RUNNER_TEMP/agent-context/read-probes.py"
+      - name: Verify isolated snapshot preparation
+        run: |
+          git fetch --no-tags --depth=1 origin c78acb5d905c4758751c1a0eba3c5fd9a68af74e b128f18601c3796434d146d364282893259b9964 81a64914b58c8e877060d787defc9572eab19589
+          python3 .github/scripts/check-agent-context-ledger.py --baseline c78acb5d905c4758751c1a0eba3c5fd9a68af74e > "$RUNNER_TEMP/agent-context/ledger-source-audit.json"
+          cat "$RUNNER_TEMP/agent-context/ledger-source-audit.json"
+          printf '%s\n' '{"model":"synthetic-worker","runner":"synthetic-verification","max_steps":1,"max_input_tokens":1,"max_output_tokens":1}' > "$RUNNER_TEMP/agent-context/synthetic-settings.json"
+          node audits/agent-context-eval/freeze.mjs "$RUNNER_TEMP/agent-context/synthetic-settings.json" synthetic-judge "$RUNNER_TEMP/agent-context-synthetic-coordinator"
+          node audits/agent-context-eval/prepare.mjs "$RUNNER_TEMP/agent-context-synthetic-coordinator/freeze.json" "$RUNNER_TEMP/agent-context-synthetic-workspaces"
+      - uses: actions/checkout@v7
+        with:
+          ref: c78acb5d905c4758751c1a0eba3c5fd9a68af74e
+          persist-credentials: false
+      - name: Setup baseline dependencies without generating instruction text
+        uses: ./.github/actions/setup-php-composer
+        with:
+          extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, pcntl, posix'
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Configure disposable database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Reproduce baseline behavior
+        run: |
+          cp "$RUNNER_TEMP/agent-context/AuthzSuperAdminProbe.php" tests/src/Authz/Unit/AgentContextProbeTest.php
+          status=0
+          vendor/bin/pest --parallel --processes=1 --no-tia --order-by=default --log-junit "$RUNNER_TEMP/agent-context/baseline.xml" tests/src/Authz/Unit/AgentContextProbeTest.php || status=$?
+          test "$status" -eq 1
+          python3 "$RUNNER_TEMP/agent-context/read-probes.py" baseline "$RUNNER_TEMP/agent-context/baseline.xml"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-context-baseline-probes
+          path: |
+            ${{ runner.temp }}/agent-context/baseline.xml
+            ${{ runner.temp }}/agent-context/ledger-source-audit.json
+          if-no-files-found: ignore

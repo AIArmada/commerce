@@ -46,20 +46,7 @@ php artisan vendor:publish --tag=filament-promotions-config
 
 ## Configuration
 
-```php
-// config/filament-promotions.php
-return [
-    'navigation' => [
-        'group' => 'Marketing'
-    ],
-
-    'resources' => [
-        'navigation_sort' => [
-            'promotions' => 10,
-        ],
-    ],
-];
-```
+See the [configuration guide](docs/03-configuration.md) and [shipped configuration](config/filament-promotions.php).
 
 ## Usage
 
@@ -82,32 +69,11 @@ The domain `PromotionType` enum (`aiarmada/promotions`) includes:
 
 ### Stats Widget
 
-Add the stats widget to your dashboard:
-
-```php
-use AIArmada\FilamentPromotions\Widgets\PromotionStatsWidget;
-
-public function panel(Panel $panel): Panel
-{
-    return $panel
-        ->widgets([
-            PromotionStatsWidget::class,
-        ]);
-}
-```
+The plugin registers `PromotionStatsWidget` automatically.
 
 ## Multi-tenancy
 
-The resource respects owner scoping from the promotions package. Configure in `config/promotions.php`:
-
-```php
-'features' => [
-    'owner' => [
-        'enabled' => true,
-        'include_global' => true,
-    ],
-],
-```
+The resource uses core `promotions.owner` settings and excludes global rows from tenant-scoped resource queries. See the [troubleshooting guide](docs/99-troubleshooting.md#check-owner-scoping).
 
 ## License
 

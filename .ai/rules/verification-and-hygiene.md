@@ -8,7 +8,7 @@ paths:
 
 # Verification, Hygiene & Anti-Slop Governance
 
-> **Monorepo root:** Run scoped checks on affected packages (`./vendor/bin/pint` on changed files, `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`, and `./vendor/bin/pest --parallel <affected-test-path>`), plus `composer arch:check` where a package or `demo/` installs the Dune checker. Refresh Boost outputs at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`.
+> **Monorepo root:** Run scoped checks on affected packages (`./vendor/bin/pint` on changed files, `./vendor/bin/phpstan analyse packages/<pkg>/src`, and `./vendor/bin/pest --parallel <affected-test-path>`), plus `composer arch:check` where a package or `demo/` installs the Dune checker. Refresh Boost outputs at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`.
 
 ## Comment-Sicko Policy (~99% Comment Ban)
 Only five comment types may remain in committed code:
@@ -28,20 +28,8 @@ Delete all narrating comments, commented-out code, workaround justifications, an
 - No backward-compatibility shims, pass-through legacy wrappers, compatibility aliases, or leftover dead files—migrate callers directly and delete superseded code in the same change.
 
 ## Proof Before Done ("Prove It Works")
-- Always run `composer arch:check` (AST boundaries + Larastan `OwnedWriteRule` + normal PHPStan) and affected Pest/PHPUnit tests.
+- Run `composer arch:check` in the affected package and affected Pest/PHPUnit tests. Use `verify/feature-map/` for applicable runtime checks.
 - Test observable behavior (HTTP status/JSON, persisted DB state read back, authorization/tenant isolation, rollback on failure, idempotency on retry)—never pin tests to private helper calls.
 - Verify route/config/platform caches (`php artisan route:cache`, `config:cache`, `platform:cache`) on structural changes and clear temporary caches after.
 - Use Laravel Boost MCP (`last-error`, `browser-logs`, `database-query`) to confirm zero silent runtime errors.
 
-## Rule → Enforcement Table (Updated via `laravel-dune-correct`)
-
-| Mistake Class | Mechanical Enforcer | Layer |
-| --- | --- | --- |
-| Cross-feature private import | `php tools/architecture-check.php` (`feature-private`) | L2 AST |
-| `app/Platform` / `app/Host` / `app/Shared` importing feature | `php tools/architecture-check.php` (`layer-direction`) | L2 AST |
-| Unregistered DB / Cache / Storage / Redis write | PHPStan `OwnedWriteRule` (`architecture.writeOwner`) | L2 Type |
-| Missing literal `$table` on feature model | `php tools/architecture-check.php` (`model-table`) | L2 AST |
-| Mutable Laravel / Eloquent leak in `Api/` or `Contracts/` | `php tools/architecture-check.php` (`api-shape`, `api-leak`) | L2 AST |
-| `sleep()` / `env()` / `Model::unguard()` / `@phpstan-ignore` | `php tools/architecture-check.php` (`banned-footgun`, `no-suppression`) | L2 AST |
-| Narrative / workaround comment slop | `php tools/architecture-check.php` (`comment-hygiene`) + `laravel-dune-correct` | L2/L4 |
-| Behavioral regressions & broken routes | `verify/feature-map/` + Pest feature & arch tests + Boost MCP | L3 Verify |

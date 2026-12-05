@@ -38,8 +38,6 @@ The `aiarmada/filament-growth` package is the Filament admin adapter for `aiarma
 - The plugin should mirror the owner-scoping behavior defined by `aiarmada/growth`
 - Dashboard and results filters are not authorization; the backing growth package remains responsible for safe reads and writes inside the current owner scope
 
-`aiarmada/filament-growth` provides a Filament v5 admin UI for the `aiarmada/growth` experimentation engine. It adds owner-scoped resources, a dashboard, a results page, and summary widgets so operators can manage experiments and inspect performance without building a custom back office first.
-
 ## What the package adds
 
 | Surface | Purpose |
@@ -69,19 +67,6 @@ The `aiarmada/filament-growth` package is the Filament admin adapter for `aiarma
 - Filament v5
 - [`aiarmada/growth`](../../growth/docs/01-overview.md)
 - [`aiarmada/commerce-support`](../../commerce-support/docs/01-overview.md) for owner scoping primitives
-
-## Related packages
-
-- [`aiarmada/growth`](../../growth/docs/01-overview.md) for the experiment, variant, assignment, and metrics domain layer
-- [`aiarmada/signals`](../../signals/docs/01-overview.md) for tracked properties and event attribution
-- [`aiarmada/commerce-support`](../../commerce-support/docs/14-multi-tenancy.md) for owner resolution and scoping behavior
-
-## Next steps
-
-- Start with [installation](./02-installation.md)
-- Review [configuration](./03-configuration.md)
-- Walk through [usage](./04-usage.md)
-- Keep [troubleshooting](./99-troubleshooting.md) handy for owner-scope and navigation issues
 
 ## Read next
 

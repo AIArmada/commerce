@@ -38,11 +38,7 @@ php artisan db:seed --class="AIArmada\Addressing\Database\Seeders\AddressCountry
 
 ## Area Import Fails With Missing Country
 
-Seed countries first.
-
-```bash
-php artisan db:seed --class="AIArmada\Addressing\Database\Seeders\AddressCountrySeeder"
-```
+[Seed countries first](#country-list-is-empty).
 
 Your CSV must use ISO2 country code:
 
@@ -105,7 +101,7 @@ Type, level, source, role, country, and region filter dropdowns are cached for f
 
 ```bash
 ./vendor/bin/pest --parallel tests/src/FilamentAddressing
-./vendor/bin/phpstan analyse packages/filament-addressing/src --level=6
+./vendor/bin/phpstan analyse packages/filament-addressing/src
 ./vendor/bin/pint --test packages/filament-addressing/src packages/filament-addressing/config
 rg -n -- "constrained\(|cascadeOnDelete\(" packages/filament-addressing
 rg -n -- "SoftDeletes" packages/filament-addressing

@@ -15,7 +15,8 @@
 ## Integrity Rules
 - Never add database-level constraints or cascades: no `->constrained()`, no `->cascadeOnDelete()`, no FK constraints.
 - Enforce cascades and integrity in application logic through models, Actions, and services.
-- No soft deletes: never use the `SoftDeletes` trait and never add `deleted_at` columns.
+- Do not implement application soft deletion (`SoftDeletes`, `softDeletes()`, `softDeletesTz()`). Preserve externally defined lifecycle fields, including CHIP Send `deleted_at`, when required by the verified provider contract. A provider timestamp is not an Eloquent soft-delete mechanism.
+- Before changing third-party integrations, compare the official versioned API contract and preserve required fields, signatures, identifiers, status semantics and payload formats. Generic installed skill examples do not override verified provider contracts or Commerce-owned database policy.
 
 ## Lifecycle Columns
 - Lifecycle columns are always named `status`. The `state` column name is reserved for geographic address regions (province/state next to `city`/`postcode`) or for mirroring an external API field name.
@@ -32,9 +33,8 @@
 - Do not write data backfills or migrations that reinterpret legacy semantics; new columns start clean with no legacy null meaning.
 
 ## JSON Columns
-- Use PostgreSQL JSONB for all JSON columns in Commerce migrations and test schemas (`$table->jsonb(...)`). Do not add JSON type configuration or conditional JSON indexes.
+- Use JSONB for raw SQL, dynamic schema calls and test schemas outside migration files. Do not add JSON type configuration or conditional JSON indexes.
 
 ## Verification
-- Ensure no constraints or cascades slipped in: `rg -n -- "constrained\(|cascadeOnDelete\(" packages/*/database`
-- Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
-- Reject plain JSON columns: `rg -n -- '->json\s*\(' packages/*/database demo/database tests/database`
+
+- Run `php .github/scripts/check-migration-policy.php` (CI also runs its fixtures).

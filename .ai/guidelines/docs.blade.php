@@ -1,9 +1,6 @@
 # Documentation Guidelines
 
-## Location and Structure
-- Put package docs in `packages/<pkg>/docs/`.
-- Required files: `01-overview.md`, `02-installation.md`, `03-configuration.md`, `04-usage.md`, `99-troubleshooting.md`.
-- Use Markdown with YAML frontmatter. Every file must include a `title:` entry.
+- Verify canonical documentation with `python3 .github/scripts/check-package-routing.py`.
 
 ## Writing Rules
 - Examples must be copy-paste ready, including imports and namespaces where relevant.

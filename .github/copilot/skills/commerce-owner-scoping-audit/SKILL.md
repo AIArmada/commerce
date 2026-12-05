@@ -21,7 +21,7 @@ Activate this skill when:
 ## Read First
 
 1. `CONTEXT.md`
-2. `packages/commerce-support/docs/04-multi-tenancy.md`
+2. `packages/commerce-support/docs/14-multi-tenancy.md`
 3. `docs/ai/package-manifests.json`
 4. the target package overview and configuration docs
 

@@ -10,12 +10,12 @@ Use this file first. It is intentionally short and optimized for routing an AI m
 
 ## Read order
 
-1. `PACKAGES.md` — 60-second package picker (all 69 packages, 1 line each)
+1. `PACKAGES.md` — 60-second package picker (one line per package)
 2. `CONTEXT-MAP.md` — detailed routing rules, invariants, family map
 3. `docs/ai/package-index.json` — machine-greppable index (keywords, triggers, pairs)
 4. `docs/ai/package-manifests.json` — full manifest (composer names, canonical docs, related)
 5. `packages/<target-package>/CONTEXT.md` — package entrypoint (use-when, surfaces, docs map)
-6. `packages/<target-package>/docs/01-overview.md`
+6. the selected package's `overview` from the index
 
 ## Choose the owning package
 

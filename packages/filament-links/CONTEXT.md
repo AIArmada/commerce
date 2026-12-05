@@ -2,7 +2,7 @@
 title: Filament Links Context
 package: filament-links
 status: current
-surface: admin
+surface: filament
 family: growth-and-incentives
 keywords:
   - filament

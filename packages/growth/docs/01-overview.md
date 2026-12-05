@@ -41,8 +41,6 @@ The `aiarmada/growth` package owns experimentation primitives for the Commerce e
 - Request-scoped experiment context should remain explicit for jobs, commands, or cross-owner reporting flows
 - Signals enrichment should be treated as contextual analytics metadata, not authorization
 
-`aiarmada/growth` adds revenue experimentation primitives to the Commerce ecosystem. It lets you define experiments, split traffic across variants, persist sticky assignments, enrich downstream Signals events with experiment context, and aggregate experiment results back into winner-ready metrics.
-
 ## What the package manages
 
 | Model | Purpose |
@@ -112,19 +110,6 @@ src/
 ├── GrowthServiceProvider.php
 └── helpers.php
 ```
-
-## Related packages
-
-- [`aiarmada/signals`](../../signals/docs/01-overview.md) for tracked properties, sessions, identities, and events
-- [`aiarmada/commerce-support`](../../commerce-support/docs/01-overview.md) for owner scoping, owner guards, and shared utilities
-- [`aiarmada/filament-growth`](../../filament-growth/docs/01-overview.md) for Filament resources, results pages, and widgets
-
-## Next steps
-
-- Start with [installation](./02-installation.md)
-- Review [configuration](./03-configuration.md)
-- Walk through [usage](./04-usage.md)
-- Add the admin UI with [`filament-growth`](../../filament-growth/docs/01-overview.md)
 
 ## Read next
 

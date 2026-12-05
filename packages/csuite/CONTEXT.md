@@ -30,15 +30,13 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
-- Owns nothing at runtime. Never add `src/`, `config/`, `routes/`, or migrations here; change the underlying package and update its docs in the same pass.
+- Change the underlying package and update its docs when runtime behavior changes.
 - Keep the Composer require list and bundle policy documentation aligned.
 
 ## Decide fast
 - Use when: Installing the preselected suite in one step.
 - Skip when: Runtime behavior — edit the underlying package, never csuite.
 - Owner/security: No models; inherits each bundled package rules.
-
-## Key surfaces
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

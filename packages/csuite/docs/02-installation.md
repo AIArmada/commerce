@@ -6,8 +6,6 @@ title: Installation
 
 This guide installs the Commerce metapackage and then points you at the included package surfaces you still need to configure.
 
-Complete installation guide for AIArmada Commerce.
-
 ## Requirements
 
 | Requirement | Version |
@@ -15,7 +13,7 @@ Complete installation guide for AIArmada Commerce.
 | PHP | 8.5+ |
 | Laravel | 13.0+ |
 | Filament | 5.0+ (for admin panels) |
-| PostgreSQL | 13+ |
+| PostgreSQL | 19 (latest minor release) |
 
 ## Curated Bundle Installation
 

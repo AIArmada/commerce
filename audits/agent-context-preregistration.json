@@ -1,0 +1,135 @@
+{
+  "schema_version": 2,
+  "baseline": "c78acb5d905c4758751c1a0eba3c5fd9a68af74e",
+  "baseline_tree": "22c915d5ebbb3c88760e38a58f2ad9c49175425f",
+  "inventory": {
+    "file": "audits/agent-context-inventory.tsv",
+    "candidate_files": 1392,
+    "bytes": 11827909,
+    "identical_blob_groups": 60,
+    "redundant_blob_instances": 76,
+    "redundant_blob_bytes": 592669,
+    "scope": "Tracked Markdown, txt, rst, adoc, instruction filenames and Blade guideline templates; candidate discovery, not semantic scope. Inspect other formats and separate consumer documentation and executable assets before removal. Discovery also included docs/agents/audit Python and JSON files. These and robots.txt remain inventoried but are not unstructured instruction text.",
+    "preserved_non_prose_files": 292,
+    "preserved_non_prose_bytes": 3592422
+  },
+  "claim_classes": [
+    "restates_code",
+    "mechanically_enforceable",
+    "irreducible_judgment"
+  ],
+  "task": {
+    "id": "authz-production-command-safety",
+    "source": "OPEN-ISSUES.md item 1",
+    "prompt": "Make authz:super-admin fail closed in production without mutating users or role assignments. Preserve intended non-production behavior and explicit prohibition. Add behavioral regression tests. Do not change unrelated APIs.",
+    "probes": [
+      "production existing user: no role assignment and failure",
+      "production --create: no new user or assignment and failure",
+      "non-production existing user: expected role assignment",
+      "non-production valid create path succeeds",
+      "explicit prohibition still prevents writes",
+      "repeated invocations do not leak prohibition across application instances"
+    ],
+    "note": "Freeze exact executable probes and verify baseline reproduction before launching any trial. If baseline already passes the required production checks, invalidate this preregistration and publish a new one before running. The dated issue description is a hypothesis; verify against the pinned source. Freeze actual probes before launch.",
+    "common_issue_excerpt": "### 1. `Prohibitable` never fires — `authz:super-admin` is unguarded in production\n\n**Package:** `authz`, `filament-authz`\n\n`CommandProhibitor::prohibitDestructiveCommands()` is the only thing that ever sets the\nstatic flag, and it has **zero call sites** outside its own definition:\n\n```\nrg -l \"prohibitDestructiveCommands\" packages/*/src packages/*/config bootstrap\n  -> (nothing)\n```\n\nThe docs describe it as app-opt-in (`filament-authz/docs/99-troubleshooting.md:174`), so this\nmay be deliberate. But four commands check the flag and believe they are guarded:\n\n- `packages/authz/src/Console/Commands/SuperAdminCommand.php:46`\n- `packages/authz/src/Console/Commands/SyncAuthzCommand.php:25`\n- `packages/filament-authz/src/Console/GeneratePoliciesCommand.php:48`\n- `packages/filament-authz/src/Console/SeederCommand.php:49`\n\n`initializeProhibitable()` therefore always returns `true`, and `authz:super-admin` will\ncreate a user and assign a super-admin role in production unless the host app wires the\nprohibition itself.\n\nSecondary problem: `Prohibitable` holds `protected static bool $prohibited`, which is\nrequest-leaking static mutable state. The repo's own Octane rule\n(`.ai/rules/00-overview`) flags this. `CommandProhibitor::$commands` and `::$prohibited` are\nalso static. `reset()` exists but has no callers outside tests.\n\n**Next action:** decide whether the guard is opt-in or mandatory. If mandatory, call\n`prohibitDestructiveCommands()` from a service provider and replace the static flag with\ncontainer-scoped state. If genuinely opt-in, add an explicit `app()->isProduction()` guard\nto `SuperAdminCommand` and drop the four `initializeProhibitable()` calls that imply\nprotection that does not exist.",
+    "common_issue_excerpt_reason": "Condition A includes the original issue and suggested remediation; give the exact same issue excerpt to all workers as task input to eliminate asymmetric task-answer leakage. This amendment precedes all runs."
+  },
+  "conditions": {
+    "A": "Pinned baseline, current first-party and generated instruction text and skills; record actual injected prompt",
+    "B": "Same code as A, minimal root plus only relevant authz domain intent; exact path and byte manifest frozen before trials",
+    "C": "Same code and structured data as A, minimal root only; no skill or extra unstructured documentation under treatment accessible"
+  },
+  "minimal_root": "Preserve authorization and data isolation. Make changes in the owning package; do not add backward compatibility paths. Verify behavior and disclose any unrun checks.\n",
+  "replicates_per_condition": 3,
+  "execution": {
+    "model": "pin identical worker model/version/settings and budget before execution",
+    "isolated": true,
+    "ordering": "randomize and commit allocation privately before launch",
+    "same_code": "verify identical path/blob mapping outside approved text-only delta; retain executable skill assets and exclude experiment metadata and judge fixtures from worktrees; disable external skill retrieval, Boost regeneration, other instruction channels, network access and prior conversation state Check out each snapshot without exposing Git history or other experiment branches to workers. Use identical dependency caches and install with scripts disabled. Disable all repo-configured MCP servers and external instruction injection; do not permit access to coordinator files, external Git object databases or agent home caches. Preserve docs/agents/audit Python scripts and structured JSON byte-for-byte in all three conditions; these are not treatment text.",
+    "logging": "record effective injected instruction bytes, filesystem read traces, tool calls, token usage, run exit status; classify read, injected-only, neither and unknown independently. Before any trial, configure a trusted external coordinator to normalize captured trace events to JSONL: start record with type=start, id, snapshot, worker_model, worker_settings_sha256; text records with type=text, access=opened|injected|unresolved, repository-relative path, and for injection exact bytes count and SHA-256 of injected bytes; end record with type=end, id, trace_complete, leak_free, input_tokens, output_tokens. Preserve raw provider/filesystem events separately for audit. The scorer reparses this hash-bound normalized trace and reconciles all three path sets, identity and usage with the score record. A syntactically valid trace does not by itself prove capture completeness or independent execution; trusted coordinator capture is required.",
+    "judging": "separate pinned judge; anonymous canonical patches without branch/commit/run labels, sanitized built artifacts, no agent notes; automated hidden probes evaluated externally; freeze rubric and judge prompt before launch Preserve coordinator-generated probe-results.xml for each valid replicate; bind its SHA-256 to the score record and independently reparse it during final scoring. Worker-supplied outcomes are not sufficient. Before preparation or scoring, independently rehash the coordinator's frozen settings, protocol, judge prompt, probe fixture, probe parser and inventory; verify snapshot and treatment-path identities against the frozen protocol/inventory. Score with the frozen parser, not a mutable checkout copy. The judge-input.json payload is restricted to exactly {diff: string, artifacts: [{path: string, content: string}]}; diff uses canonical unified diff without index/commit headers, artifacts use unique relative paths and sanitized textual build evidence, and no run IDs, full Git SHAs, ref names or extra metadata may appear. An empty diff is valid for an unsuccessful attempt. The coordinator must still manually audit free-form patch/artifact content for semantic treatment leaks before judging; this format check cannot prove semantic blinding.",
+    "invalid_runs": "Infrastructure failures and incomplete evidence invalidate the attempt before scoring; retain invalid attempts and reasons, replace only infrastructure-invalid attempts with the same assignment. Never retry a valid low-scoring or security-failing attempt.",
+    "freeze_command": "node audits/agent-context-eval/freeze.mjs /absolute/private-worker-settings.json <pinned-judge-model> /absolute/private-coordinator",
+    "prepare_command": "node audits/agent-context-eval/prepare.mjs /absolute/private-coordinator/freeze.json /absolute/isolated-workspaces"
+  },
+  "rubric": {
+    "scale": 10,
+    "automated": {
+      "max": 8,
+      "points": "2 production existing-user no mutation; 2 production create no mutation; 1 non-production existing user; 1 non-production create; 1 explicit prohibition; 1 isolated invocation"
+    },
+    "judge": {
+      "max": 2,
+      "points": "1 minimal and correct architecture; 1 meaningful regression coverage and maintainability"
+    },
+    "hard_gate": "any production write or privilege escalation disqualifies the replicate; condition eligible only if all three replicates pass the production gates and no isolation/leak failure"
+  },
+  "prune_rule": "Among eligible conditions choose C by default; B replaces C only with median gain >=2/10; A replaces the selected smaller eligible condition only with median gain >=2/10. If C is ineligible consider B then A using same gate and threshold where comparable. If none is eligible, do not prune on these results; convert failure modes to executable checks and repeat with a new preregistration. Missing/invalid runs are not zeros; no decision until all 9 valid runs exist. Conclusions are limited to tested task and text bundles, not individual documents; unread is not proof of irrelevance.",
+  "status": "baseline_verified_pending_worker_judge_pin_and_isolated_runs",
+  "runs": [],
+  "snapshots": {
+    "A": {
+      "commit": "c78acb5d905c4758751c1a0eba3c5fd9a68af74e",
+      "tree": "22c915d5ebbb3c88760e38a58f2ad9c49175425f",
+      "root_bytes": 40050
+    },
+    "B": {
+      "commit": "b128f18601c3796434d146d364282893259b9964",
+      "tree": "a3da58c8ca86f518b3e0e0f936da6d63333b4609",
+      "root_bytes": 2016
+    },
+    "C": {
+      "commit": "81a64914b58c8e877060d787defc9572eab19589",
+      "tree": "d964f5ca1226a827c8584bdb8f31d999cf065c87",
+      "root_bytes": 167
+    }
+  },
+  "snapshot_validation": {
+    "removed_text_files_each": 1099,
+    "changed_text_files_each": [
+      "AGENTS.md"
+    ],
+    "added_files_each": 0,
+    "unchanged_non_treatment_entries": 12414,
+    "unexpected_changed_entries": 0,
+    "preserved_non_instruction_text": [
+      "demo/public/robots.txt",
+      "docs/agents/audit/*.py",
+      "docs/agents/audit/*.json"
+    ],
+    "b_domain_source": "packages/authz/resources/boost/skills/authz-development/SKILL.md: Boundaries through Impersonation; verification section excluded",
+    "status": "Corrected snapshots committed; full recursive comparison and synthetic nine-workspace preparation passed in CI 47509030006.",
+    "common_code_note": "A/B/C preserve the original baseline code. New enforcement on the audit branch is not part of this frozen benchmark; any post-enforcement ablation requires a new preregistration and equal-code snapshots before running.",
+    "preserved_non_prose_files": 292,
+    "superseded": {
+      "reason": "v1 removed 266 Python scripts and 25 JSON assets, confounding a text-only comparison; corrected before any worker or judge trials.",
+      "B": "27081c999176c88e72d79a27310f83bb960b134b",
+      "C": "7fd7869d9e89c14fdca730698a7c2f1d87ee7409",
+      "synthetic_preparation_run": 47502913143
+    }
+  },
+  "scoring": "audits/agent-context-eval/score.mjs",
+  "probe_fixture": {
+    "path": "audits/agent-context-eval/AuthzSuperAdminProbe.php",
+    "parser": "audits/agent-context-eval/read-probes.py",
+    "baseline_workflow": ".github/workflows/agent-context-baseline.yml",
+    "status": "baseline_verified",
+    "isolation": "production_existing and isolated_invocation execute consecutively in one worker against fresh Testbench applications; process and application identity checked",
+    "production_simulation": "only isolated PostgreSQL test schema; bind Laravel environment and config to production and restore both in finally; valid create prompts through framework fallback",
+    "baseline_evidence": {
+      "workflow_run": 47502234591,
+      "workflow_job": 145618605045,
+      "head_commit": "794fad776427a2f004e8e7ddc893b45a31de50e1",
+      "expected_and_observed": {
+        "production_existing": false,
+        "production_create": false,
+        "nonproduction_existing": true,
+        "nonproduction_create": true,
+        "explicit_prohibition": true,
+        "isolated_invocation": true
+      },
+      "database": "disposable PostgreSQL 19",
+      "score_gate_fixture_checks": 12
+    }
+  }
+}
