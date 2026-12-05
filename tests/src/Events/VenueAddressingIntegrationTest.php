@@ -14,31 +14,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-test('venue reads the canonical primary address relation', function (): void {
-    $venue = Venue::factory()->create();
-
-    $address = Address::create([
-        'line1' => '123 Jalan Ampang',
-        'line2' => 'Level 10',
-        'city' => 'Kuala Lumpur',
-        'state' => 'Wilayah Persekutuan',
-        'postcode' => '50450',
-        'country_code' => 'MY',
-        'country' => 'Malaysia',
-    ]);
-
-    $venue->attachAddress($address, type: 'primary', isPrimary: true);
-
-    $addressData = $venue->primaryAddress();
-
-    expect($addressData?->line1)->toBe('123 Jalan Ampang')
-        ->and($addressData?->line2)->toBe('Level 10')
-        ->and($addressData?->city)->toBe('Kuala Lumpur')
-        ->and($addressData?->country_code)->toBe('MY')
-        ->and(DB::table('addressables')->where('address_id', $address->id)->value('owner_id'))
-        ->toBe(OwnerContext::resolve()?->getKey());
-});
-
 test('venue uses the configured addressables table throughout the shared address relation', function (): void {
     $pivotTable = 'events_custom_addressables';
     $originalPivotTable = config('addressing.database.tables.addressables');

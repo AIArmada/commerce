@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **214/2420** files; 2206 pending. Full coverage is not claimed.
+Reviewed **229/2420** files; 2191 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -34,7 +34,7 @@ Reviewed **214/2420** files; 2206 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 0 | 36 | Pending |
 | Engagement | 0 | 21 | Pending |
-| Events | 29 | 81 | In progress |
+| Events | 44 | 81 | In progress |
 | Feedback | 0 | 15 | Pending |
 | FilamentAddressing | 0 | 16 | Pending |
 | FilamentAffiliateNetwork | 0 | 10 | Pending |
@@ -320,6 +320,22 @@ Reviewed **214/2420** files; 2206 pending. Full coverage is not claimed.
 | `tests/src/Events/Regression/TemplateScopeAndOverrideGuardTest.php` | `47c9699f28a21dea4f8a8606ad9e297e60917c45` | Strengthen | Assert unlisted override is ignored as well as normalized title; retain guarded and foreign-owner rejection. |
 | `tests/src/Events/EventCreationTest.php` | `f07b8279b0936231a592efa9dcefa8b7a41d6232` | Consolidate | Draft creation and occurrence identity in one test; duplicate publication moved to lifecycle keeper, cancellation retained. |
 | `tests/src/Events/Regression/PromotionAndWaitlistOrderingTest.php` | `14372af7316a523e1733a0a8a9ede098db819700` | Keep | Individual and scope promotion, ordering, capacity and cancelled lifecycle boundaries. |
+
+| `tests/src/Events/ModelFactoryTest.php` | `4cf9098e305053a51c0b29bfa17e20147c379666` | Strengthen | Verify explicit persisted parent identities; reduce excessive randomly generated occurrence fixtures while retaining default and overridden starts and factory/adapter seams. |
+| `tests/src/Events/RecordHeadcountLogActionTest.php` | `f8462552a232171e130e36bcfef7b81b208e30d0` | Consolidate | Normal and minimum count persistence share an open-door event; retain independent wrong-mode, non-open-door and cancelled persistence guards. |
+| `tests/src/Events/DefaultEventOrderItemFulfillmentResolverTest.php` | `ffbda5f99c76d8e8531668d9e084d4342daa3121` | Keep | Full fulfillment identity, exact participant contact data and order item projection in single-tenant configuration. |
+| `tests/src/Events/RecordWalkInActionTest.php` | `311e9ac865e9631105bcaa9a1c4c1e331a348bc4` | Consolidate | Normal and clamped count share event/occurrence fixtures, preserving event dispatch and cancellation guards. |
+| `tests/src/Events/VenueAddressAdoptionTest.php` | `5cfdccff35e34587a50ff0ee6cbf6470bf39b2eb` | Consolidate | Canonical address data and pivot owner check from VenueAddressingIntegrationTest; preserve digital absence and event location contracts. |
+| `tests/src/Events/SyncEventOrderRegistrationsActionTest.php` | `fc2d7b6b4f141b1a224ba0a757a9d62afbd7ec8a` | Consolidate | Reload each stored state once; retain all repeated paid/free/cancel/refund transitions and unsupported event guards. |
+| `tests/src/Events/EventRefundAndTaxonomyExtensionsTest.php` | `68e2c9d284c862bb4bcf6a855a78a550b60767cd` | Keep | Nullable notification routing, active filtered terms, same-request cache invalidation and refund binding/listener. |
+| `tests/src/Events/PostgresRegistrationConcurrencyTest.php` | `914c234e6de6965af3ca257493a1dc013682daf2` | Keep | Two genuine PostgreSQL connections, last-place sibling-session lock and post-commit capacity rejection. |
+| `tests/src/Events/VenueAddressingIntegrationTest.php` | `2c99dbc43c4129e7e1a04ca344616bdb04247311` | Consolidate | Canonical default address relation covered by richer adoption test; retain configurable pivot and cross-owner attachment safeguards. |
+| `tests/src/Events/EventNotificationDispatchTest.php` | `5d4435862bfe60e8711883e69866e4af7c577307` | Keep | Direct dispatcher payload and chain integration with owner mode disabled; owner-enabled chain separately covered. |
+| `tests/src/Events/EventPolicyTest.php` | `6300fc4fbad79e919670d90177b6ea4e272681a6` | Keep | Distinct owner, public viewer, registrant, admissions, refund and submission authorization. |
+| `tests/src/Events/Regression/GovernanceAuthorizationAndConversionTest.php` | `7db6eb30482e6c14c4ae2d7adac2d6efdca3eb54` | Keep | User actor cancellation and assignment privilege, duplicate pending row and event linkage before listeners. |
+| `tests/src/Events/AssignmentRequestActionsTest.php` | `d0c8339ac9f218cbb846e5e93256577812c55877` | Strengthen | Reload request and assignment to verify persisted identities, preserving Customer actor and scoped role sync. |
+| `tests/src/Events/FulfillmentListenerOrderLockTest.php` | `77326137dd55a30fb8ca6fac4ebbc25cd4c724f7` | Keep | Terminal-state stale events, real fraud transition, lock transaction, owner mismatch and split connection refusal. |
+| `tests/src/Events/EventTaxonomyDeletionTest.php` | `d602d7d247d24b2b7f6e0dd8c57171567ac06cdd` | Keep | Cross-owner subtree protection, unreferenced sibling deletion, hierarchy relations and policy cleanup. |
 
 Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
 
