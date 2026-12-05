@@ -20,6 +20,15 @@ DIRECT_WRITE = [
 BOUNDARY = ["@php", "tools/package-check.php"]
 WRAPPER = ["@php", "tools/arch-writes.php"]
 
+def root_write_command(package):
+    tools = f"packages/{package.name}/tools"
+    return [
+        "cd", "../..", "&&", "php", "vendor/bin/phpstan", "analyse", "-c",
+        f"{tools}/package-phpstan.neon",
+        f"--autoload-file={tools}/Architecture/PackageOwnedWriteRule.php",
+        "--no-progress",
+    ]
+
 
 def architecture_invocations(package, scripts):
     errors = []
@@ -35,8 +44,14 @@ def architecture_invocations(package, scripts):
         except ValueError as error:
             errors.append(f"{package.name}: invalid invocation in {name}: {error}")
             continue
+        cwd = package
+        command = ["php", *args[1:]]
         if name == "arch:boundaries":
             allowed = args == BOUNDARY
+        elif args == root_write_command(package):
+            allowed = True
+            cwd = package.parent.parent
+            command = args[3:]
         elif args == WRAPPER:
             allowed = (package / "tools/arch-writes.php").is_file()
         else:
@@ -44,7 +59,7 @@ def architecture_invocations(package, scripts):
         if not allowed:
             errors.append(f"{package.name}: noncanonical or missing checker invocation for {name}")
             continue
-        invocations[name] = ["php", *args[1:]]
+        invocations[name] = (cwd, command)
     if scripts.get("arch:check") != ["@arch:boundaries", "@arch:writes"]:
         errors.append(f"{package.name}: arch:check must invoke boundaries and writes in order")
     return invocations, errors

@@ -53,6 +53,22 @@ class DuneCoverageTests(unittest.TestCase):
         (self.package / "tools/arch-writes.php").unlink()
         self.assertTrue(coverage.coverage_errors(self.package, self.manifest))
 
+    def test_repository_root_write_invocation(self):
+        command = coverage.root_write_command(self.package)
+        scripts = {**self.manifest["scripts"], "arch:writes": " ".join(command)}
+        invocations, errors = coverage.architecture_invocations(self.package, scripts)
+        self.assertEqual(errors, [])
+        self.assertEqual(invocations["arch:writes"], (self.package.parent.parent, command[3:]))
+        self.assertEqual(invocations["arch:boundaries"], (self.package, ["php", "tools/package-check.php"]))
+        for altered in (
+            " ".join(command) + " || true",
+            " ".join(command).replace("packages/example/", "packages/other/"),
+            " ".join(command).replace("cd ../..", "cd .."),
+            " ".join(command).replace(" --no-progress", " --level=0"),
+        ):
+            with self.subTest(command=altered):
+                self.assertTrue(coverage.coverage_errors(self.package, {"scripts": {**scripts, "arch:writes": altered}}))
+
     def test_missing_checker(self):
         for name in coverage.REQUIRED_FILES:
             with self.subTest(name=name):

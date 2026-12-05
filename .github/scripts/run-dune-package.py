@@ -10,12 +10,12 @@ coverage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(coverage)
 
 
-def run_command(package, name, args):
+def run_command(package, name, cwd, args):
     prefix = f"[{package.name} {name}]"
     try:
         result = subprocess.run(
             args,
-            cwd=package,
+            cwd=cwd,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -46,8 +46,8 @@ def main():
         return 1
     invocations, _ = coverage.architecture_invocations(package, manifest["scripts"])
     failed = False
-    for name, args in invocations.items():
-        if run_command(package, name, args):
+    for name, (cwd, args) in invocations.items():
+        if run_command(package, name, cwd, args):
             failed = True
     return int(failed)
 
