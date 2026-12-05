@@ -69,3 +69,9 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Dedicated PostgreSQL scope-lock regressions and passive expiry regression added. Consumer delegation and reference lifecycle consolidation remain to complete. Full final CI required before merge.
 
 - Reference lifecycle now recognizes all seven statuses, enforces an explicit transition matrix for canonical statuses, separates publication eligibility from moderation state, centralizes lifecycle timestamps on package persistence, and permits explicit verifier UUID attribution. Existing host-defined status extension behavior remains for packages using that extension point; Ilmu360 will use canonical statuses only. Stale state-change timestamps are checked under the existing lock. Added lifecycle regression.
+
+## Wave 3 — work in progress
+
+- Typed recipient preference upserts and default insertion, locale writes, system-only email synchronization, and recipient-locked push lifecycle are package-owned. Host notification catalog and authentication remain outside Commerce.
+- Routing and inbox snapshot/detach/restore helpers enforce recipient and owner tuples and keep routing credentials excluded from the snapshot, consistent with the existing deleted-account retention policy.
+- Remaining affiliate extraction and full verification pending.

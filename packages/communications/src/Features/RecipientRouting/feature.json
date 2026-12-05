@@ -5,11 +5,13 @@
     "table:communication_destinations": [
       "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientDestination",
       "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SyncSystemEmailDestination",
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\ManagePushDestinations"
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\ManagePushDestinations",
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\ManageRecipientRoutingLifecycle"
     ],
     "table:communication_preferences": [
       "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientPreference",
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\UpdateRecipientLocale"
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\UpdateRecipientLocale",
+      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\ManageRecipientRoutingLifecycle"
     ]
   },
   "extensions": {}
