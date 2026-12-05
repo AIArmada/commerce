@@ -6,10 +6,12 @@
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageFollowsAction"
         ],
         "table:bookmarks": [
-            "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageBookmarksAction"
+            "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageBookmarksAction",
+            "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteSubjectEngagementAction"
         ],
         "table:responses": [
-            "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageResponsesAction"
+            "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageResponsesAction",
+            "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteSubjectEngagementAction"
         ],
         "table:reactions": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageReactionsAction"
@@ -19,7 +21,8 @@
         ],
         "table:bookmark_collection_items": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageBookmarkCollectionItemsAction",
-            "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteBookmarkCollectionItemsAction"
+            "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteBookmarkCollectionItemsAction",
+            "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteSubjectEngagementAction"
         ],
         "table:bookmark_collections": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\CreateBookmarkCollectionAction",

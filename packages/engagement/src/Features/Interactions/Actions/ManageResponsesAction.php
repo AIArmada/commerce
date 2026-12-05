@@ -178,18 +178,23 @@ final readonly class ManageResponsesAction
     {
         $this->assertModels($actor, $subject, Respondable::class);
 
+        $responseType = $responseType === null ? null : EngagementModelGuard::requiredString($responseType, 'response_type');
+
         return (new Response)->getConnection()->transaction(function () use ($actor, $subject, $responseType): ?RemovedInteractionData {
             $actorIdentity = EngagementModelGuard::identity($actor, 'actor');
             $subjectIdentity = EngagementModelGuard::identity($subject, 'subject');
-            $response = Response::query()->forOwner()
+            $query = Response::query()->forOwner()
                 ->where('responder_type', $actorIdentity['type'])
                 ->where('responder_id', $actorIdentity['id'])
                 ->where('respondable_type', $subjectIdentity['type'])
                 ->where('respondable_id', $subjectIdentity['id'])
-                ->where('status', 'active')
-                ->when($responseType !== null, fn ($query) => $query->where('response_type', $responseType))
-                ->lockForUpdate()
-                ->first();
+                ->where('status', 'active');
+
+            if ($responseType !== null) {
+                $query->where('response_type', $responseType);
+            }
+
+            $response = $query->lockForUpdate()->first();
 
             if ($response) {
                 if (! $response->update(['status' => 'cancelled', 'cancelled_at' => CarbonImmutable::now()])) {
