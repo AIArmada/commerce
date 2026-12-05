@@ -5,8 +5,14 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   workflow_dispatch:
+    inputs:
+      pest-workers:
+        description: 'Pest processes per shard (2 or 4)'
+        type: choice
+        options: ['2', '4']
+        default: '2'
 
 permissions:
   contents: read
@@ -163,6 +169,7 @@ jobs:
       - name: Validate Dune runner syntax
         run: |
           bash -n .github/scripts/check-dune.sh
+          bash -n .github/scripts/configure-postgres-tests.sh
           python3 -m py_compile .github/scripts/run-dune-package.py
 
   dependencies:
@@ -183,7 +190,7 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           cache-mode: read-write
-          download-only: 'true'
+          run-scripts: 'false'
 
   rector:
     name: Rector (check)
@@ -204,21 +211,22 @@ jobs:
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
       - name: Restore rector cache
+        id: rector-cache
         uses: actions/cache/restore@v6
         with:
           path: var/cache/rector
-          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.sha }}
           restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
       - name: Run rector
         id: run-rector
         run: vendor/bin/rector --dry-run --no-progress-bar
       - name: Save rector cache
-        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rector-cache.outputs.cache-hit != 'true' && steps.run-rector.outcome == 'success' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: var/cache/rector
-          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.sha }}
 
 
   pint:
@@ -260,21 +268,22 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
       - name: Restore phpstan cache
+        id: phpstan-cache
         uses: actions/cache/restore@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
           restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-
       - name: Run phpstan
         id: run-phpstan
         run: composer test:phpstan
       - name: Save phpstan cache
-        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.phpstan-cache.outputs.cache-hit != 'true' && steps.run-phpstan.outcome == 'success' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
 
 
   dune-architecture:
@@ -316,7 +325,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
-          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048'
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
         ports:
           - 5432:5432
         options: >-
@@ -335,7 +344,7 @@ jobs:
       DB_PASSWORD: postgres
     strategy:
       fail-fast: false
-      max-parallel: 13
+      max-parallel: 18
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
@@ -350,6 +359,7 @@ jobs:
       - name: Verify PostgreSQL test configuration
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_PROFILE: fast
         run: bash .github/scripts/configure-postgres-tests.sh
       - name: Run Pest
         env:
@@ -357,10 +367,12 @@ jobs:
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
           SHARD: ${{ matrix.shard }}
+          PEST_WORKERS: ${{ inputs.pest-workers || '2' }}
         run: |
           start=$SECONDS
           status=0
-          vendor/bin/pest --no-tia --colors=always --parallel --shard="$SHARD/18" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
+          echo "Pest workers=$PEST_WORKERS; runner CPUs=$(nproc)"
+          vendor/bin/pest --no-tia --colors=always --parallel --processes="$PEST_WORKERS" --shard="$SHARD/18" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
           printf '### Pest shard %s/18\n\n- Elapsed: %s seconds\n- Exit code: %s\n' "$SHARD" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Upload shard timing data
@@ -486,7 +498,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
-          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048'
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
         ports:
           - 5432:5432
         options: >-
@@ -529,6 +541,7 @@ jobs:
       - name: Verify PostgreSQL test configuration
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_PROFILE: fast
         run: bash .github/scripts/configure-postgres-tests.sh
       - name: Verify real affiliate PDFs
         env:
