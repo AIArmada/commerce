@@ -472,7 +472,7 @@ it('builds recent transactions query using explicit global context when no owner
         ->and($result[1])->toBeFalse();
 });
 
-it('renders zeroed chip stats without an owner context', function (): void {
+it('fails closed for stats, revenue chart and recent transactions without an owner context', function (): void {
     Purchase::withoutEvents(function (): void {
         forcePurchase([
             'status' => 'paid',
@@ -495,17 +495,6 @@ it('renders zeroed chip stats without an owner context', function (): void {
         ->and($stats[1]->getValue())->toBe($expectedZero)
         ->and($stats[2]->getValue())->toBe($expectedZero)
         ->and($stats[3]->getValue())->toBe('0%');
-});
-
-it('renders an empty revenue chart without an owner context', function (): void {
-    Purchase::withoutEvents(function (): void {
-        forcePurchase([
-            'status' => 'paid',
-            'is_test' => false,
-            'created_on' => now()->getTimestamp(),
-            'purchase' => ['total' => 1000],
-        ]);
-    });
 
     $widget = app(RevenueChartWidget::class);
     $method = new ReflectionMethod(RevenueChartWidget::class, 'getRevenueData');
@@ -515,17 +504,6 @@ it('renders an empty revenue chart without an owner context', function (): void 
 
     expect($data['labels'])->toBeEmpty()
         ->and($data['amounts'])->toBeEmpty();
-});
-
-it('returns no recent transactions without an owner context', function (): void {
-    Purchase::withoutEvents(function (): void {
-        forcePurchase([
-            'status' => 'paid',
-            'is_test' => false,
-            'created_on' => now()->getTimestamp(),
-            'purchase' => ['total' => 1000],
-        ]);
-    });
 
     $widget = app(RecentTransactionsWidget::class);
     $method = new ReflectionMethod(RecentTransactionsWidget::class, 'getRecentTransactionsQuery');
@@ -535,3 +513,4 @@ it('returns no recent transactions without an owner context', function (): void 
 
     expect($query->count())->toBe(0);
 });
+

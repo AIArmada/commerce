@@ -63,22 +63,24 @@
 
 - Follow-up at baseline `3a55c8f181a2a202bdc5e9b3cfc5d52087b0f132`: nine full-source reviews, three consolidated files, four redundant test declarations and 56 net test lines removed.
 
+- Follow-up at baseline `0b0771e082187322f665aec4de991735829b4336`: nine full-source reviews, three consolidated files, five redundant test declarations and 143 net test lines removed. CHIP read assertions previously mislabeled as write tests are now accurately described.
+
 ## Coverage
 
-Reviewed **2217/2410** files; 193 pending. Full coverage is not claimed.
+Reviewed **2226/2410** files; 184 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 326 | 337 | In progress |
+| Addressing | 327 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
-| AffiliateNetwork | 45 | 54 | In progress |
+| AffiliateNetwork | 46 | 54 | In progress |
 | Affiliates | 120 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
 | Cart | 92 | 101 | In progress |
 | Cashier | 46 | 47 | In progress |
 | CashierChip | 58 | 62 | In progress |
 | Checkout | 44 | 57 | In progress |
-| Chip | 86 | 94 | In progress |
+| Chip | 87 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
 | CommerceSupportMigration | 2 | 2 | Reviewed |
@@ -100,7 +102,7 @@ Reviewed **2217/2410** files; 193 pending. Full coverage is not claimed.
 | FilamentCart | 26 | 31 | In progress |
 | FilamentCashier | 17 | 18 | In progress |
 | FilamentCashierChip | 9 | 10 | In progress |
-| FilamentChip | 8 | 9 | In progress |
+| FilamentChip | 9 | 9 | Reviewed |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
@@ -130,7 +132,7 @@ Reviewed **2217/2410** files; 193 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 82 | 98 | In progress |
+| Inventory | 84 | 98 | In progress |
 | Jnt | 51 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
@@ -143,11 +145,11 @@ Reviewed **2217/2410** files; 193 pending. Full coverage is not claimed.
 | Promotions | 14 | 14 | Reviewed |
 | References | 5 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 23 | 36 | In progress |
+| Rewards | 25 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 69 | 73 | In progress |
 | Signals | 62 | 70 | In progress |
-| Tax | 28 | 31 | In progress |
+| Tax | 29 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
 | Vouchers | 48 | 56 | In progress |
@@ -2507,6 +2509,16 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/FilamentVouchers/Unit/AffiliateReportingContextResolverTest.php` | `bc4af2502f5fe6a0866b0f53a9ffb8df4751f6d1` | Keep | Distinct reporting fallback, autoload, filtering, guard and UI contracts. |
 | `tests/src/Customers/CustomerResolverTest.php` | `bd71e97efed18ed8824e7e8216d51cdc05c4c069` | Keep | Guest identity, contact normalization, merge and owner isolation. |
 | `tests/src/Jnt/Unit/Services/BatchOperationsTest.php` | `3734621789647552f344a0aa42893d4bdfa61b66` | Keep | Distinct batch APIs, partial failures, owner context and end-to-end response composition. |
+
+| `tests/src/Addressing/Actions/SaveAddressAreaActionTest.php` | `d9a804d0e767d439198ed81d254cdeafbb0aad43` | Consolidate | Shares activation creation and update fixtures. |
+| `tests/src/Chip/Feature/OwnerScopingTest.php` | `907025228517161277b68a1b5798c901d5ffcb4c` | Consolidate | Two duplicate read-isolation fixtures; corrected misleading write-only test titles (no write performed). |
+| `tests/src/FilamentChip/Feature/OwnerScopingAndWidgetsTest.php` | `958f3745d2f1e56d02ed29a9d3e841d0842a2c63` | Consolidate | One missing-owner fixture checks all three widget read surfaces. |
+| `tests/src/Rewards/Ledgers/RewardBenefitLedgerTest.php` | `953cf3f96f9a9e124b5e1df18026716ac19b0972` | Keep | Distinct stock, grant and points ledger lifecycle boundaries. |
+| `tests/src/Inventory/Unit/Services/BatchAllocationServiceTest.php` | `664b9617d9d4188c8604e8bc44731d1504ceabec` | Keep | Different allocation strategies, stock amounts, stale plans and batch mutation paths. |
+| `tests/src/AffiliateNetwork/Feature/VoidNetworkConversionTest.php` | `1371a3e83d8f84fde1cf34d2755705db2cc7bb6b` | Keep | Distinct financial reversal, replay and HTTP owner boundaries. |
+| `tests/src/Rewards/Ledgers/RewardRoleAttributionTest.php` | `70b91f68675c8eb5c1ddfd55062a182769ffd84b` | Keep | Distinct candidate attribution, role eligibility and milestone behavior. |
+| `tests/src/Inventory/Unit/OwnerScopingTest.php` | `a5bb83f08fb9b3985f0c973aad8f5a6f8b588230` | Keep | Owner scope config, override, corruption and mutation guards. |
+| `tests/src/Tax/Unit/Services/TaxCalculatorEdgeCasesTest.php` | `bf8514f5453bce4b9bf6400fb1ecec8e193f2d79` | Keep | Independent financial rounding and settings fallback branches. |
 
 ## Resume procedure
 

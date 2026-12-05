@@ -176,54 +176,6 @@ it('can optionally include global rows when explicitly requested', function (): 
     });
 
     expect(Purchase::query()->forOwner()->count())->toBe(2);
-});
-
-it('treats forOwner(null) as global-only (never current owner)', function (): void {
-    config()->set('chip.owner.include_global', true);
-
-    $ownerA = new class extends Model
-    {
-        protected $table = 'tenants';
-
-        public $incrementing = false;
-
-        protected $keyType = 'string';
-
-        protected $guarded = [];
-    };
-
-    $ownerA->id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-    $ownerA->name = 'A';
-    $ownerA->save();
-
-    app()->bind(OwnerResolverInterface::class, fn () => new class($ownerA) implements OwnerResolverInterface
-    {
-        public function __construct(private Model $owner) {}
-
-        public function resolve(): ?RecordReference
-        {
-            return EloquentRecordReference::fromModel($this->owner);
-        }
-    });
-
-    Purchase::withoutEvents(function () use ($ownerA): void {
-        forceCreatePurchase([
-            'id' => '11111111-1111-1111-1111-111111111111',
-            'owner_type' => $ownerA->getMorphClass(),
-            'owner_id' => (string) $ownerA->getKey(),
-            'status' => 'paid',
-            'purchase' => ['amount' => 1000],
-        ]);
-
-        forceCreatePurchase([
-            'id' => '33333333-3333-3333-3333-333333333333',
-            'owner_type' => null,
-            'owner_id' => null,
-            'status' => 'paid',
-            'purchase' => ['amount' => 3000],
-        ]);
-    });
-
     expect(Purchase::query()->forOwner(null)->pluck('id')->all())
         ->toBe(['33333333-3333-3333-3333-333333333333']);
 });
@@ -430,76 +382,11 @@ it('rejects cross-tenant reads', function (): void {
 
     expect(Purchase::query()->forOwner()->where('id', $purchaseId)->exists())->toBeFalse();
     expect(Purchase::query()->forOwner()->count())->toBe(0);
+    expect(Purchase::query()->withoutOwnerScope()->find($purchaseId))->not->toBeNull();
+    expect(Purchase::query()->forOwner()->first())->toBeNull();
 });
 
-it('rejects cross-tenant writes on direct record mutation', function (): void {
-    Schema::dropIfExists('tenants');
-    Schema::create('tenants', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('name');
-        $table->timestamps();
-    });
-
-    $ownerA = new class extends Model
-    {
-        protected $table = 'tenants';
-
-        public $incrementing = false;
-
-        protected $keyType = 'string';
-
-        protected $guarded = [];
-    };
-
-    $ownerB = new class extends Model
-    {
-        protected $table = 'tenants';
-
-        public $incrementing = false;
-
-        protected $keyType = 'string';
-
-        protected $guarded = [];
-    };
-
-    $ownerA->id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-    $ownerA->name = 'A';
-    $ownerA->save();
-
-    $ownerB->id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
-    $ownerB->name = 'B';
-    $ownerB->save();
-
-    Purchase::withoutEvents(function () use ($ownerA): void {
-        forceCreatePurchase([
-            'id' => '11111111-1111-1111-1111-111111111111',
-            'owner_type' => $ownerA->getMorphClass(),
-            'owner_id' => (string) $ownerA->getKey(),
-            'status' => 'paid',
-            'purchase' => ['amount' => 1000],
-        ]);
-    });
-
-    app()->bind(OwnerResolverInterface::class, fn () => new class($ownerB) implements OwnerResolverInterface
-    {
-        public function __construct(private Model $owner) {}
-
-        public function resolve(): ?RecordReference
-        {
-            return EloquentRecordReference::fromModel($this->owner);
-        }
-    });
-
-    expect(Purchase::query()->forOwner()->count())->toBe(0);
-
-    $ownerAPurchase = Purchase::query()->withoutOwnerScope()->first();
-    expect($ownerAPurchase)->not->toBeNull();
-
-    $visible = Purchase::query()->forOwner()->first();
-    expect($visible)->toBeNull();
-});
-
-it('protects global rows from cross-tenant writes', function (): void {
+it('exposes the same global row to both tenants', function (): void {
     config()->set('chip.owner.include_global', true);
 
     Schema::dropIfExists('tenants');
