@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **229/2420** files; 2191 pending. Full coverage is not claimed.
+Reviewed **233/2420** files; 2187 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -34,7 +34,7 @@ Reviewed **229/2420** files; 2191 pending. Full coverage is not claimed.
 | demo | 23 | 23 | Reviewed |
 | Docs | 0 | 36 | Pending |
 | Engagement | 0 | 21 | Pending |
-| Events | 44 | 81 | In progress |
+| Events | 48 | 81 | In progress |
 | Feedback | 0 | 15 | Pending |
 | FilamentAddressing | 0 | 16 | Pending |
 | FilamentAffiliateNetwork | 0 | 10 | Pending |
@@ -336,6 +336,11 @@ Reviewed **229/2420** files; 2191 pending. Full coverage is not claimed.
 | `tests/src/Events/AssignmentRequestActionsTest.php` | `d0c8339ac9f218cbb846e5e93256577812c55877` | Strengthen | Reload request and assignment to verify persisted identities, preserving Customer actor and scoped role sync. |
 | `tests/src/Events/FulfillmentListenerOrderLockTest.php` | `77326137dd55a30fb8ca6fac4ebbc25cd4c724f7` | Keep | Terminal-state stale events, real fraud transition, lock transaction, owner mismatch and split connection refusal. |
 | `tests/src/Events/EventTaxonomyDeletionTest.php` | `d602d7d247d24b2b7f6e0dd8c57171567ac06cdd` | Keep | Cross-owner subtree protection, unreferenced sibling deletion, hierarchy relations and policy cleanup. |
+
+| `tests/src/Events/Regression/ChangeRecordAndParticipantScopeTest.php` | `619a84e9b9e0460bd476053ef6360209d3ac04f8` | Strengthen | Assert actual added and removed keys, reject caller-supplied participant IDs, verify persisted registration scope without timestamp ordering. |
+| `tests/src/Events/Regression/RefundEligibilityAndRetryTest.php` | `0d69ad8aef6eda8a1cf53a30e7a27cee7679560e` | Consolidate | Share event fixture for genuine refund restoration and non-restoration while retaining both states and tenant/deadline regressions. |
+| `tests/src/Events/EventNotificationsTest.php` | `dac344c1bd50a947654aafafc1a4db097bf18f96` | Keep | Distinct explicit notification route, welcome and ticket delivery, and queued owner context restoration. |
+| `tests/src/Events/Regression/NotificationQueryBoundsTest.php` | `d17bff9c24139c1da96aa4543be9c22820f84d8d` | Keep | Distinct recipient deduplication, query budgets below and beyond batch boundary, and integer recipient identity. |
 
 Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
 
