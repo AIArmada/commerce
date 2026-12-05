@@ -3257,6 +3257,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `2313485b51e17737b1da6ea6a8c2ac62bae5773e`: two full-source reviews, 6 fewer declarations and 62 net test lines removed. Runtime verification pending.
 
+| `tests/src/Feedback/RegressionTest.php` | `614829b0dee6ba78897401a307dc743e2cf671db` | Consolidate | Fold analytics DTO assertions into real score calculation; share invitation fixture while preserving due, fresh, terminal, null expiry and serialization checks. |
+| `tests/src/Chip/RegressionTest.php` | `2dd2cbd3af13e1485e079b9e25c6f8f232065881` | Retain | Distinct provider mutation caching, signature ordering, durable reservation and refund replay, owner context, retry recovery, timestamp/money and validation boundaries. |
+
+- Follow-up at baseline `72788178295cce2b60f2ffe16f82a9fc1eba079b`: two full-source reviews, 3 fewer declarations and 12 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.

@@ -154,7 +154,9 @@ it('aggregates per-question NPS and CSAT over answer scores', function (): void 
     $npsResult = app(FeedbackAnalyticsQuery::class)->nps($form->id, 'recommendation');
     $csatResult = app(FeedbackAnalyticsQuery::class)->csat($form->id, 'satisfaction');
 
-    expect($npsResult->promoterCount)->toBe(1)
+    expect($npsResult)->toBeInstanceOf(NpsResultData::class)
+        ->and($csatResult)->toBeInstanceOf(CsatResultData::class)
+        ->and($npsResult->promoterCount)->toBe(1)
         ->and($npsResult->responseCount)->toBe(1)
         ->and($csatResult->unsatisfiedCount)->toBe(1)
         ->and($csatResult->score)->toBe(0.0)
@@ -527,13 +529,6 @@ it('throttles invitation resolution per client IP across tokens', function (): v
         ->toThrow(RuntimeException::class, 'Too many invitation token attempts');
 });
 
-it('returns calculated NPS and CSAT results from the analytics service', function (): void {
-    $form = regressionPublishedForm('Service Results');
-
-    expect(app(FeedbackAnalyticsQuery::class)->nps($form->id))->toBeInstanceOf(NpsResultData::class)
-        ->and(app(FeedbackAnalyticsQuery::class)->csat($form->id))->toBeInstanceOf(CsatResultData::class);
-});
-
 it('builds the dashboard response trend on PostgreSQL', function (): void {
     $form = regressionPublishedForm('Trend Form');
     FeedbackResponse::query()->create([
@@ -598,7 +593,7 @@ it('persists invitation expiry when submission fails on an expired invitation', 
         ->and(FeedbackResponse::query()->where('feedback_form_id', $form->id)->count())->toBe(0);
 });
 
-it('derives invitation expiry from the date rather than the stored status', function (): void {
+it('derives effective invitation status from dates and preserves terminal statuses', function (): void {
     $form = regressionPublishedForm('Prune Form');
     $due = FeedbackInvitation::query()->create([
         'feedback_form_id' => $form->id,
@@ -621,10 +616,6 @@ it('derives invitation expiry from the date rather than the stored status', func
         ->and(data_get($due, 'effective_status'))->toBe(FeedbackInvitationStatus::Expired)
         ->and($freshInvitation->fresh()->isExpired())->toBeFalse()
         ->and($freshInvitation->fresh()->effective_status)->toBe(FeedbackInvitationStatus::Sent);
-});
-
-it('does not report a terminal past-due invitation as expired', function (): void {
-    $form = regressionPublishedForm('Terminal Form');
 
     foreach ([FeedbackInvitationStatus::Submitted, FeedbackInvitationStatus::Cancelled] as $status) {
         $invitation = FeedbackInvitation::query()->create([
@@ -637,10 +628,7 @@ it('does not report a terminal past-due invitation as expired', function (): voi
         expect($invitation->fresh()->isExpired())->toBeTrue()
             ->and($invitation->fresh()->effective_status)->toBe($status);
     }
-});
 
-it('reports a null expiry as not expired', function (): void {
-    $form = regressionPublishedForm('No Expiry Form');
     $invitation = FeedbackInvitation::query()->create([
         'feedback_form_id' => $form->id,
         'token_hash' => hash('sha256', 'no-expiry'),
