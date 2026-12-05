@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **575/2411** files; 1836 pending. Full coverage is not claimed.
+Reviewed **605/2411** files; 1806 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 224 | 337 | In progress |
+| Addressing | 254 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 1 | 54 | In progress |
 | Affiliates | 1 | 135 | In progress |
@@ -737,6 +737,37 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/YemenGeographyProviderTest.php` | `485859db77b83fafabcf35341415bff67250f1d2` | Keep | Distinct governorate and district identity and parent checks. |
 | `tests/src/Addressing/Geography/ZambiaGeographyProviderTest.php` | `918cdc59280d0817ee82e062c988a8a3450ca5ac` | Consolidate | Merge repeated hierarchy fixture; retain exact codes and parent distribution. |
 | `tests/src/Addressing/Geography/ZimbabweGeographyProviderTest.php` | `6ce454e6ee2e30234d34a0f3e97948464e002175` | Consolidate | Merge hierarchy fixture; retain exact district distribution and exclusions. |
+
+| `tests/src/Addressing/Arch/PackageArchTest.php` | `c417a4236d1aaa4098cd3ce5bd6eb940aa709c41` | Keep | Package-specific public boundary and host isolation. |
+| `tests/src/Addressing/Casts/AddressDataCastTest.php` | `08a850ded8635b8333fe0e082faf2a7236d15439` | Consolidate | Strengthen serialized array assertion to check payload, not just JSON syntax. |
+| `tests/src/Addressing/Data/AddressDataGeoProviderAliasesTest.php` | `17b9a2ac1a218f70af56824de5facc5b3086811b` | Keep | Independent canonical and alternate keys, ignored inputs and trimmed persisted identifiers. |
+| `tests/src/Addressing/Data/AddressDataNavigationLinksTest.php` | `8cd207873210fe1a5899a6da4704ec394bf08ec8` | Keep | Distinct URL aliases, roundtrip and unsafe URL rejection. |
+| `tests/src/Addressing/Data/AddressDataTest.php` | `e6a549cd9c12a425d135ab685fbc98aa90a98725` | Keep | Distinct input aliases, null and coordinate normalization, canonical assignments and roundtrip. |
+| `tests/src/Addressing/Models/AddressComponentsFormattingTest.php` | `218e67e486263db4e59e44f723e4fc20653a49ee` | Keep | Persisted formatting regeneration on component update. |
+| `tests/src/Addressing/Rules/ValidPostalCodeTest.php` | `262675a9d8daeb4ec72407889d6f7da54519922b` | Keep | Country-specific validation dataset plus actual Laravel rule success/error message. |
+| `tests/src/Addressing/Support/AddressAreaHierarchyTest.php` | `c8f28b0a9499d7521bb4cbcebb6cf3eef81290ae` | Keep | Retain persisted hierarchy, explicit descendant and current node exclusion. |
+| `tests/src/Addressing/Support/AddressCountryResolverTest.php` | `2618f912bc99a2a1735cc1d6361c471059c109c3` | Consolidate | Consolidate identical seeded country lookups, retaining model, UUID, ISO, names, timezone and null paths. |
+| `tests/src/Addressing/Support/CompositeAddressAreaSourceTest.php` | `b4ec98ba44a39389fd37f63a2221106625fe48ed` | Keep | Ordered streaming and empty source rejection. |
+| `tests/src/Addressing/Support/CountryAddressFormatterResolverTest.php` | `a6d5718030c83a095da7066b6ac1f3d1e68e9020` | Keep | Distinct instance lifecycle, invalid lookup and lazy constructor failure. |
+| `tests/src/Addressing/Support/CsvPostalCodeSourceTest.php` | `b25fd43b3ab5396e50a7c7c27859d8e3dce0a741` | Keep | Independent linked/unlinked rows and blank-row/default relationship path. |
+| `tests/src/Addressing/Support/GeoDistanceTest.php` | `996cffbac032f3ef829e6b752c7154a68b269a81` | Keep | Distinct polar, high-latitude and SQL execution contracts; SQLite policy change belongs to PR85 integration. |
+| `tests/src/Addressing/Support/NormalizeNavigationUrlTest.php` | `c2068d63e262784e0f0fe5c426b68dd293c46782` | Keep | Independent URL normalization, scheme and credentials security cases. |
+| `tests/src/Addressing/Support/RequestCacheTest.php` | `8cd205c293b2a441a0aca5529d0cf2078b1b674c` | Keep | Separate lookup and schema cache connection isolation. |
+| `tests/src/Addressing/Actions/DiffCldrSubdivisionsActionTest.php` | `80844b1b7928e56a1cc1bd71bfca00ea8a1a8b74` | Consolidate | Fold matching pinned version into full drift contract; retain version mismatch and invalid input paths. |
+| `tests/src/Addressing/Actions/DiffCldrSubdivisionsCommandTest.php` | `af7813142d61ab200f12cecfc5cd8452819cd26e` | Keep | Actual command exit statuses, clean/drift output and required options. |
+| `tests/src/Addressing/Actions/DiffGoogleAddressReferenceActionTest.php` | `b88a4dfd7a6c36a30f993c7c33bd01c2f2621548` | Keep | Distinct drift types, upstream failure and malformed-input no-fetch guarantee. |
+| `tests/src/Addressing/Actions/DiffGoogleAddressReferenceCommandTest.php` | `3f3ed298b7eb56e9c4752d2420860bf30ab8c691` | Keep | Command-level success, failure and required arguments. |
+| `tests/src/Addressing/Actions/ImportAddressAreasCommandTest.php` | `4bd6a727116648fa526e3b7d3a098decc525615d` | Keep | Separate CSV key defaults, dry-run, registry and invalid input paths. |
+| `tests/src/Addressing/Actions/ManualAliasReseedTest.php` | `4ce676269fa9a38e4c17894796de781af4aaa1a3` | Keep | Manual alias survives provider reseeding with provider-owned alias preserved. |
+| `tests/src/Addressing/Actions/NormalizeAddressDataActionTest.php` | `2176fa4e687df1430a16b37fe6271f12f102963d` | Consolidate | Strengthen free-text resolution from non-null IDs to exact persisted country/state IDs; retain query cap and mismatch rejection. |
+| `tests/src/Addressing/Actions/SeedAddressCitiesActionTest.php` | `4d67e6e32ff8bb43ecfbc1a44e51fa8ad5f5978e` | Consolidate | Exact state identities for same-name cities subsume separate simple state-link test; strengthen first-run idempotence. |
+| `tests/src/Addressing/Actions/SeedAddressStatesActionTest.php` | `0ad8a5294f513041e9a86126ea4dfe97158ed3fe` | Consolidate | Combine initial codeless/coded seed checks into their reseeding lifecycles with exact persisted identities. |
+| `tests/src/Addressing/Actions/SeedPostalCodesCommandTest.php` | `54bead446b830b28be28113096b17e4cff167e55` | Keep | Distinct command success and no matching dataset failure; verify preseed behavior in final integration pass. |
+| `tests/src/Addressing/Geography/Postal/PostalCodePatternAgreementTest.php` | `0d92f27caeecc3239c592e78f06a8a1d06dd0f8e` | Keep | Cross-country pattern validation and file pairing, independent of per-country anchors. |
+| `tests/src/Addressing/Geography/PostalCodeCsvImportShard1Test.php` | `0f6fde8fa58217aa45f8d64a81417818e4d3cafc` | Keep | Intentional partition 0 of 4, separate structural and database checks. |
+| `tests/src/Addressing/Geography/PostalCodeCsvImportShard2Test.php` | `9dd8b7b35deb9540552af0d6937ed57cadc0ce52` | Keep | Intentional partition 1 of 4, separate structural and database checks. |
+| `tests/src/Addressing/Geography/PostalCodeCsvImportShard3Test.php` | `763c3cb0f87798814b94831ff8a2bdca6b00f4cf` | Keep | Intentional partition 2 of 4, separate structural and database checks. |
+| `tests/src/Addressing/Geography/PostalCodeCsvImportShard4Test.php` | `f53500089652df9e5cc6d256ee6b642dd2d6f6b7` | Keep | Intentional partition 3 of 4, separate structural and database checks. |
 
 ## Resume procedure
 

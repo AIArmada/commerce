@@ -61,5 +61,6 @@ it('serializes array to JSON', function (): void {
         [],
     );
 
-    expect($result)->toBeJson();
+    expect($result)->toBeJson()
+        ->and(json_decode($result, true))->toMatchArray(['line1' => '123 Main St']);
 });
