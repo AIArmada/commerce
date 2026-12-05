@@ -67,3 +67,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Event language replacement locks the exact event/occurrence/session scope inside the package transaction and rejects changed scope identity and persistence vetoes.
 - Passive landing touch uses a caller transaction, strict owner guard, active landing restriction, and does not change expiry or acquire affiliate/link locks.
 - Dedicated PostgreSQL scope-lock regressions and passive expiry regression added. Consumer delegation and reference lifecycle consolidation remain to complete. Full final CI required before merge.
+
+- Reference lifecycle now recognizes all seven statuses, enforces an explicit transition matrix for canonical statuses, separates publication eligibility from moderation state, centralizes lifecycle timestamps on package persistence, and permits explicit verifier UUID attribution. Existing host-defined status extension behavior remains for packages using that extension point; Ilmu360 will use canonical statuses only. Stale state-change timestamps are checked under the existing lock. Added lifecycle regression.
