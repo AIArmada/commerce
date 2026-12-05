@@ -1,5 +1,5 @@
 name: Setup PHP and Composer
-description: Install PHP and restore the shared Composer download cache
+description: Install PHP and restore cached public Composer dependencies
 inputs:
   php-version:
     default: '8.5'
@@ -18,10 +18,7 @@ inputs:
     description: Whether to install dependencies
   run-scripts:
     default: 'true'
-    description: Run Composer lifecycle scripts on full installs
-  download-only:
-    default: 'false'
-    description: Download without installing
+    description: Execute the repository Composer post-install bootstrap
   composer-auth-username:
     description: Filament repository username
     required: false
@@ -37,43 +34,82 @@ runs:
         extensions: ${{ inputs.extensions }}
         coverage: ${{ inputs.coverage }}
         tools: composer:v2
-    - id: composer-cache
-      shell: bash
-      run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-    - if: inputs.cache-mode == 'read-write'
-      id: warm-cache
-      uses: actions/cache@v6
-      with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock') }}
-        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
-    - if: inputs.cache-mode == 'restore-only'
+
+    - name: Restore public Composer vendor
+      if: inputs.install-dependencies == 'true'
+      id: vendor-cache
       uses: actions/cache/restore@v6
+      continue-on-error: true
       with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock') }}
-        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
-    - if: inputs.install-dependencies == 'true' && (inputs.download-only != 'true' || steps.warm-cache.outputs.cache-hit != 'true')
+        path: vendor
+        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v2-${{ hashFiles('composer.lock', 'composer.json', 'packages/*/composer.json') }}
+
+    - name: Install Composer dependencies
+      if: inputs.install-dependencies == 'true'
       shell: bash
       env:
         AUTH_USERNAME: ${{ inputs.composer-auth-username }}
         AUTH_PASSWORD: ${{ inputs.composer-auth-password }}
-        DOWNLOAD_ONLY: ${{ inputs.download-only }}
-        RUN_SCRIPTS: ${{ inputs.run-scripts }}
+        CACHE_HIT: ${{ steps.vendor-cache.outputs.cache-hit }}
         COMPOSER_MAX_PARALLEL_HTTP: 4
       run: |
         if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
           export COMPOSER_AUTH="$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')"
         fi
-        args=(install --prefer-dist --no-interaction --no-progress)
-        # Full application consumers need the post-install Testbench bootstrap.
-        if [[ "$DOWNLOAD_ONLY" == true ]]; then
-          args+=(--download-only --no-scripts)
-        elif [[ "$RUN_SCRIPTS" != true ]]; then
-          args+=(--no-scripts)
+        retry() {
+          for attempt in 1 2 3; do
+            if "$@"; then return 0; fi
+            if [[ "$attempt" -lt 3 ]]; then sleep $((attempt * 15)); fi
+          done
+          return 1
+        }
+        valid_paths() {
+          while IFS=$'\t' read -r name path; do
+            [[ -L "vendor/$name" && "$(realpath "vendor/$name")" == "$(realpath "$path")" ]] || return 1
+          done < <(jq -r '(.packages + ."packages-dev")[] | select(.dist.type == "path") | [.name, .dist.url] | @tsv' composer.lock)
+        }
+        if [[ "$CACHE_HIT" == true && -f vendor/composer/installed.json && -f vendor/autoload.php ]] && valid_paths; then
+          # The licensed package must be fetched under this job's credentials.
+          if retry composer reinstall filament/blueprint --prefer-dist --no-interaction --no-progress --no-scripts; then
+            composer check-platform-reqs
+            exit 0
+          fi
         fi
-        for attempt in 1 2 3; do
-          if composer "${args[@]}"; then exit 0; fi
-          if [[ "$attempt" -lt 3 ]]; then sleep $((attempt * 15)); fi
-        done
-        exit 1
+        rm -rf vendor
+        retry composer install --prefer-dist --no-interaction --no-progress --no-scripts
+        composer check-platform-reqs
+
+    - name: Exclude licensed dependency from shared cache
+      if: inputs.install-dependencies == 'true' && inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true'
+      id: public-vendor
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Fail closed for any newly added private package until its caching policy is reviewed.
+        jq -e '[(.packages + ."packages-dev")[] | select((.dist.url // "") | contains("packages.filamentphp.com")) | .name] | all(. == "filament/blueprint")' composer.lock
+        test -d vendor/filament/blueprint
+        private_dir=$(mktemp -d "$RUNNER_TEMP/commerce-private-vendor.XXXXXX")
+        mv vendor/filament/blueprint "$private_dir/blueprint"
+        echo "private-dir=$private_dir" >> "$GITHUB_OUTPUT"
+
+    - name: Save public Composer vendor
+      if: steps.public-vendor.outcome == 'success'
+      uses: actions/cache/save@v6
+      continue-on-error: true
+      with:
+        path: vendor
+        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v2-${{ hashFiles('composer.lock', 'composer.json', 'packages/*/composer.json') }}
+
+    - name: Restore licensed dependency after cache save
+      if: always() && steps.public-vendor.outcome == 'success'
+      shell: bash
+      env:
+        PRIVATE_DIR: ${{ steps.public-vendor.outputs.private-dir }}
+      run: |
+        mv "$PRIVATE_DIR/blueprint" vendor/filament/blueprint
+        rmdir "$PRIVATE_DIR"
+
+    - name: Run Composer post-install bootstrap
+      if: inputs.install-dependencies == 'true' && inputs.run-scripts == 'true'
+      shell: bash
+      run: composer run-script post-install-cmd --no-interaction
