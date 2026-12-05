@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Seating\Features\Maps\Actions;
 
-use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -33,15 +32,6 @@ final readonly class DeleteSeatMapDependents
             if ($sectionIds === []) {
                 return;
             }
-
-            Seat::query()
-                ->whereIn('seat_section_id', $sectionIds)
-                ->orderBy('seat_section_id')
-                ->orderBy('row_number')
-                ->orderBy('column_number')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get(['id']);
 
             foreach (array_chunk($sectionIds, 500) as $chunk) {
                 $sections = SeatSection::query()

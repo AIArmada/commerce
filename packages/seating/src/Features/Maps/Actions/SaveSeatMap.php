@@ -25,9 +25,19 @@ final readonly class SaveSeatMap
             'layout_metadata' => ['nullable', 'array'],
         ])->validate();
 
-        return (new SeatMap)->getConnection()->transaction(function () use ($attributes, $record, $host): SeatMap {
-            if ($host !== null && (! $host->exists || ! OwnerUiScope::canMutateHost($host))) {
-                throw new AuthorizationException('The seat-map host is not writable in the current owner scope.');
+        $connection = (new SeatMap)->getConnection();
+
+        if ($host !== null && (! $host->exists || $host->getConnection() !== $connection)) {
+            throw new AuthorizationException('The seat map and its persisted host must share a database connection.');
+        }
+
+        return $connection->transaction(function () use ($attributes, $record, $host): SeatMap {
+            if ($host !== null) {
+                $host = $host->newQuery()->whereKey($host->getKey())->lockForUpdate()->firstOrFail();
+
+                if (! OwnerUiScope::canMutateHost($host)) {
+                    throw new AuthorizationException('The seat-map host is not writable in the current owner scope.');
+                }
             }
 
             if ($record === null) {

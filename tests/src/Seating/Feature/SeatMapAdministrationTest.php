@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Seating\Features\Maps\Actions\DeleteSeatMap;
 use AIArmada\Seating\Features\Maps\Actions\SaveSeatMap;
 use AIArmada\Seating\Features\Maps\Models\Seat;
@@ -9,6 +10,7 @@ use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 
 it('persists structured layout metadata without double encoding', function (): void {
@@ -34,6 +36,19 @@ it('persists structured layout metadata without double encoding', function (): v
         ->and(SeatMap::query()->whereKey($map->getKey())->exists())->toBeFalse();
 });
 
+it('rejects a stale host before creating an attached map', function (): void {
+    $host = User::factory()->create();
+    $stale = clone $host;
+    $host->delete();
+
+    expect(fn () => app(SaveSeatMap::class)->handle([
+        'name' => 'Stale hall',
+        'slug' => 'stale-hall',
+        'status' => 'active',
+    ], host: $stale))->toThrow(ModelNotFoundException::class)
+        ->and(SeatMap::query()->where('slug', 'stale-hall')->exists())->toBeFalse();
+});
+
 it('rejects scalar layout metadata', function (): void {
     expect(fn () => app(SaveSeatMap::class)->handle([
         'name' => 'Invalid hall',
@@ -43,7 +58,7 @@ it('rejects scalar layout metadata', function (): void {
     ]))->toThrow(ValidationException::class);
 });
 
-it('protects occupied layouts and retains reservation history on explicit deletion', function (): void {
+it('protects occupied layouts and retains reservation history on every map deletion', function (): void {
     $map = SeatMap::factory()->create(['layout_metadata' => ['rows' => 3]]);
     $section = SeatSection::factory()->create(['seat_map_id' => $map->id]);
     $seat = Seat::factory()->create(['seat_section_id' => $section->id]);

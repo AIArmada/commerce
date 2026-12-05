@@ -27,6 +27,7 @@ it('prevents a referenced map or section from being detached or deleted', functi
 
     expect(fn () => app(ManageSeatMapAttachment::class)->detach($event, $map->id))->toThrow(ValidationException::class)
         ->and(fn () => app(DeleteSeatMap::class)->handle($map))->toThrow(ValidationException::class)
+        ->and(fn () => $map->delete())->toThrow(ValidationException::class)
         ->and(fn () => $section->delete())->toThrow(ValidationException::class)
         ->and(fn () => DB::transaction(fn () => DB::table($section->getTable())->where('id', $section->id)->delete()))->toThrow(QueryException::class)
         ->and($map->fresh()->seatable_id)->toBe($event->id)
