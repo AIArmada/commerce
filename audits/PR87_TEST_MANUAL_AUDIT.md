@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1154/2410** files; 1256 pending. Full coverage is not claimed.
+Reviewed **1162/2410** files; 1248 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -41,16 +41,16 @@ Reviewed **1154/2410** files; 1256 pending. Full coverage is not claimed.
 | FilamentAddressing | 6 | 16 | In progress |
 | FilamentAffiliateNetwork | 4 | 10 | In progress |
 | FilamentAffiliates | 4 | 42 | In progress |
-| FilamentAuthz | 11 | 20 | In progress |
+| FilamentAuthz | 14 | 20 | In progress |
 | FilamentAuthzScoped | 0 | 1 | Pending |
-| FilamentCart | 9 | 31 | In progress |
+| FilamentCart | 10 | 31 | In progress |
 | FilamentCashier | 1 | 18 | In progress |
 | FilamentCashierChip | 3 | 10 | In progress |
 | FilamentChip | 5 | 9 | In progress |
 | FilamentCommerceSupport | 8 | 8 | Reviewed |
 | FilamentCommunications | 2 | 2 | Reviewed |
 | FilamentContacting | 4 | 4 | Reviewed |
-| FilamentCustomers | 4 | 21 | In progress |
+| FilamentCustomers | 8 | 21 | In progress |
 | FilamentDocs | 8 | 31 | In progress |
 | FilamentEngagement | 4 | 4 | Reviewed |
 | FilamentEvents | 10 | 35 | In progress |
@@ -1356,6 +1356,15 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Products/CollectionRulesTest.php` | `f8288200aadb2006fe35f402f88b712b252318f8` | Keep | Guarded field rejection, operator/value validation, allowed filters, rebuild and stale rules. |
 | `tests/src/Products/GlobalUniquenessTest.php` | `33bfe83e8a62d1c0fa673a4712b8815885976ef5` | Clarify | Global duplicate case actually checks slug uniqueness, not SKU; correct name without removing cross-owner SKU coverage. |
 | `tests/src/Products/IdentityIndexTest.php` | `8b0367741f8baeba9bbbe17d9d74363872bc9677` | Keep | Category hierarchy and null locale unique indexes plus final schema contract. |
+
+| `tests/src/FilamentAuthz/Unit/GateHooksTest.php` | `9b47858d055698fabff8f68b99047d7b9ef766d9` | Consolidate | Verify both allowed and forbidden abilities with same prefix permission; retain super-admin, universal and suffix behavior. |
+| `tests/src/FilamentAuthz/Unit/PluginMultiPanelTest.php` | `97ccd8699d7ba19fe74ca4e3e73f3b8f229502a4` | Consolidate | Exercise tenant-scope toggles and both closure results on one plugin; retain panel and resource configuration. |
+| `tests/src/FilamentAuthz/Unit/SyncCommandTest.php` | `7f00f66c91aa94a4e644cc6db9924fca4381a071` | Consolidate | Assert created permission records and role grants in one command execution; retain idempotent sync and flush-cache paths. |
+| `tests/src/FilamentCart/Unit/Services/OwnerActionGuardTest.php` | `a10995ff97aca295fc0ba02e441974d9b7f6fc13` | Consolidate | Reuse owner fixtures for condition and cart write guard; remove duplicate config assignments. |
+| `tests/src/FilamentCustomers/Feature/PageAccessGuardsTest.php` | `f836b89a191d0f08294f7be06451a4a547930ac4` | Keep | Cross-owner merge label lookup and segment rebuild are distinct page entry points. |
+| `tests/src/FilamentCustomers/Feature/PageClassesTest.php` | `f4e9cf9112efb617ca60eec6abaee992631b61c4` | Keep | Separate action sets for each page; retain UI contract pending cross-file action review. |
+| `tests/src/FilamentCustomers/Feature/RelationManagerCustomActionsAuthTest.php` | `2a806cbaeda4bcabc49d6b075213ae5e1022dda5` | Keep | Real billing and note-pin callbacks reject unauthenticated calls. |
+| `tests/src/FilamentCustomers/Feature/SegmentResourceManualCustomersTest.php` | `c0e13e50f4fca469a8319d2f8fad8786628ff2b0` | Keep | Distinct foreign-segment and automatic-membership mutation denials with retained pivot. |
 
 ## Resume procedure
 

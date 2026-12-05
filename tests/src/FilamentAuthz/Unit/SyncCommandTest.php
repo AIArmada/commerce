@@ -23,7 +23,7 @@ beforeEach(function (): void {
 });
 
 describe('authz:sync command', function (): void {
-    it('creates permissions from config', function (): void {
+    it('creates permissions and roles with exactly their configured permissions', function (): void {
         $this->artisan('authz:sync')
             ->expectsOutput('Synced 5 permissions and 2 roles.')
             ->assertExitCode(0);
@@ -33,16 +33,13 @@ describe('authz:sync command', function (): void {
         expect(Permission::where('name', 'orders.update')->exists())->toBeTrue();
         expect(Permission::where('name', 'orders.delete')->exists())->toBeTrue();
         expect(Permission::where('name', 'products.view')->exists())->toBeTrue();
-    });
-
-    it('creates roles with permissions from config', function (): void {
-        $this->artisan('authz:sync')->assertExitCode(0);
 
         $admin = Role::findByName('admin', 'web');
         expect($admin)->not->toBeNull();
         expect($admin->hasPermissionTo('orders.view'))->toBeTrue();
         expect($admin->hasPermissionTo('orders.create'))->toBeTrue();
         expect($admin->hasPermissionTo('orders.delete'))->toBeTrue();
+        expect($admin->hasPermissionTo('orders.update'))->toBeTrue();
         expect($admin->hasPermissionTo('products.view'))->toBeFalse();
 
         $viewer = Role::findByName('viewer', 'web');

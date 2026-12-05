@@ -7,25 +7,22 @@ use AIArmada\FilamentAuthz\Resources\RoleResource;
 use Filament\Panel;
 
 describe('Multi-Panel Support', function (): void {
-    it('can be scoped to tenant', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->scopeToTenant();
+    it('supports enabled, disabled and evaluated tenant scoping', function (): void {
+        $plugin = FilamentAuthzPlugin::make()->scopeToTenant();
 
         expect($plugin->isScopedToTenant())->toBeTrue();
-    });
 
-    it('can disable tenant scoping', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->scopeToTenant(false);
+        $plugin->scopeToTenant(false);
 
         expect($plugin->isScopedToTenant())->toBeFalse();
-    });
 
-    it('can use closure for tenant scoping', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->scopeToTenant(fn () => true);
+        $plugin->scopeToTenant(fn (): bool => true);
 
         expect($plugin->isScopedToTenant())->toBeTrue();
+
+        $plugin->scopeToTenant(fn (): bool => false);
+
+        expect($plugin->isScopedToTenant())->toBeFalse();
     });
 
     it('returns null panel when not registered', function (): void {

@@ -14,11 +14,9 @@ use Illuminate\Auth\Access\AuthorizationException;
 beforeEach(function (): void {
     config()->set('cart.owner.enabled', true);
     config()->set('cart.owner.include_global', false);
-    config()->set('cart.owner.enabled', true);
-    config()->set('cart.owner.include_global', false);
 });
 
-it('rejects submitted condition ids from another owner', function (): void {
+it('rejects condition and cart action records from another owner', function (): void {
     $ownerA = User::query()->create([
         'name' => 'Owner A',
         'email' => 'owner-action-guard-a@example.com',
@@ -48,22 +46,6 @@ it('rejects submitted condition ids from another owner', function (): void {
         message: 'Condition is not accessible in the current owner scope.',
     ))
         ->toThrow(AuthorizationException::class, 'Condition is not accessible in the current owner scope.');
-});
-
-it('rejects cart action records from another owner', function (): void {
-    $ownerA = User::query()->create([
-        'name' => 'Owner A',
-        'email' => 'cart-action-guard-a@example.com',
-        'password' => 'secret',
-    ]);
-
-    $ownerB = User::query()->create([
-        'name' => 'Owner B',
-        'email' => 'cart-action-guard-b@example.com',
-        'password' => 'secret',
-    ]);
-
-    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
     $cartB = OwnerContext::withOwner($ownerB, fn (): CartSnapshot => CartSnapshot::query()->create([
         'identifier' => 'owner-b-cart',
