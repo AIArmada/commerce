@@ -169,7 +169,6 @@ describe('AffiliateConversion Model', function (): void {
             ->and($balance?->lifetime_earnings_minor)->toBe(1000);
     });
 
-
     test('belongs to attribution when set', function (): void {
         $attribution = AffiliateAttribution::create([
             'affiliate_id' => $this->affiliate->id,

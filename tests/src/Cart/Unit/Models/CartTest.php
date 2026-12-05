@@ -15,7 +15,7 @@ use Illuminate\Events\Dispatcher;
 use Tests\Support\Cart\InMemoryStorage;
 
 beforeEach(function (): void {
-    if (! app()->bound('events')) {
+    if (app()->bound('events') === false) {
         app()->singleton('events', function ($app) {
             return new Dispatcher($app);
         });
@@ -196,7 +196,6 @@ describe('Adding items', function (): void {
         expect(fn () => $this->cart->add('product-1', '', 10.00, 1))
             ->toThrow(InvalidCartItemException::class, 'Cart item name is required');
     });
-
 
     it('handles decimal prices with precision', function (): void {
         $precisionPrices = [0.01, 0.99, 1.234, 99.999, 123.456789];
@@ -500,7 +499,7 @@ describe('Edge cases and stress tests', function (): void {
 
         expect($this->cart->get('product-50'))->toBeInstanceOf(CartItem::class);
         expect($this->cart->get('product-50')->name)->toBe('Product 50');
-    })->skip(fn () => ! env('RUN_STRESS_TESTS', false), 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
+    })->skip(fn () => (bool) env('RUN_STRESS_TESTS', false) === false, 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
 
     it('handles complex condition chains', function (): void {
         $this->cart->add('product-1', 'Product', 100.00, 1);
@@ -539,7 +538,7 @@ describe('Edge cases and stress tests', function (): void {
 
         expect($this->cart->getItems()->count())->toBeLessThan(50);
         expect($this->cart->isEmpty())->toBeFalse();
-    })->skip(fn () => ! env('RUN_STRESS_TESTS', false), 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
+    })->skip(fn () => (bool) env('RUN_STRESS_TESTS', false) === false, 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
 
     it('maintains data integrity during concurrent-like operations', function (): void {
         $originalItem = $this->cart->add('integrity-test', 'Test Product', 25.99, 3);
@@ -739,7 +738,6 @@ describe('Cart instance management', function (): void {
         $originalCart = $newCart->setInstance('bulletproof_test', app('events'));
         expect($originalCart->getItems())->toHaveCount(1);
     });
-
 });
 
 describe('Convenience condition methods', function (): void {
@@ -949,7 +947,4 @@ describe('Edge cases for 100% coverage', function (): void {
         $result = $this->cart->clearItemConditions('non_existent_item');
         expect($result)->toBeFalse();
     });
-
-
-
 });

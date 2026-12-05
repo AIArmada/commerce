@@ -44,7 +44,9 @@ it('discovers all filament plugin configs for publishing', function (): void {
             '--no-interaction' => true,
         ]);
 
-        expect($result)->toBe(0, "Tag {$tag} should be discoverable and publishable");
+        expect($result)->toBe(0, "Tag {$tag} should be discoverable and publishable")
+            ->and(File::exists(config_path(str_replace('-config', '', $tag) . '.php')))
+            ->toBeTrue("Config file for {$tag} should exist after package discovery");
     }
 })->group('package', 'discovery', 'filament');
 
