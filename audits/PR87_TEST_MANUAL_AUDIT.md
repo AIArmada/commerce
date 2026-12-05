@@ -3227,6 +3227,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `8201599298e0b8d84ec18f7fa29503dae6f9d2b2`: two full-source reviews, 2 fewer declarations and 21 net test lines removed. Runtime verification pending.
 
+| `tests/src/Rewards/Ledgers/RewardPayoutCoreTest.php` | `036a1a94306a74bce698b71a46c08744e6518f49` | Consolidate | Share the manual payout submit-confirm lifecycle and confirmation evidence replay fixture, retaining reserve/spend totals, status, audit evidence and rejection of changed replay. |
+| `tests/src/Inventory/Feature/CheckoutReservationServiceTest.php` | `3eb11e1c825c0b481e9878e3d05cd4f5e79e5853` | Consolidate | Combine exact reserve replay/conflict and commit/replay/conflicting-order fixtures; verify stock remains unchanged after replay and rejection. Preserve distinct rollback, locks, expiry, isolation and overflow cases. |
+
+- Follow-up at baseline `30c14ec8d2070c08f68db7cfe6aab43c46dca261`: two full-source reviews, 4 fewer declarations and 42 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
