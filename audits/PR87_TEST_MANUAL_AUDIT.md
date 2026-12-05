@@ -89,20 +89,22 @@
 
 - Follow-up at baseline `41bbebdb28919fee75d7425fe254965d047e26eb`: 10 full-source reviews, four edited files, 8 redundant declarations and 87 net lines removed. Runtime validation pending.
 
+- Follow-up at baseline `b927fd28800818fea44ba0bf7f050aa09f2ad109`: 10 full-source reviews, seven edited files, 11 redundant declarations and 178 net lines removed. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2342/2410** files; 68 pending. Full coverage is not claimed.
+Reviewed **2352/2410** files; 58 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 329 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
 | AffiliateNetwork | 54 | 54 | Reviewed |
-| Affiliates | 132 | 135 | In progress |
+| Affiliates | 133 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
-| Cart | 97 | 101 | In progress |
+| Cart | 98 | 101 | In progress |
 | Cashier | 47 | 47 | Reviewed |
-| CashierChip | 61 | 62 | In progress |
+| CashierChip | 62 | 62 | Reviewed |
 | Checkout | 48 | 57 | In progress |
 | Chip | 90 | 94 | In progress |
 | CommerceSupport | 76 | 76 | Complete |
@@ -115,15 +117,15 @@ Reviewed **2342/2410** files; 68 pending. Full coverage is not claimed.
 | Customers | 25 | 26 | In progress |
 | demo | 23 | 23 | Reviewed |
 | Docs | 36 | 36 | Reviewed |
-| Engagement | 19 | 21 | In progress |
-| Events | 78 | 81 | In progress |
+| Engagement | 20 | 21 | In progress |
+| Events | 79 | 81 | In progress |
 | Feedback | 14 | 15 | In progress |
 | FilamentAddressing | 16 | 16 | Reviewed |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
-| FilamentAffiliates | 40 | 42 | In progress |
+| FilamentAffiliates | 41 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
 | FilamentAuthzScoped | 1 | 1 | Reviewed |
-| FilamentCart | 28 | 31 | In progress |
+| FilamentCart | 29 | 31 | In progress |
 | FilamentCashier | 18 | 18 | Reviewed |
 | FilamentCashierChip | 9 | 10 | In progress |
 | FilamentChip | 9 | 9 | Reviewed |
@@ -161,11 +163,11 @@ Reviewed **2342/2410** files; 68 pending. Full coverage is not claimed.
 | Links | 9 | 9 | Reviewed |
 | Membership | 24 | 24 | Reviewed |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 70 | 72 | In progress |
+| Orders | 71 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 6 | 6 | Reviewed |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 51 | 53 | In progress |
+| Products | 52 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 7 | 7 | Reviewed |
 | Referrals | 2 | 3 | In progress |
@@ -176,7 +178,7 @@ Reviewed **2342/2410** files; 68 pending. Full coverage is not claimed.
 | Tax | 30 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
 | Ticketing | 25 | 25 | Reviewed |
-| Vouchers | 55 | 56 | In progress |
+| Vouchers | 56 | 56 | Reviewed |
 | VouchersEngine | 1 | 1 | Reviewed |
 
 ## File ledger
@@ -2671,6 +2673,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Shipping/Unit/Services/RateShoppingEngineTest.php` | `05730086fbbcfa733619556517900a89e217433c` | Keep | Distinct quote selection, cache, carrier error, fallback and concurrency behavior. |
 | `tests/src/Rewards/Ledgers/RewardFinanceLedgerTest.php` | `8bb7a995fcabac9a45f89c21f2d5c9446dd8115a` | Keep | Independent recovery, expiration, job ownership, monetary consistency and rollback. |
 | `tests/src/FilamentCashier/Feature/CoverageBoostTest.php` | `d55c387cb241095fc17697ab80d16996cb47c2a0` | Keep | Mixed smoke test includes concrete gateway formatting, filtering, policy and portal calls; avoid wholesale deletion without runtime coverage evidence. |
+
+| `tests/src/FilamentCart/Feature/Services/NormalizedCartSynchronizerTest.php` | `f3a0723eda72cd6d64d337c0191896fda5f89f1f` | Consolidate | Removed duplicated configuration and corrected overclaimed event test title. |
+| `tests/src/Products/VariantModelTest.php` | `207eaecc2f9488e2d57493837842b47f1c99c190` | Consolidate | Consolidated price and enabled-state assertions into existing behavior cases. |
+| `tests/src/Cart/Unit/Traits/ManagesDynamicConditionsTest.php` | `7f2d31cbbf5dfa3b6a0e6fc02b07d592edf2eb7e` | Consolidate | Corrected misleading test titles; retained all behavior checks. |
+| `tests/src/Events/EventSessionActionsTest.php` | `d5af50231846a4778a996c76c84a592f0bb1a46c` | Consolidate | Three-collision test already checks first and second suffixes; retain wildcard, cross-event and update uniqueness. |
+| `tests/src/Vouchers/Unit/Cart/VoucherConditionProviderTest.php` | `5dee7b5d624c91933ff8a6e1ba3d5c63dc4a5982` | Consolidate | Moved target checks into corresponding voucher behavior tests. |
+| `tests/src/Affiliates/Unit/PayoutReconciliationServiceTest.php` | `8c039441ff261f7d6dc6e29959fcdf0800f69a7e` | Consolidate | Report and audit shape assertions consolidated with actual result and discrepancy checks. |
+| `tests/src/FilamentAffiliates/Unit/ResourcesTest.php` | `574aec24203c64ec5dfc1d876577e41ed4a99991` | Consolidate | Shared permission fixtures while retaining checks for all three resources. |
+| `tests/src/Engagement/PostgresConcurrencyTest.php` | `ebe6b9f45aedeb3b97e2e5fee8e33ff60abbbd68` | Keep | Independent PostgreSQL locks, insert races, idempotency and notification fencing. |
+| `tests/src/Orders/OrderOutboxRelayTest.php` | `7f68853d4f63bee23ca7ad64cf3582c969a37b2b` | Keep | Distinct live commit, captured hooks, stale claim tokens, refunds, suppression, owner fences and real command execution. |
+| `tests/src/CashierChip/Feature/RegressionTest.php` | `006a687d060df0aa14d55215cd2aaeb445b5e750` | Keep | Distinct money, webhook idempotency, renewal recovery, token secrecy, ownership, redirect and voucher rollback contracts. |
 
 ## Resume procedure
 

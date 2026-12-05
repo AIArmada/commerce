@@ -33,24 +33,6 @@ describe('Variant Model', function (): void {
                 ->and($variant->is_enabled)->toBeTrue();
         });
 
-        it('can have different price than parent product', function (): void {
-            $product = Product::create([
-                'name' => 'Sneakers',
-                'price' => 5000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $variant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Limited Edition',
-                'sku' => 'SNK-LTD-' . uniqid(),
-                'price' => 7500,
-                'is_enabled' => true,
-            ]);
-
-            expect($variant->price)->toBe(7500)
-                ->and($variant->price)->not->toBe($product->price);
-        });
     });
 
     describe('Variant Scopes', function (): void {
@@ -140,7 +122,10 @@ describe('Variant Model', function (): void {
                 'price' => 1500,
             ]);
 
-            expect($variant->getEffectivePrice())->toBe(1500);
+            expect($variant->getEffectivePrice())->toBe(1500)
+            ->and($variant->price)->toBe(1500)
+            ->and($variant->price)->not->toBe($product->price)
+            ->and($variant->getFormattedPrice())->toContain('15.00');
         });
 
         it('falls back to parent product price when variant price is null', function (): void {
@@ -158,23 +143,6 @@ describe('Variant Model', function (): void {
             ]);
 
             expect($variant->getEffectivePrice())->toBe(2000);
-        });
-
-        it('can format price', function (): void {
-            $product = Product::create([
-                'name' => 'Format Price Product',
-                'price' => 3000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $variant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Format Variant',
-                'sku' => 'FORMAT-VAR-' . uniqid(),
-                'price' => 3500,
-            ]);
-
-            expect($variant->getFormattedPrice())->toContain('35.00');
         });
 
         it('formats price using the parent product currency', function (): void {
@@ -212,7 +180,8 @@ describe('Variant Model', function (): void {
                 'compare_price' => 6000,
             ]);
 
-            expect($variant->getEffectiveComparePrice())->toBe(6000);
+            expect($variant->getEffectiveComparePrice())->toBe(6000)
+            ->and($variant->getFormattedComparePrice())->toContain('60.00');
         });
 
         it('falls back to parent compare price when variant compare price is null', function (): void {
@@ -231,23 +200,6 @@ describe('Variant Model', function (): void {
             ]);
 
             expect($variant->getEffectiveComparePrice())->toBe(5500);
-        });
-
-        it('can format compare price', function (): void {
-            $product = Product::create([
-                'name' => 'Format Compare Product',
-                'price' => 4000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $variant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Format Compare Variant',
-                'sku' => 'FMT-COMPARE-VAR-' . uniqid(),
-                'compare_price' => 5000,
-            ]);
-
-            expect($variant->getFormattedComparePrice())->toContain('50.00');
         });
 
         it('returns null for formatted compare price when no compare price', function (): void {
@@ -347,31 +299,6 @@ describe('Variant Model', function (): void {
     });
 
     describe('Status Helpers', function (): void {
-        it('checks if variant is enabled', function (): void {
-            $product = Product::create([
-                'name' => 'Enabled Check Product',
-                'price' => 8000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $enabledVariant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Enabled Variant',
-                'sku' => 'ENABLED-' . uniqid(),
-                'is_enabled' => true,
-            ]);
-
-            $disabledVariant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Disabled Variant',
-                'sku' => 'DISABLED-' . uniqid(),
-                'is_enabled' => false,
-            ]);
-
-            expect($enabledVariant->isEnabled())->toBeTrue()
-                ->and($disabledVariant->isEnabled())->toBeFalse();
-        });
-
         it('checks if variant is purchasable', function (): void {
             $activeProduct = Product::create([
                 'name' => 'Active Product',
@@ -408,7 +335,9 @@ describe('Variant Model', function (): void {
 
             expect($purchasableVariant->isPurchasable())->toBeTrue()
                 ->and($notPurchasableVariant->isPurchasable())->toBeFalse()
-                ->and($disabledVariant->isPurchasable())->toBeFalse();
+                ->and($disabledVariant->isPurchasable())->toBeFalse()
+            ->and($purchasableVariant->isEnabled())->toBeTrue()
+            ->and($disabledVariant->isEnabled())->toBeFalse();
         });
     });
 
