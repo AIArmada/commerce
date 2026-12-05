@@ -16,36 +16,6 @@ beforeEach(function (): void {
     $this->seedCountry('SG');
 });
 
-it('imports postcode coverage and preserves source metadata', function (): void {
-    app(AddressAreaImporter::class)->execute(new ArrayAddressAreaSource('areas', [
-        new AddressAreaData(
-            source: 'areas',
-            sourceId: 'locality-1',
-            countryCode: 'MY',
-            type: 'locality',
-            name: 'Bangsar',
-        ),
-    ]));
-
-    $result = app(PostalCodeImporter::class)->execute(new ArrayPostalCodeSource('postcodes', [
-        new PostalCodeData(
-            source: 'official-postcodes',
-            sourceId: '50450',
-            countryCode: 'MY',
-            code: '50450',
-            areaSource: 'areas',
-            areaSourceId: 'locality-1',
-        ),
-    ]));
-
-    $postcode = PostalCode::query()->where('code', '50450')->firstOrFail();
-
-    expect($result->created)->toBe(1)
-        ->and($result->hasFailures())->toBeFalse()
-        ->and($postcode->metadata['source'])->toBe('official-postcodes')
-        ->and($postcode->areas()->where('name', 'Bangsar')->exists())->toBeTrue();
-});
-
 it('fails instead of silently dropping missing postcode area links', function (): void {
     $result = app(PostalCodeImporter::class)->execute(new ArrayPostalCodeSource('postcodes', [
         new PostalCodeData(
@@ -63,7 +33,7 @@ it('fails instead of silently dropping missing postcode area links', function ()
         ->and(PostalCode::query()->where('code', '99999')->exists())->toBeFalse();
 });
 
-it('moves source-owned postcode coverage when the source changes its area', function (): void {
+it('imports postcode coverage with source metadata and moves it when the source changes area', function (): void {
     app(AddressAreaImporter::class)->execute(new ArrayAddressAreaSource('areas', [
         new AddressAreaData(
             source: 'areas',
@@ -93,12 +63,18 @@ it('moves source-owned postcode coverage when the source changes its area', func
     ]);
 
     $firstResult = app(PostalCodeImporter::class)->execute($source('locality-1'));
+    $postcode = PostalCode::query()->where('code', '50450')->firstOrFail();
+
+    expect($firstResult->created)->toBe(1)
+        ->and($firstResult->hasFailures())->toBeFalse()
+        ->and($postcode->metadata['source'])->toBe('official-postcodes')
+        ->and($postcode->areas()->pluck('name')->all())->toBe(['Bangsar']);
+
     $secondResult = app(PostalCodeImporter::class)->execute($source('locality-2'));
 
     $postcode = PostalCode::query()->where('code', '50450')->firstOrFail();
 
-    expect($firstResult->created)->toBe(1)
-        ->and($secondResult->created)->toBe(0)
+    expect($secondResult->created)->toBe(0)
         ->and($secondResult->updated)->toBe(1)
         ->and($postcode->areas()->pluck('name')->all())->toBe(['Brickfields']);
 });

@@ -11,11 +11,11 @@
 
 ## Coverage
 
-Reviewed **605/2411** files; 1806 pending. Full coverage is not claimed.
+Reviewed **629/2411** files; 1782 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 254 | 337 | In progress |
+| Addressing | 278 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 1 | 54 | In progress |
 | Affiliates | 1 | 135 | In progress |
@@ -768,6 +768,31 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/PostalCodeCsvImportShard2Test.php` | `9dd8b7b35deb9540552af0d6937ed57cadc0ce52` | Keep | Intentional partition 1 of 4, separate structural and database checks. |
 | `tests/src/Addressing/Geography/PostalCodeCsvImportShard3Test.php` | `763c3cb0f87798814b94831ff8a2bdca6b00f4cf` | Keep | Intentional partition 2 of 4, separate structural and database checks. |
 | `tests/src/Addressing/Geography/PostalCodeCsvImportShard4Test.php` | `f53500089652df9e5cc6d256ee6b642dd2d6f6b7` | Keep | Intentional partition 3 of 4, separate structural and database checks. |
+
+| `tests/src/Addressing/GeographyData/AddressFormatComponentsContractTest.php` | `15c6373d0382b02a54725c285e5147a39f0604c9` | Keep | Cross-country validation of every referenced component against provider contract. |
+| `tests/src/Addressing/GeographyData/AddressFormatSummaryContractTest.php` | `d90151a4f7f20dfcacbc69c824a016ed3e45d83d` | Keep | Exhaustive combinations and summary privacy leak regression; keep. |
+| `tests/src/Addressing/GeographyData/AddressValidationProfileTest.php` | `2ae4e0cb02eba45c9856d947a66543b9d37c89ee` | Keep | Distinct required fields, compilability, cache invalidation and pinned postal patterns. |
+| `tests/src/Addressing/GeographyData/CountryFormatterPurityTest.php` | `3d9c43261db234e8a6af5f19ddc564bace5b2230` | Keep | Full, country-only and sparse output cases are distinct. |
+| `tests/src/Addressing/GeographyData/ProviderStateMappingTest.php` | `b98a36d1680b96bd12b0008d129a4169a69d2f0d` | Consolidate | Combine reciprocal mapping checks into one provider traversal; preserve abbreviation coverage. |
+| `tests/src/Addressing/GooglePlaces/GoogleMapsTrustedHostsTest.php` | `f6b4c68b4d5b4eed270fee9e041af528540f9c6c` | Keep | Security boundaries for host validation, redirect/consent, identity extraction and no outbound request. |
+| `tests/src/Addressing/Support/AddressHierarchyFormatterCacheTest.php` | `3898ec2d6f4f4bde0f7cba44bdcb10d681689cd1` | Keep | Independent query budget and constrained-preload correctness. |
+| `tests/src/Addressing/Support/MalaysiaGroupingMatrixTest.php` | `fe7866eba4abd64abdd31e3c1844c1197353a0fa` | Keep | All state-specific parent gates, grouping and labels. |
+| `tests/src/Addressing/Support/OneMapPostalCodeSourceTest.php` | `783cbee541e18631fd9ae63d1ea8e86800db7af8` | Keep | Exact-match selection among multiple results and missing result behavior. |
+| `tests/src/Addressing/Actions/CreateAddressSnapshotNavigationLinksTest.php` | `845cba007e997291dc270e2be69d4ffca3fd9c85` | Consolidate | Consolidate same-source snapshots; retain all navigation and Google identifiers with distinct model and DTO paths. |
+| `tests/src/Addressing/Actions/SearchAddressAreasGapLoggingTest.php` | `c7fcc9ccae73d3fbd163ad3bd6f47de560275f31` | Keep | Distinct telemetry positive, repeated hit, short/invalid input and filtered miss contracts. |
+| `tests/src/Addressing/Actions/SeedPostalCodesActionTest.php` | `5fac7edc96bb150b4787781925db74aed75048ac` | Consolidate | Merge initial seed and re-run lifecycle, preserving counters, links and primary flag. |
+| `tests/src/Addressing/Actions/ResolveSingaporePostalCodesActionTest.php` | `80f2962ff493f9032850744403d2d7257ab461ba` | Keep | Separate cached, remote import, malformed, unknown and unseeded scenarios. |
+| `tests/src/Addressing/Models/AddressAreaAncestorsTest.php` | `019d54233da5b59c01880b8891fe4e789cdf24ff` | Consolidate | Combine direct and existence relation queries per direction; preserve all pivot and instance override contracts. |
+| `tests/src/Addressing/Models/AddressSnapshotImmutabilityTest.php` | `9fd5c80441ac194e29b3fc7ca7485cddbac792ea` | Keep | Distinct update rejection, deletion and formatting across input types. |
+| `tests/src/Addressing/Support/AddressingTableResolverTest.php` | `796283f188cacf3379a4ce115f0ad4c22d75bf8a` | Keep | Canonical migration/runtime table names and fail-closed missing config; retain independent test pending PostgreSQL reconciliation. |
+| `tests/src/Addressing/Support/CitySeedRowReaderTest.php` | `d921996e7823ed2bf3abe484b8ab1ceec40b85df` | Keep | Independent streaming, selection, gzip, bounded UTF-8 chunks and malformed JSON rejection. |
+| `tests/src/Addressing/Support/LocationSlugSegmentsTest.php` | `9a281a24223809cb167b8666b88318de924e696a` | Keep | Distinct literal/reference precedence, area fallback, invalid IDs and query avoidance. |
+| `tests/src/Addressing/Actions/ReportResolutionGapsCommandTest.php` | `b6704f913fce1eaf543821fd6d46e6cdd27e596d` | Keep | CLI recency, filters, invalid input and promotion backlog. |
+| `tests/src/Addressing/Actions/ImportPostalCodesActionTest.php` | `95dc604314137a4450a0e06d82082598d1991df0` | Consolidate | Initial import assertions retained inside source-owned relocation lifecycle; negative and cross-country tests retained. |
+| `tests/src/Addressing/Actions/CreateAddressSnapshotActionTest.php` | `d4bdd5b309f299a2ac829e56fd2199fbfe63bd89` | Consolidate | Fold coordinate copying into complete model snapshot and freeze checks; preserve invalid reason and DTO paths. |
+| `tests/src/Addressing/Models/AddressLifecycleTest.php` | `75b76521d6c4d6ac524f2b6c14954b56a06b945d` | Keep | Distinct formatting, normalization skip, deletion event and veto rollback coverage. |
+| `tests/src/Addressing/Support/OneMapClientTest.php` | `2ebb69c6211cacb90e15d9aae2797d9518e9da5f` | Keep | Independent auth cache, retry, bounded delay and no-request failure paths. |
+| `tests/src/Addressing/AddressOwnerGuardTest.php` | `57bbe0490949057285ace447edebeebeacc3af14` | Keep | Owner-isolation, matching owner, explicit global access and indistinguishable failure messages. |
 
 ## Resume procedure
 
