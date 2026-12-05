@@ -46,52 +46,6 @@ describe('SerialService', function (): void {
         expect($serial->history)->toHaveCount(1);
     });
 
-    it('finds a known serial and returns null for an unknown serial', function (): void {
-        $serial = InventorySerial::factory()->create([
-            'serial_number' => 'SN-FIND',
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-        ]);
-
-        $found = app(SerialLookupService::class)->findBySerialNumber('SN-FIND');
-
-        expect($found)->not->toBeNull();
-        expect($found->serial_number)->toBe('SN-FIND');
-        expect($found->id)->toBe($serial->id);
-        expect(app(SerialLookupService::class)->findBySerialNumber('NONEXISTENT'))->toBeNull();
-    });
-
-    it('get serials for model', function (): void {
-        InventorySerial::factory()->count(3)->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-        ]);
-
-        $serials = app(SerialLookupService::class)->getForModel($this->item);
-
-        expect($serials)->toHaveCount(3);
-    });
-
-    it('get available serials', function (): void {
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'status' => SerialStatus::normalize(Available::class),
-            'condition' => SerialCondition::New->value,
-        ]);
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'status' => SerialStatus::normalize(Sold::class),
-        ]);
-
-        $available = app(SerialLookupService::class)->getAvailableForSale($this->item, $this->location->id);
-
-        expect($available)->toHaveCount(1);
-    });
-
     it('transfer serial', function (): void {
         $serial = InventorySerial::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),

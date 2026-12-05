@@ -3190,6 +3190,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 - Follow-up at baseline `d377663aef8e7edbb9459dd47f5c5d6e2a91c230`: two full-source reviews, two edited files, 2 fewer test declarations and 28 net test lines removed. Runtime verification pending.
 
+| `tests/src/Inventory/Unit/Services/SerialLookupServiceTest.php` | `33e69ee15d06f31be395070d38a64b59652fbc40` | Consolidate | Combine exact lookup, missing, existence and validation tests; share model/batch/location and sellable/location fixtures and assert exact persisted identities. |
+| `tests/src/Inventory/Unit/Services/SerialServiceTest.php` | `c70b772afcaa3f629d3e8175154b0739b8760d83` | Consolidate | Remove three duplicate lookup tests now covered by the dedicated SerialLookupService suite; retain history and all write/lifecycle/rollback tests. |
+
+- Follow-up at baseline `a5a3cb3f1d177b6e69a28468f36ad162b0a39904`: one additional full-source review and one previously reviewed file revisited; 8 fewer test declarations and 98 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
