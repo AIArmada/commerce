@@ -101,3 +101,5 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 - Subject engagement cleanup now requires an explicit bookmark status and response type, validates the persisted subject, uses strict owner scope, locks selected bookmarks before removing their collection items, rejects cross-owner item references, and preserves unrelated interactions. Existing bulk-delete semantics retained for subject deletion; targeted owner/filter regression added. Runtime and contention verification pending.
 
 - Added real PostgreSQL two-connection contention regressions for all three atomic interaction removals and a concurrent response-type change. Tests require lock timeout before the winning transaction commits, then a no-op on retry. Execution pending.
+
+- Wave 6 Persons titles: package bulk synchronization reuses AssignTitleAction, locks person and selected titles, rejects duplicate/foreign IDs and conflicting title replacements, retains selected metadata on ID-only sync, and preserves transaction rollback/model events. Added identity and veto regressions; consumer cutover and runtime verification pending.

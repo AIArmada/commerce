@@ -22,6 +22,8 @@ use AIArmada\Persons\Features\Titles\Actions\AssignTitleAction;
 use AIArmada\Persons\Features\Titles\Actions\DeleteTitle;
 use AIArmada\Persons\Features\Titles\Actions\DeleteTitleIssuer;
 use AIArmada\Persons\Features\Titles\Actions\ReorderTitleAction;
+use AIArmada\Persons\Features\Titles\Actions\SyncPersonTitleAssignmentsAction;
+use AIArmada\Persons\Features\Titles\Data\TitleAssignmentData;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
@@ -457,4 +459,61 @@ it('rejects malformed assignment reference and status shapes before querying UUI
         ->toThrow(InvalidArgumentException::class)
         ->and(fn () => app(AssignCredentialAction::class)->execute($person, $id, ['status' => ['invalid']]))
         ->toThrow(InvalidArgumentException::class);
+});
+
+it('synchronizes titles atomically while retaining selected assignment identities and metadata', function (): void {
+    $person = Person::factory()->create();
+    $other = Person::factory()->create();
+    $category = TitleCategory::create(['code' => 'sync-titles', 'name' => 'Sync titles']);
+    $titles = [];
+
+    foreach (['First', 'Second', 'Third'] as $name) {
+        $titles[] = Title::create([
+            'category_id' => $category->id,
+            'name' => $name,
+            'usage_position' => TitleUsagePosition::BeforeName,
+        ]);
+    }
+
+    [$first, $second, $third] = $titles;
+    $assign = app(AssignTitleAction::class);
+    $sync = app(SyncPersonTitleAssignmentsAction::class);
+    $original = $assign->execute($person, $first->id, ['date_awarded' => '2020-01-01', 'status' => AssignmentStatus::Revoked]);
+    $foreign = $assign->execute($other, $third->id);
+
+    $sync->handleIds($person, [$first->id, $second->id, $first->id]);
+
+    expect($original->fresh()->status)->toBe(AssignmentStatus::Revoked)
+        ->and($original->fresh()->date_awarded?->toDateString())->toBe('2020-01-01')
+        ->and($person->titleAssignments()->count())->toBe(2);
+
+    expect(fn () => $sync->handle($person, [new TitleAssignmentData($third->id, $foreign->id)]))
+        ->toThrow(InvalidArgumentException::class, 'does not belong')
+        ->and($person->titleAssignments()->count())->toBe(2);
+
+    $sync->handle($person, [new TitleAssignmentData($first->id, $original->id, dateAwarded: '2021-01-01')]);
+
+    expect($original->fresh()->date_awarded?->toDateString())->toBe('2021-01-01')
+        ->and($person->titleAssignments()->count())->toBe(1)
+        ->and($foreign->fresh())->not->toBeNull();
+
+    $sync->handle($person, [new TitleAssignmentData($first->id, dateAwarded: '2021-01-01')]);
+
+    expect($original->fresh())->not->toBeNull()
+        ->and($person->titleAssignments()->count())->toBe(1);
+});
+
+it('rolls back a title synchronization when a later assignment save is vetoed', function (): void {
+    $person = Person::factory()->create();
+    $category = TitleCategory::create(['code' => 'sync-veto', 'name' => 'Sync veto']);
+    $first = Title::create(['category_id' => $category->id, 'name' => 'First', 'usage_position' => TitleUsagePosition::BeforeName]);
+    $second = Title::create(['category_id' => $category->id, 'name' => 'Second', 'usage_position' => TitleUsagePosition::BeforeName]);
+    $original = app(AssignTitleAction::class)->execute($person, $first->id);
+
+    TitleAssignment::creating(static fn (TitleAssignment $assignment): bool => $assignment->title_id !== $second->id);
+
+    expect(fn () => app(SyncPersonTitleAssignmentsAction::class)->handle($person, [new TitleAssignmentData($second->id)]))
+        ->toThrow(RuntimeException::class, 'cancelled')
+        ->and($original->fresh())->not->toBeNull()
+        ->and($person->titleAssignments()->count())->toBe(1);
 });
