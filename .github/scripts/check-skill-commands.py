@@ -113,17 +113,20 @@ def main():
     troubleshooting_docs = sorted(root.glob("packages/*/docs/99-troubleshooting.md"))
     if not troubleshooting_docs:
         raise RuntimeError("No package troubleshooting documents found")
-    for path in installation_docs + troubleshooting_docs:
+    readmes = sorted(root.glob("packages/*/README.md"))
+    if not readmes:
+        raise RuntimeError("No package README files found")
+    for path in installation_docs + troubleshooting_docs + readmes:
         source = path.read_text(encoding="utf-8")
         for line in sorted(set(violations(source) + prose_violations(source))):
             print(f"{path.relative_to(root)}:{line}: use repository PHPStan configuration, not a duplicated numeric level", file=sys.stderr)
             failed = True
-        if path not in installation_docs:
+        if path not in installation_docs and path not in readmes:
             continue
         for line in installation_requirement_violations(source, baseline):
             print(f"{path.relative_to(root)}:{line}: installation requirement differs from repository baseline {baseline}", file=sys.stderr)
             failed = True
-    print(f"Checked {len(paths)} first-party skill entrypoints, {len(root_guidance)} root guidance files and {len(installation_docs)} installation and {len(troubleshooting_docs)} troubleshooting documents")
+    print(f"Checked {len(paths)} first-party skill entrypoints, {len(root_guidance)} root guidance files and {len(installation_docs)} installation and {len(troubleshooting_docs)} troubleshooting documents and {len(readmes)} package READMEs")
     return int(failed)
 
 

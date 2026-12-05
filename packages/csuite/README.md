@@ -29,39 +29,7 @@ Or install individual packages as needed (see below).
 
 ## Included Packages
 
-### Core Packages
-
-| Package | Description |
-|---------|-------------|
-| [commerce-support](../commerce-support) | Core utilities, contracts, and exceptions |
-| [cart](../cart) | Shopping cart with conditions and database-backed persistence |
-| [inventory](../inventory) | Inventory and stock management |
-| [vouchers](../vouchers) | Discount codes and promotional vouchers |
-| [docs](../docs) | Invoice and receipt generation with PDF |
-| [authz](../authz) | Authorization contracts and role/permission support |
-
-### Payment & Shipping
-
-| Package | Description |
-|---------|-------------|
-| [chip](../chip) | CHIP payment gateway integration |
-| [cashier](../cashier) | Payment orchestration layer |
-| [cashier-chip](../cashier-chip) | CHIP adapter for Cashier |
-| [jnt](../jnt) | J&T Express shipping integration |
-
-### Filament Admin
-
-| Package | Description |
-|---------|-------------|
-| [filament-cart](../filament-cart) | Cart management admin panel |
-| [filament-cashier](../filament-cashier) | Multi-gateway billing admin |
-| [filament-cashier-chip](../filament-cashier-chip) | CHIP subscription billing admin |
-| [filament-inventory](../filament-inventory) | Inventory management admin panel |
-| [filament-vouchers](../filament-vouchers) | Voucher management admin panel |
-| [filament-docs](../filament-docs) | Document management admin panel |
-| [filament-chip](../filament-chip) | CHIP payment admin panel |
-| [filament-jnt](../filament-jnt) | J&T Express admin panel |
-| [filament-authz](../filament-authz) | Role & permission management |
+The [Composer manifest](composer.json) defines the exact bundled packages. See the [package selection guide](docs/04-usage.md) for their responsibilities.
 
 ### Installed separately
 
@@ -69,13 +37,7 @@ The bundle intentionally excludes `signals` and `growth` (analytics), `membershi
 
 ## Quick Start
 
-### 1. Install the Bundle
-
-```bash
-composer require aiarmada/commerce
-```
-
-### 2. Publish Configurations
+### 1. Publish Configurations
 
 ```bash
 php artisan vendor:publish --tag=cart-config
@@ -84,13 +46,13 @@ php artisan vendor:publish --tag=chip-config
 # ... etc
 ```
 
-### 3. Run Migrations
+### 2. Run Migrations
 
 ```bash
 php artisan migrate
 ```
 
-### 4. Register Filament Plugins
+### 3. Register Filament Plugins
 
 ```php
 use AIArmada\CommerceSupport\Support\Filament\CommerceNavigationPlugin;
@@ -113,7 +75,7 @@ public function panel(Panel $panel): Panel
 }
 ```
 
-### 5. Configure Payment Gateway
+### 4. Configure Payment Gateway
 
 ```bash
 php artisan commerce:setup
