@@ -9,11 +9,11 @@
 
 ## Coverage
 
-Reviewed **388/2411** files; 2023 pending. Full coverage is not claimed.
+Reviewed **391/2411** files; 2020 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
-| Addressing | 56 | 337 | In progress |
+| Addressing | 59 | 337 | In progress |
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
@@ -534,6 +534,10 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Addressing/Geography/CzechRepublicGeographyProviderTest.php` | `418709cc35f91d280334998c8fa4df97fe9cc446` | Keep | Distinct region/district identities and multi-leg postal mappings and distribution. |
 | `tests/src/Addressing/Geography/DominicaGeographyProviderTest.php` | `f687b5bc5bf6d182405e635969a7470cc1d16ccc` | Keep | All ten parish code identities and level/type assertions. |
 | `tests/src/Addressing/Geography/EgyptGeographyProviderTest.php` | `7a1ec0abb38eb3c8f70f5264c13824b48cd6cb36` | Keep | Governorate and district distribution, exact codes and disambiguated parent identities. |
+
+| `tests/src/Addressing/Geography/DenmarkGeographyProviderTest.php` | `e1d0a5f6ba720ae8e0c801f46eb819010d1fa95b` | Consolidate | Share region and municipality source; retain alias, codes and distribution. |
+| `tests/src/Addressing/Geography/DjiboutiGeographyProviderTest.php` | `8b42e0f64b3d69576ec642b73ac0584da886106a` | Consolidate | Share sub-prefecture source; preserve spelling, state seeding and postal coverage. |
+| `tests/src/Addressing/Geography/DominicanRepublicGeographyProviderTest.php` | `27100b6ee1cb75ec3a3e5cafebf1a82f2b96ecf8` | Consolidate | Share source and provider for hierarchy, roles, canonical codes and names; preserve postal duals and exclusions. |
 
 ## Resume procedure
 
