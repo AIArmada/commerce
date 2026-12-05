@@ -101,7 +101,7 @@ describe('AnalyzeFraud', function (): void {
                 'HTTP_USER_AGENT' => 'Mozilla/5.0',
             ]);
 
-            $cacheKey = "fraud:clicks:{$this->affiliate->id}:192.168.1.1";
+            $cacheKey = "fraud:clicks:{$this->affiliate->id}:" . IpHasher::hash('192.168.1.1');
             Cache::put($cacheKey, 1000, now()->addHour());
 
             $result = $this->service->analyzeClick((string) $this->affiliate->getKey(), $request->ip(), $request->userAgent());
@@ -229,43 +229,9 @@ describe('AnalyzeFraud', function (): void {
             expect($fastSignal->severity)->toBe(FraudSeverity::High);
         });
 
-        test('dispatches FraudSignalDetected event', function (): void {
-            config(['affiliates.fraud.velocity.max_conversions_per_day' => 0]);
-
-            $conversion = AffiliateConversion::create([
-                'commission_currency' => 'USD',
-                'affiliate_id' => $this->affiliate->id,
-                'affiliate_code' => $this->affiliate->code,
-                'order_reference' => 'EVENT-001',
-                'subtotal_minor' => 10000,
-                'total_minor' => 10000,
-                'commission_minor' => 1000,
-                'status' => PendingConversion::class,
-                'occurred_at' => now(),
-            ]);
-
-            Event::fake([FraudSignalDetected::class]);
-
-            $this->service->analyzeConversion((string) $conversion->getKey());
-
-            Event::assertDispatched(FraudSignalDetected::class);
-        });
     });
 
     describe('getRiskProfile', function (): void {
-        test('returns risk profile array', function (): void {
-            $result = $this->service->getRiskProfile((string) $this->affiliate->getKey());
-
-            expect($result)->toHaveKeys([
-                'total_score',
-                'severity',
-                'signal_count',
-                'by_rule',
-                'pending_review',
-                'confirmed',
-            ]);
-        });
-
         test('calculates total score from signals', function (): void {
             AffiliateFraudSignal::create([
                 'affiliate_id' => $this->affiliate->id,
@@ -289,6 +255,14 @@ describe('AnalyzeFraud', function (): void {
 
             $result = $this->service->getRiskProfile((string) $this->affiliate->getKey());
 
+            expect($result)->toHaveKeys([
+                'total_score',
+                'severity',
+                'signal_count',
+                'by_rule',
+                'pending_review',
+                'confirmed',
+            ]);
             expect($result['total_score'])->toBe(40);
             expect($result['signal_count'])->toBe(2);
         });

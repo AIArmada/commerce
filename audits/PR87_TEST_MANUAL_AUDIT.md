@@ -71,18 +71,20 @@
 
 - Follow-up at baseline `3a289ca3501cf5ce5eff8128409881004667161c`: fourteen full-source reviews, six consolidated files, 14 declarations and 146 net lines removed; one earlier reviewed cart test formatting correction. Completes the 100-file batch.
 
+- Follow-up at baseline `f6e5bcb1b3d24557c50933c667a6b8ad181608fa`: ten full-source reviews, six edited files, seven net declarations and 86 net lines removed. Fixed overwritten revenue fixture keys and a disabled fraud rule probe that previously populated the wrong key. Runtime validation pending.
+
 ## Coverage
 
-Reviewed **2252/2410** files; 158 pending. Full coverage is not claimed.
+Reviewed **2262/2410** files; 148 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
 | Addressing | 328 | 337 | In progress |
 | AffiliateCashPosting | 1 | 2 | In progress |
-| AffiliateNetwork | 49 | 54 | In progress |
-| Affiliates | 123 | 135 | In progress |
+| AffiliateNetwork | 50 | 54 | In progress |
+| Affiliates | 126 | 135 | In progress |
 | Authz | 18 | 18 | Reviewed |
-| Cart | 93 | 101 | In progress |
+| Cart | 94 | 101 | In progress |
 | Cashier | 46 | 47 | In progress |
 | CashierChip | 58 | 62 | In progress |
 | Checkout | 44 | 57 | In progress |
@@ -102,9 +104,9 @@ Reviewed **2252/2410** files; 158 pending. Full coverage is not claimed.
 | Feedback | 13 | 15 | In progress |
 | FilamentAddressing | 14 | 16 | In progress |
 | FilamentAffiliateNetwork | 8 | 10 | In progress |
-| FilamentAffiliates | 38 | 42 | In progress |
+| FilamentAffiliates | 39 | 42 | In progress |
 | FilamentAuthz | 19 | 20 | In progress |
-| FilamentAuthzScoped | 0 | 1 | Pending |
+| FilamentAuthzScoped | 1 | 1 | Reviewed |
 | FilamentCart | 26 | 31 | In progress |
 | FilamentCashier | 17 | 18 | In progress |
 | FilamentCashierChip | 9 | 10 | In progress |
@@ -138,7 +140,7 @@ Reviewed **2252/2410** files; 158 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 31 | 31 | Reviewed |
 | Growth | 33 | 36 | In progress |
-| Inventory | 87 | 98 | In progress |
+| Inventory | 88 | 98 | In progress |
 | Jnt | 57 | 57 | Reviewed |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
@@ -147,11 +149,11 @@ Reviewed **2252/2410** files; 158 pending. Full coverage is not claimed.
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
-| Products | 45 | 53 | In progress |
+| Products | 46 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 6 | 7 | In progress |
 | Referrals | 2 | 3 | In progress |
-| Rewards | 25 | 36 | In progress |
+| Rewards | 26 | 36 | In progress |
 | Seating | 17 | 17 | Reviewed |
 | Shipping | 69 | 73 | In progress |
 | Signals | 63 | 70 | In progress |
@@ -2554,6 +2556,17 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/AffiliateNetwork/Unit/Services/NetworkBooksTest.php` | `5310fdedf62b687f08e0e3545e7b3404ddc4decb` | Keep | Independent ledger balance, reversal, idempotency, fee and cap conditions. |
 | `tests/src/Signals/Unit/Services/AcquisitionReportServiceTest.php` | `9107b942400771acb9768e6e9807a02e59824914` | Keep | Distinct owner safety, attribution configuration and historical search cases. |
 | `tests/src/Addressing/Models/StateReferenceIntegrityTest.php` | `68d260a68e76a6dcdc1dd2b9a3b298cba23979d5` | Keep | Distinct reference cleanup, owner bypass, snapshots and bounded query regression. |
+
+| `tests/src/Affiliates/Unit/Services/CohortAnalyzerTest.php` | `941f04718afa125ef65b39cd201a7cafb9812892` | Clarify | Remove overwritten canonical value keys while preserving effective fixtures; correct misleading legacy-preference name. |
+| `tests/src/Cart/Feature/Database/CartRevisionContractTest.php` | `2471d114b082d8d35609e2d0d88331f1a09784c2` | Consolidate | Combine initial and incremented revision checks on one cart; retain stale and replacement-row guards. |
+| `tests/src/Affiliates/Unit/FraudDetectionServiceTest.php` | `f4b6a9e8d4d8f20a5a51693f8331830e6e0ff8f5` | Consolidate | Correct disabled-velocity probe to seed actual hashed key, share risk profile shape and scoring assertions; exact event-count regression supersedes generic dispatch. |
+| `tests/src/Affiliates/Unit/MerchantSeamTest.php` | `0610abea8d9780d4ae3f93bb37b2b7cd37a543ce` | Consolidate | Share posting/reconciliation and void/balance/reconciliation fixtures; preserve owner and collision cases. |
+| `tests/src/Inventory/Unit/Services/ValuationServiceTest.php` | `8224b7a680fc8370d51e174e0b3cbd930ca49b60` | Consolidate | Standalone unpriced standard quantity assertion subsumed by stronger product/aggregate/snapshot test. |
+| `tests/src/AffiliateNetwork/Feature/ReportNetworkConversionTest.php` | `f38d81197f6d32b29c6211f9c39c17571e9d0a01` | Consolidate | Preserve explicit null-engine-touch and posted status in stronger valid-credentials case. |
+| `tests/src/Products/OptionParentageIntegrityTest.php` | `526086393125f44eced623b68c416a864a5ff959` | Keep | Distinct lineage, immutable parents, global owner, disabled assignment and cancellation rollbacks. |
+| `tests/src/FilamentAffiliates/Unit/RegressionTest.php` | `48e2dfefe77e46a66f799ded028ea0adf3661cad` | Keep | Independent payout restoration, authz, XSS, export, settings validation, owner filtering and report safety. |
+| `tests/src/FilamentAuthzScoped/UserAuthzFormTest.php` | `9993a0fdc0856ae07bbae051ca8e83462e7525c3` | Keep | Role mode, active scope vs no team, mutation authorization, resource binding and disclosure boundaries. |
+| `tests/src/Rewards/Ledgers/RewardCorrectionSweepTest.php` | `5efb4dca9967f7a02dc1f034217cc722ff96605a` | Keep | Independent explicit correction, queue and CLI surfaces, orphaned owner and tenant-safe financial reversal. |
 
 ## Resume procedure
 
