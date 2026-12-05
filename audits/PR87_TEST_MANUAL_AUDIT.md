@@ -3185,6 +3185,11 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Inventory/Unit/Services/BackorderServiceTest.php` | `62daac70ff2eb3cb6015da1e688f3ce6a86986b3` | Keep | Stale quantities, priority fulfillment, aggregate reads, location exclusion and rollback. |
 | `tests/src/Cart/Unit/Storage/InMemoryStorageContractTest.php` | `fb25e97937a950f562e699ad6b788a7efa03b17a` | Keep | Both in-memory doubles must enforce revision, ABA prevention, JSON equality, merge and guarded cleanup contracts. |
 
+| `tests/src/Cashier/Unit/OwnerScopedQueryTest.php` | `0997d03aaddc1ed71891a873c09af58b1a47573d` | Consolidate | Combine identical plain-owner fixtures; preserve null-owner and include-global reads, assert exact matching subscription ID for dual ownership. All distinct fail-closed paths retained. |
+| `tests/src/FilamentReferrals/FilamentReferralsTest.php` | `e44bbc643e4139d56b42145616c4262e56d5c67a` | Consolidate | Share the owner pair across invite and reward lists; retain pending visibility and add qualified invite visibility checks; remove redundant pre-create list smoke. Preserve validation, privacy and fulfillment cases. |
+
+- Follow-up at baseline `d377663aef8e7edbb9459dd47f5c5d6e2a91c230`: two full-source reviews, two edited files, 2 fewer test declarations and 28 net test lines removed. Runtime verification pending.
+
 ## Resume procedure
 
 1. Reconcile inventory against current head using a non-truncated recursive tree. Compare each reviewed blob with the ledger; if changed since review, re-read before counting current coverage.
