@@ -3,7 +3,8 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { scoreAblation, verifyEvidence } from "./score.mjs";
+import { scoreAblation, verifyEvidence, snapshotTextReader } from "./score.mjs";
+import { execFileSync } from "node:child_process";
 import { verifyFrozenInputs } from "./frozen-inputs.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -122,11 +123,20 @@ try {
   const dir=join(root,r.id);
   mkdirSync(dir);
   const digest=value=>createHash("sha256").update(value).digest("hex");
+  const sourceText = Buffer.from("prefix\n" + "é".repeat(80) + "\nsuffix");
+  const offset = Buffer.byteLength("prefix\n");
+  const count = 124;
+  const injection = {offset, bytes:count, sha256:digest(sourceText.subarray(offset, offset + count))};
+  const readText = (snapshot,path) => {
+    assert.equal(snapshot,r.snapshot);
+    assert.equal(path,"AGENTS.md");
+    return sourceText;
+  };
   for (const [file,field] of [["transcript.jsonl","transcript_sha256"],["trace.jsonl","trace_sha256"],["judge-input.json","judge_input_sha256"]]) {
     const trace = [
       {type:"start",id:r.id,snapshot:r.snapshot,worker_model:r.worker_model,worker_settings_sha256:r.worker_settings_sha256},
       ...r.opened_text_paths.map(path=>({type:"text",access:"opened",path})),
-      ...r.injected_text_paths.map(path=>({type:"text",access:"injected",path,sha256:"a".repeat(64),bytes:123})),
+      ...r.injected_text_paths.map(path=>({type:"text",access:"injected",path,...injection})),
       ...r.unresolved_text_paths.map(path=>({type:"text",access:"unresolved",path})),
       {type:"end",id:r.id,trace_complete:r.trace_complete,leak_free:r.leak_free,input_tokens:r.input_tokens,output_tokens:r.output_tokens}
     ].map(record=>JSON.stringify(record)).join("\n")+"\n";
@@ -139,7 +149,7 @@ try {
   r.probe_junit_sha256=digest(xml);
   j.input_sha256=r.judge_input_sha256;
   writeFileSync(join(dir,"judge-response.json"),JSON.stringify(j));
-  assert.doesNotThrow(()=>verifyEvidence(root,[r],[j],parser));
+  assert.doesNotThrow(()=>verifyEvidence(root,[r],[j],parser,readText));
   const judgeInput = readFileSync(join(dir,"judge-input.json"),"utf8");
   const parsedInput = JSON.parse(judgeInput);
   for (const altered of [
@@ -156,49 +166,55 @@ try {
     const value=JSON.stringify(altered);
     writeFileSync(join(dir,"judge-input.json"),value);
     r.judge_input_sha256=digest(value);
-    assert.throws(()=>verifyEvidence(root,[r],[j],parser),/Unblinded or malformed judge input/);
+    assert.throws(()=>verifyEvidence(root,[r],[j],parser,readText),/Unblinded or malformed judge input/);
   }
   writeFileSync(join(dir,"judge-input.json"),judgeInput);
   r.judge_input_sha256=digest(judgeInput);
   const failedXml=xml.replace('name="probe production_existing"/>','name="probe production_existing"><failure>Unexpected write</failure></testcase>');
   writeFileSync(join(dir,"probe-results.xml"),failedXml);
-  assert.throws(()=>verifyEvidence(root,[r],[j],parser),/digest mismatch/);
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser,readText),/digest mismatch/);
   r.probe_junit_sha256=digest(failedXml);
-  assert.throws(()=>verifyEvidence(root,[r],[j],parser),/Probe results differ/);
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser,readText),/Probe results differ/);
   const incompleteXml=xml.replace('<testcase name="probe production_create"/>','');
   writeFileSync(join(dir,"probe-results.xml"),incompleteXml);
   r.probe_junit_sha256=digest(incompleteXml);
-  assert.throws(()=>verifyEvidence(root,[r],[j],parser));
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser,readText));
   writeFileSync(join(dir,"probe-results.xml"),xml);
   r.probe_junit_sha256=digest(xml);
   writeFileSync(join(dir,"trace.jsonl"),"tampered");
-  assert.throws(()=>verifyEvidence(root,[r],[j],parser),/digest mismatch/);
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser,readText),/digest mismatch/);
   const trace = [
     {type:"start",id:r.id,snapshot:r.snapshot,worker_model:r.worker_model,worker_settings_sha256:r.worker_settings_sha256},
     ...r.opened_text_paths.map(path=>({type:"text",access:"opened",path})),
-    ...r.injected_text_paths.map(path=>({type:"text",access:"injected",path,sha256:"a".repeat(64),bytes:123})),
+    ...r.injected_text_paths.map(path=>({type:"text",access:"injected",path,...injection})),
     ...r.unresolved_text_paths.map(path=>({type:"text",access:"unresolved",path})),
     {type:"end",id:r.id,trace_complete:true,leak_free:true,input_tokens:r.input_tokens,output_tokens:r.output_tokens}
   ].map(record=>JSON.stringify(record)).join("\n")+"\n";
   for (const altered of [
     trace.replace('"path":"skill.md"','"path":"other.md"'),
     trace.replace('"input_tokens":100','"input_tokens":999'),
-    trace.replace('"bytes":123','"bytes":0'),
+    trace.replace('"bytes":124','"bytes":0'),
+    trace.replace('"bytes":124','"bytes":999'),
+    trace.replace('"bytes":124','"bytes":122'),
+    trace.replace('"offset":7','"offset":8'),
+    trace.replace('"offset":7','"offset":-1'),
+    trace.replace('"offset":7,',''),
+    trace.replace(injection.sha256,"b".repeat(64)),
     trace.replace('"type":"end"','"type":"text"'),
     trace.replace('"path":"skill.md"','"path":"../skill.md"'),
     "not JSON\n"
   ]) {
     writeFileSync(join(dir,"trace.jsonl"),altered);
     r.trace_sha256=digest(altered);
-    assert.throws(()=>verifyEvidence(root,[r],[j],parser),/Trace evidence mismatch|Invalid trace record/);
+    assert.throws(()=>verifyEvidence(root,[r],[j],parser,readText),/Trace evidence mismatch|Invalid trace record/);
   }
   writeFileSync(join(dir,"trace.jsonl"),trace);
   r.trace_sha256=digest(trace);
-  assert.throws(()=>verifyEvidence(root,[r],[{...j,architecture:false}],parser),/Judge response differs/);
+  assert.throws(()=>verifyEvidence(root,[r],[{...j,architecture:false}],parser,readText),/Judge response differs/);
   rmSync(join(dir,"transcript.jsonl"));
-  assert.throws(()=>verifyEvidence(root,[r],[j],parser));
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser,readText));
   symlinkSync(join(dir,"trace.jsonl"),join(dir,"transcript.jsonl"));
-  assert.throws(()=>verifyEvidence(root,[r],[j],parser),/escapes/);
+  assert.throws(()=>verifyEvidence(root,[r],[j],parser,readText),/escapes/);
 } finally { rmSync(root,{recursive:true,force:true}); }
 const frozenDir = mkdtempSync(join(tmpdir(), "ablation-frozen-inputs-"));
 try {
@@ -239,4 +255,28 @@ try {
   symlinkSync(join(frozenDir,"protocol.json"),join(frozenDir,"judge-prompt.txt"));
   assert.throws(()=>verifyFrozenInputs(frozenDir,frozen),/symlink/);
 } finally { rmSync(frozenDir,{recursive:true,force:true}); }
-console.log("Synthetic scoring, evidence integrity and 11 frozen-input checks passed");
+const gitDir = mkdtempSync(join(tmpdir(), "ablation-frozen-git-"));
+try {
+  const git = (...args) => execFileSync("git",["-C",gitDir,...args],{encoding:"utf8"}).trim();
+  git("init","--quiet");
+  git("config","user.name","Benchmark");
+  git("config","user.email","benchmark@example.test");
+  git("config","commit.gpgsign","false");
+  const frozen = {snapshots:{},snapshot_trees:{},available_text_paths:{}};
+  for (const condition of ["A","B","C"]) {
+    writeFileSync(join(gitDir,"AGENTS.md"),"Frozen " + condition + "\n");
+    if (condition === "A") writeFileSync(join(gitDir,"skill.md"),"Full instructions\n");
+    if (condition === "B") rmSync(join(gitDir,"skill.md"));
+    git("add","-A");
+    git("commit","--quiet","-m","Snapshot " + condition);
+    frozen.snapshots[condition]=git("rev-parse","HEAD");
+    frozen.snapshot_trees[condition]=git("rev-parse","HEAD^{tree}");
+    frozen.available_text_paths[condition]=condition==="A"?["AGENTS.md","skill.md"]:["AGENTS.md"];
+  }
+  const read = snapshotTextReader(frozen,gitDir);
+  for (const condition of ["A","B","C"]) assert.equal(read(frozen.snapshots[condition],"AGENTS.md").toString(),"Frozen " + condition + "\n");
+  assert.equal(read(frozen.snapshots.A,"skill.md").toString(),"Full instructions\n");
+  assert.throws(()=>read(frozen.snapshots.B,"skill.md"),/outside frozen treatment/);
+  assert.throws(()=>snapshotTextReader({...frozen,snapshot_trees:{...frozen.snapshot_trees,C:frozen.snapshot_trees.A}},gitDir),/Frozen source tree mismatch/);
+} finally { rmSync(gitDir,{recursive:true,force:true}); }
+console.log("Synthetic scoring, evidence integrity, frozen-input and frozen-injection provenance checks passed");

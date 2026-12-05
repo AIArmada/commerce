@@ -1,11 +1,35 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join, dirname } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join, dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { verifyFrozenInputs } from "./frozen-inputs.mjs";
 
-export function verifyTrace(bytes, run) {
+export function snapshotTextReader(freeze, repository) {
+  const conditions = new Map();
+  const cache = new Map();
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+  env.GIT_CONFIG_NOSYSTEM = "1";
+  env.GIT_CONFIG_GLOBAL = "/dev/null";
+  env.GIT_NO_REPLACE_OBJECTS = "1";
+  const git = (...args) => execFileSync("git", ["-C", repository, ...args], {env, maxBuffer: 32 * 1024 * 1024});
+  for (const condition of ["A", "B", "C"]) {
+    const snapshot = freeze.snapshots[condition];
+    const tree = freeze.snapshot_trees[condition];
+    if (!/^[0-9a-f]{40}$/.test(snapshot) || !/^[0-9a-f]{40}$/.test(tree) ||
+        git("rev-parse", snapshot + "^{tree}").toString("utf8").trim() !== tree ||
+        conditions.has(snapshot)) throw new Error("Frozen source tree mismatch: " + condition);
+    conditions.set(snapshot, new Set(freeze.available_text_paths[condition]));
+  }
+  return (snapshot, path) => {
+    if (!conditions.get(snapshot)?.has(path)) throw new Error("Text outside frozen treatment: " + path);
+    const key = snapshot + ":" + path;
+    if (!cache.has(key)) cache.set(key, git("cat-file", "blob", key));
+    return cache.get(key);
+  };
+}
+
+export function verifyTrace(bytes, run, readText) {
   const records = bytes.toString("utf8").trimEnd().split("\n").map((line, index) => {
     try {
       const record = JSON.parse(line);
@@ -30,8 +54,15 @@ export function verifyTrace(bytes, run) {
     if (event.type !== "text" || !Object.hasOwn(paths, event.access) || typeof event.path !== "string" ||
         !event.path || event.path.startsWith("/") || event.path.includes("\\") ||
         event.path.split("/").some(part => !part || part === "." || part === "..")) fail("invalid text event");
-    if (event.access === "injected" && (!/^[0-9a-f]{64}$/.test(event.sha256 ?? "") ||
-        !Number.isSafeInteger(event.bytes) || event.bytes < 1)) fail("injection missing byte evidence");
+    if (event.access === "injected") {
+      if (!/^[0-9a-f]{64}$/.test(event.sha256 ?? "") || !Number.isSafeInteger(event.bytes) || event.bytes < 1 ||
+          !Number.isSafeInteger(event.offset) || event.offset < 0) fail("injection missing byte evidence");
+      const source = readText(run.snapshot, event.path);
+      if (!Buffer.isBuffer(source) || event.offset > source.length || event.bytes > source.length - event.offset ||
+          createHash("sha256").update(source.subarray(event.offset, event.offset + event.bytes)).digest("hex") !== event.sha256) {
+        fail("injected text differs from frozen source: " + event.path);
+      }
+    }
     paths[event.access].add(event.path);
   }
   for (const [access, observed] of Object.entries(paths)) {
@@ -64,7 +95,7 @@ export function verifyJudgeInput(bytes, run) {
   }
 }
 
-export function verifyEvidence(root, runs, judgments, parser) {
+export function verifyEvidence(root, runs, judgments, parser, readText) {
   const base = realpathSync(root);
   const hash = bytes => createHash("sha256").update(bytes).digest("hex");
   const read = (id, name) => {
@@ -81,7 +112,7 @@ export function verifyEvidence(root, runs, judgments, parser) {
     for (const [name, field] of [["transcript.jsonl","transcript_sha256"],["trace.jsonl","trace_sha256"],["judge-input.json","judge_input_sha256"],["probe-results.xml","probe_junit_sha256"]]) {
       if (hash(read(run.id, name)) !== run[field]) throw new Error("Evidence digest mismatch: " + run.id + "/" + name);
     }
-    verifyTrace(read(run.id, "trace.jsonl"), run);
+    verifyTrace(read(run.id, "trace.jsonl"), run, readText);
     verifyJudgeInput(read(run.id, "judge-input.json"), run);
     const observed = JSON.parse(execFileSync("python3", [parser, "candidate", join(base, run.id, "probe-results.xml")], { encoding: "utf8" }));
     if (Object.keys(observed).length !== Object.keys(run.probes).length || Object.entries(observed).some(([key, value]) => run.probes[key] !== value)) {
@@ -175,7 +206,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [freeze, runs, judgments] = process.argv.slice(2, 5).map(path => JSON.parse(readFileSync(path, "utf8")));
   const { parser } = verifyFrozenInputs(dirname(process.argv[2]), freeze);
   const result = scoreAblation(freeze, runs, judgments);
-  verifyEvidence(process.argv[5], runs, judgments, parser);
+  const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+  verifyEvidence(process.argv[5], runs, judgments, parser, snapshotTextReader(freeze, repository));
   process.stdout.write(JSON.stringify(result, null, 2) + "\n");
   if (result.status === "pending") process.exitCode = 2;
 }
