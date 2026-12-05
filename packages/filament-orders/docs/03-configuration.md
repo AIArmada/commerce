@@ -4,7 +4,7 @@ title: Configuration
 
 # Configuration
 
-All configuration options are defined in `config/filament-orders.php`.
+All configuration options are defined in the [shipped config](../config/filament-orders.php).
 
 ## Navigation
 
@@ -55,42 +55,6 @@ Toggle optional features:
     // Show invoice download button
     'enable_invoice_download' => true,
 ],
-```
-
-## Full Configuration Example
-
-The shipped `config/filament-orders.php` contains only these four top-level keys:
-
-```php
-return [
-    /* Navigation */
-    'navigation' => [
-        'group' => 'Sales',
-        'sort' => 1,
-    ],
-
-    /* Pages */
-    'pages' => [
-        'timeline' => true,
-        'fulfillment' => true,
-        'navigation_sort' => [
-            'fulfillment' => 5,
-            'timeline' => 6,
-        ],
-    ],
-
-    /* Payment Gateways */
-    'payment_gateways' => [
-        'stripe' => 'Stripe',
-        'chip' => 'CHIP',
-        'manual' => 'Manual',
-    ],
-
-    /* Features */
-    'features' => [
-        'enable_invoice_download' => true,
-    ],
-];
 ```
 
 There is no `tables` key: no table in this package polls, so poll interval and

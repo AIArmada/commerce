@@ -1,5 +1,6 @@
 import importlib.util
 import pathlib
+import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location("routing", pathlib.Path(__file__).with_name("check-package-routing.py"))
@@ -98,6 +99,19 @@ class ContextTests(unittest.TestCase):
         for changed in ({"overview": docs["overview"]}, {**docs, "usage": "packages/example/docs/usage.md"}, {**docs, "extra": "packages/example/docs/extra.md"}):
             self.assertTrue(routing.canonical_layout_errors("example", changed, True))
         self.assertTrue(routing.canonical_layout_errors("example", docs, False))
+
+
+    def test_configuration_source_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            doc = root / "packages/example/docs/03-configuration.md"
+            doc.parent.mkdir(parents=True)
+            config = doc.parent.parent / "config"
+            config.mkdir()
+            (config / "example.php").write_text("<?php return [];", encoding="utf-8")
+            self.assertEqual(routing.config_source_link_errors(root, doc, "[Config](../config/example.php)"), [])
+            for link in ("../config/missing.php", "../config/../other.php"):
+                self.assertTrue(routing.config_source_link_errors(root, doc, f"[Config]({link})"))
 
 
 if __name__ == "__main__":

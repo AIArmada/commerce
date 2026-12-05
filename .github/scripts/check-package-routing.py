@@ -90,6 +90,20 @@ def canonical_doc_errors(source, path):
     return []
 
 
+CONFIG_SOURCE_LINK = re.compile(r"\]\((\.\./config/[^)\s]+\.php)\)")
+
+
+def config_source_link_errors(root, doc, source):
+    errors = []
+    package = doc.parent.parent.resolve()
+    config = package / "config"
+    for link in CONFIG_SOURCE_LINK.findall(source):
+        target = (doc.parent / link).resolve()
+        if target.parent != config or not target.is_file():
+            errors.append(f"{doc.relative_to(root)}: invalid package configuration source link: {link}")
+    return errors
+
+
 def validate(root):
     packages = {
         path.parent.name: json.loads(path.read_text(encoding="utf-8"))["name"]
@@ -130,7 +144,9 @@ def validate(root):
         for path in entry["canonical_docs"].values():
             doc = root / path
             if doc.is_file():
-                errors.extend(canonical_doc_errors(doc.read_text(encoding="utf-8"), path))
+                source = doc.read_text(encoding="utf-8")
+                errors.extend(canonical_doc_errors(source, path))
+                errors.extend(config_source_link_errors(root, doc, source))
         require(set(entry["related_packages"]) <= set(packages), f"{package}: unknown related package")
         require(isinstance(entry["owner_scoped"], bool), f"{package}: owner_scoped must be boolean")
         context = root / item["context"]
