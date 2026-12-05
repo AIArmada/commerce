@@ -79,3 +79,9 @@ Keep this ledger updated with verified commits, tests, callers and blockers. No 
 ## Candidate CI correction
 
 - Exact candidate 8ab98bd1 failed PHPStan (three type errors), Pint (20 files), and Dune (cross-feature private imports in Communications and Events). Runtime jobs were skipped. Introduce a public recipient lifecycle validation seam, normalize snapshot lists, convert verified timestamps to immutable values, and resolve escalation event identity through the package guard. Candidate verification, remaining style issues, Waves 4–6 and Wave 7 gates remain open.
+
+## Wave 4 — lifecycle implementation
+
+- Venue-space deletion guard now runs before model cascade, uses strict cross-owner reference checking and a restrictive PostgreSQL foreign key in the base migration. Atomic cascade and regression added; rebuild and real contention validation pending.
+- Published-event minimum occurrence guard now runs under a parent event lock before cascade, with scoped full-event deletion exemption and rollback on dependent veto. Sequential regressions added; full PostgreSQL contention tests pending.
+- Separate Seating attachment/detachment operations and Events orchestration replace destructive bulk selection changes. Attached maps cannot be silently transferred, detachment preserves rows and rejects live reservations, and reuse of maps with reservation history is rejected. Explicit transfer, ticket constraints, full reservation race and query-count review, and active layout protection remain open. No green verification claim.

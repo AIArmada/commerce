@@ -4,7 +4,8 @@
   "owns": {
     "table:seat_maps": [
       "AIArmada\\Seating\\Features\\Maps\\Actions\\SaveSeatMap",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap"
+      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap",
+      "AIArmada\\Seating\\Features\\Maps\\Actions\\ManageSeatMapAttachment"
     ],
     "table:seat_sections": [
       "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap",
