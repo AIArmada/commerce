@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **135/2420** files; 2285 pending. Full coverage is not claimed.
+Reviewed **167/2420** files; 2253 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -17,11 +17,11 @@ Reviewed **135/2420** files; 2285 pending. Full coverage is not claimed.
 | AffiliateCashPosting | 0 | 2 | Pending |
 | AffiliateNetwork | 0 | 54 | Pending |
 | Affiliates | 0 | 135 | Pending |
-| Authz | 0 | 18 | Pending |
+| Authz | 2 | 18 | In progress |
 | Cart | 0 | 101 | Pending |
-| Cashier | 0 | 47 | Pending |
+| Cashier | 18 | 47 | In progress |
 | CashierChip | 0 | 62 | Pending |
-| Checkout | 0 | 57 | Pending |
+| Checkout | 12 | 57 | In progress |
 | Chip | 0 | 96 | Pending |
 | CommerceSupport | 0 | 76 | Pending |
 | CommerceSupportEngine | 1 | 1 | Reviewed |
@@ -237,6 +237,39 @@ Reviewed **135/2420** files; 2285 pending. Full coverage is not claimed.
 | `tests/src/Promotions/PromotionModelTest.php` | `387961893609bf42f60c2db606d897d13f0fc969` | Keep | Auditing contract, creation, minimums, usage and stacking; compare remaining persistence cases in later suite pass. |
 | `tests/src/Promotions/PromotionModelExtendedTest.php` | `599eaa9e6be3a2d46e734b3c6e830bcecab986e7` | Consolidate | Move both discount rounding and cap regressions from separate file into calculateDiscount group; retain all owner and validation cases. |
 | `tests/src/References/ReferenceDeletionTest.php` | `58f0bc8977f61851d1ccbf79b14acc2869d4dd95` | Keep | Independent cancellation, rollback, deferred events, connection, owner context, media preservation and query-budget regressions. |
+
+| `tests/src/Cashier/Unit/BillableTest.php` | `65e6ba0f3f46eb5697503f557839be6a96ba24a3` | Consolidate | Persisted null, active and expired trial states share one user lifecycle. |
+| `tests/src/Cashier/Unit/CashierTest.php` | `fe6c8ea71440524663fc5b85b931d254e20de8a7` | Consolidate | One configuration contract and independent deactivation toggles; strengthen resolved manager identity. |
+| `tests/src/Cashier/Unit/FacadeTest.php` | `f33a2cab7d10589a9c2a4cacaf123f20a56cdcb2` | Keep | Separate facade forwarding and gateway config/support contract. |
+| `tests/src/Cashier/Feature/ServiceProviderTest.php` | `9b39952401ffe824659cc97403bef720a4c75e4d` | Keep | Provider bindings and real migration publish/autoload behavior. |
+| `tests/src/Cashier/Unit/GatewayHealthDriverTest.php` | `070b6430a2ba2ad4a3dc0034de314ce5332f2481` | Consolidate | Unconfigured probe and credential fingerprint share driver and config; retain unrelated credential rejection. |
+| `tests/src/Cashier/Unit/GatewayManagerStripeIsolationTest.php` | `ffd14aa5d5013d85192455bb78c009f9bff9da7b` | Consolidate | Detector availability and manager support share installed-package contract. |
+| `tests/src/Cashier/Unit/GatewayRetrievalExceptionTest.php` | `efe6e274687a00eded50a98b1b8cceaff12f284a` | Keep | Stripe not-found vs transport failure and CHIP transport failure are distinct. |
+| `tests/src/Cashier/Unit/ChipCheckoutTest.php` | `3dcfeaff734768fe96e226db0a7037f9515f3971` | Keep | Overdue and released are independent payment state mappings. |
+| `tests/src/Cashier/Unit/MassAssignmentTest.php` | `aaab157d224cb1cb171b8ab346854f8db0c277ac` | Keep | Immutable unified DTO boundary, not a framework model test. |
+| `tests/src/Cashier/Unit/AdditionalExceptionsTest.php` | `4d90851dba2259b849d9bc547c6024ef99b50c2f` | Consolidate | Exception message and item payload contracts grouped by exception family. |
+| `tests/src/Cashier/Arch/PackageArchTest.php` | `7e28419b9f8faab8fb92215fefacde035c651961` | Keep | Package-specific architecture. |
+| `tests/src/Authz/Arch/PackageArchTest.php` | `6e116e7a30e13ead310fc69dabde5df91f344696` | Keep | Package-specific architecture. |
+| `tests/src/Authz/Unit/SuperAdminCommandTest.php` | `04bb29719d2f784080d48bb8ab3953aca66e0f3b` | Keep | Successful global role assignment and rejected explicit invalid panel with no grant. |
+| `tests/src/Checkout/Arch/PackageArchTest.php` | `8e2a67f68e8ea86195864c3db65c83a1a7164e74` | Keep | Package-specific architecture. |
+| `tests/src/Checkout/CheckoutSessionActivityCoverageTest.php` | `b74c57d67132529c25059f69c9b1d35acb03c1b5` | Keep | Explicit activity logging contract; compare runtime coverage before considering removal. |
+| `tests/src/Checkout/StateTest.php` | `f9ecde7a90f96b03d1a1d183bafdbd95a0e184ac` | Consolidate | Both processing transition permissions share one state instance; stale cast sync retained. |
+| `tests/src/Cashier/Unit/CustomerInvoicesQueryTest.php` | `b9d3097d6327a3cc13c0a0b978b6fe167ad12f68` | Keep | Global cross-gateway sort before merged limit. |
+| `tests/src/Cashier/Unit/InvoiceCustomerScopeTest.php` | `20088686bbc3340c41956097ecd36670204503f1` | Keep | Customer identity checks and no-provider-call guard for both gateways. |
+| `tests/src/Cashier/Unit/StripeInvoicePaginationTest.php` | `8dfd83547013e24216fbbf44dd3b94d15af566fe` | Keep | Bounded cursor pagination beyond 100 and exact Stripe requests. |
+| `tests/src/Cashier/Unit/ChipPaymentRedirectTest.php` | `d1f6bbe6d43c1ff8034fa4ce03dd11b8483fbd06` | Keep | Missing/valid CHIP redirect and completed refund DTO contract. |
+| `tests/src/Cashier/Unit/StripePaymentRedirectTest.php` | `8e9658e9eced06a59dc151d01389b4eef18e1178` | Keep | Stripe-specific next-action format and missing redirect failure. |
+| `tests/src/Cashier/Unit/WebhookEventsTest.php` | `66c6641a8b5ce1cbf7a6e6dfe617ce199ff6eed0` | Consolidate | Preserve payload, gateway, request and both type key mappings plus missing type. |
+| `tests/src/Cashier/AdversaryChipGatewayRetrievePaymentTest.php` | `0e1f0d2bcabc04cef974d8eb415daa7d6788e42e` | Keep | Unmocked gateway foreign payment rejection at client boundary. |
+| `tests/src/Checkout/BuildCheckoutSessionViewDataTest.php` | `7365403bbb0932da48e4d65c6f1e4d9f1cb20b53` | Keep | View projection and public cart reference fallback are independent. |
+| `tests/src/Checkout/CartSnapshotTest.php` | `308af98e84ec306071e4ce9781123c87f5988976` | Keep | Checkout integration captures cart metadata and snapshot structure. |
+| `tests/src/Checkout/CheckoutSessionLookupTest.php` | `8f55d35a7cf90ef966c9150a789305b724e3213c` | Keep | Exact owner and order lookup, malformed identifier zero-query guard. |
+| `tests/src/Checkout/ContextualCheckoutValidationTest.php` | `3680aecfc0ec5f67327a966b7d1a9d8fee18840c` | Keep | Context selection becomes unavailable after add; real checkout step fails. |
+| `tests/src/Checkout/ScopedCapacityCheckoutStepOrderTest.php` | `f8b29082a1f15e3d47fd6eb4d94dc651671ab075` | Keep | Dependency ordering of reservation, payment, order and capacity commit. |
+| `tests/src/Checkout/SessionDataTransformerTest.php` | `1580af985fd8879d85785fa59dc464412d8aa7c9` | Keep | Address mapping and empty input handling. |
+| `tests/src/Checkout/TaggedPaymentProcessorsTest.php` | `d70a1d1e389ce52b9035f5e0fb9b3f84d086aa69` | Keep | Public optional provider registration seam. |
+| `tests/src/Checkout/UnsupportedCallbackTest.php` | `a0fe474b8059ffa528d3dd7b2aae3bd19cc95b1d` | Keep | Unknown callback does not mutate status or compensate. |
+| `tests/src/Checkout/ValidatePromoCodeActionTest.php` | `8dd7f4f711cbc00929399f4706b5b9477b595a28` | Keep | Free shipping zero discount, promotion eligibility and expired voucher reasons. |
 
 Removed after full review: `tests/src/Promotions/PromotionDiscountRoundingTest.php` (blob `8c96efa3869dc268ce45f3088431bf70b817e255`); both distinct cases preserved in `PromotionModelExtendedTest.php`. This deleted path is not counted in the current inventory.
 
