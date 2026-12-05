@@ -43,9 +43,11 @@
 
 - Follow-up: 34 full-source reviews, eight files consolidated, 12 redundant declarations and 160 net test lines removed. Completed the 100-file batch. Runtime verification pending.
 
+- Continuation at baseline `56f6e03410876b96fcbd9c2014abcddce80a02a1`: screened the next 100 pending files in size/path order. Completed full-source review of three (two consolidated inventory model files and one retained J&T carrier enum file), removing 15 net Pest declarations and 203 net test lines. The other 97 preliminary screens are not credited toward manual coverage. Preserved distinct scope, money, variance and carrier-code contracts. Fresh runtime verification required.
+
 ## Coverage
 
-Reviewed **2146/2410** files; 264 pending. Full coverage is not claimed.
+Reviewed **2149/2410** files; 261 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -110,8 +112,8 @@ Reviewed **2146/2410** files; 264 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 30 | 31 | In progress |
 | Growth | 33 | 36 | In progress |
-| Inventory | 69 | 98 | In progress |
-| Jnt | 47 | 57 | In progress |
+| Inventory | 71 | 98 | In progress |
+| Jnt | 48 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 23 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
@@ -2406,6 +2408,10 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/Affiliates/Integration/FraudDetectionTest.php` | `ae2480a150790643c0f197e6c1d589b907cbd32c` | Keep | Separate fraud signals, clean paths, aggregation and threshold behavior. |
 | `tests/src/Feedback/FeedbackAuditRegressionTest.php` | `de9bf34c29af89e6654b1e6782a84f1a0e8ad25c` | Keep | Independent database uniqueness, ownership, veto and rollback regressions. |
 | `tests/src/FilamentAffiliates/Unit/CreateAffiliatePayoutPageTest.php` | `4c78a94183bc90ef46d2671a7212a2f97fe5b607` | Keep | Independent money reservation, owner validation, tampered fields and net-positive amount boundary. |
+
+| `tests/src/Inventory/Unit/Models/InventoryCostLayerTest.php` | `b5be1a7315ce2920927341e4f6ddd62f0619eb71` | Consolidated | Combine remaining quantity and consumption predicates; assert exact selected layer identity and both monetary values. Retain owner denial and consumption boundaries. |
+| `tests/src/Inventory/Unit/Models/InventoryValuationSnapshotTest.php` | `c76af866c4ba22fa6f5980ef1d8c42d78d96c5f4` | Consolidated | Share location, costing and date fixtures; assert exact scope results and combine positive, negative and missing variance checks without losing percentage boundaries. |
+| `tests/src/Jnt/Unit/Enums/EnumsCoverageTest.php` | `3dbd701a237edd77b7735eb57e8dbc358cfa5b8f` | Keep | Distinct carrier codes, labels, descriptions, categories and status predicates; preserve external contract assertions. |
 
 ## Resume procedure
 

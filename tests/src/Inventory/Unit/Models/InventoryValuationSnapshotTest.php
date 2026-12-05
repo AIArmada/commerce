@@ -30,75 +30,43 @@ describe('InventoryValuationSnapshot', function (): void {
         });
     });
 
-    describe('scopes', function (): void {
-        beforeEach(function (): void {
-            InventoryValuationSnapshot::create([
-                'location_id' => $this->location->id,
-                'costing_method' => CostingMethod::WeightedAverage,
-                'snapshot_date' => CarbonImmutable::now(),
-                'total_quantity' => 100,
-                'total_value_minor' => 10000,
-                'average_unit_cost_minor' => 100,
-                'currency' => 'USD',
-                'sku_count' => 5,
-            ]);
+    it('filters and orders snapshots by location, method and date', function (): void {
+        $local = InventoryValuationSnapshot::create([
+            'location_id' => $this->location->id,
+            'costing_method' => CostingMethod::WeightedAverage,
+            'snapshot_date' => CarbonImmutable::now(),
+            'total_quantity' => 100,
+            'total_value_minor' => 10000,
+            'average_unit_cost_minor' => 100,
+            'currency' => 'USD',
+            'sku_count' => 5,
+        ]);
 
-            InventoryValuationSnapshot::create([
-                'location_id' => null,
-                'costing_method' => CostingMethod::Fifo,
-                'snapshot_date' => CarbonImmutable::now()->subDays(5),
-                'total_quantity' => 200,
-                'total_value_minor' => 25000,
-                'average_unit_cost_minor' => 125,
-                'currency' => 'USD',
-                'sku_count' => 10,
-            ]);
-        });
+        $global = InventoryValuationSnapshot::create([
+            'location_id' => null,
+            'costing_method' => CostingMethod::Fifo,
+            'snapshot_date' => CarbonImmutable::now()->subDays(5),
+            'total_quantity' => 200,
+            'total_value_minor' => 25000,
+            'average_unit_cost_minor' => 125,
+            'currency' => 'USD',
+            'sku_count' => 10,
+        ]);
 
-        it('filters by location', function (): void {
-            $forLocation = InventoryValuationSnapshot::forLocation($this->location->id)->get();
-
-            expect($forLocation)->toHaveCount(1);
-        });
-
-        it('filters all locations (global snapshots)', function (): void {
-            $global = InventoryValuationSnapshot::allLocations()->get();
-
-            expect($global)->toHaveCount(1);
-        });
-
-        it('filters by costing method', function (): void {
-            $fifo = InventoryValuationSnapshot::usingMethod(CostingMethod::Fifo)->get();
-            $weightedAvg = InventoryValuationSnapshot::usingMethod(CostingMethod::WeightedAverage)->get();
-
-            expect($fifo)->toHaveCount(1);
-            expect($weightedAvg)->toHaveCount(1);
-        });
-
-        it('filters by date', function (): void {
-            $today = InventoryValuationSnapshot::onDate(CarbonImmutable::now())->get();
-
-            expect($today)->toHaveCount(1);
-        });
-
-        it('filters between dates', function (): void {
-            $result = InventoryValuationSnapshot::betweenDates(
-                CarbonImmutable::now()->subDays(7),
-                CarbonImmutable::now()->addDay()
-            )->get();
-
-            expect($result)->toHaveCount(2);
-        });
-
-        it('orders by snapshot date descending', function (): void {
-            $ordered = InventoryValuationSnapshot::latestBySnapshotDate()->get();
-
-            expect($ordered->first()->snapshot_date->gte($ordered->last()->snapshot_date))->toBeTrue();
-        });
+        expect(InventoryValuationSnapshot::forLocation($this->location->id)->pluck('id')->all())->toBe([$local->id]);
+        expect(InventoryValuationSnapshot::allLocations()->pluck('id')->all())->toBe([$global->id]);
+        expect(InventoryValuationSnapshot::usingMethod(CostingMethod::Fifo)->pluck('id')->all())->toBe([$global->id]);
+        expect(InventoryValuationSnapshot::usingMethod(CostingMethod::WeightedAverage)->pluck('id')->all())->toBe([$local->id]);
+        expect(InventoryValuationSnapshot::onDate(CarbonImmutable::now())->pluck('id')->all())->toBe([$local->id]);
+        expect(InventoryValuationSnapshot::betweenDates(
+            CarbonImmutable::now()->subDays(7),
+            CarbonImmutable::now()->addDay()
+        )->latestBySnapshotDate()->pluck('id')->all())->toBe([$local->id, $global->id]);
+        expect(InventoryValuationSnapshot::latestBySnapshotDate()->pluck('id')->all())->toBe([$local->id, $global->id]);
     });
 
-    describe('hasVariance', function (): void {
-        it('returns true when variance is non-zero', function (): void {
+    describe('variance', function (): void {
+        it('recognizes a positive variance', function (): void {
             $snapshot = InventoryValuationSnapshot::create([
                 'costing_method' => CostingMethod::WeightedAverage,
                 'snapshot_date' => CarbonImmutable::now(),
@@ -111,9 +79,28 @@ describe('InventoryValuationSnapshot', function (): void {
             ]);
 
             expect($snapshot->hasVariance())->toBeTrue();
+            expect($snapshot->isPositiveVariance())->toBeTrue();
+            expect($snapshot->isNegativeVariance())->toBeFalse();
         });
 
-        it('returns false when variance is null', function (): void {
+        it('recognizes a negative variance', function (): void {
+            $snapshot = InventoryValuationSnapshot::create([
+                'costing_method' => CostingMethod::WeightedAverage,
+                'snapshot_date' => CarbonImmutable::now(),
+                'total_quantity' => 100,
+                'total_value_minor' => 10000,
+                'average_unit_cost_minor' => 100,
+                'currency' => 'USD',
+                'sku_count' => 5,
+                'variance_from_previous_minor' => -500,
+            ]);
+
+            expect($snapshot->hasVariance())->toBeTrue();
+            expect($snapshot->isPositiveVariance())->toBeFalse();
+            expect($snapshot->isNegativeVariance())->toBeTrue();
+        });
+
+        it('recognizes missing variance', function (): void {
             $snapshot = InventoryValuationSnapshot::create([
                 'costing_method' => CostingMethod::WeightedAverage,
                 'snapshot_date' => CarbonImmutable::now(),
@@ -126,6 +113,9 @@ describe('InventoryValuationSnapshot', function (): void {
             ]);
 
             expect($snapshot->hasVariance())->toBeFalse();
+            expect($snapshot->isPositiveVariance())->toBeFalse();
+            expect($snapshot->isNegativeVariance())->toBeFalse();
+            expect($snapshot->variancePercentage())->toBeNull();
         });
 
         it('returns false when variance is zero', function (): void {
@@ -142,9 +132,7 @@ describe('InventoryValuationSnapshot', function (): void {
 
             expect($snapshot->hasVariance())->toBeFalse();
         });
-    });
 
-    describe('variancePercentage', function (): void {
         it('calculates variance percentage correctly', function (): void {
             $snapshot = InventoryValuationSnapshot::create([
                 'costing_method' => CostingMethod::WeightedAverage,
@@ -160,21 +148,6 @@ describe('InventoryValuationSnapshot', function (): void {
             expect($snapshot->variancePercentage())->toBe(10.0);
         });
 
-        it('returns null when variance is null', function (): void {
-            $snapshot = InventoryValuationSnapshot::create([
-                'costing_method' => CostingMethod::WeightedAverage,
-                'snapshot_date' => CarbonImmutable::now(),
-                'total_quantity' => 100,
-                'total_value_minor' => 10000,
-                'average_unit_cost_minor' => 100,
-                'currency' => 'USD',
-                'sku_count' => 5,
-                'variance_from_previous_minor' => null,
-            ]);
-
-            expect($snapshot->variancePercentage())->toBeNull();
-        });
-
         it('returns null when previous value would be zero', function (): void {
             $snapshot = InventoryValuationSnapshot::create([
                 'costing_method' => CostingMethod::WeightedAverage,
@@ -188,100 +161,6 @@ describe('InventoryValuationSnapshot', function (): void {
             ]);
 
             expect($snapshot->variancePercentage())->toBeNull();
-        });
-    });
-
-    describe('isPositiveVariance', function (): void {
-        it('returns true for positive variance', function (): void {
-            $snapshot = InventoryValuationSnapshot::create([
-                'costing_method' => CostingMethod::WeightedAverage,
-                'snapshot_date' => CarbonImmutable::now(),
-                'total_quantity' => 100,
-                'total_value_minor' => 10000,
-                'average_unit_cost_minor' => 100,
-                'currency' => 'USD',
-                'sku_count' => 5,
-                'variance_from_previous_minor' => 500,
-            ]);
-
-            expect($snapshot->isPositiveVariance())->toBeTrue();
-        });
-
-        it('returns false for negative variance', function (): void {
-            $snapshot = InventoryValuationSnapshot::create([
-                'costing_method' => CostingMethod::WeightedAverage,
-                'snapshot_date' => CarbonImmutable::now(),
-                'total_quantity' => 100,
-                'total_value_minor' => 10000,
-                'average_unit_cost_minor' => 100,
-                'currency' => 'USD',
-                'sku_count' => 5,
-                'variance_from_previous_minor' => -500,
-            ]);
-
-            expect($snapshot->isPositiveVariance())->toBeFalse();
-        });
-
-        it('returns false for null variance', function (): void {
-            $snapshot = InventoryValuationSnapshot::create([
-                'costing_method' => CostingMethod::WeightedAverage,
-                'snapshot_date' => CarbonImmutable::now(),
-                'total_quantity' => 100,
-                'total_value_minor' => 10000,
-                'average_unit_cost_minor' => 100,
-                'currency' => 'USD',
-                'sku_count' => 5,
-                'variance_from_previous_minor' => null,
-            ]);
-
-            expect($snapshot->isPositiveVariance())->toBeFalse();
-        });
-    });
-
-    describe('isNegativeVariance', function (): void {
-        it('returns true for negative variance', function (): void {
-            $snapshot = InventoryValuationSnapshot::create([
-                'costing_method' => CostingMethod::WeightedAverage,
-                'snapshot_date' => CarbonImmutable::now(),
-                'total_quantity' => 100,
-                'total_value_minor' => 10000,
-                'average_unit_cost_minor' => 100,
-                'currency' => 'USD',
-                'sku_count' => 5,
-                'variance_from_previous_minor' => -500,
-            ]);
-
-            expect($snapshot->isNegativeVariance())->toBeTrue();
-        });
-
-        it('returns false for positive variance', function (): void {
-            $snapshot = InventoryValuationSnapshot::create([
-                'costing_method' => CostingMethod::WeightedAverage,
-                'snapshot_date' => CarbonImmutable::now(),
-                'total_quantity' => 100,
-                'total_value_minor' => 10000,
-                'average_unit_cost_minor' => 100,
-                'currency' => 'USD',
-                'sku_count' => 5,
-                'variance_from_previous_minor' => 500,
-            ]);
-
-            expect($snapshot->isNegativeVariance())->toBeFalse();
-        });
-
-        it('returns false for null variance', function (): void {
-            $snapshot = InventoryValuationSnapshot::create([
-                'costing_method' => CostingMethod::WeightedAverage,
-                'snapshot_date' => CarbonImmutable::now(),
-                'total_quantity' => 100,
-                'total_value_minor' => 10000,
-                'average_unit_cost_minor' => 100,
-                'currency' => 'USD',
-                'sku_count' => 5,
-                'variance_from_previous_minor' => null,
-            ]);
-
-            expect($snapshot->isNegativeVariance())->toBeFalse();
         });
     });
 
