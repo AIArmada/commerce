@@ -44,7 +44,6 @@ it('picks and deselects an available seat', function (): void {
     expect($component->picked)->toBe([]);
 });
 
-
 it('clears selection', function (): void {
     $seatId = Seat::first()->id;
 

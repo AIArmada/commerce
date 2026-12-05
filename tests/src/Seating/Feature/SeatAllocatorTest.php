@@ -67,7 +67,6 @@ it('does not create holds for general admission mode', function (): void {
         ->and(SeatHold::count())->toBe(0);
 });
 
-
 it('stores the held by morph relation', function (): void {
     $holder = User::query()->create([
         'name' => 'Seat Holder',

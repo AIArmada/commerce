@@ -7,6 +7,7 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Ticketing\Data\PricingMode;
+use AIArmada\Ticketing\Features\TicketTypes\Actions\EnsureTicketTypeAction;
 
 it('allows free ticket type on free event', function (): void {
     $event = Event::factory()->free()->create();
@@ -48,7 +49,8 @@ it('allows paid ticket type on paid session scope', function (): void {
 
 it('rejects paid ticket type on free-only event', function (): void {
     $event = Event::factory()->free()->create();
-    expect(fn () => createEventTicketType($event, ['price' => 1500]))
+    
+    expect(fn () => app(EnsureTicketTypeAction::class)->handle($event, ['price' => 1500]))
         ->toThrow(InconsistentTicketTypePricingException::class);
 
     expect($event->ticketTypes()->count())->toBe(0);
@@ -56,7 +58,8 @@ it('rejects paid ticket type on free-only event', function (): void {
 
 it('rejects free ticket type on paid-only event', function (): void {
     $event = Event::factory()->paid()->create();
-    expect(fn () => createEventTicketType($event, ['price' => 0]))
+    
+    expect(fn () => app(EnsureTicketTypeAction::class)->handle($event, ['price' => 0]))
         ->toThrow(InconsistentTicketTypePricingException::class);
 
     expect($event->ticketTypes()->count())->toBe(0);

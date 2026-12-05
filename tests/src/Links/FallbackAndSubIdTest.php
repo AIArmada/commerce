@@ -58,8 +58,6 @@ describe('fallback redirect gate', function (): void {
         expect($gate->blockedReason($context))->toBeNull()
             ->and($gate->fallbackUrl($context, 'expired'))->toBeNull();
     });
-
-
 });
 
 describe('dynamic sub id forwarding', function (): void {
@@ -102,8 +100,6 @@ describe('dynamic sub id forwarding', function (): void {
 
         expect($url)->not->toContain('sub1=');
     });
-
-
 });
 
 test('fallback redirects refuse non-http URLs and credential-bearing destinations', function (string $fallback): void {

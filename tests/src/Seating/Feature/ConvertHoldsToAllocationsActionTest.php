@@ -75,7 +75,6 @@ it('skips already converted holds', function (): void {
     expect($allocations)->toHaveCount(0);
 });
 
-
 it('does not create duplicate active allocations for competing holds', function (): void {
     $competingHold = SeatHold::factory()->create(['seat_id' => $this->hold->seat_id]);
 

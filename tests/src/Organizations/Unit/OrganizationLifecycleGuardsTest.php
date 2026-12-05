@@ -13,7 +13,6 @@ use AIArmada\Organizations\Actions\ArchiveOrganizationAction;
 use AIArmada\Organizations\Actions\ChangeOrganizationMemberRoleAction;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Actions\InviteOrganizationMemberAction;
-use AIArmada\Organizations\Actions\MakeOrganizationPrivateAction;
 use AIArmada\Organizations\Actions\MakeOrganizationPublicAction;
 use AIArmada\Organizations\Actions\RemoveOrganizationMemberAction;
 use AIArmada\Organizations\Actions\RestoreOrganizationAction;

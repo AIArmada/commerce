@@ -7,6 +7,8 @@
 - File ledger records the exact blob inspected at this baseline, the disposition and justification. For changed files, recheck the final changed version and CI. New/changed test blobs require reconciliation before completion. Keep all pending rows pending until actually inspected. No production changes.
 - Baseline CI run [47444616039](https://github.com/AIArmada/commerce/actions/runs/47444616039): 18/18 PostgreSQL Pest shards, PHPStan, Rector, Dune architecture and affiliate-pdf succeeded; Pint failed in AffiliateConversionModelTest and CartTest. Formatting corrections made with this checkpoint; latest CI required before merge.
 
+- CI run [47490271071](https://github.com/AIArmada/commerce/actions/runs/47490271071) found five formatting failures and two failed persistence assertions in the event pricing observer test. Corrected whitespace and unused import findings and exercised the actual transactional EnsureTicketTypeAction for rejection/rollback; retained both typed exception and absent-row assertions. Direct raw writes invoke the saved observer after persistence, a separate production-hardening concern outside this test-only PR. Revalidate latest head before merge.
+
 ## Coverage
 
 Reviewed **456/2411** files; 1955 pending. Full coverage is not claimed.
@@ -141,7 +143,7 @@ Reviewed **456/2411** files; 1955 pending. Full coverage is not claimed.
 | `tests/src/FilamentSeating/Architecture/FilamentSeatingArchitectureTest.php` | `bbf8aa629216738ccaeb6e894c8a3d734e72791e` | Keep | Seating-specific architecture and config/plugin contracts. |
 | `tests/src/FilamentSeating/Feature/SeatMapsRelationManagerTest.php` | `72e74b0b7f5aa10dacb60752f09d3902df924414` | Keep | Extensible relationship and shared form/table schemas. |
 | `tests/src/Organizations/Unit/OrganizationActionsTest.php` | `5be420c8454b544d791d80980adf8530fef7e00e` | Consolidate | Transfer and stale-owner protection share setup; fold private visibility timestamp assertion into state transition. |
-| `tests/src/Organizations/Unit/OrganizationLifecycleGuardsTest.php` | `f612cf4694f996ab14763ae0870664246a4b3cc0` | Consolidate | Private timestamp check folded into OrganizationActionsTest; retain all other transaction and authorization cases. |
+| `tests/src/Organizations/Unit/OrganizationLifecycleGuardsTest.php` | `2ce879f1b691f9ed2381f4c99de7c180ffafcaf8` | Consolidate | Private timestamp check folded into OrganizationActionsTest; retain all other transaction and authorization cases. |
 | `tests/src/FilamentLinks/LinkResourceTest.php` | `849b4e6d8775fb0caff6cf6933a75115b34845a8` | Keep | Distinct signed URLs, owner queries, protected edit/delete and auth UI paths. |
 | `tests/src/FilamentSeating/Feature/SeatMapOwnerScopingTest.php` | `71dee62002a9ed00823da1570809ad09f87998bf` | Keep | Widget scope, page mount, ability, slug, host and global read protections. |
 | `tests/src/FilamentPersons/AffiliationsSearchAndExtensibilityTest.php` | `5dfcbf238651856306ca333f7fe1303b689597fe` | Keep | Search query budget, label config, malformed UUID, escaping, cap and owner/global override regressions. |
@@ -177,7 +179,7 @@ Reviewed **456/2411** files; 1955 pending. Full coverage is not claimed.
 | `tests/src/Links/Arch/PackageArchTest.php` | `fcf17c73967f88a9fee86b9934df817ea78de05e` | Keep | Package-specific architecture and dependency boundaries. |
 | `tests/src/Links/BrandedLinkTest.php` | `6d58861c005234dbc604273574a199d7324607f8` | Keep | Branded vs short route namespace, malformed handles/styles and click persistence. |
 | `tests/src/Links/ConsumerSeamsTest.php` | `53124791e5fb4feccd2eadc2e943b9aa6feb22a6` | Consolidate | Expiry keeper verifies event exclusivity and zero clicks; clarify subject test; retain signed URLs and consumer parameter precedence. |
-| `tests/src/Links/FallbackAndSubIdTest.php` | `9bfe7e9ccabbec362fd314b3647c26ebdaa629a8` | Consolidate | Sub-ID forwarding and persisted properties share one HTTP request; deactivation gone response covered by lifecycle test; preserve fallback validation. |
+| `tests/src/Links/FallbackAndSubIdTest.php` | `d3168eb2bc4c2a676ca01b60c379a0d9148a39de` | Consolidate | Sub-ID forwarding and persisted properties share one HTTP request; deactivation gone response covered by lifecycle test; preserve fallback validation. |
 | `tests/src/Links/InstallationTest.php` | `17e9152d798b9c8b07c6934068fdb7540cfd19b5` | Keep | Provider, loaded config, physical schema and declared dependency; correct misleading publish test name. |
 | `tests/src/Links/LinkLifecycleTest.php` | `58de04598dcbe7364a82dd0e513a89769e2810b7` | Consolidate | Remove redundant expiry HTTP test; strengthen prune to prove exact old/recent row disposition; keep stale counters, limits and rollback. |
 | `tests/src/Links/ManageLinksTest.php` | `c010c06f56bb03364fd73f1bb8db7c2076a52220` | Keep | Management action contracts, input validation, deletion hooks, subject immutability and cancelled mutations. |
@@ -312,7 +314,7 @@ Reviewed **456/2411** files; 1955 pending. Full coverage is not claimed.
 | `tests/src/Events/OwnershipExceptionsMachineCheckTest.php` | `d2b0a7e4accca2be4b9a4a9e260289051869df9a` | Keep | Exact allowlist of intentionally unscoped event models. |
 | `tests/src/Events/EventRegistrationScopeTest.php` | `ce3077e4c0bbcd62a0a2c6d090fcb07ad577b5d4` | Keep | Free/optional, open-door and required predicates plus persistence identity projection. |
 | `tests/src/Events/EventChangeChainTest.php` | `0aa9487ed7a756ee47cd5ff32afa82b31cef8395` | Keep | Cancellation log/update without recipients and actual communication dispatch with recipient are distinct. |
-| `tests/src/Events/EventTicketTypePricingConsistencyObserverTest.php` | `4a2e77f05e1b622fa891c9fa509379bdd7edce65` | Strengthen | Check exact persisted prices and absence after typed exceptions; retain event, occurrence, session and mixed-price boundaries. |
+| `tests/src/Events/EventTicketTypePricingConsistencyObserverTest.php` | `95c22057aecfc640d32a1e81a4fa63f190244144` | Strengthen | Check exact persisted prices and transactional rollback through EnsureTicketTypeAction after typed exceptions; retain event, occurrence, session and mixed-price boundaries. The saved observer alone executes after INSERT, so raw fixture creation is not an atomic write boundary. |
 | `tests/src/Events/Regression/SubmissionConversionAndModerationLockTest.php` | `7718e2a8336fe615cad99c4cc8916f7784fe0e11` | Keep | Duplicate conversion/approval and missing attached event failures. |
 | `tests/src/Events/EventLifecycleWorkflowTest.php` | `bf855caebbde4bd11fbd1eed4432e930aa1b5ac0` | Consolidate | Canonical publication keeper and one archive reload; retain all transition and error branches. |
 | `tests/src/Events/EventSessionRelationsTest.php` | `56bd87f66c77d80958af3a73a9b824b6223d8d80` | Strengthen | Assert exact relationship IDs and persisted demotion of former primary. |
@@ -458,19 +460,19 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/FilamentInventory/Unit/WidgetPaginationTest.php` | `d5f2db836016a76b2098ab2517bc101b51aa853d` | Keep | Distinct pagination and unbounded query contract. |
 
 | `tests/src/Seating/Architecture/SeatingArchitectureTest.php` | `aacf689ca4bf9ffcc3efb090c60bc91402b3aec7` | Keep | Distinct module boundaries, contracts, action entry points, immutability and dependency rules. |
-| `tests/src/Seating/Feature/ConvertHoldsToAllocationsActionTest.php` | `6c7d83d77fa86c28f19d52c6d867d336ff44c03a` | Consolidate | Merge section denormalization into persisted allocation identity and conversion; retain all capacity, conflict, veto and expiry regressions. |
+| `tests/src/Seating/Feature/ConvertHoldsToAllocationsActionTest.php` | `57cc992125f80e54b3e53cc60f643d53b37cd787` | Consolidate | Merge section denormalization into persisted allocation identity and conversion; retain all capacity, conflict, veto and expiry regressions. |
 | `tests/src/Seating/Feature/EnsureSeatHoldActionTest.php` | `ae19d18ae29a604490cf956a1ece806a65e16f73` | Keep | Direct action contract includes both nonassigned modes, zero, and insufficient-seat atomicity independently of allocator adapter. |
 | `tests/src/Seating/Feature/EnsureSectionAllocationActionTest.php` | `6ec13bef989ce4cec00fd4067aea90695012254a` | Strengthen | Verify persisted section identity, active and released counts instead of instance type. |
 | `tests/src/Seating/Feature/NullSeatAllocatorTest.php` | `2ed6aac2d730094329e1ab1fa8f996c540010e65` | Keep | Null implementation returns empty regardless of requested seats. |
 | `tests/src/Seating/Feature/ReleaseAllocationsActionTest.php` | `fa70a6f4dfd7de35209f53924c033cc9c3d40806` | Consolidate | Merge single release and reason-preservation test; retain batch and inactive-state cases. |
 | `tests/src/Seating/Feature/ReleaseExpiredHoldsTest.php` | `c03b9a0530b493659e08dbd839f95acb95badbac` | Strengthen | Verify exact expired deletion and live hold survival. |
-| `tests/src/Seating/Feature/SeatAllocatorTest.php` | `90ff801a1233a8f8e5acdcc0f31fa83040e46e5e` | Consolidate | Assert returned hold IDs equal persisted IDs; remove duplicate hold count test. |
+| `tests/src/Seating/Feature/SeatAllocatorTest.php` | `bc8d1644cddfcf5f2385170ba3fcf2952e13d752` | Consolidate | Assert returned hold IDs equal persisted IDs; remove duplicate hold count test. |
 | `tests/src/Seating/Feature/SeatHoldCreationTest.php` | `44f44a25a3a5ed44a7f66d23b756fa96f2e7426f` | Keep | Category ordering, adapter parity, competing holds, half-specified identities and explicit owner behavior. |
 | `tests/src/Seating/Feature/SeatLayoutRendererTest.php` | `7d1c3c6e225ea18acc669dd612770a9732063eeb` | Keep | Standalone layout bounds and seat count on uneven grid. |
 | `tests/src/Seating/Feature/SeatMaintenanceTest.php` | `ae3711cb23d9c56db9b2543ca87b799b29f4a04c` | Keep | Chunk normalization, cascading deletion and fixed query budget. |
 | `tests/src/Seating/Feature/SeatMapAdministrationTest.php` | `4c78c7f56bd6b928e12d63df3d0a1682ebcd8beb` | Keep | Structured metadata persistence and validation, update preservation and action deletion. |
 | `tests/src/Seating/Feature/SeatMapInteractionTest.php` | `0a4015e722cb7b6ec298133996c72807ec27ddca` | Keep | Selection cap, rate limit, section restriction, cache invalidation, real morph lookup and inactive map behavior. |
-| `tests/src/Seating/Feature/SeatMapLivewireTest.php` | `5871e7af865e23560d6ebbb78a1377e05979c7ee` | Consolidate | Combine pick and deselect lifecycle; assert exact rendered view name. |
+| `tests/src/Seating/Feature/SeatMapLivewireTest.php` | `44a3fc97641b61a45c816e413f9ffd54667dba7d` | Consolidate | Combine pick and deselect lifecycle; assert exact rendered view name. |
 | `tests/src/Seating/Feature/SeatOwnershipTest.php` | `a80097a16b0b8ade31b8d474b522bf740a478f1e` | Keep | Independent tenant/global scope, authorization, cross-owner capacity, cache isolation, deletion and cleanup regressions. |
 | `tests/src/Seating/Feature/SeatingMorphKeyRoundTripTest.php` | `e0ecdce3b35a1ff3d2248d4a021f0dcdb33814e6` | Keep | Integer-like and UUID morph persistence and host lookup. |
 | `tests/src/Seating/Unit/AllocationResultTest.php` | `75df46f4576acf612d44cd59d897db6e5bbc1830` | Strengthen | Default null category is an explicit data contract. |
