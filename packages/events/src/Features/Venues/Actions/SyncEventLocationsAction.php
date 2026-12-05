@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 final readonly class SyncEventLocationsAction
 {
@@ -71,7 +72,7 @@ final readonly class SyncEventLocationsAction
 
         foreach (EventLocation::query()->where('event_id', $eventId)->whereNull('event_occurrence_id')->whereNull('event_session_id')->lazyById(200) as $location) {
             if (! $location->delete()) {
-                throw new \RuntimeException('Location deletion was vetoed.');
+                throw new RuntimeException('Location deletion was vetoed.');
             }
         }
 
@@ -98,12 +99,12 @@ final readonly class SyncEventLocationsAction
                 ]);
 
                 if (! $location->save()) {
-                    throw new \RuntimeException('Location save was vetoed.');
+                    throw new RuntimeException('Location save was vetoed.');
                 }
 
                 if (array_key_exists($spaceId, $existingSnapshots)) {
                     if (! $location->updateQuietly(['space_name_snapshot' => $existingSnapshots[$spaceId]])) {
-                        throw new \RuntimeException('Location snapshot save was vetoed.');
+                        throw new RuntimeException('Location snapshot save was vetoed.');
                     }
                 }
 
@@ -123,7 +124,7 @@ final readonly class SyncEventLocationsAction
                     'sort_order' => 0,
                 ]);
                 if (! $location->save()) {
-                    throw new \RuntimeException('Location save was vetoed.');
+                    throw new RuntimeException('Location save was vetoed.');
                 }
             }
         }

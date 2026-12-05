@@ -75,6 +75,7 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
             foreach ($link->trackedLink()->get() as $tracked) {
                 if ($preservePublicLinks) {
                     app(DetachLinkSubject::class)->handle($tracked, $link->getMorphClass(), (string) $link->getKey());
+
                     continue;
                 }
 

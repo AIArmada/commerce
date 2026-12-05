@@ -88,6 +88,7 @@ final readonly class EnsureOwnedAffiliate
             foreach ($data->identityMarker as $key => $value) {
                 if (! array_key_exists($key, $metadata) || $metadata[$key] !== $value) {
                     $matched = false;
+
                     break;
                 }
             }

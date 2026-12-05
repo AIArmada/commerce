@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Data\CreateLandingAttributionData;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Queries\AttributionWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
+use RuntimeException;
 
 final readonly class CreateLandingAttribution
 {
@@ -51,7 +52,7 @@ final readonly class CreateLandingAttribution
         $attribution->owner_type = $data->ownerType;
         $attribution->owner_id = $data->ownerId;
         if (! $attribution->save()) {
-            throw new \RuntimeException('Persistence was vetoed.');
+            throw new RuntimeException('Persistence was vetoed.');
         }
 
         return $attribution;

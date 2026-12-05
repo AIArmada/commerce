@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Data\CreateOutboundShareAttributionData;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Queries\AttributionWriteGuard;
+use RuntimeException;
 
 final readonly class CreateOutboundAttribution
 {
@@ -47,7 +48,7 @@ final readonly class CreateOutboundAttribution
             $attribution->owner_type = $profile->reference->ownerType;
             $attribution->owner_id = $profile->reference->ownerId;
             if (! $attribution->save()) {
-                throw new \RuntimeException('Attribution persistence was vetoed.');
+                throw new RuntimeException('Attribution persistence was vetoed.');
             }
         }
 

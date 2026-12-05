@@ -7,6 +7,9 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Contracts\DestinationResolver;
 use AIArmada\Communications\Features\RecipientRouting\Actions\SaveRecipientDestination;
 use AIArmada\Communications\Features\RecipientRouting\Actions\SaveRecipientPreference;
+use AIArmada\Communications\Features\RecipientRouting\Actions\SyncSystemEmailDestination;
+use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData;
+use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
 use Illuminate\Auth\Access\AuthorizationException;
 
 it('routes to verified destinations ahead of unverified ones and protects recipient identity', function (): void {
@@ -48,14 +51,14 @@ it('upserts typed preferences without changing other recipients or omitted field
 
     OwnerContext::withOwner(null, function () use ($recipient, $other): void {
         $action = app(SaveRecipientPreference::class);
-        $key = new \AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey(scopeType: 'family', scopeKey: 'news');
-        $first = $action->upsert($recipient, $key, new \AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData(locale: 'en', metadata: ['cadence' => 'daily']));
-        $action->upsert($other, $key, new \AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData(locale: 'ms'));
-        $updated = $action->upsert($recipient, $key, new \AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData(enabledAt: now()));
+        $key = new RecipientPreferenceKey(scopeType: 'family', scopeKey: 'news');
+        $first = $action->upsert($recipient, $key, new RecipientPreferenceData(locale: 'en', metadata: ['cadence' => 'daily']));
+        $action->upsert($other, $key, new RecipientPreferenceData(locale: 'ms'));
+        $updated = $action->upsert($recipient, $key, new RecipientPreferenceData(enabledAt: now()));
         expect($updated->getKey())->toBe($first->getKey())
             ->and($updated->locale)->toBe('en')
             ->and($updated->metadata)->toBe(['cadence' => 'daily'])
-            ->and($action->ensure($recipient, $key, new \AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData(locale: 'ms'))->locale)->toBe('en');
+            ->and($action->ensure($recipient, $key, new RecipientPreferenceData(locale: 'ms'))->locale)->toBe('en');
     });
 });
 
@@ -64,7 +67,7 @@ it('preserves manually managed email destinations when synchronizing account ema
 
     OwnerContext::withOwner(null, function () use ($recipient): void {
         $manual = app(SaveRecipientDestination::class)->create($recipient, ['channel' => 'email', 'address' => 'manual@example.com']);
-        $sync = app(\AIArmada\Communications\Features\RecipientRouting\Actions\SyncSystemEmailDestination::class);
+        $sync = app(SyncSystemEmailDestination::class);
         $sync->handle($recipient, 'account@example.com', now());
         $sync->handle($recipient, 'new@example.com', null);
         expect($manual->fresh())->not->toBeNull();

@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Reverse a conversion: refunds, chargebacks, clawbacks.
@@ -51,7 +52,7 @@ final readonly class ReverseAffiliateConversion
 
             if ($netCommission === 0) {
                 if (! $locked->update(['status' => ReversedConversion::class])) {
-                    throw new \RuntimeException('Conversion reversal was cancelled.');
+                    throw new RuntimeException('Conversion reversal was cancelled.');
                 }
                 $this->accounting->handle($locked, $previousStatus);
                 $this->dispatchReversed($locked, $reason);

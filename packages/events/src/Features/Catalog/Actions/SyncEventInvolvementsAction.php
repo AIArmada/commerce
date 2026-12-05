@@ -11,10 +11,11 @@ use AIArmada\Events\Features\Catalog\Models\EventRole;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Platform\EventScopeResolver;
 use AIArmada\Events\Platform\EventWriteGuard;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Replace the involvement rows owned by one event, occurrence, or session scope.
@@ -76,7 +77,7 @@ final class SyncEventInvolvementsAction
                 ]);
 
                 if (! $involvement->save()) {
-                    throw new \RuntimeException('Involvement save was vetoed.');
+                    throw new RuntimeException('Involvement save was vetoed.');
                 }
 
                 $synced++;
@@ -267,7 +268,7 @@ final class SyncEventInvolvementsAction
 
         foreach ($query->lazyById(200) as $involvement) {
             if (! $involvement->delete()) {
-                throw new \RuntimeException('Involvement deletion was vetoed.');
+                throw new RuntimeException('Involvement deletion was vetoed.');
             }
         }
     }
@@ -297,7 +298,7 @@ final class SyncEventInvolvementsAction
 
         if ($organizerType === null || $organizerId === null) {
             if ($involvement !== null && ! $involvement->delete()) {
-                throw new \RuntimeException('Organizer involvement deletion was vetoed.');
+                throw new RuntimeException('Organizer involvement deletion was vetoed.');
             }
 
             return;
@@ -324,7 +325,7 @@ final class SyncEventInvolvementsAction
 
             if ($involvement->isDirty()) {
                 if (! $involvement->save()) {
-                    throw new \RuntimeException('Organizer involvement save was vetoed.');
+                    throw new RuntimeException('Organizer involvement save was vetoed.');
                 }
             }
 
@@ -334,7 +335,7 @@ final class SyncEventInvolvementsAction
         $involvement = new EventInvolvement($attributes);
         $involvement->{$involvement->getKeyName()} = (string) Str::uuid();
         if (! $involvement->save()) {
-            throw new \RuntimeException('Organizer involvement save was vetoed.');
+            throw new RuntimeException('Organizer involvement save was vetoed.');
         }
     }
 }

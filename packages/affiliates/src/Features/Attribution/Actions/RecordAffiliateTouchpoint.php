@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Attribution\Data\OutboundShareTouchpointData;
 use AIArmada\Affiliates\Features\Attribution\Data\VisitTouchpointData;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Attribution\Queries\AttributionWriteGuard;
+use RuntimeException;
 
 final readonly class RecordAffiliateTouchpoint
 {
@@ -38,7 +39,7 @@ final readonly class RecordAffiliateTouchpoint
         $touchpoint->owner_type = $attribution->owner_type;
         $touchpoint->owner_id = $attribution->owner_id;
         if (! $touchpoint->save()) {
-            throw new \RuntimeException('Touchpoint persistence was vetoed.');
+            throw new RuntimeException('Touchpoint persistence was vetoed.');
         }
     }
 
@@ -72,7 +73,7 @@ final readonly class RecordAffiliateTouchpoint
         $touchpoint->owner_type = $attribution->owner_type;
         $touchpoint->owner_id = $attribution->owner_id;
         if (! $touchpoint->save()) {
-            throw new \RuntimeException('Touchpoint persistence was vetoed.');
+            throw new RuntimeException('Touchpoint persistence was vetoed.');
         }
     }
 }

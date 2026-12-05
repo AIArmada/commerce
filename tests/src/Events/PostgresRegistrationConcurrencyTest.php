@@ -180,6 +180,7 @@ it('serializes language and facility replacements and deletion guards on Postgre
                 });
 
                 DB::setDefaultConnection('events_postgres_second');
+
                 try {
                     expect($operation())->toBe(0);
                 } finally {

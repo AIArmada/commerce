@@ -117,7 +117,8 @@ final readonly class ManagePushDestinations
 
     /**
      * @template T
-     * @param callable(Model): T $operation
+     *
+     * @param  callable(Model): T  $operation
      * @return T
      */
     private function transaction(Model $recipient, callable $operation): mixed
