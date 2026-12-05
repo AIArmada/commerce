@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **1132/2410** files; 1278 pending. Full coverage is not claimed.
+Reviewed **1146/2410** files; 1264 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -76,12 +76,12 @@ Reviewed **1132/2410** files; 1278 pending. Full coverage is not claimed.
 | FilamentTicketing | 5 | 5 | Reviewed |
 | FilamentVouchers | 15 | 31 | In progress |
 | Growth | 6 | 36 | In progress |
-| Inventory | 22 | 98 | In progress |
+| Inventory | 24 | 98 | In progress |
 | Jnt | 11 | 57 | In progress |
 | Links | 9 | 9 | Reviewed |
 | Membership | 7 | 24 | In progress |
 | Moderation | 9 | 9 | Reviewed |
-| Orders | 18 | 72 | In progress |
+| Orders | 24 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
 | Pricing | 18 | 18 | Reviewed |
@@ -91,7 +91,7 @@ Reviewed **1132/2410** files; 1278 pending. Full coverage is not claimed.
 | Referrals | 2 | 3 | In progress |
 | Rewards | 0 | 36 | Pending |
 | Seating | 17 | 17 | Reviewed |
-| Shipping | 23 | 73 | In progress |
+| Shipping | 29 | 73 | In progress |
 | Signals | 9 | 70 | In progress |
 | Tax | 7 | 31 | In progress |
 | tests/Feature | 1 | 1 | Reviewed |
@@ -1332,6 +1332,21 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 | `tests/src/CommerceSupport/VerifiesRecordOwnerContextTest.php` | `75e1889bba3f3a2b6689f0ed5eeb2f31d16ca4f2` | Consolidate | Combine deterministic stamp generation with normal hydration; retain all forged and swapped record, lazy mount, visibility, deleted row and pinned context regressions. |
 | `tests/src/CommerceSupport/WebhooksTest.php` | `3fb052d15786673ba9a093ed45318e569364f735` | Consolidate | Sequential duplicate provider-event case already tests the claimed concurrent case; retain processed status assertion and all distinct signature, identity and failure checks. Driver classifier must be reconciled with PostgreSQL-only main. |
 | `tests/src/CommerceSupport/WebhookOwnerDedupTest.php` | `9d96dc5d10c507a4c76b80b7ea3453498f1b84b1` | Keep | Actual overlapping delivery, ownership isolation, stale holder supersession, same-row fencing, retry, settled status and preclaim failure contracts are distinct. |
+
+| `tests/src/Shipping/Unit/Data/PackageDataTest.php` | `3ed8732c49119ce05b8be48a33a6093ad81596bb` | Keep | Weight and volumetric arithmetic retain representative values, divisor override and missing-dimension branches. |
+| `tests/src/Shipping/Unit/Data/ShippingMethodDataTest.php` | `c65753256bbc09d53bda904d2b7e1ceef86c6332` | Consolidate | Fully configured fixture also checks range estimate; retain default, singular and equal plural days. |
+| `tests/src/Shipping/Unit/Data/TrackingEventDataTest.php` | `2ad035b62ec86d451f59bb097ae6dea15eb26de8` | Consolidate | Fully configured fixture also checks formatted city/state/country; retain empty and partial locations. |
+| `tests/src/Shipping/Unit/Events/ShippingEventsTest.php` | `805c02f40c7309aa03463c58fc53cc8427aafb76` | Consolidate | Reuse shipment mock across three simple lifecycle payloads; keep cancellation, transitions and tracking payloads. |
+| `tests/src/Shipping/Unit/Exceptions/ShippingExceptionsTest.php` | `5e8352af9e46f8353d6bec599db940954607f8b1` | Keep | Distinct transition states, references, reasons and diagnostic messages. |
+| `tests/src/Shipping/Feature/Models/ShipmentOperationStartTest.php` | `99a30d9677ec8e0ae3354034da8b166ae9567eaa` | Keep | Pending deduplication, retry after definite failure, success/unknown fencing and unpersisted rejection. |
+| `tests/src/Inventory/Unit/SafetyStockBreachedTest.php` | `d8333710015574475b310064559ae7d6ace604e8` | Consolidate | Share one persisted fixture for event payload, quantity, safety stock and deficit; retain absent threshold. |
+| `tests/src/Inventory/Unit/StockRestoredTest.php` | `6b05d7a1951e579047b2764b7c540cf942e512dd` | Consolidate | Share restored-stock fixture for payload and threshold checks; retain equal-threshold rejection. |
+| `tests/src/Orders/OrderAddressSnapshotTest.php` | `acaae1b833ded1fe50f5f231081a567a84df9665` | Keep | Disabled snapshot path and enabled per-address immutable snapshot behavior. |
+| `tests/src/Orders/OrderNoteTest.php` | `7dfeae88f87fc89cf39280b10d4f5d975a4ba174` | Consolidate | Persist and reload both notes, assert order identity and exact visibility-scoped results with one order fixture. |
+| `tests/src/Orders/OrderNotificationRoutingTest.php` | `b56fa4f59de5fffa0af95b522f5908a6810b3680` | Keep | Billing and shipping fallback are distinct notification routing cases. |
+| `tests/src/Orders/OrderProcessingCheckTest.php` | `67c66bfb9ecdb4530a679f33db35bb3e0e23c366` | Strengthen | Replace trivial method existence and result type assertions with real pending-order threshold changes and health result metadata. |
+| `tests/src/Orders/OrderTaxAggregateTest.php` | `2587e0ff15b7598643faf472bf41a54a8f92a161` | Keep | Financial total reconciliation and invoice/receipt integration exercise separate contracts. |
+| `tests/src/Orders/PaymentValidationTest.php` | `68591175fa15c143aa70a222e86b40c66e26be11` | Consolidate | Share payable order for nonpositive and excessive amount rejection; retain earlier-payment balance, replay and blank identity. |
 
 ## Resume procedure
 

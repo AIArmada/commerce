@@ -48,19 +48,7 @@ describe('TrackingEventData', function (): void {
         expect($event->state)->toBe('NY');
         expect($event->country)->toBe('US');
         expect($event->raw)->toBe(['carrier_ref' => 'ABC123']);
-    });
-
-    it('formats location with all components', function (): void {
-        $event = new TrackingEventData(
-            code: 'DE',
-            description: 'Delivered',
-            timestamp: now(),
-            city: 'Los Angeles',
-            state: 'CA',
-            country: 'US'
-        );
-
-        expect($event->getFormattedLocation())->toBe('Los Angeles, CA, US');
+        expect($event->getFormattedLocation())->toBe('New York, NY, US');
     });
 
     it('formats location with missing components', function (): void {
