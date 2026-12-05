@@ -22,100 +22,39 @@ describe('PriceList Model - Extended Tests', function (): void {
             ->and(in_array(Auditable::class, class_implements(PriceList::class), true))->toBeTrue();
     });
 
-    describe('isActive', function (): void {
-        it('returns false when is_active is false', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Inactive List',
-                'slug' => 'inactive-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => false,
-            ]);
+    it('evaluates active flags and schedules on models and in the query scope', function (): void {
+        $prefix = uniqid();
+        $now = Carbon::now();
+        $lists = [];
 
-            expect($priceList->isActive())->toBeFalse();
-        });
-
-        it('returns true when is_active is true and no date restrictions', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Active List',
-                'slug' => 'active-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            expect($priceList->isActive())->toBeTrue();
-        });
-
-        it('returns true when within date range', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Scheduled List',
-                'slug' => 'scheduled-' . uniqid(),
+        foreach ([
+            'inactive' => ['is_active' => false],
+            'active' => [],
+            'scheduled' => ['starts_at' => $now->copy()->subDay(), 'ends_at' => $now->copy()->addDay()],
+            'future' => ['starts_at' => $now->copy()->addWeek()],
+            'expired' => ['starts_at' => $now->copy()->subWeek(), 'ends_at' => $now->copy()->subDay()],
+        ] as $state => $attributes) {
+            $lists[$state] = PriceList::create(array_merge([
+                'name' => $state,
+                'slug' => $state . '-scope-' . $prefix,
                 'currency' => 'MYR',
                 'is_active' => true,
-                'starts_at' => Carbon::now()->subDay(),
-                'ends_at' => Carbon::now()->addDay(),
-            ]);
+            ], $attributes));
+        }
 
-            expect($priceList->isActive())->toBeTrue();
-        });
+        expect($lists['inactive']->isActive())->toBeFalse()
+            ->and($lists['active']->isActive())->toBeTrue()
+            ->and($lists['scheduled']->isActive())->toBeTrue()
+            ->and($lists['future']->isActive())->toBeFalse()
+            ->and($lists['expired']->isActive())->toBeFalse();
 
-        it('returns false when before start date', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Future List',
-                'slug' => 'future-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-                'starts_at' => Carbon::now()->addWeek(),
-            ]);
+        $activeIds = PriceList::where('slug', 'like', "%-scope-{$prefix}")->active()->pluck('id')->all();
 
-            expect($priceList->isActive())->toBeFalse();
-        });
-
-        it('returns false when after end date', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Expired List',
-                'slug' => 'expired-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-                'starts_at' => Carbon::now()->subWeek(),
-                'ends_at' => Carbon::now()->subDay(),
-            ]);
-
-            expect($priceList->isActive())->toBeFalse();
-        });
+        expect($activeIds)->toHaveCount(2)
+            ->toContain($lists['active']->id, $lists['scheduled']->id);
     });
 
     describe('scopes', function (): void {
-        it('filters active price lists', function (): void {
-            $prefix = uniqid();
-
-            PriceList::create([
-                'name' => 'Active',
-                'slug' => "active-scope-{$prefix}",
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            PriceList::create([
-                'name' => 'Inactive',
-                'slug' => "inactive-scope-{$prefix}",
-                'currency' => 'MYR',
-                'is_active' => false,
-            ]);
-
-            PriceList::create([
-                'name' => 'Future',
-                'slug' => "future-scope-{$prefix}",
-                'currency' => 'MYR',
-                'is_active' => true,
-                'starts_at' => Carbon::now()->addWeek(),
-            ]);
-
-            $active = PriceList::where('slug', 'like', "%-scope-{$prefix}")->active()->get();
-
-            expect($active)->toHaveCount(1)
-                ->and($active->first()->name)->toBe('Active');
-        });
-
         it('filters default price lists', function (): void {
             $prefix = uniqid();
 

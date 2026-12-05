@@ -81,15 +81,7 @@ describe('PriceCalculator Service', function (): void {
                 ->and($result->originalPrice)->toBe(10000)
                 ->and($result->finalPrice)->toBe(10000)
                 ->and($result->discountAmount)->toBe(0)
-                ->and($result->discountSource)->toBeNull();
-        });
-
-        it('includes base price in breakdown', function (): void {
-            $item = new TestPriceableItem('test-item-2', 5000);
-
-            $result = $this->calculator->calculate($item);
-
-            expect($result->breakdown)->not->toBeEmpty()
+                ->and($result->discountSource)->toBeNull()
                 ->and($result->breakdown[0]['type'])->toBe('base');
         });
 
@@ -105,7 +97,7 @@ describe('PriceCalculator Service', function (): void {
     });
 
     describe('calculate method parameters', function (): void {
-        it('accepts quantity and context parameters', function (): void {
+        it('falls back to base price for unmatched pricing context', function (): void {
             $item = new TestPriceableItem('test-params', 1000);
 
             $result = $this->calculator->calculate($item, 10, [
@@ -114,25 +106,10 @@ describe('PriceCalculator Service', function (): void {
                 'price_list_id' => 'some-id',
             ]);
 
-            expect($result)->toBeInstanceOf(PriceResultData::class);
-        });
-    });
-
-    describe('PriceResult structure', function (): void {
-        it('returns all expected fields', function (): void {
-            $item = new TestPriceableItem('test-struct', 10000);
-
-            $result = $this->calculator->calculate($item);
-
-            expect($result)->toHaveProperty('originalPrice')
-                ->and($result)->toHaveProperty('finalPrice')
-                ->and($result)->toHaveProperty('discountAmount')
-                ->and($result)->toHaveProperty('discountSource')
-                ->and($result)->toHaveProperty('discountPercentage')
-                ->and($result)->toHaveProperty('priceListName')
-                ->and($result)->toHaveProperty('tierDescription')
-                ->and($result)->toHaveProperty('promotionName')
-                ->and($result)->toHaveProperty('breakdown');
+            expect($result->originalPrice)->toBe(1000)
+                ->and($result->finalPrice)->toBe(1000)
+                ->and($result->discountAmount)->toBe(0)
+                ->and($result->discountSource)->toBeNull();
         });
     });
 

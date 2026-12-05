@@ -11,7 +11,7 @@
 
 ## Coverage
 
-Reviewed **935/2411** files; 1476 pending. Full coverage is not claimed.
+Reviewed **939/2411** files; 1472 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -84,7 +84,7 @@ Reviewed **935/2411** files; 1476 pending. Full coverage is not claimed.
 | Orders | 18 | 72 | In progress |
 | Organizations | 6 | 6 | Reviewed |
 | Persons | 4 | 6 | In progress |
-| Pricing | 14 | 18 | In progress |
+| Pricing | 18 | 18 | Reviewed |
 | Products | 18 | 53 | In progress |
 | Promotions | 14 | 14 | Reviewed |
 | References | 4 | 7 | In progress |
@@ -1113,6 +1113,11 @@ Removed after full review: `tests/src/FilamentShipping/Feature/ShippingZoneResou
 | `tests/src/Pricing/PriceTierModelExtendedTest.php` | `37e0fba649dfd05b8c5df6adcbc64e8412302439` | Consolidate | Share one deliberately unordered persisted tier matrix for ordered and quantity scopes; preserve exact amounts, bounds and relationship/cast assertions. |
 | `tests/src/Pricing/PriceModelExtendedTest.php` | `868467e17dd745f090915dccf7dc1301bb50e18f` | Consolidate | Share price-list fixtures for date predicates and SQL active scope, and compare-price positive, null and equal cases; retain exact persisted amount and relationship checks. |
 | `tests/src/Pricing/Feature/PricingOwnerScopeConsolidationTest.php` | `60694fd1fd939badc32e4f0b024acdf715836e5b` | Keep | Read isolation, write exclusion, explicit ownership, cancellation/deletion rollback and stale-copy rejection. |
+
+| `tests/src/Pricing/CalculateManyTest.php` | `1d77ff920fec05d3485cd78678e91217c0d753b7` | Keep | Distinct default/explicit lookup budgets, empty and twenty-line batches, per-context parity, detailed query costs and owner-scoped parity. |
+| `tests/src/Pricing/CrossTenantIsolationTest.php` | `8b6f77ae2434981dbae7e81877f8ea99ff337a0b` | Keep | Independent cross-tenant, unresolved-owner, auto-assignment, malformed tuple, morph alias and global/tenant reference guards. |
+| `tests/src/Pricing/PriceListModelExtendedTest.php` | `29c8389b17a85eafa4e9a28aa05e7aa246911eaa` | Consolidate | One persisted schedule matrix verifies all active predicates and exact SQL scope results; retain default, ownership, cascade and rollback boundaries. |
+| `tests/src/Pricing/PriceCalculatorTest.php` | `d213a996e244ff8d836c2ff085aa9211635cbc5b` | Consolidate | Fold base breakdown into base calculation and remove DTO property reflection contract already asserted by PriceResultDTOTest; assert actual fallback values for unmatched context. |
 
 ## Resume procedure
 
