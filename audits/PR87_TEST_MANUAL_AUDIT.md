@@ -2786,7 +2786,7 @@ Removed after full review: `tests/src/Ticketing/Feature/TransferPassPreservesCod
 
 | `tests/src/Checkout/ActiveGenerationFailureFencingTest.php` | `43aa6ddbd0492b26d30f29441b9d42f634cd0957` | Keep | Distinct replacement claim, recorded response, redirect, owning execution failure, mid-compensation races, validation and same-generation recovery authority checks. |
 | `tests/src/Checkout/FrozenGatewaySelectionTest.php` | `80f8060c053cc67f11e69c84bd8ae4519f8887e9` | Keep | Distinct frozen gateway/provider adoption, unavailable versus absent selection, concrete Cashier defaults, new generation, compensation, polling, inbound routing and notification boundaries. |
-| `tests/src/Checkout/UncertainPaymentRecoveryTest.php` | `95b31a45cb091085a964ec67085bbe9f9a483b87` | Consolidate | Parameterize identical real CHIP/CashierChip timeout and recovery fixtures, retaining both processors, exact frozen keys, gateway and remote identities. Distinct retry-limit, callback, known processing, competing recovery and concrete Cashier paths retained. |
+| `tests/src/Checkout/UncertainPaymentRecoveryTest.php` | `d8f0bee2a1a6ecc3c80e211410381067ae6e0b81` | Consolidate | Parameterize identical real CHIP/CashierChip timeout and recovery fixtures, retaining both processors, exact frozen keys, gateway and remote identities. Distinct retry-limit, callback, known processing, competing recovery and concrete Cashier paths retained. |
 
 ## Resume procedure
 

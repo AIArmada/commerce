@@ -837,7 +837,7 @@ describe('built-in processor exception paths', function (): void {
                 }
 
                 return $purchase;
-            })->with(['CHIP' => false, 'CashierChip' => true]);
+            });
 
         $statusMapper = new ChipPaymentStatusMapper;
         $processor = $cashierChip
@@ -879,7 +879,7 @@ describe('built-in processor exception paths', function (): void {
             ->and($final->payment_attempts)->toBe(1)
             ->and($final->payment_id)->toBe($purchaseId)
             ->and(data_get($final->payment_data, 'payment_attempt.idempotency_key'))->toBe($expectedKey);
-    });
+    })->with(['CHIP' => [false], 'CashierChip' => [true]]);
 
     it('recovers a real Cashier processor exception through the frozen provider', function (): void {
         config()->set('checkout.payment.retry_limit', 3);
