@@ -544,7 +544,7 @@ docs/research/links-replacement-study.md	20348	6709f024c1e081028cdcc037d33ab8db2
 docs/research/marketplace-gaps-plan.md	12626	77ff62d2d8af529806a2d5439d0d8a5a632bf417	documentation-candidate	1	pending
 docs/research/membership-replacement-study.md	5492	a1100b7cf3d78813c3a951175821cc1802d9325d	documentation-candidate	1	pending
 llms.txt	2368	7dded77227aba706260394b562da83908b14da74	routing	1	classified_groups_evidence_pending
-packages/addressing/CONTEXT.md	5118	c35d5c3c2445678254bfae3cacc19dd8b118264b	routing	1	pending
+packages/addressing/CONTEXT.md	5118	c35d5c3c2445678254bfae3cacc19dd8b118264b	routing	1	classified_groups_evidence_pending
 packages/addressing/README.md	2125	98d5392b2b254a78fe9693909679364f622f6b9d	documentation-candidate	1	pending
 packages/addressing/database/seeders/README.md	489	d30da6320d5172b4f922c10ceda0deb18c63a4c6	documentation-candidate	1	pending
 packages/addressing/docs/01-overview.md	4619	522454fe99e5bd451649a5055f3ac0681d3f1fd0	documentation-candidate	1	pending
@@ -570,7 +570,7 @@ packages/addressing/resources/boost/guidelines/core.blade.php	2694	d8707edf2586f
 packages/addressing/resources/boost/skills/addressing-development/SKILL.md	2811	eddcb6054fc30c09f963d736f10f4e9b00cd02d5	agent-guidance	1	classified_groups_evidence_pending
 packages/addressing/resources/data/README.md	5633	6274cf0da4d219bf40da212b543537731ac389ce	documentation-candidate	1	pending
 packages/addressing/resources/geography/README.md	28896	0040cf1ff9684109d4cd4c600bcd0e6ba7b79d91	documentation-candidate	1	pending
-packages/affiliate-network/CONTEXT.md	6059	8963ab0ab21c6b3ff412306b80aed7fda387c1f2	routing	1	pending
+packages/affiliate-network/CONTEXT.md	6059	8963ab0ab21c6b3ff412306b80aed7fda387c1f2	routing	1	classified_groups_evidence_pending
 packages/affiliate-network/README.md	4238	64c104e31b62a9bc531b6250da5270da81d6832b	documentation-candidate	1	pending
 packages/affiliate-network/docs/01-overview.md	11225	7bd5e336e83563ea2f70e9c67f5344f5d4101589	documentation-candidate	1	pending
 packages/affiliate-network/docs/02-installation.md	7003	f0353b48259056e7ac3ea0a0a828ddfbe343d8d6	documentation-candidate	1	pending
@@ -586,7 +586,7 @@ packages/affiliate-network/docs/11-merchant-self-service.md	7539	8eae539a60407ee
 packages/affiliate-network/docs/99-troubleshooting.md	9488	01f839078e54715edf35f5a82e31b2190ab0eca8	documentation-candidate	1	pending
 packages/affiliate-network/resources/boost/guidelines/core.blade.php	4263	d3789b1121c9cf8540f531847982b2d95fa97ad7	agent-guidance	1	classified_groups_evidence_pending
 packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	10080	478e3423435fd74adf4bab323ac2ae4e386766fd	agent-guidance	1	classified_groups_evidence_pending
-packages/affiliates/CONTEXT.md	3442	72766076f08ead5efa3bccd328d8d9a47fd3eda7	routing	1	pending
+packages/affiliates/CONTEXT.md	3442	72766076f08ead5efa3bccd328d8d9a47fd3eda7	routing	1	classified_groups_evidence_pending
 packages/affiliates/README.md	8237	b0f87fb575b9398cb32e1ef9f897c462f449f83d	documentation-candidate	1	pending
 packages/affiliates/docs/01-overview.md	8235	b39c70a43106aa2cf2144d3db86ae19c31ce2fbb	documentation-candidate	1	pending
 packages/affiliates/docs/02-installation.md	3570	17da8948cb407e78f2768ba41086dd1edb64ca2f	documentation-candidate	1	pending
@@ -609,7 +609,7 @@ packages/affiliates/resources/boost/guidelines/core.blade.php	1996	d9ea4087d0930
 packages/affiliates/resources/boost/skills/affiliates-development/SKILL.md	2394	21d6d78110ff6409be08ec3013060ae05b1b8e62	agent-guidance	1	classified_groups_evidence_pending
 packages/authz/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/authz/.ai/rules/package-architecture.md	1024	7b031f6ee662aa5a494027ffab1405ab54706100	agent-guidance	1	pending
-packages/authz/CONTEXT.md	2078	45c47bb7723545bed4ee2e90659f26b4ad996260	routing	1	pending
+packages/authz/CONTEXT.md	2078	45c47bb7723545bed4ee2e90659f26b4ad996260	routing	1	classified_groups_evidence_pending
 packages/authz/README.md	385	cae3d56ac0670c8ecbc45df463d5e70186f884f8	documentation-candidate	1	pending
 packages/authz/docs/01-overview.md	2339	e51ddb34cb1867e975b2568762ea48ad4ec48474	documentation-candidate	1	pending
 packages/authz/docs/02-installation.md	767	4b293947cfc10e8f90108df04d624f135c9f2995	documentation-candidate	1	pending
@@ -618,7 +618,7 @@ packages/authz/docs/04-usage.md	5579	3025380b916d803170772fc274b670e269a705ea	do
 packages/authz/docs/99-troubleshooting.md	3318	55fba26152ced3912239d3bfa8421115fae3494a	documentation-candidate	1	pending
 packages/authz/resources/boost/guidelines/core.blade.php	1675	db5e47a5e95a5b2849492bd32990125a4102369a	agent-guidance	1	classified_groups_evidence_pending
 packages/authz/resources/boost/skills/authz-development/SKILL.md	2644	d00ba44512072e5eda694a6bc7dc5c9a776d2cf6	agent-guidance	1	classified_groups_evidence_pending
-packages/cart/CONTEXT.md	2344	2d6b0363f6a3d6c093cd96b58077c98b9b216612	routing	1	pending
+packages/cart/CONTEXT.md	2344	2d6b0363f6a3d6c093cd96b58077c98b9b216612	routing	1	classified_groups_evidence_pending
 packages/cart/README.md	4459	e048e79936b420f016113444680bc8dd0cb9bb18	documentation-candidate	1	pending
 packages/cart/docs/01-overview.md	3541	147de59bfd6b28c909b9dc174c77f71c50b3ef04	documentation-candidate	1	pending
 packages/cart/docs/02-installation.md	3273	449a92d82764146852d69989a48b834ca986c80f	documentation-candidate	1	pending
@@ -633,7 +633,7 @@ packages/cart/docs/10-api-reference.md	25521	d3144d15f6df306199d9339d5bd1bdcd571
 packages/cart/docs/99-troubleshooting.md	8019	adf85ab873e379a42b93733832031b5c2ac36ff4	documentation-candidate	1	pending
 packages/cart/resources/boost/guidelines/core.blade.php	1036	4594240e3b9b0ee6e38cb57d187e755b69d40ac4	agent-guidance	1	classified_groups_evidence_pending
 packages/cart/resources/boost/skills/cart-development/SKILL.md	1376	fef674b0a511a6fd68389fc06106c0320017e174	agent-guidance	1	classified_groups_evidence_pending
-packages/cashier-chip/CONTEXT.md	2106	e87c12eac0228846dd30c07be0229eaee441d034	routing	1	pending
+packages/cashier-chip/CONTEXT.md	2106	e87c12eac0228846dd30c07be0229eaee441d034	routing	1	classified_groups_evidence_pending
 packages/cashier-chip/README.md	9315	f83c1b7fd4f325c94fea64f0e6cc951be71e2a61	documentation-candidate	1	pending
 packages/cashier-chip/docs/01-overview.md	4343	05b956e89240a33b317495eed2d09f8c9dc23f52	documentation-candidate	1	pending
 packages/cashier-chip/docs/02-installation.md	4986	9d46ecc4c842ec4fd28b1a3416df256cc7be11b2	documentation-candidate	1	pending
@@ -651,7 +651,7 @@ packages/cashier-chip/docs/99-troubleshooting.md	1796	aa347748c81fa566feec9574b6
 packages/cashier-chip/resources/boost/guidelines/core.blade.php	1175	3e7323b1d32faf5e0e6b540661d4d74bfdf9c6ef	agent-guidance	1	classified_groups_evidence_pending
 packages/cashier-chip/resources/boost/skills/cashier-chip-development/SKILL.md	1340	fb731f52520bb6111571f31d3aad7f8be22809b7	agent-guidance	1	classified_groups_evidence_pending
 packages/cashier-chip/src/Testing/README.md	1550	8ffa7f81c89d7992da476ec4c06d9c1314ade3c4	documentation-candidate	1	pending
-packages/cashier/CONTEXT.md	2421	51d823ceaafde4ba29affcba1cd70f6a1e077d0c	routing	1	pending
+packages/cashier/CONTEXT.md	2421	51d823ceaafde4ba29affcba1cd70f6a1e077d0c	routing	1	classified_groups_evidence_pending
 packages/cashier/README.md	6067	1d3119757cd9040f70f3f22b24ddd5ea870f4a1b	documentation-candidate	1	pending
 packages/cashier/docs/01-overview.md	2455	7f8722ef23e359cd2b69c987fb728960c6c20429	documentation-candidate	1	pending
 packages/cashier/docs/02-installation.md	6269	68697ba4e472d5b3a6b1a08469494367dd0120bc	documentation-candidate	1	pending
@@ -664,7 +664,7 @@ packages/cashier/docs/08-webhooks.md	10040	1f45819f99990876b35dd002814ef12d4ef38
 packages/cashier/docs/99-troubleshooting.md	1688	e00133ad958eb9b561d7e6f19aacdcdcaa73043d	documentation-candidate	1	pending
 packages/cashier/resources/boost/guidelines/core.blade.php	864	e0ea5380b85f548301c98b1470156a29cb66919d	agent-guidance	1	classified_groups_evidence_pending
 packages/cashier/resources/boost/skills/cashier-development/SKILL.md	1156	5ce75379467b92c03e399b0f9a4d169ed1172f2d	agent-guidance	1	classified_groups_evidence_pending
-packages/checkout/CONTEXT.md	2949	73791bbbfaec01ee1c792bf729042225d040dcdb	routing	1	pending
+packages/checkout/CONTEXT.md	2949	73791bbbfaec01ee1c792bf729042225d040dcdb	routing	1	classified_groups_evidence_pending
 packages/checkout/README.md	2214	1a5f17b0fd9cb31dbd485551259da1ae24856b95	documentation-candidate	1	pending
 packages/checkout/docs/01-overview.md	8325	530b39eb0a9d6a7f2a0dffa0d4d052f2d10c58e6	documentation-candidate	1	pending
 packages/checkout/docs/02-installation.md	3516	c1ac8e88ed07275a822a9422daee758a339d0b47	documentation-candidate	1	pending
@@ -677,7 +677,7 @@ packages/checkout/docs/08-integrations.md	17104	e9614a3becd91325ab1aed336295044e
 packages/checkout/docs/99-troubleshooting.md	9026	063aa09633814ec16af2c77bc9b85854bc5604e9	documentation-candidate	1	pending
 packages/checkout/resources/boost/guidelines/core.blade.php	1535	f77d655b10e14d020f4634d15954179ad8ca0006	agent-guidance	1	classified_groups_evidence_pending
 packages/checkout/resources/boost/skills/checkout-development/SKILL.md	1884	ef811e08876858fa6fa612723c6a5bfa058213bd	agent-guidance	1	classified_groups_evidence_pending
-packages/chip/CONTEXT.md	2152	dae9de3d49aa150708c0b6efcdc42247de5a2a2b	routing	1	pending
+packages/chip/CONTEXT.md	2152	dae9de3d49aa150708c0b6efcdc42247de5a2a2b	routing	1	classified_groups_evidence_pending
 packages/chip/README.md	3502	bcbd95b49976fd5eb0e6bd3b360deb93e911d149	documentation-candidate	1	pending
 packages/chip/docs/01-overview.md	8313	7004f4d2f176a7b7dd19b103d4d3e3e565d6b433	documentation-candidate	1	pending
 packages/chip/docs/02-installation.md	4583	99bb18a5087b503e2916b8bc8e1cf53bece631b4	documentation-candidate	1	pending
@@ -694,7 +694,7 @@ packages/chip/resources/boost/guidelines/core.blade.php	1213	6a46460a378395f4e1e
 packages/chip/resources/boost/skills/chip-development/SKILL.md	1432	e899c711f592075e82307567e9ccf875ee10ce14	agent-guidance	1	classified_groups_evidence_pending
 packages/commerce-support/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/commerce-support/.ai/rules/package-architecture.md	1034	796892ed180360c6b043063d5841b9f6a2caef08	agent-guidance	1	pending
-packages/commerce-support/CONTEXT.md	2564	a1b433976f3069bd53c30e1a08d99ebc29928893	routing	1	pending
+packages/commerce-support/CONTEXT.md	2564	a1b433976f3069bd53c30e1a08d99ebc29928893	routing	1	classified_groups_evidence_pending
 packages/commerce-support/README.md	3741	148f0dcdbbc38ef8e78b830be788ea87bcdbc845	documentation-candidate	1	pending
 packages/commerce-support/docs/01-overview.md	9413	b1b55406b02e556d5e66aada91cf8ff25117b790	documentation-candidate	1	pending
 packages/commerce-support/docs/02-installation.md	3841	2ed7064813fc3a09b389fbb03ebc9da3972dea51	documentation-candidate	1	pending
@@ -727,7 +727,7 @@ packages/commerce-support/resources/boost/skills/laravel-dune-verify/references/
 packages/commerce-support/resources/boost/skills/laravel-dune/SKILL.md	4965	4ae8db0d31939f715b74c2fc9f93941e8eba0abb	agent-guidance	1	classified_groups_evidence_pending
 packages/commerce-support/resources/boost/skills/laravel-dune/references/architecture.md	5834	cb26c5325c30925562f5754be3cf14a45ae28e3e	agent-guidance	2	classified_groups_evidence_pending
 packages/commerce-support/resources/boost/skills/laravel-dune/references/tooling.md	3294	0e34f2a70a6f9f2e19bdc20b7a0ab89efbcde353	agent-guidance	2	classified_groups_evidence_pending
-packages/communications/CONTEXT.md	2559	8ecba5d2d045ea0181a1ce4b841fa7663cf172a6	routing	1	pending
+packages/communications/CONTEXT.md	2559	8ecba5d2d045ea0181a1ce4b841fa7663cf172a6	routing	1	classified_groups_evidence_pending
 packages/communications/README.md	274	ab6f8446d76bf67506bd62ae3a3616b89e344066	documentation-candidate	1	pending
 packages/communications/docs/01-overview.md	4983	5cde1bec58d6c45d3ce466e1fc81f05e85c3413e	documentation-candidate	1	pending
 packages/communications/docs/02-installation.md	783	2d5689ab7df11c550b57e43f6d5d3f33a92b651c	documentation-candidate	1	pending
@@ -738,7 +738,7 @@ packages/communications/resources/boost/guidelines/core.blade.php	3733	0562cabab
 packages/communications/resources/boost/skills/communications-development/SKILL.md	3694	6c0a10e2cbceeaaa3f89d4886576bc886b6e9b79	agent-guidance	1	classified_groups_evidence_pending
 packages/contacting/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/contacting/.ai/rules/package-architecture.md	1029	dd08901b086ff1fed4cca65c0e6404f075f40c29	agent-guidance	1	pending
-packages/contacting/CONTEXT.md	2834	00df6d4c3615e9b159d3a989e332b183a3ee94d9	routing	1	pending
+packages/contacting/CONTEXT.md	2834	00df6d4c3615e9b159d3a989e332b183a3ee94d9	routing	1	classified_groups_evidence_pending
 packages/contacting/README.md	206	dafb108d263c5f80608320014dbdc894b048716b	documentation-candidate	1	pending
 packages/contacting/docs/01-overview.md	2838	a71ebf1a3fc7e6964094c05f33174ac8571029b4	documentation-candidate	1	pending
 packages/contacting/docs/02-installation.md	1173	0a192f04c03370580692a7fd2ff35a207ca160c0	documentation-candidate	1	pending
@@ -747,14 +747,14 @@ packages/contacting/docs/04-usage.md	8826	815e892a253c3f0c1145283917e532361197c9
 packages/contacting/docs/99-troubleshooting.md	2967	9e18b6dc1bcfc3ef3e0dc81daabcd8cd4b0d4dc3	documentation-candidate	1	pending
 packages/contacting/resources/boost/guidelines/core.blade.php	513	c4efaf4b10cda1cbb744a1fdd896fe2a54087d78	agent-guidance	1	classified_groups_evidence_pending
 packages/contacting/resources/boost/skills/contacting-development/SKILL.md	596	29ee24b840500a546b56eae0d6d802a00a5b11cc	agent-guidance	1	classified_groups_evidence_pending
-packages/csuite/CONTEXT.md	1411	03c61c6cc87d8f5a81d231fb3e58cf336ca73b61	routing	1	pending
+packages/csuite/CONTEXT.md	1411	03c61c6cc87d8f5a81d231fb3e58cf336ca73b61	routing	1	classified_groups_evidence_pending
 packages/csuite/README.md	4760	30cf7ccfca04abc465bb083bdcda3a7bdeabdf1d	documentation-candidate	1	pending
 packages/csuite/docs/01-overview.md	3125	683666afbd654399b6e8019f05e5424e982b5852	documentation-candidate	1	pending
 packages/csuite/docs/02-installation.md	4524	ab0879ca52256a2b89fb2f6d4ce99ef44f94fdf7	documentation-candidate	1	pending
 packages/csuite/docs/03-configuration.md	10153	3a5e9a8d7b5361ba47582cb3e6009289041cae56	documentation-candidate	1	pending
 packages/csuite/docs/04-usage.md	6331	d5ab0e79f7d1bfd06fa63550dc85254ffda95a1b	documentation-candidate	1	pending
 packages/csuite/docs/99-troubleshooting.md	1647	213ecfb8efbdd2362260d0969ab9cff350039bed	documentation-candidate	1	pending
-packages/customers/CONTEXT.md	3734	695f272d34edb0804079dbcca24e0851ba4f6681	routing	1	pending
+packages/customers/CONTEXT.md	3734	695f272d34edb0804079dbcca24e0851ba4f6681	routing	1	classified_groups_evidence_pending
 packages/customers/README.md	135	bac07d283f2e1be8fc7a8bf248c88e25ba0cb8de	documentation-candidate	1	pending
 packages/customers/docs/01-overview.md	9025	059f1607b9922cbae753083902e7986bc5fd02ea	documentation-candidate	1	pending
 packages/customers/docs/02-installation.md	4457	74b8f3e01f0b4ec7cac0d5685bfb3573adcf6ab2	documentation-candidate	1	pending
@@ -763,7 +763,7 @@ packages/customers/docs/04-usage.md	20149	31b9cdee2fa7c9ffc8dd924fde350f86de67a4
 packages/customers/docs/99-troubleshooting.md	6321	25902e70f758af274539d85c1e62847d4a4e30af	documentation-candidate	1	pending
 packages/customers/resources/boost/guidelines/core.blade.php	1974	6441742b14ba021ea2df4841610c47137d9656e9	agent-guidance	1	classified_groups_evidence_pending
 packages/customers/resources/boost/skills/customers-development/SKILL.md	2114	79bc774224e1d5eb65d31260510a1220d67c0963	agent-guidance	1	classified_groups_evidence_pending
-packages/docs/CONTEXT.md	2924	4cf4e39e6b49dfc096978ddcdbdee51e111c598b	routing	1	pending
+packages/docs/CONTEXT.md	2924	4cf4e39e6b49dfc096978ddcdbdee51e111c598b	routing	1	classified_groups_evidence_pending
 packages/docs/README.md	3285	895c9559c6727df69ecb2011afc8546ba935daf2	documentation-candidate	1	pending
 packages/docs/docs/01-overview.md	2473	2dc1fe33a72e6da96fb3a5498901dbf4bf03ae00	documentation-candidate	1	pending
 packages/docs/docs/02-installation.md	1807	7b7197cd33be8312e4a0f5d38b8a1621977f3b6a	documentation-candidate	1	pending
@@ -778,7 +778,7 @@ packages/docs/resources/boost/guidelines/core.blade.php	2343	6a87b5d4f0e99e1e971
 packages/docs/resources/boost/skills/docs-development/SKILL.md	2567	bbc806e7ba964ac15961f3057bd58c841873e0ea	agent-guidance	1	classified_groups_evidence_pending
 packages/engagement/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/engagement/.ai/rules/package-architecture.md	1029	face9bb7dabb5bccc318a0670fe54405d39af80f	agent-guidance	1	pending
-packages/engagement/CONTEXT.md	2406	5c6145f192ef005c42bd263de41e43c907607923	routing	1	pending
+packages/engagement/CONTEXT.md	2406	5c6145f192ef005c42bd263de41e43c907607923	routing	1	classified_groups_evidence_pending
 packages/engagement/README.md	172	2439ea5073133db677d96b381a64267b475e5c7a	documentation-candidate	1	pending
 packages/engagement/docs/01-overview.md	5391	4487c2d8b808a85881a12cade9cfbdfd337ccd8a	documentation-candidate	1	pending
 packages/engagement/docs/02-installation.md	2842	7cccbf971319b70188dfa07c3cc0349d9bff57e6	documentation-candidate	1	pending
@@ -787,7 +787,7 @@ packages/engagement/docs/04-usage.md	20623	de06d34d11462d456abb2bb4049cf37e4a4b9
 packages/engagement/docs/99-troubleshooting.md	4346	2df3024f815020d6c083dc1b94ea7f34b2a462b9	documentation-candidate	1	pending
 packages/engagement/resources/boost/guidelines/core.blade.php	873	2d4088837b11ce3cb425e67be83e5c2754a36e77	agent-guidance	1	classified_groups_evidence_pending
 packages/engagement/resources/boost/skills/engagement-development/SKILL.md	725	4e9cd8e7704e864762d9d1fe858a0628b65906a1	agent-guidance	1	classified_groups_evidence_pending
-packages/events/CONTEXT.md	4944	3c706733099382866e3eb2982aaa95e396ed6b41	routing	1	pending
+packages/events/CONTEXT.md	4944	3c706733099382866e3eb2982aaa95e396ed6b41	routing	1	classified_groups_evidence_pending
 packages/events/README.md	925	d7bf4bf8792d0410390cb43d53203a67f1ea9b3a	documentation-candidate	1	pending
 packages/events/docs/01-overview.md	11898	11a560290d7cb3aedd7b5d367ab29735ee465ef9	documentation-candidate	1	pending
 packages/events/docs/02-installation.md	3630	c299a41f5b34da4fe1c00ca8c20836bb6414a7c4	documentation-candidate	1	pending
@@ -800,7 +800,7 @@ packages/events/resources/boost/guidelines/core.blade.php	4387	a3118b0e7dea8c499
 packages/events/resources/boost/skills/events-development/SKILL.md	5146	f1d2664ba51b30c2e7ac992a6b20eec7bc41a257	agent-guidance	1	classified_groups_evidence_pending
 packages/feedback/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/feedback/.ai/rules/package-architecture.md	1027	cbde32d149c892f48d475b8b189cce428eb49ed3	agent-guidance	1	pending
-packages/feedback/CONTEXT.md	2333	fe83bbedd09dd9a1c1bf41a12c32855b7e1ab5b9	routing	1	pending
+packages/feedback/CONTEXT.md	2333	fe83bbedd09dd9a1c1bf41a12c32855b7e1ab5b9	routing	1	classified_groups_evidence_pending
 packages/feedback/README.md	174	564ffe5bf02c376e4bfb90dd8d7c57f695bf9568	documentation-candidate	1	pending
 packages/feedback/docs/01-overview.md	2148	5a454c1e52e312731d3a59e41567666c3ff64435	documentation-candidate	1	pending
 packages/feedback/docs/02-installation.md	802	06c035f27988b5eb5752aa8ef6ac26a7c9a010c6	documentation-candidate	1	pending
@@ -810,7 +810,7 @@ packages/feedback/docs/05-boundaries.md	1614	d0ae9f55e0679bc1c583c08edea68175301
 packages/feedback/docs/99-troubleshooting.md	1711	f89b1e43c8e17b80fc3e76136dcf7938a738f27b	documentation-candidate	1	pending
 packages/feedback/resources/boost/guidelines/core.blade.php	1146	71f9cf40115ea313b6a8cdd4cc5e931448c0511b	agent-guidance	1	classified_groups_evidence_pending
 packages/feedback/resources/boost/skills/feedback-development/SKILL.md	679	2e057247e79b6fc3495bfdf53f951ab5be1e16b6	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-addressing/CONTEXT.md	2392	d1367dbf7760482483a051036ffc005778064360	routing	1	pending
+packages/filament-addressing/CONTEXT.md	2392	d1367dbf7760482483a051036ffc005778064360	routing	1	classified_groups_evidence_pending
 packages/filament-addressing/README.md	239	231dc3c0871249447c75af25a4a1831354d49416	documentation-candidate	1	pending
 packages/filament-addressing/docs/01-overview.md	2142	7351e07abf12a857f3f106575b705d2b01bf49e3	documentation-candidate	1	pending
 packages/filament-addressing/docs/02-installation.md	1537	82d5f9f9b3d261cfcfce62d25c59570abc5dff04	documentation-candidate	1	pending
@@ -820,7 +820,7 @@ packages/filament-addressing/docs/05-address-forms.md	6107	793b2d1809fd5272af409
 packages/filament-addressing/docs/99-troubleshooting.md	2559	df21181dfbe2c4d309c4b1716b53d0d88ee8eb9f	documentation-candidate	1	pending
 packages/filament-addressing/resources/boost/guidelines/core.blade.php	808	fbc680d1673b11b0216c43c5b6ede63fdc6d5396	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-addressing/resources/boost/skills/filament-addressing-development/SKILL.md	1230	9f3914ba51a7cddcf9b2e0c920c63b1dfe7d492e	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-affiliate-network/CONTEXT.md	3546	2025fb7edb8fe0ae73ae819c27b7340b2b44d366	routing	1	pending
+packages/filament-affiliate-network/CONTEXT.md	3546	2025fb7edb8fe0ae73ae819c27b7340b2b44d366	routing	1	classified_groups_evidence_pending
 packages/filament-affiliate-network/README.md	1010	ae6c27586d028394f64298ab070f60098f369b53	documentation-candidate	1	pending
 packages/filament-affiliate-network/docs/01-overview.md	6701	3d37f9aaf3e3c0dcb28fdb8856b075875c4e1384	documentation-candidate	1	pending
 packages/filament-affiliate-network/docs/02-installation.md	3153	83fa716a790a7b582f249c3007ef6e1a866a54ca	documentation-candidate	1	pending
@@ -833,7 +833,7 @@ packages/filament-affiliate-network/docs/08-testing.md	15191	cef0fe6ebb94757ed7f
 packages/filament-affiliate-network/docs/99-troubleshooting.md	5658	47d5a5962f4b7b46b0a9423d8150e0b2a3085df6	documentation-candidate	1	pending
 packages/filament-affiliate-network/resources/boost/guidelines/core.blade.php	1211	9f53269b4dbe45797afac624494c03e6077daae7	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-affiliate-network/resources/boost/skills/filament-affiliate-network-development/SKILL.md	1687	5930b113639237fc9bdc1a5df1ebe96d896b93cc	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-affiliates/CONTEXT.md	2946	964f1d70cdbac17a51094843ae4133b6938b2622	routing	1	pending
+packages/filament-affiliates/CONTEXT.md	2946	964f1d70cdbac17a51094843ae4133b6938b2622	routing	1	classified_groups_evidence_pending
 packages/filament-affiliates/README.md	2427	cb6bcdd88ac8972e0d854d2397c52723a9b1e3e0	documentation-candidate	1	pending
 packages/filament-affiliates/docs/01-overview.md	2822	eec371a82e05b88f027f384c1583d5c2eb165ea0	documentation-candidate	1	pending
 packages/filament-affiliates/docs/02-installation.md	2729	d0bf697f24aa7782e8bccd8ac98aca3a2e835a29	documentation-candidate	1	pending
@@ -844,7 +844,7 @@ packages/filament-affiliates/docs/06-portal.md	5342	b9ab52b125889b3cc13320b3e3ce
 packages/filament-affiliates/docs/99-troubleshooting.md	7061	e124e6c4727433ce404b611538fa6840db4cd5a4	documentation-candidate	1	pending
 packages/filament-affiliates/resources/boost/guidelines/core.blade.php	1578	25a88600e7f503fe843addd5969075d6bccb9081	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-affiliates/resources/boost/skills/filament-affiliates-development/SKILL.md	2020	7f23c4cd8e346fc7333a976fa1774336cf3f0104	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-authz/CONTEXT.md	1951	32c4d32ae528b5b2d3a741cf8f46d5494aded28d	routing	1	pending
+packages/filament-authz/CONTEXT.md	1951	32c4d32ae528b5b2d3a741cf8f46d5494aded28d	routing	1	classified_groups_evidence_pending
 packages/filament-authz/README.md	6296	387756b8575c1f32bbe03dafd98f6d266bc82b4b	documentation-candidate	1	pending
 packages/filament-authz/docs/01-overview.md	9373	9550116a56caab5f908dde69539862aa1cfab41e	documentation-candidate	1	pending
 packages/filament-authz/docs/02-installation.md	3984	c3115060e234200044fc137e1f7e1810fb8452b3	documentation-candidate	1	pending
@@ -856,7 +856,7 @@ packages/filament-authz/docs/07-impersonation.md	10385	4027820d04f427c113761dc19
 packages/filament-authz/docs/99-troubleshooting.md	7080	5c19e6983467f84726929bfe60b0e3a3897b2905	documentation-candidate	1	pending
 packages/filament-authz/resources/boost/guidelines/core.blade.php	1572	18bc417840907790183767e03d6844a63f29c257	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-authz/resources/boost/skills/filament-authz-development/SKILL.md	2024	cab25c9c4f6fbd4c8d34d41b0df65bf829051f2f	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-cart/CONTEXT.md	2643	884073170b5c1e277742d8724f8d1cc4f878b70e	routing	1	pending
+packages/filament-cart/CONTEXT.md	2643	884073170b5c1e277742d8724f8d1cc4f878b70e	routing	1	classified_groups_evidence_pending
 packages/filament-cart/README.md	4309	7dc71776326a4ec869dedce0030fe39c528c4c7c	documentation-candidate	1	pending
 packages/filament-cart/docs/01-overview.md	3558	f852ea5bc6ad5152c791675f8e37fe229652a67a	documentation-candidate	1	pending
 packages/filament-cart/docs/02-installation.md	1689	691794b08f2766152959c0a1b0a0cf4942f42d36	documentation-candidate	1	pending
@@ -871,7 +871,7 @@ packages/filament-cart/docs/10-multitenancy.md	3387	1645ddfbea50fa20d717266d8092
 packages/filament-cart/docs/99-troubleshooting.md	2177	586ffa25923f82a967b10df5455cb560f95ff7ea	documentation-candidate	1	pending
 packages/filament-cart/resources/boost/guidelines/core.blade.php	460	9366c9ace7c290cb9c53d29e4a746d27df09327c	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-cart/resources/boost/skills/filament-cart-development/SKILL.md	818	da615dcc5eabcba1b9213b7cb1c65b8afab67549	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-cashier-chip/CONTEXT.md	1889	f72d48dc48d9d9ccf05956d1daae29f96347c2af	routing	1	pending
+packages/filament-cashier-chip/CONTEXT.md	1889	f72d48dc48d9d9ccf05956d1daae29f96347c2af	routing	1	classified_groups_evidence_pending
 packages/filament-cashier-chip/README.md	166	4dd8dbf6a597de9e4984703449f4aa0f9ed4e931	documentation-candidate	1	pending
 packages/filament-cashier-chip/docs/01-overview.md	4753	64d867a3af7136f7fc0a462661dad06defc0b399	documentation-candidate	1	pending
 packages/filament-cashier-chip/docs/02-installation.md	3318	b67100820399b115d5462a03ec222700192afb49	documentation-candidate	1	pending
@@ -882,7 +882,7 @@ packages/filament-cashier-chip/docs/06-widgets.md	10071	cf1ebfb3f532c11431157d8d
 packages/filament-cashier-chip/docs/99-troubleshooting.md	1292	29a09cb5bacc89830defd6af7589912af320fb1a	documentation-candidate	1	pending
 packages/filament-cashier-chip/resources/boost/guidelines/core.blade.php	782	6eb0e8e51bbcccdec61a0a2dd9df70131896ecb2	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-cashier-chip/resources/boost/skills/filament-cashier-chip-development/SKILL.md	1195	5098e8cb7ba40013b90e93f9db4fad0d2a91659f	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-cashier/CONTEXT.md	1874	e8a43a334b4ffba0ddf2e94db69e9e5229f623e0	routing	1	pending
+packages/filament-cashier/CONTEXT.md	1874	e8a43a334b4ffba0ddf2e94db69e9e5229f623e0	routing	1	classified_groups_evidence_pending
 packages/filament-cashier/README.md	187	1fed7ae3f277c5e68bc6f3b142bd95d443fcc0af	documentation-candidate	1	pending
 packages/filament-cashier/docs/01-overview.md	6643	17408bd62e2c7c1be6ba5ab86e8249f009b4fb77	documentation-candidate	1	pending
 packages/filament-cashier/docs/02-installation.md	6690	6230e7d98749ba0a0f84c8ad98f7cce0be904bc0	documentation-candidate	1	pending
@@ -891,7 +891,7 @@ packages/filament-cashier/docs/04-usage.md	12105	0b1b22ca7619d5c233eabd2a65babbe
 packages/filament-cashier/docs/99-troubleshooting.md	8130	2fe709d48a67ff1258d1b21efd20b62f40474299	documentation-candidate	1	pending
 packages/filament-cashier/resources/boost/guidelines/core.blade.php	348	2e313eea526a421703c653ca9f5456379cafeba7	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-cashier/resources/boost/skills/filament-cashier-development/SKILL.md	666	aee49d9640e8b0628875afed52e668abb6f1086a	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-chip/CONTEXT.md	1895	2dae13727039b468736689c1bdea3766121cbb07	routing	1	pending
+packages/filament-chip/CONTEXT.md	1895	2dae13727039b468736689c1bdea3766121cbb07	routing	1	classified_groups_evidence_pending
 packages/filament-chip/README.md	1624	60cff395c183908bad9b44af2feaf342ee9da519	documentation-candidate	1	pending
 packages/filament-chip/docs/01-overview.md	5689	9b44aa7c06f0e223fcfa1152acc225a0468fdfb1	documentation-candidate	1	pending
 packages/filament-chip/docs/02-installation.md	3151	865ad10650af68285622b3827974e7d30cd36fb6	documentation-candidate	1	pending
@@ -901,7 +901,7 @@ packages/filament-chip/docs/05-pages-widgets.md	5776	150f8dc6ab5345866e47924f76a
 packages/filament-chip/docs/99-troubleshooting.md	5161	a0c44da9faa637fc004027201d46f9e598cfea8e	documentation-candidate	1	pending
 packages/filament-chip/resources/boost/guidelines/core.blade.php	859	0fbaf2cb095ec32d041061e89c5cc27a7e6e70d2	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-chip/resources/boost/skills/filament-chip-development/SKILL.md	1233	d1c87202cf3e7062f659fde80d88569987806351	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-commerce-support/CONTEXT.md	2090	18cba8356a77c9c15347573ecc18cc7dc2893f17	routing	1	pending
+packages/filament-commerce-support/CONTEXT.md	2090	18cba8356a77c9c15347573ecc18cc7dc2893f17	routing	1	classified_groups_evidence_pending
 packages/filament-commerce-support/README.md	208	92e2390022810d474828b78d5718a1c5d40048a4	documentation-candidate	1	pending
 packages/filament-commerce-support/docs/01-overview.md	1910	48c03c714d5e33ccba2f68a4747c5a78ee7e0b3e	documentation-candidate	1	pending
 packages/filament-commerce-support/docs/02-installation.md	1043	e8391d9959fce2003918d8c31f5256282034ab3c	documentation-candidate	1	pending
@@ -910,7 +910,7 @@ packages/filament-commerce-support/docs/04-usage.md	4152	c2a252213e2dd4151011d18
 packages/filament-commerce-support/docs/99-troubleshooting.md	1706	1c6f156aff2c2365111dbe4e09492c50848f812f	documentation-candidate	1	pending
 packages/filament-commerce-support/resources/boost/guidelines/core.blade.php	1429	04cf107e4ebfcc1877ab8f7ccfaf5dc8e8df94af	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-commerce-support/resources/boost/skills/filament-commerce-support-development/SKILL.md	2497	5251ed8f459822c191ac615c467789ded67a8aee	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-communications/CONTEXT.md	2009	5082c18c8ba109eadc3e68596460d76eabf93840	routing	1	pending
+packages/filament-communications/CONTEXT.md	2009	5082c18c8ba109eadc3e68596460d76eabf93840	routing	1	classified_groups_evidence_pending
 packages/filament-communications/README.md	264	fe509146d27c8af090c4fa9e1f270b0ff92a3b88	documentation-candidate	1	pending
 packages/filament-communications/docs/01-overview.md	2180	5030278af76f4cb5f2b9245de746d9659f33a1f4	documentation-candidate	1	pending
 packages/filament-communications/docs/02-installation.md	388	ff7d8190c0d5625e8e712fa42520b344d8763296	documentation-candidate	1	pending
@@ -921,7 +921,7 @@ packages/filament-communications/resources/boost/guidelines/core.blade.php	492	1
 packages/filament-communications/resources/boost/skills/filament-communications-development/SKILL.md	660	565e7b7fe95417299751d48f17352495978dc75a	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-contacting/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/filament-contacting/.ai/rules/package-architecture.md	1037	a72197a3e915374243e6232055793bf98a8aa148	agent-guidance	1	pending
-packages/filament-contacting/CONTEXT.md	2099	9bacf773a47346a8b113d3f4802c0b2dc842a5d8	routing	1	pending
+packages/filament-contacting/CONTEXT.md	2099	9bacf773a47346a8b113d3f4802c0b2dc842a5d8	routing	1	classified_groups_evidence_pending
 packages/filament-contacting/README.md	262	62737a74fde4e4a13993ef39d68ef4bc1b43dab2	documentation-candidate	1	pending
 packages/filament-contacting/docs/01-overview.md	2101	1b94476eb8c44e4f5c551458887e9e5dd724cd7c	documentation-candidate	1	pending
 packages/filament-contacting/docs/02-installation.md	954	fa8c7173b708f8a5d3e18940b9653255ff0c9898	documentation-candidate	1	pending
@@ -930,7 +930,7 @@ packages/filament-contacting/docs/04-usage.md	4311	ed1a87a15727c3eac43242808bb64
 packages/filament-contacting/docs/99-troubleshooting.md	2637	2a97afeb05d61f351cf6c2e0ed3f75f17249718b	documentation-candidate	1	pending
 packages/filament-contacting/resources/boost/guidelines/core.blade.php	310	ece8e903acd01a9a85b9630057d081dee95cd92d	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-contacting/resources/boost/skills/filament-contacting-development/SKILL.md	632	53a00ef621713f120420c9835e233847033329af	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-customers/CONTEXT.md	1967	81453fc13c3446f6ab0a37f1e77d010e3f702bb1	routing	1	pending
+packages/filament-customers/CONTEXT.md	1967	81453fc13c3446f6ab0a37f1e77d010e3f702bb1	routing	1	classified_groups_evidence_pending
 packages/filament-customers/README.md	128	28a11c745a4c903f5e31df982cdcfe01e888d249	documentation-candidate	1	pending
 packages/filament-customers/docs/01-overview.md	4418	1a2584e988c488f2b5dd0a6203d5f44369329a50	documentation-candidate	1	pending
 packages/filament-customers/docs/02-installation.md	5095	52229af9d1c71b73c4ea37806b6db2c5fc4653ca	documentation-candidate	1	pending
@@ -940,7 +940,7 @@ packages/filament-customers/docs/05-widgets.md	7906	42e118e3d6e6381c7ce95278c161
 packages/filament-customers/docs/99-troubleshooting.md	9107	c3da54a70ec0e30593888acd324c55a29bf66044	documentation-candidate	1	pending
 packages/filament-customers/resources/boost/guidelines/core.blade.php	642	eacbdb1c7eddba764c97f071294076475f1b2677	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-customers/resources/boost/skills/filament-customers-development/SKILL.md	800	deac1b5df0ff8f191babf5127c699e0056270ce2	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-docs/CONTEXT.md	1857	d13439be11d2e1ceb7fced04ea5da3e05f90f80e	routing	1	pending
+packages/filament-docs/CONTEXT.md	1857	d13439be11d2e1ceb7fced04ea5da3e05f90f80e	routing	1	classified_groups_evidence_pending
 packages/filament-docs/README.md	2091	57f151c7b7f0b7c9dd3cf6503fe5ee2c75f5639f	documentation-candidate	1	pending
 packages/filament-docs/docs/01-overview.md	2096	e0c27209aec367c5385aa82831bcc9d28834894e	documentation-candidate	1	pending
 packages/filament-docs/docs/02-installation.md	1818	6ce7924193a9d5372b95c900673906ef75b26a15	documentation-candidate	1	pending
@@ -953,7 +953,7 @@ packages/filament-docs/resources/boost/guidelines/core.blade.php	797	246081e1322
 packages/filament-docs/resources/boost/skills/filament-docs-development/SKILL.md	877	6957bfdf6b9b6270e814f7c0455fb75ee1f1153e	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-engagement/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/filament-engagement/.ai/rules/package-architecture.md	1037	cba974e4e4a5bf1df72a9f43309e7c158e1bef59	agent-guidance	1	pending
-packages/filament-engagement/CONTEXT.md	2143	58771c950705575bc99d7c83a2111bfe174adb33	routing	1	pending
+packages/filament-engagement/CONTEXT.md	2143	58771c950705575bc99d7c83a2111bfe174adb33	routing	1	classified_groups_evidence_pending
 packages/filament-engagement/README.md	194	11be941449a873831cebecc529333b9a857f4995	documentation-candidate	1	pending
 packages/filament-engagement/docs/01-overview.md	2800	c69b0117a1aef5e9831100bc569c26d9824737f5	documentation-candidate	1	pending
 packages/filament-engagement/docs/02-installation.md	726	6deac7b302cc00cc053f43fb9116db1220c697db	documentation-candidate	1	pending
@@ -962,7 +962,7 @@ packages/filament-engagement/docs/04-usage.md	5833	dda7b923369cbc0e5a262d3497dbb
 packages/filament-engagement/docs/99-troubleshooting.md	1397	749829c483bc0411efb90243d4ff531f4415b57d	documentation-candidate	1	pending
 packages/filament-engagement/resources/boost/guidelines/core.blade.php	295	a56ad56b7046aca8ffc9e91d51680125e6aed268	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-engagement/resources/boost/skills/filament-engagement-development/SKILL.md	617	a663d90bdf9cae5fbac86fcca06de3d717017cbe	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-events/CONTEXT.md	4347	c12556f110ecc7c744565332a8e70b6d3dd2467b	routing	1	pending
+packages/filament-events/CONTEXT.md	4347	c12556f110ecc7c744565332a8e70b6d3dd2467b	routing	1	classified_groups_evidence_pending
 packages/filament-events/README.md	609	764840f5069b426952daadebc50d36c081bcc391	documentation-candidate	1	pending
 packages/filament-events/docs/01-overview.md	5516	0130f559a194a3d9d27333491f97605eb796315f	documentation-candidate	1	pending
 packages/filament-events/docs/02-installation.md	617	9aef4d33180915c8b7b64b960b6805f94ccac2e6	documentation-candidate	1	pending
@@ -973,7 +973,7 @@ packages/filament-events/resources/boost/guidelines/core.blade.php	1042	f7c39611
 packages/filament-events/resources/boost/skills/filament-events-development/SKILL.md	1051	effa2d030f238bdf87e2942ef3ff26158fc74702	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-feedback/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/filament-feedback/.ai/rules/package-architecture.md	1035	23779a9c99823eb08880ec9b2e114c018b91d964	agent-guidance	1	pending
-packages/filament-feedback/CONTEXT.md	1898	b56329c0e4cd2fb6da32366f7e9efdc51e85fa86	routing	1	pending
+packages/filament-feedback/CONTEXT.md	1898	b56329c0e4cd2fb6da32366f7e9efdc51e85fa86	routing	1	classified_groups_evidence_pending
 packages/filament-feedback/README.md	143	9f5b0f6b99e2d2b7d33e11c3f1061d258f60a161	documentation-candidate	1	pending
 packages/filament-feedback/docs/01-overview.md	1227	8774d8b2c0b09a388dc8f636bc199d9a6270c577	documentation-candidate	1	pending
 packages/filament-feedback/docs/02-installation.md	344	95d2fac6aecd8ecedc4c11aa4cc1f2ea22a7bb4f	documentation-candidate	1	pending
@@ -982,7 +982,7 @@ packages/filament-feedback/docs/04-usage.md	1444	4ab1d2b984f7eecca6d9519c4835fd8
 packages/filament-feedback/docs/99-troubleshooting.md	858	db336f524c3f8c578d803c27c976263e11050f0f	documentation-candidate	1	pending
 packages/filament-feedback/resources/boost/guidelines/core.blade.php	334	e13f33e7f5d7e759b79aced0fe71f45a778f660d	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-feedback/resources/boost/skills/filament-feedback-development/SKILL.md	652	0d6fd3ada7b0d76dd226eb49f661d547c7be5522	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-growth/CONTEXT.md	2065	2865282fddb55af0b3758079fec566d29a844fd5	routing	1	pending
+packages/filament-growth/CONTEXT.md	2065	2865282fddb55af0b3758079fec566d29a844fd5	routing	1	classified_groups_evidence_pending
 packages/filament-growth/README.md	162	a1fae8b6163f3da21980c64ad7c927e9f9399508	documentation-candidate	1	pending
 packages/filament-growth/docs/01-overview.md	4473	f333a7c96ac6c725349805cb571abdbee02f8162	documentation-candidate	1	pending
 packages/filament-growth/docs/02-installation.md	1621	a4efd33b05a1fe3c587b0e39fdce97060497e147	documentation-candidate	1	pending
@@ -993,7 +993,7 @@ packages/filament-growth/resources/boost/guidelines/core.blade.php	954	95be96e22
 packages/filament-growth/resources/boost/skills/filament-growth-development/SKILL.md	1367	4e2b64a092ad2042a37e2b831143df63c64b3142	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-inventory/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/filament-inventory/.ai/rules/package-architecture.md	627	ba2c68e10d3450329c054b8dc0daba8e839a44d0	agent-guidance	1	pending
-packages/filament-inventory/CONTEXT.md	2809	32dc0b28351db5cb1252072a14c7a8797c109f14	routing	1	pending
+packages/filament-inventory/CONTEXT.md	2809	32dc0b28351db5cb1252072a14c7a8797c109f14	routing	1	classified_groups_evidence_pending
 packages/filament-inventory/README.md	2498	cd4d6fb4558063f743ecc7093688914e343d83c4	documentation-candidate	1	pending
 packages/filament-inventory/docs/01-overview.md	5193	10d6c4f4474ecf5031ad50707f9d76f1a990342a	documentation-candidate	1	pending
 packages/filament-inventory/docs/02-installation.md	2283	35d0834ee00d607cdf4a0e1476f11af2430f24fc	documentation-candidate	1	pending
@@ -1004,7 +1004,7 @@ packages/filament-inventory/docs/06-actions.md	7329	5fab2cfd54d30d9e9c6cc0e09955
 packages/filament-inventory/docs/99-troubleshooting.md	5150	3c47dcf7275d5ce7c0051982a9b9c3d9972044c3	documentation-candidate	1	pending
 packages/filament-inventory/resources/boost/guidelines/core.blade.php	433	1a4116dd5006991209a63e93a4ee2b9033e57df7	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-inventory/resources/boost/skills/filament-inventory-development/SKILL.md	574	060866d351e8f0f1bfcee372d49f4c9490ec2a8d	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-jnt/CONTEXT.md	2000	66f26c7642efab8c29deb91ebf0ca4d063b02b47	routing	1	pending
+packages/filament-jnt/CONTEXT.md	2000	66f26c7642efab8c29deb91ebf0ca4d063b02b47	routing	1	classified_groups_evidence_pending
 packages/filament-jnt/README.md	3102	4e8db7cab265486101be36b8a39cb4cb9f57112c	documentation-candidate	1	pending
 packages/filament-jnt/docs/01-overview.md	1948	aa2039f88fd4d563fce1ca77553e3d6be93306dc	documentation-candidate	1	pending
 packages/filament-jnt/docs/02-installation.md	4697	bcccdda7af0900dbde9585f44dc1c7e69203bfbc	documentation-candidate	1	pending
@@ -1013,7 +1013,7 @@ packages/filament-jnt/docs/04-usage.md	7573	99aad786c7dd07d5caf22f0433679fd5e2b7
 packages/filament-jnt/docs/99-troubleshooting.md	1612	7ca7d26e22fa3c34cd55b22da8f0e828f6267b12	documentation-candidate	1	pending
 packages/filament-jnt/resources/boost/guidelines/core.blade.php	560	70ebe65651f9f32bc694c2fbc7bacf4c33d4b2b8	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-jnt/resources/boost/skills/filament-jnt-development/SKILL.md	934	c48c7f8bff7be15a29a46d126ec5b5eb46c320e6	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-links/CONTEXT.md	1533	ed861bfb33c5fb9e35473d0e60f76f160b8a8451	routing	1	pending
+packages/filament-links/CONTEXT.md	1533	ed861bfb33c5fb9e35473d0e60f76f160b8a8451	routing	1	classified_groups_evidence_pending
 packages/filament-links/README.md	203	e2b2ae4d75009668cb0d69fa0459b4fb1b13f4cd	documentation-candidate	1	pending
 packages/filament-links/docs/01-overview.md	1503	c554b36436de1e7794dc4c44fcb3214e17be09c4	documentation-candidate	1	pending
 packages/filament-links/docs/02-installation.md	498	c390c63a1d3aee71157372d9b5b96a0755928642	documentation-candidate	1	pending
@@ -1022,11 +1022,11 @@ packages/filament-links/docs/04-usage.md	1428	0276aa21631bb941ec8828fa7109ed86fa
 packages/filament-links/docs/99-troubleshooting.md	732	2900c5461cc6678fd7572f5d7d3fe41598717230	documentation-candidate	1	pending
 packages/filament-links/resources/boost/guidelines/core.blade.php	567	420c4c5bfa183938b0fcab35af5d07d260ea624c	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-links/resources/boost/skills/filament-links-development/SKILL.md	609	e32df0616e33bfb018724cbe5bb205bc5643fbb3	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-membership/CONTEXT.md	1227	7cd1d120df0343f1be8876d1a2803b61ec886653	routing	3	pending
+packages/filament-membership/CONTEXT.md	1227	7cd1d120df0343f1be8876d1a2803b61ec886653	routing	3	classified_groups_evidence_pending
 packages/filament-membership/README.md	1227	7cd1d120df0343f1be8876d1a2803b61ec886653	documentation-candidate	3	pending
 packages/filament-membership/resources/boost/guidelines/core.blade.php	1227	7cd1d120df0343f1be8876d1a2803b61ec886653	agent-guidance	3	classified_groups_evidence_pending
 packages/filament-membership/resources/boost/skills/filament-membership-development/SKILL.md	1351	76d23f2213a48ede174b11a252890686c0e2acff	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-orders/CONTEXT.md	2053	63dc2a30081427922baf764df35cadb958629392	routing	1	pending
+packages/filament-orders/CONTEXT.md	2053	63dc2a30081427922baf764df35cadb958629392	routing	1	classified_groups_evidence_pending
 packages/filament-orders/README.md	165	9175e45a4d5b38b7d420f037f8115936d3de6580	documentation-candidate	1	pending
 packages/filament-orders/docs/01-overview.md	4637	3c3cf16bc7a64593d34469648b201c2039a4ca7d	documentation-candidate	1	pending
 packages/filament-orders/docs/02-installation.md	2651	514c5117f6d6be59eb82495d7cb2ec4943ac49fe	documentation-candidate	1	pending
@@ -1036,7 +1036,7 @@ packages/filament-orders/docs/05-customization.md	6791	1d5ed9ee416e630d13bc3c814
 packages/filament-orders/docs/99-troubleshooting.md	4959	c0fad208481411b85f6767f5661cac74f1fda714	documentation-candidate	1	pending
 packages/filament-orders/resources/boost/guidelines/core.blade.php	555	8a67440e5d2b6707d4f61f1846124c05db3bdb44	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-orders/resources/boost/skills/filament-orders-development/SKILL.md	955	65ec699ca3997f22a1143762761dd31241318ae0	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-organizations/CONTEXT.md	2215	a7d610ad39648af0313de5842587baba2343cfe1	routing	1	pending
+packages/filament-organizations/CONTEXT.md	2215	a7d610ad39648af0313de5842587baba2343cfe1	routing	1	classified_groups_evidence_pending
 packages/filament-organizations/README.md	329	073ac455ced2d418870323c77578dcb8fea6403c	documentation-candidate	1	pending
 packages/filament-organizations/docs/01-overview.md	1054	7b0a040612c74aa88e7e0dcd5d35ebfeab6cdd57	documentation-candidate	1	pending
 packages/filament-organizations/docs/02-installation.md	498	d8959c45f062f0f60209836bc1ccb87b56ed931e	documentation-candidate	1	pending
@@ -1045,7 +1045,7 @@ packages/filament-organizations/docs/04-usage.md	1609	03cfc8459a567a31b1fe931cba
 packages/filament-organizations/docs/99-troubleshooting.md	607	9ed90062ffa5ce07523783c0d85cf2abc652343f	documentation-candidate	1	pending
 packages/filament-organizations/resources/boost/guidelines/core.blade.php	373	92776e18e9a2c205684e71b1617673739f408fba	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-organizations/resources/boost/skills/filament-organizations-development/SKILL.md	698	a04c65444d450ccdb62b4cf16f681c72d72b3430	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-persons/CONTEXT.md	1900	700e859ff73380cefd381d25d4f4a86fd4525f9a	routing	1	pending
+packages/filament-persons/CONTEXT.md	1900	700e859ff73380cefd381d25d4f4a86fd4525f9a	routing	1	classified_groups_evidence_pending
 packages/filament-persons/docs/01-overview.md	966	09d0d07d372728316db51b95effc650a54c4c238	documentation-candidate	1	pending
 packages/filament-persons/docs/02-installation.md	834	91229b391652597a7ea8b110762f365cac0f2402	documentation-candidate	1	pending
 packages/filament-persons/docs/03-configuration.md	1888	87ce09331a7e3b911669af8edd2d17534f1d6274	documentation-candidate	1	pending
@@ -1053,7 +1053,7 @@ packages/filament-persons/docs/04-usage.md	3192	e53725ae0dd4fa1daf7662e57474920f
 packages/filament-persons/docs/99-troubleshooting.md	1067	d8277659d82a86f4a4c133755fd0c5cac3576ecf	documentation-candidate	1	pending
 packages/filament-persons/resources/boost/guidelines/core.blade.php	803	e6657718e6418b8f8a148356424faaa9ccfce7d6	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-persons/resources/boost/skills/filament-persons-development/SKILL.md	957	e7b582dc6af8c73590745f3dfbde5ed0cedca8a5	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-pricing/CONTEXT.md	2026	c472e8240d2390d7e178284817ad788e11eb1e89	routing	1	pending
+packages/filament-pricing/CONTEXT.md	2026	c472e8240d2390d7e178284817ad788e11eb1e89	routing	1	classified_groups_evidence_pending
 packages/filament-pricing/README.md	150	7804aa383b88073fb437259159d6671ba3fdab9e	documentation-candidate	1	pending
 packages/filament-pricing/docs/01-overview.md	4625	3dea7932b2dd7ba6ccd302c823fa906e8e9a0a88	documentation-candidate	1	pending
 packages/filament-pricing/docs/02-installation.md	2257	7c5f6670bf3095d9e5334bdedd92a7b78cf45b8d	documentation-candidate	1	pending
@@ -1067,7 +1067,7 @@ packages/filament-pricing/resources/boost/guidelines/core.blade.php	400	8554ed77
 packages/filament-pricing/resources/boost/skills/filament-pricing-development/SKILL.md	494	cc9ed4904ae6ca56e7c4188d2862706a429cc7eb	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-products/.ai/rules/index.md	233	3c830a52be8c219e2acc7ae6aacdad7f094cf695	agent-guidance	13	pending
 packages/filament-products/.ai/rules/package-architecture.md	625	d83b43e7efd5ad19cb2670e1ec6a23a25058c091	agent-guidance	1	pending
-packages/filament-products/CONTEXT.md	2340	b3308e597f2f772f8a341b7eb82ed2b5974f7349	routing	1	pending
+packages/filament-products/CONTEXT.md	2340	b3308e597f2f772f8a341b7eb82ed2b5974f7349	routing	1	classified_groups_evidence_pending
 packages/filament-products/README.md	148	6d537e27c42968bc52a779104d23ed114f8c4dab	documentation-candidate	1	pending
 packages/filament-products/docs/01-overview.md	2611	db626240ec313ef195203412c2dc236428148dfd	documentation-candidate	1	pending
 packages/filament-products/docs/02-installation.md	1489	ab65f54da6ecd88404698fafc85f9001ea2cf86a	documentation-candidate	1	pending
@@ -1076,7 +1076,7 @@ packages/filament-products/docs/04-usage.md	10707	eb9259a7fb8aa8817d11f82b024c46
 packages/filament-products/docs/99-troubleshooting.md	4839	98cd011b6d1492785bad67286efda0c584c2f245	documentation-candidate	1	pending
 packages/filament-products/resources/boost/guidelines/core.blade.php	422	0cc2a09c6e2abbde676078ec9639accf254f0822	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-products/resources/boost/skills/filament-products-development/SKILL.md	498	c7579acee5aae109dd45dd6eb9446910581f1e90	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-promotions/CONTEXT.md	2111	18268b113eff2c809379c5d312ed37ffda13a31d	routing	1	pending
+packages/filament-promotions/CONTEXT.md	2111	18268b113eff2c809379c5d312ed37ffda13a31d	routing	1	classified_groups_evidence_pending
 packages/filament-promotions/README.md	2341	fa593ce3a86006196833d29ead7255ebb8cfea7b	documentation-candidate	1	pending
 packages/filament-promotions/docs/01-overview.md	5243	684300d51752f4032e0e44eed62feb01dfc45ee6	documentation-candidate	1	pending
 packages/filament-promotions/docs/02-installation.md	2066	989700bbbc04bd5bd227dfe78ef9160a5e8cd2c1	documentation-candidate	1	pending
@@ -1085,7 +1085,7 @@ packages/filament-promotions/docs/04-usage.md	6529	2d76e28be48139b23b5daf590482f
 packages/filament-promotions/docs/99-troubleshooting.md	3478	512290bd9a3f0a9d6ae54e27f397818347dbb076	documentation-candidate	1	pending
 packages/filament-promotions/resources/boost/guidelines/core.blade.php	380	d18c9a209ff2a585a8cf0be40d39217acd3828f6	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-promotions/resources/boost/skills/filament-promotions-development/SKILL.md	753	e1ff8650005e118af363c25cf928449ecc2da060	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-references/CONTEXT.md	963	9c64c6ab7eda330b9f89c751074d51c2439971d0	routing	1	pending
+packages/filament-references/CONTEXT.md	963	9c64c6ab7eda330b9f89c751074d51c2439971d0	routing	1	classified_groups_evidence_pending
 packages/filament-references/README.md	356	48437a1b6ed78bc57dba1e268ce3a4f10f83af12	documentation-candidate	1	pending
 packages/filament-references/docs/01-overview.md	335	2ab9397bdc0e44ed14fe762b06f2a730b4dc0e9b	documentation-candidate	1	pending
 packages/filament-references/docs/02-installation.md	504	0ee3f9eac7c3e570b9673c685d03349b281fdc64	documentation-candidate	1	pending
@@ -1094,7 +1094,7 @@ packages/filament-references/docs/04-usage.md	1076	26738ded375987e94532ab5776c25
 packages/filament-references/docs/99-troubleshooting.md	462	a515422a3121468cf7eb9e45c545bfc56842199e	documentation-candidate	1	pending
 packages/filament-references/resources/boost/guidelines/core.blade.php	356	9fabc4ed80d2521d4d15bd4b7d1bd1f9ea95e423	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-references/resources/boost/skills/filament-references-development/SKILL.md	625	fe1f15d577d48b72336f337b8d549c7fd45c1c5c	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-referrals/CONTEXT.md	2596	4cb9c0c3c29a698fb128fa1cd312251f7786a3cb	routing	1	pending
+packages/filament-referrals/CONTEXT.md	2596	4cb9c0c3c29a698fb128fa1cd312251f7786a3cb	routing	1	classified_groups_evidence_pending
 packages/filament-referrals/README.md	353	f463011d71a72bde7bf293f7fbb592a5390c104f	documentation-candidate	1	pending
 packages/filament-referrals/docs/01-overview.md	1452	c3280765799ef70b3d42f3f3c7816d801ee895f2	documentation-candidate	1	pending
 packages/filament-referrals/docs/02-installation.md	800	ab557229449d164394fd64d91f1612419cb735b9	documentation-candidate	1	pending
@@ -1103,7 +1103,7 @@ packages/filament-referrals/docs/04-usage.md	3898	c139b7f7a877d6b9d49e55e5dbbf47
 packages/filament-referrals/docs/99-troubleshooting.md	1966	87e54c23a56eb8fc148afa58a94a0150a6799a7e	documentation-candidate	1	pending
 packages/filament-referrals/resources/boost/guidelines/core.blade.php	748	09da63a98e32b9b0b29eb131f923399bad1c0159	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-referrals/resources/boost/skills/filament-referrals-development/SKILL.md	798	10f63cb80bec00d49048ca93acfdbd72177a6596	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-rewards/CONTEXT.md	1643	a22466313b2a7a945a5b7f720da2b999c4f8a10b	routing	1	pending
+packages/filament-rewards/CONTEXT.md	1643	a22466313b2a7a945a5b7f720da2b999c4f8a10b	routing	1	classified_groups_evidence_pending
 packages/filament-rewards/README.md	352	e3d1c778ff9a8bb92b97855878e25df5215a34b6	documentation-candidate	1	pending
 packages/filament-rewards/docs/01-overview.md	772	b9d078c0511ec88dd32dbf7c1a45f62e8d49cabc	documentation-candidate	1	pending
 packages/filament-rewards/docs/02-installation.md	550	92067379f4eba2b6b227805f62f0fc7aebfd1e24	documentation-candidate	1	pending
@@ -1112,7 +1112,7 @@ packages/filament-rewards/docs/04-usage.md	3649	a2f8607c9258aa0deb343c8d43a8b48a
 packages/filament-rewards/docs/99-troubleshooting.md	2267	785a5870e7c9b7b71e9a73f3e7eaad177294c49c	documentation-candidate	1	pending
 packages/filament-rewards/resources/boost/guidelines/core.blade.php	2884	87435d6ccb4d074657d1e32879bb6eccff278e88	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-rewards/resources/boost/skills/filament-rewards-development/SKILL.md	1343	ae8ed1f0cd25564355e62573b42dbb30bdd28059	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-seating/CONTEXT.md	1637	301b55be20e0c61ebf1e0c56af3046b6c45e7471	routing	1	pending
+packages/filament-seating/CONTEXT.md	1637	301b55be20e0c61ebf1e0c56af3046b6c45e7471	routing	1	classified_groups_evidence_pending
 packages/filament-seating/docs/01-overview.md	668	6c0f347874c6240a58b2d1c5a03bf92a80d86858	documentation-candidate	1	pending
 packages/filament-seating/docs/02-installation.md	362	30959fa2231e9ae257630b5e9395c905894d8e58	documentation-candidate	1	pending
 packages/filament-seating/docs/03-configuration.md	306	f63702792963c5ffdc6919311a8e25c3ac0279d3	documentation-candidate	1	pending
@@ -1120,7 +1120,7 @@ packages/filament-seating/docs/04-usage.md	1528	5400470e81f1c60ad3bc1774aeb6eac0
 packages/filament-seating/docs/99-troubleshooting.md	285	413ca2789589283818a1873cd8eed1384da42c3c	documentation-candidate	1	pending
 packages/filament-seating/resources/boost/guidelines/core.blade.php	345	0a09ba682f57ebf1c300fcc37097754f61aff90f	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-seating/resources/boost/skills/filament-seating-development/SKILL.md	684	298807ccfc931a8edf547eb733e1e2536119f5d8	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-shipping/CONTEXT.md	2761	046fa2d6441982c41e3f4012bceaf8530ee4eefa	routing	1	pending
+packages/filament-shipping/CONTEXT.md	2761	046fa2d6441982c41e3f4012bceaf8530ee4eefa	routing	1	classified_groups_evidence_pending
 packages/filament-shipping/README.md	168	537f098cd4a682001526334cc4efd415a3338b02	documentation-candidate	1	pending
 packages/filament-shipping/docs/01-overview.md	5102	b0db647fc51944549fc5fa9e7e0cfef51c3e4660	documentation-candidate	1	pending
 packages/filament-shipping/docs/02-installation.md	2629	152298a78aeeaeb8acd636c02eb93e0645a4c91b	documentation-candidate	1	pending
@@ -1129,7 +1129,7 @@ packages/filament-shipping/docs/04-usage.md	7771	0654c8332e36d342f34c668b9ed2206
 packages/filament-shipping/docs/99-troubleshooting.md	5615	f1390d6de57b2f5e35eb49244e0a4a8f732d36d7	documentation-candidate	1	pending
 packages/filament-shipping/resources/boost/guidelines/core.blade.php	733	c8480e84624478948574fa0399a12c6c56feeceb	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-shipping/resources/boost/skills/filament-shipping-development/SKILL.md	1117	7932021ec72f1fe59aac25e42f26117ecd4ed53e	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-signals/CONTEXT.md	2340	9f511b23fdb57593621aa652372da35ef74fe10c	routing	1	pending
+packages/filament-signals/CONTEXT.md	2340	9f511b23fdb57593621aa652372da35ef74fe10c	routing	1	classified_groups_evidence_pending
 packages/filament-signals/README.md	484	8c27b571d2bdef571ceb85090bbfcc409f155f59	documentation-candidate	1	pending
 packages/filament-signals/docs/01-overview.md	3869	14aea4016b05536fa77423fb31a5745609dbbb0b	documentation-candidate	1	pending
 packages/filament-signals/docs/02-installation.md	576	5a89ca4c71b63372a513c267c4a2bcfc130c0582	documentation-candidate	1	pending
@@ -1139,7 +1139,7 @@ packages/filament-signals/docs/05-customization.md	2642	691c957c1d0500056bfe3ba5
 packages/filament-signals/docs/99-troubleshooting.md	1984	2d4befce1bc497da0a3f1f7907df7f6e818e66b4	documentation-candidate	1	pending
 packages/filament-signals/resources/boost/guidelines/core.blade.php	646	87ce10cd6817de9b61b1346b53a8ba7811d7906f	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-signals/resources/boost/skills/filament-signals-development/SKILL.md	788	19aa28d713e7e3fcb7e06db1829843de4a071a69	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-tax/CONTEXT.md	2576	9d448eb01841e4bb4625b9926a81814d66ccfc9f	routing	1	pending
+packages/filament-tax/CONTEXT.md	2576	9d448eb01841e4bb4625b9926a81814d66ccfc9f	routing	1	classified_groups_evidence_pending
 packages/filament-tax/README.md	164	e61e9875b0f7b4932d5bdefa42c049b126bf80f4	documentation-candidate	1	pending
 packages/filament-tax/docs/01-overview.md	6329	f1b92107599246b5c8613871edfe847746478b33	documentation-candidate	1	pending
 packages/filament-tax/docs/02-installation.md	5726	d359937dc9c9c6f79d974d6028da2fc3b1abd143	documentation-candidate	1	pending
@@ -1151,7 +1151,7 @@ packages/filament-tax/docs/07-customization.md	18732	6fe1db8a053b15636b2f074bb2e
 packages/filament-tax/docs/99-troubleshooting.md	8905	a5c41da4236139f36548a12fb90649c5dc2c9d36	documentation-candidate	1	pending
 packages/filament-tax/resources/boost/guidelines/core.blade.php	379	db0bb8e00c60c108c0d125dea574c85bd30adacb	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-tax/resources/boost/skills/filament-tax-development/SKILL.md	674	538e2d2f9ed40d1c11d606bace354dddce77363e	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-ticketing/CONTEXT.md	1852	c82a71280801e41a891cf06726ca2eed23839188	routing	1	pending
+packages/filament-ticketing/CONTEXT.md	1852	c82a71280801e41a891cf06726ca2eed23839188	routing	1	classified_groups_evidence_pending
 packages/filament-ticketing/docs/01-overview.md	3395	5030c69a12ffc27219a938fc4aa9373becbbf9f8	documentation-candidate	1	pending
 packages/filament-ticketing/docs/02-installation.md	2734	55b2fefc140d3b2a22604d3e0c2035fad5a1abdf	documentation-candidate	1	pending
 packages/filament-ticketing/docs/03-configuration.md	4690	860e1f2f181d02db9a5087cd9ea9cad088a5fd80	documentation-candidate	1	pending
@@ -1159,7 +1159,7 @@ packages/filament-ticketing/docs/04-usage.md	6025	febfc632db989f399937a72cb5b6e7
 packages/filament-ticketing/docs/99-troubleshooting.md	6121	d922a1f59b834d5531b6870ef2833423540d37d4	documentation-candidate	1	pending
 packages/filament-ticketing/resources/boost/guidelines/core.blade.php	411	83321f4e9924505def8b98c6ba197a37bce61f6d	agent-guidance	1	classified_groups_evidence_pending
 packages/filament-ticketing/resources/boost/skills/filament-ticketing-development/SKILL.md	754	f05d6c811b7f8ae030ac89d60a02c7bbde67f876	agent-guidance	1	classified_groups_evidence_pending
-packages/filament-vouchers/CONTEXT.md	2777	44bdb27fcca83c60ef5e5a928f959de0f4648181	routing	1	pending
+packages/filament-vouchers/CONTEXT.md	2777	44bdb27fcca83c60ef5e5a928f959de0f4648181	routing	1	classified_groups_evidence_pending
 packages/filament-vouchers/README.md	5470	5e8097f5af3cea3d4e1bfccfa041bff4c28bedf3	documentation-candidate	1	pending
 packages/filament-vouchers/docs/01-overview.md	5356	1fc8db83b12ab0c64b05a9b7bd57abec97198bc0	documentation-candidate	1	pending
 packages/filament-vouchers/docs/02-installation.md	1608	4428cd74ab1e785fa197d07a46f1c58f72c4d0e8	documentation-candidate	1	pending
