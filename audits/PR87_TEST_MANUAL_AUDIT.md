@@ -9,7 +9,7 @@
 
 ## Coverage
 
-Reviewed **90/2421** files; 2331 pending. Full coverage is not claimed.
+Reviewed **113/2421** files; 2308 pending. Full coverage is not claimed.
 
 | Suite | Reviewed | Inventory | Status |
 |---|---:|---:|---|
@@ -31,7 +31,7 @@ Reviewed **90/2421** files; 2331 pending. Full coverage is not claimed.
 | Contacting | 0 | 13 | Pending |
 | Csuite | 1 | 1 | Reviewed |
 | Customers | 0 | 26 | Pending |
-| demo | 0 | 23 | Pending |
+| demo | 23 | 23 | Reviewed |
 | Docs | 0 | 36 | Pending |
 | Engagement | 0 | 21 | Pending |
 | Events | 1 | 81 | In progress |
@@ -191,6 +191,29 @@ Reviewed **90/2421** files; 2331 pending. Full coverage is not claimed.
 | `tests/src/FilamentCommerceSupport/NavigationConfiguratorLifecycleTest.php` | `2560082fe75bf73ea55841100e83ed2b76d690c4` | Keep | Settings-saved lifecycle and long-lived worker recapture regressions. |
 | `tests/src/FilamentCommerceSupport/NavigationRegressionTest.php` | `6e77c40c7f93a80efc65237cac8ab90ff89e0e12` | Consolidate | Search already exercises enum option construction; strengthen malformed sidebar expected structure, preserve registration combinations and validation guards. |
 | `tests/src/FilamentCommerceSupport/ReferenceDataResourceSecurityTest.php` | `514ea72447e1f6eef592a1afe640f1bd9ec29ff4` | Keep | Read-only and writable policy, per-resource flags independent of navigation engine. |
+| `demo/tests/Feature/BillingOwnerScopingTest.php` | `a67b2593710499c8409068893ccba12032a89423` | Consolidate | Both foreign single-product routes share one product and owners; tracker and absent Stripe endpoints distinct. |
+| `demo/tests/Feature/CheckoutDemoModePaymentTest.php` | `3e935d4d6e150a5dc6af248bc629ca5d6c67871b` | Keep | Demo gateway selection, callback/order creation and repeated cart write regression. |
+| `demo/tests/Feature/CheckoutGrowthIntegrationTest.php` | `c1fde17cbfefc86d21b0124a923703a42f76695b` | Keep | Experiment rendering without cookie and persisted attribution with cookie are distinct. |
+| `demo/tests/Feature/CheckoutIntegrationTest.php` | `30e83bc940c44e04e5164ada86239229ff68faf3` | Keep | Real gateway request composition, exact totals and prepayment isolation; separate voucher payload branch. |
+| `demo/tests/Feature/CheckoutSubtotalDisplayTest.php` | `ac9acf3df70dbd59ec247614f66a200959be767f` | Consolidate | Fixed voucher cart and checkout rendering share fixture, keep both view assertions and separate percentage/free shipping branches. |
+| `demo/tests/Feature/ExampleTest.php` | `db2797b4e8f3613ba0d1ec0835409d15cdc5a24f` | Keep | Unseeded storefront route smoke case differs from seeded Signals and showcase scenarios. |
+| `demo/tests/Feature/FilamentAdminDashboardSmokeTest.php` | `8446b0f63edd48fbe1af7533b4e47ff454bdfbc0` | Keep | Admin dashboard without explicit demo owner session differs from seeded showcase route. |
+| `demo/tests/Feature/FilamentAuthzAndDocsNavigationBadgesOwnerScopingTest.php` | `9a1069e44011861465935b000a66fc58159a8599` | Keep | Docs badge counts pending and overdue in host app; single-tenant integration. |
+| `demo/tests/Feature/FilamentInventoryAndCustomersNavigationBadgesOwnerScopingTest.php` | `d68f345a5026b555e0c5706321ec9cf2c062cf17` | Keep | Cross-tenant inventory/location/customer counts with asymmetric data. |
+| `demo/tests/Feature/FilamentLivewireInterceptMessageShimTest.php` | `d96923796c2c02e02f07bb3afcdd5cd5938b371b` | Keep | Current demo intercept-message shim contract; removing implementation itself is separate scope. |
+| `demo/tests/Feature/FilamentOrderResourceOwnerScopingTest.php` | `9630e24ae8bd15067ceccfea1da4971df30ed83c` | Consolidate | Combine badge and list fixtures; no-owner test now uses actual existing records. |
+| `demo/tests/Feature/FilamentOrdersAndVouchersNavigationBadgesOwnerScopingTest.php` | `148d5a4f6848b7381e5f7c919c37a4c95a2f6434` | Consolidate | Remove duplicate OrderResource badge; retain fulfillment state count and voucher/wallet integration. |
+| `demo/tests/Feature/FilamentPluginNavigationBadgesOwnerScopingTest.php` | `8ef3124756398ad51f30ab5cdc8be3ff5a030e24` | Keep | Host product/cart cross-tenant badges and independent counts. |
+| `demo/tests/Feature/FilamentPricingAndAffiliatesNavigationBadgesOwnerScopingTest.php` | `a7deab5e61e003641c3992d62f24cdfc3197b314` | Keep | Promotion and affiliate fraud host badge integration. |
+| `demo/tests/Feature/FilamentPromotionsAndDocsShowcaseTest.php` | `b3d54c4571fbd2423de7f8c7621850ddb2346780` | Keep | Seeded storefront admin pages and exact showcase rows. |
+| `demo/tests/Feature/FilamentRoleBasedPanelAccessTest.php` | `905058eb38516e84c2fc498e6a0ab54e2727c1d9` | Keep | Roles, widget permissions and direct route denial distinct; role management. |
+| `demo/tests/Feature/FilamentWidgetsOwnerScopingTest.php` | `2d634df3389ba8503ec8b5f1dce28e8db3af748e` | Keep | Host widget queries and amount formatting, revenue aggregates. |
+| `demo/tests/Feature/MyOrdersOwnerScopingTest.php` | `c6d8756f0a3c06aca5a07db4dc5f663b9db5efed` | Keep | Order list visibility and direct success page foreign/own access. |
+| `demo/tests/Feature/OwnerScopingTest.php` | `1d61e48223a747db0a9a903a841acaff738e40ca` | Keep | Demo configured product owner read/write isolation, not identical to package test environment. |
+| `demo/tests/Feature/PaymentCallbacksOwnerScopingTest.php` | `07405e002bfad974a3572b319238623e6a3a72af` | Consolidate | Combine denied callback routes, foreign mutation attempt, persisted unchanged status, and own success access. |
+| `demo/tests/Feature/PaymentSuccessWebhookSimulationTest.php` | `a2a0a7b8c470344f0d6f30da729c011c35de2eb0` | Keep | Simulated and real purchase replay, persistence and partial payment shipment guard. |
+| `demo/tests/Feature/ProductsCategoriesOwnerScopingTest.php` | `0ad1bc9c7febeb60dadae85cc9244f4786908e10` | Keep | Host catalog list, category filter and direct foreign slug access. |
+| `demo/tests/Feature/TrackingOwnerScopingTest.php` | `de9fa43e8f80fbfd21a72404a6aa298788a3e271` | Keep | Foreign shipment isolation, order ID search and event location rendering. |
 
 ## Resume procedure
 

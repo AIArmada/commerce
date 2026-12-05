@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('checkout displays pre-discount subtotal when a voucher is applied', function (): void {
+test('checkout and cart display pre-discount subtotal and exact fixed voucher totals', function (): void {
     $owner = \App\Models\User::factory()->create([
         'email' => 'admin@commerce.demo',
     ]);
@@ -71,56 +71,6 @@ test('checkout displays pre-discount subtotal when a voucher is applied', functi
     expect($html)->toMatch('/<span>\s*Subtotal\s*<\/span>\s*<span>\s*RM\s*2,198\.00\s*<\/span>/');
     expect($html)->toMatch('/<span>\s*Voucher Discount\s*<\/span>\s*<span>\s*-RM\s*100\.00\s*<\/span>/');
     expect($html)->not()->toContain('voucher_LOYAL100-TEST');
-});
-
-test('cart displays voucher discount and discounted cart total when a voucher is applied', function (): void {
-    $owner = \App\Models\User::factory()->create([
-        'email' => 'admin@commerce.demo',
-    ]);
-
-    OwnerContext::setForRequest($owner);
-
-    $product = Product::create([
-        'name' => 'AirPods Pro',
-        'sku' => 'APP-2-001',
-        'price' => 109_900,
-        'currency' => 'MYR',
-        'status' => ProductStatus::Active,
-    ]);
-
-    $product->assignOwner($owner)->save();
-
-    Voucher::create([
-        'code' => 'LOYAL100-TEST',
-        'name' => 'RM 100 off',
-        'description' => null,
-        'type' => VoucherType::Fixed,
-        'value' => 10_000,
-        'currency' => 'MYR',
-        'min_cart_value' => 20_000,
-        'max_discount' => null,
-        'usage_limit' => null,
-        'usage_limit_per_user' => null,
-        'applied_count' => 0,
-        'allows_manual_redemption' => true,
-        'starts_at' => null,
-        'expires_at' => null,
-        'status' => 'active',
-        'target_definition' => null,
-        'metadata' => null,
-        'owner_type' => $owner->getMorphClass(),
-        'owner_id' => (string) $owner->getKey(),
-    ]);
-
-    /** @var \Tests\TestCase $this */
-    $this->post(route('shop.cart.add'), [
-        'product_id' => $product->id,
-        'quantity' => 2,
-    ])->assertRedirect();
-
-    $this->post(route('shop.cart.voucher'), [
-        'voucher_code' => 'LOYAL100-TEST',
-    ])->assertRedirect();
 
     $response = $this->get(route('shop.cart'));
 
