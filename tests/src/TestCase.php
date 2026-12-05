@@ -884,12 +884,6 @@ abstract class TestCase extends Orchestra
             });
         }
 
-        if (! Schema::hasColumn($customersTable, 'is_guest')) {
-            Schema::table($customersTable, function (Blueprint $table): void {
-                $table->boolean('is_guest')->default(false)->index();
-            });
-        }
-
         if (! Schema::hasTable('tags')) {
             Schema::create('tags', function (Blueprint $table): void {
                 $table->id();

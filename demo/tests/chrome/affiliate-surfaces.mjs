@@ -156,7 +156,7 @@ try {
     page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 60000 }),
     page.click('button[type="submit"]'),
   ]);
-  check('login lands on the admin dashboard', page.url().includes('/admin'));
+  check('login lands on the admin dashboard', new URL(page.url()).pathname.replace(/\/$/, '') === '/admin');
   await screenshot(page, 'dashboard');
 
   // Offers table: fee column.
