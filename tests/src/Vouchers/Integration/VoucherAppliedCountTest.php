@@ -27,8 +27,6 @@ beforeEach(function (): void {
     Cart::clearMetadata();
     Cart::clearVouchers();
 
-    VoucherModel::query()->forceDelete();
-
     config([
         'vouchers.stacking.rules' => [
             ['type' => 'max_vouchers', 'value' => 1],

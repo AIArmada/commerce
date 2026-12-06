@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Queries;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
@@ -65,8 +67,9 @@ final readonly class RewardProgramOwnerQuery
         $column = $this->labelColumn($ownerType);
 
         return $query
-            ->when($search !== '', static fn ($builder) => $builder->where($column, 'like', '%' . $search . '%'))
+            ->when($search !== '', static fn (Builder $builder) => $builder->whereRaw(new IdentifierExpression('CAST(%s AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(), [$column]), [LikeSearch::contains($search)]))
             ->orderBy($column)
+            ->orderBy($query->getModel()->getKeyName())
             ->limit(25)
             ->pluck($column, $query->getModel()->getKeyName())
             ->all();

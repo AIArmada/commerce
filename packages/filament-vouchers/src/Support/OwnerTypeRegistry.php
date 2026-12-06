@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Support;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -96,7 +99,7 @@ final class OwnerTypeRegistry
 
             $label = $this->formatLabel($owner, $definition);
 
-            $search = $search ? mb_trim($search) : null;
+            $search = $search === null ? null : mb_trim($search);
             if ($search === null || $search === '') {
                 return [$owner->getKey() => $label];
             }
@@ -110,29 +113,25 @@ final class OwnerTypeRegistry
 
         /** @var class-string<Model> $modelClass */
         $query = $modelClass::query()->limit($limit);
-        $operator = 'ilike';
-
-        $search = $search ? mb_trim($search) : null;
+        $search = $search === null ? null : mb_trim($search);
+        $keyName = $query->getModel()->getKeyName();
+        $titleAttribute = (string) Arr::get($definition, 'title_attribute', $keyName);
         $searchableColumns = Arr::wrap($definition['search_attributes'] ?? []);
 
         if ($search !== null && $search !== '') {
-            if ($searchableColumns === []) {
-                $query->where(
-                    Arr::get($definition, 'title_attribute', $modelClass::query()->getModel()->getKeyName()),
-                    $operator,
-                    "%{$search}%"
-                );
-            } else {
-                $query->where(function ($builder) use ($search, $searchableColumns, $operator): void {
-                    foreach ($searchableColumns as $column) {
-                        $builder->orWhere((string) $column, $operator, "%{$search}%");
-                    }
-                });
-            }
+            $pattern = LikeSearch::contains($search);
+            $columns = $searchableColumns === [] ? [$titleAttribute] : $searchableColumns;
+
+            $query->where(function ($builder) use ($columns, $pattern): void {
+                foreach ($columns as $column) {
+                    $builder->whereRaw(new IdentifierExpression('CAST(%s AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(), [(string) $column]), [$pattern], 'or');
+                }
+            });
         }
 
         return $query
-            ->orderBy(Arr::get($definition, 'title_attribute', $modelClass::query()->getModel()->getKeyName()))
+            ->orderBy($titleAttribute)
+            ->orderBy($keyName)
             ->get()
             ->mapWithKeys(fn (Model $record): array => [$record->getKey() => $this->formatLabel($record, $definition)])
             ->toArray();
@@ -169,6 +168,10 @@ final class OwnerTypeRegistry
             }
 
             return $this->formatLabel($owner, $definition);
+        }
+
+        if (in_array(HasUuids::class, class_uses_recursive($modelClass), true) && (! is_string($key) || ! Str::isUuid($key))) {
+            return null;
         }
 
         /** @var class-string<Model> $modelClass */

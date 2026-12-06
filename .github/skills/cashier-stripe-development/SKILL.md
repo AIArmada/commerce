@@ -92,7 +92,6 @@ Always wrap subscription creation in a try/catch for `IncompletePayment`. When a
 - When extending `WebhookController`, call `Cashier::ignoreRoutes()` in a service provider and re-register both `cashier.payment` and `cashier.webhook` under the configured `cashier.path`.
 - Use `Cashier::useCustomerModel()` in a service provider to set a custom billable model. There is no `CASHIER_MODEL` env var.
 - `trial_ends_at` is a local database column synced via webhooks. It will be stale if webhooks are not configured in production.
-- In MySQL, the `stripe_id` column must use `utf8_bin` collation to avoid case-sensitivity issues.
 - `noProrate()` has no effect when combined with `swapAndInvoice()`. That method always prorates.
 - Methods like `withPromotionCode()` require the Stripe API ID such as `promo_xxxx`, not the customer-facing code. Use `findPromotionCode()` to resolve a code to its ID.
 - Always use `search-docs` for the latest Cashier documentation rather than relying on this skill alone.

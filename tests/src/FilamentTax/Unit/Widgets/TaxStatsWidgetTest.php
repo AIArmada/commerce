@@ -8,6 +8,7 @@ uses(FilamentTestCase::class);
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\FilamentTax\Widgets\TaxStatsWidget;
+use AIArmada\Tax\Actions\DeleteTaxZonesAction;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
@@ -20,7 +21,7 @@ it('returns stats based on current tax data', function (): void {
     TaxExemption::query()->delete();
     TaxRate::query()->delete();
     TaxClass::query()->delete();
-    TaxZone::query()->delete();
+    app(DeleteTaxZonesAction::class)->execute(TaxZone::query()->pluck('id')->all());
 
     $zoneActive = TaxZone::create([
         'name' => 'Malaysia',
@@ -103,7 +104,7 @@ it('caches dashboard aggregate counts per owner', function (): void {
     TaxExemption::query()->delete();
     TaxRate::query()->delete();
     TaxClass::query()->delete();
-    TaxZone::query()->delete();
+    app(DeleteTaxZonesAction::class)->execute(TaxZone::query()->pluck('id')->all());
 
     TaxZone::create(['name' => 'Cached Zone', 'code' => 'CACHED-ZONE', 'is_active' => true]);
 

@@ -7,6 +7,7 @@ namespace AIArmada\FilamentPersons\Resources\PersonResource\RelationManagers;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -62,12 +63,11 @@ class AffiliationsRelationManager extends RelationManager
         $trimmedSearch = $search !== null ? mb_trim($search) : '';
 
         if ($trimmedSearch !== '') {
-            $operator = 'ILIKE';
-            $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $trimmedSearch) . '%';
+            $pattern = LikeSearch::contains($trimmedSearch);
 
-            $query->where(static function (Builder $builder) use ($model, $operator, $pattern, $searchColumns): void {
+            $query->where(static function (Builder $builder) use ($model, $pattern, $searchColumns): void {
                 foreach ($searchColumns as $index => $column) {
-                    $builder->whereRaw(new IdentifierExpression("%s {$operator} ? ESCAPE '!'", [$model->qualifyColumn($column)]), [$pattern], $index === 0 ? 'and' : 'or');
+                    $builder->whereRaw(new IdentifierExpression('CAST(%s AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(), [$model->qualifyColumn($column)]), [$pattern], $index === 0 ? 'and' : 'or');
                 }
             });
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Programs\Queries;
 
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramDirectoryApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardVersionSummary;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
@@ -21,12 +22,11 @@ final readonly class RewardProgramDirectoryQuery implements RewardProgramDirecto
     public function options(string $search = ''): array
     {
         $search = mb_trim($search);
-        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search));
 
         $query = RewardProgram::query();
 
-        if ($escaped !== '') {
-            $query->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
+        if ($search !== '') {
+            LikeSearch::whereLike($query, 'title', LikeSearch::contains($search));
         }
 
         return $query->orderBy('title')->orderBy('id')->limit(25)->pluck('title', 'id')->all();

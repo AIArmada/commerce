@@ -297,12 +297,7 @@ final class FilamentCartBridge
             /** @var Builder<Model> $query */
             $query = $model::query();
             $query = CartSnapshotAccess::scope($query);
-            $condition = 'conditions::text ILIKE ?';
-
-            $cartsWithVouchers = $query
-                ->whereNotNull('conditions')
-                ->whereRaw($condition, ['%voucher%'])
-                ->count();
+            $cartsWithVouchers = VoucherCartConditionQuery::apply($query, null)->count();
 
             return [
                 'active_carts_with_vouchers' => $cartsWithVouchers,
