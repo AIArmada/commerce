@@ -107,6 +107,11 @@ describe('LowStockCheck', function (): void {
 
         expect($result->notificationMessage)->toContain('out of stock');
         expect($result->notificationMessage)->toContain('low stock');
+        expect($result->meta)->toBe([
+            'out_of_stock' => 1,
+            'low_stock' => 1,
+            'threshold' => 10,
+        ]);
     });
 
     it('allows method chaining', function (): void {
@@ -151,7 +156,8 @@ it('fails on low available stock when configured to fail', function (): void {
     $result = $this->check->failOnLowStock()->run();
 
     expect($result->status->equals(Status::failed()))->toBeTrue()
-        ->and($result->notificationMessage)->toContain('low stock');
+        ->and($result->notificationMessage)->toContain('low stock')
+        ->and($result->meta)->toBe(['low_stock' => 1, 'threshold' => 10]);
 });
 
 it('rejects negative stock thresholds', function (): void {

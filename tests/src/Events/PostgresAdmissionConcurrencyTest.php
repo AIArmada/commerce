@@ -121,7 +121,7 @@ it('serializes seat holds against detachment and layout deletion in both directi
             DB::setDefaultConnection('events_postgres_first');
 
             $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
-            $ticket = createEventTicketType($occurrence);
+            $ticket = createEventTicketType($occurrence, ['price' => 0]);
             $referenceMap = SeatMap::factory()->create(['seatable_type' => $event->getMorphClass(), 'seatable_id' => $event->id]);
             $referenceSection = SeatSection::factory()->create(['seat_map_id' => $referenceMap->id]);
             $attach = fn () => app(AttachTicketTypeSeatSection::class)->handle(

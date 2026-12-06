@@ -133,7 +133,7 @@ it('transfers ownership transactionally and protects the new owner against stale
         ->toBe(MemberRole::Admin->spatieRoleName());
 
     expect(fn () => RemoveMemberAction::make()->handle($organization, $target))
-        ->toThrow(AuthorizationException::class, 'Transfer organization ownership');
+        ->toThrow(AuthorizationException::class, 'Protected membership role.');
 
     expect(fn () => AddMemberAction::make()->handle($stale, $target, MemberRole::Admin))
         ->toThrow(AuthorizationException::class)

@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\TicketTypes\Models;
 
+use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Ticketing\Database\Factories\TicketTypeSeatingOptionFactory;
+use AIArmada\Ticketing\Features\TicketTypes\Actions\GuardTicketSectionReferenceAction;
 use AIArmada\Ticketing\Support\TicketingOwnerGuard;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use LogicException;
 
 /**
  * @property string $id
@@ -38,6 +38,7 @@ class TicketTypeSeatingOption extends Model
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
+    use SavesAtomically;
 
     protected static string $ownerScopeConfigKey = 'ticketing.owner';
 
@@ -46,27 +47,9 @@ class TicketTypeSeatingOption extends Model
         return TicketTypeSeatingOptionFactory::new();
     }
 
-    /** @param array<string, mixed> $options */
-    public function save(array $options = []): bool
+    protected function prepareAtomicSave(): void
     {
-        if ($this->seat_section_id === null || ($this->exists && ! $this->isDirty('seat_section_id'))) {
-            return parent::save($options);
-        }
-
-        $connection = $this->getConnection();
-        $section = $this->section();
-
-        if ($section->getRelated()->getConnection() !== $connection) {
-            throw new LogicException('Ticket seating option and section must share a database connection.');
-        }
-
-        return $connection->transaction(function () use ($section, $options): bool {
-            if ($section->lockForUpdate()->first(['id']) === null) {
-                throw new AuthorizationException('The section relation is not accessible in the current owner scope.');
-            }
-
-            return parent::save($options);
-        });
+        app(GuardTicketSectionReferenceAction::class)->handle($this);
     }
 
     protected static function booted(): void

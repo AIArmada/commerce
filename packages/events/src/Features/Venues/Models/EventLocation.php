@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Venues\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\Events\Database\Factories\EventLocationFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteEventLocationDependents;
+use AIArmada\Events\Features\Venues\Actions\GuardEventLocationReferenceAction;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use Carbon\CarbonImmutable;
@@ -19,8 +21,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\ValidationException;
-use LogicException;
 
 /**
  * @property string $id
@@ -74,6 +74,7 @@ final class EventLocation extends Model
     use HasAddresses;
     use HasFactory;
     use HasUuids;
+    use SavesAtomically;
     use ScopesByEventOwner;
 
     protected $fillable = [
@@ -104,27 +105,9 @@ final class EventLocation extends Model
         ];
     }
 
-    /** @param array<string, mixed> $options */
-    public function save(array $options = []): bool
+    protected function prepareAtomicSave(): void
     {
-        if ($this->venue_space_id === null || ($this->exists && ! $this->isDirty('venue_space_id'))) {
-            return parent::save($options);
-        }
-
-        $connection = $this->getConnection();
-        $space = $this->venueSpace();
-
-        if ($space->getRelated()->getConnection() !== $connection) {
-            throw new LogicException('Event location and venue space must share a database connection.');
-        }
-
-        return $connection->transaction(function () use ($space, $options): bool {
-            if ($space->lockForUpdate()->first(['id']) === null) {
-                throw ValidationException::withMessages(['venue_space_id' => 'The selected space is unavailable.']);
-            }
-
-            return parent::save($options);
-        });
+        app(GuardEventLocationReferenceAction::class)->handle($this);
     }
 
     protected static function booted(): void
