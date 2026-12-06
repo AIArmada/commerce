@@ -171,6 +171,7 @@ final readonly class ManageGlobalRoleLifecycleAction
         $ids = array_values(array_unique(array_column($rows, $definitionKey)));
         $definitions = $definition->newQuery()->whereKey($ids)->orderBy($definition->getKeyName())->lockForUpdate()->get()->keyBy($definition->getKeyName());
         $guards = Guard::getNames($actor);
+        $existing = $this->assignments($actor, $table)->whereIn($definitionKey, $ids)->pluck($definitionKey)->map(static fn (mixed $id): string => (string) $id)->all();
         $insert = [];
 
         foreach ($rows as $row) {
@@ -185,7 +186,9 @@ final readonly class ManageGlobalRoleLifecycleAction
                 throw new AuthorizationException('Authorization definition is invalid for the actor guard or scope.');
             }
 
-            $insert[] = $row;
+            if (! in_array($row[$definitionKey], $existing, true)) {
+                $insert[] = $row;
+            }
         }
 
         foreach (array_chunk($insert, 100) as $batch) {
