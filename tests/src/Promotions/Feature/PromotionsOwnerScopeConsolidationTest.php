@@ -9,9 +9,7 @@ use AIArmada\Promotions\Actions\DeletePromotion;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 describe('Promotions owner scope consolidation', function (): void {
@@ -75,10 +73,6 @@ it('rolls back an entire promotion deletion batch when one record is outside the
     $global = OwnerContext::withOwner(null, fn (): Promotion => Promotion::factory()->create([
         'id' => '00000000-0000-7000-8000-000000000002',
     ]));
-
-    Schema::table('promotionables', function (Blueprint $table): void {
-        $table->dropForeign(['promotion_id']);
-    });
 
     DB::table('promotionables')->insert([
         ['promotion_id' => $owned->id, 'promotionable_type' => 'product', 'promotionable_id' => (string) Str::uuid()],

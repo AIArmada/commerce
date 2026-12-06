@@ -10,7 +10,6 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -39,9 +38,6 @@ function withPromotionTargetConnections(Closure $test): void
         $migration = require dirname(__DIR__, 3) . '/packages/promotions/database/migrations/2001_06_01_000001_create_promotions_table.php';
         $migration->up();
 
-        $first->getSchemaBuilder()->table('promotionables', function (Blueprint $table): void {
-            $table->dropForeign(['promotion_id']);
-        });
         $second->statement("SET lock_timeout = '500ms'");
 
         $test($first, $second);
