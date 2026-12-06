@@ -133,3 +133,16 @@ test('rejects an unrelated model in moderation writers', function (): void {
         ->toThrow(InvalidArgumentException::class)
         ->and($this->action->fresh())->not->toBeNull();
 });
+
+final class ConfiguredModerationAction extends ModerationAction {}
+
+test('accepts a configured moderation model subclass', function (): void {
+    $record = app(RecordModerationAction::class)->execute($this->actionable, ModerationActionType::Warn, 'Configured moderation', $this->moderator, modelClass: ConfiguredModerationAction::class);
+
+    expect($record)->toBeInstanceOf(ConfiguredModerationAction::class)
+        ->and($record->reason)->toBe('Configured moderation');
+
+    app(DeleteModerationActionsForActionableAction::class)->execute($this->actionable, ConfiguredModerationAction::class);
+
+    expect($record->fresh())->toBeNull();
+});
