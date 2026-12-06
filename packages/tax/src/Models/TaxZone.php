@@ -234,6 +234,15 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
             }
         }
 
+        if ($this->exists) {
+            $persisted = $this->newQuery()->withoutOwnerScope()->whereKey($this->getKey())->firstOrFail(['country_id', 'state_id']);
+
+            if ($persisted->country_id !== $this->getRawOriginal('country_id')
+                || $persisted->state_id !== $this->getRawOriginal('state_id')) {
+                throw ValidationException::withMessages(['country_id' => 'Jurisdiction geography changed while saving. Reload the tax zone.']);
+            }
+        }
+
         TaxGeographyReferenceLock::lockCountryAndState($this->country_id, $this->state_id, $this->getConnectionName());
 
         if ($this->exists && $this->isDirty('country_id') && $this->areas()->exists()) {

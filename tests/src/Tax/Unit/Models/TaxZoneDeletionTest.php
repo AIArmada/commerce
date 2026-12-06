@@ -565,3 +565,17 @@ it('rejects quiet jurisdiction country changes while coverage exists', function 
         ->and($zone->fresh()->country_id)->toBe(TaxGeography::country('MY')->id)
         ->and($zone->areas()->whereKey($area->id)->exists())->toBeTrue();
 });
+
+it('rejects stale jurisdiction geography after another model changes the zone', function (): void {
+    config(['tax.owner.enabled' => false]);
+
+    $zone = TaxZone::factory()->create(['country_id' => TaxGeography::country('MY')->id]);
+    $stale = TaxZone::query()->findOrFail($zone->id);
+
+    $zone->update(['country_id' => TaxGeography::country('US')->id]);
+    $stale->state_id = TaxGeography::state('MY', '15')->id;
+
+    expect(fn () => $stale->saveQuietly())->toThrow(ValidationException::class)
+        ->and($zone->fresh()->country_id)->toBe(TaxGeography::country('US')->id)
+        ->and($zone->fresh()->state_id)->toBeNull();
+});
