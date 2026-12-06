@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\RecordSlugRedirectAc
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\ResolveSlugRedirectAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\SaveSlugRedirectAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
@@ -151,4 +152,22 @@ it('does not require a target row lock to purge while a canonical slug caller ho
 
         expect(app(ResolveSlugRedirectAction::class)->execute('/second')->destination_path)->toBe('/third');
     });
+});
+
+it('preserves exact source uniqueness when a long multibyte destination becomes historical', function (): void {
+    $target = User::factory()->create();
+    $path = '/' . implode('', array_map(static fn (int $index): string => mb_chr(0x4E00 + ($index * 7919 % 20902)), range(0, 1799)));
+    $record = app(RecordSlugRedirectAction::class);
+    $resolve = app(ResolveSlugRedirectAction::class);
+
+    $record->execute($target, 'long', $path, 'old', '/old');
+    $record->execute($target, 'next', '/next', 'long', $path);
+
+    $redirect = $resolve->execute($path);
+    expect($redirect->destination_path)->toBe('/next')
+        ->and($resolve->execute('/old')->destination_path)->toBe('/next');
+
+    $duplicate = $redirect->replicate();
+    expect(fn () => $redirect->getConnection()->transaction(fn () => $duplicate->saveOrFail()))->toThrow(QueryException::class, '23P01');
+    expect(SlugRedirect::query()->where('source_path', $path)->count())->toBe(1);
 });
