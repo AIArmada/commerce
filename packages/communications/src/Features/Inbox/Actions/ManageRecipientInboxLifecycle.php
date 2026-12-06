@@ -10,6 +10,7 @@ use AIArmada\Communications\Platform\RecipientSnapshotRowGuard;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -22,14 +23,15 @@ final readonly class ManageRecipientInboxLifecycle
     {
         $this->transaction($recipient, function (Model $locked) use ($consume): void {
             $batch = [];
-            foreach ($this->query($locked)->lockForUpdate()->lazyById(100) as $row) {
+
+            $this->eachRow($this->query($locked)->lockForUpdate(), static function (NotificationInbox $row) use ($consume, &$batch): void {
                 $batch[] = $row->attributesToArray();
 
                 if (count($batch) === 100) {
                     $consume($batch);
                     $batch = [];
                 }
-            }
+            });
 
             if ($batch !== []) {
                 $consume($batch);
@@ -40,11 +42,11 @@ final readonly class ManageRecipientInboxLifecycle
     public function detach(Model $recipient): void
     {
         $this->transaction($recipient, function (Model $locked): void {
-            foreach ($this->query($locked)->lazyById(100) as $row) {
+            $this->eachRow($this->query($locked), static function (NotificationInbox $row): void {
                 if (! $row->delete()) {
                     throw new RuntimeException('Recipient inbox deletion was cancelled.');
                 }
-            }
+            });
         });
     }
 
@@ -104,6 +106,25 @@ final readonly class ManageRecipientInboxLifecycle
                 throw new RuntimeException('Recipient inbox restoration was cancelled.');
             }
         }
+    }
+
+    /**
+     * @param  Builder<NotificationInbox>  $query
+     * @param  Closure(NotificationInbox): void  $consume
+     */
+    private function eachRow(Builder $query, Closure $consume): void
+    {
+        $model = $query->getModel();
+
+        $query->toBase()->chunkById(100, static function (Collection $records) use ($model, $consume): void {
+            $preventsLazyLoading = $records->count() > 1 && Model::preventsLazyLoading();
+
+            foreach ($records as $record) {
+                $row = $model->newFromBuilder((array) $record);
+                $row->preventsLazyLoading = $preventsLazyLoading;
+                $consume($row);
+            }
+        });
     }
 
     /** @return Builder<NotificationInbox> */

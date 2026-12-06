@@ -360,12 +360,35 @@ it('captures and restores inbox history through bounded batches atomically', fun
 
         $action = app(ManageRecipientInboxLifecycle::class);
         $chunks = [];
-        $action->snapshot($recipient, static function (array $batch) use (&$chunks): void {
-            $chunks[] = $batch;
+        $references = [];
+        Event::listen('eloquent.retrieved: ' . NotificationInbox::class, static function (NotificationInbox $inbox) use (&$references): void {
+            $references[] = WeakReference::create($inbox);
         });
-        expect(array_map(count(...), $chunks))->toBe([100, 100, 5]);
+        $autoloading = Model::isAutomaticallyEagerLoadingRelationships();
+        $gcEnabled = gc_enabled();
+        Model::automaticallyEagerLoadRelationships();
+        gc_disable();
 
-        $action->detach($recipient);
+        try {
+            $action->snapshot($recipient, static function (array $batch) use (&$chunks): void {
+                $chunks[] = $batch;
+            });
+            expect(array_map(count(...), $chunks))->toBe([100, 100, 5])
+                ->and($references)->toHaveCount(205)
+                ->and(array_filter($references, static fn (WeakReference $reference): bool => $reference->get() !== null))->toBeEmpty();
+
+            $references = [];
+            $action->detach($recipient);
+            expect($references)->toHaveCount(205)
+                ->and(array_filter($references, static fn (WeakReference $reference): bool => $reference->get() !== null))->toBeEmpty()
+                ->and(Model::isAutomaticallyEagerLoadingRelationships())->toBeTrue();
+        } finally {
+            Model::automaticallyEagerLoadRelationships($autoloading);
+            if ($gcEnabled) {
+                gc_enable();
+            }
+        }
+
         $broken = static function () use ($chunks): Generator {
             yield from $chunks[0];
 
