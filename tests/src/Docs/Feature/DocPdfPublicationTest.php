@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\Docs\Contracts\PdfRenderer;
+use AIArmada\Docs\Data\PdfRenderOptions;
 use AIArmada\Docs\Enums\DocTemplateBlockType;
 use AIArmada\Docs\Features\Lifecycle\Actions\StoreDocumentPdf;
 use AIArmada\Docs\Features\Templates\Models\DocTemplate;
