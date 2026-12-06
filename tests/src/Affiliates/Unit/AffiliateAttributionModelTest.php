@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionActivity;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionLookup;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionRemoval;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionReportingReader;
 use AIArmada\Affiliates\Features\Attribution\Api\TouchpointReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
@@ -112,6 +114,29 @@ describe('AffiliateAttribution Model', function (): void {
             ->and($attribution->cart_identifier)->toBeNull()
             ->and($attribution->subject_instance)->toBe('share')
             ->and($attribution->cart_instance)->toBeNull();
+    });
+
+    it('prefers observed attributions over missing observation timestamps', function (): void {
+        $attributes = [
+            'affiliate_id' => $this->affiliate->id,
+            'affiliate_code' => $this->affiliate->code,
+            'cart_identifier' => 'null-ordering-cart',
+            'cart_instance' => 'default',
+            'voucher_code' => 'NULL-ORDERING',
+        ];
+        $observed = AffiliateAttribution::create([
+            ...$attributes,
+            'last_seen_at' => CarbonImmutable::now()->subHour(),
+            'source' => 'observed',
+        ]);
+        AffiliateAttribution::create([
+            ...$attributes,
+            'last_seen_at' => null,
+            'source' => 'unobserved',
+        ]);
+
+        expect(app(AttributionLookup::class)->attached('null-ordering-cart', 'default')?->id)->toBe($observed->id)
+            ->and(app(AttributionReportingReader::class)->latestForVoucher('null-ordering')?->source)->toBe('observed');
     });
 
     it('casts metadata as array', function (): void {

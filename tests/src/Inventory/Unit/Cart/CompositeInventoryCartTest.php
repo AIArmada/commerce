@@ -395,7 +395,7 @@ describe('composite cart inventory demand', function (): void {
         expect($validator->validateCart($cart))->toBeInstanceOf(CartValidationResult::class)
             ->and($validator->validateCart($cart)->isValid)->toBeTrue();
 
-        $this->inventoryService->getLevel($mouse, $this->location->id)?->update(['quantity_on_hand' => 4]);
+        $this->inventoryService->adjust($mouse, $this->location->id, 4);
 
         $result = $validator->validateCart($cart);
 

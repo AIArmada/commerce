@@ -11,6 +11,7 @@ use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
 use AIArmada\Inventory\Features\Replenishment\Models\InventorySupplierLeadtime;
 use AIArmada\Inventory\Features\Replenishment\Persistence\DemandForecastService;
 use AIArmada\Inventory\Features\Replenishment\Persistence\ReplenishmentService;
+use AIArmada\Inventory\Features\Stock\Actions\UpdateInventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 
@@ -386,7 +387,7 @@ it('uses fresh stock balances and rejects mismatched stock identities', function
     expect(fn () => $this->service->createSuggestion($other, $level->id))
         ->toThrow(InvalidArgumentException::class, 'does not belong');
 
-    $level->fresh()->update(['quantity_on_hand' => 4]);
+    app(UpdateInventoryLevel::class)->execute($level->fresh(), ['quantity_on_hand' => 4]);
     $suggestion = $this->service->createSuggestion($this->product, $level->id);
 
     expect($suggestion->current_stock)->toBe(4);

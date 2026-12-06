@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Enums\AlertStatus;
+use AIArmada\Inventory\Features\Stock\Actions\UpdateInventoryLevel;
 use AIArmada\Inventory\Features\Stock\Events\LowInventoryDetected;
 use AIArmada\Inventory\Features\Stock\Events\MaxStockExceeded;
 use AIArmada\Inventory\Features\Stock\Events\OutOfInventory;
@@ -193,7 +194,7 @@ describe('StockThresholdService', function (): void {
                 'alert_status' => AlertStatus::None->value,
             ]);
 
-            $level->fresh()->update(['quantity_on_hand' => 0]);
+            app(UpdateInventoryLevel::class)->execute($level->fresh(), ['quantity_on_hand' => 0]);
 
             expect($this->service->evaluateThresholds($level))->toBe(AlertStatus::OutOfStock);
             expect($level->fresh()->alert_status)->toBe(AlertStatus::OutOfStock->value);

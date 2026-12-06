@@ -42,6 +42,8 @@ it('normalizes generic venue space fields in the package writer', function (): v
         'venue_id' => '',
         'code' => '  ',
         'capacity' => '',
+        'status' => ' ',
+        'visibility' => null,
     ], $actor);
 
     expect($space->name)->toBe('Main Hall')
@@ -52,7 +54,13 @@ it('normalizes generic venue space fields in the package writer', function (): v
         ->and($space->status)->toBe('active')
         ->and($space->visibility)->toBe('public');
 
-    expect(fn () => $action->save($space->id, ['name' => '  '], $actor))->toThrow(ValidationException::class);
+    expect(fn () => $action->save($space->id, ['name' => '  '], $actor))->toThrow(ValidationException::class)
+        ->and(fn () => $action->save($space->id, ['status' => null], $actor))->toThrow(ValidationException::class);
+
+    $explicit = $action->save(null, ['name' => 'Private Hall', 'slug' => 'private-hall', 'status' => 'inactive', 'visibility' => 'private'], $actor);
+
+    expect($explicit->status)->toBe('inactive')
+        ->and($explicit->visibility)->toBe('private');
 });
 
 it('deletes selected venue spaces all or nothing', function (): void {

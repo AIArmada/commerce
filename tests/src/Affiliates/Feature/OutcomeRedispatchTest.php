@@ -341,7 +341,7 @@ test('a deadlock after saving the outcome retries with a fresh conversion', func
                 DB::connection()->getName(),
                 'insert into affiliate_fraud_signals',
                 [],
-                new PDOException('Deadlock found when trying to get lock', 40001),
+                new PDOException('deadlock detected', 40001),
             );
         }
     });

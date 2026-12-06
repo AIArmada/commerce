@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentGrowth\Resources\VariantResource\Tables;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentGrowth\Actions\DeleteSelectedVariants;
 use AIArmada\FilamentGrowth\Authorization\ExperimentAccess;
 use AIArmada\Growth\Enums\VariantStatus;
@@ -28,13 +29,12 @@ class VariantsTable
                     ->label('Experiment')
                     ->state(fn (Variant $record): string => VariantsTable::experimentName($record))
                     ->searchable(query: function (Builder $query, string $search): Builder {
-                        $operator = 'ilike';
+                        $experiments = OwnerUiScope::apply(Experiment::query());
+                        LikeSearch::whereLike($experiments, 'name', LikeSearch::contains($search));
 
                         return $query->whereIn(
                             $query->getModel()->qualifyColumn('experiment_id'),
-                            OwnerUiScope::apply(Experiment::query())
-                                ->where('name', $operator, '%' . $search . '%')
-                                ->select('id'),
+                            $experiments->select('id'),
                         );
                     }),
                 Tables\Columns\TextColumn::make('code')

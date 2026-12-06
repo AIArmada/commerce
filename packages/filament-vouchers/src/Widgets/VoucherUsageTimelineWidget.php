@@ -149,11 +149,10 @@ final class VoucherUsageTimelineWidget extends Widget
 
     private function distinctRedeemerCount(Builder $query): int
     {
-        $concat = "redeemed_by_type || '-' || redeemed_by_id";
-
         return (int) $query
+            ->whereNotNull('redeemed_by_type')
             ->whereNotNull('redeemed_by_id')
-            ->selectRaw("COUNT(DISTINCT {$concat}) as aggregate")
+            ->selectRaw('COUNT(DISTINCT (redeemed_by_type, redeemed_by_id)) as aggregate')
             ->value('aggregate');
     }
 

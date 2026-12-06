@@ -345,7 +345,7 @@ Exemption bulk mutations are revalidated server-side with `OwnerWriteGuard` usin
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | exemptable_type | Select | Yes | Model class (e.g., Customer) |
-| exemptable_id | Select | Yes | Entity ID (owner-scoped options) |
+| exemptable_id | Select | Yes | Entity ID (owner-scoped options, case-insensitive literal substring search) |
 | tax_zone_id | Select | No | Limit to specific zone (null = all) |
 | starts_at | DatePicker | No | Start of validity period |
 | expires_at | DatePicker | No | End of validity period |
