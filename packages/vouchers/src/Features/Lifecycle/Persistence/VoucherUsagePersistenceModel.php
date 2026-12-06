@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Vouchers\Features\Lifecycle\Persistence;
 
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherReferenceLock;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
+use LogicException;
 
 abstract class VoucherUsagePersistenceModel extends Model
 {
@@ -24,17 +24,15 @@ abstract class VoucherUsagePersistenceModel extends Model
             throw new InvalidArgumentException('Voucher usage cannot change its voucher identity.');
         }
 
+        if ($this->exists) {
+            return parent::save($options);
+        }
+
         return $this->getConnection()->transaction(function () use ($options, $voucherId): bool {
-            $voucher = (new Voucher)->setConnection($this->getConnectionName());
-
-            $parent = $this->getConnection()->table($voucher->getTable())
-                ->where('id', $voucherId)
-                ->lockForUpdate()
-                ->first(['id']);
-
-            if ($parent === null) {
-                throw (new ModelNotFoundException)->setModel(Voucher::class, [$voucherId]);
-            }
+            app(VoucherReferenceLock::class)->lockExisting(
+                $voucherId,
+                $this->getConnection()->getName() ?? throw new LogicException('Voucher usage requires a named connection.'),
+            );
 
             return parent::save($options);
         });
