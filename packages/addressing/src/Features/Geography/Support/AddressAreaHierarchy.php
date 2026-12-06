@@ -126,14 +126,14 @@ final class AddressAreaHierarchy
         }
     }
 
-    public static function validateParentCompatibility(AddressArea $parent, ?int $childLevel): ?string
+    public static function validateParentCompatibility(?int $parentLevel, ?int $childLevel): ?string
     {
-        if ($childLevel === null || $parent->level === null) {
+        if ($childLevel === null || $parentLevel === null) {
             return null;
         }
 
-        if ($parent->level >= $childLevel) {
-            return 'The parent area must be at a lower level (' . $parent->level . ') than this area (' . $childLevel . ').';
+        if ($parentLevel >= $childLevel) {
+            return 'The parent area must be at a lower level (' . $parentLevel . ') than this area (' . $childLevel . ').';
         }
 
         return null;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Addressing;
 
 use AIArmada\Addressing\AddressingServiceProvider;
+use AIArmada\Addressing\Contracts\AddressAreaSource;
 use AIArmada\Addressing\Contracts\CountryAddressAreaMetadataProvider;
 use AIArmada\Addressing\Contracts\CountryGeographyProvider;
 use AIArmada\Addressing\Contracts\CountryGeographySeeder;
@@ -17,6 +18,8 @@ use AIArmada\Addressing\Features\Geography\Models\AddressAreaRole;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Geography\Philippines\PhilippinesGeographyProvider;
+use AIArmada\Addressing\Support\ArrayAddressAreaSource;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use Illuminate\Database\DatabaseServiceProvider;
 use Illuminate\Events\EventServiceProvider;
@@ -153,9 +156,14 @@ abstract class AddressingGeographyTestCase extends Orchestra
      * @param  class-string  $providerClass
      * @return list<string>
      */
-    protected function seedProviderConsistently(string $providerClass): array
+    protected function seedProviderConsistently(string $providerClass, bool $fullScale = false): array
     {
         $provider = app($providerClass);
+
+        if ($provider instanceof PhilippinesGeographyProvider && ! $fullScale) {
+            $provider = $this->samplePhilippinesProvider($provider);
+            $this->app->instance($providerClass, $provider);
+        }
 
         if (! $provider instanceof CountryGeographyProvider || ! $provider instanceof CountryHierarchyProvider) {
             return ["{$providerClass} does not implement the geography provider contracts."];
@@ -204,6 +212,10 @@ abstract class AddressingGeographyTestCase extends Orchestra
             ->map(static fn (AddressAreaData $area): string => $area->sourceId)
             ->flip()
             ->all();
+
+        if ($provider instanceof PhilippinesGeographyProvider && $areaCount !== count($shipped)) {
+            $failures[] = "{$code}: {$areaCount} active areas persisted for " . count($shipped) . ' shipped areas.';
+        }
 
         $declaredRoles = $provider->areaRoles();
         $declaredNames = $provider->areaNames();
@@ -266,5 +278,57 @@ abstract class AddressingGeographyTestCase extends Orchestra
         }
 
         return $failures;
+    }
+
+    private function samplePhilippinesProvider(PhilippinesGeographyProvider $provider): PhilippinesGeographyProvider
+    {
+        $source = $provider->addressAreaSource();
+        $areas = $source->areas()->collect();
+        $byId = $areas->keyBy('sourceId');
+        $selected = $areas->where('level', 1)->keyBy('sourceId');
+
+        $examples = $areas->groupBy('type')->map(static fn ($group) => $group->first())->values();
+        $examples->push(
+            $byId->get('ph:sub_municipality:tondo-i-ii'),
+            $byId->get('ph:barangay:50th-district'),
+            $byId->get('ph:barangay:araceli:sto-nino'),
+            $byId->get('ph:barangay:abra-de-ilog:sta-maria'),
+            $byId->get('ph:barangay:city-of-calaca:san-rafael'),
+            $byId->get('ph:municipality:sanchez-mira'),
+        );
+
+        foreach ($examples as $area) {
+            if (! $area instanceof AddressAreaData) {
+                throw new RuntimeException('Missing representative Philippine geography area.');
+            }
+
+            while (! $selected->has($area->sourceId)) {
+                $selected->put($area->sourceId, $area);
+
+                if ($area->parentSourceId === null) {
+                    break;
+                }
+
+                $parent = $byId->get($area->parentSourceId);
+
+                if (! $parent instanceof AddressAreaData) {
+                    throw new RuntimeException("Missing Philippine parent [{$area->parentSourceId}].");
+                }
+
+                $area = $parent;
+            }
+        }
+
+        $sample = new ArrayAddressAreaSource($source->key(), $selected->values()->all());
+
+        return new class($sample) extends PhilippinesGeographyProvider
+        {
+            public function __construct(private readonly AddressAreaSource $sample) {}
+
+            public function addressAreaSource(): AddressAreaSource
+            {
+                return $this->sample;
+            }
+        };
     }
 }
