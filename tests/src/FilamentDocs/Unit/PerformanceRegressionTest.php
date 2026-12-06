@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Features\Approvals\Models\DocApproval;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Draft;
@@ -18,7 +18,7 @@ use AIArmada\FilamentDocs\Widgets\StatusBreakdownWidget;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function filamentDocs_countQueries(callable $callback): int
 {

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
@@ -18,7 +18,7 @@ use Filament\Tables\Table;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 afterEach(function (): void {
     Mockery::close();

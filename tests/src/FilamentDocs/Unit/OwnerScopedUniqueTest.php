@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Docs\Models\Doc;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Unique;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function filamentDocs_scopedDocNumberRule(): Unique
 {

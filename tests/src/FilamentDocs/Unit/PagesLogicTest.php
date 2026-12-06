@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
 use AIArmada\Docs\Features\Approvals\Models\DocApproval;
@@ -17,7 +17,7 @@ use AIArmada\FilamentDocs\Queries\AgingReport;
 use Carbon\CarbonImmutable;
 use Filament\Tables\Table;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('computes an aging summary across buckets', function (): void {
     Doc::factory()->create([
