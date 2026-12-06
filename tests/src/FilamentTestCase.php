@@ -33,7 +33,6 @@ use Filament\Forms\FormsServiceProvider;
 use Filament\Notifications\NotificationsServiceProvider;
 use Filament\Schemas\SchemasServiceProvider;
 use Filament\Tables\TablesServiceProvider;
-use Livewire\LivewireServiceProvider;
 
 abstract class FilamentTestCase extends TestCase
 {
@@ -43,7 +42,6 @@ abstract class FilamentTestCase extends TestCase
             BladeIconsServiceProvider::class,
             BladeHeroiconsServiceProvider::class,
             LivewireTestingServiceProvider::class,
-            LivewireServiceProvider::class,
             \Filament\Support\SupportServiceProvider::class,
             ActionsServiceProvider::class,
             SchemasServiceProvider::class,
@@ -51,7 +49,7 @@ abstract class FilamentTestCase extends TestCase
             TablesServiceProvider::class,
             FilamentServiceProvider::class,
             NotificationsServiceProvider::class,
-            ...$this->getCorePackageProviders($app),
+            ...parent::getPackageProviders($app),
             FilamentEngagementServiceProvider::class,
             FilamentEventsServiceProvider::class,
             FilamentDocsServiceProvider::class,

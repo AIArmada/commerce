@@ -144,6 +144,7 @@ pest()->extend(FilamentTestCase::class)->in(
     'src/FilamentEngagement',
     'src/FilamentCart',
     'src/FilamentCashier',
+    'src/FilamentChip',
     'src/FilamentContacting',
     'src/FilamentGrowth',
     'src/FilamentAuthz',
@@ -173,12 +174,12 @@ pest()->extend(TestCase::class)->in(
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Growth', $filamentIntegrationTests),
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Vouchers', $lightweightTests),
     'src/Customers',
-    ...array_values(array_diff(glob(__DIR__ . '/src/Orders/*Test.php') ?: [], $filamentIntegrationTests)),
+    ...commerceHarnessTestFiles(__DIR__ . '/src/Orders/*Test.php', $filamentIntegrationTests),
     'src/Pricing',
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Promotions', $lightweightTests),
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Shipping', $lightweightTests),
     'src/Support',
-    ...array_values(array_diff(glob(__DIR__ . '/src/Communications/*Test.php') ?: [], $filamentIntegrationTests)),
+    ...commerceHarnessTestFiles(__DIR__ . '/src/Communications/*Test.php', $filamentIntegrationTests),
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Moderation', $lightweightTests),
     'src/References',
     'src/Links',
@@ -260,6 +261,17 @@ pest()->extend(AddressingDatabaseTestCase::class)->in(
     'src/Addressing/AddressAreaSearchTest.php',
     'src/Addressing/OwnerScopingTest.php',
 );
+
+function commerceHarnessTestFiles(string $pattern, array $excluded): array
+{
+    $files = glob($pattern, GLOB_ERR);
+
+    if ($files === false) {
+        throw new RuntimeException('Cannot enumerate test harness files: ' . $pattern);
+    }
+
+    return array_values(array_diff($files, $excluded));
+}
 
 function commerceDatabaseHarnessPaths(string $directory, array $excluded): array
 {

@@ -27,27 +27,6 @@ use AIArmada\Docs\DocsServiceProvider;
 use AIArmada\Docs\Numbering\Strategies\DefaultNumberStrategy;
 use AIArmada\Engagement\EngagementServiceProvider;
 use AIArmada\Events\EventsServiceProvider;
-use AIArmada\Filament\Communications\FilamentCommunicationsServiceProvider;
-use AIArmada\FilamentAddressing\FilamentAddressingServiceProvider;
-use AIArmada\FilamentAffiliateNetwork\FilamentAffiliateNetworkServiceProvider;
-use AIArmada\FilamentAffiliates\FilamentAffiliatesServiceProvider;
-use AIArmada\FilamentAuthz\FilamentAuthzServiceProvider;
-use AIArmada\FilamentCart\FilamentCartServiceProvider;
-use AIArmada\FilamentCashier\FilamentCashierServiceProvider;
-use AIArmada\FilamentChip\FilamentChipServiceProvider;
-use AIArmada\FilamentContacting\FilamentContactingServiceProvider;
-use AIArmada\FilamentDocs\FilamentDocsServiceProvider;
-use AIArmada\FilamentEngagement\FilamentEngagementServiceProvider;
-use AIArmada\FilamentEvents\FilamentEventsServiceProvider;
-use AIArmada\FilamentGrowth\FilamentGrowthServiceProvider;
-use AIArmada\FilamentLinks\FilamentLinksServiceProvider;
-use AIArmada\FilamentReferences\FilamentReferencesServiceProvider;
-use AIArmada\FilamentRewards\FilamentRewardsServiceProvider;
-use AIArmada\FilamentSeating\FilamentSeatingServiceProvider;
-use AIArmada\FilamentShipping\FilamentShippingServiceProvider;
-use AIArmada\FilamentSignals\FilamentSignalsServiceProvider;
-use AIArmada\FilamentTicketing\FilamentTicketingServiceProvider;
-use AIArmada\FilamentVouchers\FilamentVouchersServiceProvider;
 use AIArmada\Growth\GrowthServiceProvider;
 use AIArmada\Jnt\JntServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
@@ -69,16 +48,8 @@ use AIArmada\Ticketing\TicketingServiceProvider;
 use AIArmada\Vouchers\Facades\Voucher;
 use AIArmada\Vouchers\VoucherServiceProvider;
 use BackedEnum;
-use BladeUI\Heroicons\BladeHeroiconsServiceProvider;
-use BladeUI\Icons\BladeIconsServiceProvider;
 use DateInterval;
 use DateTimeInterface;
-use Filament\Actions\ActionsServiceProvider;
-use Filament\FilamentServiceProvider;
-use Filament\Forms\FormsServiceProvider;
-use Filament\Notifications\NotificationsServiceProvider;
-use Filament\Schemas\SchemasServiceProvider;
-use Filament\Tables\TablesServiceProvider;
 use Illuminate\Cache\CacheServiceProvider;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\DatabaseServiceProvider;
@@ -169,88 +140,12 @@ abstract class TestCase extends Orchestra
             EventServiceProvider::class,
             SessionServiceProvider::class,
             ViewServiceProvider::class,
-            BladeIconsServiceProvider::class,
-            BladeHeroiconsServiceProvider::class,
             HashServiceProvider::class,
             CacheServiceProvider::class,
             DatabaseServiceProvider::class,
             TranslationServiceProvider::class,
             ValidationServiceProvider::class,
-            LivewireTestingServiceProvider::class,
             LivewireServiceProvider::class,
-            \Filament\Support\SupportServiceProvider::class,
-            ActionsServiceProvider::class,
-            SchemasServiceProvider::class,
-            FormsServiceProvider::class,
-            TablesServiceProvider::class,
-            FilamentServiceProvider::class,
-            NotificationsServiceProvider::class,
-            CartServiceProvider::class,
-            CheckoutServiceProvider::class,
-            ChipServiceProvider::class,
-            JntServiceProvider::class,
-            DocsServiceProvider::class,
-            EventsServiceProvider::class,
-            EngagementServiceProvider::class,
-            FilamentEngagementServiceProvider::class,
-            FilamentEventsServiceProvider::class,
-            SignalsServiceProvider::class,
-            GrowthServiceProvider::class,
-            FilamentDocsServiceProvider::class,
-            FilamentSignalsServiceProvider::class,
-            FilamentGrowthServiceProvider::class,
-            ContactingServiceProvider::class,
-            FilamentContactingServiceProvider::class,
-            CustomersServiceProvider::class,
-            VoucherServiceProvider::class,
-            FilamentCartServiceProvider::class,
-            FilamentChipServiceProvider::class,
-            PermissionServiceProvider::class,
-            SluggableServiceProvider::class,
-            AuthzServiceProvider::class,
-            FilamentAuthzServiceProvider::class,
-            FilamentRewardsServiceProvider::class,
-            FilamentVouchersServiceProvider::class,
-            AddressingServiceProvider::class,
-            AffiliatesServiceProvider::class,
-            FilamentAffiliatesServiceProvider::class,
-            AffiliateNetworkServiceProvider::class,
-            FilamentAffiliateNetworkServiceProvider::class,
-            FilamentAddressingServiceProvider::class,
-            ShippingServiceProvider::class,
-            ProductsServiceProvider::class,
-            SeatingServiceProvider::class,
-            CommunicationsServiceProvider::class,
-            FilamentCommunicationsServiceProvider::class,
-            ModerationServiceProvider::class,
-            ReferencesServiceProvider::class,
-            FilamentReferencesServiceProvider::class,
-            RewardsServiceProvider::class,
-            LinksServiceProvider::class,
-            FilamentLinksServiceProvider::class,
-            FilamentShippingServiceProvider::class,
-            FilamentCashierServiceProvider::class,
-            TicketingServiceProvider::class,
-            FilamentSeatingServiceProvider::class,
-            FilamentTicketingServiceProvider::class,
-            TestPanelProvider::class,
-        ];
-    }
-
-    protected function getCorePackageProviders($app): array
-    {
-        return [
-            LaravelDataServiceProvider::class,
-            LaravelSettingsServiceProvider::class,
-            SupportServiceProvider::class,
-            EventServiceProvider::class,
-            SessionServiceProvider::class,
-            ViewServiceProvider::class,
-            HashServiceProvider::class,
-            CacheServiceProvider::class,
-            DatabaseServiceProvider::class,
-            TranslationServiceProvider::class,
-            ValidationServiceProvider::class,
             CartServiceProvider::class,
             CheckoutServiceProvider::class,
             ChipServiceProvider::class,
