@@ -138,7 +138,7 @@ class EventUpdate extends Model
      */
     public function items(): HasMany
     {
-        return $this->hasMany(EventUpdateItem::class);
+        return $this->hasMany(EventUpdateItem::class, 'event_update_id');
     }
 
     protected static function newFactory(): EventUpdateFactory

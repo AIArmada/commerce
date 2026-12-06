@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\DeleteReports;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\UpdateReport;
 use AIArmada\CommerceSupport\Features\Reporting\Api\ReportSeverity;
 use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use AIArmada\CommerceSupport\Features\Reporting\Models\Report;
@@ -22,6 +25,7 @@ beforeEach(function (): void {
         $table->string('reportable_id');
         $table->string('reporter_type')->nullable();
         $table->string('reporter_id')->nullable();
+        $table->string('reporter_fingerprint', 128)->nullable();
         $table->string('report_type');
         $table->string('status');
         $table->string('severity');
@@ -30,10 +34,10 @@ beforeEach(function (): void {
         $table->string('reviewed_by_type')->nullable();
         $table->string('reviewed_by_id')->nullable();
         $table->timestampTz('reported_at')->nullable();
-        $table->timestampTz('reviewed_at')->nullable();
+        $table->timestampTz('triaged_at')->nullable();
         $table->timestampTz('resolved_at')->nullable();
-        $table->timestampTz('rejected_at')->nullable();
-        $table->timestampTz('archived_at')->nullable();
+        $table->timestampTz('dismissed_at')->nullable();
+        $table->timestampTz('last_state_change_at')->nullable();
         $table->text('resolution')->nullable();
         $table->text('internal_notes')->nullable();
         $table->jsonb('metadata')->nullable();
@@ -109,13 +113,14 @@ it('transitions reports through an authorized action', function (): void {
     expect($report->status)->toBe(ReportStatus::Open)
         ->and($report->reported_at)->not->toBeNull();
 
-    expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::UnderReview, $reviewer))->toBeTrue();
+    expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Triaged, $reviewer, 'assigned for review'))->toBeTrue();
 
     $report->refresh();
 
-    expect($report->status)->toBe(ReportStatus::UnderReview)
+    expect($report->status)->toBe(ReportStatus::Triaged)
         ->and($report->reviewed_by_type)->toBe($reviewer->getMorphClass())
-        ->and($report->reviewed_at)->not->toBeNull();
+        ->and($report->triaged_at)->not->toBeNull()
+        ->and($report->resolution)->toBe('assigned for review');
 
     expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Resolved, $reviewer, 'confirmed spam'))->toBeTrue();
 
@@ -146,5 +151,64 @@ it('rejects unauthorized review and preserves the first terminal transition', fu
         ->and($report->fresh()->resolution)->toBe('confirmed')
         ->and($report->fresh()->resolved_at->equalTo($resolvedAt))->toBeTrue();
 
-    expect(fn () => $action->execute($id, ReportStatus::Rejected, $reviewer))->toThrow(DomainException::class);
+    expect(fn () => $action->execute($id, ReportStatus::Dismissed, $reviewer))->toThrow(DomainException::class);
+});
+
+it('reopens a report without erasing the original terminal timestamp', function (): void {
+    $reviewer = User::factory()->create();
+    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+
+    $report = new Report(['report_type' => 'spam']);
+    $report->reportable()->associate($reviewer);
+    $report->saveOrFail();
+    $action = app(TransitionReport::class);
+    $id = (string) $report->getKey();
+    $action->execute($id, ReportStatus::Dismissed, $reviewer, 'dismissed');
+    expect($report->fresh()->reviewed_by_id)->toBe((string) $reviewer->getKey());
+    $terminalAt = $report->fresh()->dismissed_at;
+
+    $action->execute($id, ReportStatus::Open, $reviewer);
+
+    expect($report->fresh()->status)->toBe(ReportStatus::Open)
+        ->and($report->fresh()->dismissed_at->equalTo($terminalAt))->toBeTrue()
+        ->and($report->fresh()->resolution)->toBeNull()
+        ->and($report->fresh()->reviewed_by_id)->toBeNull()
+        ->and($report->fresh()->reviewed_by_type)->toBeNull()
+        ->and($report->fresh()->last_state_change_at)->not->toBeNull();
+});
+
+class HostWorkflowReport extends Report {}
+
+it('uses the host report model for creation and authorized transitions', function (): void {
+    app()->bind(Report::class, HostWorkflowReport::class);
+    $reviewer = User::factory()->create();
+    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer) && $report instanceof HostWorkflowReport);
+
+    $report = app(CreateReport::class)->execute($reviewer, $reviewer, ['report_type' => 'spam']);
+
+    expect($report)->toBeInstanceOf(HostWorkflowReport::class)
+        ->and(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Triaged, $reviewer))->toBeTrue()
+        ->and($report->fresh()->status)->toBe(ReportStatus::Triaged);
+});
+
+it('updates report content and actor associations only through the authorized writer', function (): void {
+    $reviewer = User::factory()->create();
+    $reporter = User::factory()->create();
+    $outsider = User::factory()->create();
+    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+    $report = app(CreateReport::class)->execute($reviewer, $reporter, ['report_type' => 'spam'], reporterFingerprint: 'fingerprint');
+    $id = (string) $report->getKey();
+
+    expect(fn () => app(UpdateReport::class)->execute($id, $outsider, $reporter, null, ['report_type' => 'other']))->toThrow(AuthorizationException::class);
+
+    $updated = app(UpdateReport::class)->execute($id, $reviewer, $reporter, null, ['report_type' => 'other', 'status' => 'resolved']);
+
+    expect($updated->status)->toBe(ReportStatus::Open)
+        ->and($updated->report_type)->toBe('other')
+        ->and($updated->reporter_id)->toBeNull()
+        ->and($updated->reporter_type)->toBeNull()
+        ->and($updated->reportable_id)->toBe((string) $reporter->getKey())
+        ->and($updated->reporter_fingerprint)->toBe('fingerprint')
+        ->and(app(DeleteReports::class)->execute([$id, $id]))->toBe(1)
+        ->and(Report::query()->whereKey($id)->exists())->toBeFalse();
 });

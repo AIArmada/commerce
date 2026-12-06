@@ -16,7 +16,10 @@ final readonly class RecordModerationAction
 {
     public function __construct(private ModerationModelGuard $guard) {}
 
-    /** @param array<array-key, mixed>|null $metadata */
+    /**
+     * @param  array<array-key, mixed>|null  $metadata
+     * @param  class-string<ModerationAction>  $modelClass
+     */
     public function execute(
         Model $actionable,
         ModerationActionType $type,
@@ -24,6 +27,7 @@ final readonly class RecordModerationAction
         ?Model $actionedBy = null,
         ?array $metadata = null,
         ?string $notes = null,
+        string $modelClass = ModerationAction::class,
     ): ModerationAction {
         $reason = mb_trim($reason);
 
@@ -40,20 +44,20 @@ final readonly class RecordModerationAction
         }
 
         $this->guard->validatePayload($notes, $metadata);
-        $connection = (new ModerationAction)->getConnection();
+        $connection = (new $modelClass)->getConnection();
 
         if ($actionable->getConnection() !== $connection) {
             throw new LogicException('Recording moderation requires a shared database connection with the target.');
         }
 
-        return $connection->transaction(function () use ($actionable, $actionedBy, $type, $reason, $notes, $metadata): ModerationAction {
+        return $connection->transaction(function () use ($actionable, $actionedBy, $type, $reason, $notes, $metadata, $modelClass): ModerationAction {
             $this->guard->validateTarget($actionable, lockForUpdate: true);
 
             if ($actionedBy !== null) {
                 $this->guard->validateActor($actionedBy);
             }
 
-            $record = new ModerationAction([
+            $record = new $modelClass([
                 'actionable_type' => $actionable->getMorphClass(),
                 'actionable_id' => $actionable->getKey(),
                 'actioned_by_type' => $actionedBy?->getMorphClass(),

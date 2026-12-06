@@ -11,6 +11,9 @@ use AIArmada\Engagement\Contracts\Reactable;
 use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Contracts\Shareable;
 use AIArmada\Engagement\Features\Interactions\Api\WritesInteractionRecords;
+use AIArmada\Engagement\Features\Interactions\Data\ActorInteractionSelection;
+use AIArmada\Engagement\Features\Interactions\Data\CreatedInteractionData;
+use AIArmada\Engagement\Features\Interactions\Data\InteractionRemovalResult;
 use AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollection;
@@ -18,6 +21,7 @@ use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Features\Interactions\Models\Reaction;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Engagement\Features\Interactions\Models\Share;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class ManageInteractionsAction implements WritesInteractionRecords
 {
@@ -29,6 +33,75 @@ final readonly class ManageInteractionsAction implements WritesInteractionRecord
         private CreateShareAction $createShare,
         private ManageBookmarkCollectionItemsAction $manageBookmarkCollectionItems,
     ) {}
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return CreatedInteractionData<Follow>
+     */
+    public function followResult(CanInteract $actor, Followable $subject, array $options = []): CreatedInteractionData
+    {
+        $record = $this->follow($actor, $subject, $options);
+
+        return new CreatedInteractionData($record, $record->wasRecentlyCreated);
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return CreatedInteractionData<Bookmark>
+     */
+    public function bookmarkResult(CanInteract $actor, Bookmarkable $subject, array $options = []): CreatedInteractionData
+    {
+        $record = $this->bookmark($actor, $subject, $options);
+
+        return new CreatedInteractionData($record, $record->wasRecentlyCreated);
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return CreatedInteractionData<Response>
+     */
+    public function responseResult(CanInteract $actor, Respondable $subject, string $responseType, array $options = []): CreatedInteractionData
+    {
+        $record = $this->respond($actor, $subject, $responseType, $options);
+
+        return new CreatedInteractionData($record, $record->wasRecentlyCreated);
+    }
+
+    public function unfollowResult(CanInteract $actor, Followable $subject): InteractionRemovalResult
+    {
+        return InteractionRemovalResult::fromRemoval($this->unfollow($actor, $subject));
+    }
+
+    public function removeBookmarkResult(CanInteract $actor, Bookmarkable $subject): InteractionRemovalResult
+    {
+        return InteractionRemovalResult::fromRemoval($this->removeBookmark($actor, $subject));
+    }
+
+    public function cancelResponseResult(CanInteract $actor, Respondable $subject, ?string $responseType = null): InteractionRemovalResult
+    {
+        return InteractionRemovalResult::fromRemoval($this->cancelResponse($actor, $subject, responseType: $responseType));
+    }
+
+    public function detachActor(Model & CanInteract $actor, ActorInteractionSelection $selection): void
+    {
+        $bookmarkIds = array_values(Bookmark::query()->forOwner()->forBookmarker($actor)
+            ->whereIn('bookmarkable_type', $selection->bookmarkableTypes)
+            ->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
+
+        $this->manageBookmarkCollectionItems->detachForBookmarks($bookmarkIds);
+        $this->manageBookmarks->detachForActor($actor, $selection);
+        $this->manageFollows->detachForActor($actor, $selection);
+        $this->manageResponses->detachForActor($actor, $selection);
+    }
+
+    /** @param array{follows: list<array<string, mixed>>, bookmarks: list<array<string, mixed>>, responses: list<array<string, mixed>>, collection_items: list<array<string, mixed>>} $snapshot */
+    public function restoreActor(Model & CanInteract $actor, ActorInteractionSelection $selection, array $snapshot): void
+    {
+        $this->manageFollows->restoreForActor($actor, $selection, $snapshot['follows']);
+        $this->manageBookmarks->restoreForActor($actor, $selection, $snapshot['bookmarks']);
+        $this->manageResponses->restoreForActor($actor, $selection, $snapshot['responses']);
+        $this->manageBookmarkCollectionItems->restoreForActor($actor, $snapshot['collection_items']);
+    }
 
     /** @param array<string, mixed> $options */
     public function follow(CanInteract $actor, Followable $subject, array $options = []): Follow

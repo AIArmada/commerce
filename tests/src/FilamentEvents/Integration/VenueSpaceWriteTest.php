@@ -31,6 +31,30 @@ it('validates capacity and actor when saving venue spaces', function (): void {
     expect($action->delete($space->id, $actor))->toBeTrue();
 });
 
+it('normalizes generic venue space fields in the package writer', function (): void {
+    $actor = User::factory()->create();
+    Gate::define('manageSharedEventCatalog', fn (User $user): bool => $user->is($actor));
+    $action = app(ManageVenueSpaceAction::class);
+
+    $space = $action->save(null, [
+        'name' => '  Main Hall  ',
+        'slug' => '  main-hall  ',
+        'venue_id' => '',
+        'code' => '  ',
+        'capacity' => '',
+    ], $actor);
+
+    expect($space->name)->toBe('Main Hall')
+        ->and($space->slug)->toBe('main-hall')
+        ->and($space->venue_id)->toBeNull()
+        ->and($space->code)->toBeNull()
+        ->and($space->capacity)->toBeNull()
+        ->and($space->status)->toBe('active')
+        ->and($space->visibility)->toBe('public');
+
+    expect(fn () => $action->save($space->id, ['name' => '  '], $actor))->toThrow(ValidationException::class);
+});
+
 it('deletes selected venue spaces all or nothing', function (): void {
     $actor = User::factory()->create();
     Gate::define('manageSharedEventCatalog', fn (User $user): bool => $user->is($actor));
