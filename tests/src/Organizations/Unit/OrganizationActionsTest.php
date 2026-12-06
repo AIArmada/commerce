@@ -45,25 +45,6 @@ it('creates a private organization with exactly one owner', function (): void {
         ->and($organization->ownerMember()->first()?->is($creator))->toBeTrue();
 });
 
-it('transfers ownership transactionally and protects the final owner', function (): void {
-    $creator = User::factory()->create();
-    $newOwner = User::factory()->create();
-    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Transferable Circle']);
-
-    AddMemberAction::make()->handle($organization, $newOwner, MemberRole::Admin);
-    TransferOrganizationOwnershipAction::make()->handle($organization, $creator, $newOwner);
-
-    $organization->refresh();
-
-    expect($organization->ownerMember()->first()?->is($newOwner))->toBeTrue()
-        ->and($organization->created_by)->toBe($creator->getKey())
-        ->and($organization->members()->whereKey($creator->getKey())->first()?->pivot?->role)
-        ->toBe(MemberRole::Admin->spatieRoleName());
-
-    expect(fn () => RemoveMemberAction::make()->handle($organization, $newOwner))
-        ->toThrow(AuthorizationException::class, 'Transfer organization ownership');
-});
-
 it('rejects an ownership transfer to a non-member target', function (): void {
     $creator = User::factory()->create();
     $outsider = User::factory()->create();
@@ -94,7 +75,9 @@ it('transitions visibility without changing lifecycle status', function (): void
         ->and($organization->published_at)->not->toBeNull();
 
     MakeOrganizationPrivateAction::make()->handle($organization, $creator);
-    expect($organization->fresh()->visibility)->toBe(OrganizationVisibility::Private);
+    expect($organization->fresh()->visibility)->toBe(OrganizationVisibility::Private)
+        ->and($organization->fresh()->status)->toBe(OrganizationStatus::Active)
+        ->and($organization->fresh()->published_at)->toBeNull();
 });
 
 it('retains terminal lifecycle timestamps after restoration', function (): void {
@@ -132,7 +115,7 @@ it('allows an explicit global route override', function (): void {
     expect($result)->toBe('ok');
 });
 
-it('protects a transferred owner from generic membership demotion and removal', function (): void {
+it('transfers ownership transactionally and protects the new owner against stale membership mutations', function (): void {
     $creator = User::factory()->create();
     $target = User::factory()->create();
     $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Protected Owner']);
@@ -140,6 +123,14 @@ it('protects a transferred owner from generic membership demotion and removal', 
     $stale = $organization->fresh();
 
     TransferOrganizationOwnershipAction::make()->handle($organization, $creator, $target);
+    $organization->refresh();
+
+    expect($organization->created_by)->toBe($creator->getKey())
+        ->and($organization->members()->whereKey($creator->getKey())->first()?->pivot?->role)
+        ->toBe(MemberRole::Admin->spatieRoleName());
+
+    expect(fn () => RemoveMemberAction::make()->handle($organization, $target))
+        ->toThrow(AuthorizationException::class, 'Transfer organization ownership');
 
     expect(fn () => AddMemberAction::make()->handle($stale, $target, MemberRole::Admin))
         ->toThrow(AuthorizationException::class)

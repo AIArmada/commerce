@@ -17,320 +17,87 @@ describe('Price Model - Extended Tests', function (): void {
             ->and(in_array(Auditable::class, class_implements(Price::class), true))->toBeTrue();
     });
 
-    describe('getTable', function (): void {
-        it('returns configured table name', function (): void {
-            $price = new Price;
+    it('evaluates date restrictions on models and in the active query scope', function (): void {
+        $priceList = PriceList::create([
+            'name' => 'Test List',
+            'slug' => 'scope-test-' . uniqid(),
+            'currency' => 'MYR',
+            'is_active' => true,
+        ]);
 
-            expect($price->getTable())->toBe(config('pricing.database.tables.prices', 'prices'));
-        });
+        $now = Carbon::now();
+        $prices = [];
+
+        foreach ([
+            'unrestricted' => [],
+            'current' => ['starts_at' => $now->copy()->subDay(), 'ends_at' => $now->copy()->addDay()],
+            'future' => ['starts_at' => $now->copy()->addDay()],
+            'expired' => ['starts_at' => $now->copy()->subWeek(), 'ends_at' => $now->copy()->subDay()],
+            'open-expired' => ['ends_at' => $now->copy()->subDay()],
+        ] as $state => $dates) {
+            $prices[$state] = Price::create([
+                'price_list_id' => $priceList->id,
+                'priceable_type' => 'TestProduct',
+                'priceable_id' => (string) Str::uuid(),
+                'amount' => 5000,
+                'currency' => 'MYR',
+                ...$dates,
+            ]);
+        }
+
+        expect($prices['unrestricted']->isActive())->toBeTrue()
+            ->and($prices['current']->isActive())->toBeTrue()
+            ->and($prices['future']->isActive())->toBeFalse()
+            ->and($prices['expired']->isActive())->toBeFalse()
+            ->and($prices['open-expired']->isActive())->toBeFalse();
+
+        $activeIds = Price::where('price_list_id', $priceList->id)->active()->pluck('id')->all();
+
+        expect($activeIds)->toHaveCount(2)
+            ->toContain($prices['unrestricted']->id, $prices['current']->id);
     });
 
-    describe('isActive', function (): void {
-        it('returns true when price has no date restrictions', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
+    it('calculates discounts only when the comparison amount is greater', function (): void {
+        $priceList = PriceList::create([
+            'name' => 'Test List',
+            'slug' => 'test-disc-' . uniqid(),
+            'currency' => 'MYR',
+            'is_active' => true,
+        ]);
 
+        foreach ([[10000, true, 20.0], [null, false, null], [8000, false, null]] as [$compareAmount, $hasDiscount, $percentage]) {
             $price = Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => 'TestProduct',
                 'priceable_id' => (string) Str::uuid(),
-                'amount' => 5000,
+                'amount' => 8000,
+                'compare_amount' => $compareAmount,
                 'currency' => 'MYR',
-            ]);
+            ])->refresh();
 
-            expect($price->isActive())->toBeTrue();
-        });
-
-        it('returns true when within date range', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-active-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 5000,
-                'currency' => 'MYR',
-                'starts_at' => Carbon::now()->subDay(),
-                'ends_at' => Carbon::now()->addDay(),
-            ]);
-
-            expect($price->isActive())->toBeTrue();
-        });
-
-        it('returns false when before start date', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-future-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 5000,
-                'currency' => 'MYR',
-                'starts_at' => Carbon::now()->addDay(),
-            ]);
-
-            expect($price->isActive())->toBeFalse();
-        });
-
-        it('returns false when after end date', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-expired-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 5000,
-                'currency' => 'MYR',
-                'starts_at' => Carbon::now()->subWeek(),
-                'ends_at' => Carbon::now()->subDay(),
-            ]);
-
-            expect($price->isActive())->toBeFalse();
-        });
+            expect($price->hasDiscount())->toBe($hasDiscount)
+                ->and($price->amount)->toBe(8000)
+                ->and($price->compare_amount)->toBe($compareAmount)
+                ->and($price->priceList)->toBeInstanceOf(PriceList::class)
+                ->and($price->priceList->id)->toBe($priceList->id)
+                ->and($price->getDiscountPercentage())->toBe($percentage);
+        }
     });
 
-    describe('hasDiscount', function (): void {
-        it('returns true when compare_amount is greater than amount', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-disc-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
+    it('formats minor-unit prices in their own currencies', function (): void {
+        foreach ([
+            ['MYR', 9999, 'RM99.99'],
+            ['USD', 5000, '$50.00'],
+            ['SGD', 3000, 'S$30.00'],
+            ['THB', 10000, '฿100.00'],
+        ] as [$currency, $amount, $expected]) {
+            $price = new Price(['amount' => $amount, 'currency' => $currency]);
 
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 8000,
-                'compare_amount' => 10000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->hasDiscount())->toBeTrue();
-        });
-
-        it('returns false when no compare_amount', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-no-disc-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 8000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->hasDiscount())->toBeFalse();
-        });
-
-        it('returns false when compare_amount equals amount', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-eq-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 8000,
-                'compare_amount' => 8000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->hasDiscount())->toBeFalse();
-        });
-    });
-
-    describe('getDiscountPercentage', function (): void {
-        it('returns percentage when on discount', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-pct-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 8000,
-                'compare_amount' => 10000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->getDiscountPercentage())->toBe(20.0);
-        });
-
-        it('returns null when not on discount', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-no-pct-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 8000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->getDiscountPercentage())->toBeNull();
-        });
-    });
-
-    describe('getFormattedAmount', function (): void {
-        it('formats MYR correctly', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-fmt-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 9999,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->getFormattedAmount())->toBe('RM99.99');
-        });
-
-        it('formats USD correctly', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-usd-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 5000,
-                'currency' => 'USD',
-            ]);
-
-            expect($price->getFormattedAmount())->toBe('$50.00');
-        });
-
-        it('formats SGD correctly', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-sgd-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 3000,
-                'currency' => 'SGD',
-            ]);
-
-            expect($price->getFormattedAmount())->toBe('S$30.00');
-        });
-
-        it('formats unknown currency with code', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'test-thb-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 10000,
-                'currency' => 'THB',
-            ]);
-
-            expect($price->getFormattedAmount())->toBe('฿100.00');
-        });
+            expect($price->getFormattedAmount())->toBe($expected);
+        }
     });
 
     describe('scopes', function (): void {
-        it('can filter active prices', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Test List',
-                'slug' => 'scope-test-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            $activeId = (string) Str::uuid();
-
-            Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => $activeId,
-                'amount' => 5000,
-                'currency' => 'MYR',
-            ]);
-
-            Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 5000,
-                'currency' => 'MYR',
-                'starts_at' => Carbon::now()->addWeek(),
-            ]);
-
-            Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 5000,
-                'currency' => 'MYR',
-                'ends_at' => Carbon::now()->subDay(),
-            ]);
-
-            $activePrices = Price::where('price_list_id', $priceList->id)->active()->get();
-
-            expect($activePrices)->toHaveCount(1)
-                ->and($activePrices->first()->priceable_id)->toBe($activeId);
-        });
-
         it('can filter by quantity', function (): void {
             $priceList = PriceList::create([
                 'name' => 'Test List',
@@ -364,39 +131,11 @@ describe('Price Model - Extended Tests', function (): void {
         });
     });
 
-    describe('relationships', function (): void {
-        it('belongs to price list', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Related List',
-                'slug' => 'related-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
+    it('has the expected price defaults', function (): void {
+        $price = new Price;
 
-            $price = Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 5000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($price->priceList)->toBeInstanceOf(PriceList::class)
-                ->and($price->priceList->id)->toBe($priceList->id);
-        });
-    });
-
-    describe('default attributes', function (): void {
-        it('has default min_quantity of 1', function (): void {
-            $price = new Price;
-
-            expect($price->min_quantity)->toBe(1);
-        });
-
-        it('has default currency of MYR', function (): void {
-            $price = new Price;
-
-            expect($price->currency)->toBe('MYR');
-        });
+        expect($price->min_quantity)->toBe(1)
+            ->and($price->currency)->toBe('MYR')
+            ->and($price->getTable())->toBe(config('pricing.database.tables.prices', 'prices'));
     });
 });

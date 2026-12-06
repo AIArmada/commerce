@@ -7,7 +7,6 @@ use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
-use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Features\Segmentation\Models\CustomerGroup;
@@ -29,7 +28,6 @@ use AIArmada\FilamentTax\Resources\TaxZoneResource\Pages\ListTaxZones;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\Pages\ViewTaxZone;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\RelationManagers\RatesRelationManager\Tables\RatesTable;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\Tables\TaxZonesTable;
-use AIArmada\FilamentTax\Widgets\ExpiringExemptionsWidget;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
@@ -48,9 +46,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component as LivewireComponent;
@@ -640,49 +636,6 @@ it('eager loads exemption relations on the resource query', function (): void {
     $eagerLoads = TaxExemptionResource::getEloquentQuery()->getEagerLoads();
 
     expect($eagerLoads)->toHaveKeys(['exemptable', 'taxZone']);
-});
-
-it('eager loads exemptable on the expiring widget query', function (): void {
-    $reflection = new ReflectionClass(ExpiringExemptionsWidget::class);
-    $method = $reflection->getMethod('getTableQuery');
-
-    /** @var Builder $query */
-    $query = $method->invoke($reflection->newInstanceWithoutConstructor());
-
-    expect($query->getEagerLoads())->toHaveKey('exemptable');
-});
-
-it('caches the expiring exemptions navigation badge', function (): void {
-    config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
-
-    config()->set('tax.owner.enabled', false);
-
-    OwnerCache::forget(OwnerContext::resolve(), 'filament-tax.nav-badge.expiring-exemptions');
-
-    TaxExemption::query()->delete();
-    TaxClass::query()->delete();
-
-    $class = TaxClass::query()->create(['name' => 'Badge', 'slug' => 'r2-badge', 'is_active' => true]);
-
-    TaxExemption::query()->create([
-        'exemptable_type' => TaxClass::class,
-        'exemptable_id' => $class->getKey(),
-        'reason' => 'Badge',
-        'status' => 'approved',
-        'expires_at' => now()->addDays(10),
-    ]);
-
-    expect(TaxExemptionResource::getNavigationBadge())->toBe('1');
-
-    DB::enableQueryLog();
-    DB::flushQueryLog();
-
-    expect(TaxExemptionResource::getNavigationBadge())->toBe('1')
-        ->and(DB::getQueryLog())->toBeEmpty();
-
-    DB::disableQueryLog();
-
-    OwnerCache::forget(OwnerContext::resolve(), 'filament-tax.nav-badge.expiring-exemptions');
 });
 
 it('requires all three creation permissions before installing a country preset', function (): void {

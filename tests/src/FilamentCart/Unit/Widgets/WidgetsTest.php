@@ -6,26 +6,9 @@ use AIArmada\FilamentCart\FilamentCartPlugin;
 use AIArmada\FilamentCart\Widgets\AbandonedCartsWidget;
 use AIArmada\FilamentCart\Widgets\CartStatsWidget;
 use AIArmada\FilamentCart\Widgets\RecentActivityWidget;
-use Filament\Widgets\StatsOverviewWidget;
-use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 
-describe('Widgets Instantiation', function (): void {
-    it('can instantiate AbandonedCartsWidget', function (): void {
-        $widget = new AbandonedCartsWidget;
-        expect($widget)->toBeInstanceOf(Widget::class);
-    });
-
-    it('can instantiate CartStatsWidget', function (): void {
-        $widget = new CartStatsWidget;
-        expect($widget)->toBeInstanceOf(StatsOverviewWidget::class);
-    });
-
-    it('can instantiate RecentActivityWidget', function (): void {
-        $widget = new RecentActivityWidget;
-        expect($widget)->toBeInstanceOf(Widget::class);
-    });
-
+describe('Cart widgets', function (): void {
     it('respects widget feature toggles in plugin registration', function (): void {
         config()->set('filament-cart.widgets.stats_overview', false);
         config()->set('filament-cart.widgets.abandoned_carts', true);

@@ -28,6 +28,7 @@ it('can format amount in USD correctly', function (): void {
     $formatted = $invoice->formattedAmount();
 
     expect($formatted)->toBe('$29.99');
+    expect($invoice->gatewayConfig())->toBeArray()->toHaveKeys(['label', 'color', 'icon']);
 });
 
 it('can format amount in MYR correctly', function (): void {
@@ -52,31 +53,9 @@ it('can format amount in MYR correctly', function (): void {
     $formatted = $invoice->formattedAmount();
 
     expect($formatted)->toBe('RM50.00');
-});
-
-it('returns gateway config', function (): void {
-    $original = new stdClass;
-    $original->id = 'inv_123';
-
-    $invoice = new UnifiedInvoice(
-        id: 'inv_123',
-        gateway: 'stripe',
-        userId: 'user_456',
-        number: 'INV-0001',
-        amount: 2999,
-        currency: 'USD',
-        status: InvoiceStatus::Paid,
-        date: CarbonImmutable::now(),
-        dueDate: null,
-        paidAt: CarbonImmutable::now(),
-        pdfUrl: null,
-        original: $original
-    );
-
-    $config = $invoice->gatewayConfig();
-
-    expect($config)->toBeArray()
-        ->and($config)->toHaveKeys(['label', 'color', 'icon']);
+    expect($invoice->status)->toBe(InvoiceStatus::Open)
+        ->and($invoice->paidAt)->toBeNull()
+        ->and($invoice->dueDate)->not->toBeNull();
 });
 
 it('exposes the pdf url as provided', function (?string $pdfUrl): void {
@@ -103,30 +82,6 @@ it('exposes the pdf url as provided', function (?string $pdfUrl): void {
     'set url' => ['https://example.com/invoice.pdf'],
     'null url' => [null],
 ]);
-
-it('can be open without paid date', function (): void {
-    $original = new stdClass;
-    $original->id = 'inv_123';
-
-    $invoice = new UnifiedInvoice(
-        id: 'inv_123',
-        gateway: 'stripe',
-        userId: 'user_456',
-        number: 'INV-0001',
-        amount: 2999,
-        currency: 'USD',
-        status: InvoiceStatus::Open,
-        date: CarbonImmutable::now(),
-        dueDate: CarbonImmutable::now()->addDays(30),
-        paidAt: null,
-        pdfUrl: null,
-        original: $original
-    );
-
-    expect($invoice->status)->toBe(InvoiceStatus::Open)
-        ->and($invoice->paidAt)->toBeNull()
-        ->and($invoice->dueDate)->not->toBeNull();
-});
 
 it('can be void', function (): void {
     $original = new stdClass;

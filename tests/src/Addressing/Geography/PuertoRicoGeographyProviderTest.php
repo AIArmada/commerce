@@ -5,23 +5,24 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\PuertoRico\PuertoRicoGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('types all 78 municipios as municipality with FIPS codes', function (): void {
-    $areas = app(PuertoRicoGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
+it('ships Puerto Rico municipalities and barrios with FIPS codes and parent links', function (): void {
+    $areas = app(PuertoRicoGeographyProvider::class)->addressAreaSource()->areas()->collect();
+    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('level', 1))->toHaveCount(78)
         ->and($areas->where('type', 'region'))->toBeEmpty()
-        ->and($areas->get('pr:municipality:arecibo')->code)->toBe('013')
-        ->and($areas->get('pr:municipality:bayamon')->name)->toBe('Bayamón')
-        ->and($areas->get('pr:municipality:bayamon')->code)->toBe('021')
-        ->and($areas->get('pr:municipality:caguas')->code)->toBe('025')
-        ->and($areas->get('pr:municipality:carolina')->code)->toBe('031')
-        ->and($areas->get('pr:municipality:guaynabo')->code)->toBe('061')
-        ->and($areas->get('pr:municipality:mayaguez')->code)->toBe('097')
-        ->and($areas->get('pr:municipality:ponce')->code)->toBe('113')
-        ->and($areas->get('pr:municipality:san-juan')->code)->toBe('127')
-        ->and($areas->get('pr:municipality:toa-baja')->code)->toBe('137')
-        ->and($areas->get('pr:municipality:trujillo-alto')->code)->toBe('139')
-        ->and($areas->has('pr:region:arecibo'))->toBeFalse();
+        ->and($byId->get('pr:municipality:arecibo')->code)->toBe('013')
+        ->and($byId->get('pr:municipality:bayamon')->name)->toBe('Bayamón')
+        ->and($byId->get('pr:municipality:bayamon')->code)->toBe('021')
+        ->and($byId->get('pr:municipality:caguas')->code)->toBe('025')
+        ->and($byId->get('pr:municipality:carolina')->code)->toBe('031')
+        ->and($byId->get('pr:municipality:guaynabo')->code)->toBe('061')
+        ->and($byId->get('pr:municipality:mayaguez')->code)->toBe('097')
+        ->and($byId->get('pr:municipality:ponce')->code)->toBe('113')
+        ->and($byId->get('pr:municipality:san-juan')->code)->toBe('127')
+        ->and($byId->get('pr:municipality:toa-baja')->code)->toBe('137')
+        ->and($byId->get('pr:municipality:trujillo-alto')->code)->toBe('139')
+        ->and($byId->has('pr:region:arecibo'))->toBeFalse();
 
     $mappings = app(PuertoRicoGeographyProvider::class)->stateAreaMappings();
 
@@ -30,11 +31,7 @@ it('types all 78 municipios as municipality with FIPS codes', function (): void 
     foreach (['AR', 'BY', 'CG', 'CL', 'GN', 'MG', 'PO', 'SJ', 'TB', 'TA'] as $retiredCode) {
         expect($mappings)->not->toHaveKey($retiredCode);
     }
-});
 
-it('ships 901 barrios under municipios with parent links', function (): void {
-    $areas = app(PuertoRicoGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(901)

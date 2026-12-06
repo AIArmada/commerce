@@ -72,6 +72,8 @@ it('snapshots address from Address model', function (): void {
         'postcode' => '50450',
         'country_code' => 'MY',
         'google_place_id' => 'ChIJc6C6R_Ei2jERtP6Y3Y6Y3Y4',
+        'latitude' => 3.1712,
+        'longitude' => 101.6678,
     ]);
 
     $snapshot = AddressSnapshot::query()->findOrFail($this->action->execute($snapshotable->getMorphClass(), $snapshotable->getKey(), (string) $address->getKey(), reason: 'order_placed'));
@@ -80,6 +82,8 @@ it('snapshots address from Address model', function (): void {
     expect($snapshot->city)->toBe('Kuala Lumpur');
     expect($snapshot->address_id)->toBe($address->id);
     expect($snapshot->google_place_id)->toBe('ChIJc6C6R_Ei2jERtP6Y3Y6Y3Y4');
+    expect($snapshot->latitude)->toBe(3.1712);
+    expect($snapshot->longitude)->toBe(101.6678);
 });
 
 it('snapshots the address label from AddressData and Address', function (): void {
@@ -106,28 +110,6 @@ it('snapshots the address label from AddressData and Address', function (): void
 
     expect($modelSnapshot->label)->toBe('Warehouse')
         ->and($dataSnapshot->label)->toBe('Billing');
-});
-
-it('snapshot copies latitude and longitude from address', function (): void {
-    $snapshotable = new class extends Model
-    {
-        use HasUuids;
-
-        protected $table = 'test_models';
-    };
-    $snapshotable->save();
-
-    $address = Address::create([
-        'line1' => '123 Main St',
-        'country_code' => 'MY',
-        'latitude' => 3.1712,
-        'longitude' => 101.6678,
-    ]);
-
-    $snapshot = AddressSnapshot::query()->findOrFail($this->action->execute($snapshotable->getMorphClass(), $snapshotable->getKey(), (string) $address->getKey(), reason: 'test'));
-
-    expect($snapshot->latitude)->toBe(3.1712);
-    expect($snapshot->longitude)->toBe(101.6678);
 });
 
 it('snapshot remains unchanged when original address changes', function (): void {

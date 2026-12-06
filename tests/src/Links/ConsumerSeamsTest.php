@@ -29,7 +29,7 @@ test('link parameters merge into the destination and win over incoming query', f
     expect(LinkClick::query()->count())->toBe(1);
 });
 
-test('clicks inherit the link subject and resolve through forSubject scopes', function (): void {
+test('clicks inherit the link subject type and identifier', function (): void {
     $link = CreateLink::run([
         'name' => 'Subject link',
         'slug' => 'subject-link',
@@ -151,7 +151,7 @@ test('explicit click id context wins over the request', function (): void {
     ]);
 });
 
-test('blocked links return gone and dispatch reason events', function (): void {
+test('expired links return gone, dispatch the expiry event and do not record clicks', function (): void {
     Event::fake([LinkExpired::class, LinkBlocked::class]);
 
     CreateLink::run([

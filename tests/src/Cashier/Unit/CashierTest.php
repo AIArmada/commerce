@@ -15,29 +15,11 @@ describe('Cashier', function (): void {
         Cashier::$deactivateIncomplete = true;
     });
 
-    it('can get the gateway manager instance', function (): void {
-        $manager = Cashier::manager();
-
-        expect($manager)->toBeInstanceOf(GatewayManager::class);
-    });
-
-    it('can get the default gateway', function (): void {
-        $defaultGateway = Cashier::defaultGateway();
-
-        expect($defaultGateway)->toBe('stripe');
-    });
-
-    it('can get available gateways', function (): void {
-        $gateways = Cashier::availableGateways();
-
-        expect($gateways)->toContain('stripe')
-            ->and($gateways)->toContain('chip');
-    });
-
-    it('can get the default currency', function (): void {
-        $currency = Cashier::defaultCurrency();
-
-        expect($currency)->toBe('USD');
+    it('exposes the resolved gateway manager and default configuration', function (): void {
+        expect(Cashier::manager())->toBe(app(GatewayManager::class))
+            ->and(Cashier::defaultGateway())->toBe('stripe')
+            ->and(Cashier::availableGateways())->toContain('stripe', 'chip')
+            ->and(Cashier::defaultCurrency())->toBe('USD');
     });
 
     it('can use a custom customer model', function (): void {
@@ -47,20 +29,21 @@ describe('Cashier', function (): void {
             ->and(config('cashier.models.billable'))->toBe(User::class);
     });
 
-    it('can configure deactivate past due setting', function (): void {
+    it('configures past due and incomplete deactivation independently', function (): void {
         Cashier::deactivatePastDue(true);
-        expect(Cashier::$deactivatePastDue)->toBeTrue();
+        Cashier::deactivateIncomplete(true);
+
+        expect(Cashier::$deactivatePastDue)->toBeTrue()
+            ->and(Cashier::$deactivateIncomplete)->toBeTrue();
 
         Cashier::deactivatePastDue(false);
-        expect(Cashier::$deactivatePastDue)->toBeFalse();
-    });
 
-    it('can configure deactivate incomplete setting', function (): void {
-        Cashier::deactivateIncomplete(true);
-        expect(Cashier::$deactivateIncomplete)->toBeTrue();
+        expect(Cashier::$deactivatePastDue)->toBeFalse()
+            ->and(Cashier::$deactivateIncomplete)->toBeTrue();
 
         Cashier::deactivateIncomplete(false);
-        expect(Cashier::$deactivateIncomplete)->toBeFalse();
-    });
 
+        expect(Cashier::$deactivateIncomplete)->toBeFalse()
+            ->and(Cashier::$deactivatePastDue)->toBeFalse();
+    });
 });

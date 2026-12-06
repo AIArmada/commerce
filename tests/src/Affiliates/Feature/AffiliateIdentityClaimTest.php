@@ -154,8 +154,6 @@ test('seal covers the claimed pair while a fresh identity stays usable', functio
 
         app(RevalidateIdentitySeal::class)->run($locked, $credential);
     });
-
-    expect(true)->toBeTrue();
 });
 
 test('expired and consumed capabilities are rejected without sealing', function (): void {

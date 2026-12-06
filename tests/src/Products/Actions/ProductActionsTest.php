@@ -90,24 +90,17 @@ describe('CreateProduct Action', function (): void {
 });
 
 describe('UpdateProductStatus Action', function (): void {
-    it('changes product status and dispatches event', function (): void {
+    it('activates a draft product, sets publication time and dispatches exactly one event', function (): void {
         Event::fake([ProductStatusChanged::class]);
 
-        $product = Product::create(['name' => 'Status Test', 'price' => 1000]);
+        $product = Product::create(['name' => 'Status Test', 'price' => 1000, 'status' => ProductStatus::Draft]);
 
         app(UpdateProductStatus::class)->execute($product, ProductStatus::Active);
 
-        expect($product->fresh()?->status)->toBe(ProductStatus::Active);
+        expect($product->fresh()?->status)->toBe(ProductStatus::Active)
+            ->and($product->fresh()?->published_at)->not->toBeNull();
 
-        Event::assertDispatched(ProductStatusChanged::class);
-    });
-
-    it('sets published_at when activating', function (): void {
-        $product = Product::create(['name' => 'Publish Test', 'price' => 1000, 'status' => ProductStatus::Draft]);
-
-        app(UpdateProductStatus::class)->execute($product, ProductStatus::Active);
-
-        expect($product->fresh()?->published_at)->not->toBeNull();
+        Event::assertDispatchedTimes(ProductStatusChanged::class, 1);
     });
 
     it('preserves existing published_at when activating', function (): void {
@@ -127,16 +120,6 @@ describe('UpdateProductStatus Action', function (): void {
         app(UpdateProductStatus::class)->execute($product, ProductStatus::Draft);
 
         Event::assertNotDispatched(ProductStatusChanged::class);
-    });
-
-    it('does not double-dispatch through model booted listener', function (): void {
-        Event::fake([ProductStatusChanged::class]);
-
-        $product = Product::create(['name' => 'Double Dispatch', 'price' => 1000, 'status' => ProductStatus::Draft]);
-
-        app(UpdateProductStatus::class)->execute($product, ProductStatus::Active);
-
-        Event::assertDispatchedTimes(ProductStatusChanged::class, 1);
     });
 
     it('can be invoked', function (): void {

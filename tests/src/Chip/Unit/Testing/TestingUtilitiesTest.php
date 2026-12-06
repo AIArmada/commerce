@@ -33,14 +33,20 @@ describe('WebhookFactory', function (): void {
             ->and($payload['event_type'])->toBe('purchase.paid')
             ->and($payload['status'])->toBe('paid')
             ->and($payload['type'])->toBe('purchase')
-            ->and($payload['is_test'])->toBeTrue();
+            ->and($payload['is_test'])->toBeTrue()
+            ->and($payload['payment'])->not->toBeNull()
+            ->and($payload['payment']['amount'])->toBeInt()
+            ->and($payload['payment']['currency'])->toBe('MYR')
+            ->and($payload['status_history'])->toBeArray()
+            ->and(count($payload['status_history']))->toBeGreaterThan(0);
     });
 
     it('creates purchase.created payload', function (): void {
         $payload = WebhookFactory::purchaseCreated();
 
         expect($payload['event_type'])->toBe('purchase.created')
-            ->and($payload['status'])->toBe('created');
+            ->and($payload['status'])->toBe('created')
+            ->and($payload['payment'])->toBeNull();
     });
 
     it('creates purchase.payment_failure payload', function (): void {
@@ -182,18 +188,12 @@ describe('WebhookFactory', function (): void {
         $payload = $factory->toArray();
 
         expect($payload['status'])->toBe('paid')
+            ->and($payload['purchase']['total'])->toBe(50000)
             ->and($payload['purchase']['currency'])->toBe('USD')
             ->and($payload['reference'])->toBe('MY-REF-123')
             ->and($payload['client']['email'])->toBe('test@test.com')
             ->and($payload['client']['full_name'])->toBe('John Doe')
             ->and($payload['is_test'])->toBeFalse();
-    });
-
-    it('sets amount correctly', function (): void {
-        $factory = WebhookFactory::make()->amount(25000);
-        $payload = $factory->toArray();
-
-        expect($payload['purchase']['total'])->toBe(25000);
     });
 
     it('computes product totals with the server line-total formula', function (): void {
@@ -348,24 +348,4 @@ describe('WebhookFactory', function (): void {
         expect($payload['status'])->toBe('cancelled');
     });
 
-    it('includes payment data for paid status', function (): void {
-        $payload = WebhookFactory::purchasePaid();
-
-        expect($payload['payment'])->not->toBeNull()
-            ->and($payload['payment']['amount'])->toBeInt()
-            ->and($payload['payment']['currency'])->toBe('MYR');
-    });
-
-    it('excludes payment data for non-paid status', function (): void {
-        $payload = WebhookFactory::purchaseCreated();
-
-        expect($payload['payment'])->toBeNull();
-    });
-
-    it('builds status history', function (): void {
-        $payload = WebhookFactory::purchasePaid();
-
-        expect($payload['status_history'])->toBeArray()
-            ->and(count($payload['status_history']))->toBeGreaterThan(0);
-    });
 });

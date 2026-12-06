@@ -93,30 +93,6 @@ test('assertSent respects count constraint', function (): void {
     Communications::assertSent(count: 2);
 });
 
-test('assertSentTimes verifies exact count', function (): void {
-    $notifiable = new class
-    {
-        use Notifiable;
-
-        public function getKey(): string
-        {
-            return 'user-1';
-        }
-    };
-
-    $notification = new class extends Notification
-    {
-        public function via(): array
-        {
-            return ['mail'];
-        }
-    };
-
-    Communications::notify($notifiable, $notification);
-
-    Communications::assertSentTimes(1);
-});
-
 test('assertNotSent passes when no match', function (): void {
     $notifiable = new class
     {

@@ -18,24 +18,14 @@ describe('JntHealthCheck', function (): void {
         ]);
     });
 
-    it('has correct name', function (): void {
-        $check = new JntHealthCheck;
-
-        expect($check->name)->toBe('J&T Express API');
-    });
-
-    it('can set timeout', function (): void {
-        $check = new JntHealthCheck;
-        $result = $check->timeout(30);
-
-        expect($result)->toBeInstanceOf(JntHealthCheck::class);
-        expect($result)->toBe($check);
-    });
-
     it('returns warning when credentials missing', function (): void {
         config(['jnt.api_account' => '', 'jnt.private_key' => '']);
 
         $check = new JntHealthCheck;
+
+        expect($check->name)->toBe('J&T Express API')
+            ->and($check->timeout(30))->toBe($check);
+
         $result = $check->run();
 
         expect($result)->toBeInstanceOf(Result::class);
@@ -63,11 +53,5 @@ describe('JntHealthCheck', function (): void {
         expect($result)->toBeInstanceOf(Result::class);
         expect((string) $result->status)->toBe((string) Status::ok());
         expect($result->getNotificationMessage())->toBe('J&T Express API is configured');
-    });
-
-    it('can be instantiated correctly', function (): void {
-        $check = new JntHealthCheck;
-
-        expect($check)->toBeInstanceOf(JntHealthCheck::class);
     });
 });

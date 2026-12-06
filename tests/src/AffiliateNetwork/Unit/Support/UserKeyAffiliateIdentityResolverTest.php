@@ -26,24 +26,19 @@ describe('UserKeyIdentityDriver', function (): void {
         expect((new UserKeyIdentityDriver)->find('ghost'))->toBeNull();
     });
 
-    test('findAccessible allows the scoped user and global scope', function (): void {
+    test('findAccessible allows scoped and global access but rejects foreign users', function (): void {
         $user = User::factory()->create();
+        $other = User::factory()->create();
         $driver = new UserKeyIdentityDriver;
 
         $scoped = OwnerContext::withOwner($user, fn () => $driver->findAccessible((string) $user->getKey()));
         $global = OwnerContext::withOwner(null, fn () => $driver->findAccessible((string) $user->getKey()));
 
+        $foreign = OwnerContext::withOwner($user, fn () => $driver->findAccessible((string) $other->getKey()));
+
         expect($scoped?->id)->toBe((string) $user->getKey())
-            ->and($global?->id)->toBe((string) $user->getKey());
-    });
-
-    test('findAccessible rejects other users under a scope', function (): void {
-        $user = User::factory()->create();
-        $other = User::factory()->create();
-
-        $result = OwnerContext::withOwner($user, fn () => (new UserKeyIdentityDriver)->findAccessible((string) $other->getKey()));
-
-        expect($result)->toBeNull();
+            ->and($global?->id)->toBe((string) $user->getKey())
+            ->and($foreign)->toBeNull();
     });
 
     test('findIdForVerifiedEmail resolves by email', function (): void {

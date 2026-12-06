@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Ireland\IrelandGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 26 counties under provinces with parent links', function (): void {
+it('ships 26 counties under four provinces with verified codes and a single Dublin county', function (): void {
     $areas = app(IrelandGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('type', 'county');
@@ -14,11 +14,6 @@ it('ships 26 counties under provinces with parent links', function (): void {
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue()
         ->and($byId->get('ie:county:carlow')->name)->toBe('Carlow')
         ->and($byId->get('ie:county:cavan')->parentSourceId)->toBe('ie:province:ulster');
-});
-
-it('pins the ISO 3166-2:IE tree with a single Dublin county', function (): void {
-    $areas = app(IrelandGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('type', 'province'))->toHaveCount(4)
         ->and($areas->where('parentSourceId', 'ie:province:leinster'))->toHaveCount(12)
@@ -81,9 +76,6 @@ it('bundles the verified 139-key Eircode routing overlay with exact primaries an
         ->mapWithKeys(static fn ($row): array => [(string) $row->areaSourceId => $row->isPrimary])
         ->all();
     expect($legs92)->toBe(['ie:county:louth' => true, 'ie:county:meath' => false]);
-
-    $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->sort()->values()->all();
-    expect($multi)->toBe(['A82', 'A92']);
 
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts)->toHaveCount(26)

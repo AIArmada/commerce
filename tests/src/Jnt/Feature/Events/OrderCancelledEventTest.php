@@ -21,7 +21,9 @@ test('OrderCancelledEvent → it exposes cancellation data', function (): void {
         ->and($event->getReasonDescription())->toBe('Product is out of stock')
         ->and($event->getTrackingNumber())->toBe('TRACK456')
         ->and($event->hasTrackingNumber())->toBeTrue()
-        ->and($event->getResponse())->toBe($response);
+        ->and($event->getResponse())->toBe($response)
+        ->and($event->wasSuccessful())->toBeTrue()
+        ->and($event->getMessage())->toBe('Order cancelled successfully');
 });
 
 test('OrderCancelledEvent → it handles cancellation without tracking number', function (): void {
@@ -32,18 +34,8 @@ test('OrderCancelledEvent → it handles cancellation without tracking number', 
     );
 
     expect($event->getTrackingNumber())->toBeNull()
-        ->and($event->hasTrackingNumber())->toBeFalse();
-});
-
-test('OrderCancelledEvent → it detects successful cancellation', function (): void {
-    $event = new OrderCancelledEvent(
-        orderId: 'ORDER123',
-        reason: CancellationReason::OUT_OF_STOCK,
-        response: ['code' => 1, 'msg' => 'Success'],
-    );
-
-    expect($event->wasSuccessful())->toBeTrue()
-        ->and($event->getMessage())->toBe('Success');
+        ->and($event->hasTrackingNumber())->toBeFalse()
+        ->and($event->getMessage())->toBe('Order cancelled');
 });
 
 test('OrderCancelledEvent → it detects failed cancellation', function (): void {
@@ -55,16 +47,6 @@ test('OrderCancelledEvent → it detects failed cancellation', function (): void
 
     expect($event->wasSuccessful())->toBeFalse()
         ->and($event->getMessage())->toBe('Failed');
-});
-
-test('OrderCancelledEvent → it handles response without message', function (): void {
-    $event = new OrderCancelledEvent(
-        orderId: 'ORDER123',
-        reason: CancellationReason::OUT_OF_STOCK,
-        response: ['code' => 1],
-    );
-
-    expect($event->getMessage())->toBe('Order cancelled');
 });
 
 test('OrderCancelledEvent → it can be dispatched', function (): void {

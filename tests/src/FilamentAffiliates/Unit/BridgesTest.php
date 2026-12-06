@@ -11,46 +11,12 @@ use AIArmada\Affiliates\Support\Integrations\VoucherBridge;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as SnapshotCart;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
-use AIArmada\CommerceSupport\Data\RecordReference;
-use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-
-beforeEach(function (): void {
-    Schema::dropIfExists('cart_snapshots');
-    Schema::create('cart_snapshots', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('owner_key')->default('global');
-        $table->string('owner_scope')->nullable();
-        $table->string('identifier');
-        $table->string('instance')->default('default');
-        $table->jsonb('items')->nullable();
-        $table->jsonb('conditions')->nullable();
-        $table->jsonb('metadata')->nullable();
-        $table->unsignedInteger('items_count')->default(0);
-        $table->unsignedInteger('quantity')->default(0);
-        $table->bigInteger('subtotal')->default(0);
-        $table->bigInteger('total')->default(0);
-        $table->bigInteger('savings')->default(0);
-        $table->string('currency', 3)->default('USD');
-
-        $table->timestamp('last_activity_at')->nullable();
-        $table->timestamp('checkout_started_at')->nullable();
-        $table->timestamp('checkout_abandoned_at')->nullable();
-        $table->unsignedTinyInteger('recovery_attempts')->default(0);
-        $table->timestamp('recovered_at')->nullable();
-
-        $table->boolean('is_collaborative')->default(false);
-        $table->unsignedSmallInteger('collaborator_count')->default(0);
-
-        $table->timestamps();
-    });
-});
 
 test('cart bridge resolves urls when integration enabled', function (): void {
     $cart = SnapshotCart::create([
@@ -117,15 +83,7 @@ test('cart bridge does not resolve urls when cart is not referenced in current o
         'password' => bcrypt('password'),
     ]);
 
-    app()->instance(OwnerResolverInterface::class, new class($ownerA) implements OwnerResolverInterface
-    {
-        public function __construct(private readonly Model $owner) {}
-
-        public function resolve(): ?RecordReference
-        {
-            return EloquentRecordReference::fromModel($this->owner);
-        }
-    });
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
     $cart = SnapshotCart::create([
         'identifier' => 'collision-cart',
@@ -134,15 +92,7 @@ test('cart bridge does not resolve urls when cart is not referenced in current o
         'total' => 90,
     ]);
 
-    app()->instance(OwnerResolverInterface::class, new class($ownerB) implements OwnerResolverInterface
-    {
-        public function __construct(private readonly Model $owner) {}
-
-        public function resolve(): ?RecordReference
-        {
-            return EloquentRecordReference::fromModel($this->owner);
-        }
-    });
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
     $affiliateB = createBridgesOwnedRecord(Affiliate::class, [
         'code' => 'AFF-B-' . Str::uuid(),
@@ -170,15 +120,7 @@ test('cart bridge does not resolve urls when cart is not referenced in current o
         'owner_id' => (string) $ownerB->getKey(),
     ], $ownerB);
 
-    app()->instance(OwnerResolverInterface::class, new class($ownerA) implements OwnerResolverInterface
-    {
-        public function __construct(private readonly Model $owner) {}
-
-        public function resolve(): ?RecordReference
-        {
-            return EloquentRecordReference::fromModel($this->owner);
-        }
-    });
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
     expect(app(CartBridge::class)->resolveUrl($cart->identifier, $cart->instance))->toBeNull();
 
@@ -257,25 +199,7 @@ test('voucher bridge does not resolve urls outside current owner scope', functio
         'password' => bcrypt('password'),
     ]);
 
-    app()->instance(OwnerResolverInterface::class, new class($ownerA) implements OwnerResolverInterface
-    {
-        public function __construct(private readonly Model $owner) {}
-
-        public function resolve(): ?RecordReference
-        {
-            return EloquentRecordReference::fromModel($this->owner);
-        }
-    });
-
-    app()->instance(OwnerResolverInterface::class, new class($ownerB) implements OwnerResolverInterface
-    {
-        public function __construct(private readonly Model $owner) {}
-
-        public function resolve(): ?RecordReference
-        {
-            return EloquentRecordReference::fromModel($this->owner);
-        }
-    });
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
     Voucher::create([
         'code' => 'BRIDGE-VOUCHER-OTHER',
@@ -288,15 +212,7 @@ test('voucher bridge does not resolve urls outside current owner scope', functio
         'owner_id' => $ownerB->getKey(),
     ]);
 
-    app()->instance(OwnerResolverInterface::class, new class($ownerA) implements OwnerResolverInterface
-    {
-        public function __construct(private readonly Model $owner) {}
-
-        public function resolve(): ?RecordReference
-        {
-            return EloquentRecordReference::fromModel($this->owner);
-        }
-    });
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
     expect(app(VoucherBridge::class)->resolveUrl('BRIDGE-VOUCHER-OTHER'))->toBeNull();
 

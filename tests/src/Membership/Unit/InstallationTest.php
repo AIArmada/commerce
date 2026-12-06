@@ -17,16 +17,12 @@ it('registers the membership service provider', function (): void {
     expect($provider)->toBeInstanceOf(MembershipServiceProvider::class);
 });
 
-it('creates membership applications table', function (): void {
+it('creates membership application and invitation schemas', function (): void {
     $schema = app('db')->getSchemaBuilder();
 
     expect($schema->hasTable('membership_applications'))->toBeTrue()
         ->and($schema->hasColumns('membership_applications', ['owner_type', 'owner_id']))->toBeTrue()
         ->and($schema->hasIndex('membership_applications', 'membership_applications_pending_unique'))->toBeTrue();
-});
-
-it('creates membership invitations table', function (): void {
-    $schema = app('db')->getSchemaBuilder();
 
     expect($schema->hasTable('membership_invitations'))->toBeTrue()
         ->and($schema->hasColumns('membership_invitations', ['owner_type', 'owner_id']))->toBeTrue()

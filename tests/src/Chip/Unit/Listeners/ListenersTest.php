@@ -4,44 +4,18 @@ declare(strict_types=1);
 
 use AIArmada\Chip\EntryPoints\Listeners\StoreWebhookData;
 use AIArmada\Chip\Events\WebhookReceived;
+use AIArmada\Chip\Features\Collect\Api\PurchaseMirror;
 
-describe('StoreWebhookData listener', function (): void {
-    it('returns early when config disabled', function (): void {
-        config(['chip.webhooks.store_webhooks' => false]);
+it('does not mirror ignored webhook payloads', function (bool $enabled, string $eventType, array $payload): void {
+    config(['chip.webhooks.store_webhooks' => $enabled, 'chip.owner.enabled' => false]);
 
-        $listener = app(StoreWebhookData::class);
-        $event = new WebhookReceived(
-            eventType: 'purchase.paid',
-            payload: ['type' => 'purchase', 'id' => 'purch_123'],
-        );
+    $mirror = Mockery::spy(PurchaseMirror::class);
 
-        $listener->handle($event);
-        expect(true)->toBeTrue();
-    });
+    (new StoreWebhookData($mirror))->handle(new WebhookReceived(eventType: $eventType, payload: $payload));
 
-    it('returns early for non-purchase type', function (): void {
-        config(['chip.webhooks.store_webhooks' => true]);
-
-        $listener = app(StoreWebhookData::class);
-        $event = new WebhookReceived(
-            eventType: 'payout.success',
-            payload: ['type' => 'payout', 'id' => 'payout_123'],
-        );
-
-        $listener->handle($event);
-        expect(true)->toBeTrue();
-    });
-
-    it('returns early when no purchase ID', function (): void {
-        config(['chip.webhooks.store_webhooks' => true]);
-
-        $listener = app(StoreWebhookData::class);
-        $event = new WebhookReceived(
-            eventType: 'purchase.paid',
-            payload: ['type' => 'purchase'],
-        );
-
-        $listener->handle($event);
-        expect(true)->toBeTrue();
-    });
-});
+    $mirror->shouldNotHaveReceived('storePurchasePayload');
+    $mirror->shouldNotHaveReceived('storePayment');
+})->with([
+    'disabled storage' => [false, 'purchase.paid', ['type' => 'purchase', 'id' => 'purch_123']],
+    'unrelated payload' => [true, 'payout.success', ['type' => 'payout', 'id' => 'payout_123']],
+]);

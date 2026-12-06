@@ -68,10 +68,11 @@ it('cannot decrement quantity below 1', function (): void {
     expect($this->item->quantity)->toBe(1);
 });
 
-it('can update quantity', function (): void {
+it('updates item and subscription quantities for a single price', function (): void {
     $this->item->updateQuantity(10);
 
-    expect($this->item->quantity)->toBe(10);
+    expect($this->item->refresh()->quantity)->toBe(10)
+        ->and($this->subscription->refresh()->quantity)->toBe(10);
 });
 
 it('cannot set quantity below 1 via updateQuantity', function (): void {
@@ -84,18 +85,11 @@ it('cannot set quantity below 1 via updateQuantity', function (): void {
     expect($this->item->quantity)->toBe(1);
 });
 
-it('updates subscription quantity for single price', function (): void {
-    $this->item->updateQuantity(5);
-
-    $this->subscription->refresh();
-
-    expect($this->subscription->quantity)->toBe(5);
-});
-
-it('can swap to new price', function (): void {
+it('swaps item and subscription prices for a single price', function (): void {
     $this->item->swap('price_yearly');
 
-    expect($this->item->chip_price)->toBe('price_yearly');
+    expect($this->item->refresh()->chip_price)->toBe('price_yearly')
+        ->and($this->subscription->refresh()->chip_price)->toBe('price_yearly');
 });
 
 it('can swap to new price with options', function (): void {
@@ -114,14 +108,6 @@ it('rejects negative unit_amount in swap options', function (): void {
         'unit_amount' => -1,
     ]);
 })->throws(InvalidArgumentException::class);
-
-it('updates subscription price for single price swap', function (): void {
-    $this->item->swap('price_yearly');
-
-    $this->subscription->refresh();
-
-    expect($this->subscription->chip_price)->toBe('price_yearly');
-});
 
 it('can check if on trial', function (): void {
     expect($this->item->onTrial())->toBeFalse();

@@ -388,7 +388,7 @@ test('normalizes code with uppercase', function (): void {
     $validator = app(VoucherValidator::class);
     $cart = ['total' => 100.0];
 
-    $result = $validator->validate('lowercase', $cart);
+    $result = $validator->validate('   lowercase   ', $cart);
 
     expect($result->isValid)->toBeTrue();
 });
@@ -397,8 +397,8 @@ test('normalizes code without uppercase', function (): void {
     Config::set('vouchers.code.auto_uppercase', false);
 
     $voucher = Voucher::create([
-        'code' => 'lowercase',
-        'name' => 'Lowercase Voucher',
+        'code' => 'MixedCase',
+        'name' => 'Mixed Case Voucher',
         'type' => VoucherType::Percentage->value,
         'value' => 10,
         'currency' => 'MYR',
@@ -408,7 +408,7 @@ test('normalizes code without uppercase', function (): void {
     $validator = app(VoucherValidator::class);
     $cart = ['total' => 100.0];
 
-    $result = $validator->validate('lowercase', $cart);
+    $result = $validator->validate('   MixedCase   ', $cart);
 
     expect($result->isValid)->toBeTrue();
 });

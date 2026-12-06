@@ -52,8 +52,9 @@ it('scopes saved signal reports to the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $query = SavedSignalReportResource::getEloquentQuery();
+    expect(SavedSignalReportResource::getEloquentQuery()->pluck('id')->all())->toBe([$reportA->id]);
 
-    expect($query->count())->toBe(1)
-        ->and($query->first()?->id)->toBe($reportA->id);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
+
+    expect(SavedSignalReportResource::getEloquentQuery()->pluck('id')->all())->toBe([$reportB->id]);
 });

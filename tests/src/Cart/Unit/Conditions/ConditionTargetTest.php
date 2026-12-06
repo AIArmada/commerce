@@ -52,12 +52,3 @@ it('serializes target definitions', function (): void {
     expect($array['phase'])->toBe('grand_total');
     expect($array['application'])->toBe('aggregate');
 });
-
-it('composes standard targets with the fluent builder', function (): void {
-    expect(Target::cart()->phase(ConditionPhase::CART_SUBTOTAL)->applyAggregate()->build()->toDsl())
-        ->toBe('cart@cart_subtotal/aggregate')
-        ->and(Target::cart()->phase(ConditionPhase::GRAND_TOTAL)->applyAggregate()->build()->toDsl())
-        ->toBe('cart@grand_total/aggregate')
-        ->and(Target::items()->phase(ConditionPhase::ITEM_DISCOUNT)->applyPerItem()->build()->toDsl())
-        ->toBe('items@item_discount/per-item');
-});

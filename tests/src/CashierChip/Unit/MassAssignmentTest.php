@@ -11,7 +11,7 @@ use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 uses(CashierChipTestCase::class);
 
 describe('MassAssignment', function (): void {
-    it('subscription protects owner status and gateway id', function (): void {
+    it('subscription guards owner columns and accepts gateway state', function (): void {
         $subscription = new Subscription([
             'billable_type' => 'user',
             'billable_id' => 'user-123',
@@ -60,6 +60,7 @@ describe('MassAssignment', function (): void {
             'billable_type' => 'user',
             'billable_id' => 'user-123',
             'type' => 'card',
+            'recurring_token' => 'untrusted-token',
             'owner_type' => 'tenant',
             'owner_id' => 'tenant-123',
         ]);

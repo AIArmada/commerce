@@ -9,59 +9,35 @@ use Illuminate\Http\Request;
 
 uses(CashierTestCase::class);
 
-describe('Webhook Events', function (): void {
-    describe('WebhookHandled', function (): void {
-        it('returns gateway via method', function (): void {
-            $event = new WebhookHandled('chip', ['event' => 'purchase.completed']);
+it('preserves the handled webhook gateway and payload', function (): void {
+    $payload = ['type' => 'invoice.paid', 'data' => ['id' => 'inv_xxx']];
+    $event = new WebhookHandled('stripe', $payload);
 
-            expect($event->gateway())->toBe('chip');
-        });
+    expect($event->gateway())->toBe('stripe')
+        ->and($event->payload())->toBe($payload);
+});
 
-        it('returns payload via method', function (): void {
-            $payload = ['type' => 'invoice.paid', 'data' => ['id' => 'inv_xxx']];
-            $event = new WebhookHandled('stripe', $payload);
+it('preserves the received webhook gateway, payload and optional request', function (): void {
+    $request = Request::create('/webhook', 'POST');
+    $payload = ['event' => 'purchase.paid'];
+    $event = new WebhookReceived('chip', $payload, $request);
 
-            expect($event->payload())->toBe($payload);
-        });
-    });
+    expect($event->request)->toBe($request)
+        ->and($event->gateway())->toBe('chip')
+        ->and($event->payload())->toBe($payload)
+        ->and($event->eventType())->toBe('purchase.paid');
 
-    describe('WebhookReceived', function (): void {
-        it('can be instantiated with optional request', function (): void {
-            $request = Request::create('/webhook', 'POST');
-            $event = new WebhookReceived('chip', ['event' => 'payment'], $request);
+    $stripePayload = ['type' => 'subscription.created', 'id' => 'sub_xxx'];
+    $stripe = new WebhookReceived('stripe', $stripePayload);
 
-            expect($event->request)->toBe($request);
-        });
+    expect($stripe->gateway())->toBe('stripe')
+        ->and($stripe->payload())->toBe($stripePayload)
+        ->and($stripe->request)->toBeNull()
+        ->and($stripe->eventType())->toBe('subscription.created');
+});
 
-        it('returns gateway via method', function (): void {
-            $event = new WebhookReceived('chip', ['event' => 'purchase.completed']);
+it('returns null when no event type is present in the received webhook', function (): void {
+    $event = new WebhookReceived('stripe', ['id' => 'evt_xxx', 'data' => []]);
 
-            expect($event->gateway())->toBe('chip');
-        });
-
-        it('returns payload via method', function (): void {
-            $payload = ['type' => 'subscription.created', 'id' => 'sub_xxx'];
-            $event = new WebhookReceived('stripe', $payload);
-
-            expect($event->payload())->toBe($payload);
-        });
-
-        it('returns event type from payload with type key', function (): void {
-            $event = new WebhookReceived('stripe', ['type' => 'customer.subscription.created']);
-
-            expect($event->eventType())->toBe('customer.subscription.created');
-        });
-
-        it('returns event type from payload with event key', function (): void {
-            $event = new WebhookReceived('chip', ['event' => 'purchase.paid']);
-
-            expect($event->eventType())->toBe('purchase.paid');
-        });
-
-        it('returns null when no event type in payload', function (): void {
-            $event = new WebhookReceived('stripe', ['id' => 'evt_xxx', 'data' => []]);
-
-            expect($event->eventType())->toBeNull();
-        });
-    });
+    expect($event->eventType())->toBeNull();
 });

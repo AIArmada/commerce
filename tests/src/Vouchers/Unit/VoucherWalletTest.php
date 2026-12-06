@@ -182,46 +182,6 @@ test('can mark voucher wallet entry as redeemed', function (): void {
     expect($walletEntry->redeemed_at)->toEqual($originalRedeemedAt);
 });
 
-test('can check if voucher wallet entry is expired', function (): void {
-    $user = TestWalletUser::create(['name' => 'Test User', 'email' => 'test@example.com']);
-
-    $expiredVoucher = Voucher::create([
-        'code' => 'EXPIRED',
-        'name' => 'Expired Voucher',
-        'type' => 'percentage',
-        'value' => 1000,
-        'currency' => 'MYR',
-        'status' => 'active',
-        'expires_at' => now()->subDay(),
-    ]);
-
-    $activeVoucher = Voucher::create([
-        'code' => 'ACTIVE',
-        'name' => 'Active Voucher',
-        'type' => 'percentage',
-        'value' => 1000,
-        'currency' => 'MYR',
-        'status' => 'active',
-    ]);
-
-    $expiredWallet = VoucherWallet::create([
-        'voucher_id' => $expiredVoucher->id,
-        'holder_id' => $user->id,
-        'holder_type' => $user->getMorphClass(),
-        'claimed_at' => now(),
-    ]);
-
-    $activeWallet = VoucherWallet::create([
-        'voucher_id' => $activeVoucher->id,
-        'holder_id' => $user->id,
-        'holder_type' => $user->getMorphClass(),
-        'claimed_at' => now(),
-    ]);
-
-    expect($expiredWallet->isExpired())->toBeTrue()
-        ->and($activeWallet->isExpired())->toBeFalse();
-});
-
 test('can check if voucher wallet entry can be used', function (): void {
     $user = TestWalletUser::create(['name' => 'Test User', 'email' => 'test@example.com']);
 
@@ -290,7 +250,9 @@ test('can check if voucher wallet entry can be used', function (): void {
         'claimed_at' => now(),
     ]);
 
-    expect($expiredWallet->canBeUsed())->toBeFalse()
+    expect($expiredWallet->isExpired())->toBeTrue()
+        ->and($activeWallet->isExpired())->toBeFalse()
+        ->and($expiredWallet->canBeUsed())->toBeFalse()
         ->and($activeWallet->canBeUsed())->toBeTrue()
         ->and($unclaimedWallet->canBeUsed())->toBeFalse()
         ->and($inactiveWallet->canBeUsed())->toBeFalse();

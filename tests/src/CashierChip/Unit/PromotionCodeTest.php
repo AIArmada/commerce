@@ -19,7 +19,7 @@ describe('PromotionCode', function (): void {
             name: 'Test Coupon',
             description: null,
             type: VoucherType::Percentage,
-            value: 1000,
+            value: 1025,
             valueConfig: null,
             creditDestination: null,
             creditDelayHours: 0,
@@ -45,75 +45,19 @@ describe('PromotionCode', function (): void {
         $this->assertEquals('PROMO123', $promo->code());
         $this->assertSame($coupon, $promo->coupon());
         $this->assertTrue($promo->isActive());
-    });
-
-    it('magic get', function (): void {
-        $voucher = new VoucherData(
-            id: 'uuid',
-            code: 'TESTCODE',
-            name: 'Test Coupon',
-            description: null,
-            type: VoucherType::Percentage,
-            value: 1000,
-            valueConfig: null,
-            creditDestination: null,
-            creditDelayHours: 0,
-            currency: 'MYR',
-            minCartValue: null,
-            maxDiscount: null,
-            usageLimit: null,
-            usageLimitPerUser: null,
-            allowsManualRedemption: true,
-            ownerId: null,
-            ownerType: null,
-            startsAt: null,
-            expiresAt: null,
-            status: VoucherStatus::Active,
-            targetDefinition: null,
-            metadata: []
-        );
-        $coupon = new Coupon($voucher);
-        $promo = new PromotionCode('PROMO123', $coupon);
 
         $this->assertEquals('PROMO123', $promo->id);
         $this->assertEquals('PROMO123', $promo->code);
         $this->assertSame($coupon, $promo->coupon);
         $this->assertTrue($promo->active);
-    });
-
-    it('serialization', function (): void {
-        $voucher = new VoucherData(
-            id: 'uuid',
-            code: 'TESTCODE',
-            name: 'Test Coupon',
-            description: null,
-            type: VoucherType::Percentage,
-            value: 1000,
-            valueConfig: null,
-            creditDestination: null,
-            creditDelayHours: 0,
-            currency: 'MYR',
-            minCartValue: null,
-            maxDiscount: null,
-            usageLimit: null,
-            usageLimitPerUser: null,
-            allowsManualRedemption: true,
-            ownerId: null,
-            ownerType: null,
-            startsAt: null,
-            expiresAt: null,
-            status: VoucherStatus::Active,
-            targetDefinition: null,
-            metadata: []
-        );
-        $coupon = new Coupon($voucher);
-        $promo = new PromotionCode('PROMO123', $coupon);
 
         $array = $promo->toArray();
         $this->assertEquals('PROMO123', $array['code']);
         $this->assertTrue($array['active']);
+        $this->assertSame(10.25, $array['coupon']['percent_off']);
 
         $json = $promo->toJson();
         $this->assertJson($json);
+        $this->assertSame($array, json_decode($json, true, flags: JSON_THROW_ON_ERROR));
     });
 });

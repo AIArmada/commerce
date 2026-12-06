@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Kyrgyzstan\KyrgyzstanGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 44 districts under regions and cities with parent links', function (): void {
+it('ships 44 districts with verified region parents and canonical spellings', function (): void {
     $areas = app(KyrgyzstanGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -25,10 +25,6 @@ it('ships 44 districts under regions and cities with parent links', function ():
         ->and($byId->get('kg:district:aitmatov')->parentSourceId)->toBe('kg:region:talas')
         ->and($byId->get('kg:district:toguz-toro')->parentSourceId)->toBe('kg:region:jalal-abad')
         ->and($byId->get('kg:district:toktogul')->parentSourceId)->toBe('kg:region:jalal-abad');
-});
-
-it('uses the oracle spellings with diacritics', function (): void {
-    $byId = app(KyrgyzstanGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     expect($byId->get('kg:district:alamudun')->name)->toBe('Alamüdün')
         ->and($byId->get('kg:district:chuy')->name)->toBe('Chüy')

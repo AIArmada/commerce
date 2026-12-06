@@ -14,7 +14,7 @@ use AIArmada\Commerce\Tests\CashierChip\Fixtures\User;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
-use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Illuminate\Cache\CacheServiceProvider;
 use Illuminate\Database\DatabaseServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
@@ -46,13 +46,6 @@ abstract class CashierChipTestCase extends Orchestra
         Cashier::useSubscriptionModel(Subscription::class);
         Cashier::useSubscriptionItemModel(SubscriptionItem::class);
         Cashier::rememberOctaneDefaults();
-
-        if (file_exists(__DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionFactory.php')) {
-            require_once __DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionFactory.php';
-        }
-        if (file_exists(__DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionItemFactory.php')) {
-            require_once __DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionItemFactory.php';
-        }
 
         $this->fakeChip = Cashier::fake();
     }
@@ -155,15 +148,7 @@ abstract class CashierChipTestCase extends Orchestra
             'email' => 'test-' . uniqid() . '@example.com',
         ], $attributes));
 
-        app()->instance(OwnerResolverInterface::class, new class($user) implements OwnerResolverInterface
-        {
-            public function __construct(private readonly User $owner) {}
-
-            public function resolve(): ?RecordReference
-            {
-                return EloquentRecordReference::fromModel($this->owner);
-            }
-        });
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($user));
 
         if (is_string($chipCustomerId) && $chipCustomerId !== '') {
             Cashier::chipCustomerDirectory()->link(new RecordReference($user->getMorphClass(), (string) $user->getKey()), $chipCustomerId);

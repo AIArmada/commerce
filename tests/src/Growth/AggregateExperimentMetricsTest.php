@@ -129,7 +129,7 @@ it('aggregates per-variant revenue and conversion metrics from signal events', f
     ]));
 
     $assignmentA1 = growthMetricsAssignment($owner, $experiment, $variantA, 'identity:a1');
-    $assignmentA2 = growthMetricsAssignment($owner, $experiment, $variantA, 'identity:a2');
+    growthMetricsAssignment($owner, $experiment, $variantA, 'identity:a2');
     $assignmentB1 = growthMetricsAssignment($owner, $experiment, $variantB, 'identity:b1');
 
     growthMetricsEvent($owner, $experiment, $assignmentA1, 'checkout.started');
@@ -161,8 +161,6 @@ it('aggregates per-variant revenue and conversion metrics from signal events', f
         ->and($metrics['winner_variant_id'])->toBe((string) $variantA->getKey())
         ->and($metrics['variants'][0]['revenue_per_visitor'])->toBe(15000.0)
         ->and($metrics['variants'][1]['revenue_per_visitor'])->toBe(8000.0);
-
-    expect($assignmentA2->variant_id)->toBe((string) $variantA->getKey());
 });
 
 it('aggregates experiment metrics from nested experiment contexts on signal events', function (): void {
@@ -212,11 +210,11 @@ it('aggregates experiment metrics from nested experiment contexts on signal even
         ->and($metrics['winner_variant_id'])->toBe((string) $variantA->getKey());
 });
 
-it('returns no winner when an experiment has no assignments yet', function (): void {
+it('keeps winner pending before assignments and until qualifying outcomes exist', function (): void {
     $owner = growthMetricsOwner();
     $experiment = growthMetricsExperiment($owner);
 
-    OwnerContext::withOwner($owner, fn (): Variant => Variant::factory()->create([
+    $variant = OwnerContext::withOwner($owner, fn (): Variant => Variant::factory()->create([
         'experiment_id' => $experiment->getKey(),
         'code' => 'A',
         'name' => 'Control',
@@ -228,6 +226,14 @@ it('returns no winner when an experiment has no assignments yet', function (): v
     $metrics = OwnerContext::withOwner($owner, fn (): array => app(AggregateExperimentMetrics::class)->handle($experiment));
 
     expect($metrics['totals']['assignments'])->toBe(0)
+        ->and($metrics['totals']['purchases'])->toBe(0)
+        ->and($metrics['winner_variant_id'])->toBeNull();
+
+    growthMetricsAssignment($owner, $experiment, $variant, 'identity:no-outcome-yet');
+
+    $metrics = OwnerContext::withOwner($owner, fn (): array => app(AggregateExperimentMetrics::class)->handle($experiment));
+
+    expect($metrics['totals']['assignments'])->toBe(1)
         ->and($metrics['totals']['purchases'])->toBe(0)
         ->and($metrics['winner_variant_id'])->toBeNull();
 });
@@ -463,28 +469,6 @@ it('ignores signal events from another owner when signals owner scoping is disab
         ->and($metrics['variants'])->toHaveCount(1)
         ->and($metrics['variants'][0]['variant_id'])->toBe((string) $variant->getKey())
         ->and($metrics['variants'][0]['revenue_minor'])->toBe(25000);
-});
-
-it('keeps winner pending when assignments exist without qualifying winner metric data', function (): void {
-    $owner = growthMetricsOwner();
-    $experiment = growthMetricsExperiment($owner);
-
-    $variant = OwnerContext::withOwner($owner, fn (): Variant => Variant::factory()->create([
-        'experiment_id' => $experiment->getKey(),
-        'code' => 'A',
-        'name' => 'Control',
-        'traffic_percentage' => 100,
-        'position' => 1,
-        'is_control' => true,
-    ]));
-
-    growthMetricsAssignment($owner, $experiment, $variant, 'identity:no-outcome-yet');
-
-    $metrics = OwnerContext::withOwner($owner, fn (): array => app(AggregateExperimentMetrics::class)->handle($experiment));
-
-    expect($metrics['totals']['assignments'])->toBe(1)
-        ->and($metrics['totals']['purchases'])->toBe(0)
-        ->and($metrics['winner_variant_id'])->toBeNull();
 });
 
 it('ignores revenue from signal events recorded in a different currency than the experiment currency', function (): void {

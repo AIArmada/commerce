@@ -386,25 +386,6 @@ it('skips broken metric aggregation rows when rendering growth widgets', functio
     });
 });
 
-it('limits dashboard experiment aggregation using filament-growth table config', function (): void {
-    config()->set('filament-growth.tables.stats_experiment_limit', 1);
-
-    $owner = filamentGrowthOwner();
-    filamentGrowthExperiment($owner, 'MYR');
-    filamentGrowthExperiment($owner, 'USD');
-
-    $widget = app(GrowthStatsWidget::class);
-    $method = new ReflectionMethod(GrowthStatsWidget::class, 'getStats');
-    $method->setAccessible(true);
-
-    OwnerContext::withOwner($owner, function () use ($method, $widget): void {
-        /** @var array<int, Stat> $stats */
-        $stats = $method->invoke($widget);
-
-        expect($stats[3]->getValue())->not->toBe('Mixed');
-    });
-});
-
 it('batches ten dashboard experiments in at most three queries', function (): void {
     config()->set('filament-growth.tables.stats_experiment_limit', 10);
 
@@ -456,6 +437,7 @@ it('keeps exact active experiment counts while clearly sampling dashboard revenu
         $stats = $method->invoke($widget);
 
         expect($stats[0]->getValue())->toBe('2')
+            ->and($stats[3]->getValue())->not->toBe('Mixed')
             ->and((string) $stats[3]->getDescription())->toContain('Based on latest 1 of 2 experiments');
     });
 });

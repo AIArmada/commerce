@@ -403,8 +403,10 @@ it('importers are insert-only', function (): void {
         'value' => 'value',
     ], []);
 
-    expect($methodImporter->resolveRecord())->toBeInstanceOf(ContactMethod::class);
-    expect($methodImporter->resolveRecord()->exists)->toBeFalse();
+    $method = $methodImporter->resolveRecord();
+
+    expect($method)->toBeInstanceOf(ContactMethod::class)
+        ->and($method->exists)->toBeFalse();
 
     $profileImporter = new SocialProfileImporter(new Import, [
         'socialable_type' => 'socialable_type',
@@ -413,8 +415,10 @@ it('importers are insert-only', function (): void {
         'handle' => 'handle',
     ], []);
 
-    expect($profileImporter->resolveRecord())->toBeInstanceOf(SocialProfile::class);
-    expect($profileImporter->resolveRecord()->exists)->toBeFalse();
+    $profile = $profileImporter->resolveRecord();
+
+    expect($profile)->toBeInstanceOf(SocialProfile::class)
+        ->and($profile->exists)->toBeFalse();
 
     $row = [
         'contactable_type' => $customer->getMorphClass(),
@@ -515,13 +519,6 @@ it('snapshot and country filters offer usable choices', function (): void {
     expect($reasonFilter)->toBeInstanceOf(Filter::class);
     expect($reasonFilter)->not->toBeInstanceOf(SelectFilter::class);
 
-    $owner = makeContactingTestOwner();
-    $customer = makeContactingTestCustomer($owner, 'i');
-
-    OwnerContext::withOwner($owner, fn (): ContactMethod => $customer->addContactMethod(
-        ContactMethodData::email('filter-' . uniqid() . '@example.com')
-    ));
-
     $methods = makeContactingTestTable(ContactMethodTable::class);
     $countryFilter = $methods->getFilter('country_code');
 
@@ -586,24 +583,17 @@ it('owner and verification columns follow config', function (): void {
 });
 
 it('list pages wire imports only when enabled and writable', function (): void {
-    $headers = function (string $page): array {
-        $method = new ReflectionMethod($page, 'getHeaderActions');
-        $method->setAccessible(true);
-
-        return $method->invoke(app($page));
-    };
-
     config()->set('filament-contacting.features.imports', false);
 
-    expect($headers(ListContactMethods::class))->toBe([]);
-    expect($headers(ListSocialProfiles::class))->toBe([]);
+    expect(contactingHeaderActions(ListContactMethods::class))->toBe([]);
+    expect(contactingHeaderActions(ListSocialProfiles::class))->toBe([]);
 
     config()->set('filament-contacting.features.imports', true);
     config()->set('filament-contacting.resources.contact_methods.read_only', true);
 
-    expect($headers(ListContactMethods::class))->toBe([]);
+    expect(contactingHeaderActions(ListContactMethods::class))->toBe([]);
 
-    $actions = $headers(ListSocialProfiles::class);
+    $actions = contactingHeaderActions(ListSocialProfiles::class);
 
     expect($actions)->toHaveCount(1);
     expect($actions[0])->toBeInstanceOf(ImportAction::class);
@@ -612,7 +602,7 @@ it('list pages wire imports only when enabled and writable', function (): void {
 
     config()->set('filament-contacting.resources.contact_methods.read_only', false);
 
-    $actions = $headers(ListContactMethods::class);
+    $actions = contactingHeaderActions(ListContactMethods::class);
 
     expect($actions)->toHaveCount(1);
     expect($actions[0]->getImporter())->toBe(ContactMethodImporter::class);

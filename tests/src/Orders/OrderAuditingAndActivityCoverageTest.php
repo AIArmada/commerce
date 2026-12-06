@@ -12,44 +12,18 @@ use AIArmada\Orders\Models\OrderPayment;
 use AIArmada\Orders\Models\OrderRefund;
 use OwenIt\Auditing\Contracts\Auditable;
 
-it('order model is auditable and activity loggable', function (): void {
-    $traits = class_uses_recursive(Order::class);
+it('order and financial child models are auditable and activity loggable', function (): void {
+    foreach ([Order::class, OrderPayment::class, OrderRefund::class, OrderItem::class] as $model) {
+        $traits = class_uses_recursive($model);
 
-    expect($traits)->toContain(HasCommerceAudit::class)
-        ->and($traits)->toContain(LogsCommerceActivity::class)
-        ->and(in_array(Auditable::class, class_implements(Order::class), true))->toBeTrue();
-});
+        expect($traits)->toContain(HasCommerceAudit::class)
+            ->and($traits)->toContain(LogsCommerceActivity::class)
+            ->and(in_array(Auditable::class, class_implements($model), true))->toBeTrue();
+    }
 
-it('order payment model is auditable and activity loggable', function (): void {
-    $traits = class_uses_recursive(OrderPayment::class);
-
-    expect($traits)->toContain(HasCommerceAudit::class)
-        ->and($traits)->toContain(LogsCommerceActivity::class)
-        ->and(in_array(Auditable::class, class_implements(OrderPayment::class), true))->toBeTrue();
-});
-
-it('order refund model is auditable and activity loggable', function (): void {
-    $traits = class_uses_recursive(OrderRefund::class);
-
-    expect($traits)->toContain(HasCommerceAudit::class)
-        ->and($traits)->toContain(LogsCommerceActivity::class)
-        ->and(in_array(Auditable::class, class_implements(OrderRefund::class), true))->toBeTrue();
+    expect(class_uses_recursive(OrderNote::class))->toContain(LogsCommerceActivity::class);
 });
 
 it('order model uses the canonical address attachment contract', function (): void {
     expect(class_uses_recursive(Order::class))->toContain(HasAddresses::class);
-});
-
-it('order item model is auditable and activity loggable', function (): void {
-    $traits = class_uses_recursive(OrderItem::class);
-
-    expect($traits)->toContain(HasCommerceAudit::class)
-        ->and($traits)->toContain(LogsCommerceActivity::class)
-        ->and(in_array(Auditable::class, class_implements(OrderItem::class), true))->toBeTrue();
-});
-
-it('order note model is activity loggable', function (): void {
-    $traits = class_uses_recursive(OrderNote::class);
-
-    expect($traits)->toContain(LogsCommerceActivity::class);
 });

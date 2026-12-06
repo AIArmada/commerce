@@ -28,7 +28,7 @@ function validPricingSettingsData(): array
     ];
 }
 
-it('rejects out-of-range settings instead of persisting them', function (array $override): void {
+it('rejects out-of-range settings instead of persisting them', function (array $override, string $field): void {
     $settings = Mockery::mock(PricingSettings::class)->makePartial();
     $settings->shouldNotReceive('save');
 
@@ -41,14 +41,22 @@ it('rejects out-of-range settings instead of persisting them', function (array $
     $page = new ManagePricingSettings;
     $page->data = array_merge(validPricingSettingsData(), $override);
 
-    expect(fn () => $page->save())->toThrow(ValidationException::class);
+    try {
+        $page->save();
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('data.' . $field);
+
+        return;
+    }
+
+    $this->fail('Expected a validation exception.');
 })->with([
-    'decimal places above max' => [['decimalPlaces' => 9]],
-    'decimal places below min' => [['decimalPlaces' => -1]],
-    'unknown currency' => [['defaultCurrency' => 'XX']],
-    'unknown rounding' => [['roundingMode' => 'sideways']],
-    'negative minimum' => [['minimumOrderValue' => -5]],
-    'maximum below minimum' => [['minimumOrderValue' => 2000, 'maximumOrderValue' => 1000]],
+    'decimal places above max' => [['decimalPlaces' => 9], 'decimalPlaces'],
+    'decimal places below min' => [['decimalPlaces' => -1], 'decimalPlaces'],
+    'unknown currency' => [['defaultCurrency' => 'XX'], 'defaultCurrency'],
+    'unknown rounding' => [['roundingMode' => 'sideways'], 'roundingMode'],
+    'negative minimum' => [['minimumOrderValue' => -5], 'minimumOrderValue'],
+    'maximum below minimum' => [['minimumOrderValue' => 2000, 'maximumOrderValue' => 1000], 'maximumOrderValue'],
 ]);
 
 it('keeps the settings page closed without the configured ability', function (): void {

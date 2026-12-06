@@ -108,41 +108,18 @@ describe('StackingPolicy', function (): void {
     });
 
     describe('fluent builders', function (): void {
-        it('adds rule with addRule', function (): void {
-            $policy = new StackingPolicy;
+        it('configures rules and options through fluent setters', function (): void {
+            $policy = new StackingPolicy(autoReplace: true);
             $rule = ['type' => 'max_vouchers', 'value' => 5];
 
-            $result = $policy->addRule($rule);
-
-            expect($result)->toBe($policy);
-            expect($policy->getRules())->toContain($rule);
-        });
-
-        it('sets mode with withMode', function (): void {
-            $policy = new StackingPolicy;
-
-            $result = $policy->withMode(StackingMode::Parallel);
-
-            expect($result)->toBe($policy);
-            expect($policy->getMode())->toBe(StackingMode::Parallel);
-        });
-
-        it('sets auto optimize with withAutoOptimize', function (): void {
-            $policy = new StackingPolicy;
-
-            $result = $policy->withAutoOptimize(true);
-
-            expect($result)->toBe($policy);
-            expect($policy->isAutoOptimizeEnabled())->toBeTrue();
-        });
-
-        it('sets auto replace with withAutoReplace', function (): void {
-            $policy = new StackingPolicy(autoReplace: true);
-
-            $result = $policy->withAutoReplace(false);
-
-            expect($result)->toBe($policy);
-            expect($policy->isAutoReplaceEnabled())->toBeFalse();
+            expect($policy->addRule($rule))->toBe($policy)
+                ->and($policy->withMode(StackingMode::Parallel))->toBe($policy)
+                ->and($policy->withAutoOptimize(true))->toBe($policy)
+                ->and($policy->withAutoReplace(false))->toBe($policy)
+                ->and($policy->getRules())->toContain($rule)
+                ->and($policy->getMode())->toBe(StackingMode::Parallel)
+                ->and($policy->isAutoOptimizeEnabled())->toBeTrue()
+                ->and($policy->isAutoReplaceEnabled())->toBeFalse();
         });
     });
 

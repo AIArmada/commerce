@@ -22,6 +22,9 @@ describe('Auto-Destroy on Empty Cart (default behavior)', function (): void {
 
         Cart::remove('item1');
 
+        expect(Cart::exists())->toBeFalse();
+        Event::assertDispatched(CartDestroyed::class);
+
         expect(Cart::getItems()->isEmpty())->toBeTrue();
         expect(Cart::count())->toBe(0);
     });
@@ -44,13 +47,6 @@ describe('Auto-Destroy on Empty Cart (default behavior)', function (): void {
         expect(Cart::count())->toBe(0);
     });
 
-    it('dispatches CartDestroyed event when auto-destroying', function (): void {
-        Cart::add('item1', 'Product 1', 100, 1);
-        Cart::remove('item1');
-
-        Event::assertDispatched(CartDestroyed::class);
-    });
-
     it('does not destroy cart when multiple items exist', function (): void {
         Cart::add('item1', 'Product 1', 100, 1);
         Cart::add('item2', 'Product 2', 200, 1);
@@ -59,21 +55,6 @@ describe('Auto-Destroy on Empty Cart (default behavior)', function (): void {
 
         expect(Cart::has('item2'))->toBeTrue();
         expect(Cart::count())->toBe(1);
-    });
-});
-
-describe('Empty Cart Behavior: destroy', function (): void {
-    beforeEach(function (): void {
-        Config::set('cart.empty_cart_behavior', 'destroy');
-        Event::fake();
-    });
-
-    it('removes cart entirely from storage', function (): void {
-        Cart::add('item1', 'Product 1', 100, 1);
-        Cart::remove('item1');
-
-        expect(Cart::exists())->toBeFalse();
-        Event::assertDispatched(CartDestroyed::class);
     });
 });
 
@@ -146,16 +127,6 @@ describe('Empty Cart Behavior: preserve', function (): void {
 });
 
 describe('Auto-Destroy with Multiple Instances', function (): void {
-    it('destroys specific instance when emptied', function (): void {
-        Cart::setInstance('shopping')->add('item1', 'Product 1', 100, 1);
-        Cart::setInstance('wishlist')->add('item2', 'Product 2', 200, 1);
-
-        Cart::setInstance('shopping')->remove('item1');
-
-        expect(Cart::setInstance('shopping')->isEmpty())->toBeTrue();
-        expect(Cart::setInstance('wishlist')->has('item2'))->toBeTrue();
-    });
-
     it('preserves other instances when one is auto-destroyed', function (): void {
         Cart::setInstance('cart1')->add('item1', 'Product 1', 100, 1);
         Cart::setInstance('cart2')->add('item2', 'Product 2', 200, 1);

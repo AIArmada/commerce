@@ -140,6 +140,4 @@ it('executes ViewOrder action handlers (error paths) without crashing', function
 
     $confirmPaymentHandler($pendingOrder, ['transaction_id' => 'txn', 'gateway' => 'manual']);
     $shipOrderHandler($processingOrder, ['carrier' => 'dhl', 'tracking_number' => 'track']);
-
-    expect(true)->toBeTrue();
 });

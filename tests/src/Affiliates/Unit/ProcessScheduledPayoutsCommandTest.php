@@ -47,11 +47,6 @@ function addScheduledPayoutConversion(Affiliate $affiliate, int $commissionMinor
 }
 
 describe('ProcessScheduledPayoutsCommand', function (): void {
-    test('command exists and is registered', function (): void {
-        $result = Artisan::call('affiliates:process-payouts', ['--dry-run' => true]);
-        expect($result)->toBeIn([0, 1]);
-    });
-
     test('claims one payout per eligible currency balance', function (): void {
         foreach (['USD', 'MYR'] as $currency) {
             AffiliateBalance::create([
@@ -370,7 +365,7 @@ describe('ProcessScheduledPayoutsCommand', function (): void {
         expect($output)->toContain('Processed: 2');
     });
 
-    test('creates payout when not in dry-run mode', function (): void {
+    test('creates a pending payout with an audit event and debits available balance', function (): void {
         $balance = AffiliateBalance::create([
             'affiliate_id' => $this->affiliate->id,
             'available_minor' => 10000,
@@ -389,24 +384,10 @@ describe('ProcessScheduledPayoutsCommand', function (): void {
 
         $balance->refresh();
         expect($balance->available_minor)->toBe(5000);
-    });
 
-    test('creates payout event when processing', function (): void {
-        AffiliateBalance::create([
-            'affiliate_id' => $this->affiliate->id,
-            'available_minor' => 10000,
-            'pending_minor' => 0,
-            'minimum_payout_minor' => 5000,
-            'currency' => 'USD',
-        ]);
-        addScheduledPayoutConversion($this->affiliate, 5000);
-
-        Artisan::call('affiliates:process-payouts');
-
-        $payout = AffiliatePayout::where('payee_id', $this->affiliate->id)->first();
-
-        $eventCount = AffiliatePayoutEvent::query()->where('affiliate_payout_id', $payout->getKey())->count();
-        expect($eventCount)->toBeGreaterThanOrEqual(1);
+        $payout = AffiliatePayout::where('payee_id', $this->affiliate->id)->sole();
+        expect($payout->status)->toBeInstanceOf(PendingPayout::class);
+        expect(AffiliatePayoutEvent::query()->where('affiliate_payout_id', $payout->getKey())->count())->toBeGreaterThanOrEqual(1);
     });
 
     test('links conversions to payout when processing', function (): void {
@@ -437,23 +418,6 @@ describe('ProcessScheduledPayoutsCommand', function (): void {
         $payout = AffiliatePayout::where('payee_id', $this->affiliate->id)->first();
 
         expect($conversion->affiliate_payout_id)->toBe($payout->id);
-    });
-
-    test('sets payout status to pending when created', function (): void {
-        AffiliateBalance::create([
-            'affiliate_id' => $this->affiliate->id,
-            'available_minor' => 10000,
-            'pending_minor' => 0,
-            'minimum_payout_minor' => 5000,
-            'currency' => 'USD',
-        ]);
-        addScheduledPayoutConversion($this->affiliate, 5000);
-
-        Artisan::call('affiliates:process-payouts');
-
-        $payout = AffiliatePayout::where('payee_id', $this->affiliate->id)->first();
-
-        expect($payout->status)->toBeInstanceOf(PendingPayout::class);
     });
 
     test('sets correct payout amount from balance', function (): void {

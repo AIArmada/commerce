@@ -17,11 +17,6 @@ it('ships 4 ISO-coded states with 75 municipalities', function (): void {
         ->and($byId->get('fm:state:kosrae')->code)->toBe('KSA')
         ->and($byId->get('fm:state:pohnpei')->code)->toBe('PNI')
         ->and($byId->get('fm:state:yap')->code)->toBe('YAP');
-});
-
-it('pins the verified FM tree of 40/4/11/20 municipalities', function (): void {
-    $areas = app(MicronesiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('parentSourceId', 'fm:state:chuuk'))->toHaveCount(40)
         ->and($areas->where('parentSourceId', 'fm:state:kosrae'))->toHaveCount(4)

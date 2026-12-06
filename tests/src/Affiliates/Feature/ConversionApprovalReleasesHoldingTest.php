@@ -57,16 +57,9 @@ test('approving a conversion releases its commission from holding', function ():
     expect($balance->holding_minor)->toBe(0)
         ->and($balance->available_minor)->toBe(5000)
         ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
-});
 
-test('approving twice credits available only once', function (): void {
-    $conversion = createHeldConversion('HOLD003');
-
-    expect(AffiliateConversionsTable::updateStatus($conversion, ApprovedConversion::class))->toBeTrue();
     expect(AffiliateConversionsTable::updateStatus($conversion->fresh(), ApprovedConversion::class))->toBeTrue();
-
-    $balance = AffiliateBalance::query()->where('affiliate_id', $conversion->affiliate_id)->where('currency', 'USD')->first()->fresh();
-
+    $balance->refresh();
     expect($balance->holding_minor)->toBe(0)
         ->and($balance->available_minor)->toBe(5000);
 });

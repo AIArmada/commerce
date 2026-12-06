@@ -25,29 +25,14 @@ describe('StockRestored', function (): void {
         ]);
     });
 
-    it('event stores properties correctly', function (): void {
+    it('reports restored stock above its reorder point', function (): void {
         $event = new StockRestored($this->item, $this->level, AlertStatus::LowStock);
 
         expect($event->inventoryable)->toBe($this->item);
         expect($event->level)->toBe($this->level);
         expect($event->previousStatus)->toBe(AlertStatus::LowStock);
-    });
-
-    it('get available returns correct quantity', function (): void {
-        $event = new StockRestored($this->item, $this->level, AlertStatus::LowStock);
-
         expect($event->getAvailable())->toBe(25);
-    });
-
-    it('get reorder point returns correct value', function (): void {
-        $event = new StockRestored($this->item, $this->level, AlertStatus::LowStock);
-
         expect($event->getReorderPoint())->toBe(10);
-    });
-
-    it('is above reorder point returns true when above threshold', function (): void {
-        $event = new StockRestored($this->item, $this->level, AlertStatus::LowStock);
-
         expect($event->isAboveReorderPoint())->toBeTrue();
     });
 

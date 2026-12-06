@@ -3,27 +3,26 @@
 declare(strict_types=1);
 
 use AIArmada\FilamentAuthz\FilamentAuthzPlugin;
+use AIArmada\FilamentAuthz\Resources\RoleResource;
+use Filament\Panel;
 
 describe('Multi-Panel Support', function (): void {
-    it('can be scoped to tenant', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->scopeToTenant();
+    it('supports enabled, disabled and evaluated tenant scoping', function (): void {
+        $plugin = FilamentAuthzPlugin::make()->scopeToTenant();
 
         expect($plugin->isScopedToTenant())->toBeTrue();
-    });
 
-    it('can disable tenant scoping', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->scopeToTenant(false);
+        $plugin->scopeToTenant(false);
 
         expect($plugin->isScopedToTenant())->toBeFalse();
-    });
 
-    it('can use closure for tenant scoping', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->scopeToTenant(fn () => true);
+        $plugin->scopeToTenant(fn (): bool => true);
 
         expect($plugin->isScopedToTenant())->toBeTrue();
+
+        $plugin->scopeToTenant(fn (): bool => false);
+
+        expect($plugin->isScopedToTenant())->toBeFalse();
     });
 
     it('returns null panel when not registered', function (): void {
@@ -31,64 +30,19 @@ describe('Multi-Panel Support', function (): void {
 
         expect($plugin->getPanel())->toBeNull();
     });
-
-    it('has a fluent API for tenant scoping', function (): void {
-        $plugin = FilamentAuthzPlugin::make();
-
-        $result = $plugin->scopeToTenant();
-
-        expect($result)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
 });
 
 describe('Plugin Configuration', function (): void {
-    it('can enable role resource', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->roleResource();
+    it('registers the role resource only when enabled', function (): void {
+        $plugin = FilamentAuthzPlugin::make();
+        $enabledPanel = Panel::make()->id('roles-enabled');
+        $disabledPanel = Panel::make()->id('roles-disabled');
 
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
+        $plugin->roleResource()->register($enabledPanel);
+        $plugin->roleResource(false)->register($disabledPanel);
 
-    it('can disable role resource', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->roleResource(false);
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can set navigation group', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->navigationGroup('Settings');
-
-        expect($plugin->getNavigationGroup())->toBe('Settings');
-    });
-
-    it('can set navigation icon', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->navigationIcon('heroicon-o-shield-check');
-
-        expect($plugin->getNavigationIcon())->toBe('heroicon-o-shield-check');
-    });
-
-    it('can set navigation sort', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->navigationSort(10);
-
-        expect($plugin->getNavigationSort())->toBe(10);
-    });
-
-    it('can set grid columns', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->gridColumns(3);
-
-        expect($plugin->getGridColumns())->toBe(3);
-    });
-
-    it('can set checkbox list columns', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->checkboxListColumns(4);
-
-        expect($plugin->getCheckboxListColumns())->toBe(4);
+        expect($enabledPanel->getResources())->toContain(RoleResource::class)
+            ->and($disabledPanel->getResources())->not->toContain(RoleResource::class);
     });
 
     it('can use fluent interface chaining', function (): void {

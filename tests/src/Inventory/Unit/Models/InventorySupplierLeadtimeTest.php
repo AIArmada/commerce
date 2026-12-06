@@ -95,27 +95,21 @@ describe('InventorySupplierLeadtime', function (): void {
             expect($forItem)->toHaveCount(3);
         });
 
-        it('filters active suppliers', function (): void {
+        it('filters active and primary suppliers and orders by lead time and cost', function (): void {
             $active = InventorySupplierLeadtime::active()->get();
 
             expect($active)->toHaveCount(2);
-        });
 
-        it('filters primary suppliers', function (): void {
             $primary = InventorySupplierLeadtime::primary()->get();
 
             expect($primary)->toHaveCount(1);
             expect($primary->first()->supplier_id)->toBe('11111111-1111-1111-1111-111111111111');
-        });
 
-        it('orders by lead time ascending', function (): void {
             $ordered = InventorySupplierLeadtime::orderedByLeadTime()->get();
 
             expect($ordered->first()->lead_time_days)->toBe(3);
             expect($ordered->last()->lead_time_days)->toBe(10);
-        });
 
-        it('orders by cost ascending', function (): void {
             $ordered = InventorySupplierLeadtime::orderedByCost()->get();
 
             expect($ordered->first()->unit_cost_minor)->toBe(800);
@@ -361,63 +355,7 @@ describe('InventorySupplierLeadtime', function (): void {
     });
 
     describe('casts', function (): void {
-        it('casts boolean fields correctly', function (): void {
-            $leadtime = InventorySupplierLeadtime::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'lead_time_days' => 7,
-                'lead_time_variance_days' => 0,
-                'minimum_order_quantity' => 10,
-                'order_multiple' => 1,
-                'currency' => 'USD',
-                'is_primary' => 1,
-                'is_active' => 0,
-            ]);
-
-            expect($leadtime->is_primary)->toBeBool();
-            expect($leadtime->is_primary)->toBeTrue();
-            expect($leadtime->is_active)->toBeBool();
-            expect($leadtime->is_active)->toBeFalse();
-        });
-
-        it('casts datetime fields correctly', function (): void {
-            $leadtime = InventorySupplierLeadtime::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'lead_time_days' => 7,
-                'lead_time_variance_days' => 0,
-                'minimum_order_quantity' => 10,
-                'order_multiple' => 1,
-                'currency' => 'USD',
-                'is_primary' => false,
-                'is_active' => true,
-                'last_order_at' => '2024-06-15 10:00:00',
-                'last_received_at' => '2024-06-20 14:30:00',
-            ]);
-
-            expect($leadtime->last_order_at)->toBeInstanceOf(CarbonImmutable::class);
-            expect($leadtime->last_received_at)->toBeInstanceOf(CarbonImmutable::class);
-        });
-
-        it('casts metadata to array', function (): void {
-            $leadtime = InventorySupplierLeadtime::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'lead_time_days' => 7,
-                'lead_time_variance_days' => 0,
-                'minimum_order_quantity' => 10,
-                'order_multiple' => 1,
-                'currency' => 'USD',
-                'is_primary' => false,
-                'is_active' => true,
-                'metadata' => ['contact' => 'John Doe', 'email' => 'john@supplier.com'],
-            ]);
-
-            expect($leadtime->metadata)->toBeArray();
-            expect($leadtime->metadata['contact'])->toBe('John Doe');
-        });
-
-        it('casts integer fields correctly', function (): void {
+        it('casts persisted integer, boolean, date and metadata fields', function (): void {
             $leadtime = InventorySupplierLeadtime::create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
@@ -427,10 +365,20 @@ describe('InventorySupplierLeadtime', function (): void {
                 'order_multiple' => '5',
                 'unit_cost_minor' => '1500',
                 'currency' => 'USD',
-                'is_primary' => false,
-                'is_active' => true,
+                'is_primary' => 1,
+                'is_active' => 0,
+                'last_order_at' => '2024-06-15 10:00:00',
+                'last_received_at' => '2024-06-20 14:30:00',
+                'metadata' => ['contact' => 'John Doe', 'email' => 'john@supplier.com'],
             ]);
 
+            $leadtime->refresh();
+            expect($leadtime->is_primary)->toBeBool()->toBeTrue();
+            expect($leadtime->is_active)->toBeBool()->toBeFalse();
+            expect($leadtime->last_order_at)->toBeInstanceOf(CarbonImmutable::class);
+            expect($leadtime->last_received_at)->toBeInstanceOf(CarbonImmutable::class);
+            expect($leadtime->metadata)->toBeArray();
+            expect($leadtime->metadata['contact'])->toBe('John Doe');
             expect($leadtime->lead_time_days)->toBeInt();
             expect($leadtime->lead_time_variance_days)->toBeInt();
             expect($leadtime->minimum_order_quantity)->toBeInt();

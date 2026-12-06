@@ -18,13 +18,14 @@ beforeEach(function (): void {
 });
 
 it('releases expired holds', function (): void {
-    SeatHold::factory()->expired()->create(['seat_id' => $this->seat->id]);
-    SeatHold::factory()->create(['seat_id' => $this->seat->id]);
+    $expired = SeatHold::factory()->expired()->create(['seat_id' => $this->seat->id]);
+    $active = SeatHold::factory()->create(['seat_id' => $this->seat->id]);
 
     $this->artisan(ReleaseExpiredHoldsCommand::class)
         ->assertSuccessful();
 
-    expect(SeatHold::count())->toBe(1);
+    expect(SeatHold::query()->whereKey($expired->id)->exists())->toBeFalse()
+        ->and(SeatHold::query()->whereKey($active->id)->exists())->toBeTrue();
 });
 
 it('reports zero when no holds are expired', function (): void {

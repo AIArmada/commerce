@@ -220,7 +220,7 @@ describe('attribution decision', function (): void {
             ->and($provisional->fresh()->metadata['fulfilled'])->not->toBeNull();
     });
 
-    test('provisional keeps counters and zeroes mismatched revenue', function (): void {
+    test('provisional preserves conversion counters and mismatched revenue', function (): void {
         decisionAttributionRequest('affiliate_network_link', $this->link);
 
         $order = Order::factory()->paid()->create([

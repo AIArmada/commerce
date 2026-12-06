@@ -12,19 +12,11 @@ use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use AIArmada\Shipping\Features\Shipments\States\Pending;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 uses(TestCase::class);
 
 beforeEach(function (): void {
-    Schema::dropIfExists('test_owners');
-
-    Schema::create('test_owners', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('name');
-        $table->timestamps();
-    });
+    $this->resetUuidTestOwners();
 });
 
 it('scopes ShipmentResource to current owner plus global', function (): void {
@@ -130,7 +122,7 @@ it('shows global shipments in explicit global context', function (): void {
     config()->set('shipping.owner.enabled', true);
     config()->set('shipping.owner.include_global', false);
 
-    OwnerContext::withOwner(null, fn () => Shipment::query()->create([
+    $shipment = OwnerContext::withOwner(null, fn () => Shipment::query()->create([
         'owner_type' => null,
         'owner_id' => null,
         'reference' => 'REF-EXPLICIT-GLOBAL',
@@ -142,5 +134,5 @@ it('shows global shipments in explicit global context', function (): void {
 
     $ids = OwnerContext::withOwner(null, fn (): array => ShipmentResource::getEloquentQuery()->pluck('id')->all());
 
-    expect($ids)->toHaveCount(1);
+    expect($ids)->toBe([$shipment->id]);
 });

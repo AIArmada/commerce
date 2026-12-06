@@ -31,35 +31,21 @@ describe('navigation configuration', function () use ($resources): void {
         config()->set('filament-communications.navigation.sort', 80);
     });
 
-    test('getNavigationGroup returns config value for all resources', function (string $resourceClass): void {
+    test('reads navigation configuration for every resource', function (string $resourceClass): void {
         assert(is_subclass_of($resourceClass, Resource::class));
-        $group = $resourceClass::getNavigationGroup();
-        expect($group)->toBe('Test Communications');
-    })->with($resources);
 
-    test('getNavigationSort returns config value for all resources', function (string $resourceClass): void {
-        assert(is_subclass_of($resourceClass, Resource::class));
-        $sort = $resourceClass::getNavigationSort();
-        expect($sort)->toBe(80);
+        expect($resourceClass::getNavigationGroup())->toBe('Test Communications')
+            ->and($resourceClass::getNavigationSort())->toBe(80);
     })->with($resources);
-
 });
 
 describe('resource methods', function () use ($resources): void {
-    test('getEloquentQuery returns a builder for all resources', function (string $resourceClass): void {
+    test('exposes an eloquent query and index and view pages for every resource', function (string $resourceClass): void {
         assert(is_subclass_of($resourceClass, Resource::class));
         $query = OwnerContext::withOwner(null, fn () => $resourceClass::getEloquentQuery());
 
-        expect($query)->toBeInstanceOf(EloquentBuilder::class);
-    })->with($resources);
-
-    test('getPages returns array with index and view for all resources', function (string $resourceClass): void {
-        assert(is_subclass_of($resourceClass, Resource::class));
-        $pages = $resourceClass::getPages();
-
-        expect($pages)->toBeArray();
-        expect($pages)->toHaveKey('index');
-        expect($pages)->toHaveKey('view');
+        expect($query)->toBeInstanceOf(EloquentBuilder::class)
+            ->and($resourceClass::getPages())->toHaveKeys(['index', 'view']);
     })->with($resources);
 });
 

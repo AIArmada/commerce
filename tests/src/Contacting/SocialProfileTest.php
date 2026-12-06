@@ -25,15 +25,16 @@ test('SocialProfileData constructor', function (): void {
     expect($data->isPrimary)->toBeTrue();
 });
 
-test('SocialProfileData from array', function (): void {
+test('SocialProfileData preserves a raw handle before normalization', function (): void {
     $data = new SocialProfileData(
         platform: 'instagram',
         handle: '@user',
         url: 'https://instagram.com/user',
     );
 
-    expect($data->platform)->toBe('instagram');
-    expect($data->handle)->toBe('@user');
+    expect($data->platform)->toBe('instagram')
+        ->and($data->handle)->toBe('@user')
+        ->and($data->url)->toBe('https://instagram.com/user');
 });
 
 test('SocialProfile uses only the canonical sort order attribute', function (): void {
@@ -148,7 +149,7 @@ test('SocialProfile uses public defaults and filters invalid primary profiles', 
 
     expect($privatePrimary->fresh()?->is_public)->toBeFalse()
         ->and($publicPrimary->fresh()?->is_public)->toBeTrue()
-        ->and($customer->primarySocialProfile('facebook'))->not->toBeNull()
+        ->and($customer->primarySocialProfile('facebook')?->id)->toBe($privatePrimary->id)
         ->and($customer->primarySocialProfile('facebook', publicOnly: true))->toBeNull()
         ->and($customer->primarySocialProfile('instagram', publicOnly: true)?->id)->toBe($publicPrimary->id)
         ->and($customer->primarySocialProfile('linkedin'))->toBeNull();

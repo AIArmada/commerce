@@ -144,13 +144,8 @@ describe('AffiliateDiscountConditionProvider', function (): void {
     it('returns the correct type', function (): void {
         $provider = app(AffiliateDiscountConditionProvider::class);
 
-        expect($provider->getType())->toBe('affiliate_discount');
-    });
-
-    it('returns the correct priority', function (): void {
-        $provider = app(AffiliateDiscountConditionProvider::class);
-
-        expect($provider->getPriority())->toBe(120);
+        expect($provider->getType())->toBe('affiliate_discount')
+            ->and($provider->getPriority())->toBe(120);
     });
 
     it('validates condition returns true for other types', function (): void {

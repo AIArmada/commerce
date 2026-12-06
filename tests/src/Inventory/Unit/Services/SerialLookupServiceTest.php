@@ -28,7 +28,7 @@ beforeEach(function (): void {
 });
 
 describe('SerialLookupService', function (): void {
-    it('finds serial by exact serial number', function (): void {
+    it('finds and validates existing serial numbers and rejects missing numbers', function (): void {
         $serial = InventorySerial::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -41,31 +41,18 @@ describe('SerialLookupService', function (): void {
 
         expect($found)->not->toBeNull();
         expect($found->id)->toBe($serial->id);
-    });
-
-    it('returns null when serial not found', function (): void {
-        $found = $this->service->findBySerialNumber('NONEXISTENT');
-
-        expect($found)->toBeNull();
-    });
-
-    it('finds serial by serial number or fails', function (): void {
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'batch_id' => $this->batch->id,
-            'serial_number' => 'SN-12345',
+        expect($found->serial_number)->toBe('SN-12345');
+        expect($this->service->findBySerialNumberOrFail('SN-12345')->id)->toBe($serial->id);
+        expect($this->service->findBySerialNumber('NONEXISTENT'))->toBeNull();
+        expect(fn () => $this->service->findBySerialNumberOrFail('NONEXISTENT'))->toThrow(ModelNotFoundException::class);
+        expect($this->service->serialNumberExists('SN-12345'))->toBeTrue();
+        expect($this->service->serialNumberExists('NONEXISTENT'))->toBeFalse();
+        expect($this->service->validateSerialNumbers(['SN-12345', 'FRESH-001', 'FRESH-002']))->toBe([
+            'SN-12345' => false,
+            'FRESH-001' => true,
+            'FRESH-002' => true,
         ]);
-
-        $serial = $this->service->findBySerialNumberOrFail('SN-12345');
-
-        expect($serial->serial_number)->toBe('SN-12345');
     });
-
-    it('throws exception when serial not found', function (): void {
-        $this->service->findBySerialNumberOrFail('NONEXISTENT');
-    })->throws(ModelNotFoundException::class);
 
     it('searches serials by partial serial number', function (): void {
         InventorySerial::factory()->create([
@@ -141,43 +128,19 @@ describe('SerialLookupService', function (): void {
         expect($serials)->toHaveCount(2);
     });
 
-    it('gets serials for model', function (): void {
-        InventorySerial::factory()->count(2)->create([
+    it('gets the persisted serials for their model, batch and location', function (): void {
+        $serials = InventorySerial::factory()->count(3)->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
             'batch_id' => $this->batch->id,
         ]);
 
-        $serials = $this->service->getForModel($this->item);
+        $ids = $serials->pluck('id')->sort()->values()->all();
 
-        expect($serials)->toHaveCount(2);
-    });
-
-    it('gets serials at location', function (): void {
-        InventorySerial::factory()->count(3)->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'batch_id' => $this->batch->id,
-        ]);
-
-        $serials = $this->service->getAtLocation($this->location->id);
-
-        expect($serials)->toHaveCount(3);
-    });
-
-    it('gets serials by batch', function (): void {
-        InventorySerial::factory()->count(2)->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'batch_id' => $this->batch->id,
-        ]);
-
-        $serials = $this->service->getByBatch($this->batch->id);
-
-        expect($serials)->toHaveCount(2);
+        expect($this->service->getForModel($this->item)->pluck('id')->sort()->values()->all())->toBe($ids);
+        expect($this->service->getByBatch($this->batch->id)->pluck('id')->sort()->values()->all())->toBe($ids);
+        expect($this->service->getAtLocation($this->location->id)->pluck('id')->sort()->values()->all())->toBe($ids);
     });
 
     it('gets serials by status', function (): void {
@@ -224,8 +187,8 @@ describe('SerialLookupService', function (): void {
         expect($newCondition)->toHaveCount(1);
     });
 
-    it('gets available serials for sale', function (): void {
-        InventorySerial::factory()->create([
+    it('gets only sellable serials and optionally filters them by location', function (): void {
+        $local = InventorySerial::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
@@ -242,34 +205,20 @@ describe('SerialLookupService', function (): void {
             'status' => SerialStatus::normalize(Sold::class),
         ]);
 
-        $available = $this->service->getAvailableForSale($this->item);
-
-        expect($available)->toHaveCount(1);
-    });
-
-    it('gets available serials filtered by location', function (): void {
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'batch_id' => $this->batch->id,
-            'status' => SerialStatus::normalize(Available::class),
-            'condition' => SerialCondition::New,
-        ]);
-
         $location2 = InventoryLocation::factory()->create();
-        InventorySerial::factory()->create([
+        $remote = InventorySerial::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $location2->id,
-            'batch_id' => $this->batch->id,
+            'batch_id' => null,
             'status' => SerialStatus::normalize(Available::class),
             'condition' => SerialCondition::New,
         ]);
 
-        $available = $this->service->getAvailableForSale($this->item, $this->location->id);
-
-        expect($available)->toHaveCount(1);
+        expect($this->service->getAvailableForSale($this->item)->pluck('id')->sort()->values()->all())
+            ->toBe(collect([$local->id, $remote->id])->sort()->values()->all());
+        expect($this->service->getAvailableForSale($this->item, $this->location->id)->pluck('id')->all())
+            ->toBe([$local->id]);
     });
 
     it('gets serials with expiring warranty', function (): void {
@@ -447,35 +396,6 @@ describe('SerialLookupService', function (): void {
         $total = $this->service->getTotalValueForModel($this->item, SerialStatus::normalize(Available::class));
 
         expect($total)->toBe(2000);
-    });
-
-    it('checks if serial number exists', function (): void {
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'batch_id' => $this->batch->id,
-            'serial_number' => 'EXISTING-001',
-        ]);
-
-        expect($this->service->serialNumberExists('EXISTING-001'))->toBeTrue();
-        expect($this->service->serialNumberExists('NONEXISTENT'))->toBeFalse();
-    });
-
-    it('validates serial numbers availability', function (): void {
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'batch_id' => $this->batch->id,
-            'serial_number' => 'USED-001',
-        ]);
-
-        $result = $this->service->validateSerialNumbers(['USED-001', 'FRESH-001', 'FRESH-002']);
-
-        expect($result['USED-001'])->toBeFalse();
-        expect($result['FRESH-001'])->toBeTrue();
-        expect($result['FRESH-002'])->toBeTrue();
     });
 
     it('searches with array of statuses', function (): void {

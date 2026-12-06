@@ -16,28 +16,10 @@ use AIArmada\FilamentShipping\Widgets\PendingShipmentsWidget;
 use AIArmada\FilamentShipping\Widgets\ShippingDashboardWidget;
 use Filament\Panel;
 
-it('creates plugin instance', function (): void {
-    $plugin = FilamentShippingPlugin::make();
-
-    expect($plugin)->toBeInstanceOf(FilamentShippingPlugin::class);
-});
-
-it('supports method chaining for all feature toggles', function (): void {
-    $plugin = FilamentShippingPlugin::make()
-        ->shipmentResource(false)
-        ->shippingZoneResource(false)
-        ->shippingRateResource(false)
-        ->returnAuthorizationResource(false)
-        ->dashboardWidgets(false)
-        ->shippingDashboard(false)
-        ->manifestPage(false)
-        ->fulfillmentQueue(false);
-
-    expect($plugin)->toBeInstanceOf(FilamentShippingPlugin::class);
-});
-
 it('registers resources, pages, and widgets by default', function (): void {
     $plugin = FilamentShippingPlugin::make();
+
+    expect($plugin)->toBeInstanceOf(FilamentShippingPlugin::class);
 
     $panel = Mockery::mock(Panel::class);
     $panel->shouldReceive('resources')

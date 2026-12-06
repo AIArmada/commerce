@@ -94,29 +94,6 @@ it('reports alert failures with persisted identifiers and no previous text', fun
 });
 
 it('swallows reporter failures when reporting safely', function (): void {
-    app()->instance(ExceptionHandler::class, new class implements ExceptionHandler
-    {
-        public function report(Throwable $e)
-        {
-            throw new RuntimeException('reporter boom');
-        }
-
-        public function shouldReport(Throwable $e)
-        {
-            return true;
-        }
-
-        public function render($request, Throwable $e)
-        {
-            throw $e;
-        }
-
-        public function renderForConsole($output, Throwable $e)
-        {
-            throw $e;
-        }
-    });
-
     $failure = CommerceSignalRecordingFailed::forAutomaticRecording(
         AffiliateConversionRecorded::class,
         'recordAffiliateConversionRecorded',
@@ -125,7 +102,9 @@ it('swallows reporter failures when reporting safely', function (): void {
         new RuntimeException('boom'),
     );
 
-    CommerceSignalRecordingFailed::reportSafely($failure);
+    $handler = Mockery::mock(ExceptionHandler::class);
+    $handler->shouldReceive('report')->once()->with($failure)->andThrow(new RuntimeException('reporter boom'));
+    app()->instance(ExceptionHandler::class, $handler);
 
-    expect(true)->toBeTrue();
+    CommerceSignalRecordingFailed::reportSafely($failure);
 });

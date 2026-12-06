@@ -5,19 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Denmark\DenmarkGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('names region 84 Capital Region with a Hovedstaden alias', function (): void {
-    $areas = app(DenmarkGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-    $capital = $areas->get('dk:region:capital-region');
-
-    expect($capital->name)->toBe('Capital Region')
-        ->and($capital->code)->toBe('84');
-
-    $names = app(DenmarkGeographyProvider::class)->areaNames();
-
-    expect($names['dk:region:capital-region'][0]['name'])->toBe('Hovedstaden');
-});
-
-it('pins the verified Denmark tree of 5 regions and 98 municipalities', function (): void {
+it('ships five regions and 98 municipalities with canonical codes and capital alias', function (): void {
     $areas = app(DenmarkGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -45,6 +33,15 @@ it('pins the verified Denmark tree of 5 regions and 98 municipalities', function
         ->and($byId->get('dk:municipality:copenhagen')->code)->toBe('101')
         ->and($byId->get('dk:municipality:aero')->name)->toBe('Ærø')
         ->and($areas->first(static fn ($area): bool => str_contains((string) $area->sourceId, 'christians')))->toBeNull();
+
+    $capital = $byId->get('dk:region:capital-region');
+
+    expect($capital->name)->toBe('Capital Region')
+        ->and($capital->code)->toBe('84');
+
+    $names = app(DenmarkGeographyProvider::class)->areaNames();
+
+    expect($names['dk:region:capital-region'][0]['name'])->toBe('Hovedstaden');
 });
 
 it('bundles the 1159 Danish postcodes as single-municipality links', function (): void {

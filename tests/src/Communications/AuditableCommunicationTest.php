@@ -7,20 +7,13 @@ use AIArmada\Communications\Integrations\LaravelAuditing\AuditableCommunication;
 use AIArmada\Communications\Runtime\TemplateRelationModels;
 use Illuminate\Database\Eloquent\Model;
 
-it('initializes communication audit metadata when the auditing trait is installed', function (): void {
+it('initializes audit metadata and enables auditing only for configured models', function (): void {
     $model = new class extends Model
     {
         use AuditableCommunication;
     };
 
     expect($model->getCasts()['metadata'] ?? null)->toBe('array');
-});
-
-it('enables auditing only for configured communication models', function (): void {
-    $model = new class extends Model
-    {
-        use AuditableCommunication;
-    };
 
     $relations = Mockery::mock(TemplateRelationModels::class);
     $relations->shouldReceive('template')->andReturn($model::class);

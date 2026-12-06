@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Tajikistan\TajikistanGeographyProvider;
 
-it('pins the verified Tajikistan tree of 5 regions and 69 districts/cities', function (): void {
+it('ships 5 regions and 69 districts or cities with verified names and codes', function (): void {
     $areas = app(TajikistanGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
     $l2 = $areas->where('level', 2);
 
     expect($areas->where('level', 1))->toHaveCount(5)
@@ -25,10 +26,6 @@ it('pins the verified Tajikistan tree of 5 regions and 69 districts/cities', fun
         ->and($byId->get('tj:city:khorugh')->parentSourceId)->toBe('tj:autonomous_region:gorno-badakhshan')
         ->and($byId->get('tj:city:bokhtar')->parentSourceId)->toBe('tj:region:khatlon')
         ->and($byId->get('tj:district:ibn-sina')->parentSourceId)->toBe('tj:capital_territory:dushanbe');
-});
-
-it('pins the verified region codes and post-Soviet rename spellings', function (): void {
-    $byId = app(TajikistanGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     expect($byId->get('tj:capital_territory:dushanbe')->code)->toBe('DU')
         ->and($byId->get('tj:autonomous_region:gorno-badakhshan')->code)->toBe('GB')

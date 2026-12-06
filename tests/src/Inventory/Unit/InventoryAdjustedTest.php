@@ -30,7 +30,7 @@ describe('InventoryAdjusted', function (): void {
         ]);
     });
 
-    it('event stores properties correctly', function (): void {
+    it('stores adjustment payload and calculates positive difference', function (): void {
         $event = new InventoryAdjusted(
             $this->item,
             $this->level,
@@ -44,17 +44,6 @@ describe('InventoryAdjusted', function (): void {
         expect($event->movement)->toBe($this->movement);
         expect($event->oldQuantity)->toBe(10);
         expect($event->newQuantity)->toBe(15);
-    });
-
-    it('get difference calculates correctly', function (): void {
-        $event = new InventoryAdjusted(
-            $this->item,
-            $this->level,
-            $this->movement,
-            10,
-            15
-        );
-
         expect($event->getDifference())->toBe(5);
     });
 

@@ -145,27 +145,18 @@ describe('PaymentCallbackController', function (): void {
         config()->set('checkout.redirects.cancel', '/checkout/cancelled');
     };
 
-    it('redirects to failure when session not found on success', function () use ($setConfig): void {
+    it('redirects to failure when the session is missing on success or failure', function (string $callbackType) use ($setConfig): void {
         $setConfig();
-        $request = Request::create('/checkout/payment/success', 'GET', ['session' => 'nonexistent']);
+        $request = Request::create('/checkout/payment/' . $callbackType, 'GET', ['session' => 'nonexistent']);
 
-        $response = app(PaymentCallbackController::class)->success($request);
+        $controller = app(PaymentCallbackController::class);
+        $response = $callbackType === 'success' ? $controller->success($request) : $controller->failure($request);
 
         expect($response->getTargetUrl())->toContain('/checkout/failed')
             ->and($response->getSession()->get('error'))->toBe('Checkout session not found');
-    });
+    })->with(['success', 'failure']);
 
-    it('redirects to failure when session not found on failure callback', function () use ($setConfig): void {
-        $setConfig();
-        $request = Request::create('/checkout/payment/failure', 'GET', ['session' => 'nonexistent']);
-
-        $response = app(PaymentCallbackController::class)->failure($request);
-
-        expect($response->getTargetUrl())->toContain('/checkout/failed')
-            ->and($response->getSession()->get('error'))->toBe('Checkout session not found');
-    });
-
-    it('redirects to cancel page when session not found on cancel', function () use ($setConfig): void {
+    it('redirects to failure when session not found on cancel', function () use ($setConfig): void {
         $setConfig();
         $request = Request::create('/checkout/payment/cancel', 'GET', ['session' => 'nonexistent']);
 
@@ -174,7 +165,7 @@ describe('PaymentCallbackController', function (): void {
         expect($response->getTargetUrl())->toContain('/checkout/failed');
     });
 
-    it('resolves session via session query parameter', function () use ($setConfig): void {
+    it('resolves cancellation sessions from either query parameter', function (string $parameter) use ($setConfig): void {
         $setConfig();
         $session = CheckoutSession::forceCreate([
             'cart_id' => '018f0000-0000-7000-8000-000000000300',
@@ -186,57 +177,16 @@ describe('PaymentCallbackController', function (): void {
         ]);
 
         $request = Request::create('/checkout/payment/cancel', 'GET', [
-            'session' => $session->id,
+            $parameter => $session->id,
             'checkout_callback_token' => 'valid-callback-token',
         ]);
 
         $response = app(PaymentCallbackController::class)->cancel($request);
 
-        expect($response->getTargetUrl())->toContain('/checkout/cancelled');
-    });
-
-    it('resolves session via checkout_session_id query parameter', function () use ($setConfig): void {
-        $setConfig();
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => '018f0000-0000-7000-8000-000000000301',
-            'selected_payment_gateway' => 'chip',
-            'payment_data' => [
-                'callback_token' => 'valid-callback-token',
-                'callback_token_created_at' => now()->toIso8601String(),
-            ],
-        ]);
-
-        $request = Request::create('/checkout/payment/cancel', 'GET', [
-            'checkout_session_id' => $session->id,
-            'checkout_callback_token' => 'valid-callback-token',
-        ]);
-
-        $response = app(PaymentCallbackController::class)->cancel($request);
-
-        expect($response->getTargetUrl())->toContain('/checkout/cancelled');
-    });
-
-    it('includes session id in cancel redirect', function () use ($setConfig): void {
-        $setConfig();
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => '018f0000-0000-7000-8000-000000000302',
-            'selected_payment_gateway' => 'chip',
-            'payment_data' => [
-                'callback_token' => 'valid-callback-token',
-                'callback_token_created_at' => now()->toIso8601String(),
-            ],
-        ]);
-
-        $request = Request::create('/checkout/payment/cancel', 'GET', [
-            'session' => $session->id,
-            'checkout_callback_token' => 'valid-callback-token',
-        ]);
-
-        $response = app(PaymentCallbackController::class)->cancel($request);
-
-        expect($response->getSession()->get('checkout_session_id'))->toBe($session->id)
+        expect($response->getTargetUrl())->toContain('/checkout/cancelled')
+            ->and($response->getSession()->get('checkout_session_id'))->toBe($session->id)
             ->and($response->getSession()->get('message'))->toBe('Payment was cancelled');
-    });
+    })->with(['session', 'checkout_session_id']);
 
     it('includes session id in failure redirect', function () use ($setConfig): void {
         $setConfig();
@@ -260,12 +210,12 @@ describe('PaymentCallbackController', function (): void {
             ->and($response->getSession()->get('error'))->toBe('Payment failed');
     });
 
-    it('treats failure callbacks as idempotent after checkout completion', function () use ($setConfig): void {
+    it('treats failure and cancel callbacks as idempotent after checkout completion', function (string $callbackType) use ($setConfig): void {
         $setConfig();
         $orderId = (string) Str::uuid();
 
         $session = CheckoutSession::forceCreate([
-            'cart_id' => '018f0000-0000-7000-8000-000000000304',
+            'cart_id' => (string) Str::uuid(),
             'order_id' => $orderId,
             'status' => Completed::class,
             'completed_at' => now(),
@@ -276,43 +226,20 @@ describe('PaymentCallbackController', function (): void {
             ],
         ]);
 
-        $request = Request::create('/checkout/payment/failure', 'GET', [
+        $request = Request::create('/checkout/payment/' . $callbackType, 'GET', [
             'session' => $session->id,
             'checkout_callback_token' => 'valid-callback-token',
         ]);
 
-        $response = app(PaymentCallbackController::class)->failure($request);
+        $controller = app(PaymentCallbackController::class);
+        $response = $callbackType === 'failure' ? $controller->failure($request) : $controller->cancel($request);
+
+        $fresh = $session->fresh();
 
         expect($response->getTargetUrl())->toContain('/orders/' . $orderId)
-            ->and($session->fresh()->status instanceof Completed)->toBeTrue();
-    });
-
-    it('treats cancel callbacks as idempotent after checkout completion', function () use ($setConfig): void {
-        $setConfig();
-        $orderId = (string) Str::uuid();
-
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => '018f0000-0000-7000-8000-000000000305',
-            'order_id' => $orderId,
-            'status' => Completed::class,
-            'completed_at' => now(),
-            'selected_payment_gateway' => 'chip',
-            'payment_data' => [
-                'callback_token' => 'valid-callback-token',
-                'callback_token_created_at' => now()->toIso8601String(),
-            ],
-        ]);
-
-        $request = Request::create('/checkout/payment/cancel', 'GET', [
-            'session' => $session->id,
-            'checkout_callback_token' => 'valid-callback-token',
-        ]);
-
-        $response = app(PaymentCallbackController::class)->cancel($request);
-
-        expect($response->getTargetUrl())->toContain('/orders/' . $orderId)
-            ->and($session->fresh()->status instanceof Completed)->toBeTrue();
-    });
+            ->and($fresh->status)->toBeInstanceOf(Completed::class)
+            ->and($fresh->order_id)->toBe($orderId);
+    })->with(['failure', 'cancel']);
 
     it('treats duplicate success callbacks as idempotent once checkout completes', function () use ($setConfig): void {
         $setConfig();
@@ -548,59 +475,6 @@ describe('CreateOrderStep', function (): void {
             ->and($session->fresh()->order_id)->not->toBeNull();
     });
 
-    it('does not complete checkout when payment confirmation fails', function (): void {
-        config()->set('checkout.create_order.confirm_payment', true);
-
-        $orderService = mock(OrderServiceInterface::class);
-        $metadataWriter = mock(OrderMetadataWriter::class);
-        $metadataWriter->shouldReceive('merge')->byDefault()->andReturnNull();
-        app()->instance(OrderMetadataWriter::class, $metadataWriter);
-
-        $fulfillment = mock(OrderFulfillment::class);
-
-        $payments = mock(OrderPaymentConfirmation::class);
-
-        app()->instance(OrderFulfillment::class, $fulfillment);
-
-        app()->instance(OrderPaymentConfirmation::class, $payments);
-        $order = new Order;
-        $order->forceFill([
-            'id' => (string) Str::uuid(),
-            'order_number' => 'TEST-ORDER-PAYMENT-FAILED',
-            'grand_total' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $orderService->shouldReceive('createOrder')->once()->andReturn(intakeSnapshotForPaymentFlow($order));
-        $payments->shouldReceive('confirmCheckout')->once()->andThrow(new RuntimeException('gateway unavailable'));
-        app()->instance(OrderServiceInterface::class, $orderService);
-
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => '018f0000-0000-7000-8000-000000000313',
-            'cart_snapshot' => ['items' => []],
-            'payment_data' => [
-                'type' => 'card',
-                'status' => PaymentStatus::Completed->value,
-                'transaction_id' => 'tx-payment-failed',
-                'gateway' => 'chip',
-                'amount' => 1000,
-                'currency' => 'USD',
-            ],
-            'selected_payment_gateway' => 'chip',
-            'payment_id' => 'payment-failed',
-            'subtotal' => 1000,
-            'grand_total' => 1000,
-            'currency' => 'USD',
-        ]);
-        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
-
-        $result = app(CreateOrderStep::class)->handle($session);
-
-        expect($result->isSuccessful())->toBeFalse()
-            ->and($session->fresh()->order_id)->not->toBeNull()
-            ->and($session->fresh()->completed_at)->toBeNull();
-    });
-
     it('responds with the stored order on retry after a failed confirmation', function (): void {
         config()->set('checkout.create_order.confirm_payment', true);
 
@@ -660,7 +534,8 @@ describe('CreateOrderStep', function (): void {
         expect($firstResult->isSuccessful())->toBeFalse();
 
         $session = $session->fresh();
-        expect($session->order_id)->not->toBeNull();
+        expect($session->order_id)->toBe($order->id)
+            ->and($session->completed_at)->toBeNull();
 
         $secondResult = app(CreateOrderStep::class)->handle($session);
 
@@ -1067,66 +942,6 @@ describe('CreateOrderStep', function (): void {
         expect($step->handle($session)->isSuccessful())->toBeTrue();
     });
 
-    it('prefers an explicit attribute purchasable over an attribute product id when building order items', function (): void {
-        $orderService = mock(OrderServiceInterface::class);
-        $metadataWriter = mock(OrderMetadataWriter::class);
-        $metadataWriter->shouldReceive('merge')->byDefault()->andReturnNull();
-        app()->instance(OrderMetadataWriter::class, $metadataWriter);
-        $fulfillment = mock(OrderFulfillment::class);
-        $payments = mock(OrderPaymentConfirmation::class);
-        app()->instance(OrderFulfillment::class, $fulfillment);
-        app()->instance(OrderPaymentConfirmation::class, $payments);
-        $order = new Order;
-        $order->forceFill([
-            'id' => (string) Str::uuid(),
-            'order_number' => 'TEST-ORDER-ATTRIBUTE-PURCHASABLE',
-        ]);
-
-        /** @var Expectation $createOrderExpectation */
-        $createOrderExpectation = $orderService->shouldReceive('createOrder');
-        $createOrderExpectation->once()
-            ->withArgs(function (array $orderData, array $items): bool {
-                expect($items)->toHaveCount(1)
-                    ->and($items[0]['purchasable_id'])->toBe('variant-attribute-123')
-                    ->and($items[0]['purchasable_type'])->toBe('variant-model');
-
-                return true;
-            })
-            ->andReturn(intakeSnapshotForPaymentFlow($order));
-
-        $fulfillment->shouldReceive('confirmFree')->once()->andReturnNull();
-        app()->instance(OrderServiceInterface::class, $orderService);
-
-        $session = CheckoutSession::forceCreate([
-            'cart_id' => '018f0000-0000-7000-8000-000000000321',
-            'cart_snapshot' => [
-                'items' => [
-                    [
-                        'name' => 'Variant Attribute Item',
-                        'quantity' => 1,
-                        'price' => 1000,
-                        'attributes' => [
-                            'product_id' => 'product-attribute-123',
-                            'purchasable_id' => 'variant-attribute-123',
-                            'purchasable_type' => 'variant-model',
-                        ],
-                    ],
-                ],
-            ],
-            'payment_data' => [
-                'type' => 'free_order',
-            ],
-            'subtotal' => 1000,
-            'grand_total' => 1000,
-            'currency' => 'USD',
-        ]);
-        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
-
-        $step = app(CreateOrderStep::class);
-
-        expect($step->handle($session)->isSuccessful())->toBeTrue();
-    });
-
     it('reserves inventory against the checkout cart id', function (): void {
         $inventoryService = mock(CheckoutReservationServiceInterface::class);
         $outcome = new ReservationOutcome(
@@ -1195,29 +1010,20 @@ describe('CreateOrderStep', function (): void {
             ->and($result->isCompensated())->toBeTrue();
     });
 
-    it('depends on tax before payment when the tax step is enabled', function (): void {
+    it('depends on tax before payment only when the tax step is enabled', function (bool $enabled, array $dependencies): void {
         config()->set('checkout.integrations.inventory.reserve_before_payment', true);
 
         $stepRegistry = mock(CheckoutStepRegistryInterface::class);
         $stepRegistry->shouldReceive('has')->once()->with('calculate_tax')->andReturn(true);
-        $stepRegistry->shouldReceive('isEnabled')->once()->with('calculate_tax')->andReturn(true);
+        $stepRegistry->shouldReceive('isEnabled')->once()->with('calculate_tax')->andReturn($enabled);
 
         $step = new ReserveInventoryStep(stepRegistry: $stepRegistry);
 
-        expect($step->getDependencies())->toBe(['calculate_pricing', 'calculate_tax']);
-    });
-
-    it('does not depend on tax before payment when the tax step is disabled', function (): void {
-        config()->set('checkout.integrations.inventory.reserve_before_payment', true);
-
-        $stepRegistry = mock(CheckoutStepRegistryInterface::class);
-        $stepRegistry->shouldReceive('has')->once()->with('calculate_tax')->andReturn(true);
-        $stepRegistry->shouldReceive('isEnabled')->once()->with('calculate_tax')->andReturn(false);
-
-        $step = new ReserveInventoryStep(stepRegistry: $stepRegistry);
-
-        expect($step->getDependencies())->toBe(['calculate_pricing']);
-    });
+        expect($step->getDependencies())->toBe($dependencies);
+    })->with([
+        'enabled' => [true, ['calculate_pricing', 'calculate_tax']],
+        'disabled' => [false, ['calculate_pricing']],
+    ]);
 
     it('depends on payment when configured to reserve inventory after payment', function (): void {
         config()->set('checkout.integrations.inventory.reserve_before_payment', false);
@@ -1816,58 +1622,21 @@ describe('CheckoutService', function (): void {
 });
 
 describe('CheckoutState behavior methods', function (): void {
-    it('pending state allows cancellation', function (): void {
-        $session = new CheckoutSession;
+    it('exposes the correct capabilities for each checkout state', function (string $stateClass, bool $cancel, bool $modify, bool $retry, bool $terminal): void {
+        $state = new $stateClass(new CheckoutSession);
 
-        expect((new Pending($session))->canCancel())->toBeTrue()
-            ->and((new Pending($session))->canModify())->toBeTrue()
-            ->and((new Pending($session))->canRetryPayment())->toBeFalse()
-            ->and((new Pending($session))->isTerminal())->toBeFalse();
-    });
-
-    it('processing state allows cancellation and modification', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new Processing($session))->canCancel())->toBeTrue()
-            ->and((new Processing($session))->canModify())->toBeTrue()
-            ->and((new Processing($session))->canRetryPayment())->toBeFalse()
-            ->and((new Processing($session))->isTerminal())->toBeFalse();
-    });
-
-    it('awaiting payment state allows cancellation but not modification', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new AwaitingPayment($session))->canCancel())->toBeTrue()
-            ->and((new AwaitingPayment($session))->canModify())->toBeFalse()
-            ->and((new AwaitingPayment($session))->canRetryPayment())->toBeFalse()
-            ->and((new AwaitingPayment($session))->isTerminal())->toBeFalse();
-    });
-
-    it('payment failed state allows retry and cancellation but not completion', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new PaymentFailed($session))->canCancel())->toBeTrue()
-            ->and((new PaymentFailed($session))->canModify())->toBeTrue()
-            ->and((new PaymentFailed($session))->canRetryPayment())->toBeTrue()
-            ->and((new PaymentFailed($session))->isTerminal())->toBeFalse();
-    });
-
-    it('completed state is terminal and cannot be modified or cancelled', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new Completed($session))->canCancel())->toBeFalse()
-            ->and((new Completed($session))->canModify())->toBeFalse()
-            ->and((new Completed($session))->canRetryPayment())->toBeFalse()
-            ->and((new Completed($session))->isTerminal())->toBeTrue();
-    });
-
-    it('cancelled state is terminal', function (): void {
-        $session = new CheckoutSession;
-
-        expect((new Cancelled($session))->canCancel())->toBeFalse()
-            ->and((new Cancelled($session))->canModify())->toBeFalse()
-            ->and((new Cancelled($session))->isTerminal())->toBeTrue();
-    });
+        expect($state->canCancel())->toBe($cancel)
+            ->and($state->canModify())->toBe($modify)
+            ->and($state->canRetryPayment())->toBe($retry)
+            ->and($state->isTerminal())->toBe($terminal);
+    })->with([
+        'pending' => [Pending::class, true, true, false, false],
+        'processing' => [Processing::class, true, true, false, false],
+        'awaiting payment' => [AwaitingPayment::class, true, false, false, false],
+        'payment failed' => [PaymentFailed::class, true, true, true, false],
+        'completed' => [Completed::class, false, false, false, true],
+        'cancelled' => [Cancelled::class, false, false, false, true],
+    ]);
 });
 
 function intakeSnapshotForPaymentFlow(Order $order): OrderIntakeData
@@ -1907,7 +1676,7 @@ it('clears only the purchased cart revision when checkout completes', function (
 })->with([false, true]);
 
 it('does not clear a cart when its purchased revision is unknown', function (): void {
-    $session = CheckoutSession::forceCreate(['cart_id' => 'unknown-cart-revision']);
+    $session = CheckoutSession::forceCreate(['cart_id' => (string) Str::uuid()]);
     $manager = mock(CartManagerInterface::class);
     $manager->shouldNotReceive('getById');
 

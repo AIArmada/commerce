@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\EquatorialGuinea\EquatorialGuineaGeographyProvider;
 
-it('ships 8 provinces under regions with parent links', function (): void {
+it('ships eight provinces with verified region codes and parent links', function (): void {
     $areas = app(EquatorialGuineaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('type', 'province');
@@ -13,11 +13,6 @@ it('ships 8 provinces under regions with parent links', function (): void {
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue()
         ->and($byId->get('gq:province:annobon')->name)->toBe('Annobón')
         ->and($byId->get('gq:province:djibloho')->parentSourceId)->toBe('gq:region:rio-muni');
-});
-
-it('pins the verified Equatorial Guinea ISO region and province codes', function (): void {
-    $areas = app(EquatorialGuineaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     // ISO 3166-2:GQ codes incl. DJ Djibloho. No postcode system.
     expect($byId->get('gq:region:rio-muni')->code)->toBe('C')

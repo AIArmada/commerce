@@ -24,68 +24,15 @@ describe('Variant Model', function (): void {
                 'name' => 'Small Red',
                 'sku' => 'TSHIRT-SM-RED-' . uniqid(),
                 'price' => 2000,
-                'is_enabled' => true,
             ]);
 
             expect($variant)->toBeInstanceOf(Variant::class)
-                ->and($variant->name)->toBe('Small Red');
-        });
-
-        it('can have different price than parent product', function (): void {
-            $product = Product::create([
-                'name' => 'Sneakers',
-                'price' => 5000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $variant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Limited Edition',
-                'sku' => 'SNK-LTD-' . uniqid(),
-                'price' => 7500,
-                'is_enabled' => true,
-            ]);
-
-            expect($variant->price)->toBe(7500)
-                ->and($variant->price)->not->toBe($product->price);
-        });
-
-        it('has correct default attributes', function (): void {
-            $product = Product::create([
-                'name' => 'Default Test Product',
-                'price' => 3000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $variant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Default Variant',
-                'sku' => 'DEF-TEST-' . uniqid(),
-            ]);
-
-            expect($variant->is_default)->toBeFalse()
+                ->and($variant->name)->toBe('Small Red')
+                ->and($variant->product->id)->toBe($product->id)
+                ->and($variant->is_default)->toBeFalse()
                 ->and($variant->is_enabled)->toBeTrue();
         });
-    });
 
-    describe('Variant Product Relationship', function (): void {
-        it('belongs to a product', function (): void {
-            $product = Product::create([
-                'name' => 'Jacket',
-                'price' => 8000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $variant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Large Black',
-                'sku' => 'JACKET-LB-' . uniqid(),
-                'price' => 8000,
-                'is_enabled' => true,
-            ]);
-
-            expect($variant->product->id)->toBe($product->id);
-        });
     });
 
     describe('Variant Scopes', function (): void {
@@ -175,7 +122,10 @@ describe('Variant Model', function (): void {
                 'price' => 1500,
             ]);
 
-            expect($variant->getEffectivePrice())->toBe(1500);
+            expect($variant->getEffectivePrice())->toBe(1500)
+                ->and($variant->price)->toBe(1500)
+                ->and($variant->price)->not->toBe($product->price)
+                ->and($variant->getFormattedPrice())->toContain('15.00');
         });
 
         it('falls back to parent product price when variant price is null', function (): void {
@@ -193,23 +143,6 @@ describe('Variant Model', function (): void {
             ]);
 
             expect($variant->getEffectivePrice())->toBe(2000);
-        });
-
-        it('can format price', function (): void {
-            $product = Product::create([
-                'name' => 'Format Price Product',
-                'price' => 3000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $variant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Format Variant',
-                'sku' => 'FORMAT-VAR-' . uniqid(),
-                'price' => 3500,
-            ]);
-
-            expect($variant->getFormattedPrice())->toContain('35.00');
         });
 
         it('formats price using the parent product currency', function (): void {
@@ -247,7 +180,8 @@ describe('Variant Model', function (): void {
                 'compare_price' => 6000,
             ]);
 
-            expect($variant->getEffectiveComparePrice())->toBe(6000);
+            expect($variant->getEffectiveComparePrice())->toBe(6000)
+                ->and($variant->getFormattedComparePrice())->toContain('60.00');
         });
 
         it('falls back to parent compare price when variant compare price is null', function (): void {
@@ -266,23 +200,6 @@ describe('Variant Model', function (): void {
             ]);
 
             expect($variant->getEffectiveComparePrice())->toBe(5500);
-        });
-
-        it('can format compare price', function (): void {
-            $product = Product::create([
-                'name' => 'Format Compare Product',
-                'price' => 4000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $variant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Format Compare Variant',
-                'sku' => 'FMT-COMPARE-VAR-' . uniqid(),
-                'compare_price' => 5000,
-            ]);
-
-            expect($variant->getFormattedComparePrice())->toContain('50.00');
         });
 
         it('returns null for formatted compare price when no compare price', function (): void {
@@ -382,31 +299,6 @@ describe('Variant Model', function (): void {
     });
 
     describe('Status Helpers', function (): void {
-        it('checks if variant is enabled', function (): void {
-            $product = Product::create([
-                'name' => 'Enabled Check Product',
-                'price' => 8000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $enabledVariant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Enabled Variant',
-                'sku' => 'ENABLED-' . uniqid(),
-                'is_enabled' => true,
-            ]);
-
-            $disabledVariant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Disabled Variant',
-                'sku' => 'DISABLED-' . uniqid(),
-                'is_enabled' => false,
-            ]);
-
-            expect($enabledVariant->isEnabled())->toBeTrue()
-                ->and($disabledVariant->isEnabled())->toBeFalse();
-        });
-
         it('checks if variant is purchasable', function (): void {
             $activeProduct = Product::create([
                 'name' => 'Active Product',
@@ -443,7 +335,9 @@ describe('Variant Model', function (): void {
 
             expect($purchasableVariant->isPurchasable())->toBeTrue()
                 ->and($notPurchasableVariant->isPurchasable())->toBeFalse()
-                ->and($disabledVariant->isPurchasable())->toBeFalse();
+                ->and($disabledVariant->isPurchasable())->toBeFalse()
+                ->and($purchasableVariant->isEnabled())->toBeTrue()
+                ->and($disabledVariant->isEnabled())->toBeFalse();
         });
     });
 
@@ -586,7 +480,10 @@ describe('Option Model', function (): void {
         ]);
 
         expect($option)->toBeInstanceOf(Option::class)
-            ->and($option->name)->toBe('Size');
+            ->and($option->name)->toBe('Size')
+            ->and($option->product->id)->toBe($product->id)
+            ->and($option->position)->toBe(0)
+            ->and($option->visibility)->toBe('visible');
     });
 
     it('can have multiple values', function (): void {
@@ -608,37 +505,6 @@ describe('Option Model', function (): void {
         $option->refresh();
 
         expect($option->values)->toHaveCount(3);
-    });
-
-    it('has correct default attributes', function (): void {
-        $product = Product::create([
-            'name' => 'Default Option Product',
-            'price' => 5000,
-            'status' => ProductStatus::Active,
-        ]);
-
-        $option = Option::create([
-            'product_id' => $product->id,
-            'name' => 'Material',
-        ]);
-
-        expect($option->position)->toBe(0)
-            ->and($option->visibility)->toBe('visible');
-    });
-
-    it('belongs to a product', function (): void {
-        $product = Product::create([
-            'name' => 'Option Product Relationship',
-            'price' => 6000,
-            'status' => ProductStatus::Active,
-        ]);
-
-        $option = Option::create([
-            'product_id' => $product->id,
-            'name' => 'Style',
-        ]);
-
-        expect($option->product->id)->toBe($product->id);
     });
 
     describe('Scopes', function (): void {
@@ -671,7 +537,6 @@ describe('Option Model', function (): void {
             expect($ordered->first()->name)->toBe('First');
         });
     });
-
 });
 
 describe('OptionValue Model', function (): void {
@@ -692,27 +557,8 @@ describe('OptionValue Model', function (): void {
             'name' => 'Medium',
         ]);
 
-        expect($value->option->id)->toBe($option->id);
-    });
-
-    it('has correct default attributes', function (): void {
-        $product = Product::create([
-            'name' => 'Default OptionValue Product',
-            'price' => 7000,
-            'status' => ProductStatus::Active,
-        ]);
-
-        $option = Option::create([
-            'product_id' => $product->id,
-            'name' => 'Size',
-        ]);
-
-        $value = OptionValue::create([
-            'option_id' => $option->id,
-            'name' => 'Large',
-        ]);
-
-        expect($value->position)->toBe(0);
+        expect($value->option->id)->toBe($option->id)
+            ->and($value->position)->toBe(0);
     });
 
     describe('Swatch Helpers', function (): void {
@@ -740,7 +586,8 @@ describe('OptionValue Model', function (): void {
             ]);
 
             expect($withColor->hasColorSwatch())->toBeTrue()
-                ->and($withoutColor->hasColorSwatch())->toBeFalse();
+                ->and($withoutColor->hasColorSwatch())->toBeFalse()
+                ->and($withColor->getSwatchStyle())->toBe('background-color: #FF0000');
         });
 
         it('checks if has image swatch', function (): void {
@@ -767,49 +614,8 @@ describe('OptionValue Model', function (): void {
             ]);
 
             expect($withImage->hasImageSwatch())->toBeTrue()
-                ->and($withoutImage->hasImageSwatch())->toBeFalse();
-        });
-
-        it('gets swatch style for color', function (): void {
-            $product = Product::create([
-                'name' => 'Style Color Product',
-                'price' => 10000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $option = Option::create([
-                'product_id' => $product->id,
-                'name' => 'Color',
-            ]);
-
-            $value = OptionValue::create([
-                'option_id' => $option->id,
-                'name' => 'Green',
-                'swatch_color' => '#00FF00',
-            ]);
-
-            expect($value->getSwatchStyle())->toBe('background-color: #00FF00');
-        });
-
-        it('gets swatch style for image', function (): void {
-            $product = Product::create([
-                'name' => 'Style Image Product',
-                'price' => 11000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $option = Option::create([
-                'product_id' => $product->id,
-                'name' => 'Pattern',
-            ]);
-
-            $value = OptionValue::create([
-                'option_id' => $option->id,
-                'name' => 'Checkered',
-                'swatch_image' => '/images/check.png',
-            ]);
-
-            expect($value->getSwatchStyle())->toBe("background-image: url('/images/check.png')");
+                ->and($withoutImage->hasImageSwatch())->toBeFalse()
+                ->and($withImage->getSwatchStyle())->toBe("background-image: url('/images/stripes.jpg')");
         });
 
         it('returns null swatch style when no swatch', function (): void {

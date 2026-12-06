@@ -24,7 +24,7 @@ describe('InventoryAllocation', function (): void {
         ]);
     });
 
-    it('can create allocation', function (): void {
+    it('persists allocation fields, casts, and related stock identities', function (): void {
         $allocation = InventoryAllocation::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -35,9 +35,15 @@ describe('InventoryAllocation', function (): void {
             'expires_at' => now()->addHour(),
         ]);
 
-        expect($allocation)->toBeInstanceOf(InventoryAllocation::class);
-        expect($allocation->cart_id)->toBe('cart-123');
-        expect($allocation->quantity)->toBe(10);
+        $allocation->refresh();
+
+        expect($allocation)->toBeInstanceOf(InventoryAllocation::class)
+            ->and($allocation->cart_id)->toBe('cart-123')
+            ->and($allocation->quantity)->toBe(10)
+            ->and($allocation->expires_at)->toBeInstanceOf(CarbonImmutable::class)
+            ->and($allocation->location?->id)->toBe($this->location->id)
+            ->and($allocation->level?->id)->toBe($this->level->id)
+            ->and($allocation->inventoryable?->id)->toBe($this->item->id);
     });
 
     it('rejects an allocation referencing a different inventory identity even without tenancy', function (): void {
@@ -70,48 +76,6 @@ describe('InventoryAllocation', function (): void {
         ]))->toThrow(AuthorizationException::class, 'writable batch');
     });
 
-    it('location relationship', function (): void {
-        $allocation = InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-1',
-            'expires_at' => now()->addHour(),
-        ]);
-
-        expect($allocation->location)->not->toBeNull();
-        expect($allocation->location->id)->toBe($this->location->id);
-    });
-
-    it('level relationship', function (): void {
-        $allocation = InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-1',
-            'expires_at' => now()->addHour(),
-        ]);
-
-        expect($allocation->level)->not->toBeNull();
-        expect($allocation->level->id)->toBe($this->level->id);
-    });
-
-    it('inventoryable relationship', function (): void {
-        $allocation = InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-1',
-            'expires_at' => now()->addHour(),
-        ]);
-
-        expect($allocation->inventoryable)->not->toBeNull();
-        expect($allocation->inventoryable->id)->toBe($this->item->id);
-    });
-
     it('scope for cart', function (): void {
         InventoryAllocation::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
@@ -136,8 +100,8 @@ describe('InventoryAllocation', function (): void {
         expect($allocations->first()->cart_id)->toBe('cart-A');
     });
 
-    it('scope expired', function (): void {
-        InventoryAllocation::factory()->create([
+    it('selects active and expired allocations and checks their expiry predicates', function (): void {
+        $expired = InventoryAllocation::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
@@ -145,7 +109,7 @@ describe('InventoryAllocation', function (): void {
             'cart_id' => 'cart-1',
             'expires_at' => CarbonImmutable::now()->subHour(),
         ]);
-        InventoryAllocation::factory()->create([
+        $active = InventoryAllocation::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
@@ -154,34 +118,12 @@ describe('InventoryAllocation', function (): void {
             'expires_at' => CarbonImmutable::now()->addHour(),
         ]);
 
-        $expired = InventoryAllocation::expired()->get();
-
-        expect($expired)->toHaveCount(1);
-        expect($expired->first()->cart_id)->toBe('cart-1');
-    });
-
-    it('scope active', function (): void {
-        InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-1',
-            'expires_at' => CarbonImmutable::now()->addHour(),
-        ]);
-        InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-2',
-            'expires_at' => CarbonImmutable::now()->subHour(),
-        ]);
-
-        $active = InventoryAllocation::active()->get();
-
-        expect($active)->toHaveCount(1);
-        expect($active->first()->cart_id)->toBe('cart-1');
+        expect(InventoryAllocation::expired()->pluck('id')->all())->toBe([$expired->id])
+            ->and(InventoryAllocation::active()->pluck('id')->all())->toBe([$active->id])
+            ->and($expired->isExpired())->toBeTrue()
+            ->and($expired->isActive())->toBeFalse()
+            ->and($active->isExpired())->toBeFalse()
+            ->and($active->isActive())->toBeTrue();
     });
 
     it('scope at location', function (): void {
@@ -215,58 +157,6 @@ describe('InventoryAllocation', function (): void {
         expect($atLocation->first()->cart_id)->toBe('cart-1');
     });
 
-    it('is expired returns true when expired', function (): void {
-        $allocation = InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-1',
-            'expires_at' => CarbonImmutable::now()->subMinutes(5),
-        ]);
-
-        expect($allocation->isExpired())->toBeTrue();
-    });
-
-    it('is expired returns false when not expired', function (): void {
-        $allocation = InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-1',
-            'expires_at' => CarbonImmutable::now()->addHour(),
-        ]);
-
-        expect($allocation->isExpired())->toBeFalse();
-    });
-
-    it('is active returns true when not expired', function (): void {
-        $allocation = InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-1',
-            'expires_at' => CarbonImmutable::now()->addHour(),
-        ]);
-
-        expect($allocation->isActive())->toBeTrue();
-    });
-
-    it('is active returns false when expired', function (): void {
-        $allocation = InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-1',
-            'expires_at' => CarbonImmutable::now()->subMinutes(5),
-        ]);
-
-        expect($allocation->isActive())->toBeFalse();
-    });
-
     it('extend updates expires at', function (): void {
         $allocation = InventoryAllocation::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
@@ -281,20 +171,5 @@ describe('InventoryAllocation', function (): void {
 
         $allocation->refresh();
         expect($allocation->expires_at->isAfter(now()->addMinutes(110)))->toBeTrue();
-    });
-
-    it('casts are correct', function (): void {
-        $allocation = InventoryAllocation::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'level_id' => $this->level->id,
-            'cart_id' => 'cart-1',
-            'quantity' => 10,
-            'expires_at' => CarbonImmutable::now()->addHour(),
-        ]);
-
-        expect($allocation->quantity)->toBeInt();
-        expect($allocation->expires_at)->toBeInstanceOf(CarbonImmutable::class);
     });
 });

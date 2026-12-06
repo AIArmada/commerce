@@ -25,6 +25,7 @@ it('calculates pricing for a product using the bound PriceCalculator', function 
         ->shouldIgnoreMissing();
     $calculator->shouldReceive('calculate')
         ->once()
+        ->withArgs(fn ($item, $quantity, $context): bool => $item->is($product) && $quantity === 2)
         ->andReturnUsing(function ($item, $quantity, $context) use (&$capturedContext): PriceResultData {
             $capturedContext = $context;
 
@@ -59,7 +60,7 @@ it('calculates pricing for a product using the bound PriceCalculator', function 
     $page->calculate();
 
     expect($capturedContext)->toHaveKey('effective_at')
-        ->and($capturedContext['effective_at'])->toBeInstanceOf(DateTimeInterface::class);
+        ->and($capturedContext['effective_at'])->toBe($effectiveAt);
 
     expect($page->result)->not->toBeNull();
     expect($page->result['final_price'])->toBe(900);
@@ -84,6 +85,7 @@ it('passes customer_id in context when a customer is provided', function (): voi
         ->shouldIgnoreMissing();
     $calculator->shouldReceive('calculate')
         ->once()
+        ->withArgs(fn ($item, $quantity, $context): bool => $item->is($product) && $quantity === 1)
         ->andReturnUsing(function ($item, $quantity, $context) use (&$capturedContext): PriceResultData {
             $capturedContext = $context;
 
@@ -158,6 +160,7 @@ it('calculates pricing for a variant', function (): void {
         ->shouldIgnoreMissing();
     $calculator->shouldReceive('calculate')
         ->once()
+        ->withArgs(fn ($item, $quantity, $context): bool => $item->is($variant) && $quantity === 1)
         ->andReturn(new PriceResultData(
             originalPrice: 1500,
             finalPrice: 1500,

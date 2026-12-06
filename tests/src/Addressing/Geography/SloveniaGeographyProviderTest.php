@@ -5,26 +5,16 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Slovenia\SloveniaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('exposes corrected Slovenian municipality names', function (): void {
-    $areas = app(SloveniaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('si:municipality:dobrovapolhov-gradec')->name)->toBe('Dobrova-Polhov Gradec')
-        ->and($areas->get('si:municipality:dobrovapolhov-gradec')->code)->toBe('021')
-        ->and($areas->get('si:municipality:miklavz-na-dravskem-polju')->name)->toBe('Miklavž na Dravskem polju')
-        ->and($areas->get('si:municipality:miklavz-na-dravskem-polju')->code)->toBe('169')
-        ->and($areas->get('si:municipality:sveti-jurij-v-slovenskih-goricah')->name)->toBe('Sveti Jurij v Slovenskih goricah')
-        ->and($areas->get('si:municipality:sveti-jurij-v-slovenskih-goricah')->type)->toBe('municipality');
-});
-
-it('roles urban municipalities with the municipality selector', function (): void {
-    $roles = app(SloveniaGeographyProvider::class)->areaRoles();
-
-    expect($roles['si:urban_municipality:celje'][0]['role'])->toBe('municipality');
-});
-
-it('ships 212 ISO-coded municipalities with B16 counts', function (): void {
+it('ships 212 municipalities with verified names and codes', function (): void {
     $areas = app(SloveniaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
+    expect($byId->get('si:municipality:dobrovapolhov-gradec')->name)->toBe('Dobrova-Polhov Gradec')
+        ->and($byId->get('si:municipality:dobrovapolhov-gradec')->code)->toBe('021')
+        ->and($byId->get('si:municipality:miklavz-na-dravskem-polju')->name)->toBe('Miklavž na Dravskem polju')
+        ->and($byId->get('si:municipality:miklavz-na-dravskem-polju')->code)->toBe('169')
+        ->and($byId->get('si:municipality:sveti-jurij-v-slovenskih-goricah')->name)->toBe('Sveti Jurij v Slovenskih goricah')
+        ->and($byId->get('si:municipality:sveti-jurij-v-slovenskih-goricah')->type)->toBe('municipality');
 
     expect($areas)->toHaveCount(212)
         ->and($areas->where('type', 'municipality'))->toHaveCount(200)
@@ -33,6 +23,12 @@ it('ships 212 ISO-coded municipalities with B16 counts', function (): void {
         ->and($byId->get('si:urban_municipality:maribor')->code)->toBe('070')
         ->and($byId->get('si:municipality:ankaran')->code)->toBe('213')
         ->and($byId->get('si:municipality:kanal-ob-soci')->name)->toBe('Kanal ob Soči');
+});
+
+it('roles urban municipalities with the municipality selector', function (): void {
+    $roles = app(SloveniaGeographyProvider::class)->areaRoles();
+
+    expect($roles['si:urban_municipality:celje'][0]['role'])->toBe('municipality');
 });
 
 it('links 469 postcodes with the B16 Grobelno dual and PO-box exclusions', function (): void {

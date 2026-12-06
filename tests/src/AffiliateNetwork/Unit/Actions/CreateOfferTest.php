@@ -27,14 +27,9 @@ describe('CreateOffer', function (): void {
         expect($offer->name)->toBe('Test Offer');
         expect($offer->site_id)->toBe($this->site->id);
         expect($offer->slug)->toBe('test-offer');
+        expect($offer->status)->toBe(OfferStatus::Draft);
 
         Event::assertDispatched(OfferCreated::class, fn (OfferCreated $event): bool => $event->offerId === (string) $offer->getKey());
-    });
-
-    test('creates offer with draft status by default', function (): void {
-        $offer = $this->action->execute($this->site->toRecord(), ['name' => 'Test Offer']);
-
-        expect($offer->status)->toBe(OfferStatus::Draft);
     });
 
     test('creates offer with explicit status', function (): void {

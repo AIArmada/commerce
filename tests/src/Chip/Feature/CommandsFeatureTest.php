@@ -31,7 +31,7 @@ describe('CleanWebhooksCommand', function (): void {
             ->assertSuccessful();
     });
 
-    it('shows count and does not delete in dry-run mode', function (): void {
+    it('preserves old webhooks in dry-run and on refusal, then deletes on confirmation', function (): void {
         Webhook::forceCreate([
             'title' => 'Test Webhook',
             'event_type' => 'purchase.paid',
@@ -50,20 +50,13 @@ describe('CleanWebhooksCommand', function (): void {
             ->assertSuccessful();
 
         expect(Webhook::count())->toBe(1);
-    });
 
-    it('deletes webhooks when confirmed', function (): void {
-        Webhook::forceCreate([
-            'title' => 'Test Webhook',
-            'event_type' => 'purchase.paid',
-            'events' => ['purchase.paid'],
-            'payload' => ['test' => 'data'],
-            'status' => 'processed',
-            'created_at' => now()->subDays(60),
-            'created_on' => now()->subDays(60)->timestamp,
-            'updated_on' => now()->subDays(60)->timestamp,
-            'callback' => 'http://example.com/webhook',
-        ]);
+        $this->artisan(CleanWebhooksCommand::class)
+            ->expectsConfirmation('Are you sure you want to delete 1 webhook records?', 'no')
+            ->expectsOutput('Operation cancelled.')
+            ->assertSuccessful();
+
+        expect(Webhook::count())->toBe(1);
 
         $this->artisan(CleanWebhooksCommand::class, ['--days' => 30, '--status' => 'processed'])
             ->expectsOutputToContain('Found 1 webhook(s) older than 30 days')
@@ -72,27 +65,6 @@ describe('CleanWebhooksCommand', function (): void {
             ->assertSuccessful();
 
         expect(Webhook::count())->toBe(0);
-    });
-
-    it('cancels when user declines confirmation', function (): void {
-        Webhook::forceCreate([
-            'title' => 'Test Webhook',
-            'event_type' => 'purchase.paid',
-            'events' => ['purchase.paid'],
-            'payload' => ['test' => 'data'],
-            'status' => 'processed',
-            'created_at' => now()->subDays(60),
-            'created_on' => now()->subDays(60)->timestamp,
-            'updated_on' => now()->subDays(60)->timestamp,
-            'callback' => 'http://example.com/webhook',
-        ]);
-
-        $this->artisan(CleanWebhooksCommand::class)
-            ->expectsConfirmation('Are you sure you want to delete 1 webhook records?', 'no')
-            ->expectsOutput('Operation cancelled.')
-            ->assertSuccessful();
-
-        expect(Webhook::count())->toBe(1);
     });
 
     it('respects custom days option', function (): void {

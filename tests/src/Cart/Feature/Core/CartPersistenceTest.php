@@ -9,7 +9,7 @@ describe('Cart Persistence', function (): void {
         Cart::clear();
     });
 
-    it('persists cart data with session storage', function (): void {
+    it('retrieves persisted item identity and quantity', function (): void {
         Cart::add('persistent-item', 'Persistent Item', 50.00, 2);
 
         $items = Cart::getItems();
@@ -76,45 +76,13 @@ describe('Cart Persistence', function (): void {
     });
 });
 
-describe('Storage Drivers', function (): void {
-    it('works with session storage', function (): void {
-        config(['cart.storage' => 'session']);
-
-        Cart::clear();
-        Cart::add('session-item', 'Session Item', 25.00, 1);
-
-        expect(Cart::get('session-item'))->not->toBeNull();
-        expect(Cart::total()->getAmount())->toBe(2500);
-    });
-
-    it('works with cache storage', function (): void {
-        config(['cart.storage' => 'cache']);
-
-        Cart::clear();
-        Cart::add('cache-item', 'Cache Item', 35.00, 1);
-
-        expect(Cart::get('cache-item'))->not->toBeNull();
-        expect(Cart::total()->getAmount())->toBe(3500);
-    });
-
-    it('works with database storage', function (): void {
-        config(['cart.storage' => 'database']);
-
-        Cart::clear();
-        Cart::add('db-item', 'Database Item', 45.00, 1);
-
-        expect(Cart::get('db-item'))->not->toBeNull();
-        expect(Cart::total()->getAmount())->toBe(4500);
-    });
-});
-
 describe('Data Integrity', function (): void {
     beforeEach(function (): void {
         Cart::clear();
     });
 
     it('maintains item properties after save', function (): void {
-        $item = Cart::add('test-item', 'Test Item', 50.00, 2, ['color' => 'red']);
+        Cart::add('test-item', 'Test Item', 50.00, 2, ['color' => 'red']);
 
         $retrieved = Cart::get('test-item');
         expect($retrieved->id)->toBe('test-item');

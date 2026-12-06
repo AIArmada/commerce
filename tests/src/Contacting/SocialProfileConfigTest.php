@@ -60,54 +60,29 @@ dataset('no_pattern_platforms', [
     'signal', 'wechat', 'kakaotalk', 'viber', 'website', 'other',
 ]);
 
-test('prefix returns correct value for prefix platforms', function (string $platform, string $expected): void {
-    expect($this->config->prefix($platform))->toBe($expected);
+test('resolves prefix-based platform URL contracts', function (string $platform, string $prefix): void {
+    expect($this->config->prefix($platform))->toBe($prefix)
+        ->and($this->config->suffix($platform))->toBeNull()
+        ->and($this->config->hasUrlPattern($platform))->toBeTrue()
+        ->and($this->config->buildUrl($platform, 'myhandle'))->toBe('https://' . $prefix . 'myhandle')
+        ->and($this->config->extractHandle($platform, 'https://' . $prefix . 'thehandle'))->toBe('thehandle');
 })->with('prefix_platforms');
 
-test('prefix returns null for suffix platforms', function (string $platform, string $_suffix): void {
-    expect($this->config->prefix($platform))->toBeNull();
+test('resolves suffix-based platform URL contracts', function (string $platform, string $suffix): void {
+    expect($this->config->prefix($platform))->toBeNull()
+        ->and($this->config->suffix($platform))->toBe($suffix)
+        ->and($this->config->hasUrlPattern($platform))->toBeTrue()
+        ->and($this->config->buildUrl($platform, 'myhandle'))->toBe('https://myhandle' . $suffix)
+        ->and($this->config->extractHandle($platform, 'https://thehandle' . $suffix))->toBe('thehandle');
 })->with('suffix_platforms');
 
-test('prefix returns null for no-pattern platforms', function (string $platform): void {
-    expect($this->config->prefix($platform))->toBeNull();
+test('does not infer URL patterns for unsupported platforms', function (string $platform): void {
+    expect($this->config->prefix($platform))->toBeNull()
+        ->and($this->config->suffix($platform))->toBeNull()
+        ->and($this->config->hasUrlPattern($platform))->toBeFalse()
+        ->and($this->config->buildUrl($platform, 'myhandle'))->toBeNull()
+        ->and($this->config->extractHandle($platform, 'https://example.com'))->toBeNull();
 })->with('no_pattern_platforms');
-
-test('suffix returns correct value for suffix platforms', function (string $platform, string $expected): void {
-    expect($this->config->suffix($platform))->toBe($expected);
-})->with('suffix_platforms');
-
-test('suffix returns null for prefix platforms', function (string $platform, string $_prefix): void {
-    expect($this->config->suffix($platform))->toBeNull();
-})->with('prefix_platforms');
-
-test('suffix returns null for no-pattern platforms', function (string $platform): void {
-    expect($this->config->suffix($platform))->toBeNull();
-})->with('no_pattern_platforms');
-
-test('hasUrlPattern returns true for prefix platforms', function (string $platform): void {
-    expect($this->config->hasUrlPattern($platform))->toBeTrue();
-})->with('prefix_platforms', 'suffix_platforms');
-
-test('hasUrlPattern returns false for no-pattern platforms', function (string $platform): void {
-    expect($this->config->hasUrlPattern($platform))->toBeFalse();
-})->with('no_pattern_platforms');
-
-test('buildUrl constructs correct URL for prefix platforms', function (string $platform, string $prefix): void {
-    expect($this->config->buildUrl($platform, 'myhandle'))->toBe('https://' . $prefix . 'myhandle');
-})->with('prefix_platforms');
-
-test('buildUrl constructs correct URL for suffix platforms', function (string $platform, string $suffix): void {
-    expect($this->config->buildUrl($platform, 'myhandle'))->toBe('https://' . 'myhandle' . $suffix);
-})->with('suffix_platforms');
-
-test('buildUrl returns null for no-pattern platforms', function (string $platform): void {
-    expect($this->config->buildUrl($platform, 'myhandle'))->toBeNull();
-})->with('no_pattern_platforms');
-
-test('extractHandle extracts handle from standard URL for prefix platforms', function (string $platform, string $prefix): void {
-    $url = 'https://' . $prefix . 'thehandle';
-    expect($this->config->extractHandle($platform, $url))->toBe('thehandle');
-})->with('prefix_platforms');
 
 test('extractHandle handles URL with extra path segments', function (): void {
     expect($this->config->extractHandle('facebook', 'https://www.facebook.com/zuck/about'))->toBe('zuck');
@@ -120,20 +95,6 @@ test('extractHandle handles URL without www prefix', function (): void {
     expect($this->config->extractHandle('facebook', 'https://facebook.com/zuck'))->toBe('zuck');
     expect($this->config->extractHandle('tiktok', 'https://tiktok.com/@therock'))->toBe('therock');
 });
-
-test('extractHandle handles X URLs', function (): void {
-    expect($this->config->extractHandle('x', 'https://x.com/elonmusk'))->toBe('elonmusk');
-});
-
-test('extractHandle extracts handle from suffix platforms', function (): void {
-    expect($this->config->extractHandle('medium', 'https://username.medium.com'))->toBe('username');
-    expect($this->config->extractHandle('blogger', 'https://myblog.blogspot.com'))->toBe('myblog');
-    expect($this->config->extractHandle('wordpress', 'https://site.wordpress.com'))->toBe('site');
-});
-
-test('extractHandle returns null for no-pattern platforms', function (string $platform): void {
-    expect($this->config->extractHandle($platform, 'https://example.com'))->toBeNull();
-})->with('no_pattern_platforms');
 
 test('extractHandle returns null for non-matching URL on prefix platform', function (): void {
     expect($this->config->extractHandle('facebook', 'https://example.com/something'))->toBeNull();

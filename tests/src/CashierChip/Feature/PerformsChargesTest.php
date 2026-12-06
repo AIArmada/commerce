@@ -14,12 +14,18 @@ describe('PerformsCharges', function (): void {
         $this->user->createAsChipCustomer();
     });
 
-    it('it can perform charges', function (): void {
+    it('charges the billable and retrieves the same payment', function (): void {
         $payment = $this->user->charge(1000, null, ['product_name' => 'One Time Charge']);
 
         $this->assertInstanceOf(Payment::class, $payment);
-        $this->assertTrue($payment->rawAmount() >= 0);
+        $this->assertSame(1000, $payment->rawAmount());
         $this->assertContains($payment->status(), ['created', 'paid']);
+
+        $found = $this->user->findPayment($payment->id());
+
+        expect($found)->toBeInstanceOf(Payment::class)
+            ->and($found->id())->toBe($payment->id())
+            ->and($found->rawAmount())->toBe(1000);
     });
 
     it('rejects charge amounts outside the configured bounds', function (): void {
@@ -35,7 +41,7 @@ describe('PerformsCharges', function (): void {
         $payment = $this->user->pay(2000);
 
         $this->assertInstanceOf(Payment::class, $payment);
-        $this->assertTrue($payment->rawAmount() >= 0);
+        $this->assertSame(2000, $payment->rawAmount());
     });
 
     it('it can override the billable default currency', function (): void {
@@ -53,13 +59,5 @@ describe('PerformsCharges', function (): void {
         $refundData = $this->user->refund($purchaseId, 500);
 
         $this->assertInstanceOf(PaymentData::class, $refundData);
-    });
-
-    it('find payment', function (): void {
-        $payment = $this->user->charge(1000);
-        $found = $this->user->findPayment($payment->id());
-
-        $this->assertInstanceOf(Payment::class, $found);
-        $this->assertEquals($payment->id(), $found->id());
     });
 });

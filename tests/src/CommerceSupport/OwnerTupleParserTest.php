@@ -65,7 +65,11 @@ describe('OwnerTupleParser', function (): void {
         config()->set('testing.owner.owner_type_column', 'package_type');
         config()->set('testing.owner.owner_id_column', null);
 
-        expect(OwnerTupleColumns::forModelClass(TestOwnerTupleModel::class))
+        $columns = OwnerTupleColumns::forModelClass(TestOwnerTupleScopedModel::class);
+
+        expect($columns->ownerTypeColumn)->toBe('tenant_type')
+            ->and($columns->ownerIdColumn)->toBe('tenant_id')
+            ->and(OwnerTupleColumns::forModelClass(TestOwnerTupleModel::class))
             ->toEqual(new OwnerTupleColumns('global_type', 'global_id'))
             ->and(OwnerTupleColumns::forConfigKey('testing.owner'))
             ->toEqual(new OwnerTupleColumns('package_type', 'global_id'))
@@ -73,13 +77,6 @@ describe('OwnerTupleParser', function (): void {
             ->toEqual(new OwnerTupleColumns('package_type', 'global_id'))
             ->and(OwnerTupleColumns::forModelClassOrConfigKey(TestOwnerTupleScopedModel::class, 'testing.owner'))
             ->toEqual(new OwnerTupleColumns('tenant_type', 'tenant_id'));
-    });
-
-    it('resolves owner tuple column names from model scope config', function (): void {
-        $columns = OwnerTupleColumns::forModelClass(TestOwnerTupleScopedModel::class);
-
-        expect($columns->ownerTypeColumn)->toBe('tenant_type')
-            ->and($columns->ownerIdColumn)->toBe('tenant_id');
     });
 });
 

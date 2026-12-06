@@ -35,6 +35,7 @@ it('demonstrates money integration with cart package', function (): void {
     expect($item2->getSubtotal()->getAmount())->toBe(29999);
 
     expect($cart->count())->toBe(3);
+    expect($cart->total()->getAmount())->toBe(33997);
 });
 
 it('rounds decimal major-unit prices half-up before storing minor units', function (): void {
@@ -43,20 +44,6 @@ it('rounds decimal major-unit prices half-up before storing minor units', functi
     $cart->add('rounded-item', 'Rounded Item', '19.995', 1);
 
     expect($cart->get('rounded-item')->price)->toBe(2000);
-});
-
-it('shows money precision advantages over float arithmetic', function (): void {
-    $cart = createMoneyTestCart('precision_test');
-
-    $trickyPrice = 10.0;
-    $cart->add('item-1', 'Tricky Item', $trickyPrice, 3);
-
-    $item = $cart->get('item-1');
-
-    expect($item->getSubtotal()->getAmount())->toBe(3000);
-
-    $floatResult = 0.1 * 3;
-    expect($item->getSubtotal()->getAmount())->toBe(3000);
 });
 
 it('handles complex cart scenarios with money precision', function (): void {

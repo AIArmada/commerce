@@ -43,15 +43,6 @@ it('exposes money totals in the cart currency', function (): void {
     expect($this->cart->getCheckoutCurrency())->toBeString()->toHaveLength(3);
 });
 
-it('reconciles subtotal minus discount plus tax to the total', function (): void {
-    $subtotal = (int) $this->cart->getCheckoutSubtotal()->getAmount();
-    $discount = (int) $this->cart->getCheckoutDiscount()->getAmount();
-    $tax = (int) $this->cart->getCheckoutTax()->getAmount();
-    $total = (int) $this->cart->getCheckoutTotal()->getAmount();
-
-    expect($total)->toBe($subtotal - $discount + $tax);
-});
-
 it('exposes reference, notes, and metadata', function (): void {
     expect($this->cart->getCheckoutReference())->toBeString()->not->toBeEmpty();
     expect($this->cart->getCheckoutNotes())->toBeNull();

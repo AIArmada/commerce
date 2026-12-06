@@ -89,25 +89,13 @@ describe('Collection Model', function (): void {
     describe('Collection Creation', function (): void {
         it('can create a collection', function (): void {
             $collection = Collection::create([
-                'name' => 'Summer Collection',
-            ]);
-
-            expect($collection)->toBeInstanceOf(Collection::class)
-                ->and($collection->name)->toBe('Summer Collection');
-        });
-
-        it('generates a slug automatically', function (): void {
-            $collection = Collection::create([
                 'name' => 'New Arrivals 2024',
             ]);
 
-            expect($collection->slug)->toBe('new-arrivals-2024');
-        });
-
-        it('has correct default attributes', function (): void {
-            $collection = Collection::create(['name' => 'Default Test']);
-
-            expect($collection->type)->toBe('manual')
+            expect($collection->refresh())->toBeInstanceOf(Collection::class)
+                ->and($collection->name)->toBe('New Arrivals 2024')
+                ->and($collection->slug)->toBe('new-arrivals-2024')
+                ->and($collection->type)->toBe('manual')
                 ->and($collection->visibility)->toBe('catalog')
                 ->and($collection->is_featured)->toBeFalse()
                 ->and($collection->position)->toBe(0);
@@ -120,14 +108,8 @@ describe('Collection Model', function (): void {
             $automatic = Collection::create(['name' => 'Automatic Collection', 'type' => 'automatic']);
 
             expect($manual->isManual())->toBeTrue()
-                ->and($automatic->isManual())->toBeFalse();
-        });
-
-        it('can check if collection is automatic', function (): void {
-            $manual = Collection::create(['name' => 'Manual Collection 2', 'type' => 'manual']);
-            $automatic = Collection::create(['name' => 'Automatic Collection 2', 'type' => 'automatic']);
-
-            expect($automatic->isAutomatic())->toBeTrue()
+                ->and($automatic->isManual())->toBeFalse()
+                ->and($automatic->isAutomatic())->toBeTrue()
                 ->and($manual->isAutomatic())->toBeFalse();
         });
     });
@@ -164,12 +146,13 @@ describe('Collection Model', function (): void {
                 ],
             ]);
 
-            Product::create(['name' => 'Featured Product', 'price' => 3000, 'status' => ProductStatus::Active, 'is_featured' => true]);
-            Product::create(['name' => 'Not Featured', 'price' => 2000, 'status' => ProductStatus::Active, 'is_featured' => false]);
+            $included = Product::create(['name' => 'Featured Product', 'price' => 3000, 'status' => ProductStatus::Active, 'is_featured' => true]);
+            $excluded = Product::create(['name' => 'Not Featured', 'price' => 2000, 'status' => ProductStatus::Active, 'is_featured' => false]);
 
             $matchingProducts = $collection->getMatchingProducts();
 
-            expect($matchingProducts->where('is_featured', true)->count())->toBeGreaterThanOrEqual(1);
+            expect($matchingProducts->contains('id', $included->id))->toBeTrue()
+                ->and($matchingProducts->contains('id', $excluded->id))->toBeFalse();
         });
 
         it('does not leak products across owners for automatic collections', function (): void {
@@ -295,12 +278,13 @@ describe('Collection Model', function (): void {
                 ],
             ]);
 
-            Product::create(['name' => 'Expensive Product', 'price' => 3000, 'status' => ProductStatus::Active]);
-            Product::create(['name' => 'Cheap Product', 'price' => 500, 'status' => ProductStatus::Active]);
+            $included = Product::create(['name' => 'Expensive Product', 'price' => 3000, 'status' => ProductStatus::Active]);
+            $excluded = Product::create(['name' => 'Cheap Product', 'price' => 500, 'status' => ProductStatus::Active]);
 
             $matchingProducts = $collection->getMatchingProducts();
 
-            expect($matchingProducts->where('price', '>=', 2000)->count())->toBeGreaterThanOrEqual(1);
+            expect($matchingProducts->contains('id', $included->id))->toBeTrue()
+                ->and($matchingProducts->contains('id', $excluded->id))->toBeFalse();
         });
 
         it('applies price_max condition', function (): void {
@@ -312,12 +296,13 @@ describe('Collection Model', function (): void {
                 ],
             ]);
 
-            Product::create(['name' => 'Budget Product', 'price' => 1000, 'status' => ProductStatus::Active]);
-            Product::create(['name' => 'Premium Product', 'price' => 5000, 'status' => ProductStatus::Active]);
+            $included = Product::create(['name' => 'Budget Product', 'price' => 1000, 'status' => ProductStatus::Active]);
+            $excluded = Product::create(['name' => 'Premium Product', 'price' => 5000, 'status' => ProductStatus::Active]);
 
             $matchingProducts = $collection->getMatchingProducts();
 
-            expect($matchingProducts->where('price', '<=', 1500)->count())->toBeGreaterThanOrEqual(1);
+            expect($matchingProducts->contains('id', $included->id))->toBeTrue()
+                ->and($matchingProducts->contains('id', $excluded->id))->toBeFalse();
         });
 
         it('applies type condition', function (): void {
@@ -329,12 +314,13 @@ describe('Collection Model', function (): void {
                 ],
             ]);
 
-            Product::create(['name' => 'Digital Product', 'price' => 500, 'status' => ProductStatus::Active, 'type' => 'digital']);
-            Product::create(['name' => 'Physical Product', 'price' => 800, 'status' => ProductStatus::Active, 'type' => 'simple']);
+            $included = Product::create(['name' => 'Digital Product', 'price' => 500, 'status' => ProductStatus::Active, 'type' => 'digital']);
+            $excluded = Product::create(['name' => 'Physical Product', 'price' => 800, 'status' => ProductStatus::Active, 'type' => 'simple']);
 
             $matchingProducts = $collection->getMatchingProducts();
 
-            expect($matchingProducts->where('type', 'digital')->count())->toBeGreaterThanOrEqual(1);
+            expect($matchingProducts->contains('id', $included->id))->toBeTrue()
+                ->and($matchingProducts->contains('id', $excluded->id))->toBeFalse();
         });
 
         it('handles empty conditions', function (): void {
@@ -351,22 +337,6 @@ describe('Collection Model', function (): void {
             expect($matchingProducts->count())->toBeGreaterThanOrEqual(1);
         });
 
-        it('skips invalid conditions without field or value', function (): void {
-            $collection = Collection::create([
-                'name' => 'Invalid Conditions',
-                'type' => 'automatic',
-                'conditions' => [
-                    ['field' => null, 'value' => 100],
-                    ['field' => 'price_min', 'value' => null],
-                ],
-            ]);
-
-            Product::create(['name' => 'Any Product 2', 'price' => 500, 'status' => ProductStatus::Active]);
-
-            $matchingProducts = $collection->getMatchingProducts();
-
-            expect($matchingProducts->count())->toBeGreaterThanOrEqual(0);
-        });
     });
 
     describe('RebuildCollectionMembership', function (): void {
@@ -524,5 +494,4 @@ describe('Collection Model', function (): void {
             expect($mediaCollections->pluck('name'))->toContain('hero', 'banner');
         });
     });
-
 });

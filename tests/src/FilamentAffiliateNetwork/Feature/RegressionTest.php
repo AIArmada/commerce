@@ -304,7 +304,7 @@ describe('admin application actions in affiliate owner context', function (): vo
 });
 
 describe('affiliate id column', function (): void {
-    test('affiliate id column is searchable and copyable', function (): void {
+    test('affiliate id column is searchable', function (): void {
         $host = new RepairTableHostComponent;
         $column = AffiliateOfferApplicationsTable::configure(Table::make($host))->getColumn('affiliate_id');
 
@@ -663,9 +663,8 @@ describe('network stats aggregation', function (): void {
     test('empty network aggregates to zeroed integers without errors', function (): void {
         $stats = NetworkStatsAggregator::aggregate();
 
-        expect($stats['totalClicks'])->toBeInt()
-            ->and($stats['totalConversions'])->toBeInt()
-            ->and($stats['totalRevenue'])->toBeInt()
+        expect($stats['totalClicks'])->toBe(0)
+            ->and($stats['totalConversions'])->toBe(0)
             ->and($stats['totalRevenue'])->toBe(0)
             ->and($stats['conversionRate'])->toEqual(0)
             ->and($stats['revenueFormatted'])->toBeString();

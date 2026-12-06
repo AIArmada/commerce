@@ -51,6 +51,8 @@ it('exports formatted column values for a doc record', function (): void {
     $exporter = new DocExporter($export, $columnMap, []);
 
     $doc = DocExporter::modifyQuery(Doc::query())->findOrFail($doc->getKey());
+    expect((int) $doc->paid_minor)->toBe(2_345);
+
     $values = $exporter($doc);
 
     expect($values)->toHaveCount(count($columnMap));
@@ -60,30 +62,6 @@ it('exports formatted column values for a doc record', function (): void {
     expect($values[3])->toBe('Acme Inc');
     expect($values[4])->toBe('billing@acme.test');
     expect($values[5])->toBe('23.45 MYR');
-});
-
-it('preloads paid_amount via modifyQuery to avoid N+1', function (): void {
-    $doc = Doc::factory()->create([
-        'currency' => 'MYR',
-    ]);
-
-    DocPayment::create([
-        'doc_id' => $doc->id,
-        'status' => DocPaymentStatus::Paid,
-        'amount_minor' => 2_345,
-        'currency' => $doc->currency,
-        'payment_method' => 'cash',
-        'reference' => 'PAY-1',
-        'transaction_id' => null,
-        'paid_at' => now(),
-        'notes' => null,
-    ]);
-
-    $docWithAggregate = DocExporter::modifyQuery(Doc::query())
-        ->whereKey($doc->id)
-        ->firstOrFail();
-
-    expect((int) $docWithAggregate->paid_minor)->toBe(2_345);
 });
 
 it('exports zero paid amount when no payments exist', function (): void {

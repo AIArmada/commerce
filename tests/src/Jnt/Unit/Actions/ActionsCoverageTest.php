@@ -15,14 +15,6 @@ use AIArmada\Jnt\Features\Waybills\Actions\PrintWaybill;
 use AIArmada\Jnt\Services\JntExpressService;
 
 describe('CreateOrder action', function (): void {
-    it('can be instantiated via constructor', function (): void {
-        $jntService = Mockery::mock(JntExpressService::class);
-
-        $action = new CreateOrder($jntService);
-
-        expect($action)->toBeInstanceOf(CreateOrder::class);
-    });
-
     it('handles order creation', function (): void {
         $sender = new AddressData(
             name: 'John Doe',
@@ -87,14 +79,6 @@ describe('CreateOrder action', function (): void {
 });
 
 describe('CancelOrder action', function (): void {
-    it('can be instantiated via constructor', function (): void {
-        $jntService = Mockery::mock(JntExpressService::class);
-
-        $action = new CancelOrder($jntService);
-
-        expect($action)->toBeInstanceOf(CancelOrder::class);
-    });
-
     it('handles order cancellation with string reason', function (): void {
         $jntService = Mockery::mock(JntExpressService::class);
         $jntService->shouldReceive('cancelOrder')
@@ -123,14 +107,6 @@ describe('CancelOrder action', function (): void {
 });
 
 describe('TrackParcel action', function (): void {
-    it('can be instantiated via constructor', function (): void {
-        $jntService = Mockery::mock(JntExpressService::class);
-
-        $action = new TrackParcel($jntService);
-
-        expect($action)->toBeInstanceOf(TrackParcel::class);
-    });
-
     it('handles parcel tracking by order ID', function (): void {
 
         $details = [];
@@ -174,18 +150,11 @@ describe('TrackParcel action', function (): void {
         $result = $action->handle(trackingNumber: 'JNT123456');
 
         expect($result)->toBeInstanceOf(TrackingData::class);
+        expect($result->trackingNumber)->toBe('JNT123456');
     });
 });
 
 describe('PrintWaybill action', function (): void {
-    it('can be instantiated via constructor', function (): void {
-        $jntService = Mockery::mock(JntExpressService::class);
-
-        $action = new PrintWaybill($jntService);
-
-        expect($action)->toBeInstanceOf(PrintWaybill::class);
-    });
-
     it('handles waybill printing with order ID only', function (): void {
         $jntService = Mockery::mock(JntExpressService::class);
         $jntService->shouldReceive('printOrder')

@@ -20,40 +20,7 @@ beforeEach(function (): void {
 
 describe('InventoryReorderSuggestion', function (): void {
     describe('relationships', function (): void {
-        it('has inventoryable morph to relation', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'status' => ReorderSuggestionStatus::Pending,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Normal,
-                'trigger_reason' => 'Below reorder point',
-            ]);
-
-            expect($suggestion->inventoryable)->not->toBeNull();
-            expect($suggestion->inventoryable->id)->toBe($this->item->id);
-        });
-
-        it('belongs to location', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'status' => ReorderSuggestionStatus::Pending,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Normal,
-                'trigger_reason' => 'Below reorder point',
-            ]);
-
-            expect($suggestion->location)->not->toBeNull();
-            expect($suggestion->location->id)->toBe($this->location->id);
-        });
-
-        it('belongs to supplier leadtime', function (): void {
+        it('resolves inventoryable, location and supplier leadtime relationships', function (): void {
             $supplierLeadtime = InventorySupplierLeadtime::create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
@@ -70,6 +37,7 @@ describe('InventoryReorderSuggestion', function (): void {
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
                 'supplier_leadtime_id' => $supplierLeadtime->id,
+                'location_id' => $this->location->id,
                 'status' => ReorderSuggestionStatus::Pending,
                 'current_stock' => 10,
                 'reorder_point' => 20,
@@ -80,6 +48,10 @@ describe('InventoryReorderSuggestion', function (): void {
 
             expect($suggestion->supplierLeadtime)->not->toBeNull();
             expect($suggestion->supplierLeadtime->id)->toBe($supplierLeadtime->id);
+            expect($suggestion->inventoryable)->not->toBeNull();
+            expect($suggestion->inventoryable->id)->toBe($this->item->id);
+            expect($suggestion->location)->not->toBeNull();
+            expect($suggestion->location->id)->toBe($this->location->id);
         });
     });
 
@@ -148,31 +120,23 @@ describe('InventoryReorderSuggestion', function (): void {
             expect($forItem)->toHaveCount(4);
         });
 
-        it('filters pending suggestions', function (): void {
+        it('filters pending, actionable and critical suggestions and orders by urgency', function (): void {
             $pending = InventoryReorderSuggestion::pending()->get();
+            $actionable = InventoryReorderSuggestion::actionable()->get();
+            $ordered = InventoryReorderSuggestion::byUrgency()->get();
+            $critical = InventoryReorderSuggestion::critical()->get();
 
             expect($pending)->toHaveCount(1);
             expect($pending->first()->status)->toBe(ReorderSuggestionStatus::Pending);
-        });
-
-        it('filters actionable suggestions', function (): void {
-            $actionable = InventoryReorderSuggestion::actionable()->get();
-
             expect($actionable)->toHaveCount(2);
-        });
-
-        it('orders by urgency', function (): void {
-            $ordered = InventoryReorderSuggestion::byUrgency()->get();
-
+            expect($actionable->pluck('status')->all())->toEqualCanonicalizing([
+                ReorderSuggestionStatus::Pending,
+                ReorderSuggestionStatus::Approved,
+            ]);
             expect($ordered->first()->urgency)->toBe(ReorderUrgency::Critical);
             expect($ordered->last()->urgency)->toBe(ReorderUrgency::Low);
-        });
-
-        it('filters critical suggestions', function (): void {
-            $critical = InventoryReorderSuggestion::critical()->get();
-
             expect($critical)->toHaveCount(1);
-            expect($critical->first()->urgency)->toBe(ReorderUrgency::Critical);
+            expect($critical->first()->id)->toBe($pending->first()->id);
         });
     });
 
@@ -483,109 +447,41 @@ describe('InventoryReorderSuggestion', function (): void {
     });
 
     describe('casts', function (): void {
-        it('casts status to enum', function (): void {
+        it('round trips enum, datetime, JSON and integer attributes', function (): void {
             $suggestion = InventoryReorderSuggestion::create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
                 'status' => ReorderSuggestionStatus::Pending->value,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Normal->value,
-                'trigger_reason' => 'Test',
-            ]);
-
-            expect($suggestion->status)->toBe(ReorderSuggestionStatus::Pending);
-        });
-
-        it('casts urgency to enum', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'status' => ReorderSuggestionStatus::Pending,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Critical->value,
-                'trigger_reason' => 'Test',
-            ]);
-
-            expect($suggestion->urgency)->toBe(ReorderUrgency::Critical);
-        });
-
-        it('casts datetime fields correctly', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'status' => ReorderSuggestionStatus::Ordered,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Normal,
-                'trigger_reason' => 'Test',
-                'approved_at' => '2024-06-15 10:00:00',
-                'ordered_at' => '2024-06-16 14:30:00',
-            ]);
-
-            expect($suggestion->approved_at)->toBeInstanceOf(CarbonImmutable::class);
-            expect($suggestion->ordered_at)->toBeInstanceOf(CarbonImmutable::class);
-        });
-
-        it('casts calculation_details to array', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'status' => ReorderSuggestionStatus::Pending,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Normal,
-                'trigger_reason' => 'Test',
-                'calculation_details' => ['eoq' => 100, 'safety_stock' => 15],
-            ]);
-
-            expect($suggestion->calculation_details)->toBeArray();
-            expect($suggestion->calculation_details['eoq'])->toBe(100);
-        });
-
-        it('casts metadata to array', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'status' => ReorderSuggestionStatus::Pending,
-                'current_stock' => 10,
-                'reorder_point' => 20,
-                'suggested_quantity' => 50,
-                'urgency' => ReorderUrgency::Normal,
-                'trigger_reason' => 'Test',
-                'metadata' => ['source' => 'automatic', 'algorithm' => 'eoq'],
-            ]);
-
-            expect($suggestion->metadata)->toBeArray();
-            expect($suggestion->metadata['source'])->toBe('automatic');
-        });
-
-        it('casts integer fields correctly', function (): void {
-            $suggestion = InventoryReorderSuggestion::create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'status' => ReorderSuggestionStatus::Pending,
                 'current_stock' => '10',
                 'reorder_point' => '20',
                 'suggested_quantity' => '50',
                 'economic_order_quantity' => '75',
                 'average_daily_demand' => '5',
                 'lead_time_days' => '7',
-                'urgency' => ReorderUrgency::Normal,
+                'urgency' => ReorderUrgency::Critical->value,
                 'trigger_reason' => 'Test',
-            ]);
+                'approved_at' => '2024-06-15 10:00:00',
+                'ordered_at' => '2024-06-16 14:30:00',
+                'calculation_details' => ['eoq' => 100, 'safety_stock' => 15],
+                'metadata' => ['source' => 'automatic', 'algorithm' => 'eoq'],
+            ])->refresh();
 
-            expect($suggestion->current_stock)->toBeInt();
-            expect($suggestion->reorder_point)->toBeInt();
-            expect($suggestion->suggested_quantity)->toBeInt();
-            expect($suggestion->economic_order_quantity)->toBeInt();
-            expect($suggestion->average_daily_demand)->toBeInt();
-            expect($suggestion->lead_time_days)->toBeInt();
+            expect($suggestion->status)->toBe(ReorderSuggestionStatus::Pending);
+            expect($suggestion->urgency)->toBe(ReorderUrgency::Critical);
+            expect($suggestion->approved_at)->toBeInstanceOf(CarbonImmutable::class);
+            expect($suggestion->ordered_at)->toBeInstanceOf(CarbonImmutable::class);
+            expect($suggestion->calculation_details)->toBeArray();
+            expect($suggestion->calculation_details['eoq'])->toBe(100);
+            expect($suggestion->calculation_details['safety_stock'])->toBe(15);
+            expect($suggestion->metadata)->toBeArray();
+            expect($suggestion->metadata['source'])->toBe('automatic');
+            expect($suggestion->metadata['algorithm'])->toBe('eoq');
+            expect($suggestion->current_stock)->toBe(10);
+            expect($suggestion->reorder_point)->toBe(20);
+            expect($suggestion->suggested_quantity)->toBe(50);
+            expect($suggestion->economic_order_quantity)->toBe(75);
+            expect($suggestion->average_daily_demand)->toBe(5);
+            expect($suggestion->lead_time_days)->toBe(7);
         });
     });
 });

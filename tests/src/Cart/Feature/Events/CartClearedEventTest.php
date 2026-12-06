@@ -10,36 +10,31 @@ describe('CartCleared Event Dispatch', function (): void {
     beforeEach(function (): void {
         Event::fake();
         Cart::clear();
+        Event::fake();
     });
 
-    it('dispatches CartCleared event when clearing the cart', function (): void {
+    it('dispatches CartCleared with the correct payload when clearing a populated cart', function (): void {
         Cart::add('item-1', 'Item 1', 100.00, 1);
         Cart::add('item-2', 'Item 2', 50.00, 2);
 
+        $cart = Cart::getCurrentCart();
+
         Cart::clear();
 
-        Event::assertDispatched(CartCleared::class, function (CartCleared $event) {
-            return $event->cart instanceof AIArmada\Cart\Cart;
+        Event::assertDispatchedTimes(CartCleared::class, 1);
+        Event::assertDispatched(CartCleared::class, function (CartCleared $event) use ($cart): bool {
+            $data = $event->toArray();
+
+            return $event->cart->getIdentifier() === $cart->getIdentifier()
+                && $data['identifier'] === $cart->getIdentifier()
+                && $data['instance_name'] === $cart->instance()
+                && isset($data['timestamp']);
         });
     });
 
     it('dispatches CartCleared event even when cart is already empty', function (): void {
         Cart::clear();
 
-        Event::assertDispatched(CartCleared::class);
-    });
-
-    it('includes correct data in CartCleared event', function (): void {
-        Cart::add('item-1', 'Item 1', 100.00, 1);
-
-        Cart::clear();
-
-        Event::assertDispatched(CartCleared::class, function (CartCleared $event) {
-            $data = $event->toArray();
-
-            return isset($data['identifier']) &&
-                   isset($data['instance_name']) &&
-                   isset($data['timestamp']);
-        });
+        Event::assertDispatchedTimes(CartCleared::class, 1);
     });
 });

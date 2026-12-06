@@ -7,24 +7,31 @@ use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Illuminate\Support\Facades\Storage;
 
+function filesystemTestOwner(string $key): OwnerScopeIdentifiable
+{
+    return new class($key) implements OwnerScopeIdentifiable
+    {
+        public function __construct(private string $key) {}
+
+        public function getMorphClass(): string
+        {
+            return 'store';
+        }
+
+        public function getKey(): mixed
+        {
+            return $this->key;
+        }
+    };
+}
+
 describe('OwnerFilesystem', function (): void {
     beforeEach(function (): void {
         Storage::fake('local');
     });
 
     it('builds owner-scoped filesystem paths', function (): void {
-        $owner = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-123';
-            }
-        };
+        $owner = filesystemTestOwner('store-123');
 
         $path = OwnerFilesystem::path($owner, 'invoices/2025-01.pdf');
 
@@ -67,136 +74,24 @@ describe('OwnerFilesystem', function (): void {
         'null byte' => "invoices\x00.txt",
     ]);
 
-    it('stores files for an owner', function (): void {
-        $owner = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
+    it('stores, retrieves, checks and deletes files for an owner', function (): void {
+        $owner = filesystemTestOwner('store-lifecycle');
 
-            public function getKey(): mixed
-            {
-                return 'store-put';
-            }
-        };
+        expect(OwnerFilesystem::put($owner, 'test.txt', 'Hello, Owner!'))->toBeTrue()
+            ->and(Storage::disk()->get(OwnerFilesystem::path($owner, 'test.txt')))->toBe('Hello, Owner!')
+            ->and(OwnerFilesystem::get($owner, 'test.txt'))->toBe('Hello, Owner!')
+            ->and(OwnerFilesystem::exists($owner, 'test.txt'))->toBeTrue()
+            ->and(OwnerFilesystem::exists($owner, 'missing.txt'))->toBeFalse()
+            ->and(OwnerFilesystem::get($owner, 'missing.txt', 'default-content'))->toBe('default-content');
 
-        $result = OwnerFilesystem::put($owner, 'test.txt', 'Hello, Owner!');
-
-        expect($result)->toBeTrue();
-        expect(Storage::disk()->get(OwnerFilesystem::path($owner, 'test.txt')))->toBe('Hello, Owner!');
-    });
-
-    it('retrieves files for an owner', function (): void {
-        $owner = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-get';
-            }
-        };
-
-        OwnerFilesystem::put($owner, 'data.txt', 'Data content');
-
-        $content = OwnerFilesystem::get($owner, 'data.txt');
-
-        expect($content)->toBe('Data content');
-    });
-
-    it('returns default when owner file not found', function (): void {
-        $owner = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-404';
-            }
-        };
-
-        $result = OwnerFilesystem::get($owner, 'nonexistent.txt', 'default-content');
-
-        expect($result)->toBe('default-content');
-    });
-
-    it('checks if owner file exists', function (): void {
-        $owner = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-exists';
-            }
-        };
-
-        OwnerFilesystem::put($owner, 'exists.txt', 'exists');
-
-        expect(OwnerFilesystem::exists($owner, 'exists.txt'))->toBeTrue()
-            ->and(OwnerFilesystem::exists($owner, 'notexists.txt'))->toBeFalse();
-    });
-
-    it('deletes owner files', function (): void {
-        $owner = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-del';
-            }
-        };
-
-        OwnerFilesystem::put($owner, 'delete-me.txt', 'content');
-
-        expect(OwnerFilesystem::exists($owner, 'delete-me.txt'))->toBeTrue();
-
-        $result = OwnerFilesystem::delete($owner, 'delete-me.txt');
-
-        expect($result)->toBeTrue()
-            ->and(OwnerFilesystem::exists($owner, 'delete-me.txt'))->toBeFalse();
+        expect(OwnerFilesystem::delete($owner, 'test.txt'))->toBeTrue()
+            ->and(OwnerFilesystem::exists($owner, 'test.txt'))->toBeFalse();
     });
 
     it('prevents file access across different owners', function (): void {
-        $owner1 = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
+        $owner1 = filesystemTestOwner('store-1');
 
-            public function getKey(): mixed
-            {
-                return 'store-1';
-            }
-        };
-
-        $owner2 = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-2';
-            }
-        };
+        $owner2 = filesystemTestOwner('store-2');
 
         OwnerFilesystem::put($owner1, 'secret.txt', 'owner1-data');
 
@@ -204,18 +99,7 @@ describe('OwnerFilesystem', function (): void {
     });
 
     it('copies files within owner scope', function (): void {
-        $owner = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-copy';
-            }
-        };
+        $owner = filesystemTestOwner('store-copy');
 
         OwnerFilesystem::put($owner, 'original.txt', 'original content');
         $result = OwnerFilesystem::copy($owner, 'original.txt', 'copied.txt');
@@ -225,18 +109,7 @@ describe('OwnerFilesystem', function (): void {
     });
 
     it('moves files within owner scope', function (): void {
-        $owner = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-move';
-            }
-        };
+        $owner = filesystemTestOwner('store-move');
 
         OwnerFilesystem::put($owner, 'source.txt', 'source content');
         $result = OwnerFilesystem::move($owner, 'source.txt', 'dest.txt');
@@ -247,18 +120,7 @@ describe('OwnerFilesystem', function (): void {
     });
 
     it('isolates global and owner files', function (): void {
-        $owner = new class implements OwnerScopeIdentifiable
-        {
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-iso';
-            }
-        };
+        $owner = filesystemTestOwner('store-iso');
 
         OwnerFilesystem::put(null, 'shared.txt', 'global');
         OwnerFilesystem::put($owner, 'shared.txt', 'owner');

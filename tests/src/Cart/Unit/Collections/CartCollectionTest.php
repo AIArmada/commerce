@@ -38,13 +38,18 @@ describe('CartCollection Basic Operations', function (): void {
         expect($collection->has('item-1'))->toBeTrue();
     });
 
-    it('removes items using removeItem method', function (): void {
+    it('retrieves and removes an item by ID', function (): void {
         $item1 = new CartItem('item-1', 'Item 1', 10.00, 1);
         $item2 = new CartItem('item-2', 'Item 2', 20.00, 1);
 
         $collection = new CartCollection;
         $collection->addItem($item1);
         $collection->addItem($item2);
+
+        $retrieved = $collection->getItem('item-1');
+        expect($retrieved)->not->toBeNull();
+        expect($retrieved->id)->toBe('item-1');
+        expect($retrieved->name)->toBe('Item 1');
 
         $result = $collection->removeItem('item-1');
 
@@ -54,20 +59,6 @@ describe('CartCollection Basic Operations', function (): void {
         expect($collection->has('item-2'))->toBeTrue();
     });
 
-    it('gets item by ID using getItem method', function (): void {
-        $item1 = new CartItem('item-1', 'Item 1', 10.00, 1);
-        $item2 = new CartItem('item-2', 'Item 2', 20.00, 1);
-
-        $collection = new CartCollection;
-        $collection->addItem($item1);
-        $collection->addItem($item2);
-
-        $retrieved = $collection->getItem('item-1');
-
-        expect($retrieved)->not->toBeNull();
-        expect($retrieved->id)->toBe('item-1');
-        expect($retrieved->name)->toBe('Item 1');
-    });
 });
 
 describe('CartCollection Totals and Subtotals', function (): void {
@@ -189,7 +180,7 @@ describe('CartCollection Advanced Filtering', function (): void {
         expect($results->pluck('name')->toArray())->toContain('Red Gizmo');
     });
 
-    it('filters items by quantity greater than', function (): void {
+    it('filters items using quantity thresholds', function (): void {
         $item1 = new CartItem('item-1', 'Item 1', 10.00, 1);
         $item2 = new CartItem('item-2', 'Item 2', 20.00, 5);
         $item3 = new CartItem('item-3', 'Item 3', 30.00, 10);
@@ -201,22 +192,9 @@ describe('CartCollection Advanced Filtering', function (): void {
 
         $results = $collection->whereQuantityGreaterThan(4);
 
-        expect($results->count())->toBe(2);
-    });
-
-    it('filters items by quantity less than', function (): void {
-        $item1 = new CartItem('item-1', 'Item 1', 10.00, 1);
-        $item2 = new CartItem('item-2', 'Item 2', 20.00, 5);
-        $item3 = new CartItem('item-3', 'Item 3', 30.00, 10);
-
-        $collection = new CartCollection;
-        $collection->addItem($item1);
-        $collection->addItem($item2);
-        $collection->addItem($item3);
-
-        $results = $collection->whereQuantityLessThan(6);
-
-        expect($results->count())->toBe(2);
+        expect($results->pluck('id')->values()->all())->toEqualCanonicalizing(['item-2', 'item-3']);
+        expect($collection->whereQuantityAbove(3)->pluck('id')->values()->all())->toEqualCanonicalizing(['item-2', 'item-3']);
+        expect($collection->whereQuantityLessThan(6)->pluck('id')->values()->all())->toEqualCanonicalizing(['item-1', 'item-2']);
     });
 
     it('filters items by price range', function (): void {
@@ -235,20 +213,6 @@ describe('CartCollection Advanced Filtering', function (): void {
         expect($results->first()->id)->toBe('item-2');
     });
 
-    it('filters items where quantity is above threshold', function (): void {
-        $item1 = new CartItem('item-1', 'Item 1', 10.00, 1);
-        $item2 = new CartItem('item-2', 'Item 2', 20.00, 5);
-        $item3 = new CartItem('item-3', 'Item 3', 30.00, 10);
-
-        $collection = new CartCollection;
-        $collection->addItem($item1);
-        $collection->addItem($item2);
-        $collection->addItem($item3);
-
-        $results = $collection->whereQuantityAbove(3);
-
-        expect($results->count())->toBe(2);
-    });
 });
 
 describe('CartCollection Sorting', function (): void {
@@ -771,8 +735,10 @@ describe('CartCollection Unique Operations', function (): void {
         $collection->addItem($item2);
         $collection->addItem($item3);
 
-        $unique = $collection->uniqueBy('name');
+        $collection->addItem(new CartItem('item-4', 'Item 1', 40.00, 1));
 
+        $unique = $collection->uniqueBy('name');
         expect($unique->count())->toBe(3);
+        expect($unique->pluck('name')->values()->all())->toEqualCanonicalizing(['Item 1', 'Item 2', 'Item 3']);
     });
 });

@@ -11,7 +11,7 @@ describe('Cart getById', function (): void {
         Cart::clear();
     });
 
-    it('retrieves a cart by id', function (): void {
+    it('retrieves a cart by id and reuses the same manager instance', function (): void {
         Cart::add('item', 'Item', 10.00, 1);
 
         $cartId = Cart::getId();
@@ -22,16 +22,8 @@ describe('Cart getById', function (): void {
         expect($cart)->not->toBeNull();
         expect($cart?->getId())->toBe($cartId);
         expect($cart?->get('item'))->not->toBeNull();
-    });
-
-    it('reuses the same cart instance when resolving the same cart by id within one manager', function (): void {
-        Cart::add('item', 'Item', 10.00, 1);
-
-        $cartId = Cart::getId();
-        expect($cartId)->not->toBeNull();
 
         $manager = app(CartManagerInterface::class);
-
         $first = $manager->getById($cartId);
         $second = $manager->getById($cartId);
 

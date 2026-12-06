@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\CentralAfricanRepublic\CentralAfricanRepublicGeographyProvider;
 
-it('ships 20 prefectures with Bangui and Sangha-Mbaéré retyped', function (): void {
-    $areas = app(CentralAfricanRepublicGeographyProvider::class)->addressAreaSource()->areas();
+it('ships 20 prefectures and 85 subprefectures with post-reform names and parents', function (): void {
+    $areas = app(CentralAfricanRepublicGeographyProvider::class)->addressAreaSource()->areas()->collect();
 
-    expect($areas->where('level', 1))->toHaveCount(20);
+    expect($areas->where('level', 1))->toHaveCount(20)
+        ->and($areas->where('level', 2))->toHaveCount(85);
 
     $byId = $areas->keyBy('sourceId');
 
@@ -18,26 +19,14 @@ it('ships 20 prefectures with Bangui and Sangha-Mbaéré retyped', function (): 
         ->and($byId->get('cf:prefecture:lim-pende')->name)->toBe('Lim-Pendé')
         ->and($byId->get('cf:prefecture:mambere')->name)->toBe('Mambéré')
         ->and($byId->get('cf:prefecture:ouham-fafa')->name)->toBe('Ouham-Fafa');
-});
 
-it('ships 85 subprefectures per the 2021 law and 2024 decree', function (): void {
-    $areas = app(CentralAfricanRepublicGeographyProvider::class)->addressAreaSource()->areas();
-
-    expect($areas->where('level', 2))->toHaveCount(85)
-        ->and($areas->where('level', 1))->toHaveCount(20);
-});
-
-it('drops stale pre-split duplicates and the Vakaga junk row', function (): void {
-    $ids = app(CentralAfricanRepublicGeographyProvider::class)->addressAreaSource()->areas()->map->sourceId;
+    $ids = $areas->map->sourceId;
 
     expect($ids->contains('cf:subprefecture:batangafo'))->toBeFalse()
         ->and($ids->contains('cf:subprefecture:ouham-pende:paoua'))->toBeFalse()
         ->and($ids->contains('cf:subprefecture:ouham-pende:ngaoundaye'))->toBeFalse()
         ->and($ids->contains('cf:subprefecture:prefectures-of-the-central-african-republic'))->toBeFalse();
-});
 
-it('pins post-reform membership: Bangui 4, Vakaga 4, Lobaye 6, Nana-Grebizi 3, Haute-Kotto 4', function (): void {
-    $areas = app(CentralAfricanRepublicGeographyProvider::class)->addressAreaSource()->areas();
     $kids = fn (string $p) => $areas->where('parentSourceId', $p)->map->name->sort()->values()->all();
 
     expect($kids('cf:prefecture:bangui'))->toBe(['Bangui-Centre', 'Bangui-Fleuve', 'Bangui-Kagas', 'Bangui-Rapides'])

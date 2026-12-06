@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Chile\ChileGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 16 ISO regions with 56 provinces and parent links', function (): void {
+it('ships 16 ISO-coded regions and 56 provinces with canonical names and parents', function (): void {
     $areas = app(ChileGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
@@ -19,10 +19,6 @@ it('ships 16 ISO regions with 56 provinces and parent links', function (): void 
         ->and($l2->where('parentSourceId', 'cl:region:valparaiso'))->toHaveCount(8)
         ->and($l2->where('parentSourceId', 'cl:region:region-metropolitana-de-santiago'))->toHaveCount(6)
         ->and($byId->get('cl:province:el-ranco')->parentSourceId)->toBe('cl:region:los-rios');
-});
-
-it('pins the 16 ISO 3166-2:CL region codes', function (): void {
-    $areas = app(ChileGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     $iso = [
         'cl:region:aisen-del-general-carlos-ibanez-del-campo' => 'AI',
@@ -44,15 +40,11 @@ it('pins the 16 ISO 3166-2:CL region codes', function (): void {
     ];
 
     foreach ($iso as $id => $code) {
-        expect($areas->get($id)->code)->toBe($code);
+        expect($byId->get($id)->code)->toBe($code);
     }
-});
 
-it('spells the province Cautín with the accent per GeoNames and en/es WP', function (): void {
-    $areas = app(ChileGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('cl:province:cautin')->name)->toBe('Cautín')
-        ->and($areas->get('cl:province:cautin')->parentSourceId)->toBe('cl:region:la-araucania');
+    expect($byId->get('cl:province:cautin')->name)->toBe('Cautín')
+        ->and($byId->get('cl:province:cautin')->parentSourceId)->toBe('cl:region:la-araucania');
 });
 
 it('bundles the B10-verified 346-code 7-digit overlay with zero duals', function (): void {

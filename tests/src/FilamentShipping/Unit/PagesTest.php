@@ -32,16 +32,11 @@ describe('ShippingDashboard', function (): void {
 });
 
 describe('ManifestPage', function (): void {
-    it('mounts with today\'s manifest date', function (): void {
+    it('mounts with today\'s manifest date and builds its form and table', function (): void {
         $page = new ManifestPage;
         $page->mount();
 
         expect($page->manifestDate)->toBe(Carbon::today()->toDateString());
-    });
-
-    it('builds manifest form schema and table definition', function (): void {
-        $page = new ManifestPage;
-        $page->mount();
 
         $schema = $page->form(Schema::make());
         expect($schema->getComponents())->not()->toBeEmpty();
@@ -57,7 +52,7 @@ describe('ManifestPage', function (): void {
 
         $date = Carbon::today()->toDateString();
 
-        Shipment::query()->create([
+        $matching = Shipment::query()->create([
             'owner_type' => null,
             'owner_id' => null,
             'reference' => 'M-REF-1',
@@ -79,6 +74,17 @@ describe('ManifestPage', function (): void {
             'destination_address' => ['country' => 'MY', 'city' => 'Kuala Lumpur'],
         ]);
 
+        Shipment::query()->create([
+            'owner_type' => null,
+            'owner_id' => null,
+            'reference' => 'M-REF-YESTERDAY',
+            'carrier_code' => 'jnt',
+            'status' => Shipped::class,
+            'shipped_at' => Carbon::parse($date)->subDay()->startOfDay(),
+            'origin_address' => ['country' => 'MY', 'city' => 'Kuala Lumpur'],
+            'destination_address' => ['country' => 'MY', 'city' => 'Kuala Lumpur'],
+        ]);
+
         $page->manifestDate = $date;
         $page->selectedCarrier = 'jnt';
 
@@ -87,7 +93,7 @@ describe('ManifestPage', function (): void {
         /** @var Builder $query */
         $query = $method->invoke($page);
 
-        expect($query->count())->toBe(1);
+        expect($query->pluck('id')->all())->toBe([$matching->id]);
     });
 
     it('defines header actions', function (): void {

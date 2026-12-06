@@ -116,7 +116,7 @@ it('rejects hierarchy cycles when updating an area', function (): void {
     ], (string) $state->getKey()))->toThrow(ValidationException::class);
 });
 
-it('defaults new areas to active but honors an explicit flag', function (): void {
+it('honors activation defaults, explicit flags and omitted updates', function (): void {
     $country = AddressCountry::query()->where('iso2', 'MY')->firstOrFail();
 
     $defaulted = AddressArea::query()->findOrFail($this->action->handle([
@@ -134,19 +134,10 @@ it('defaults new areas to active but honors an explicit flag', function (): void
 
     expect($defaulted->is_active)->toBeTrue()
         ->and($deactivated->is_active)->toBeFalse();
-});
 
-it('honors explicit activation updates and keeps the stored value when omitted', function (): void {
-    $country = AddressCountry::query()->where('iso2', 'MY')->firstOrFail();
-    $area = AddressArea::query()->findOrFail($this->action->handle([
-        'country_id' => $country->id,
-        'type' => 'state',
-        'name' => 'Selangor',
-    ]));
-
-    expect(AddressArea::query()->findOrFail($this->action->handle(['is_active' => false], (string) $area->getKey()))->is_active)->toBeFalse()
-        ->and(AddressArea::query()->findOrFail($this->action->handle(['name' => 'Selangor Darul Ehsan'], (string) $area->getKey()))->is_active)->toBeFalse()
-        ->and(AddressArea::query()->findOrFail($this->action->handle(['is_active' => true], (string) $area->getKey()))->is_active)->toBeTrue();
+    expect(AddressArea::query()->findOrFail($this->action->handle(['is_active' => false], (string) $defaulted->getKey()))->is_active)->toBeFalse()
+        ->and(AddressArea::query()->findOrFail($this->action->handle(['name' => 'Selangor Darul Ehsan'], (string) $defaulted->getKey()))->is_active)->toBeFalse()
+        ->and(AddressArea::query()->findOrFail($this->action->handle(['is_active' => true], (string) $defaulted->getKey()))->is_active)->toBeTrue();
 });
 
 it('moves source-owned containment links when the parent changes without a new hierarchy type', function (): void {

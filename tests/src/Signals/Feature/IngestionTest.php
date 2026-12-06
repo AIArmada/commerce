@@ -148,7 +148,7 @@ it('accepts event payloads and creates identity and session records', function (
         ]);
 });
 
-it('records repeated browser events without accepting client-controlled idempotency keys', function (): void {
+it('records repeated browser events independently', function (): void {
     /** @var User $owner */
     $owner = User::query()->create([
         'name' => 'Idempotent Owner',

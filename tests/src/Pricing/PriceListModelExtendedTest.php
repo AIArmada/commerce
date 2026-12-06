@@ -23,108 +23,39 @@ describe('PriceList Model - Extended Tests', function (): void {
             ->and(in_array(Auditable::class, class_implements(PriceList::class), true))->toBeTrue();
     });
 
-    describe('getTable', function (): void {
-        it('returns configured table name', function (): void {
-            $priceList = new PriceList;
+    it('evaluates active flags and schedules on models and in the query scope', function (): void {
+        $prefix = uniqid();
+        $now = Carbon::now();
+        $lists = [];
 
-            expect($priceList->getTable())->toBe(config('pricing.database.tables.price_lists', 'price_lists'));
-        });
-    });
-
-    describe('isActive', function (): void {
-        it('returns false when is_active is false', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Inactive List',
-                'slug' => 'inactive-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => false,
-            ]);
-
-            expect($priceList->isActive())->toBeFalse();
-        });
-
-        it('returns true when is_active is true and no date restrictions', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Active List',
-                'slug' => 'active-' . uniqid(),
+        foreach ([
+            'inactive' => ['is_active' => false],
+            'active' => [],
+            'scheduled' => ['starts_at' => $now->copy()->subDay(), 'ends_at' => $now->copy()->addDay()],
+            'future' => ['starts_at' => $now->copy()->addWeek()],
+            'expired' => ['starts_at' => $now->copy()->subWeek(), 'ends_at' => $now->copy()->subDay()],
+        ] as $state => $attributes) {
+            $lists[$state] = PriceList::create(array_merge([
+                'name' => $state,
+                'slug' => $state . '-scope-' . $prefix,
                 'currency' => 'MYR',
                 'is_active' => true,
-            ]);
+            ], $attributes));
+        }
 
-            expect($priceList->isActive())->toBeTrue();
-        });
+        expect($lists['inactive']->isActive())->toBeFalse()
+            ->and($lists['active']->isActive())->toBeTrue()
+            ->and($lists['scheduled']->isActive())->toBeTrue()
+            ->and($lists['future']->isActive())->toBeFalse()
+            ->and($lists['expired']->isActive())->toBeFalse();
 
-        it('returns true when within date range', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Scheduled List',
-                'slug' => 'scheduled-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-                'starts_at' => Carbon::now()->subDay(),
-                'ends_at' => Carbon::now()->addDay(),
-            ]);
+        $activeIds = PriceList::where('slug', 'like', "%-scope-{$prefix}")->active()->pluck('id')->all();
 
-            expect($priceList->isActive())->toBeTrue();
-        });
-
-        it('returns false when before start date', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Future List',
-                'slug' => 'future-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-                'starts_at' => Carbon::now()->addWeek(),
-            ]);
-
-            expect($priceList->isActive())->toBeFalse();
-        });
-
-        it('returns false when after end date', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'Expired List',
-                'slug' => 'expired-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-                'starts_at' => Carbon::now()->subWeek(),
-                'ends_at' => Carbon::now()->subDay(),
-            ]);
-
-            expect($priceList->isActive())->toBeFalse();
-        });
+        expect($activeIds)->toHaveCount(2)
+            ->toContain($lists['active']->id, $lists['scheduled']->id);
     });
 
     describe('scopes', function (): void {
-        it('filters active price lists', function (): void {
-            $prefix = uniqid();
-
-            PriceList::create([
-                'name' => 'Active',
-                'slug' => "active-scope-{$prefix}",
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            PriceList::create([
-                'name' => 'Inactive',
-                'slug' => "inactive-scope-{$prefix}",
-                'currency' => 'MYR',
-                'is_active' => false,
-            ]);
-
-            PriceList::create([
-                'name' => 'Future',
-                'slug' => "future-scope-{$prefix}",
-                'currency' => 'MYR',
-                'is_active' => true,
-                'starts_at' => Carbon::now()->addWeek(),
-            ]);
-
-            $active = PriceList::where('slug', 'like', "%-scope-{$prefix}")->active()->get();
-
-            expect($active)->toHaveCount(1)
-                ->and($active->first()->name)->toBe('Active');
-        });
-
         it('filters default price lists', function (): void {
             $prefix = uniqid();
 
@@ -147,57 +78,9 @@ describe('PriceList Model - Extended Tests', function (): void {
             $defaults = PriceList::where('slug', 'like', "%-scope-{$prefix}")->default()->get();
 
             expect($defaults)->toHaveCount(1)
-                ->and($defaults->first()->name)->toBe('Default');
-        });
-
-    });
-
-    describe('relationships', function (): void {
-        it('has many prices', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'List With Prices',
-                'slug' => 'with-prices-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 5000,
-                'currency' => 'MYR',
-            ]);
-
-            Price::create([
-                'price_list_id' => $priceList->id,
-                'priceable_type' => 'TestProduct',
-                'priceable_id' => (string) Str::uuid(),
-                'amount' => 6000,
-                'currency' => 'MYR',
-            ]);
-
-            expect($priceList->prices)->toHaveCount(2);
-        });
-
-        it('has many tiers', function (): void {
-            $priceList = PriceList::create([
-                'name' => 'List With Tiers',
-                'slug' => 'with-tiers-' . uniqid(),
-                'currency' => 'MYR',
-                'is_active' => true,
-            ]);
-
-            PriceTier::create([
-                'price_list_id' => $priceList->id,
-                'tierable_type' => 'TestProduct',
-                'tierable_id' => (string) Str::uuid(),
-                'min_quantity' => 10,
-                'amount' => 900,
-                'currency' => 'MYR',
-            ]);
-
-            expect($priceList->tiers)->toHaveCount(1);
+                ->and($defaults->first()->name)->toBe('Default')
+                ->and($defaults->first()->currency)->toBe('MYR')
+                ->and($defaults->first()->is_default)->toBeTrue();
         });
     });
 
@@ -227,31 +110,32 @@ describe('PriceList Model - Extended Tests', function (): void {
                 'currency' => 'MYR',
             ])->id;
 
+            $secondPriceId = Price::create([
+                'price_list_id' => $priceList->id,
+                'priceable_type' => 'TestProduct',
+                'priceable_id' => (string) Str::uuid(),
+                'amount' => 6000,
+                'currency' => 'MYR',
+            ])->id;
+
+            expect($priceList->prices->modelKeys())->toHaveCount(2)->toContain($priceId, $secondPriceId)
+                ->and($priceList->tiers->modelKeys())->toBe([$tierId]);
+
             $priceList->delete();
 
             expect(Price::find($priceId))->toBeNull()
+                ->and(Price::find($secondPriceId))->toBeNull()
                 ->and(PriceTier::find($tierId))->toBeNull();
         });
     });
 
-    describe('default attributes', function (): void {
-        it('has default priority of 0', function (): void {
-            $priceList = new PriceList;
+    it('has the expected price list defaults', function (): void {
+        $priceList = new PriceList;
 
-            expect($priceList->priority)->toBe(0);
-        });
-
-        it('has default is_default of false', function (): void {
-            $priceList = new PriceList;
-
-            expect($priceList->is_default)->toBeFalse();
-        });
-
-        it('has default is_active of true', function (): void {
-            $priceList = new PriceList;
-
-            expect($priceList->is_active)->toBeTrue();
-        });
+        expect($priceList->priority)->toBe(0)
+            ->and($priceList->is_default)->toBeFalse()
+            ->and($priceList->is_active)->toBeTrue()
+            ->and($priceList->getTable())->toBe(config('pricing.database.tables.price_lists', 'price_lists'));
     });
 
     describe('forOwner scope', function (): void {

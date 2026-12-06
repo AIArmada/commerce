@@ -29,20 +29,17 @@ it('ignores spoofable proxy headers by default', function (): void {
         ->and($context->getRegion())->toBeNull();
 });
 
-it('honours proxy headers only when explicitly trusted', function (): void {
+it('honours explicitly trusted headers but prefers server metadata', function (): void {
     Config::set('commerce-support.targeting.trust_proxy_headers', true);
 
-    $context = new TargetingContext(null, null, targetingSpoofedRequest());
+    $request = targetingSpoofedRequest();
+    $context = new TargetingContext(null, null, $request);
 
     expect($context->getChannel())->toBe('pos')
         ->and($context->getCountry())->toBe('US')
         ->and($context->getRegion())->toBe('California');
-});
 
-it('prefers server-side metadata over headers even when trusted', function (): void {
-    Config::set('commerce-support.targeting.trust_proxy_headers', true);
-
-    $context = new TargetingContext(null, null, targetingSpoofedRequest(), [
+    $context = new TargetingContext(null, null, $request, [
         'channel' => 'web',
         'country' => 'MY',
     ]);

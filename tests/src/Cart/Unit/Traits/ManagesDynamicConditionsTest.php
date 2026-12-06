@@ -234,7 +234,7 @@ describe('dynamic condition lifecycle', function (): void {
         expect($item->conditions->has('item_discount'))->toBeTrue();
     });
 
-    it('removes item dynamic conditions when rules fail', function (): void {
+    it('applies item dynamic conditions only after the minimum item count is reached', function (): void {
         $factory = new RecordingRulesFactory;
         $cart = new Cart($this->storage, $this->identifier, events: null);
         $cart->withRulesFactory($factory);
@@ -475,7 +475,7 @@ describe('ManagesDynamicConditions edge cases', function (): void {
         expect($cart->getConditions()->has('closure_array'))->toBeTrue();
     });
 
-    it('handles empty rules array', function (): void {
+    it('accepts an array containing a callable rule', function (): void {
         $cart = new Cart($this->storage, $this->identifier, events: null);
 
         $cart->registerDynamicCondition(

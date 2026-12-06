@@ -23,18 +23,20 @@ it('records add and remove entries from the union of changed keys', function ():
         eventId: (string) $event->getKey(),
         changeType: 'venue_changed',
         impactLevel: 'medium',
-        oldValue: ['venue' => 'Old Hall'],
+        oldValue: ['venue' => 'Old Hall', 'room' => 'A'],
         newValue: ['venue' => 'New Hall', 'address' => '1 New Street'],
     );
 
     $update = EventChangeLog::query()->latest('created_at')->firstOrFail()->eventUpdate;
     $items = $update->items()->orderBy('field_key')->get()->keyBy('field_key');
 
-    expect($items->keys()->all())->toBe(['address', 'venue'])
+    expect($items->keys()->all())->toBe(['address', 'room', 'venue'])
         ->and($items['venue']->old_value)->toBe('Old Hall')
         ->and($items['venue']->new_value)->toBe('New Hall')
         ->and($items['address']->old_value)->toBeNull()
-        ->and($items['address']->new_value)->toBe('1 New Street');
+        ->and($items['address']->new_value)->toBe('1 New Street')
+        ->and($items['room']->old_value)->toBe('A')
+        ->and($items['room']->new_value)->toBeNull();
 });
 
 it('records reschedule starts_at and ends_at as parallel old and new values', function (): void {
@@ -74,6 +76,9 @@ it('persists explicit participant scope, inherits absent scope, and strips calle
         'event_occurrence_id' => $occurrence->getKey(),
     ]);
 
+    $spoofedParticipantId = (string) Str::uuid();
+    $spoofedRegistrationId = (string) Str::uuid();
+
     $registrationId = app(RegistrationServiceInterface::class)->register([
         'event_id' => $event->getKey(),
         'event_occurrence_id' => $occurrence->getKey(),
@@ -83,8 +88,8 @@ it('persists explicit participant scope, inherits absent scope, and strips calle
         'total_participants' => 2,
         'participants' => [
             [
-                'id' => (string) Str::uuid(),
-                'event_registration_id' => (string) Str::uuid(),
+                'id' => $spoofedParticipantId,
+                'event_registration_id' => $spoofedRegistrationId,
                 'event_session_id' => $session->getKey(),
                 'name' => 'Scoped Participant',
                 'is_primary' => true,
@@ -96,13 +101,17 @@ it('persists explicit participant scope, inherits absent scope, and strips calle
     ]);
 
     $registration = EventRegistration::query()->findOrFail($registrationId);
-    $participants = $registration->participants()->orderBy('created_at')->get();
+    $participants = $registration->participants()->get()->keyBy('name');
+    $scoped = $participants['Scoped Participant'];
+    $inherited = $participants['Inherited Participant'];
 
-    expect($participants[0]->event_session_id)->toBe($session->getKey())
-        ->and($participants[0]->event_occurrence_id)->toBe($occurrence->getKey())
-        ->and($participants[0]->id)->not->toBe($registration->getKey())
-        ->and($participants[1]->event_occurrence_id)->toBe($occurrence->getKey())
-        ->and($participants[1]->event_session_id)->toBeNull();
+    expect($participants)->toHaveCount(2)
+        ->and($scoped->event_session_id)->toBe($session->getKey())
+        ->and($scoped->event_occurrence_id)->toBe($occurrence->getKey())
+        ->and($scoped->id)->not->toBe($spoofedParticipantId)
+        ->and($scoped->event_registration_id)->toBe($registration->getKey())
+        ->and($inherited->event_occurrence_id)->toBe($occurrence->getKey())
+        ->and($inherited->event_session_id)->toBeNull();
 });
 
 it('denies participant scope from another event or a mismatched session occurrence', function (): void {

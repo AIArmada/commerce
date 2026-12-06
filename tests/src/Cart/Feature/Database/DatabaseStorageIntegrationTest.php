@@ -27,7 +27,7 @@ describe('DatabaseStorage Integration', function (): void {
             $this->storage->putItems($identifier, $instance, $items, CartRevision::none());
             $retrieved = $this->storage->getItems($identifier, $instance);
 
-            expect($retrieved)->toBeArray();
+            expect($retrieved)->toEqual($items);
         });
 
         it('stores and retrieves conditions', function (): void {
@@ -40,7 +40,7 @@ describe('DatabaseStorage Integration', function (): void {
             $this->storage->putConditions($identifier, $instance, $conditions, CartRevision::none());
             $retrieved = $this->storage->getConditions($identifier, $instance);
 
-            expect($retrieved)->toBeArray();
+            expect($retrieved)->toEqual($conditions);
         });
 
         it('stores both items and conditions', function (): void {
@@ -52,6 +52,8 @@ describe('DatabaseStorage Integration', function (): void {
             $this->storage->putBoth($identifier, $instance, $items, $conditions, CartRevision::none());
 
             expect($this->storage->has($identifier, $instance))->toBeTrue();
+            expect($this->storage->getItems($identifier, $instance))->toEqual($items);
+            expect($this->storage->getConditions($identifier, $instance))->toEqual($conditions);
         });
     });
 
@@ -133,8 +135,8 @@ describe('DatabaseStorage Integration', function (): void {
 
             $all = $this->storage->getAllMetadata($identifier, 'default');
 
-            expect($all)->toHaveKey('note');
-            expect($all)->toHaveKey('priority');
+            expect($all)->toHaveKey('note', 'Test note');
+            expect($all)->toHaveKey('priority', 'high');
         });
 
         it('clears metadata', function (): void {
@@ -161,6 +163,7 @@ describe('DatabaseStorage Integration', function (): void {
 
             expect($this->storage->getItems($identifier, 'default'))->toBeEmpty();
             expect($this->storage->getConditions($identifier, 'default'))->toBeEmpty();
+            expect($this->storage->getAllMetadata($identifier, 'default'))->toBeEmpty();
         });
     });
 
@@ -230,11 +233,8 @@ describe('DatabaseStorage Integration', function (): void {
     });
 
     describe('owner accessors', function (): void {
-        it('returns null owner type for unscoped storage', function (): void {
+        it('returns a null owner tuple for unscoped storage', function (): void {
             expect($this->storage->getOwnerType())->toBeNull();
-        });
-
-        it('returns null owner id for unscoped storage', function (): void {
             expect($this->storage->getOwnerId())->toBeNull();
         });
 

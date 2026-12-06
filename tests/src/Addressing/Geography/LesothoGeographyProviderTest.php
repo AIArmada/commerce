@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Lesotho\LesothoGeographyProvider;
 
-it('ships 10 ISO-coded districts with 80 constituencies', function (): void {
+it('ships ten ISO-coded districts and 80 constituencies with verified parent distribution', function (): void {
     $areas = app(LesothoGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('type', 'constituency');
@@ -16,11 +16,6 @@ it('ships 10 ISO-coded districts with 80 constituencies', function (): void {
         ->and($byId->get('ls:district:berea')->code)->toBe('D')
         ->and($byId->get('ls:district:quthing')->code)->toBe('G')
         ->and($byId->get('ls:district:thaba-tseka')->code)->toBe('K');
-});
-
-it('pins the verified 2022-delimitation LS tree of 11/5/13/22/7/6/4/3/4/5', function (): void {
-    $areas = app(LesothoGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('parentSourceId', 'ls:district:berea'))->toHaveCount(11)
         ->and($areas->where('parentSourceId', 'ls:district:butha-buthe'))->toHaveCount(5)

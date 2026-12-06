@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwner;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource;
 use AIArmada\FilamentInventory\Resources\InventoryLocationResource;
@@ -13,6 +14,7 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
@@ -27,6 +29,9 @@ beforeEach(function (): void {
     config()->set('inventory.owner.enabled', true);
     config()->set('inventory.owner.include_global', false);
     config()->set('inventory.owner.auto_assign_on_create', true);
+
+    $this->actingAs(User::factory()->create());
+    Gate::before(static fn (): bool => true);
 });
 
 it('denies cross-owner location access', function (): void {

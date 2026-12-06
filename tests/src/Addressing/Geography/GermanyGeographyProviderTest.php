@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Germany\GermanyGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 294 rural and 107 urban districts under states with parent links', function (): void {
+it('ships rural and urban districts with verified endonyms and parent links', function (): void {
     $areas = app(GermanyGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -18,11 +18,6 @@ it('ships 294 rural and 107 urban districts under states with parent links', fun
         ->and($byId->get('de:district:munich')->type)->toBe('rural_district')
         ->and($byId->get('de:district:bayern:munich')->type)->toBe('urban_district')
         ->and($byId->get('de:district:aachen')->type)->toBe('rural_district');
-});
-
-it('pins the B19 endonym renames with English alternatives kept', function (): void {
-    $areas = app(GermanyGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas)->toHaveCount(417)
         ->and($byId->get('de:district:cleves')->name)->toBe('Kleve')

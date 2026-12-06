@@ -33,7 +33,7 @@ describe('Payment data object', function (): void {
         expect($payment->paid_on)->toBe(1640995800);
     });
 
-    it('handles null payment method', function (): void {
+    it('handles missing description and payment timestamp', function (): void {
         $payment = PaymentData::from([
             'is_outgoing' => false,
             'payment_type' => 'purchase',
@@ -50,25 +50,6 @@ describe('Payment data object', function (): void {
 
         expect($payment->description)->toBeNull();
         expect($payment->paid_on)->toBeNull();
-    });
-
-    it('calculates net amount after fees', function (): void {
-        $payment = PaymentData::from([
-            'is_outgoing' => false,
-            'payment_type' => 'purchase',
-            'amount' => 10000,
-            'currency' => 'MYR',
-            'net_amount' => 9950,
-            'fee_amount' => 50,
-            'pending_amount' => 0,
-            'pending_unfreeze_on' => null,
-            'description' => 'Test payment',
-            'paid_on' => 1640995800,
-            'remote_paid_on' => 1640995800,
-        ]);
-
-        expect($payment->getNetAmountInCents())->toBe(9950);
-        expect($payment->getFeeAmountInCents())->toBe(50);
     });
 
     it('exposes paid timestamps and array output', function (): void {

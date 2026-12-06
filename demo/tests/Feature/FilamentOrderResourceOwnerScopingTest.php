@@ -12,38 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('shows the OrderResource navigation badge for the single tenant', function (): void {
-    $owner = User::factory()->create(['email' => 'admin@commerce.demo']);
-
-    OwnerContext::withOwner($owner, function () use ($owner): void {
-        Order::create([
-            'order_number' => 'ORD-DEMO-0001',
-            'status' => PendingPayment::class,
-            'subtotal' => 10_00,
-            'discount_total' => 0,
-            'tax_total' => 0,
-            'shipping_total' => 0,
-            'grand_total' => 10_00,
-            'currency' => 'MYR',
-        ])->assignOwner($owner)->save();
-        Order::create([
-            'order_number' => 'ORD-DEMO-0002',
-            'status' => Processing::class,
-            'subtotal' => 20_00,
-            'discount_total' => 0,
-            'tax_total' => 0,
-            'shipping_total' => 0,
-            'grand_total' => 20_00,
-            'currency' => 'MYR',
-        ])->assignOwner($owner)->save();
-    });
-
-    $badge = OwnerContext::withOwner($owner, fn (): ?string => OrderResource::getNavigationBadge());
-
-    expect($badge)->toBe('2');
-});
-
-it('scopes the OrderResource list query to the single tenant', function (): void {
+it('scopes the OrderResource list and badge and fails closed without an owner', function (): void {
     $owner = User::factory()->create(['email' => 'admin@commerce.demo']);
 
     $orderA = OwnerContext::withOwner($owner, function () use ($owner): Order {
@@ -84,14 +53,10 @@ it('scopes the OrderResource list query to the single tenant', function (): void
 
     expect($ids)->toContain($orderA->id);
     expect($ids)->toContain($orderB->id);
-});
+    expect(OwnerContext::withOwner($owner, fn (): ?string => OrderResource::getNavigationBadge()))->toBe('2');
 
-it('fails closed when no owner is resolved for OrderResource', function (): void {
     OwnerContext::withOwner(null, function (): void {
-        $badge = OrderResource::getNavigationBadge();
-        $count = OrderResource::getEloquentQuery()->count();
-
-        expect($badge)->toBeNull();
-        expect($count)->toBe(0);
+        expect(OrderResource::getNavigationBadge())->toBeNull();
+        expect(OrderResource::getEloquentQuery()->count())->toBe(0);
     });
 });

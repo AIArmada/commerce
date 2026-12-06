@@ -39,6 +39,7 @@ describe('AffiliateRankHistory Model', function (): void {
         ]);
 
         expect($history)->toBeInstanceOf(AffiliateRankHistory::class)
+            ->and($history->getTable())->toBe('affiliate_rank_histories')
             ->and($history->affiliate_id)->toBe($affiliate->id)
             ->and($history->to_rank_id)->toBe($rank->id)
             ->and($history->reason)->toBe(RankQualificationReason::Initial);
@@ -195,8 +196,8 @@ describe('AffiliateRankHistory Model', function (): void {
         $bronzeRank = AffiliateRank::create([
             'name' => 'Bronze',
             'slug' => 'bronze-first-' . uniqid(),
-            'level' => 5,
-            'commission_rate_basis_points' => 500,
+            'level' => 0,
+            'commission_rate_basis_points' => 0,
         ]);
 
         $history = AffiliateRankHistory::create([
@@ -294,10 +295,5 @@ describe('AffiliateRankHistory Model', function (): void {
 
         expect($history->qualified_at)->toBeInstanceOf(CarbonImmutable::class)
             ->and($history->qualified_at->format('Y-m-d'))->toBe('2024-01-15');
-    });
-
-    it('uses correct table name from config', function (): void {
-        $history = new AffiliateRankHistory;
-        expect($history->getTable())->toBe('affiliate_rank_histories');
     });
 });

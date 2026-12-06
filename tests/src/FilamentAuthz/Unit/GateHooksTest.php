@@ -41,7 +41,7 @@ describe('super admin bypass', function (): void {
 });
 
 describe('wildcard permissions', function (): void {
-    it('grants access via prefix wildcard', function (): void {
+    it('grants only matching prefix wildcard abilities', function (): void {
         $permission = Permission::findOrCreate('orders.*', 'web');
         $this->user->givePermissionTo($permission);
 
@@ -50,13 +50,6 @@ describe('wildcard permissions', function (): void {
         expect(Gate::allows('orders.view'))->toBeTrue();
         expect(Gate::allows('orders.create'))->toBeTrue();
         expect(Gate::allows('orders.delete'))->toBeTrue();
-    });
-
-    it('does not grant access to different prefix', function (): void {
-        $permission = Permission::findOrCreate('orders.*', 'web');
-        $this->user->givePermissionTo($permission);
-
-        $this->actingAs($this->user);
 
         expect(Gate::allows('users.view'))->toBeFalse();
         expect(Gate::allows('products.create'))->toBeFalse();

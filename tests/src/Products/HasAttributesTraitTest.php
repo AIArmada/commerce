@@ -11,7 +11,7 @@ use AIArmada\Products\Persistence\CustomAttributeValues;
 
 describe('HasAttributes Trait', function (): void {
     describe('Custom Attribute Management', function (): void {
-        it('can set a custom attribute value', function (): void {
+        it('sets, retrieves, checks and removes a custom attribute value', function (): void {
             $attribute = Attribute::create([
                 'code' => 'brand',
                 'name' => 'Brand',
@@ -24,42 +24,17 @@ describe('HasAttributes Trait', function (): void {
                 'status' => ProductStatus::Active,
             ]);
 
+            expect($product->hasCustomAttribute('brand'))->toBeFalse();
+            expect($product->getCustomAttribute('non_existent'))->toBeNull();
+
             $attributeValue = app(CustomAttributeValues::class)->set($product, 'brand', 'Nike');
 
             expect($attributeValue)->toBeInstanceOf(AttributeValue::class)
                 ->and($attributeValue->value)->toBe('Nike');
-        });
-
-        it('can get a custom attribute value', function (): void {
-            $attribute = Attribute::create([
-                'code' => 'material',
-                'name' => 'Material',
-                'type' => AttributeType::Text,
-            ]);
-
-            $product = Product::create([
-                'name' => 'Material Product',
-                'price' => 2000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            app(CustomAttributeValues::class)->set($product, 'material', 'Cotton');
-
-            $value = $product->getCustomAttribute('material');
-
-            expect($value)->toBe('Cotton');
-        });
-
-        it('returns null for non-existent attribute', function (): void {
-            $product = Product::create([
-                'name' => 'No Attribute Product',
-                'price' => 3000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $value = $product->getCustomAttribute('non_existent');
-
-            expect($value)->toBeNull();
+            expect($product->getCustomAttribute('brand'))->toBe('Nike');
+            expect($product->hasCustomAttribute('brand'))->toBeTrue();
+            expect(app(CustomAttributeValues::class)->remove($product, 'brand'))->toBeTrue();
+            expect($product->hasCustomAttribute('brand'))->toBeFalse();
         });
 
         it('can set multiple custom attributes at once', function (): void {
@@ -116,48 +91,6 @@ describe('HasAttributes Trait', function (): void {
 
             expect($attributes)->toHaveKey('size_arr')
                 ->and($attributes)->toHaveKey('weight_arr');
-        });
-
-        it('can check if model has custom attribute', function (): void {
-            $attribute = Attribute::create([
-                'code' => 'has_check',
-                'name' => 'Has Check',
-                'type' => AttributeType::Text,
-            ]);
-
-            $product = Product::create([
-                'name' => 'Has Check Product',
-                'price' => 6000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            expect($product->hasCustomAttribute('has_check'))->toBeFalse();
-
-            app(CustomAttributeValues::class)->set($product, 'has_check', 'Yes');
-
-            expect($product->hasCustomAttribute('has_check'))->toBeTrue();
-        });
-
-        it('can remove a custom attribute', function (): void {
-            $attribute = Attribute::create([
-                'code' => 'removable',
-                'name' => 'Removable',
-                'type' => AttributeType::Text,
-            ]);
-
-            $product = Product::create([
-                'name' => 'Removable Attribute Product',
-                'price' => 7000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            app(CustomAttributeValues::class)->set($product, 'removable', 'To Be Removed');
-            expect($product->hasCustomAttribute('removable'))->toBeTrue();
-
-            $result = app(CustomAttributeValues::class)->remove($product, 'removable');
-
-            expect($result)->toBeTrue()
-                ->and($product->hasCustomAttribute('removable'))->toBeFalse();
         });
 
         it('can clear all custom attributes', function (): void {
@@ -599,6 +532,7 @@ describe('AttributeValue Model', function (): void {
 
             $filteredValues = AttributeValue::forAttribute('attr_code_scope1')->get();
 
+            expect($filteredValues)->toHaveCount(1);
             expect($filteredValues->every(fn ($v) => $v->attribute->code === 'attr_code_scope1'))->toBeTrue();
         });
     });

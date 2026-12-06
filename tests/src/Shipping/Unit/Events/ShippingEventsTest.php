@@ -13,34 +13,12 @@ use AIArmada\Shipping\Features\Shipments\Models\ShipmentEvent;
 use AIArmada\Shipping\Features\Shipments\States\Pending;
 use AIArmada\Shipping\Features\Shipments\States\Shipped;
 
-describe('ShipmentCreated', function (): void {
-    it('stores shipment reference', function (): void {
-        $shipment = Mockery::mock(Shipment::class);
+it('preserves the shipment reference on lifecycle events', function (): void {
+    $shipment = Mockery::mock(Shipment::class);
 
-        $event = new ShipmentCreated($shipment);
-
-        expect($event->shipment)->toBe($shipment);
-    });
-});
-
-describe('ShipmentShipped', function (): void {
-    it('stores shipment reference', function (): void {
-        $shipment = Mockery::mock(Shipment::class);
-
-        $event = new ShipmentShipped($shipment);
-
-        expect($event->shipment)->toBe($shipment);
-    });
-});
-
-describe('ShipmentDelivered', function (): void {
-    it('stores shipment reference', function (): void {
-        $shipment = Mockery::mock(Shipment::class);
-
-        $event = new ShipmentDelivered($shipment);
-
-        expect($event->shipment)->toBe($shipment);
-    });
+    expect((new ShipmentCreated($shipment))->shipment)->toBe($shipment)
+        ->and((new ShipmentShipped($shipment))->shipment)->toBe($shipment)
+        ->and((new ShipmentDelivered($shipment))->shipment)->toBe($shipment);
 });
 
 describe('ShipmentCancelled', function (): void {
@@ -52,7 +30,6 @@ describe('ShipmentCancelled', function (): void {
         expect($event->shipment)->toBe($shipment);
         expect($event->reason)->toBe('Customer requested cancellation');
     });
-
 });
 
 describe('ShipmentStatusChanged', function (): void {

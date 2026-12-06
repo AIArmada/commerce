@@ -18,23 +18,6 @@ beforeEach(function (): void {
     $this->action = app(CountryDatasetSeeder::class);
 });
 
-it('seeds bundled countries', function (): void {
-    $result = $this->action->execute();
-
-    expect($result['created'])->toBeGreaterThan(200);
-    expect($result['updated'])->toBe(0);
-    expect($result['skipped'])->toBe(0);
-});
-
-it('is idempotent', function (): void {
-    $first = $this->action->execute();
-    $second = $this->action->execute();
-
-    expect($second['created'])->toBe(0);
-    expect($second['updated'])->toBe(0);
-    expect($second['skipped'])->toBe($first['created']);
-});
-
 it('preloads countries once and preserves country identity and creation time on reseed', function (): void {
     DB::flushQueryLog();
     DB::enableQueryLog();
@@ -58,8 +41,14 @@ it('preloads countries once and preserves country identity and creation time on 
     $reseeded = AddressCountry::query()->where('iso2', 'MY')->firstOrFail();
 
     expect($first['created'])->toBeGreaterThan(200)
+        ->and($first['updated'])->toBe(0)
+        ->and($first['skipped'])->toBe(0)
+        ->and($my->iso3)->toBe('MYS')
+        ->and($my->name)->toContain('Malaysia')
         ->and($countrySelects)->toBe(1)
         ->and($second['created'])->toBe(0)
+        ->and($second['updated'])->toBe(0)
+        ->and($second['skipped'])->toBe($first['created'])
         ->and($reseeded->getKey())->toBe($id)
         ->and($reseeded->created_at->equalTo($createdAt))->toBeTrue();
 });
@@ -79,16 +68,6 @@ it('runs country creating observers during country seeding', function (): void {
     }
 
     expect(AddressCountry::query()->where('iso2', 'AD')->value('name'))->toBe('Observer Andorra');
-});
-
-it('includes MY Malaysia with ISO2 MY and ISO3 MYS', function (): void {
-    $this->action->execute();
-
-    $my = AddressCountry::where('iso2', 'MY')->first();
-
-    expect($my)->not->toBeNull();
-    expect($my->iso3)->toBe('MYS');
-    expect($my->name)->toContain('Malaysia');
 });
 
 it('enforces unique ISO3 and numeric country codes', function (): void {

@@ -51,6 +51,7 @@ describe('Multi-currency accounting', function (): void {
         $balances = AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->get();
 
         expect($balances)->toHaveCount(2)
+            ->and($balances->pluck('currency')->sort()->values()->all())->toBe(['MYR', 'USD'])
             ->and($balances->firstWhere('currency', 'USD')->holding_minor)->toBe(1000)
             ->and($balances->firstWhere('currency', 'MYR')->holding_minor)->toBe(2000);
     });
@@ -77,14 +78,5 @@ describe('Multi-currency accounting', function (): void {
         expect($balance)->toBeInstanceOf(AffiliateBalance::class)
             ->and($balance->available_minor)->toBe(3000)
             ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->where('currency', 'USD')->first())->toBeNull();
-    });
-
-    test('exposes all balances through the balances relation', function (): void {
-        $affiliate = createMultiCurrencyAffiliate();
-
-        recordConversionInCurrency($affiliate, 'USD', 1000);
-        recordConversionInCurrency($affiliate, 'MYR', 2000);
-
-        expect(AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->pluck('currency')->sort()->values()->all())->toBe(['MYR', 'USD']);
     });
 });

@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 uses(CashierChipTestCase::class);
 
 describe('AllowsCoupons', function (): void {
-    it('with coupon', function (): void {
+    it('configures fluent coupon and promotion options', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
         $builder = new SubscriptionBuilder($user, 'default', ['price_123']);
 
@@ -23,6 +23,18 @@ describe('AllowsCoupons', function (): void {
 
         $this->assertSame($builder, $result);
         $this->assertEquals('COUPON_123', $builder->couponId);
+
+        $result = $builder->withPromotionCode('PROMO_123');
+
+        $this->assertSame($builder, $result);
+        $this->assertEquals('PROMO_123', $builder->promotionCodeId);
+
+        $this->assertFalse($builder->allowPromotionCodes);
+
+        $result = $builder->allowPromotionCodes();
+
+        $this->assertSame($builder, $result);
+        $this->assertTrue($builder->allowPromotionCodes);
     });
 
     it('with coupon null', function (): void {
@@ -32,29 +44,8 @@ describe('AllowsCoupons', function (): void {
 
         $result = $builder->withCoupon(null);
 
+        $this->assertSame($builder, $result);
         $this->assertNull($builder->couponId);
-    });
-
-    it('with promotion code', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $builder = new SubscriptionBuilder($user, 'default', ['price_123']);
-
-        $result = $builder->withPromotionCode('PROMO_123');
-
-        $this->assertSame($builder, $result);
-        $this->assertEquals('PROMO_123', $builder->promotionCodeId);
-    });
-
-    it('allow promotion codes', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $builder = new SubscriptionBuilder($user, 'default', ['price_123']);
-
-        $this->assertFalse($builder->allowPromotionCodes);
-
-        $result = $builder->allowPromotionCodes();
-
-        $this->assertSame($builder, $result);
-        $this->assertTrue($builder->allowPromotionCodes);
     });
 
     it('checkout discounts returns null without coupon or promo', function (): void {

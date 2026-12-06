@@ -83,6 +83,7 @@ describe('Attribute Model', function (): void {
             $result = $attribute->castValue('Hello World');
 
             expect($result)->toBe('Hello World');
+            expect($attribute->serializeValue('Test String'))->toBe('Test String');
         });
 
         it('can cast number value', function (): void {
@@ -95,6 +96,7 @@ describe('Attribute Model', function (): void {
             $result = $attribute->castValue('42');
 
             expect($result)->toBe(42.0);
+            expect($attribute->serializeValue(123))->toBe('123');
         });
 
         it('can cast boolean value', function (): void {
@@ -108,29 +110,6 @@ describe('Attribute Model', function (): void {
                 ->and($attribute->castValue('0'))->toBeFalse();
         });
 
-        it('can serialize text value', function (): void {
-            $attribute = Attribute::create([
-                'name' => 'Serialize Text',
-                'code' => 'serialize_text',
-                'type' => AttributeType::Text,
-            ]);
-
-            $result = $attribute->serializeValue('Test String');
-
-            expect($result)->toBe('Test String');
-        });
-
-        it('can serialize number value', function (): void {
-            $attribute = Attribute::create([
-                'name' => 'Serialize Number',
-                'code' => 'serialize_number',
-                'type' => AttributeType::Number,
-            ]);
-
-            $result = $attribute->serializeValue(123);
-
-            expect($result)->toBe('123');
-        });
     });
 
     describe('Validation Rules', function (): void {
@@ -191,7 +170,8 @@ describe('Attribute Model', function (): void {
             ]);
 
             expect($withOptions->hasOptions())->toBeTrue()
-                ->and($withoutOptions->hasOptions())->toBeFalse();
+                ->and($withoutOptions->hasOptions())->toBeFalse()
+                ->and($withoutOptions->getOptionsArray())->toBeEmpty();
         });
 
         it('gets options as array for simple options', function (): void {
@@ -229,15 +209,6 @@ describe('Attribute Model', function (): void {
                 ->and($optionsArray['md'])->toBe('Medium');
         });
 
-        it('returns empty array when no options', function (): void {
-            $attribute = Attribute::create([
-                'name' => 'No Options',
-                'code' => 'no_options',
-                'type' => AttributeType::Text,
-            ]);
-
-            expect($attribute->getOptionsArray())->toBeEmpty();
-        });
     });
 
     describe('Attribute Relationships', function (): void {
@@ -305,28 +276,28 @@ describe('Attribute Model', function (): void {
             Attribute::create(['name' => 'Filterable', 'code' => 'filt', 'type' => AttributeType::Select, 'is_filterable' => true]);
             Attribute::create(['name' => 'Not Filterable', 'code' => 'no_filt', 'type' => AttributeType::Text, 'is_filterable' => false]);
 
-            expect(Attribute::filterable()->count())->toBeGreaterThanOrEqual(1);
+            expect(Attribute::filterable()->pluck('code')->all())->toContain('filt')->not->toContain('no_filt');
         });
 
         it('can filter searchable attributes', function (): void {
             Attribute::create(['name' => 'Searchable', 'code' => 'search', 'type' => AttributeType::Text, 'is_searchable' => true]);
             Attribute::create(['name' => 'Not Searchable', 'code' => 'no_search', 'type' => AttributeType::Text, 'is_searchable' => false]);
 
-            expect(Attribute::searchable()->count())->toBeGreaterThanOrEqual(1);
+            expect(Attribute::searchable()->pluck('code')->all())->toContain('search')->not->toContain('no_search');
         });
 
         it('can filter comparable attributes', function (): void {
             Attribute::create(['name' => 'Comparable', 'code' => 'comp', 'type' => AttributeType::Text, 'is_comparable' => true]);
             Attribute::create(['name' => 'Not Comparable', 'code' => 'no_comp', 'type' => AttributeType::Text, 'is_comparable' => false]);
 
-            expect(Attribute::comparable()->count())->toBeGreaterThanOrEqual(1);
+            expect(Attribute::comparable()->pluck('code')->all())->toContain('comp')->not->toContain('no_comp');
         });
 
         it('can filter visible on front attributes', function (): void {
             Attribute::create(['name' => 'Visible Front', 'code' => 'vis_front', 'type' => AttributeType::Text, 'is_visible_on_front' => true]);
             Attribute::create(['name' => 'Hidden Front', 'code' => 'hid_front', 'type' => AttributeType::Text, 'is_visible_on_front' => false]);
 
-            expect(Attribute::visibleOnFront()->count())->toBeGreaterThanOrEqual(1);
+            expect(Attribute::visibleOnFront()->pluck('code')->all())->toContain('vis_front')->not->toContain('hid_front');
         });
 
         it('can order attributes by position', function (): void {
@@ -410,16 +381,8 @@ describe('AttributeGroup Model', function (): void {
             ]);
 
             expect($group)->toBeInstanceOf(AttributeGroup::class)
-                ->and($group->name)->toBe('General');
-        });
-
-        it('has correct default attributes', function (): void {
-            $group = AttributeGroup::create([
-                'name' => 'Default Group',
-                'code' => 'default_group',
-            ]);
-
-            expect($group->position)->toBe(0)
+                ->and($group->name)->toBe('General')
+                ->and($group->position)->toBe(0)
                 ->and($group->visibility)->toBe('visible');
         });
     });

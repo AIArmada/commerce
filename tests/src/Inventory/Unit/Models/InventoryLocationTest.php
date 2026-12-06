@@ -42,14 +42,6 @@ describe('InventoryLocation', function (): void {
         expect($activeLocations)->toHaveCount(2);
     });
 
-    it('is default', function (): void {
-        $defaultLocation = app(SaveInventoryLocation::class)->getOrCreateDefault();
-        $regularLocation = InventoryLocation::factory()->create(['code' => 'REGULAR']);
-
-        expect($defaultLocation->isDefault())->toBeTrue();
-        expect($regularLocation->isDefault())->toBeFalse();
-    });
-
     it('rejects deleting a location with inventory levels', function (): void {
         $location = InventoryLocation::factory()->create();
         $item = InventoryItem::create(['name' => 'Test Item']);
@@ -87,7 +79,7 @@ describe('InventoryLocation', function (): void {
         expect($sorted->last()->id)->toBe($low->id);
     });
 
-    it('get or create default', function (): void {
+    it('gets or creates the default location idempotently and distinguishes regular locations', function (): void {
         $default = app(SaveInventoryLocation::class)->getOrCreateDefault();
 
         expect($default)->toBeInstanceOf(InventoryLocation::class);
@@ -96,6 +88,8 @@ describe('InventoryLocation', function (): void {
 
         $default2 = app(SaveInventoryLocation::class)->getOrCreateDefault();
         expect($default2->id)->toBe($default->id);
+        expect($default->isDefault())->toBeTrue();
+        expect(InventoryLocation::factory()->create(['code' => 'REGULAR'])->isDefault())->toBeFalse();
     });
 
     it('get or create default requires explicit global context when owner mode is enabled', function (): void {

@@ -9,7 +9,7 @@ use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 uses(CashierChipTestCase::class);
 
 describe('InteractsWithChip', function (): void {
-    it('chip returns service', function (): void {
+    it('returns the same chip service instance across calls', function (): void {
         $testClass = new class
         {
             use InteractsWithChip;
@@ -18,17 +18,6 @@ describe('InteractsWithChip', function (): void {
         $service = $testClass::chip();
 
         $this->assertInstanceOf(FakeChipCollectService::class, $service);
-    });
-
-    it('chip returns same instance', function (): void {
-        $testClass = new class
-        {
-            use InteractsWithChip;
-        };
-
-        $service1 = $testClass::chip();
-        $service2 = $testClass::chip();
-
-        $this->assertSame($service1, $service2);
+        $this->assertSame($service, $testClass::chip());
     });
 });

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\DemocraticRepublicOfCongo\DemocraticRepublicOfCongoGeographyProvider;
 
-it('ships 26 provinces with ISO 3166-2:CD codes', function (): void {
+it('ships 26 provinces and 145 territories with ISO codes and verified parent links', function (): void {
     $areas = app(DemocraticRepublicOfCongoGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -14,11 +14,7 @@ it('ships 26 provinces with ISO 3166-2:CD codes', function (): void {
         ->and($byId->get('cd:province:nord-kivu')->code)->toBe('NK')
         ->and($byId->get('cd:province:sud-kivu')->code)->toBe('SK')
         ->and($byId->get('cd:province:tshuapa')->code)->toBe('TU');
-});
 
-it('ships 145 territories with COD-AB counts and Kinshasa terminal', function (): void {
-    $areas = app(DemocraticRepublicOfCongoGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(145)

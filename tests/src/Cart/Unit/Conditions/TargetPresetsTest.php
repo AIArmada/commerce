@@ -15,7 +15,8 @@ describe('built-in target compositions', function (): void {
         expect($target)->toBeInstanceOf(ConditionTarget::class)
             ->and($target->scope)->toBe(ConditionScope::CART)
             ->and($target->phase)->toBe(ConditionPhase::CART_SUBTOTAL)
-            ->and($target->application)->toBe(ConditionApplication::AGGREGATE);
+            ->and($target->application)->toBe(ConditionApplication::AGGREGATE)
+            ->and($target->toDsl())->toBe('cart@cart_subtotal/aggregate');
     });
 
     it('creates cart grand total target', function (): void {
@@ -24,7 +25,8 @@ describe('built-in target compositions', function (): void {
         expect($target)->toBeInstanceOf(ConditionTarget::class)
             ->and($target->scope)->toBe(ConditionScope::CART)
             ->and($target->phase)->toBe(ConditionPhase::GRAND_TOTAL)
-            ->and($target->application)->toBe(ConditionApplication::AGGREGATE);
+            ->and($target->application)->toBe(ConditionApplication::AGGREGATE)
+            ->and($target->toDsl())->toBe('cart@grand_total/aggregate');
     });
 
     it('creates cart shipping target', function (): void {
@@ -70,7 +72,8 @@ describe('built-in target compositions', function (): void {
         expect($target)->toBeInstanceOf(ConditionTarget::class)
             ->and($target->scope)->toBe(ConditionScope::ITEMS)
             ->and($target->phase)->toBe(ConditionPhase::ITEM_DISCOUNT)
-            ->and($target->application)->toBe(ConditionApplication::PER_ITEM);
+            ->and($target->application)->toBe(ConditionApplication::PER_ITEM)
+            ->and($target->toDsl())->toBe('items@item_discount/per-item');
     });
 
     it('creates items pre item target', function (): void {

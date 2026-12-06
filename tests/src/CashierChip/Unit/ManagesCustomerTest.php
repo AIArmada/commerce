@@ -9,85 +9,38 @@ use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 uses(CashierChipTestCase::class);
 
 describe('ManagesCustomer', function (): void {
+    it('maps billable contact information and default billing settings', function (): void {
+        config()->set('cashier-chip.currency', 'MYR');
 
-    it('chip name', function (): void {
-        $user = $this->createUser(['name' => 'John Doe']);
+        $user = $this->createUser([
+            'name' => 'John Doe',
+            'email' => 'john@example.com',
+            'phone' => '+60123456789',
+            'chip_id' => 'cli_123',
+        ]);
 
-        $this->assertEquals('John Doe', $user->chipName());
+        expect($user->chipName())->toBe('John Doe')
+            ->and($user->chipEmail())->toBe('john@example.com')
+            ->and($user->chipPhone())->toBe('+60123456789')
+            ->and($user->chipCountry())->toBe('MY')
+            ->and($user->chipAddress())->toBe([])
+            ->and($user->preferredCurrency())->toBe('MYR');
+
+        config()->set('cashier-chip.currency', 'SGD');
+
+        expect($user->preferredCurrency())->toBe('SGD');
     });
 
-    it('chip email', function (): void {
-        $user = $this->createUser(['email' => 'john@example.com']);
-
-        $this->assertEquals('john@example.com', $user->chipEmail());
-    });
-
-    it('chip phone', function (): void {
-        $user = $this->createUser(['phone' => '+60123456789']);
-
-        $this->assertEquals('+60123456789', $user->chipPhone());
-    });
-
-    it('chip country', function (): void {
+    it('reports the default balance and tax flags consistently', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
 
-        $this->assertEquals('MY', $user->chipCountry());
-    });
-
-    it('chip address', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $this->assertEquals([], $user->chipAddress());
-    });
-
-    it('preferred currency', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $this->assertEquals('MYR', $user->preferredCurrency());
-    });
-
-    it('balance returns formatted zero', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $balance = $user->balance();
-
-        $this->assertIsString($balance);
-    });
-
-    it('raw balance returns zero', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $this->assertEquals(0, $user->rawBalance());
-    });
-
-    it('has balance', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $this->assertFalse($user->hasBalance());
-    });
-
-    it('has negative balance', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $this->assertFalse($user->hasNegativeBalance());
-    });
-
-    it('is not tax exempt', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $this->assertTrue($user->isNotTaxExempt());
-    });
-
-    it('is tax exempt', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $this->assertFalse($user->isTaxExempt());
-    });
-
-    it('reverse charge applies', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $this->assertFalse($user->reverseChargeApplies());
+        expect($user->balance())->toBeString()
+            ->and($user->rawBalance())->toBe(0)
+            ->and($user->hasBalance())->toBeFalse()
+            ->and($user->hasNegativeBalance())->toBeFalse()
+            ->and($user->isNotTaxExempt())->toBeTrue()
+            ->and($user->isTaxExempt())->toBeFalse()
+            ->and($user->reverseChargeApplies())->toBeFalse();
     });
 
     it('create as chip customer throws if exists', function (): void {

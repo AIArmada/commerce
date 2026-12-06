@@ -8,13 +8,9 @@ use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 
 uses(CashierTestCase::class);
 
-it('detects stripe availability from laravel/cashier presence', function (): void {
-    $detector = app(GatewayDetector::class);
+it('detects and exposes Stripe when laravel/cashier is installed', function (): void {
+    expect(app(GatewayDetector::class)->isAvailable('stripe'))->toBeTrue();
 
-    expect($detector->isAvailable('stripe'))->toBeTrue();
-});
-
-it('includes stripe in supported gateways when laravel/cashier is installed', function (): void {
     config()->set('cashier.gateways', [
         'stripe' => ['driver' => 'stripe'],
         'chip' => ['driver' => 'chip'],

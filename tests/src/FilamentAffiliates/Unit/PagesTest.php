@@ -13,22 +13,12 @@ beforeEach(function (): void {
     Permission::query()->delete();
 });
 
-it('FraudReviewPage has correct navigation group', function (): void {
+it('uses the configured navigation group on affiliate pages', function (): void {
     config(['filament-affiliates.navigation.group' => 'Partners']);
 
-    expect(FraudReviewPage::getNavigationGroup())->toBe('Partners');
-});
-
-it('PayoutBatchPage has correct navigation group', function (): void {
-    config(['filament-affiliates.navigation.group' => 'Partners']);
-
-    expect(PayoutBatchPage::getNavigationGroup())->toBe('Partners');
-});
-
-it('ReportsPage has correct navigation group', function (): void {
-    config(['filament-affiliates.navigation.group' => 'Partners']);
-
-    expect(ReportsPage::getNavigationGroup())->toBe('Partners');
+    expect(FraudReviewPage::getNavigationGroup())->toBe('Partners')
+        ->and(PayoutBatchPage::getNavigationGroup())->toBe('Partners')
+        ->and(ReportsPage::getNavigationGroup())->toBe('Partners');
 });
 
 it('FraudReviewPage canAccess requires fraud review abilities', function (): void {

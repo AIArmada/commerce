@@ -133,7 +133,7 @@ it('affiliate payout resource shows only commercial-purpose payees', function ()
         ->and($visibleIds)->not->toContain((string) $dawahPayout->getKey());
 });
 
-it('AffiliateResource CRUD abilities follow affiliate permission set', function (): void {
+it('affiliate resource CRUD abilities follow affiliate permission set', function (): void {
     $user = User::create([
         'name' => 'Affiliate CRUD Operator',
         'email' => 'affiliate-crud-operator@example.com',
@@ -143,7 +143,11 @@ it('AffiliateResource CRUD abilities follow affiliate permission set', function 
     $this->actingAs($user);
 
     expect(AffiliateResource::canViewAny())->toBeFalse()
-        ->and(AffiliateResource::canCreate())->toBeFalse();
+        ->and(AffiliateResource::canCreate())->toBeFalse()
+        ->and(AffiliateProgramResource::canViewAny())->toBeFalse()
+        ->and(AffiliateProgramResource::canCreate())->toBeFalse()
+        ->and(AffiliateLinkResource::canViewAny())->toBeFalse()
+        ->and(AffiliateLinkResource::canCreate())->toBeFalse();
 
     Permission::create(['name' => 'affiliate.viewAny', 'guard_name' => 'web']);
     Permission::create(['name' => 'affiliate.create', 'guard_name' => 'web']);
@@ -151,7 +155,11 @@ it('AffiliateResource CRUD abilities follow affiliate permission set', function 
     $user->givePermissionTo('affiliate.create');
 
     expect(AffiliateResource::canViewAny())->toBeTrue()
-        ->and(AffiliateResource::canCreate())->toBeTrue();
+        ->and(AffiliateResource::canCreate())->toBeTrue()
+        ->and(AffiliateProgramResource::canViewAny())->toBeTrue()
+        ->and(AffiliateProgramResource::canCreate())->toBeTrue()
+        ->and(AffiliateLinkResource::canViewAny())->toBeTrue()
+        ->and(AffiliateLinkResource::canCreate())->toBeTrue();
 });
 
 it('prevents deleting affiliates after conversion or payout history exists', function (): void {
@@ -541,48 +549,6 @@ it('AffiliateProgramResource has navigation sort from config', function (): void
     config(['filament-affiliates.resources.navigation_sort.affiliate_programs' => 73]);
 
     expect(AffiliateProgramResource::getNavigationSort())->toBe(73);
-});
-
-it('AffiliateProgramResource CRUD abilities follow affiliate permission set', function (): void {
-    $user = User::create([
-        'name' => 'Program CRUD Operator',
-        'email' => 'program-crud-operator@example.com',
-        'password' => bcrypt('password'),
-    ]);
-
-    $this->actingAs($user);
-
-    expect(AffiliateProgramResource::canViewAny())->toBeFalse()
-        ->and(AffiliateProgramResource::canCreate())->toBeFalse();
-
-    Permission::create(['name' => 'affiliate.viewAny', 'guard_name' => 'web']);
-    Permission::create(['name' => 'affiliate.create', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliate.viewAny');
-    $user->givePermissionTo('affiliate.create');
-
-    expect(AffiliateProgramResource::canViewAny())->toBeTrue()
-        ->and(AffiliateProgramResource::canCreate())->toBeTrue();
-});
-
-it('AffiliateLinkResource CRUD abilities follow affiliate permission set', function (): void {
-    $user = User::create([
-        'name' => 'Link CRUD Operator',
-        'email' => 'link-crud-operator@example.com',
-        'password' => bcrypt('password'),
-    ]);
-
-    $this->actingAs($user);
-
-    expect(AffiliateLinkResource::canViewAny())->toBeFalse()
-        ->and(AffiliateLinkResource::canCreate())->toBeFalse();
-
-    Permission::create(['name' => 'affiliate.viewAny', 'guard_name' => 'web']);
-    Permission::create(['name' => 'affiliate.create', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliate.viewAny');
-    $user->givePermissionTo('affiliate.create');
-
-    expect(AffiliateLinkResource::canViewAny())->toBeTrue()
-        ->and(AffiliateLinkResource::canCreate())->toBeTrue();
 });
 
 it('AffiliateTouchpointResource is read-only', function (): void {

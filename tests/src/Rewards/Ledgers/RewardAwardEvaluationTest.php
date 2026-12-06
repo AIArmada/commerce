@@ -276,6 +276,8 @@ it('refuses unknown sources without writing rows', function (): void {
 
     expect(fn () => $defaultAction->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-missing', CarbonImmutable::parse('2026-06-15T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'unknown_source');
+
+    expect(RewardAward::query()->count())->toBe(0);
 });
 
 it('records permanent rejections for merits failures', function (array $factOverrides, string $reason): void {
@@ -578,7 +580,7 @@ it('aborts when the source fact changes mid-evaluation and succeeds on retry', f
     expect($retry->outcome)->toBe(RewardEvaluationOutcome::Awarded);
 });
 
-it('binds participant, purchaser, staff, and sharer roles to distinct identities', function (): void {
+it('binds participant and staff roles to actor identities', function (): void {
     [$program, , , $memberId] = ledgerHarness('ledger-roles');
 
     $reader = new FakeRewardSourceFactReader;

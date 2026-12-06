@@ -18,16 +18,11 @@ describe('Exceptions', function (): void {
     describe('CashierException', function (): void {
         it('is the base exception class', function (): void {
             $exception = new CashierException('Test message');
-
-            expect($exception)->toBeInstanceOf(Exception::class)
-                ->and($exception->getMessage())->toBe('Test message');
-        });
-
-        it('can set and get gateway', function (): void {
-            $exception = new CashierException('Test');
             $exception->setGateway('stripe');
 
-            expect($exception->gateway())->toBe('stripe');
+            expect($exception)->toBeInstanceOf(Exception::class)
+                ->and($exception->getMessage())->toBe('Test message')
+                ->and($exception->gateway())->toBe('stripe');
         });
     });
 

@@ -70,7 +70,8 @@ it('allows the null owner resolver when commerce owner mode is disabled', functi
         $this->refreshApplication();
 
         expect(config('commerce-support.owner.enabled'))->toBeFalse()
-            ->and(app(OwnerResolverInterface::class))->toBeInstanceOf(NullOwnerResolver::class);
+            ->and(app(OwnerResolverInterface::class))->toBeInstanceOf(NullOwnerResolver::class)
+            ->and(app(OwnerResolverInterface::class)->resolve())->toBeNull();
     } finally {
         putenv('COMMERCE_OWNER_ENABLED');
         putenv('COMMERCE_OWNER_RESOLVER');

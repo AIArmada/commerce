@@ -114,17 +114,6 @@ describe('structured offer editors', function (): void {
             ->and($schema->getComponent('fallback_offer_id')->isMultiple())->toBeFalse();
     });
 
-    test('dehydrates event rate rows into the post-conversion leg map', function (): void {
-        $component = powerFeatureOfferSchema()->getComponent('event_rates');
-
-        $dehydrated = $component->getStateToDehydrate([
-            ['event_type' => 'purchase', 'rate_base_bp' => '1500', 'rate_fixed_minor' => ''],
-            ['event_type' => '', 'rate_base_bp' => '250'],
-        ])['data.event_rates'];
-
-        expect($dehydrated)->toBe(['purchase' => ['rate_base_bp' => 1500]]);
-    });
-
     test('dehydrates an already keyed event rate map without losing the event keys', function (): void {
         $component = powerFeatureOfferSchema()->getComponent('event_rates');
 
@@ -202,13 +191,22 @@ describe('structured offer editors', function (): void {
     });
 
     test('dehydrated event rates drive post-conversion commission end to end', function (): void {
+        $component = powerFeatureOfferSchema()->getComponent('event_rates');
+
+        $dehydrated = $component->getStateToDehydrate([
+            ['event_type' => 'purchase', 'rate_base_bp' => '1500', 'rate_fixed_minor' => ''],
+            ['event_type' => '', 'rate_base_bp' => '250'],
+        ])['data.event_rates'];
+
+        expect($dehydrated)->toBe(['purchase' => ['rate_base_bp' => 1500]]);
+
         $site = powerFeatureSite();
         $offer = AffiliateOffer::factory()->published()->forSite($site)->create([
             'requires_approval' => false,
             'rate_base_bp' => null,
             'rate_fixed_minor' => null,
             'currency' => 'MYR',
-            'event_rates' => ['purchase' => ['rate_base_bp' => 1500]],
+            'event_rates' => $dehydrated,
         ]);
 
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('power-aff-' . uniqid())->create();
@@ -417,6 +415,7 @@ describe('creator postback resource', function (): void {
             'affiliate_id' => (string) powerFeatureAffiliate()->getKey(),
             'signing_secret_encrypted' => encrypt('private'),
         ]);
+        $originalAffiliateId = $endpoint->affiliate_id;
         $page = (new ReflectionClass(EditCreatorPostback::class))->newInstanceWithoutConstructor();
         $method = new ReflectionMethod(EditCreatorPostback::class, 'handleRecordUpdate');
 
@@ -429,7 +428,7 @@ describe('creator postback resource', function (): void {
             'is_active' => true,
         ]);
 
-        expect($endpoint->fresh()->affiliate_id)->toBe($endpoint->affiliate_id)
+        expect($endpoint->fresh()->affiliate_id)->toBe($originalAffiliateId)
             ->and($endpoint->fresh()->toArray())->not->toHaveKey('signing_secret_encrypted');
     });
 
@@ -658,7 +657,7 @@ describe('offer metrics and network stats', function (): void {
             ->and($stats['openStatementsCount'])->toBeGreaterThanOrEqual(1);
     });
 
-    test('network stats widget surfaces the new cards', function (): void {
+    test('network stats widget and merchant dashboard surface the new cards', function (): void {
         OwnerCache::forget(null, 'affiliate-network.network-stats');
 
         $widget = new NetworkStatsWidget;
@@ -672,15 +671,13 @@ describe('offer metrics and network stats', function (): void {
 
         expect($labels)->toContain('Pending Lock Legs')
             ->and($labels)->toContain('Issued Statements');
-    });
 
-    test('merchant dashboard surfaces the new cards', function (): void {
-        $labels = array_map(
+        $dashboardLabels = array_map(
             fn ($stat): string => (string) $stat->getLabel(),
             app(MerchantDashboardPage::class)->getStats(),
         );
 
-        expect($labels)->toContain('Pending Lock Legs')
-            ->and($labels)->toContain('Issued Statements');
+        expect($dashboardLabels)->toContain('Pending Lock Legs')
+            ->and($dashboardLabels)->toContain('Issued Statements');
     });
 });

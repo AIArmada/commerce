@@ -53,7 +53,8 @@ it('bridges a state to its level one area and back from a child area', function 
         'relationship_type' => 'contains',
         'hierarchy_type' => 'administrative',
     ]);
-    expect(AddressAreaStateBridge::areaIdForState($state))->toBe($area->id)
+    expect($district->parent_id)->toBeNull()
+        ->and(AddressAreaStateBridge::areaIdForState($state))->toBe($area->id)
         ->and(AddressAreaStateBridge::stateIdForArea($district))->toBe($state->id);
 });
 
@@ -68,44 +69,6 @@ it('does not resolve an inactive area through the state bridge', function (): vo
     AddressAreaStateLink::query()->create(['address_area_id' => $area->id, 'state_id' => $state->id]);
 
     expect(AddressAreaStateBridge::stateIdForArea($area))->toBeNull();
-});
-
-it('reverse-resolves through active typed relationships without a legacy parent id', function (): void {
-    $country = AddressCountry::query()->where('iso2', 'MY')->firstOrFail();
-    $state = State::query()->create([
-        'country_id' => $country->id,
-        'name' => 'Johor',
-        'label' => 'Johor',
-    ]);
-    $area = AddressArea::query()->create([
-        'country_id' => $country->id,
-        'country_code' => 'MY',
-        'type' => 'state',
-        'level' => 1,
-        'name' => 'Johor',
-        'slug' => 'johor',
-        'source' => 'test',
-        'source_id' => Str::uuid()->toString(),
-    ]);
-    $child = AddressArea::query()->create([
-        'country_id' => $country->id,
-        'country_code' => 'MY',
-        'type' => 'district',
-        'level' => 2,
-        'name' => 'Johor Bahru',
-        'slug' => 'johor-bahru',
-        'source' => 'test',
-        'source_id' => Str::uuid()->toString(),
-    ]);
-    AddressAreaStateLink::query()->create(['address_area_id' => $area->id, 'state_id' => $state->id]);
-    AddressAreaRelationship::query()->create([
-        'parent_address_area_id' => $area->id,
-        'child_address_area_id' => $child->id,
-        'relationship_type' => 'contains',
-        'hierarchy_type' => 'administrative',
-    ]);
-
-    expect(AddressAreaStateBridge::stateIdForArea($child))->toBe($state->id);
 });
 
 it('ignores inactive state-area links and chooses the current active root', function (): void {

@@ -163,6 +163,10 @@ it('does not issue a duplicate pass when event registration pass issuance is ret
 
             $registration = EventRegistration::query()->findOrFail($registrations[0]);
 
+            expect($registrations)->toHaveCount(1);
+            expect($registration->items)->toHaveCount(1)
+                ->and($registration->items->first()?->ticket_type_id)->toBe($ticketType->id);
+
             $first = app(IssueEventRegistrationPassesAction::class)->handle((string) $registration->getKey());
             $second = app(IssueEventRegistrationPassesAction::class)->handle((string) $registration->getKey());
 
@@ -272,50 +276,6 @@ it('returns existing registrations when replaying a paid order item after capaci
             expect($firstPass)->toHaveCount(1)
                 ->and($replayed)->toHaveCount(1)
                 ->and($replayed[0])->toBe($firstPass[0]);
-        } finally {
-            Relation::morphMap($originalMorphMap, false);
-        }
-    });
-});
-
-it('creates registrations for occurrence-scoped ticket types on an occurrence', function (): void {
-    OwnerContext::withOwner(null, function (): void {
-        $originalMorphMap = Relation::morphMap();
-        Relation::morphMap(['test-order' => Order::class], false);
-
-        try {
-            $event = Event::factory()->paid()->create();
-            $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
-            $ticketType = createEventTicketType($occurrence, ['price' => 1500]);
-            $order = Order::factory()->create();
-            $orderItem = OrderItem::query()->create([
-                'id' => (string) Str::uuid(),
-                'order_id' => $order->id,
-                'purchasable_type' => $ticketType->getMorphClass(),
-                'purchasable_id' => $ticketType->id,
-                'name' => 'Event Ticket',
-                'sku' => 'EVENT-TICKET',
-                'quantity' => 1,
-                'unit_price' => 1500,
-                'discount_amount' => 0,
-                'tax_amount' => 0,
-                'currency' => 'MYR',
-            ]);
-
-            $registrations = app(CreateRegistrationsFromOrderAction::class)->handle(
-                scopeType: 'occurrence',
-                scopeId: (string) $occurrence->getKey(),
-                orderItemId: (string) $orderItem->id,
-                participants: [
-                    ['name' => 'Alice Example', 'email' => 'alice@example.com'],
-                ],
-            );
-
-            $registration = EventRegistration::query()->findOrFail($registrations[0]);
-
-            expect($registrations)->toHaveCount(1);
-            expect($registration->items)->toHaveCount(1)
-                ->and($registration->items->first()?->ticket_type_id)->toBe($ticketType->id);
         } finally {
             Relation::morphMap($originalMorphMap, false);
         }

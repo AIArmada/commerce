@@ -11,10 +11,11 @@ use AIArmada\Orders\Enums\PaymentStatus;
 use AIArmada\Orders\Features\Documents\Actions\CreateOrderReceiptDoc;
 use AIArmada\Orders\Models\Order;
 
-it('creates a receipt document for a paid order', function (): void {
+it('creates and reuses the receipt document for a paid order', function (): void {
     $order = receiptDocumentOrder('receipt-test');
 
-    $receipt = Doc::query()->findOrFail(app(CreateOrderReceiptDoc::class)->execute($order, 'txn_receipt_123', 'chip'));
+    $firstReceipt = app(CreateOrderReceiptDoc::class)->execute($order, 'txn_receipt_123', 'chip');
+    $receipt = Doc::query()->findOrFail($firstReceipt);
 
     expect($receipt->doc_type)->toBe(DocType::Receipt->value)
         ->and($receipt->docable_type)->toBe($order->getMorphClass())
@@ -22,13 +23,8 @@ it('creates a receipt document for a paid order', function (): void {
         ->and(data_get($receipt->metadata, 'payment_gateway'))->toBe('chip')
         ->and(data_get($receipt->metadata, 'payment_transaction_id'))->toBe('txn_receipt_123')
         ->and(data_get($receipt->metadata, 'generated_by'))->toBe(CreateOrderReceiptDoc::class);
-});
 
-it('returns the existing receipt document when one already exists', function (): void {
-    $order = receiptDocumentOrder('receipt-existing');
-
-    $firstReceipt = app(CreateOrderReceiptDoc::class)->execute($order, 'txn_receipt_abc', 'chip');
-    $secondReceipt = app(CreateOrderReceiptDoc::class)->execute($order->fresh(['items', 'addresses']) ?? $order, 'txn_receipt_abc', 'chip');
+    $secondReceipt = app(CreateOrderReceiptDoc::class)->execute($order->fresh(['items', 'addresses']) ?? $order, 'txn_receipt_123', 'chip');
 
     expect($secondReceipt)->toBe($firstReceipt)
         ->and(Doc::query()

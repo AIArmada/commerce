@@ -225,8 +225,7 @@ test('DailyStatsWriter aggregate processes all affiliates', function (): void {
     expect($count)->toBeGreaterThanOrEqual(2);
 });
 
-test('DailyStatsWriter getAggregatedStats returns aggregated data', function (): void {
-    $service = app(DailyStatsWriter::class);
+test('DailyStatsReader getAggregatedStats returns aggregated data', function (): void {
 
     $affiliate = Affiliate::create([
         'code' => 'AGG004',
@@ -294,7 +293,7 @@ test('DailyStatsWriter backfill processes date range', function (): void {
     expect($count)->toBeGreaterThanOrEqual(3);
 });
 
-test('ProgramService joinProgram creates membership', function (): void {
+test('ProgramEnrollment joins, reads and leaves an approved membership', function (): void {
     Event::fake([AffiliateProgramJoined::class]);
 
     $affiliate = Affiliate::create([
@@ -325,6 +324,15 @@ test('ProgramService joinProgram creates membership', function (): void {
     Event::assertDispatched(AffiliateProgramJoined::class, fn (AffiliateProgramJoined $event): bool => $event->reference->membershipId === $membership->id
         && $event->reference->affiliate->id === $affiliate->id
         && $event->reference->programId === $program->id);
+
+    $stored = app(ProgramMembershipReader::class)->find($affiliate->id, $program->id);
+    expect($stored)->toBeInstanceOf(MembershipRecord::class)
+        ->and($stored->affiliateId)->toBe($affiliate->id)
+        ->and($stored->programId)->toBe($program->id)
+        ->and($stored->active)->toBeTrue();
+
+    app(ProgramEnrollment::class)->leave($affiliate->id, $program->id);
+    expect(app(ProgramMembershipReader::class)->find($affiliate->id, $program->id)?->active ?? false)->toBeFalse();
 });
 
 test('ProgramService joinProgram with approval required sets pending status', function (): void {
@@ -355,64 +363,4 @@ test('ProgramService joinProgram with approval required sets pending status', fu
     expect($membership->status)->toBe(MembershipStatus::Pending->value)
         ->and($membership->isPending())->toBeTrue();
     Event::assertNotDispatched(AffiliateProgramJoined::class);
-});
-
-test('ProgramService leaveProgram removes membership', function (): void {
-    $affiliate = Affiliate::create([
-        'code' => 'LEAVE001',
-        'name' => 'Leave Test',
-        'status' => Active::class,
-        'commission_type' => 'percentage',
-        'commission_rate' => 1000,
-        'currency' => 'USD',
-    ]);
-
-    $program = AffiliateProgram::create([
-        'name' => 'Leave Test Program',
-        'slug' => 'leave-test-program',
-        'status' => ProgramStatus::Active,
-        'visibility' => ProgramVisibility::Public,
-        'requires_approval' => false,
-        'commission_type' => 'percentage',
-        'default_commission_rate_basis_points' => 1000,
-        'cookie_lifetime_days' => 30,
-    ]);
-
-    app(ProgramEnrollment::class)->join($affiliate->id, $program->id);
-
-    expect((app(ProgramMembershipReader::class)->find($affiliate->id, $program->id)?->active ?? false))->toBeTrue();
-
-    app(ProgramEnrollment::class)->leave($affiliate->id, $program->id);
-
-    expect((app(ProgramMembershipReader::class)->find($affiliate->id, $program->id)?->active ?? false))->toBeFalse();
-});
-
-test('ProgramService getMembership returns membership details', function (): void {
-    $affiliate = Affiliate::create([
-        'code' => 'MEMBD001',
-        'name' => 'Membership Details Test',
-        'status' => Active::class,
-        'commission_type' => 'percentage',
-        'commission_rate' => 1000,
-        'currency' => 'USD',
-    ]);
-
-    $program = AffiliateProgram::create([
-        'name' => 'Membership Details Program',
-        'slug' => 'membership-details-program',
-        'status' => ProgramStatus::Active,
-        'visibility' => ProgramVisibility::Public,
-        'requires_approval' => false,
-        'commission_type' => 'percentage',
-        'default_commission_rate_basis_points' => 1000,
-        'cookie_lifetime_days' => 30,
-    ]);
-
-    app(ProgramEnrollment::class)->join($affiliate->id, $program->id);
-
-    $membership = app(ProgramMembershipReader::class)->find($affiliate->id, $program->id);
-
-    expect($membership)->toBeInstanceOf(MembershipRecord::class);
-    expect($membership->affiliateId)->toBe($affiliate->id);
-    expect($membership->programId)->toBe($program->id);
 });

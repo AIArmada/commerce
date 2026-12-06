@@ -109,9 +109,10 @@ it('builds stats and respects owner scoping', function (): void {
     expect($stats)->toHaveCount(6);
     expect(filamentJnt_invokeProtected($widget, 'getColumns'))->toBe(6);
 
-    $expectedTotal = 1 + 4;
-    expect($globalDelivered)->not()->toBeNull();
-    expect($stats[0]->getValue())->toBe($expectedTotal);
+    expect($stats[0]->getValue())->toBe(5)
+        ->and($stats[1]->getValue())->toBe(1)
+        ->and($stats[3]->getValue())->toBe(1)
+        ->and($stats[5]->getValue())->toBe(1);
 
     $strictStats = OwnerScopeOverride::withoutIncludeGlobal(fn () => filamentJnt_invokeProtected($widget, 'getStats'));
     expect($strictStats[0]->getValue())->toBe(4);

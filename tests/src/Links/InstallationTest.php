@@ -11,7 +11,7 @@ test('service provider registers', function (): void {
     expect(isset($providers[LinksServiceProvider::class]))->toBeTrue();
 });
 
-test('config publishes and reads correctly', function (): void {
+test('loads default package configuration', function (): void {
     expect(config('links.database.tables.links'))->toBe('tracked_links');
     expect(config('links.database.tables.clicks'))->toBe('tracked_link_clicks');
     expect(config('links.defaults.slug_length'))->toBe(7);

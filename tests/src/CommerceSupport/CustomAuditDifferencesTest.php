@@ -40,25 +40,20 @@ beforeEach(function (): void {
     });
 });
 
-it('records custom audits with explicit old and new values', function (): void {
+it('records explicit old and new values and restores the audit state', function (): void {
     $this->model->recordCustomAudit('related_updated', ['status' => 'draft'], ['status' => 'active']);
 
-    expect($this->captured)->toBe(['related_updated', ['status' => 'draft'], ['status' => 'active']]);
+    expect($this->captured)->toBe(['related_updated', ['status' => 'draft'], ['status' => 'active']])
+        ->and($this->model->auditEvent)->toBeNull()
+        ->and($this->model->isCustomEvent)->toBeFalse()
+        ->and($this->model->auditCustomOld)->toBe([])
+        ->and($this->model->auditCustomNew)->toBe([]);
 });
 
 it('records nothing for empty value sets', function (): void {
     $this->model->recordCustomAudit('related_updated', [], []);
 
     expect($this->captured)->toBeNull();
-});
-
-it('restores the previous audit state after dispatch', function (): void {
-    $this->model->recordCustomAudit('related_updated', ['a' => 1], ['a' => 2]);
-
-    expect($this->model->auditEvent)->toBeNull()
-        ->and($this->model->isCustomEvent)->toBeFalse()
-        ->and($this->model->auditCustomOld)->toBe([])
-        ->and($this->model->auditCustomNew)->toBe([]);
 });
 
 it('restores the previous audit state when a listener throws', function (): void {

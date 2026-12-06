@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Liberia\LiberiaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 15 counties with ISO codes and the spaced River Cess name', function (): void {
+it('ships 15 counties and 157 districts with verified names, codes and parents', function (): void {
     $areas = app(LiberiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -15,11 +15,7 @@ it('ships 15 counties with ISO codes and the spaced River Cess name', function (
         ->and($byId->get('lr:county:river-gee')->code)->toBe('RG')
         ->and($byId->get('lr:county:river-cess')->name)->toBe('River Cess')
         ->and($byId->get('lr:county:river-cess')->code)->toBe('RI');
-});
 
-it('ships 157 districts on the 2022 census scheme', function (): void {
-    $areas = app(LiberiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(157)
@@ -59,6 +55,14 @@ it('ships 157 districts on the 2022 census scheme', function (): void {
         ->and($byId->get('lr:district:penicess')->name)->toBe('Penicess')
         ->and($byId->get('lr:district:karforh')->name)->toBe('Karforh')
         ->and($byId->get('lr:district:dugbe-river')->name)->toBe('Dugbe River');
+
+    $goun = $l2->where('name', 'Gounwolaila');
+
+    expect($goun)->toHaveCount(1)
+        ->and($goun->first()->parentSourceId)->toBe('lr:county:gbarpolu')
+        ->and($l2->whereIn('name', ['Barobo', 'Barrobo']))->toBeEmpty()
+        ->and($l2->where('name', 'Owensgrove')->first()->parentSourceId)->toBe('lr:county:grand-bassa')
+        ->and($l2->where('name', 'Dugbe River')->first()->parentSourceId)->toBe('lr:county:sinoe');
 });
 
 it('links all 31 postcodes at county level with zero multis', function (): void {
@@ -76,17 +80,4 @@ it('links all 31 postcodes at county level with zero multis', function (): void 
         ->and($byCode->get('4000')->areaSourceId)->toBe('lr:county:grand-bassa')
         ->and($byCode->get('3000')->areaSourceId)->toBe('lr:county:bong')
         ->and($byCode->get('7500')->areaSourceId)->toBe('lr:county:lofa');
-});
-
-it('seals the Appendix B print errata from the final LISGIS report', function (): void {
-    $areas = app(LiberiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $l2 = $areas->where('level', 2);
-
-    $goun = $l2->where('name', 'Gounwolaila');
-
-    expect($goun)->toHaveCount(1)
-        ->and($goun->first()->parentSourceId)->toBe('lr:county:gbarpolu')
-        ->and($l2->whereIn('name', ['Barobo', 'Barrobo']))->toBeEmpty()
-        ->and($l2->where('name', 'Owensgrove')->first()->parentSourceId)->toBe('lr:county:grand-bassa')
-        ->and($l2->where('name', 'Dugbe River')->first()->parentSourceId)->toBe('lr:county:sinoe');
 });

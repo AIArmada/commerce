@@ -15,17 +15,15 @@ beforeEach(function (): void {
     $this->subject = engagementSubject();
 });
 
-it('creates a subscription', function (): void {
+it('creates an active subscription and unsubscribes via status change', function (): void {
     $subscription = $this->subscriptionManager->subscribe($this->actor, $this->subject, 'updates');
 
     expect($subscription->status)->toBe(SubscriptionStatus::Active);
-});
 
-it('unsubscribes via status change', function (): void {
-    $this->subscriptionManager->subscribe($this->actor, $this->subject, 'updates');
     $this->subscriptionManager->unsubscribe($this->actor, $this->subject);
 
-    expect(Subscription::query()->where('status', 'unsubscribed')->count())->toBe(1);
+    expect($subscription->fresh()->status)->toBe(SubscriptionStatus::Unsubscribed)
+        ->and(Subscription::query()->where('status', 'unsubscribed')->count())->toBe(1);
 });
 
 it('creates a reminder through the owning reminder action', function (): void {

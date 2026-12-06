@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Fiji\FijiGeographyProvider;
 
-it('ships 14 provinces under divisions with parent links', function (): void {
+it('ships 14 provinces under divisions with verified ISO codes and parents', function (): void {
     $areas = app(FijiGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('type', 'province');
@@ -13,11 +13,6 @@ it('ships 14 provinces under divisions with parent links', function (): void {
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue()
         ->and($byId->get('fj:province:ba')->name)->toBe('Ba')
         ->and($byId->get('fj:province:cakaudrove')->parentSourceId)->toBe('fj:division:northern');
-});
-
-it('pins the verified Fiji ISO tree and the hyphenated Nadroga-Navosa', function (): void {
-    $areas = app(FijiGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     // ISO 3166-2:FJ: divisions C/E/N/W, dependency R, provinces 01-14.
     // FJ-08 stays hyphenated (Provinces of Fiji 6x; ISO "and" form 0x).

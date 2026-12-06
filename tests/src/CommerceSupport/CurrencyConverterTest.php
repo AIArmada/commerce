@@ -23,40 +23,25 @@ describe('CurrencyConverter', function (): void {
         Artisan::call('settings:clear-cache');
     });
 
-    it('converts minor units between currencies', function (): void {
+    it('converts minor units bidirectionally and rejects missing rates', function (): void {
         $converter = currencyConverter(['MYR' => 4.7]);
 
         expect($converter->convertMinor(10000, 'USD', 'MYR'))->toBe(47000)
-            ->and($converter->convertMinor(47000, 'MYR', 'USD'))->toBe(10000);
+            ->and($converter->convertMinor(47000, 'MYR', 'USD'))->toBe(10000)
+            ->and($converter->convertMinor(10000, 'USD', 'JPY'))->toBeNull()
+            ->and($converter->convertMinor(10000, 'JPY', 'USD'))->toBeNull();
     });
 
     it('returns the amount unchanged for the same currency', function (): void {
         expect(currencyConverter()->convertMinor(12345, 'MYR', 'myr'))->toBe(12345);
     });
 
-    it('returns null when no rate is known', function (): void {
-        $converter = currencyConverter(['MYR' => 4.7]);
-
-        expect($converter->convertMinor(10000, 'USD', 'JPY'))->toBeNull()
-            ->and($converter->convertMinor(10000, 'JPY', 'USD'))->toBeNull();
-    });
-
-    it('totals mixed currencies into the base currency', function (): void {
-        $converter = currencyConverter(['MYR' => 4.0]);
-
-        expect($converter->totalMinor(['USD' => 100, 'MYR' => 400]))->toBe(200);
-    });
-
-    it('totals into an explicit target currency', function (): void {
+    it('totals mixed currencies into base or target currencies without partial totals', function (): void {
         $converter = currencyConverter(['MYR' => 4.0, 'EUR' => 2.0]);
 
-        expect($converter->totalMinor(['USD' => 100, 'MYR' => 400], 'EUR'))->toBe(400);
-    });
-
-    it('refuses partial totals when any leg is unconvertible', function (): void {
-        $converter = currencyConverter(['MYR' => 4.0]);
-
-        expect($converter->totalMinor(['USD' => 100, 'JPY' => 5000]))->toBeNull();
+        expect($converter->totalMinor(['USD' => 100, 'MYR' => 400]))->toBe(200)
+            ->and($converter->totalMinor(['USD' => 100, 'MYR' => 400], 'EUR'))->toBe(400)
+            ->and($converter->totalMinor(['USD' => 100, 'JPY' => 5000]))->toBeNull();
     });
 
     it('converts with the rate effective at asOf', function (): void {

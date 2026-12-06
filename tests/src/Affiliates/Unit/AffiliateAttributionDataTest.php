@@ -9,7 +9,7 @@ use AIArmada\Affiliates\States\Active;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 
-test('AffiliateAttributionData constructor sets properties', function (): void {
+test('AffiliateAttributionData constructs and serializes its immutable snapshot', function (): void {
     $expiresAt = Carbon::tomorrow();
     $data = new AffiliateAttributionData(
         id: '1',
@@ -47,6 +47,32 @@ test('AffiliateAttributionData constructor sets properties', function (): void {
     expect($data->medium)->toBe('cpc');
     expect($data->campaign)->toBe('summer');
     expect($data->expiresAt)->toEqual($expiresAt->toImmutable());
+    $array = $data->toArray();
+
+    expect($array)->toBe([
+        'id' => '1',
+        'affiliate_id' => 'aff1',
+        'affiliate_code' => 'AFF1',
+        'subject_type' => 'event',
+        'subject_key' => 'subject1',
+        'subject_instance' => 'page',
+        'subject_title_snapshot' => 'Ramadan Night',
+        'cart_identifier' => 'cart1',
+        'cart_instance' => 'instance1',
+        'cookie_value' => 'cookie123',
+        'voucher_code' => 'VOUCHER',
+        'affiliate_program_id' => null,
+        'commission_override' => null,
+        'upline_levels' => null,
+        'source' => 'google',
+        'medium' => 'cpc',
+        'campaign' => 'summer',
+        'expires_at' => $expiresAt->format('c'),
+        'owner_type' => 'users',
+        'owner_id' => '11111111-1111-4111-8111-000000000016',
+        'metadata' => ['key' => 'value'],
+    ]);
+
     $expiresAt->addDay();
     expect($data->expiresAt)->not->toEqual($expiresAt);
     expect($data->ownerType)->toBe('users');
@@ -109,56 +135,6 @@ test('AffiliateAttributionData projects an attribution model', function (): void
     expect($data->ownerType)->toBe('users');
     expect($data->ownerId)->toBe('11111111-1111-4111-8111-000000000016');
     expect($data->metadata)->toBe(['key' => 'value']);
-});
-
-test('AffiliateAttributionData toArray returns array representation', function (): void {
-    $expiresAt = Carbon::tomorrow();
-    $data = new AffiliateAttributionData(
-        id: '1',
-        affiliateId: 'aff1',
-        affiliateCode: 'AFF1',
-        subjectType: 'event',
-        subjectKey: 'subject1',
-        subjectInstance: 'page',
-        subjectTitleSnapshot: 'Ramadan Night',
-        cartIdentifier: 'cart1',
-        cartInstance: 'instance1',
-        cookieValue: 'cookie123',
-        voucherCode: 'VOUCHER',
-        source: 'google',
-        medium: 'cpc',
-        campaign: 'summer',
-        expiresAt: $expiresAt,
-        ownerType: 'users',
-        ownerId: '11111111-1111-4111-8111-000000000016',
-        metadata: ['key' => 'value'],
-    );
-
-    $array = $data->toArray();
-
-    expect($array)->toBe([
-        'id' => '1',
-        'affiliate_id' => 'aff1',
-        'affiliate_code' => 'AFF1',
-        'subject_type' => 'event',
-        'subject_key' => 'subject1',
-        'subject_instance' => 'page',
-        'subject_title_snapshot' => 'Ramadan Night',
-        'cart_identifier' => 'cart1',
-        'cart_instance' => 'instance1',
-        'cookie_value' => 'cookie123',
-        'voucher_code' => 'VOUCHER',
-        'affiliate_program_id' => null,
-        'commission_override' => null,
-        'upline_levels' => null,
-        'source' => 'google',
-        'medium' => 'cpc',
-        'campaign' => 'summer',
-        'expires_at' => $expiresAt->format('c'),
-        'owner_type' => 'users',
-        'owner_id' => '11111111-1111-4111-8111-000000000016',
-        'metadata' => ['key' => 'value'],
-    ]);
 });
 
 test('AffiliateAttributionData toArray handles null expiresAt', function (): void {

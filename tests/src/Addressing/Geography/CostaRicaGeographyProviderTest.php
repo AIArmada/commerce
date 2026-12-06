@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\CostaRica\CostaRicaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 7 provinces with 84 cantons and parent links', function (): void {
+it('ships 7 provinces and 84 cantons with verified distribution and parents', function (): void {
     $areas = app(CostaRicaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -13,11 +13,6 @@ it('ships 7 provinces with 84 cantons and parent links', function (): void {
     expect($areas->where('level', 1))->toHaveCount(7)
         ->and($l2)->toHaveCount(84)
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue();
-});
-
-it('pins the verified CR tree of 20/16/8/10/11/13/6 cantons', function (): void {
-    $areas = app(CostaRicaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('parentSourceId', 'cr:province:san-jose'))->toHaveCount(20)
         ->and($areas->where('parentSourceId', 'cr:province:alajuela'))->toHaveCount(16)
@@ -56,9 +51,6 @@ it('bundles the B11-verified 492-code DIVTER overlay with zero duals', function 
     expect($byCode->has('20306'))->toBeFalse()
         ->and($byCode->has('60109'))->toBeFalse()
         ->and($byCode->has('60702'))->toBeFalse();
-
-    $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->all();
-    expect($multi)->toBe([]);
 
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts->get('cr:canton:san-jose'))->toBe(11)

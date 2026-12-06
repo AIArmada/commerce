@@ -161,6 +161,10 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
         expect($conditions[0]->getName())->toBe('voucher_SAVE10');
         expect($conditions[0]->getType())->toBe('voucher');
         expect($conditions[0]->getValue())->toBe('-10%');
+        $targetArray = $conditions[0]->getTargetDefinition()->toArray();
+        expect($targetArray['scope'])->toBe(ConditionScope::CART->value);
+        expect($targetArray['phase'])->toBe(ConditionPhase::CART_SUBTOTAL->value);
+        expect($targetArray['application'])->toBe(ConditionApplication::AGGREGATE->value);
     });
 
     it('creates condition for valid fixed voucher', function (): void {
@@ -204,6 +208,7 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
         expect($conditions)->toHaveCount(1)
             ->and($conditions[0]->getValue())->toBe('+0')
             ->and($conditions[0]->getTargetDefinition()->application)->toBe(ConditionApplication::FREE_SHIPPING)
+            ->and($conditions[0]->getTargetDefinition()->phase)->toBe(ConditionPhase::SHIPPING)
             ->and($cart->total()->getAmount())->toBe(10000);
     });
 
@@ -260,41 +265,6 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
         expect($attributes['min_cart_value'])->toBe(5000);
         expect($attributes['max_discount'])->toBe(10000);
         expect($attributes['currency'])->toBe('EUR');
-    });
-
-    it('sets correct target for percentage voucher', function (): void {
-        $cart = createCartForVoucherConditionTest(['voucher_codes' => ['PERCENT']]);
-        $voucher = createVoucherData(code: 'PERCENT', type: VoucherType::Percentage, value: 1000);
-
-        $this->validator->shouldReceive('validate')
-            ->with('PERCENT', $cart)
-            ->once()
-            ->andReturn(createValidValidationResult($voucher));
-
-        $conditions = $this->provider->getConditionsFor($cart);
-
-        expect($conditions)->toHaveCount(1);
-        $targetArray = $conditions[0]->getTargetDefinition()->toArray();
-        expect($targetArray['scope'])->toBe(ConditionScope::CART->value);
-        expect($targetArray['phase'])->toBe(ConditionPhase::CART_SUBTOTAL->value);
-        expect($targetArray['application'])->toBe(ConditionApplication::AGGREGATE->value);
-    });
-
-    it('sets correct target for free shipping voucher', function (): void {
-        $cart = createCartForVoucherConditionTest(['voucher_codes' => ['SHIP']]);
-        $voucher = createVoucherData(code: 'SHIP', type: VoucherType::FreeShipping, value: 0);
-
-        $this->validator->shouldReceive('validate')
-            ->with('SHIP', $cart)
-            ->once()
-            ->andReturn(createValidValidationResult($voucher));
-
-        $conditions = $this->provider->getConditionsFor($cart);
-
-        expect($conditions)->toHaveCount(1);
-        $targetArray = $conditions[0]->getTargetDefinition()->toArray();
-        expect($targetArray['phase'])->toBe(ConditionPhase::SHIPPING->value)
-            ->and($targetArray['application'])->toBe(ConditionApplication::FREE_SHIPPING->value);
     });
 
     it('caps a percentage voucher condition at its maximum discount', function (): void {

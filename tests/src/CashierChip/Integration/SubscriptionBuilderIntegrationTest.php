@@ -22,6 +22,8 @@ describe('SubscriptionBuilderIntegration', function (): void {
         $this->assertEquals('default', $subscription->type);
         $this->assertEquals('price_monthly_100', $subscription->chip_price);
         $this->assertEquals(SubscriptionStatus::Active, $subscription->chip_status);
+        $this->assertGreaterThan(0, $subscription->items->count());
+        $this->assertEquals('price_monthly_100', $subscription->items->first()->chip_price);
     });
 
     it('can create subscription with trial', function (): void {
@@ -111,6 +113,7 @@ describe('SubscriptionBuilderIntegration', function (): void {
             ->create();
 
         $this->assertEquals('month', $subscription->billing_interval);
+        $this->assertNotNull($subscription->next_billing_at);
     });
 
     it('can create yearly subscription', function (): void {
@@ -230,25 +233,5 @@ describe('SubscriptionBuilderIntegration', function (): void {
         $this->assertEquals('month', $subscription->billing_interval);
         $this->assertTrue($subscription->onTrial());
         $this->assertEquals('tok_test_123', $subscription->recurringToken());
-    });
-
-    it('creates subscription items', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_items_123']);
-
-        $subscription = $user->newSubscription('default', 'price_monthly_100')
-            ->create();
-
-        $this->assertGreaterThan(0, $subscription->items->count());
-        $this->assertEquals('price_monthly_100', $subscription->items->first()->chip_price);
-    });
-
-    it('subscription has next billing at', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_billing_123']);
-
-        $subscription = $user->newSubscription('default', 'price_monthly_100')
-            ->monthly()
-            ->create();
-
-        $this->assertNotNull($subscription->next_billing_at);
     });
 });

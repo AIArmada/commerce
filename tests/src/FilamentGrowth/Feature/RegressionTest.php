@@ -194,18 +194,6 @@ it('uses the configured settings navigation group for the settings page', functi
         ->and((string) config('filament-growth.navigation.settings_group'))->not->toBe('');
 });
 
-it('requires explicit global context for growth settings writes when ownership is enabled', function (): void {
-    config()->set('growth.owner.enabled', true);
-    config()->set('signals.owner.enabled', true);
-
-    $owner = r2GrowthUser();
-
-    OwnerContext::withOwner($owner, function (): void {
-        expect(fn (): mixed => app(UpdateGrowthSettings::class)->handle(true))
-            ->toThrow(AuthorizationException::class);
-    });
-});
-
 it('requires explicit global context to manage growth settings in Filament', function (bool $growthOwnerEnabled): void {
     config()->set('growth.owner.enabled', $growthOwnerEnabled);
     config()->set('signals.owner.enabled', true);

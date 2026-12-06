@@ -13,6 +13,7 @@ test('InsufficientInventoryException stores and returns properties correctly', f
         5
     );
 
+    expect($exception)->toBeInstanceOf(InventoryException::class);
     expect($exception->getMessage())->toBe('Not enough inventory');
     expect($exception->getItemId())->toBe('item-123');
     expect($exception->getRequestedQuantity())->toBe(10);
@@ -30,10 +31,4 @@ test('InsufficientInventoryException works with integer item ID', function (): v
 
     expect($exception->getItemId())->toBe(456);
     expect($exception->getShortfall())->toBe(5);
-});
-
-test('InsufficientInventoryException extends InventoryException base', function (): void {
-    $exception = new InsufficientInventoryException('test', 1, 1, 0);
-
-    expect($exception)->toBeInstanceOf(InventoryException::class);
 });

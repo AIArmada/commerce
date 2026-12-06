@@ -5,9 +5,10 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Philippines\PhilippinesGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 1656 municipalities and cities under provinces plus NCR', function (): void {
+it('ships the Philippine hierarchy with verified names and parent links', function (): void {
     $areas = app(PhilippinesGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(1656)
@@ -16,21 +17,12 @@ it('ships 1656 municipalities and cities under provinces plus NCR', function ():
         ->and($l2->where('type', 'municipality'))->toHaveCount(1493)
         ->and($l2->where('type', 'sub_municipality'))->toHaveCount(14)
         ->and($byId->get('ph:sub_municipality:tondo-i-ii')->parentSourceId)->toBe('ph:region:national-capital-region');
-});
 
-it('ships 42011 barangays under their municipalities', function (): void {
-    $areas = app(PhilippinesGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l3 = $areas->where('level', 3);
 
     expect($l3)->toHaveCount(42011)
         ->and($l3->pluck('parentSourceId')->every(fn ($p) => $byId->has($p) && $byId->get($p)->level === 2))->toBeTrue()
         ->and($byId->get('ph:barangay:50th-district')->parentSourceId)->toBe('ph:city:city-of-ozamiz');
-});
-
-it('pins the B22 tree pass: 3 PSGC-literal renames, H1 forward-delta held', function (): void {
-    $areas = app(PhilippinesGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('ph:barangay:araceli:sto-nino')->name)->toBe('Santo Niño')
         ->and($byId->get('ph:barangay:abra-de-ilog:sta-maria')->name)->toBe('Santa Maria')

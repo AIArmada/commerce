@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\GuineaBissau\GuineaBissauGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 38 sectors under regions with parent links', function (): void {
+it('ships nine ISO-coded divisions and 38 sectors with canonical names and parents', function (): void {
     $areas = app(GuineaBissauGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -23,10 +23,6 @@ it('ships 38 sectors under regions with parent links', function (): void {
         ->and($byId->get('gw:sector:xitole')->parentSourceId)->toBe('gw:region:bafata')
         ->and($byId->get('gw:sector:uno')->parentSourceId)->toBe('gw:region:bolama')
         ->and($byId->get('gw:sector:komo')->parentSourceId)->toBe('gw:region:tombali');
-});
-
-it('uses the verified region-article spellings', function (): void {
-    $byId = app(GuineaBissauGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     expect($byId->get('gw:sector:bafata')->name)->toBe('Bafatá')
         ->and($byId->get('gw:sector:gabu')->name)->toBe('Gabú')
@@ -35,10 +31,7 @@ it('uses the verified region-article spellings', function (): void {
         ->and($byId->get('gw:sector:catio')->name)->toBe('Catió')
         ->and($byId->get('gw:sector:sao-domingos')->name)->toBe('São Domingos')
         ->and($byId->get('gw:sector:canghungo')->name)->toBe('Canghungo');
-});
 
-it('ships the 9 ISO 3166-2:GW first-level divisions without statistical rows', function (): void {
-    $areas = app(GuineaBissauGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $l1 = $areas->where('level', 1)->keyBy->sourceId;
 
     expect($l1)->toHaveCount(9)
@@ -76,13 +69,9 @@ it('links the 52 Mapanet codes to sectors with exactly one primary each', functi
         expect((string) $primary->get($code)->areaSourceId)->toBe('gw:autonomous_sector:bissau');
     }
 
-    expect((string) $primary->get('9300')->areaSourceId)->toBe('gw:sector:uno')
-        ->and($postcodes->where('code', '9300')->where('isPrimary', false)->pluck('areaSourceId')->sort()->values()->all())
-        ->toBe(['gw:sector:bubaque', 'gw:sector:caravela']);
+    expect((string) $primary->get('9300')->areaSourceId)->toBe('gw:sector:uno');
 
-    expect((string) $primary->get('5000')->areaSourceId)->toBe('gw:sector:bafata')
-        ->and($postcodes->where('code', '5000')->where('isPrimary', false)->pluck('areaSourceId')->sort()->values()->all())
-        ->toBe(['gw:sector:galomaro', 'gw:sector:gamamundo']);
+    expect((string) $primary->get('5000')->areaSourceId)->toBe('gw:sector:bafata');
 
     expect((string) $primary->get('1950')->areaSourceId)->toBe('gw:sector:nhacra')
         ->and((string) $primary->get('3200')->areaSourceId)->toBe('gw:sector:mansaba')

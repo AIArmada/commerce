@@ -34,16 +34,12 @@ beforeEach(function (): void {
     ]));
 });
 
-it('cancels a pending application', function (): void {
+it('cancels a pending application and dispatches its event', function (): void {
     CancelMembershipApplicationAction::make()->handle(application: $this->application);
 
     expect($this->application->fresh())
         ->status->toBe(ApplicationStatus::Cancelled)
         ->cancelled_at->not->toBeNull();
-});
-
-it('dispatches MembershipApplicationCancelled event', function (): void {
-    CancelMembershipApplicationAction::make()->handle(application: $this->application);
 
     Event::assertDispatched(MembershipApplicationCancelled::class);
 });

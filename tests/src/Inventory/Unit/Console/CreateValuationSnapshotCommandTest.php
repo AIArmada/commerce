@@ -31,6 +31,16 @@ describe('CreateValuationSnapshotCommand', function (): void {
 
         $snapshot = InventoryValuationSnapshot::first();
         expect($snapshot->costing_method)->toBe(CostingMethod::Fifo);
+        expect($snapshot->location_id)->toBeNull();
+
+        $output = Artisan::output();
+        expect($output)->toContain('Valuation snapshot created successfully');
+        expect($output)->toContain('Snapshot ID');
+        expect($output)->toContain('Date');
+        expect($output)->toContain('Costing Method');
+        expect($output)->toContain('SKU Count');
+        expect($output)->toContain('Total Quantity');
+        expect($output)->toContain('Total Value');
     });
 
     it('creates valuation snapshot with fifo method', function (): void {
@@ -53,6 +63,7 @@ describe('CreateValuationSnapshotCommand', function (): void {
 
         $snapshot = InventoryValuationSnapshot::first();
         expect($snapshot->costing_method)->toBe(CostingMethod::WeightedAverage);
+        expect(Artisan::output())->toContain('Weighted Average');
     });
 
     it('creates valuation snapshot with standard method', function (): void {
@@ -90,15 +101,6 @@ describe('CreateValuationSnapshotCommand', function (): void {
         expect($snapshot->location_id)->toBe($this->location->id);
     });
 
-    it('creates snapshot for all locations when no location specified', function (): void {
-        $exitCode = Artisan::call('inventory:create-valuation-snapshot');
-
-        expect($exitCode)->toBe(CreateValuationSnapshotCommand::SUCCESS);
-
-        $snapshot = InventoryValuationSnapshot::first();
-        expect($snapshot->location_id)->toBeNull();
-    });
-
     it('creates snapshot for specific date', function (): void {
         $specificDate = '2024-01-15';
 
@@ -110,19 +112,6 @@ describe('CreateValuationSnapshotCommand', function (): void {
 
         $snapshot = InventoryValuationSnapshot::first();
         expect($snapshot->snapshot_date->format('Y-m-d'))->toBe($specificDate);
-    });
-
-    it('outputs snapshot details on success', function (): void {
-        Artisan::call('inventory:create-valuation-snapshot');
-
-        $output = Artisan::output();
-        expect($output)->toContain('Valuation snapshot created successfully');
-        expect($output)->toContain('Snapshot ID');
-        expect($output)->toContain('Date');
-        expect($output)->toContain('Costing Method');
-        expect($output)->toContain('SKU Count');
-        expect($output)->toContain('Total Quantity');
-        expect($output)->toContain('Total Value');
     });
 
     it('shows variance from previous snapshot when available', function (): void {
@@ -143,14 +132,5 @@ describe('CreateValuationSnapshotCommand', function (): void {
         ]);
 
         expect(InventoryValuationSnapshot::count())->toBe(2);
-    });
-
-    it('displays costing method label in output', function (): void {
-        Artisan::call('inventory:create-valuation-snapshot', [
-            '--method' => 'weighted_average',
-        ]);
-
-        $output = Artisan::output();
-        expect($output)->toContain('Weighted Average');
     });
 });

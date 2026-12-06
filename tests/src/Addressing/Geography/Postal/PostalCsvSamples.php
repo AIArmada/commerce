@@ -298,6 +298,14 @@ final class PostalCsvSamples
 
         expect($multi)->toBe([], count($multi) . ' sampled postcodes with != 1 primary link.');
 
+        $expectedPrimaryIds = PostalCode::query()
+            ->where('country_code', $countryCode)
+            ->whereIn('code', array_keys($expectedPrimaries))
+            ->pluck('id')
+            ->all();
+
+        expect(array_keys($primaryCounts))->toEqualCanonicalizing($expectedPrimaryIds);
+
         $missing = array_keys(array_diff_key($expectedLinked, $expectedPrimaries));
 
         expect($missing)->toBe([], count($missing) . ' sampled postcodes without a primary, e.g. ' . implode(', ', array_slice($missing, 0, self::VIOLATION_SAMPLE)));

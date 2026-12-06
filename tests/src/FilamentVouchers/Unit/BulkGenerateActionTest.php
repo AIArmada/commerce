@@ -38,13 +38,6 @@ it('creates the requested batch with unique codes', function (): void {
         ->and($codes->first())->toStartWith('TST-');
 });
 
-it('rejects forged counts without generating vouchers', function (): void {
-    expect(fn () => bulkGenerate(bulkPayload(['count' => 5000, 'name' => 'Rejected'])))
-        ->toThrow(ValidationException::class);
-
-    expect(Voucher::query()->where('name', 'like', 'Rejected #%')->count())->toBe(0);
-});
-
 it('tolerates a missing prefix without crashing', function (): void {
     $payload = bulkPayload(['count' => 1, 'name' => 'NoPrefix']);
     unset($payload['prefix']);
@@ -54,12 +47,13 @@ it('tolerates a missing prefix without crashing', function (): void {
     expect(Voucher::query()->where('name', 'like', 'NoPrefix #%')->count())->toBe(1);
 });
 
-it('rejects fractional counts, invalid voucher types and nonintegral usage limits before creating records', function (array $overrides): void {
+it('rejects forged counts, invalid voucher types and invalid usage limits before creating records', function (array $overrides): void {
     expect(fn () => bulkGenerate(bulkPayload(['name' => 'Invalid Batch', ...$overrides])))
         ->toThrow(ValidationException::class);
 
     expect(Voucher::query()->where('name', 'like', 'Invalid Batch #%')->exists())->toBeFalse();
 })->with([
+    'oversized count' => [['count' => 5000]],
     'fractional count' => [['count' => '1.5']],
     'fractional usage limit' => [['usage_limit' => '2.5']],
     'zero usage limit' => [['usage_limit' => 0]],

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Angola\AngolaGeographyProvider;
 
-it('ships the 21 operational provinces with Cuando Cubango retired', function (): void {
-    $areas = app(AngolaGeographyProvider::class)->addressAreaSource()->areas();
+it('ships 21 operational provinces and 326 municipalities with exact parent links and names', function (): void {
+    $areas = app(AngolaGeographyProvider::class)->addressAreaSource()->areas()->collect();
 
     expect($areas->where('level', 1))->toHaveCount(21);
 
@@ -18,11 +18,7 @@ it('ships the 21 operational provinces with Cuando Cubango retired', function ()
         ->and($byId->get('ao:province:moxico-leste')->code)->toBe('MLE')
         ->and($byId->get('ao:province:cuanza-sul')->name)->toBe('Cuanza Sul')
         ->and($byId->has('ao:province:cuanza'))->toBeFalse();
-});
 
-it('ships 326 municipalities under provinces with parent links', function (): void {
-    $areas = app(AngolaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(326)
@@ -31,11 +27,6 @@ it('ships 326 municipalities under provinces with parent links', function (): vo
         ->and($l2->where('parentSourceId', 'ao:province:icolo-e-bengo'))->toHaveCount(7)
         ->and($byId->get('ao:municipality:viana')->parentSourceId)->toBe('ao:province:luanda')
         ->and($byId->get('ao:municipality:quelo')->parentSourceId)->toBe('ao:province:zaire');
-});
-
-it('spells Alto Chicapa per census oracles and keeps dual-name municipalities single', function (): void {
-    $areas = app(AngolaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->has('ao:municipality:alto-chipaca'))->toBeFalse()
         ->and($byId->get('ao:municipality:alto-chicapa')->name)->toBe('Alto Chicapa')

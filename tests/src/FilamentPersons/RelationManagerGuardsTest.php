@@ -171,7 +171,8 @@ it('allows saving an assignment unchanged without tripping the duplicate guard',
     $manager->ownerRecord = $person;
 
     $assert = new ReflectionMethod(TitleAssignmentsRelationManager::class, 'assertAssignmentData');
-    $assert->invoke($manager, ['title_id' => $title->id], $assignment->getKey());
+    expect(fn () => $assert->invoke($manager, ['title_id' => $title->id], $assignment->getKey()))
+        ->not->toThrow(Throwable::class);
 
     $credential = CredentialDefinition::query()->create([
         'name' => 'Engineering License',
@@ -188,9 +189,8 @@ it('allows saving an assignment unchanged without tripping the duplicate guard',
     $credentialManager->ownerRecord = $person;
 
     $credentialAssert = new ReflectionMethod(CredentialAssignmentsRelationManager::class, 'assertAssignmentData');
-    $credentialAssert->invoke($credentialManager, ['credential_id' => $credential->id], $credentialAssignment->getKey());
-
-    expect(true)->toBeTrue();
+    expect(fn () => $credentialAssert->invoke($credentialManager, ['credential_id' => $credential->id], $credentialAssignment->getKey()))
+        ->not->toThrow(Throwable::class);
 });
 
 it('resolves institution options from the configured institution model', function (): void {
