@@ -19,8 +19,7 @@
       "AIArmada\\Inventory\\Features\\Stock\\Persistence\\ReservationStockStore",
       "AIArmada\\Inventory\\Features\\Stock\\Persistence\\AlertDispatchService",
       "AIArmada\\Inventory\\Features\\Stock\\Persistence\\StockThresholdService",
-      "AIArmada\\Inventory\\Features\\Stock\\Actions\\RestoreOrderStock",
-      "AIArmada\\Inventory\\Features\\Stock\\Persistence\\AtomicInventoryLevelPersistence"
+      "AIArmada\\Inventory\\Features\\Stock\\Actions\\RestoreOrderStock"
     ],
     "table:inventory_movements": [
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\ReceiveInventory",

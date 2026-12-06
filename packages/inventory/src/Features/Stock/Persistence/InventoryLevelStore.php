@@ -37,47 +37,38 @@ final readonly class InventoryLevelStore
         return $level;
     }
 
-    public function guardDirectOnHandChange(InventoryLevel $level): void
+    public function saveBalances(InventoryLevel $level, int $onHand, int $reserved): bool
     {
-        $current = InventoryOwnerScope::forMutation(InventoryLevel::query())
-            ->whereKey($level->getKey())
-            ->lockForUpdate()
-            ->firstOrFail();
-
-        if ($current->quantity_on_hand !== (int) $level->getOriginal('quantity_on_hand')) {
-            throw new RuntimeException('Inventory level has changed; reload it before adjusting stock.');
-        }
-
-        if ($level->quantity_on_hand < $current->quantity_reserved) {
+        if ($onHand < $reserved || $reserved < 0) {
             throw new InvalidArgumentException('On-hand quantity cannot be less than reserved stock.');
         }
+
+        return InventoryLevelWriteGuard::run($level, 'balance', fn (): bool => $level->forceFill([
+            'quantity_on_hand' => $onHand,
+            'quantity_reserved' => $reserved,
+        ])->save());
     }
 
-    /**
-     * Record an adjustment movement for direct on-hand writes.
-     *
-     * Ledger services (receive/ship/transfer/adjust/allocate) record their
-     * own movements and set $suppressLedgerAudit; any other on-hand change
-     * (operator edits, one-off scripts) is auto-audited here so the
-     * movement ledger can never silently disagree with the level.
-     */
-    public function auditDirectOnHandChange(InventoryLevel $level): void
+    /** @param array<string, mixed> $settings */
+    public function saveSettings(InventoryLevel $level, array $settings): bool
     {
-        if (! $level->exists || $level->suppressLedgerAudit) {
-            return;
+        $old = $level->quantity_on_hand;
+        $saved = InventoryLevelWriteGuard::run($level, 'balance', fn (): bool => $level->update($settings));
+
+        if ($saved && $old !== $level->quantity_on_hand) {
+            $this->recordAdjustment($level, $old, $level->quantity_on_hand);
         }
 
-        if (! $level->wasChanged('quantity_on_hand')) {
-            return;
-        }
+        return $saved;
+    }
 
-        $old = (int) $level->getOriginal('quantity_on_hand');
-        $new = (int) $level->quantity_on_hand;
+    public function delete(InventoryLevel $level): bool
+    {
+        return InventoryLevelWriteGuard::run($level, 'delete', fn (): bool => $level->delete() === true);
+    }
 
-        if ($old === $new) {
-            return;
-        }
-
+    private function recordAdjustment(InventoryLevel $level, int $old, int $new): void
+    {
         $difference = $new - $old;
 
         $movement = InventoryMovement::create([

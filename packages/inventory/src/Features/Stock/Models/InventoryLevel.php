@@ -11,9 +11,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Data\AllocationStrategy;
 use AIArmada\Inventory\Database\Factories\InventoryLevelFactory;
 use AIArmada\Inventory\Enums\AlertStatus;
-use AIArmada\Inventory\Features\Reservations\Api\ActiveAllocationCount;
-use AIArmada\Inventory\Features\Stock\Persistence\AtomicInventoryLevelPersistence;
-use AIArmada\Inventory\Features\Stock\Persistence\InventoryLevelStore;
+use AIArmada\Inventory\Features\Stock\Persistence\InventoryLevelWriteGuard;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -25,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -63,7 +62,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  *
  * @method \Illuminate\Database\Eloquent\Relations\HasMany<\AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation, $this> allocations()
  */
-final class InventoryLevel extends AtomicInventoryLevelPersistence implements Auditable
+final class InventoryLevel extends Model implements Auditable
 {
     use HasCommerceAudit;
 
@@ -83,18 +82,12 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
     ];
 
     /**
-     * Set by ledger services that record their own movement, so the
-     * direct-write auto-audit below stands down for that save.
-     */
-    public bool $suppressLedgerAudit = false;
-
-    /**
      * The attributes that are mass assignable.
      *
      * quantity_reserved is deliberately absent: reserved stock is derived
      * from allocation rows and must only move through the ledger services.
      * quantity_on_hand stays fillable for the operator stock-edit surface,
-     * and direct on-hand changes are auto-audited as movements.
+     * and owning actions record their associated movements.
      *
      * @var list<string>
      */
@@ -266,6 +259,10 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
                 throw new InvalidArgumentException('Inventory level identity cannot be changed. Transfer stock through the owning action instead.');
             }
 
+            if ($level->exists && $level->isDirty(['quantity_on_hand', 'quantity_reserved']) && ! InventoryLevelWriteGuard::allows($level, 'balance')) {
+                throw new LogicException('Inventory balance mutations require an owning action.');
+            }
+
             if (! InventoryOwnerScope::isEnabled()) {
                 return;
             }
@@ -287,16 +284,10 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
             $level->owner_id = $location->owner_id;
         });
 
-        static::updated(function (InventoryLevel $level): void {
-            app(InventoryLevelStore::class)->auditDirectOnHandChange($level);
-        });
-
-        self::deleting(function (InventoryLevel $level): bool {
-            $record = InventoryOwnerScope::forMutation(self::query())->whereKey($level->getKey())->lockForUpdate()->firstOrFail();
-
-            return $record->quantity_on_hand === 0
-                && $record->quantity_reserved === 0
-                && ! app(ActiveAllocationCount::class)->referencesLevel((string) $record->getKey());
+        self::deleting(function (InventoryLevel $level): void {
+            if (! InventoryLevelWriteGuard::allows($level, 'delete')) {
+                throw new LogicException('Inventory level deletion requires an owning action.');
+            }
         });
     }
 

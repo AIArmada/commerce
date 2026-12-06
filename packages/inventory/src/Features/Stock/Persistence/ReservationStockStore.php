@@ -19,6 +19,8 @@ use RuntimeException;
 
 final readonly class ReservationStockStore implements ReservationStock
 {
+    public function __construct(private InventoryLevelStore $levels) {}
+
     public function reserve(string $levelId, int $quantity): void
     {
         DB::transaction(function () use ($levelId, $quantity): void {
@@ -28,7 +30,7 @@ final readonly class ReservationStockStore implements ReservationStock
                 throw new InvalidArgumentException('Reservation quantity exceeds available stock.');
             }
 
-            if (! $record->forceFill(['quantity_reserved' => $record->quantity_reserved + $quantity])->save()) {
+            if (! $this->levels->saveBalances($record, $record->quantity_on_hand, $record->quantity_reserved + $quantity)) {
                 throw new RuntimeException('Inventory reservation balance update was cancelled.');
             }
         });
@@ -43,7 +45,7 @@ final readonly class ReservationStockStore implements ReservationStock
                 throw new InvalidArgumentException('Release quantity exceeds reserved stock.');
             }
 
-            if (! $record->forceFill(['quantity_reserved' => $record->quantity_reserved - $quantity])->save()) {
+            if (! $this->levels->saveBalances($record, $record->quantity_on_hand, $record->quantity_reserved - $quantity)) {
                 throw new RuntimeException('Inventory reservation balance update was cancelled.');
             }
         });
@@ -59,17 +61,8 @@ final readonly class ReservationStockStore implements ReservationStock
             }
 
             $before = $record->quantity_on_hand;
-            $record->suppressLedgerAudit = true;
-
-            try {
-                if (! $record->forceFill([
-                    'quantity_on_hand' => $before - $quantity,
-                    'quantity_reserved' => $record->quantity_reserved - $quantity,
-                ])->save()) {
-                    throw new RuntimeException('Inventory balance update was cancelled.');
-                }
-            } finally {
-                $record->suppressLedgerAudit = false;
+            if (! $this->levels->saveBalances($record, $before - $quantity, $record->quantity_reserved - $quantity)) {
+                throw new RuntimeException('Inventory balance update was cancelled.');
             }
 
             $movement = InventoryMovement::create([
