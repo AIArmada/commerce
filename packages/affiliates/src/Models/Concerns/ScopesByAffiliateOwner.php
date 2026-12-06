@@ -54,7 +54,7 @@ trait ScopesByAffiliateOwner
     {
         return $query->withoutGlobalScope('affiliate_owner')->whereIn(
             $query->getModel()->qualifyColumn(static::$affiliateOwnerForeignKey),
-            static::affiliateIdsForOwner($query->getModel(), $owner, $includeGlobal),
+            self::affiliateIdsForOwner($query->getModel(), $owner, $includeGlobal),
         );
     }
 
@@ -64,7 +64,7 @@ trait ScopesByAffiliateOwner
         $owner = OwnerContext::resolveConfigured($config);
         OwnerContext::assertResolvedOrExplicitGlobal($owner);
 
-        return static::affiliateIdsForOwner($model, $owner, ! OwnerScopeOverride::suppressIncludeGlobal() && $config->includeGlobal);
+        return self::affiliateIdsForOwner($model, $owner, ! OwnerScopeOverride::suppressIncludeGlobal() && $config->includeGlobal);
     }
 
     private static function affiliateIdsForOwner(Model $model, ?Model $owner, bool $includeGlobal): QueryBuilder
@@ -75,6 +75,7 @@ trait ScopesByAffiliateOwner
         if ($reference->connectionIdentity !== spl_object_id($connection)) {
             throw new LogicException('Affiliate ownership requires a shared database connection.');
         }
+
         $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
 
         return OwnerQuery::applyToQueryBuilder(
