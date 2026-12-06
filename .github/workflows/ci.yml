@@ -218,7 +218,7 @@ jobs:
         run: |
           bash -n .github/scripts/check-dune.sh
           bash -n .github/scripts/configure-postgres-tests.sh
-          python3 -m py_compile .github/scripts/run-dune-package.py .github/scripts/resolve-affected-packages.py .github/scripts/shard-pest-by-timing.py
+          python3 -m py_compile .github/scripts/run-dune-package.py .github/scripts/resolve-affected-packages.py .github/scripts/shard-pest-by-timing.py .github/scripts/test-ci-selection.py
           python3 .github/scripts/test-ci-selection.py
 
   dependencies:
@@ -416,10 +416,13 @@ jobs:
             exit 0
           fi
           mapfile -t test_files <<< "$selected"
+          shard_config=$(mktemp "$PWD/.ci-pest-XXXXXX.xml")
+          trap 'rm -f "$shard_config"' EXIT
+          python3 .github/scripts/shard-pest-by-timing.py configuration "$shard_config" <<< "$selected"
           start=$SECONDS
           status=0
           echo "Pest workers=auto; runner CPUs=$(nproc); files=${#test_files[@]}"
-          vendor/bin/pest --no-tia --colors=always --parallel "${test_files[@]}" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
+          vendor/bin/pest --no-tia --colors=always --parallel --configuration "$shard_config" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
           printf '### Pest shard %s/%s\n\n- Workers: auto\n- Files: %s\n- Elapsed: %s seconds\n- Exit code: %s\n' "$SHARD" "$total" "${#test_files[@]}" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Upload shard timing data
