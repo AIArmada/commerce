@@ -59,3 +59,16 @@ it('honors deletion vetoes in the canonical redirect writer', function (): void 
     expect(app(DeleteSlugRedirectAction::class)->execute($redirect->id))->toBeFalse()
         ->and(SlugRedirect::query()->whereKey($redirect->id)->exists())->toBeTrue();
 });
+
+it('indexes destination equality for long multibyte paths with a PostgreSQL hash index', function (): void {
+    $target = User::factory()->create();
+    $path = '/' . str_repeat('界', 1800);
+    $save = app(SaveSlugRedirectAction::class);
+    $redirect = $save->execute($target, 'old', '/old-long-destination', 'new', $path);
+
+    $schema = $redirect->getConnection()->getSchemaBuilder();
+    $indexes = collect($schema->getIndexes($redirect->getTable()));
+
+    expect($indexes->contains(static fn (array $index): bool => $index['columns'] === ['destination_path'] && $index['type'] === 'hash'))->toBeTrue()
+        ->and(SlugRedirect::query()->where('destination_path', $path)->exists())->toBeTrue();
+});
