@@ -53,5 +53,9 @@ describe('JntHealthCheck', function (): void {
         expect($result)->toBeInstanceOf(Result::class);
         expect((string) $result->status)->toBe((string) Status::ok());
         expect($result->getNotificationMessage())->toBe('J&T Express API is configured');
+        expect($result->meta)->toBe([
+            'environment' => 'testing',
+            'base_url' => 'https://api.test.com',
+        ]);
     });
 });

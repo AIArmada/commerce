@@ -27,16 +27,16 @@ it('converts commerce health check exceptions to failed results', function (): v
 it('builds success failure and warning health results with metadata', function (): void {
     $check = new SupportHealthCheck;
 
-    $success = $check->publicSuccess('OK', ['gateway' => 'chip']);
-    $failure = $check->publicFailure('Down', ['gateway' => 'chip']);
-    $warning = $check->publicWarning('Slow', ['latency' => 250]);
+    $success = $check->publicSuccess('OK', ['gateway' => 'chip', 'latency' => 0]);
+    $failure = $check->publicFailure('Down', ['gateway' => 'chip', 'status_code' => 503]);
+    $warning = $check->publicWarning('Slow', ['latency' => 250, 'available' => true]);
 
     expect($success->status->equals(Status::ok()))->toBeTrue()
-        ->and($success->meta)->toBe(['gateway' => 'chip'])
+        ->and($success->meta)->toBe(['gateway' => 'chip', 'latency' => 0])
         ->and($failure->status->equals(Status::failed()))->toBeTrue()
-        ->and($failure->meta)->toBe(['gateway' => 'chip'])
+        ->and($failure->meta)->toBe(['gateway' => 'chip', 'status_code' => 503])
         ->and($warning->status->equals(Status::warning()))->toBeTrue()
-        ->and($warning->meta)->toBe(['latency' => 250]);
+        ->and($warning->meta)->toBe(['latency' => 250, 'available' => true]);
 });
 
 final class SupportHealthCheck extends CommerceHealthCheck
