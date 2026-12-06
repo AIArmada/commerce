@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class ReviewFraudSignal implements FraudReviewApi
 {
@@ -58,7 +59,9 @@ final readonly class ReviewFraudSignal implements FraudReviewApi
                 $attributes['evidence'] = array_merge($signal->evidence ?? [], ['review_notes' => mb_trim($reviewNotes)]);
             }
 
-            $signal->update($attributes);
+            if (! $signal->update($attributes)) {
+                throw new RuntimeException('Fraud review persistence was vetoed.');
+            }
             $rejectionError = null;
 
             if ($rejectLinkedConversion && $status === FraudSignalStatus::Confirmed && $signal->conversion_id !== null) {

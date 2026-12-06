@@ -18,3 +18,5 @@ Record exact SHAs, source evidence, test counts, query budgets, CI links and unr
 - W6-C3/C4 and W7-C1/C2/C3 remain open. Synchronize after #100/#19 merge; verify sibling impact and all exact-head gates. No merge authorization.
 
 - W7-C1 (partial): queued reward rechecks now reverse confirmed-fraud facts even when their correction status is current, refuse mismatched source keys, and retain canonical reward transitions. Regression covers repeat execution. Credential activity additionally checks exact owner tuple and excludes global rows from tenant scope. CI verification pending.
+
+- W6-C3/W7-C1 (partial): outcome insert, rejection and fraud-review persistence vetoes fail closed before accounting or review side effects. Preserved deliberate replay event redispatch (explicitly tested in OutcomeRedispatchTest) for downstream idempotent effects. Added veto rollback regression; CI pending.

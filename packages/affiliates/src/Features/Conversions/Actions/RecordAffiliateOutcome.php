@@ -27,6 +27,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
+use RuntimeException;
 
 /**
  * Record an attributed non-cart conversion.
@@ -220,7 +221,11 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             }
 
             try {
-                $connection->transaction(static fn (): mixed => $conversion->save(), 1);
+                $connection->transaction(static function () use ($conversion): void {
+                    if (! $conversion->save()) {
+                        throw new RuntimeException('Affiliate outcome persistence was vetoed.');
+                    }
+                }, 1);
             } catch (QueryException $exception) {
                 if (! $this->isUniqueViolation($exception)) {
                     throw $exception;
@@ -244,7 +249,9 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $rejected = ! $fraudVerdict->allowed;
 
             if ($rejected) {
-                $conversion->update(['status' => RejectedConversion::class]);
+                if (! $conversion->update(['status' => RejectedConversion::class])) {
+                    throw new RuntimeException('Affiliate outcome rejection was vetoed.');
+                }
                 $conversion->refresh();
             }
 
