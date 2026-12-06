@@ -33,6 +33,7 @@
     "spatie/laravel-package-tools": "^1.93.3"
   },
   "suggest": {
+    "aiarmada/affiliates": "Enables commercial ticket commission recording.",
     "aiarmada/authz": "Optional integration for scoped management assignments",
     "aiarmada/cart": "Optional integration",
     "aiarmada/checkout": "Enables cart and checkout orchestration for ticket purchasing.",
