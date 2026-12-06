@@ -53,6 +53,7 @@ use PHPUnit\Framework\TestCase as PHPUnitTestCase;
 pest()->tia()->locally()->baselined();
 
 $pureUnitTests = [
+    __DIR__ . '/src/Chip/Arch/PackageArchTest.php',
     __DIR__ . '/src/Chip/Feature/DuneFeatureCatalogTest.php',
     __DIR__ . '/src/Chip/Unit/ChipPaymentStatusMapperTest.php',
     __DIR__ . '/src/Chip/Unit/Data/BankAccountDataObjectTest.php',
@@ -87,6 +88,8 @@ $pureUnitTests = [
 ];
 
 $containerTests = [
+    __DIR__ . '/src/Chip/Unit/ChipOwnerTupleTest.php',
+    __DIR__ . '/src/Chip/Unit/Exceptions/ExceptionsTest.php',
     __DIR__ . '/src/Chip/Unit/ExceptionsAndHealthTest.php',
     __DIR__ . '/src/CommerceSupport/OwnerTupleParserTest.php',
     __DIR__ . '/src/Promotions/PromotionTypeEnumTest.php',
@@ -103,20 +106,12 @@ $chipContainerTests = [
     __DIR__ . '/src/Chip/Unit/Clients/ChipSendClientTest.php',
 ];
 
-$chipDatabaseTests = [
-    __DIR__ . '/src/Chip/Feature/ChipCustomerDirectoryTest.php',
-    __DIR__ . '/src/Chip/Feature/OwnerResolutionTest.php',
-    __DIR__ . '/src/Chip/Feature/OwnerScopingTest.php',
-    __DIR__ . '/src/Chip/Feature/SendCreationActionsTest.php',
-    __DIR__ . '/src/Chip/Unit/Services/LocalAnalyticsServiceTest.php',
-];
-
 $lightweightTests = [...$pureUnitTests, ...$containerTests, ...$chipContainerTests];
 
 pest()->extend(PHPUnitTestCase::class)->in(...$pureUnitTests);
 pest()->extend(ContainerTestCase::class)->in(...$containerTests);
 pest()->extend(ChipContainerTestCase::class)->in(...$chipContainerTests);
-pest()->extend(ChipDatabaseTestCase::class)->in(...$chipDatabaseTests);
+pest()->extend(ChipDatabaseTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Chip', $lightweightTests));
 
 $filamentIntegrationTests = [
     __DIR__ . '/src/CommerceSupport/CommerceHealthWidgetTest.php',
@@ -165,7 +160,6 @@ pest()->extend(TestCase::class)->in(
     'src/Addressing/AddressOwnerGuardTest.php',
     'src/Authz',
     'src/Checkout/*Test.php',
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Chip', [...$lightweightTests, ...$chipDatabaseTests]),
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/CommerceSupport', [...$lightweightTests, ...$filamentIntegrationTests]),
     'src/Contacting',
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Docs', $lightweightTests),

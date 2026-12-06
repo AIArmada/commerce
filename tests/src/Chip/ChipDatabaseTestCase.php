@@ -13,6 +13,8 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Spatie\LaravelData\LaravelDataServiceProvider;
+use Spatie\LaravelSettings\LaravelSettingsServiceProvider;
 
 abstract class ChipDatabaseTestCase extends ChipContainerTestCase
 {
@@ -21,6 +23,8 @@ abstract class ChipDatabaseTestCase extends ChipContainerTestCase
     protected function getPackageProviders($app): array
     {
         return [
+            LaravelDataServiceProvider::class,
+            LaravelSettingsServiceProvider::class,
             SupportServiceProvider::class,
             ChipServiceProvider::class,
         ];
@@ -32,6 +36,7 @@ abstract class ChipDatabaseTestCase extends ChipContainerTestCase
 
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('app.env', 'testing');
+        $app['config']->set('app.url', 'http://localhost');
         $app['config']->set('database.default', 'testing');
         $app['config']->set('database.connections.testing', $this->postgresConfiguration());
         $app['config']->set('auth.providers.users.model', User::class);
