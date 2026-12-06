@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentShipping\Actions\ApproveReturnAction;
 use AIArmada\FilamentShipping\Actions\CancelShipmentAction;
 use AIArmada\FilamentShipping\Actions\PrintLabelAction;

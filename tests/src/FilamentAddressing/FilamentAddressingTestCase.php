@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\FilamentAddressing;
 
-use AIArmada\Commerce\Tests\Fixtures\FilamentAddressingTestPanelProvider;
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\FilamentAddressingTestPanelProvider;
 use AIArmada\Commerce\Tests\TestPanelProvider;
 
 class FilamentAddressingTestCase extends FilamentTestCase

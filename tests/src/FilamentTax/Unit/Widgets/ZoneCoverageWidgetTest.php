@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\FilamentTax\Widgets\ZoneCoverageWidget;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;

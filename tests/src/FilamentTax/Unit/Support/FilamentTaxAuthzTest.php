@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentTax\Pages\ManageTaxSettings;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use Filament\Actions\Action;

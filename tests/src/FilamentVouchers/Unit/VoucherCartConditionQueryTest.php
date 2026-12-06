@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Support\VoucherCartConditionQuery;

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\RelationManagers\ItemsRelationManager;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\RelationManagers\EventsRelationManager;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\RelationManagers\ItemsRelationManager as ShipmentItemsRelationManager;

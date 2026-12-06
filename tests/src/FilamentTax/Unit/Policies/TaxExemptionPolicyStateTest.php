@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentTax\Policies\TaxExemptionPolicy;
 use AIArmada\Tax\Models\TaxExemption;
 use Illuminate\Support\Facades\Gate;

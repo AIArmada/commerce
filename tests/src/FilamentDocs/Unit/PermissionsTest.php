@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Docs\Enums\DocApprovalStatus;
 use AIArmada\Docs\Features\Approvals\Models\DocApproval;
 use AIArmada\Docs\Models\Doc;
