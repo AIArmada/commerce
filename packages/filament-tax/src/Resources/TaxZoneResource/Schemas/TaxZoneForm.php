@@ -6,6 +6,7 @@ namespace AIArmada\FilamentTax\Resources\TaxZoneResource\Schemas;
 
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxZone;
 use Filament\Forms\Components\Select;
@@ -83,7 +84,7 @@ final class TaxZoneForm
                             ->schema([
                                 Select::make('country_id')
                                     ->label('Country')
-                                    ->getSearchResultsUsing(fn (string $search): array => ModelResolver::countryClass()::query()->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [self::searchPattern($search)])->orderBy('name')->limit(50)->pluck('name', 'id')->all())
+                                    ->getSearchResultsUsing(fn (string $search): array => LikeSearch::whereLike(ModelResolver::countryClass()::query(), 'name', LikeSearch::contains($search))->orderBy('name')->limit(50)->pluck('name', 'id')->all())
                                     ->getOptionLabelUsing(fn (string $value): ?string => ModelResolver::countryClass()::query()->whereKey($value)->first(['name'])?->name)
                                     ->searchable()
                                     ->live()
@@ -106,7 +107,7 @@ final class TaxZoneForm
                                     ->getSearchResultsUsing(fn (string $search, Get $get): array => ModelResolver::areaClass()::query()
                                         ->where('country_id', $get('country_id'))
                                         ->where('is_active', true)
-                                        ->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [self::searchPattern($search)])
+                                        ->whereRaw('name ILIKE ? ' . LikeSearch::escapeClause(), [LikeSearch::contains($search)])
                                         ->orderBy('name')->limit(50)->pluck('name', 'id')->all())
                                     ->getOptionLabelsUsing(fn (array $values): array => ModelResolver::areaClass()::query()->whereIn('id', $values)->pluck('name', 'id')->all())
                                     ->disabled(fn (Get $get): bool => blank($get('country_id')))
@@ -154,8 +155,4 @@ final class TaxZoneForm
             ->columns(3);
     }
 
-    private static function searchPattern(string $search): string
-    {
-        return '%' . strtr(mb_strtolower($search), ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
-    }
 }
