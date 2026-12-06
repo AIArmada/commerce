@@ -9,6 +9,7 @@ from collections import Counter
 CLASSES = {"restates_code", "mechanically_enforceable", "irreducible_judgment"}
 INVENTORY_HEADER = ["path", "bytes", "blob_sha", "role", "identical_blob_count", "claim_review"]
 CLAIM_HEADER = ["path", "baseline_lines", "claim", "class", "evidence", "status"]
+STRUCTURE_HEADER = ["path", "baseline_line", "source_text", "reason"]
 
 
 def load(path, header):
@@ -137,9 +138,39 @@ def uncovered_review_queue(nonblank, spans, structural):
     }
 
 
-def baseline_range_report(root, inventory, claims, baseline):
+def reviewed_structure_by_path(inventory, rows):
+    paths = {row[0]: row for row in inventory}
+    reviewed = {}
+    for path, number, source, reason in rows:
+        if path not in paths or paths[path][5] == "preserved_non_prose":
+            raise ValueError(f"Invalid structural review path: {path}")
+        if not number.isdecimal() or int(number) < 1:
+            raise ValueError(f"Invalid structural review line: {path}:{number}")
+        number = int(number)
+        entries = reviewed.setdefault(path, {})
+        if number in entries:
+            raise ValueError(f"Duplicate structural review: {path}:{number}")
+        entries[number] = (source, reason)
+    return reviewed
+
+
+def verified_structure_lines(path, source_lines, spans, reviews):
+    covered = set()
+    for span in spans:
+        start, _, end = span.partition("-")
+        covered.update(range(int(start), int(end or start) + 1))
+    for number, (source, _) in reviews.items():
+        if number > len(source_lines) or source_lines[number - 1].decode("utf-8") != source:
+            raise ValueError(f"Structural review does not match frozen source: {path}:{number}")
+        if number in covered:
+            raise ValueError(f"Structural review overlaps a claim: {path}:{number}")
+    return set(reviews)
+
+
+def baseline_range_report(root, inventory, claims, baseline, structure=()):
     by_blob = {}
     paths = {row[0]: row for row in inventory}
+    reviewed = reviewed_structure_by_path(inventory, structure)
     spans = {}
     for path, lines, *_ in claims:
         spans.setdefault(path, set()).update(lines.split(","))
@@ -161,7 +192,7 @@ def baseline_range_report(root, inventory, claims, baseline):
         if len(data) != int(size) or stream.read(1) != b"\n":
             raise ValueError(f"Truncated frozen blob: {blob}")
         lines = data.splitlines()
-        by_blob[blob] = (len(data), len(lines), {i for i, line in enumerate(lines, 1) if line.strip()}, structural_line_numbers(lines))
+        by_blob[blob] = (len(data), len(lines), {i for i, line in enumerate(lines, 1) if line.strip()}, structural_line_numbers(lines), lines)
     tree = subprocess.check_output(
         ["git", "-C", str(root), "ls-tree", "-rz", "--full-tree", baseline]
     )
@@ -176,7 +207,7 @@ def baseline_range_report(root, inventory, claims, baseline):
     invalid = []
     coverage = []
     for path, row in paths.items():
-        size, count, nonblank, structural = by_blob[row[2]]
+        size, count, nonblank, structural, source_lines = by_blob[row[2]]
         if source_blobs.get(path) != row[2] or size != int(row[1]):
             raise ValueError(f"Frozen source identity or byte size mismatch: {path}")
         for span in sorted(spans.get(path, set())):
@@ -185,11 +216,15 @@ def baseline_range_report(root, inventory, claims, baseline):
                 invalid.append({"path": path, "range": span, "source_lines": count})
         if row[5] != "preserved_non_prose":
             path_spans = spans.get(path, set())
+            verified = verified_structure_lines(path, source_lines, path_spans, reviewed.get(path, {}))
+            if verified & structural:
+                raise ValueError(f"Structural review duplicates automatic formatting classification: {path}")
             coverage.append({"path": path, **claim_line_coverage(nonblank, path_spans),
-                             **uncovered_review_queue(nonblank, path_spans, structural)})
+                             **uncovered_review_queue(nonblank, path_spans, structural | verified),
+                             "explicitly_reviewed_structure_lines": len(verified)})
     totals = {key: sum(item[key] for item in coverage) for key in
               ("nonblank_lines", "covered_nonblank_lines", "uncovered_nonblank_lines",
-               "uncovered_formatting_lines", "uncovered_review_candidate_lines")}
+               "uncovered_formatting_lines", "uncovered_review_candidate_lines", "explicitly_reviewed_structure_lines")}
     return {"frozen_files_checked": len(paths), "unique_blobs_checked": len(by_blob),
             "out_of_bounds_ranges": invalid,
             "claim_line_coverage": {**totals,
@@ -225,7 +260,8 @@ def main():
             raise ValueError("Usage: check-agent-context-ledger.py [--baseline COMMIT]")
         if sys.argv[2] != protocol["baseline"]:
             raise ValueError("Baseline must match the preregistered source commit")
-        report["baseline_range_audit"] = baseline_range_report(root.parent, inventory, claims, sys.argv[2])
+        structure = load(root / "agent-context-structure.tsv", STRUCTURE_HEADER)
+        report["baseline_range_audit"] = baseline_range_report(root.parent, inventory, claims, sys.argv[2], structure)
     print(json.dumps(report, indent=2))
     if report.get("baseline_range_audit", {}).get("out_of_bounds_ranges"):
         raise ValueError("Frozen claim source ranges exceed original source line counts")

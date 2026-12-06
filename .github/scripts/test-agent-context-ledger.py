@@ -65,6 +65,23 @@ class ClaimCoverageTests(unittest.TestCase):
             "uncovered_review_candidate_ranges": ["2"],
         })
 
+    def test_explicit_structure_requires_exact_frozen_text_and_no_claim_overlap(self):
+        rows = [["A.md", "1", "# Reviewed heading", "Body classified separately"]]
+        inventory = [["A.md", "16", "a" * 40, "agent-guidance", "1", "classified"]]
+        review = ledger.reviewed_structure_by_path(inventory, rows)
+        lines = [b"# Reviewed heading", b"Keep this instruction."]
+        verified = ledger.verified_structure_lines("A.md", lines, {"2"}, review["A.md"])
+        self.assertEqual(verified, {1})
+        self.assertEqual(ledger.uncovered_review_queue({1, 2}, {"2"}, verified)["uncovered_review_candidate_lines"], 0)
+        with self.assertRaisesRegex(ValueError, "does not match frozen source"):
+            ledger.verified_structure_lines("A.md", [b"# Different heading"], set(), review["A.md"])
+        with self.assertRaisesRegex(ValueError, "overlaps a claim"):
+            ledger.verified_structure_lines("A.md", lines, {"1-2"}, review["A.md"])
+        with self.assertRaisesRegex(ValueError, "Duplicate structural review"):
+            ledger.reviewed_structure_by_path(inventory, rows + rows)
+        with self.assertRaisesRegex(ValueError, "Invalid structural review path"):
+            ledger.reviewed_structure_by_path(inventory, [["unknown.md", "1", "# Heading", "Reviewed"]])
+
     def test_coverage_does_not_count_out_of_bounds_lines(self):
         self.assertEqual(ledger.claim_line_coverage({1, 2}, {"1-9"})["covered_nonblank_lines"], 2)
 
