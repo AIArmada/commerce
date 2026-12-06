@@ -85,9 +85,16 @@ final readonly class ManageRecipientInboxLifecycle
             return;
         }
 
-        $existing = NotificationInbox::forOwner()->whereKey(array_keys($candidates))->pluck('id')->all();
+        $existing = NotificationInbox::forOwner()->whereKey(array_keys($candidates))->orderBy('id')->lockForUpdate()->get(['id', 'recipient_type', 'recipient_id']);
+        foreach ($existing as $inbox) {
+            if ($inbox->recipient_type !== $recipient->getMorphClass() || (string) $inbox->recipient_id !== (string) $recipient->getKey()) {
+                throw new RuntimeException('Recipient inbox restoration conflicts with another recipient.');
+            }
 
-        foreach (array_diff_key($candidates, array_fill_keys($existing, true)) as $row) {
+            unset($candidates[(string) $inbox->getKey()]);
+        }
+
+        foreach ($candidates as $row) {
             $inbox = new NotificationInbox;
             $inbox->timestamps = false;
             $inbox->fill(array_diff_key($row, array_flip(['id', 'owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'created_at', 'updated_at'])));

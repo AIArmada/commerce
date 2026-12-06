@@ -225,7 +225,6 @@ it('enforces the actual migration partial index independently of the action', fu
     expect($this->createInvitation($attributes)->status)->toBe(InvitationStatus::Pending);
 });
 
-
 it('serializes adding membership against deletion of the member account in both orders', function (bool $addFirst): void {
     $stale = User::query()->findOrFail($this->userId);
     $add = function () use ($stale): void {

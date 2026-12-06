@@ -32,3 +32,7 @@ C03: canonical snapshot now emits at most 100 rows at a time under locks; restor
 C06: membership mutations now revalidate and lock the persisted member before writing the pivot; scoped authorization restoration supports a typed application policy within its transaction and existing scope/definition locks. The host enforces its mapped membership role against the current pivot. Dedicated concurrency verification remains required.
 
 C05/C06: added bidirectional independent PostgreSQL connection regressions for membership add vs account removal and inbox delivery vs account removal using existing race fixtures and lock_timeout. No skipped branch; execution/measurements pending. Existing typed ensure/upsert race now also exercises the shared batch implementation.
+
+### Follow-up CI remediation
+- Corrected collection generics and dynamic Eloquent class inference in inbox delivery, validating every supplied reference before deduplication.
+- Inbox restore now rejects an occupied ID belonging to a different recipient; added regression coverage. Exact-head rerun required.

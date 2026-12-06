@@ -41,6 +41,7 @@ final class ManageInboxEntries
         ?CarbonInterface $scheduledAt = null,
     ): NotificationInbox {
         $recipientModel = $recipient instanceof Model ? $recipient : $recipient->getParent();
+
         return (new NotificationInbox)->getConnection()->transaction(function () use ($recipientModel, $communication, $family, $priority, $trigger, $title, $body, $data, $scheduledAt): NotificationInbox {
             $this->validateOwnedModels(collect([$recipientModel]), lock: true);
             $this->validateOwnedModels(collect([$communication]));
@@ -80,14 +81,13 @@ final class ManageInboxEntries
     ): Collection {
         $recipientModels = collect($recipients)
             ->map(fn (MorphMany | Model $recipient): Model => $recipient instanceof Model ? $recipient : $recipient->getParent())
-            ->unique(fn (Model $recipient): string => $recipient->getMorphClass() . ':' . $recipient->getKey())
             ->values();
 
         return (new NotificationInbox)->getConnection()->transaction(function () use ($recipientModels, $communication, $family, $priority, $trigger, $title, $body, $data, $scheduledAt): Collection {
             $this->validateOwnedModels($recipientModels, lock: true);
             $this->validateOwnedModels(collect([$communication]));
 
-            return $recipientModels->map(fn (Model $recipient): NotificationInbox => $this->persist(
+            return $recipientModels->unique(fn (Model $recipient): string => $recipient->getMorphClass() . ':' . $recipient->getKey())->values()->map(fn (Model $recipient): NotificationInbox => $this->persist(
                 $recipient,
                 $communication,
                 $family,
@@ -235,7 +235,9 @@ final class ManageInboxEntries
     }
 
     /**
-     * @param  Collection<int, Model>  $models
+     * @template TModel of Model
+     *
+     * @param  Collection<int, TModel>  $models
      */
     private function validateOwnedModels(Collection $models, bool $lock = false): void
     {
@@ -253,7 +255,13 @@ final class ManageInboxEntries
 
         $models->groupBy(static fn (Model $model): string => $model::class)
             ->sortKeys()
-            ->each(function (Collection $group, string $modelClass) use ($lock, $connection): void {
+            ->each(function (Collection $group) use ($lock, $connection): void {
+                $first = $group->first();
+                if (! $first instanceof Model) {
+                    return;
+                }
+
+                $modelClass = $first::class;
                 $canonical = new $modelClass;
                 if ($canonical->getConnection() !== $connection) {
                     throw new InvalidArgumentException('Canonical inbox references must share a database connection.');

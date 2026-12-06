@@ -338,7 +338,6 @@ it('captures and restores inbox history through bounded batches atomically', fun
     });
 });
 
-
 it('serializes inbox delivery against account removal in both orders', function (bool $deliveryFirst): void {
     ExtractionRaceDatabase::run('communications', function (ExtractionRaceDatabase $race) use ($deliveryFirst): void {
         $user = User::create(['name' => 'Recipient', 'email' => 'inbox-race@example.test', 'password' => 'secret']);
@@ -385,3 +384,24 @@ it('serializes inbox delivery against account removal in both orders', function 
         });
     });
 })->with([true, false]);
+
+it('rejects a snapshot ID occupied by another recipient without consuming history', function (): void {
+    $recipient = User::factory()->create();
+    $other = User::factory()->create();
+
+    OwnerContext::withOwner(null, function () use ($recipient, $other): void {
+        $inbox = new NotificationInbox([
+            'family' => 'system_announcement',
+            'priority' => 'normal',
+            'trigger' => 'manual_dispatch',
+            'title' => 'Occupied notification',
+        ]);
+        $inbox->recipient()->associate($other);
+        expect($inbox->save())->toBeTrue();
+        $snapshot = array_replace($inbox->attributesToArray(), ['recipient_id' => $recipient->getKey()]);
+
+        expect(fn () => app(ManageRecipientInboxLifecycle::class)->restore($recipient, [$snapshot]))
+            ->toThrow(RuntimeException::class, 'Recipient inbox restoration conflicts with another recipient.')
+            ->and($inbox->fresh()?->recipient_id)->toBe($other->getKey());
+    });
+});
