@@ -97,7 +97,7 @@ final readonly class SyncEventLocationsAction
                 throw ValidationException::withMessages(['space_ids' => 'One or more selected spaces are unavailable.']);
             }
 
-            if ($venueClass::query()->whereKey($venueIds)->orderBy('id')->lockForUpdate()->get(['id'])->count() !== count($venueIds)) {
+            if (count($venueClass::query()->whereKey($venueIds)->orderBy('id')->lockForUpdate()->pluck('id')->all()) !== count($venueIds)) {
                 throw ValidationException::withMessages(['venue_id' => 'The selected venue is unavailable.']);
             }
 

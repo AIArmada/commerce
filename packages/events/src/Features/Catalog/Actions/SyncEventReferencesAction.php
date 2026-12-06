@@ -49,7 +49,7 @@ final readonly class SyncEventReferencesAction
         $connection->transaction(function () use ($scope, $model, $ids, $referenceType, $visibility): void {
             $resolved = $this->lock->handle($scope);
 
-            if ($model->newQuery()->whereKey($ids)->orderBy($model->getQualifiedKeyName())->lockForUpdate()->get([$model->getKeyName()])->count() !== count($ids)) {
+            if (count($model->newQuery()->whereKey($ids)->orderBy($model->getQualifiedKeyName())->lockForUpdate()->pluck($model->getKeyName())->all()) !== count($ids)) {
                 throw new InvalidArgumentException('One or more event references are unavailable.');
             }
 

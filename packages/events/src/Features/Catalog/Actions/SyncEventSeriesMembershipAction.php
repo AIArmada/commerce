@@ -53,7 +53,7 @@ final readonly class SyncEventSeriesMembershipAction
                 foreach ($seriesIds as $id) {
                     OwnerWriteGuard::findOrFailForOwner(EventSeries::class, $id, lockForUpdate: true);
                 }
-            } elseif (EventSeries::query()->whereKey($seriesIds)->orderBy('id')->lockForUpdate()->get(['id'])->count() !== count($seriesIds)) {
+            } elseif (count(EventSeries::query()->whereKey($seriesIds)->orderBy('id')->lockForUpdate()->pluck('id')->all()) !== count($seriesIds)) {
                 throw new InvalidArgumentException('One or more event series are unavailable.');
             }
 

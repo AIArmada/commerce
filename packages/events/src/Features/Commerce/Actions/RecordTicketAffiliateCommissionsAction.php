@@ -30,7 +30,10 @@ final readonly class RecordTicketAffiliateCommissionsAction
         private CartConversionRecording $recordAffiliateConversion,
     ) {}
 
-    /** @param list<string> $registrationIds */
+    /**
+     * @param  list<string>  $registrationIds
+     * @return list<string>
+     */
     public function recordForCheckout(string $checkoutSessionId, array $registrationIds): array
     {
         return $this->handle(CheckoutSession::query()->findOrFail($checkoutSessionId), $registrationIds);

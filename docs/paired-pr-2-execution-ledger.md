@@ -36,3 +36,5 @@ Temporary tracking for the complete implementation contract in this branch's pul
 - Hardened exact reference synchronization by including visibility in the identity (public writes cannot disclose/delete private links). Checkout freeze replays now reject altered billing/gateway or metadata and compare JSON values independent of JSONB object key order, with no replay write. Added regression tests. Full verification pending.
 
 - Added the canonical event-level series membership writer: exact event/series scope, bounded unique IDs, same connection, owner-checked series locks, stable retained rows and save/delete veto handling. Occurrence/session items remain independent. Regression committed; CI pending.
+
+- Exact prior-head PHPStan run 47694563324 / job 146226159292 reported five errors. Corrected all five: retain row locks while fetching scalar keys (not a PostgreSQL aggregate FOR UPDATE), match nullable audience-profile schema in model type, and declare commission registration result type. No suppressions. Worker-cap removal commit e6ec60b5 retained. Reverification pending.
