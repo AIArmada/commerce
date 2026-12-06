@@ -125,5 +125,4 @@ final readonly class CreateTrackingLink
             return $affiliateLink;
         });
     }
-
 }

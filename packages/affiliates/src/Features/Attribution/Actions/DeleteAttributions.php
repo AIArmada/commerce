@@ -34,7 +34,6 @@ final readonly class DeleteAttributions implements AttributionRemoval
         $this->remove(AffiliateAttribution::query()->where('affiliate_id', $affiliateId));
     }
 
-
     /**
      * @param  list<string>  $retainedAttributionIds
      * @param  list<string>  $retainedLinkIds

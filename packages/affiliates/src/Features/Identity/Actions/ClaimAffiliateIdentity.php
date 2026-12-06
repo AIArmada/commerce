@@ -30,7 +30,8 @@ final class ClaimAffiliateIdentity
     use AsAction;
 
     public function handle(
-        #[SensitiveParameter] string $capabilityVerifier,
+        #[SensitiveParameter]
+        string $capabilityVerifier,
         string $claimantType,
         string | int $claimantId,
         bool $authorizationAssertion,

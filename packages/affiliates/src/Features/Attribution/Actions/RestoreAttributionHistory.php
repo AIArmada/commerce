@@ -36,7 +36,7 @@ final readonly class RestoreAttributionHistory
         return $this->restore(new AffiliateTouchpoint, $row);
     }
 
-    private function restore(AffiliateLink|AffiliateAttribution|AffiliateTouchpoint $model, AffiliateHistoryRow $row): bool
+    private function restore(AffiliateLink | AffiliateAttribution | AffiliateTouchpoint $model, AffiliateHistoryRow $row): bool
     {
         $connection = $model->getConnection();
 
@@ -47,6 +47,7 @@ final readonly class RestoreAttributionHistory
 
         return $connection->transaction(function () use ($model, $row, $connection): bool {
             $owner = OwnerContext::resolve();
+
             if ($owner === null || ! $owner->exists || $owner->getMorphClass() !== $row->affiliate->ownerType
                 || (string) $owner->getKey() !== $row->affiliate->ownerId || $owner->getConnection() !== $connection) {
                 throw new AuthorizationException('Affiliate history restoration requires the exact persisted owner.');
@@ -54,7 +55,7 @@ final readonly class RestoreAttributionHistory
 
             $profile = $this->profiles->lock($row->affiliate->id, spl_object_id($connection));
 
-            if ($profile === null || $row->affiliate->ownerId === null || ! $row->affiliate->matches($profile->reference)) {
+            if ($profile === null || ! $row->affiliate->matches($profile->reference)) {
                 throw new AuthorizationException('Affiliate history restoration requires the exact owned profile.');
             }
 

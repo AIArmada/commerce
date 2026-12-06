@@ -503,7 +503,6 @@ it('does not widen a tenant-scoped referral reversal or correction sweep to anot
     });
 });
 
-
 it('rechecks confirmed fraud on a current source idempotently', function (): void {
     [$program, , , $memberId] = RewardLedgerFixtures::seedActiveEnrolled('sweep-fraud');
     $reader = new FakeRewardSourceFactReader;

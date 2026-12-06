@@ -407,7 +407,6 @@ test('provenance-only keys never read missing attribution attributes', function 
         ->and($stored->subject_key)->toBe('subject:no-prov');
 });
 
-
 test('a vetoed outcome insert cannot post fraud or accounting', function (): void {
     Event::fake([AffiliateConversionRecorded::class]);
     $affiliate = createRedispatchAffiliate('REDISPATCHVETO');

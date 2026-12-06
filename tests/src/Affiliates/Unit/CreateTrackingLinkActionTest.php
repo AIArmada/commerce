@@ -289,7 +289,14 @@ test('refreshes an issued identity link without changing its destination or toke
         ->and($link->trackedLink()->count())->toBe(1);
 
     expect(fn () => $action->refreshIdentitySubject($affiliateId, (string) $link->getKey(), new TrackingLinkSubjectData(
-        'https://ilmu360.test/other', 'web', 'event', 'event:other', null, 'default', 'Other', null,
+        'https://ilmu360.test/other',
+        'web',
+        'event',
+        'event:other',
+        null,
+        'default',
+        'Other',
+        null,
     )))->toThrow(InvalidArgumentException::class);
 
     $link->update(['deactivated_at' => now()]);

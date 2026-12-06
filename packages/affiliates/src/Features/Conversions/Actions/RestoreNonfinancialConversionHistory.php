@@ -34,6 +34,7 @@ final readonly class RestoreNonfinancialConversionHistory
 
         return $connection->transaction(function () use ($row, $connection): bool {
             $owner = OwnerContext::resolve();
+
             if ($owner === null || ! $owner->exists || $owner->getMorphClass() !== $row->affiliate->ownerType
                 || (string) $owner->getKey() !== $row->affiliate->ownerId || $owner->getConnection() !== $connection) {
                 throw new AuthorizationException('Affiliate history restoration requires the exact persisted owner.');
@@ -41,7 +42,7 @@ final readonly class RestoreNonfinancialConversionHistory
 
             $profile = $this->profiles->lock($row->affiliate->id, spl_object_id($connection));
 
-            if ($profile === null || $row->affiliate->ownerId === null || ! $row->affiliate->matches($profile->reference)) {
+            if ($profile === null || ! $row->affiliate->matches($profile->reference)) {
                 throw new AuthorizationException('Conversion history restoration requires the exact owned profile.');
             }
 

@@ -281,11 +281,15 @@ test('global identity creation refuses ambient owner and rolls back on proof vet
         ->and(AffiliateOwnershipCapability::query()->count())->toBe(0);
 });
 
-
 test('activity revocation preserves proof history and requires the exact affiliate reference', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $issued = app(CreateGlobalAffiliateIdentity::class)->handle(new GlobalAffiliateIdentityData(
-            'IDENT-DISARM', 'Identity Disarm', 'internal_activity', ['kind' => 'anonymous'], 7, 14,
+            'IDENT-DISARM',
+            'Identity Disarm',
+            'internal_activity',
+            ['kind' => 'anonymous'],
+            7,
+            14,
         ));
         $affiliate = Affiliate::query()->globalOnly()->findOrFail($issued->affiliateId);
         $action = app(RevokeAffiliateActivityCredentials::class);
