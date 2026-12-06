@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentVouchers\Support\VoucherStatsAggregator;
 use AIArmada\Vouchers\Data\VoucherType;
@@ -10,7 +10,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Illuminate\Support\Facades\DB;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
     $active = OwnerContext::withOwner(null, static fn (): Voucher => Voucher::create([

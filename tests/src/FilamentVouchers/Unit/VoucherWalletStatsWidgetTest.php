@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Widgets\VoucherWalletStatsWidget;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Illuminate\Support\Facades\DB;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('loads wallet counts and trend with two cached queries', function (): void {
     $user = User::query()->create([
