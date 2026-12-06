@@ -12,7 +12,7 @@ on:
         description: 'Pest processes per shard (2 or 4)'
         type: choice
         options: ['2', '4']
-        default: '2'
+        default: '4'
 
 permissions:
   contents: read
@@ -325,7 +325,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
-          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
         ports:
           - 5432:5432
         options: >-
@@ -367,7 +367,7 @@ jobs:
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
           SHARD: ${{ matrix.shard }}
-          PEST_WORKERS: ${{ inputs.pest-workers || '2' }}
+          PEST_WORKERS: ${{ inputs.pest-workers || '4' }}
         run: |
           start=$SECONDS
           status=0
@@ -399,7 +399,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
-          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048'
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096'
         ports:
           - 5432:5432
           - 127.0.0.1:45432:5432
@@ -498,7 +498,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
-          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
         ports:
           - 5432:5432
         options: >-

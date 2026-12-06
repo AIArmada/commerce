@@ -86,7 +86,7 @@ trait RefreshPostgresDatabase
     /**
      * @param  array<int|string, mixed>|string  $paths
      */
-    protected function loadMigrationsFrom(array|string $paths): void
+    protected function loadMigrationsFrom(array | string $paths): void
     {
         if (is_string($paths) || array_is_list($paths)) {
             load_migration_paths(laravel_or_fail($this->app), $paths);

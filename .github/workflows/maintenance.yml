@@ -44,7 +44,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
-          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048'
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096'
         ports:
           - 5432:5432
         options: >-
@@ -85,7 +85,7 @@ jobs:
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
           SHARD: ${{ matrix.shard }}
-        run: vendor/bin/pest --no-tia --colors=always --parallel --processes=2 --shard="$SHARD/18"
+        run: vendor/bin/pest --no-tia --colors=always --parallel --processes=4 --shard="$SHARD/18"
 
   phpstan:
     name: PHPStan (manual)
@@ -214,7 +214,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
-          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=2048'
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096'
         ports:
           - 5432:5432
         options: >-
@@ -280,7 +280,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
-          POSTGRES_INITDB_ARGS: "${{ matrix.storage == 'tmpfs' && '-c max_locks_per_transaction=2048 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB' || '-c max_locks_per_transaction=2048' }}"
+          POSTGRES_INITDB_ARGS: "${{ matrix.storage == 'tmpfs' && '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB' || '-c max_locks_per_transaction=4096' }}"
         ports:
           - 5432:5432
         options: >-
