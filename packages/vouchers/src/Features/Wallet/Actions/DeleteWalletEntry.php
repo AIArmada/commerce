@@ -12,7 +12,7 @@ use AIArmada\Vouchers\Features\Wallet\Api\WalletEntryDeletion;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use RuntimeException;
 
-final readonly class DeleteWalletEntry implements WalletEntryDeletion, DeletedVoucherWalletCleanup
+final readonly class DeleteWalletEntry implements DeletedVoucherWalletCleanup, WalletEntryDeletion
 {
     public function purgeDeletedVoucher(string $voucherId, string $connectionName): void
     {

@@ -36,14 +36,18 @@ final class TaxGeographyReferenceLock
             }
         }
 
-        if ($countryId === null || ModelResolver::areaClass()::on($connection)
-            ->whereKey($areaIds)
-            ->where('country_id', $countryId)
-            ->where('is_active', true)
-            ->orderBy('id')
-            ->sharedLock()
-            ->get(['id'])
-            ->count() !== count($areaIds)) {
+        $lockedIds = $countryId === null
+            ? []
+            : ModelResolver::areaClass()::on($connection)
+                ->whereKey($areaIds)
+                ->where('country_id', $countryId)
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->sharedLock()
+                ->pluck('id')
+                ->all();
+
+        if (count($lockedIds) !== count($areaIds)) {
             throw ValidationException::withMessages(['area_ids' => 'Every coverage area must be active and belong to the selected country.']);
         }
     }

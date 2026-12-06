@@ -23,8 +23,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 $bindOwner = function (?Model $owner): void {
-    app()->bind(OwnerResolverInterface::class, fn () => new class($owner) implements OwnerResolverInterface
-    {
+    app()->bind(OwnerResolverInterface::class, fn () => new class($owner) implements OwnerResolverInterface {
         public function __construct(private ?Model $owner) {}
 
         public function resolve(): ?RecordReference
@@ -414,7 +413,6 @@ it('preserves an owned zone and all rates when another owner references it', fun
         ->and($rate->fresh())->not->toBeNull()
         ->and(TaxRate::withoutOwnerScope()->whereKey($foreignId)->exists())->toBeTrue();
 });
-
 
 it('protects tax geography from normal and quiet addressing deletion without database restrict constraints', function (bool $quiet): void {
     config(['tax.owner.enabled' => false]);
