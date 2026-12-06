@@ -1,5 +1,7 @@
 name: maintenance
 on:
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       task:
@@ -7,7 +9,12 @@ on:
         required: true
         default: all
         type: choice
-        options: [all, tests, phpstan, rector, pint, dune-architecture, shard-timings, postgres-storage-benchmark]
+        options: [all, tests, phpstan, rector, pint, dune-architecture, shard-timings, postgres-storage-benchmark, pest-worker-benchmark]
+      pest-workers:
+        description: 'Pest processes per shard (auto uses detected CPUs)'
+        type: choice
+        options: ['auto', '2', '4', '6', '8', '12', '16']
+        default: 'auto'
 permissions:
   contents: read
 concurrency:
@@ -15,6 +22,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   dependencies:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'benchmark-pest-workers' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -31,7 +39,8 @@ jobs:
           cache-mode: read-write
           run-scripts: 'false'
   tests:
-    if: inputs.task == 'all' || inputs.task == 'tests'
+    name: Pest - Shard ${{ matrix.shard }}/18 (${{ matrix.workers }} workers)
+    if: inputs.task == 'all' || inputs.task == 'tests' || inputs.task == 'pest-worker-benchmark' || (github.event_name == 'pull_request' && github.event.label.name == 'benchmark-pest-workers' && github.event.pull_request.head.repo.full_name == github.repository)
     needs: dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -44,7 +53,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
-          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096'
+          POSTGRES_INITDB_ARGS: "${{ (inputs.task == 'pest-worker-benchmark' || github.event_name == 'pull_request') && '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB' || '-c max_locks_per_transaction=4096' }}"
         ports:
           - 5432:5432
         options: >-
@@ -66,6 +75,7 @@ jobs:
       max-parallel: 18
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        workers: ${{ fromJSON((inputs.task == 'pest-worker-benchmark' || github.event_name == 'pull_request') && '["auto","6","8","12","16"]' || format('["{0}"]', inputs.pest-workers || 'auto')) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,6 +88,7 @@ jobs:
       - name: Verify PostgreSQL test configuration
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_PROFILE: ${{ (inputs.task == 'pest-worker-benchmark' || github.event_name == 'pull_request') && 'fast' || 'durable' }}
         run: bash .github/scripts/configure-postgres-tests.sh
       - name: Run Pest
         env:
@@ -85,7 +96,26 @@ jobs:
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
           SHARD: ${{ matrix.shard }}
-        run: vendor/bin/pest --no-tia --colors=always --parallel --processes=4 --shard="$SHARD/18"
+          PEST_WORKERS: ${{ matrix.workers }}
+        run: |
+          start=$SECONDS
+          status=0
+          worker_args=()
+          if [[ "$PEST_WORKERS" != auto ]]; then
+            worker_args+=("--processes=$PEST_WORKERS")
+          fi
+          echo "Pest workers=$PEST_WORKERS; runner CPUs=$(nproc)"
+          vendor/bin/pest --no-tia --colors=always --parallel "${worker_args[@]}" --shard="$SHARD/18" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
+          printf '### Pest shard %s/18\n\n- Workers: %s\n- Elapsed: %s seconds\n- Exit code: %s\n' "$SHARD" "$PEST_WORKERS" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Upload shard timing data
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pest-timing-${{ matrix.workers }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/pest-results.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   phpstan:
     name: PHPStan (manual)

@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       pest-workers:
-        description: 'Pest processes per shard (2 or 4)'
+        description: 'Pest processes per shard (auto uses detected CPUs)'
         type: choice
-        options: ['2', '4']
-        default: '4'
+        options: ['auto', '2', '4', '6', '8', '12', '16']
+        default: 'auto'
 
 permissions:
   contents: read
@@ -367,13 +367,17 @@ jobs:
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
           SHARD: ${{ matrix.shard }}
-          PEST_WORKERS: ${{ inputs.pest-workers || '4' }}
+          PEST_WORKERS: ${{ inputs.pest-workers || 'auto' }}
         run: |
           start=$SECONDS
           status=0
+          worker_args=()
+          if [[ "$PEST_WORKERS" != auto ]]; then
+            worker_args+=("--processes=$PEST_WORKERS")
+          fi
           echo "Pest workers=$PEST_WORKERS; runner CPUs=$(nproc)"
-          vendor/bin/pest --no-tia --colors=always --parallel --processes="$PEST_WORKERS" --shard="$SHARD/18" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
-          printf '### Pest shard %s/18\n\n- Elapsed: %s seconds\n- Exit code: %s\n' "$SHARD" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
+          vendor/bin/pest --no-tia --colors=always --parallel "${worker_args[@]}" --shard="$SHARD/18" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
+          printf '### Pest shard %s/18\n\n- Workers: %s\n- Elapsed: %s seconds\n- Exit code: %s\n' "$SHARD" "$PEST_WORKERS" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Upload shard timing data
         if: ${{ !cancelled() }}
