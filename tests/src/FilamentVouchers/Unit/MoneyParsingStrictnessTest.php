@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('rejects unparseable money input instead of coercing it to zero', function (): void {
     expect(MoneyHelper::displayToCents('not-money'))->toBeNull()

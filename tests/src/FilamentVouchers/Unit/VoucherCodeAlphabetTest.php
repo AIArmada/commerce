@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Actions\BulkGenerateVouchersAction;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas\VoucherForm;
 use Filament\Forms\Components\TextInput;
@@ -13,7 +13,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Component as LivewireComponent;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 class VoucherFormSchemaHost extends LivewireComponent implements HasSchemas
 {

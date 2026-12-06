@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
@@ -11,7 +11,7 @@ use AIArmada\FilamentVouchers\Actions\BulkGenerateVouchersAction;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Pages\CreateVoucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function creationDefaults(array $data): array
 {

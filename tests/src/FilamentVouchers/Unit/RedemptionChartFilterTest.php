@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Widgets\RedemptionTrendChart;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function trendPointCount(?string $filter): int
 {

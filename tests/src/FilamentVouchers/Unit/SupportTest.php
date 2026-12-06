@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Integrations\FilamentCartBridge;
 use AIArmada\FilamentVouchers\Support\ConditionTargetPreset;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
@@ -13,7 +13,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher as FilamentVoucher;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('exposes condition target presets', function (): void {
     expect(ConditionTargetPreset::default())->toBe(ConditionTargetPreset::CartSubtotal);

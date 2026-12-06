@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas\VoucherForm;
 use AIArmada\FilamentVouchers\Support\OwnerTypeRegistry;
 use Filament\Schemas\Schema;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function voucherFormSectionHeadings(): array
 {

@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Support\OwnerTypeRegistry;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher as FilamentVoucher;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('computes owner_display_name attribute on filament voucher model', function (): void {
     config()->set('filament-vouchers.owners', [
