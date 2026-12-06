@@ -12,7 +12,6 @@ use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -24,7 +23,6 @@ use AIArmada\Tax\Persistence\TaxZoneBuilder;
 use AIArmada\Tax\Persistence\TaxZoneDeletionModel;
 use AIArmada\Tax\Queries\TaxGeographyReferenceLock;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -213,60 +211,48 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
 
     protected static function booted(): void
     {
-        static::saving(function (self $zone): void {
-            $config = OwnerScopeConfigFactory::forModelClass($zone::class);
-
-            if ($config->enabled) {
-                $owner = OwnerContext::resolveConfigured($config);
-
-                if ($owner === null) {
-                    if ($zone->getAttribute($config->ownerTypeColumn) !== null || $zone->getAttribute($config->ownerIdColumn) !== null) {
-                        throw new AuthorizationException('Cannot write owned tax zones without an owner context.');
-                    }
-                } else {
-                    if ($zone->getAttribute($config->ownerTypeColumn) === null && $zone->getAttribute($config->ownerIdColumn) === null) {
-                        if ($zone->exists) {
-                            throw new AuthorizationException('Cannot mutate global tax zones without explicit global context.');
-                        }
-
-                        if ($config->autoAssignOnCreate) {
-                            $zone->assignOwner($owner);
-                        }
-                    }
-
-                    if (! $zone->belongsToOwner($owner)) {
-                        throw new AuthorizationException('Cannot write tax zones outside the current owner scope.');
-                    }
-                }
-            }
-
-            if ($zone->exists && $zone->isDirty('country_id') && $zone->areas()->exists()) {
-                throw ValidationException::withMessages(['country_id' => 'Remove area associations before changing the jurisdiction country.']);
-            }
-
-            if (! in_array($zone->jurisdiction_level, ['national', 'state', 'county', 'city', 'district'], true)) {
-                throw ValidationException::withMessages(['jurisdiction_level' => 'Select a valid jurisdiction level.']);
-            }
-
-            if ($zone->is_additive && ($zone->country_id === null || $zone->is_default)) {
-                throw ValidationException::withMessages(['is_additive' => 'An additive jurisdiction must have exactly one country and cannot be the default zone.']);
-            }
-
-            if ($zone->is_additive && in_array($zone->jurisdiction_level, ['county', 'city', 'district'], true) && ! $zone->requires_jurisdiction_confirmation) {
-                throw ValidationException::withMessages(['requires_jurisdiction_confirmation' => 'Local jurisdictions require an authoritative jurisdiction decision.']);
-            }
-
-            self::assertCodeIsUnique($zone);
-        });
-
         static::saved(static function (): void {
             self::clearResolverCache();
         });
     }
 
+    protected function locksPersistedRowBeforeReferences(): bool
+    {
+        return true;
+    }
+
     protected function lockTaxReferences(): void
     {
+        $config = OwnerScopeConfigFactory::forModelClass(static::class);
+
+        if ($config->enabled) {
+            self::guardOwnedOwnerWrite($this, $config, 'save');
+            self::guardGlobalOwnerWrite($this, $config, 'save');
+
+            if (! $this->exists) {
+                self::assignOwnerOnCreate($this, $config);
+            }
+        }
+
         TaxGeographyReferenceLock::lockCountryAndState($this->country_id, $this->state_id, $this->getConnectionName());
+
+        if ($this->exists && $this->isDirty('country_id') && $this->areas()->exists()) {
+            throw ValidationException::withMessages(['country_id' => 'Remove area associations before changing the jurisdiction country.']);
+        }
+
+        if (! in_array($this->jurisdiction_level, ['national', 'state', 'county', 'city', 'district'], true)) {
+            throw ValidationException::withMessages(['jurisdiction_level' => 'Select a valid jurisdiction level.']);
+        }
+
+        if ($this->is_additive && ($this->country_id === null || $this->is_default)) {
+            throw ValidationException::withMessages(['is_additive' => 'An additive jurisdiction must have exactly one country and cannot be the default zone.']);
+        }
+
+        if ($this->is_additive && in_array($this->jurisdiction_level, ['county', 'city', 'district'], true) && ! $this->requires_jurisdiction_confirmation) {
+            throw ValidationException::withMessages(['requires_jurisdiction_confirmation' => 'Local jurisdictions require an authoritative jurisdiction decision.']);
+        }
+
+        self::assertCodeIsUnique($this);
     }
 
     protected function performDeleteOnModel(): void

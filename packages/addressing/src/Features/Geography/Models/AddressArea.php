@@ -9,7 +9,7 @@ use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
-use AIArmada\Addressing\Persistence\TransactionalDeletionModel;
+use AIArmada\Addressing\Persistence\GeographyDeletionModel;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Support\SpatialLocation;
@@ -48,7 +48,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * @property-read AddressCountry|null $country
  * @property-read AddressArea|null $parent
  */
-class AddressArea extends TransactionalDeletionModel
+class AddressArea extends GeographyDeletionModel
 {
     use HasFactory;
     use HasSpatialLocation;

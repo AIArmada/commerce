@@ -62,6 +62,7 @@ final readonly class SaveTaxZoneAction
 
                 $ids = array_values(array_unique($ids));
 
+                TaxGeographyReferenceLock::lockCountryAndState($record->country_id, $record->state_id, $record->getConnectionName());
                 TaxGeographyReferenceLock::lockAreas($ids, $record->country_id, $record->getConnectionName());
 
                 if ($record->exists && $record->isDirty('country_id')) {

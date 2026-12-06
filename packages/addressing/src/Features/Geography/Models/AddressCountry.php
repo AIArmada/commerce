@@ -6,7 +6,7 @@ namespace AIArmada\Addressing\Features\Geography\Models;
 
 use AIArmada\Addressing\Database\Factories\AddressCountryFactory;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
-use AIArmada\Addressing\Persistence\TransactionalDeletionModel;
+use AIArmada\Addressing\Persistence\GeographyDeletionModel;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
@@ -34,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $emojiU
  * @property array<string, string|null>|null $translations
  */
-class AddressCountry extends TransactionalDeletionModel
+class AddressCountry extends GeographyDeletionModel
 {
     use HasFactory;
     use HasUuids;

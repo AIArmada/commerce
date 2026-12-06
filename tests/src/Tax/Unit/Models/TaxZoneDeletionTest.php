@@ -500,3 +500,68 @@ it('guards direct tax area attachment after geography or zone deletion without d
     expect(fn () => $zone->areas()->attach($area->id))->toThrow(AuthorizationException::class)
         ->and(DB::table($areaTable)->where('tax_zone_id', $zone->id)->exists())->toBeFalse();
 });
+
+it('blocks bulk geography deletion and preserves model deletion protections', function (): void {
+    config(['tax.owner.enabled' => false]);
+
+    $country = TaxGeography::country('MY');
+    $state = TaxGeography::state('MY', '15');
+    $area = AddressArea::query()->where('source_id', 'my:state:wilayah-persekutuan-labuan')->firstOrFail();
+
+    $zone = app(SaveTaxZoneAction::class)->execute([
+        'name' => 'Protected references',
+        'code' => 'PROTECTED-BULK',
+        'country_id' => $country->id,
+        'state_id' => $state->id,
+        'area_ids' => [$area->id],
+    ]);
+
+    foreach ([$country, $state, $area] as $reference) {
+        expect(fn () => $reference->newQuery()->whereKey($reference->getKey())->delete())->toThrow(LogicException::class)
+            ->and(fn () => $reference->newQuery()->whereKey($reference->getKey())->forceDelete())->toThrow(LogicException::class)
+            ->and(fn () => $reference->newQuery()->truncate())->toThrow(LogicException::class)
+            ->and($reference->fresh())->not->toBeNull();
+    }
+
+    expect($zone->fresh())->not->toBeNull()
+        ->and($zone->areas()->whereKey($area->id)->exists())->toBeTrue();
+});
+
+it('guards quiet tax zone saves against cross-owner writes and changed record identity', function () use ($bindOwner): void {
+    config(['tax.owner.enabled' => true]);
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+
+    $bindOwner($owner);
+    $zone = TaxZone::factory()->create();
+    $second = TaxZone::factory()->create();
+
+    $bindOwner($other);
+    $zone->name = 'Unauthorized edit';
+
+    expect(fn () => $zone->saveQuietly())->toThrow(AuthorizationException::class);
+
+    $bindOwner($owner);
+    $zone->id = $second->id;
+
+    expect(fn () => $zone->saveQuietly())->toThrow(AuthorizationException::class)
+        ->and($second->fresh()->name)->not->toBe('Unauthorized edit');
+});
+
+it('rejects quiet jurisdiction country changes while coverage exists', function (): void {
+    config(['tax.owner.enabled' => false]);
+
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $zone = app(SaveTaxZoneAction::class)->execute([
+        'name' => 'Protected jurisdiction',
+        'code' => 'PROTECTED-QUIET-COUNTRY',
+        'country_id' => TaxGeography::country('MY')->id,
+        'area_ids' => [$area->id],
+    ]);
+
+    $zone->country_id = TaxGeography::country('US')->id;
+
+    expect(fn () => $zone->saveQuietly())->toThrow(ValidationException::class)
+        ->and($zone->fresh()->country_id)->toBe(TaxGeography::country('MY')->id)
+        ->and($zone->areas()->whereKey($area->id)->exists())->toBeTrue();
+});
