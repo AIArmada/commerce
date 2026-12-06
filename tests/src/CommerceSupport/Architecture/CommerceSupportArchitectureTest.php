@@ -149,7 +149,7 @@ it('keeps runtime database code free of unsupported database dialects', function
     $patterns = [
         '/\b(?:pdo_mysql|pdo_sqlite|pdo_sqlsrv|mysql|mariadb|sqlite|sqlsrv)\b/i',
         '/\b(?:mysql|mariadb|sqlite|sqlserver)(?:connection|grammar|connector|processor)\b/i',
-        '/\b(?:JSON_EXTRACT|JSON_UNQUOTE|JSON_CONTAINS|GROUP_CONCAT|DATE_FORMAT|STRFTIME|TIMESTAMPDIFF|FIND_IN_SET|IFNULL|UNIX_TIMESTAMP)\s*\(/i',
+        '/\b(?:JSON_EXTRACT|JSON_UNQUOTE|JSON_CONTAINS|JSON_SEARCH|JSON_TYPE|GROUP_CONCAT|DATE_FORMAT|STRFTIME|DATE_ADD|DATE_SUB|DATEDIFF|TIMESTAMPDIFF|FIND_IN_SET|IFNULL|UNIX_TIMESTAMP)\s*\(/i',
         '/\b(?:INSERT\s+IGNORE|ON\s+DUPLICATE\s+KEY)\b/i',
     ];
 
@@ -158,11 +158,15 @@ it('keeps runtime database code free of unsupported database dialects', function
 
     foreach ($directories as $directory) {
         foreach ($filesystem->allFiles($directory) as $file) {
-            if (preg_match('/\.php(?:\.stub)?$/', $file->getFilename()) !== 1) {
+            if (preg_match('/(?:\.php(?:\.stub)?|\.sql)$/', $file->getFilename()) !== 1) {
                 continue;
             }
 
             $contents = $file->getContents();
+
+            if (str_contains($file->getPathname(), '/database/migrations/') && preg_match('/->\s*json\s*\(/i', $contents) === 1) {
+                $violations[] = mb_substr($file->getPathname(), mb_strlen($repositoryPath) + 1) . ': non-JSONB migration column';
+            }
 
             foreach ($patterns as $pattern) {
                 if (preg_match($pattern, $contents, $matches) === 1) {
