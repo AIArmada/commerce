@@ -38,11 +38,12 @@ final readonly class RetryWebhookCalls implements WebhookRetries
             $query = WebhookRecord::query()
                 ->where('name', $provider)
                 ->whereNotNull('event_type')
+                ->where('event_type', '!=', '')
                 ->whereNull('processed_at');
 
-            if ($scope->enabled) {
-                $query->where($scope->ownerTypeColumn, $ownerType)
-                    ->where($scope->ownerIdColumn, $ownerId);
+            if ($scope->enabled || $ownerType !== null) {
+                $query->where('owner_type', $ownerType)
+                    ->where('owner_id', $ownerId);
             }
 
             $record = $query->lockForUpdate()->find($id);
@@ -127,7 +128,7 @@ final readonly class RetryWebhookCalls implements WebhookRetries
         if ($status === 'processing') {
             $updatedAt = $record->getAttribute('updated_at');
 
-            return $updatedAt instanceof DateTimeInterface && $updatedAt < $now->subMinutes($staleMinutes);
+            return $updatedAt instanceof DateTimeInterface && $updatedAt <= $now->subMinutes($staleMinutes);
         }
 
         if ($status !== 'failed') {

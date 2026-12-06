@@ -37,9 +37,9 @@ final readonly class RetainWebhookCalls implements WebhookRetention
             ->where('status', '!=', 'processing');
 
         $scope = OwnerScopeConfigFactory::fromConfig($ownerConfigKey);
-        if ($scope->enabled) {
-            $query->where($scope->ownerTypeColumn, $ownerType)
-                ->where($scope->ownerIdColumn, $ownerId);
+        if ($scope->enabled || $ownerType !== null) {
+            $query->where('owner_type', $ownerType)
+                ->where('owner_id', $ownerId);
         }
 
         if ($status !== 'all') {

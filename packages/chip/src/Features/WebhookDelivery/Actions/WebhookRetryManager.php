@@ -38,7 +38,7 @@ class WebhookRetryManager
 
     public function shouldRetry(Webhook $webhook): bool
     {
-        if ($webhook->event_type === null || $webhook->processed_at !== null) {
+        if ($webhook->event_type === null || $webhook->event_type === '' || $webhook->processed_at !== null) {
             return false;
         }
 
@@ -124,6 +124,8 @@ class WebhookRetryManager
         return Webhook::query()
             ->forOwner(OwnerContext::CURRENT, false)
             ->whereNotNull('event_type')
+            ->where('event_type', '!=', '')
+            ->whereNull('processed_at')
             ->where('retry_count', '<', $maxAttempts)
             ->where(function ($query) use ($now, $maxAttempts, $backoffSchedule, $staleCutoff): void {
                 $query->where('status', 'failed')
@@ -174,6 +176,6 @@ class WebhookRetryManager
         }
 
         return $updatedAt instanceof CarbonImmutable
-            && $updatedAt->lessThan(CarbonImmutable::now()->subMinutes(self::STALE_PROCESSING_MINUTES));
+            && $updatedAt->lessThanOrEqualTo(CarbonImmutable::now()->subMinutes(self::STALE_PROCESSING_MINUTES));
     }
 }

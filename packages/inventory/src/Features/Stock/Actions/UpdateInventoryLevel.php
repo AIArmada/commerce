@@ -48,8 +48,28 @@ final readonly class UpdateInventoryLevel
                 throw new RuntimeException('Inventory level has changed; reload it before adjusting stock.');
             }
 
-            if (array_key_exists('quantity_on_hand', $settings) && (int) $settings['quantity_on_hand'] < $record->quantity_reserved) {
-                throw new InvalidArgumentException('On-hand quantity cannot be less than reserved stock.');
+            if (array_key_exists('quantity_on_hand', $settings)) {
+                $quantity = $settings['quantity_on_hand'];
+
+                if (! is_int($quantity) && (! is_string($quantity) || ! ctype_digit($quantity))) {
+                    throw new InvalidArgumentException('On-hand quantity must be a non-negative integer.');
+                }
+
+                $newOnHand = filter_var(
+                    is_string($quantity) ? (ltrim($quantity, '0') ?: '0') : $quantity,
+                    FILTER_VALIDATE_INT,
+                    ['options' => ['min_range' => 0, 'max_range' => 2147483647]],
+                );
+
+                if ($newOnHand === false) {
+                    throw new InvalidArgumentException('On-hand quantity must be a non-negative PostgreSQL integer.');
+                }
+
+                if ($newOnHand < $record->quantity_reserved) {
+                    throw new InvalidArgumentException('On-hand quantity cannot be less than reserved stock.');
+                }
+
+                $settings['quantity_on_hand'] = $newOnHand;
             }
 
             if (! $this->levels->saveSettings($record, $settings)) {

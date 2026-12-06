@@ -485,7 +485,6 @@ it('does not return an unpersisted stock level when creation is cancelled', func
         ->and(app(InventoryService::class)->getLevel($item, $location->id))->toBeNull();
 });
 
-
 it('rejects direct model balance mutations and deletion outside owning actions', function (): void {
     $level = InventoryLevel::factory()->create(['quantity_on_hand' => 100, 'quantity_reserved' => 20]);
     $movements = InventoryMovement::query()->count();
@@ -506,4 +505,25 @@ it('deletes an empty unreferenced level through its owning action', function ():
 
     expect(app(DeleteInventoryLevel::class)->execute($level))->toBeTrue()
         ->and($level->fresh())->toBeNull();
+});
+
+it('rejects invalid on-hand quantities before persistence', function (mixed $quantity): void {
+    $level = InventoryLevel::factory()->create(['quantity_on_hand' => 100, 'quantity_reserved' => 0]);
+    $movements = InventoryMovement::query()->count();
+
+    expect(fn () => app(UpdateInventoryLevel::class)->execute($level, ['quantity_on_hand' => $quantity]))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($level->fresh()->quantity_on_hand)->toBe(100)
+        ->and(InventoryMovement::query()->count())->toBe($movements);
+})->with([null, true, 1.5, -1, 'invalid', '1.5', '-1', '2147483648', '999999999999999999999999']);
+
+it('normalizes a numeric on-hand string and records its adjustment', function (): void {
+    $level = InventoryLevel::factory()->create(['quantity_on_hand' => 100, 'quantity_reserved' => 0]);
+    $movements = InventoryMovement::query()->count();
+
+    $updated = app(UpdateInventoryLevel::class)->execute($level, ['quantity_on_hand' => '080']);
+
+    expect($updated->quantity_on_hand)->toBe(80)
+        ->and($level->fresh()->quantity_on_hand)->toBe(80)
+        ->and(InventoryMovement::query()->count())->toBe($movements + 1);
 });

@@ -12,8 +12,8 @@ use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfil
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
-use Illuminate\Http\Request;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -344,7 +344,6 @@ it('bounds provider identifiers without collapsing different long values', funct
         ->and(WebhookCall::query()->whereNotNull('event_id')->count())->toBe(2);
 });
 
-
 it('unlinks only the selected provider and owner order reference', function (): void {
     Schema::table('webhook_calls', function (Blueprint $table): void {
         $table->uuid('order_id')->nullable();
@@ -376,8 +375,8 @@ it('unlinks only the selected provider and owner order reference', function (): 
         ->and(DB::table('webhook_calls')->where('id', $rows[4])->value('order_id'))->toBe($orderId);
 });
 
-it('retains processing and unrelated provider or owner records', function (): void {
-    config(['commerce-support.owner.enabled' => true]);
+it('retains processing and unrelated provider or owner records', function (bool $enabled): void {
+    config(['commerce-support.owner.enabled' => $enabled]);
     $cutoff = CarbonImmutable::now()->subDays(30);
     $old = $cutoff->subDay();
     $rows = [];
@@ -403,11 +402,10 @@ it('retains processing and unrelated provider or owner records', function (): vo
         ->and($retention->delete('provider.status', 'commerce-support.owner', $cutoff, 'all', 'tenant', 'one'))->toBe(1)
         ->and(DB::table('webhook_calls')->where('id', $rows[0])->exists())->toBeFalse()
         ->and(DB::table('webhook_calls')->whereIn('id', array_slice($rows, 1))->count())->toBe(4);
-});
+})->with([true, false]);
 
-
-it('claims and finishes only an eligible retry for the selected provider and owner', function (): void {
-    config(['commerce-support.owner.enabled' => true]);
+it('claims and finishes only an eligible retry for the selected provider and owner', function (bool $enabled): void {
+    config(['commerce-support.owner.enabled' => $enabled]);
     $id = (int) DB::table('webhook_calls')->insertGetId([
         'name' => 'provider.status',
         'url' => 'https://example.test/webhook',
@@ -437,4 +435,46 @@ it('claims and finishes only an eligible retry for the selected provider and own
         ->and($row->claim_token)->toBeNull()
         ->and($row->retry_count)->toBe(1)
         ->and($row->owner_id)->toBe('one');
+})->with([true, false]);
+
+it('does not unlink orders when the optional webhook order column is absent', function (): void {
+    expect(Schema::hasColumn('webhook_calls', 'order_id'))->toBeFalse()
+        ->and(app(UnlinkWebhookOrder::class)->handle('carrier.status', (string) Str::uuid(), 'tenant', 'one'))->toBe(0);
+});
+
+it('does not consume a retry attempt for an empty event type', function (): void {
+    $id = (int) DB::table('webhook_calls')->insertGetId([
+        'name' => 'provider.status',
+        'url' => 'https://example.test/webhook',
+        'event_type' => '',
+        'status' => 'failed',
+        'retry_count' => 0,
+    ]);
+
+    expect(app(WebhookRetries::class)->claim('provider.status', 'commerce-support.owner', $id, null, null, [1 => 60], 30))->toBeNull();
+
+    $row = DB::table('webhook_calls')->where('id', $id)->first();
+    expect($row->status)->toBe('failed')
+        ->and($row->retry_count)->toBe(0)
+        ->and($row->claim_token)->toBeNull();
+});
+
+it('reclaims a processing webhook at the exact stale cutoff', function (): void {
+    $now = CarbonImmutable::now()->startOfSecond();
+    CarbonImmutable::setTestNow($now);
+
+    try {
+        $id = (int) DB::table('webhook_calls')->insertGetId([
+            'name' => 'provider.status',
+            'url' => 'https://example.test/webhook',
+            'event_type' => 'delivery.updated',
+            'status' => 'processing',
+            'retry_count' => 0,
+            'updated_at' => $now->subMinutes(30),
+        ]);
+
+        expect(app(WebhookRetries::class)->claim('provider.status', 'commerce-support.owner', $id, null, null, [1 => 60], 30))->not->toBeNull();
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
 });

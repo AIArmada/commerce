@@ -53,7 +53,9 @@ final readonly class InventoryLevelStore
     public function saveSettings(InventoryLevel $level, array $settings): bool
     {
         $old = $level->quantity_on_hand;
-        $saved = InventoryLevelWriteGuard::run($level, 'balance', fn (): bool => $level->update($settings));
+        $saved = array_key_exists('quantity_on_hand', $settings)
+            ? InventoryLevelWriteGuard::run($level, 'balance', fn (): bool => $level->update($settings))
+            : $level->update($settings);
 
         if ($saved && $old !== $level->quantity_on_hand) {
             $this->recordAdjustment($level, $old, $level->quantity_on_hand);

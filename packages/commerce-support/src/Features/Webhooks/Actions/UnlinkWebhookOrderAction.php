@@ -16,6 +16,12 @@ final readonly class UnlinkWebhookOrderAction implements UnlinkWebhookOrder
             throw new InvalidArgumentException('Webhook unlink requires a provider, order and complete owner identity.');
         }
 
+        $record = new WebhookRecord;
+
+        if (! $record->getConnection()->getSchemaBuilder()->hasColumn($record->getTable(), 'order_id')) {
+            return 0;
+        }
+
         return WebhookRecord::query()
             ->where('name', $provider)
             ->where('order_id', $orderId)
