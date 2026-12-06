@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\DeleteReports;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
@@ -14,6 +15,7 @@ use AIArmada\CommerceSupport\Features\UserPreferences\Models\NotificationPrefere
 use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 
@@ -227,13 +229,45 @@ it('requires deletion authorization independently of review permission and rolls
     Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor) && (string) $report->getKey() === $ids[0]);
 
     $delete = app(DeleteReports::class);
+    $deleting = 0;
+    Event::listen('eloquent.deleting: ' . Report::class, static function () use (&$deleting): void {
+        $deleting++;
+    });
 
     expect(fn () => $delete->execute($ids, $outsider))->toThrow(AuthorizationException::class)
         ->and(fn () => $delete->execute(array_reverse($ids), $actor))->toThrow(AuthorizationException::class)
         ->and(fn () => $delete->execute($ids, new User))->toThrow(InvalidArgumentException::class)
-        ->and(Report::query()->whereKey($ids)->count())->toBe(2);
+        ->and(Report::query()->whereKey($ids)->count())->toBe(2)
+        ->and($deleting)->toBe(0);
 
     Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor));
 
     expect($delete->execute($ids, $actor))->toBe(2);
+});
+
+it('serializes overlapping report deletion batches on PostgreSQL with persisted actors', function (): void {
+    ExtractionRaceDatabase::run('commerce-support', function (ExtractionRaceDatabase $race): void {
+        $migration = require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_reports_table.php.stub';
+        $migration->up();
+
+        $actor = User::factory()->create();
+        Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor));
+        $create = app(CreateReport::class);
+        $delete = app(DeleteReports::class);
+        $first = $create->execute($actor, $actor, ['report_type' => 'spam']);
+        $second = $create->execute($actor, $actor, ['report_type' => 'spam']);
+        $third = $create->execute($actor, $actor, ['report_type' => 'spam']);
+        $ids = [(string) $first->getKey(), (string) $second->getKey(), (string) $third->getKey()];
+        $actorId = (string) $actor->getKey();
+
+        expect(fn () => $race->onSecond(fn () => $delete->execute([$ids[0]], $actor)))->toThrow(InvalidArgumentException::class);
+
+        $race->blocked(
+            fn () => $delete->execute([$ids[1], $ids[0]], $actor),
+            fn () => $delete->execute([$ids[2], $ids[1]], User::query()->findOrFail($actorId)),
+        );
+        expect(Report::query()->whereKey([$ids[0], $ids[1]])->exists())->toBeFalse()
+            ->and(Report::query()->whereKey($ids[2])->exists())->toBeTrue();
+        expect($race->onSecond(fn () => $delete->execute([$ids[2], $ids[1]], User::query()->findOrFail($actorId))))->toBe(1);
+    });
 });
