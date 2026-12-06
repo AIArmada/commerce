@@ -8,10 +8,8 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
@@ -112,10 +110,6 @@ describe('VoucherUsage with Voucher Relationship', function (): void {
 describe('Voucher deletion usage lifecycle', function (): void {
     beforeEach(function (): void {
         config()->set('vouchers.owner.enabled', false);
-
-        Schema::table((new VoucherUsage)->getTable(), function (Blueprint $table): void {
-            $table->dropForeign(['voucher_id']);
-        });
     });
 
     it('cleans only the deleted voucher usage without a database cascade', function (): void {

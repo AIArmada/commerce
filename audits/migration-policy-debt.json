@@ -1,5 +1,3 @@
 {
-  "packages/tax/database/migrations/2001_05_01_000001_create_tax_zones_table.php": "e0cb7e410cc1df1cf82f951fc6c07740cb59beda",
-  "packages/vouchers/database/migrations/2002_05_01_000002_create_voucher_usage_table.php": "4d273c26ab1bce6d9f7f8f0ed8da5b86dc9f5760",
-  "packages/vouchers/database/migrations/2002_05_01_000003_create_voucher_wallets_table.php": "7e3766b1b863da559a399709560ee7623df4a858"
+  "packages/tax/database/migrations/2001_05_01_000001_create_tax_zones_table.php": "e0cb7e410cc1df1cf82f951fc6c07740cb59beda"
 }

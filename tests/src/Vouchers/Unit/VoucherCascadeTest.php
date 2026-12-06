@@ -13,7 +13,6 @@ use Akaunting\Money\Money;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -39,12 +38,8 @@ it('cleans voucher usage and wallet rows through the application lifecycle witho
             (require $file)->up();
         }
 
-        Schema::table((new VoucherUsage)->getTable(), function (Blueprint $table): void {
-            $table->dropForeign(['voucher_id']);
-        });
-        Schema::table((new VoucherWallet)->getTable(), function (Blueprint $table): void {
-            $table->dropForeign(['voucher_id']);
-        });
+        expect(Schema::getForeignKeys((new VoucherUsage)->getTable()))->toBe([])
+            ->and(Schema::getForeignKeys((new VoucherWallet)->getTable()))->toBe([]);
 
         $voucher = Voucher::create([
             'code' => 'CASCADEDELETE',
@@ -116,12 +111,6 @@ function withVoucherDeletionConnections(Closure $test): void
 
         foreach (glob(dirname(__DIR__, 4) . '/packages/vouchers/database/migrations/*.php') as $file) {
             (require $file)->up();
-        }
-
-        foreach ([(new VoucherUsage)->getTable(), (new VoucherWallet)->getTable()] as $tableName) {
-            $first->getSchemaBuilder()->table($tableName, function (Blueprint $table): void {
-                $table->dropForeign(['voucher_id']);
-            });
         }
 
         $second->statement("SET lock_timeout = '500ms'");
