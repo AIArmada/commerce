@@ -7,12 +7,11 @@ namespace AIArmada\Chip\Features\WebhookDelivery\Actions;
 use AIArmada\Chip\Actions\DispatchChipWebhookAction;
 use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
-use AIArmada\CommerceSupport\Features\Webhooks\Actions\ProcessWebhookCallAction;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetries;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -34,11 +33,12 @@ class WebhookRetryManager
 
     public function __construct(
         protected DispatchChipWebhookAction $dispatchAction,
+        private readonly WebhookRetries $retries,
     ) {}
 
     public function shouldRetry(Webhook $webhook): bool
     {
-        if ($webhook->event_type === null || $webhook->processed_at !== null) {
+        if ($webhook->event_type === null || $webhook->event_type === '' || $webhook->processed_at !== null) {
             return false;
         }
 
@@ -62,92 +62,54 @@ class WebhookRetryManager
 
     public function retry(Webhook $webhook): WebhookResult
     {
-        $retryOwner = OwnerContext::resolve();
+        $scopeEnabled = OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled;
+        $retryOwner = $scopeEnabled ? OwnerContext::resolve() : null;
 
-        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
+        if ($scopeEnabled) {
             OwnerContext::assertResolvedOrExplicitGlobal($retryOwner);
         }
 
-        $executeRetry = function () use ($webhook, $retryOwner): WebhookResult {
-            $claimed = DB::transaction(function () use ($webhook): ?Webhook {
-                $current = Webhook::query()->forOwner(OwnerContext::CURRENT, false)->whereNotNull('event_type')->lockForUpdate()->find($webhook->getKey());
+        $claim = $this->retries->claim(
+            Webhook::WEBHOOK_NAME,
+            'chip.owner',
+            (int) $webhook->getKey(),
+            $retryOwner?->getMorphClass(),
+            $retryOwner === null ? null : (string) $retryOwner->getKey(),
+            $this->backoffSchedule,
+            self::STALE_PROCESSING_MINUTES,
+        );
 
-                if (! $current instanceof Webhook || ! $this->shouldRetry($current) || ! $this->isEligibleForRetry($current, CarbonImmutable::now())) {
-                    return null;
-                }
+        if ($claim === null) {
+            return WebhookResult::skipped('Webhook is no longer eligible for retry.');
+        }
 
-                $current->forceFill([
-                    'status' => 'processing',
-                    'claim_token' => (string) Str::uuid(),
-                    'retry_count' => $current->retry_count + 1,
-                    'last_retry_at' => CarbonImmutable::now(),
-                ])->save();
+        $startedAt = hrtime(true);
 
-                return $current;
-            });
-
-            if ($claimed === null) {
-                return WebhookResult::skipped('Webhook is no longer eligible for retry.');
+        try {
+            if ($claim->eventType === '') {
+                throw new InvalidArgumentException('Webhook event type is missing.');
             }
 
-            $webhook = $claimed;
-            $startedAt = hrtime(true);
+            $result = $this->dispatchAction->execute($claim->eventType, $claim->payload, $retryOwner);
+            $elapsed = (hrtime(true) - $startedAt) / 1_000_000;
+            $message = $result->isFailed() ? Str::limit($result->message ?? 'Webhook dispatch failed.', 2000) : null;
+            $saved = $this->retries->finish($claim, $result->isFailed() ? WebhookResult::class : null, $message, [
+                'processed' => ! $result->isFailed(),
+                'last_error' => $message,
+                'processing_time_ms' => $elapsed,
+            ]);
 
-            try {
-                $payload = is_array($webhook->payload) ? $webhook->payload : [];
-                $eventType = $webhook->event_type;
+            return $saved ? $result : WebhookResult::skipped('Webhook claim has been superseded.');
+        } catch (Throwable $e) {
+            $message = Str::limit($e->getMessage(), 2000);
+            $saved = $this->retries->finish($claim, $e::class, $message, [
+                'processed' => false,
+                'last_error' => $message,
+                'processing_time_ms' => (hrtime(true) - $startedAt) / 1_000_000,
+            ]);
 
-                if ($eventType === null || $eventType === '') {
-                    throw new InvalidArgumentException('Webhook event type is missing.');
-                }
-
-                $result = $this->dispatchAction->execute($eventType, $payload, $retryOwner ?? null);
-
-                $elapsed = (hrtime(true) - $startedAt) / 1_000_000;
-                $message = Str::limit($result->message ?? 'Webhook dispatch failed.', 2000);
-                $saved = ProcessWebhookCallAction::finishClaim($webhook, $result->isFailed() ? [
-                    'status' => 'failed',
-                    'processed' => false,
-                    'failed_at' => CarbonImmutable::now(),
-                    'last_error' => $message,
-                    'exception' => ['class' => WebhookResult::class, 'message' => $message],
-                    'processing_time_ms' => $elapsed,
-                ] : [
-                    'status' => 'processed',
-                    'processed' => true,
-                    'processed_at' => CarbonImmutable::now(),
-                    'failed_at' => null,
-                    'last_error' => null,
-                    'exception' => null,
-                    'processing_time_ms' => $elapsed,
-                ]);
-
-                if (! $saved) {
-                    return WebhookResult::skipped('Webhook claim has been superseded.');
-                }
-
-                return $result;
-
-            } catch (Throwable $e) {
-                $message = Str::limit($e->getMessage(), 2000);
-                $saved = ProcessWebhookCallAction::finishClaim($webhook, [
-                    'status' => 'failed',
-                    'processed' => false,
-                    'failed_at' => CarbonImmutable::now(),
-                    'last_error' => $message,
-                    'exception' => ['class' => $e::class, 'message' => $message],
-                    'processing_time_ms' => (hrtime(true) - $startedAt) / 1_000_000,
-                ]);
-
-                if (! $saved) {
-                    return WebhookResult::skipped('Webhook claim has been superseded.');
-                }
-
-                return WebhookResult::failed($e->getMessage());
-            }
-        };
-
-        return $executeRetry();
+            return $saved ? WebhookResult::failed($e->getMessage()) : WebhookResult::skipped('Webhook claim has been superseded.');
+        }
     }
 
     /**
@@ -163,6 +125,8 @@ class WebhookRetryManager
         return Webhook::query()
             ->forOwner(OwnerContext::CURRENT, false)
             ->whereNotNull('event_type')
+            ->where('event_type', '!=', '')
+            ->whereNull('processed_at')
             ->where('retry_count', '<', $maxAttempts)
             ->where(function ($query) use ($now, $maxAttempts, $backoffSchedule, $staleCutoff): void {
                 $query->where('status', 'failed')
@@ -213,22 +177,6 @@ class WebhookRetryManager
         }
 
         return $updatedAt instanceof CarbonImmutable
-            && $updatedAt->lessThan(CarbonImmutable::now()->subMinutes(self::STALE_PROCESSING_MINUTES));
-    }
-
-    private function isEligibleForRetry(Webhook $webhook, CarbonImmutable $now): bool
-    {
-        if ($webhook->status === 'processing') {
-            return $this->isStaleProcessingClaim($webhook);
-        }
-
-        if ($webhook->last_retry_at === null) {
-            return true;
-        }
-
-        $nextEligibleAt = CarbonImmutable::parse($webhook->last_retry_at)
-            ->addSeconds($this->getNextRetryDelay($webhook));
-
-        return $nextEligibleAt->lessThanOrEqualTo($now);
+            && $updatedAt->lessThanOrEqualTo(CarbonImmutable::now()->subMinutes(self::STALE_PROCESSING_MINUTES));
     }
 }

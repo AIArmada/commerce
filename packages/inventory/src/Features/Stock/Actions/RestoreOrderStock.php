@@ -61,14 +61,8 @@ final readonly class RestoreOrderStock implements RestoreOrderStockContract
                     ->firstOrFail();
 
                 $before = $level->quantity_on_hand;
-                $level->suppressLedgerAudit = true;
-
-                try {
-                    if (! $level->update(['quantity_on_hand' => $before + $movement->quantity])) {
-                        throw new RuntimeException('Inventory balance update was cancelled.');
-                    }
-                } finally {
-                    $level->suppressLedgerAudit = false;
+                if (! $this->levels->saveBalances($level, $before + $movement->quantity, $level->quantity_reserved)) {
+                    throw new RuntimeException('Inventory balance update was cancelled.');
                 }
 
                 $receipt = InventoryMovement::create([
