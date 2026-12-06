@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Events\Features\Catalog\Actions\SyncEventReferencesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
 use AIArmada\Events\Features\Catalog\Models\EventLink;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 
 it('synchronizes explicitly selected content groups without modifying another event scope', function (): void {
@@ -41,4 +43,20 @@ it('creates a pending submission with the actual persisted occurrence identity',
         ->and($submission->event_session_id)->toBeNull()
         ->and($submission->status->getValue())->toBe('pending')
         ->and($submission->submission_data)->toBe(['notes' => 'review']);
+});
+
+it('does not publish or delete private references during public reference synchronization', function (): void {
+    config()->set('events.owner.enabled', false);
+
+    $event = Event::factory()->create();
+    $reference = Event::factory()->create();
+    $writer = app(SyncEventReferencesAction::class);
+    $writer->handle($event, Event::class, [$reference->id], 'related_event', 'private');
+    $private = EventReference::query()->where('event_id', $event->id)->sole();
+
+    $writer->handle($event, Event::class, [$reference->id], 'related_event', 'public');
+    $writer->handle($event, Event::class, [], 'related_event', 'public');
+
+    expect(EventReference::query()->where('event_id', $event->id)->sole()->id)->toBe($private->id)
+        ->and($private->refresh()->visibility)->toBe('private');
 });

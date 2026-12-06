@@ -32,12 +32,24 @@ final readonly class FreezeCheckoutIntentAction
             $metadata = $locked->payment_data ?? [];
             $context = ['checkout_actor' => ['type' => $data->actorType, 'id' => $data->actorId], ...$data->context];
 
+            $alreadyFrozen = array_key_exists('checkout_actor', $metadata);
+
+            if ($alreadyFrozen && (! $this->sameValue($locked->billing_data ?? [], $data->billing) || $locked->selected_payment_gateway !== $data->paymentGateway)) {
+                throw new RuntimeException('Checkout billing or gateway is already frozen with different values.');
+            }
+
             foreach ($context as $key => $value) {
-                if (array_key_exists($key, $metadata) && $metadata[$key] !== $value) {
+                if (($alreadyFrozen && ! array_key_exists($key, $metadata)) || (array_key_exists($key, $metadata) && ! $this->sameValue($metadata[$key], $value))) {
                     throw new RuntimeException('Checkout intent metadata is already frozen with different values.');
                 }
 
                 $metadata[$key] = $value;
+            }
+
+            if ($alreadyFrozen) {
+                CheckoutSessionStore::syncFromLocked($session, $locked);
+
+                return;
             }
 
             CheckoutSessionStore::persist($locked, [
@@ -48,5 +60,23 @@ final readonly class FreezeCheckoutIntentAction
 
             CheckoutSessionStore::syncFromLocked($session, $locked);
         });
+    }
+    private function sameValue(mixed $left, mixed $right): bool
+    {
+        if ($left === $right) {
+            return true;
+        }
+
+        if (! is_array($left) || ! is_array($right) || count($left) !== count($right)) {
+            return false;
+        }
+
+        foreach ($left as $key => $value) {
+            if (! array_key_exists($key, $right) || ! $this->sameValue($value, $right[$key])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

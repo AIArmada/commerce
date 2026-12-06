@@ -59,6 +59,7 @@ final readonly class SyncEventReferencesAction
                 'event_session_id' => $resolved['session_id'],
                 'referenceable_type' => $model->getMorphClass(),
                 'reference_type' => $referenceType,
+                'visibility' => $visibility,
             ];
 
             $rows = EventReference::query()->where($key)->orderBy('id')->lockForUpdate()->get();
@@ -66,7 +67,7 @@ final readonly class SyncEventReferencesAction
 
             foreach ($ids as $position => $id) {
                 $row = $rows->firstWhere('referenceable_id', $id) ?? new EventReference($key + ['referenceable_id' => $id]);
-                $row->fill(['visibility' => $visibility, 'sort_order' => $position]);
+                $row->fill(['sort_order' => $position]);
 
                 if ($row->isDirty() && ! $row->save()) {
                     throw new RuntimeException('Event reference persistence was cancelled.');

@@ -32,3 +32,5 @@ Temporary tracking for the complete implementation contract in this branch's pul
 - W5-C4: reused RegistrationMode/PricingMode enums; platform policy rejects non-free walk-in and invalid configured pricing mode without fallback. Host catalog/presentation gating remains distinct. Added mode policy tests. Verification pending.
 
 - Base sync: three-way recursive tree comparison of creation base 9d81c4696d922adf5cedccfedf473a03a3afa57f, target e5a86e2f45dbc4ef1b131e0181e2eb3dd3932e15, and branch 8ef854cc9ccfd4635605fcf93dffad9de04c3488 found 123 target changes and zero overlapping divergent changes. Adopted all target changes with actual merge parents. #99 remains unmerged; final dependency synchronization still pending.
+
+- Hardened exact reference synchronization by including visibility in the identity (public writes cannot disclose/delete private links). Checkout freeze replays now reject altered billing/gateway or metadata and compare JSON values independent of JSONB object key order, with no replay write. Added regression tests. Full verification pending.
