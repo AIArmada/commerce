@@ -44,14 +44,24 @@ it('summarizes usage with aggregates instead of hydrating every row', function (
     recordTimelineUsage($voucher, 50000, $anna, 30);
     recordTimelineUsage($voucher, 30000, $anna, 20);
     recordTimelineUsage($voucher, 20000, $bob, 10);
+    recordTimelineUsage($voucher, 0, null, 5);
+    VoucherUsage::query()->create([
+        'voucher_id' => $voucher->id,
+        'discount_amount' => 0,
+        'currency' => 'MYR',
+        'channel' => VoucherUsage::CHANNEL_API,
+        'redeemed_by_type' => 'another-redeemer-type',
+        'redeemed_by_id' => $anna->getKey(),
+        'used_at' => now()->subMinute(),
+    ]);
 
     $widget = app(VoucherUsageTimelineWidget::class);
     $widget->record = $voucher;
 
     $stats = $widget->getSummaryStats();
 
-    expect($stats['total_redemptions'])->toBe(3)
-        ->and($stats['unique_customers'])->toBe(2)
+    expect($stats['total_redemptions'])->toBe(5)
+        ->and($stats['unique_customers'])->toBe(3)
         ->and($stats['total_savings'])->toContain('1,000');
 });
 

@@ -118,7 +118,7 @@ Monitor active cart allocations.
 
 ## Inventory Batches
 
-Track lot/batch numbers with expiry management.
+Track lot/batch numbers with expiry management. The inventory-level selector matches UUIDs, inventoryable types and location names using PostgreSQL case-insensitive literal substring search.
 
 ### Features
 

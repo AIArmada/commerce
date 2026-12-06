@@ -48,8 +48,8 @@ return new class extends Migration
             $table->unique('global_code_key', 'promotions_global_code_unique');
         });
 
-        Schema::create((string) config('promotions.database.tables.promotionables', 'promotionables'), function (Blueprint $table) use ($promotionTable): void {
-            $table->foreignUuid('promotion_id')->constrained($promotionTable)->cascadeOnDelete();
+        Schema::create((string) config('promotions.database.tables.promotionables', 'promotionables'), function (Blueprint $table): void {
+            $table->uuid('promotion_id');
             $table->uuidMorphs('promotionable');
 
             $table->primary(['promotion_id', 'promotionable_id', 'promotionable_type']);

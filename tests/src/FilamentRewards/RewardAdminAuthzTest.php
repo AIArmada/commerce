@@ -556,6 +556,8 @@ it('restricts owner picker search labels and submitted identities to the active 
     OwnerContext::withOwner($owner, function () use ($query, $owner, $other): void {
         expect($query->options())->not->toHaveKey('platform')
             ->and($query->search('member', null))->toBe([(string) $owner->getKey() => 'Current Owner'])
+            ->and($query->search('member', 'current owner'))->toBe([(string) $owner->getKey() => 'Current Owner'])
+            ->and($query->search('member', '%_'))->toBe([])
             ->and($query->search('member', 'Foreign'))->toBe([])
             ->and($query->label('member', (string) $other->getKey()))->toBeNull()
             ->and($query->find('member', (string) $other->getKey()))->toBeNull()

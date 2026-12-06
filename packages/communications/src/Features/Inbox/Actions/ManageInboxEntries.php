@@ -306,10 +306,10 @@ final class ManageInboxEntries
                 foreach (array_chunk($ids, 100) as $batch) {
                     $selected = (clone $query)->whereKey($batch);
                     $found = $lock
-                        ? $selected->orderBy($canonical->getKeyName())->lockForUpdate()->pluck($canonical->getKeyName())->count()
+                        ? $selected->orderBy($canonical->getKeyName())->lockForUpdate()->pluck($canonical->getKeyName())->all()
                         : $selected->count();
 
-                    if ($found !== count($batch)) {
+                    if ((is_array($found) ? count($found) : $found) !== count($batch)) {
                         throw new AuthorizationException('Inbox references must belong to the current owner scope.');
                     }
                 }

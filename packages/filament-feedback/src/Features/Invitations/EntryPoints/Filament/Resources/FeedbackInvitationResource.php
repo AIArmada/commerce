@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Invitations\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Feedback\Enums\FeedbackInvitationStatus;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use AIArmada\Feedback\Features\Invitations\Models\FeedbackInvitation;
@@ -51,7 +52,7 @@ final class FeedbackInvitationResource extends Resource
                     ->label('Form')
                     ->searchable(query: static fn (Builder $query, string $search): Builder => $query->whereIn(
                         $query->getModel()->qualifyColumn('feedback_form_id'),
-                        OwnerUiScope::apply(FeedbackForm::query(), includeGlobal: false)->select('id')->where('name', 'like', '%' . $search . '%'),
+                        LikeSearch::whereLike(OwnerUiScope::apply(FeedbackForm::query(), includeGlobal: false)->select('id'), 'name', LikeSearch::contains($search)),
                     )),
                 Tables\Columns\TextColumn::make('email')
                     ->searchable(),

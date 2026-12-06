@@ -50,6 +50,13 @@ it('routes to verified destinations ahead of unverified ones and protects recipi
             'is_primary' => true,
         ]);
 
+        $action->create($recipient, [
+            'channel' => 'mail',
+            'address' => 'older-verified@example.com',
+            'verified_at' => now()->subDay(),
+            'is_primary' => true,
+        ]);
+
         expect($verified->recipient_id)->toBe($recipient->getKey())
             ->and(app(DestinationResolver::class)->resolve($recipient, 'mail')?->destination)->toBe('verified@example.com');
 
@@ -278,7 +285,7 @@ it('batches typed preferences with bounded reads and rolls back a vetoed write',
             $connection->flushQueryLog();
         }
 
-        $reads = array_filter($queries, static fn (array $query): bool => str_starts_with(mb_strtolower(ltrim($query['query'])), 'select'));
+        $reads = array_filter($queries, static fn (array $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query['query'])), 'select'));
         expect($created)->toHaveCount(20)
             ->and(count($reads))->toBeLessThanOrEqual(4)
             ->and($action->ensureMany($recipient, $writes)[0]->getKey())->toBe($created[0]->getKey())
@@ -323,7 +330,7 @@ it('restores routing destinations with bounded reads and idempotent duplicate ha
                 $connection->flushQueryLog();
             }
 
-            $reads = array_filter($queries, static fn (array $query): bool => str_starts_with(mb_strtolower(ltrim($query['query'])), 'select'));
+            $reads = array_filter($queries, static fn (array $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query['query'])), 'select'));
             expect(count($reads))->toBeLessThanOrEqual(4)
                 ->and($routing->snapshot($recipient)->destinations)->toHaveCount(20);
         }

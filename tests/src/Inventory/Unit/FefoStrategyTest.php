@@ -46,10 +46,19 @@ describe('FefoStrategy', function (): void {
             'expires_at' => now()->addDays(10),
         ]);
 
+        $noExpiry = InventoryBatch::factory()->create([
+            'inventoryable_type' => $this->item->getMorphClass(),
+            'inventoryable_id' => $this->item->getKey(),
+            'location_id' => $this->location->id,
+            'quantity_on_hand' => 10,
+            'quantity_reserved' => 0,
+            'status' => BatchStatus::Active->value,
+            'expires_at' => null,
+        ]);
+
         $order = $this->strategy->getRecommendedOrder($this->item);
 
-        expect($order)->toHaveCount(2);
-        expect($order->modelKeys())->toBe([$batch2->id, $batch1->id]);
+        expect($order->modelKeys())->toBe([$batch2->id, $batch1->id, $noExpiry->id]);
     });
 
     it('uses the same expiry and available quantity constraints for allocation and fulfillment', function (): void {

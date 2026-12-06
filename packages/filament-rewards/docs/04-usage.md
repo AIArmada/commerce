@@ -8,7 +8,7 @@ title: Filament rewards usage
 
 Create program families from the list page: family key, title, mode, owner (or platform for a global program), and purpose. Versions, readiness, and activation run through the core actions from the program view page, including a qualification preview sandbox.
 
-Only staff panel users may open the create page. The submitted owner alias is re-resolved server-side against `filament-rewards.owners.types` and the referenced record is loaded before the core action runs — the handler never trusts the posted alias or id, and an unconfigured alias or missing record fails on `owner_record_id` with no row written. Platform programs are the only owner-less form.
+Only staff panel users may open the create page. The submitted owner alias is re-resolved server-side against `filament-rewards.owners.types` and the referenced record is loaded before the core action runs — the handler never trusts the posted alias or id, and an unconfigured alias or missing record fails on `owner_record_id` with no row written. Platform programs are the only owner-less form. The owner picker searches the configured name column case-insensitively, treating wildcard characters literally and retaining the active owner boundary.
 
 Publishing a version uses repeaters for component variants and milestone
 levels. A component variant specifies its eligible outcomes and beneficiary

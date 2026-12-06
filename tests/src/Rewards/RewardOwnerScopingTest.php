@@ -928,7 +928,7 @@ it('bounds program directory searches and treats wildcard characters literally w
 
     OwnerContext::withOwner($owner, static function () use ($directory, $literal, $foreign): void {
         expect($directory->options('Directory'))->toHaveCount(25)
-            ->and($directory->options('100%_'))->toBe([(string) $literal->getKey() => $literal->title])
+            ->and($directory->options('directory 100%_'))->toBe([(string) $literal->getKey() => $literal->title])
             ->and($directory->title((string) $foreign->getKey()))->toBeNull();
     });
 });
