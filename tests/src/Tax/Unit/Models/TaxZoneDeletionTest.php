@@ -474,3 +474,30 @@ it('rejects missing country and state references on normal and quiet tax zone sa
     expect(fn () => $quiet ? $zone->saveQuietly() : $zone->save())->toThrow(ValidationException::class)
         ->and(TaxZone::query()->where('code', 'INVALID-GEOGRAPHY')->exists())->toBeFalse();
 })->with([false, true]);
+
+it('guards direct tax area attachment after geography or zone deletion without database foreign keys', function (): void {
+    config(['tax.owner.enabled' => false]);
+
+    $areaTable = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    Schema::table($areaTable, function (Blueprint $table): void {
+        $table->dropForeign(['tax_zone_id']);
+        $table->dropForeign(['address_area_id']);
+    });
+
+    $country = TaxGeography::country('MY');
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $zone = TaxZone::factory()->create(['country_id' => $country->id]);
+    $other = TaxZone::factory()->create(['country_id' => $country->id]);
+
+    expect(fn () => $zone->areas()->attach((string) Str::uuid()))->toThrow(ValidationException::class)
+        ->and(fn () => $zone->areas()->attach($area->id, ['tax_zone_id' => $other->id]))->toThrow(AuthorizationException::class);
+
+    $zone->areas()->attach($area->id);
+
+    expect($zone->areas()->whereKey($area->id)->exists())->toBeTrue()
+        ->and($other->areas()->exists())->toBeFalse()
+        ->and($zone->deleteQuietly())->toBeTrue();
+
+    expect(fn () => $zone->areas()->attach($area->id))->toThrow(AuthorizationException::class)
+        ->and(DB::table($areaTable)->where('tax_zone_id', $zone->id)->exists())->toBeFalse();
+});

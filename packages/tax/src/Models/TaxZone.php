@@ -19,6 +19,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Actions\CascadeTaxZoneDeletionAction;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Database\Factories\TaxZoneFactory;
+use AIArmada\Tax\Persistence\TaxZoneAreaPivot;
 use AIArmada\Tax\Persistence\TaxZoneBuilder;
 use AIArmada\Tax\Persistence\TaxZoneDeletionModel;
 use AIArmada\Tax\Queries\TaxGeographyReferenceLock;
@@ -148,10 +149,10 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
         return $this->belongsTo(ModelResolver::stateClass(), 'state_id');
     }
 
-    /** @return BelongsToMany<AddressArea, $this> */
+    /** @return BelongsToMany<AddressArea, $this, TaxZoneAreaPivot, 'pivot'> */
     public function areas(): BelongsToMany
     {
-        return $this->belongsToMany(ModelResolver::areaClass(), (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'), 'tax_zone_id', 'address_area_id');
+        return $this->belongsToMany(ModelResolver::areaClass(), (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'), 'tax_zone_id', 'address_area_id')->using(TaxZoneAreaPivot::class);
     }
 
     /**

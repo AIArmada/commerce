@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -533,6 +534,38 @@ it('holds shared locks on tax geography references until the zone transaction en
         expect(AddressCountry::query()->whereKey($country->id)->lockForUpdate()->first()?->getKey())->toBe($country->id)
             ->and(State::query()->whereKey($state->id)->lockForUpdate()->first()?->getKey())->toBe($state->id)
             ->and(TaxZone::query()->whereKey($zone->id)->exists())->toBeTrue();
+    } finally {
+        taxPostgresTeardown($context);
+    }
+});
+
+it('holds the area lock across a direct tax coverage attachment transaction', function (): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first, $second] = $context;
+        $country = AddressCountry::factory()->create(['iso2' => 'MY']);
+        $area = AddressArea::factory()->create(['country_id' => $country->id, 'country_code' => 'MY']);
+        $zone = TaxZone::factory()->create(['country_id' => $country->id]);
+        $areaTable = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+
+        Schema::table($areaTable, function (Blueprint $table): void {
+            $table->dropForeign(['tax_zone_id']);
+            $table->dropForeign(['address_area_id']);
+        });
+
+        $first->beginTransaction();
+        $zone->areas()->attach($area->id);
+        DB::setDefaultConnection('tax_pg_second');
+        $second->statement("SET lock_timeout = '500ms'");
+
+        expect(fn () => AddressArea::query()->whereKey($area->id)->lockForUpdate()->first())
+            ->toThrow(QueryException::class, '55P03');
+
+        $first->commit();
+
+        expect(AddressArea::query()->whereKey($area->id)->lockForUpdate()->first()?->getKey())->toBe($area->id)
+            ->and($second->table($areaTable)->where('tax_zone_id', $zone->id)->where('address_area_id', $area->id)->exists())->toBeTrue();
     } finally {
         taxPostgresTeardown($context);
     }
