@@ -30,6 +30,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
+final class RecipientSnapshotIntegerOwner extends Model
+{
+    protected $keyType = 'int';
+
+    public function getMorphClass(): string
+    {
+        return 'integer-owner';
+    }
+}
+
 it('routes to verified destinations ahead of unverified ones and protects recipient identity', function (): void {
     $recipient = User::factory()->create();
     $other = User::factory()->create();
@@ -103,15 +113,7 @@ it('preserves manually managed email destinations when synchronizing account ema
 
 it('normalizes integer owner keys without accepting missing or foreign owner identity', function (): void {
     $recipient = User::factory()->create();
-    $owner = new class extends Model
-    {
-        protected $keyType = 'int';
-
-        public function getMorphClass(): string
-        {
-            return 'integer-owner';
-        }
-    };
+    $owner = new RecipientSnapshotIntegerOwner;
     $owner->setRawAttributes(['id' => 42], true);
     $config = new OwnerScopeConfig(enabled: true);
     $guard = app(RecipientSnapshotRowGuard::class);
