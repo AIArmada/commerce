@@ -180,9 +180,7 @@ it('reopens a report without erasing the original terminal timestamp', function 
         ->and($report->fresh()->last_state_change_at)->not->toBeNull();
 });
 
-class HostWorkflowReport extends Report
-{
-}
+class HostWorkflowReport extends Report {}
 
 it('uses the host report model for creation and authorized transitions', function (): void {
     app()->bind(Report::class, HostWorkflowReport::class);
