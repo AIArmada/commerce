@@ -29,19 +29,20 @@ final readonly class DeleteReports
         sort($ids, SORT_STRING);
 
         return $model->getConnection()->transaction(function () use ($model, $ids, $actor): int {
-            $batches = array_chunk($ids, 100);
+            $authorizedIds = [];
 
-            foreach ($batches as $batch) {
+            foreach (array_chunk($ids, 100) as $batch) {
                 $reports = $model->newQuery()->whereKey($batch)->orderBy('id')->lockForUpdate()->get();
 
                 foreach ($reports as $report) {
                     $this->gate->forUser($actor)->authorize('commerce-support.delete-report', $report);
+                    $authorizedIds[] = (string) $report->getKey();
                 }
             }
 
             $deleted = 0;
 
-            foreach ($batches as $batch) {
+            foreach (array_chunk($authorizedIds, 100) as $batch) {
                 $reports = $model->newQuery()->whereKey($batch)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
                 foreach ($batch as $id) {
