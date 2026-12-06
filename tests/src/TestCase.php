@@ -15,11 +15,11 @@ use AIArmada\Cart\Facades\Cart;
 use AIArmada\Checkout\CheckoutServiceProvider;
 use AIArmada\Chip\ChipServiceProvider;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\LazyDefaultOwnerResolver;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use AIArmada\CommerceSupport\SupportServiceProvider;
-use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Communications\CommunicationsServiceProvider;
 use AIArmada\Contacting\ContactingServiceProvider;
 use AIArmada\Customers\CustomersServiceProvider;
@@ -122,13 +122,7 @@ abstract class TestCase extends Orchestra
 
     private function bindDefaultOwnerResolver(): void
     {
-        $owner = User::query()->create([
-            'name' => 'Default Owner',
-            'email' => 'default-owner@example.com',
-            'password' => 'secret',
-        ]);
-
-        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+        app()->instance(OwnerResolverInterface::class, new LazyDefaultOwnerResolver);
     }
 
     protected function getPackageProviders($app): array

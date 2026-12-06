@@ -36,8 +36,10 @@ use AIArmada\Commerce\Tests\Inventory\InventoryTestCase;
 use AIArmada\Commerce\Tests\Jnt\JntTestCase;
 use AIArmada\Commerce\Tests\Persons\PersonsTestCase;
 use AIArmada\Commerce\Tests\Products\ProductsTestCase;
+use AIArmada\Commerce\Tests\Support\LazyDefaultOwnerResolver;
 use AIArmada\Commerce\Tests\Tax\TaxTestCase;
 use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -323,6 +325,17 @@ function createUserWithRoles(array $roles = []): User
     });
 
     return $user;
+}
+
+function defaultTestOwner(): User
+{
+    $resolver = app(OwnerResolverInterface::class);
+
+    if (! $resolver instanceof LazyDefaultOwnerResolver) {
+        throw new LogicException('The lazy default owner resolver is not bound.');
+    }
+
+    return $resolver->owner();
 }
 
 function createSampleCartData(): array
