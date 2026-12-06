@@ -201,6 +201,8 @@ it('updates report content and actor associations only through the authorized wr
 
     expect(fn () => app(UpdateReport::class)->execute($id, $outsider, $reporter, null, ['report_type' => 'other']))->toThrow(AuthorizationException::class);
 
+    Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+
     $updated = app(UpdateReport::class)->execute($id, $reviewer, $reporter, null, ['report_type' => 'other', 'status' => 'resolved']);
 
     expect($updated->status)->toBe(ReportStatus::Open)
@@ -209,6 +211,29 @@ it('updates report content and actor associations only through the authorized wr
         ->and($updated->reporter_type)->toBeNull()
         ->and($updated->reportable_id)->toBe((string) $reporter->getKey())
         ->and($updated->reporter_fingerprint)->toBe('fingerprint')
-        ->and(app(DeleteReports::class)->execute([$id, $id]))->toBe(1)
+        ->and(app(DeleteReports::class)->execute([$id, $id], $reviewer))->toBe(1)
         ->and(Report::query()->whereKey($id)->exists())->toBeFalse();
+});
+
+it('requires deletion authorization independently of review permission and rolls back a mixed batch', function (): void {
+    $actor = User::factory()->create();
+    $outsider = User::factory()->create();
+    $first = app(CreateReport::class)->execute($actor, $actor, ['report_type' => 'spam']);
+    $second = app(CreateReport::class)->execute($actor, $actor, ['report_type' => 'spam']);
+    $ids = [(string) $first->getKey(), (string) $second->getKey()];
+    sort($ids, SORT_STRING);
+
+    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => true);
+    Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor) && (string) $report->getKey() === $ids[0]);
+
+    $delete = app(DeleteReports::class);
+
+    expect(fn () => $delete->execute($ids, $outsider))->toThrow(AuthorizationException::class)
+        ->and(fn () => $delete->execute(array_reverse($ids), $actor))->toThrow(AuthorizationException::class)
+        ->and(fn () => $delete->execute($ids, new User))->toThrow(InvalidArgumentException::class)
+        ->and(Report::query()->whereKey($ids)->count())->toBe(2);
+
+    Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor));
+
+    expect($delete->execute($ids, $actor))->toBe(2);
 });
