@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
+use AIArmada\Events\Features\Catalog\Models\Event;
+use AIArmada\Events\Features\Catalog\Models\EventAudience;
+use AIArmada\Events\Features\Catalog\Models\EventLink;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
+
+it('synchronizes explicitly selected content groups without modifying another event scope', function (): void {
+    config()->set('events.owner.enabled', false);
+
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $writer = app(SyncEventScopeContentAction::class);
+    $writer->handle($event, ['external' => 'https://example.com/event'], ['age' => ['adult']]);
+    $writer->handle($occurrence, ['external' => 'https://example.com/date'], ['age' => ['adult', 'child']], true, true);
+    $writer->handle($occurrence, ['external' => 'https://example.com/date'], ['age' => ['adult', 'child']], true, true);
+
+    expect(EventLink::query()->where('event_id', $event->id)->count())->toBe(2)
+        ->and(EventAudience::query()->where('event_occurrence_id', $occurrence->id)->count())->toBe(2);
+
+    $writer->handle($occurrence, ['external' => null], ['age' => ['child']]);
+
+    expect(EventLink::query()->where('event_occurrence_id', $occurrence->id)->exists())->toBeFalse()
+        ->and(EventLink::query()->where('event_id', $event->id)->whereNull('event_occurrence_id')->count())->toBe(1)
+        ->and(EventAudience::query()->where('event_occurrence_id', $occurrence->id)->pluck('value')->all())->toBe(['child']);
+});
+
+it('creates a pending submission with the actual persisted occurrence identity', function (): void {
+    config()->set('events.owner.enabled', false);
+
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $submission = app(CreateScopedEventSubmissionAction::class)->handle($occurrence, null, ['notes' => 'review']);
+
+    expect($submission->event_id)->toBe($event->id)
+        ->and($submission->event_occurrence_id)->toBe($occurrence->id)
+        ->and($submission->event_session_id)->toBeNull()
+        ->and($submission->status->getValue())->toBe('pending')
+        ->and($submission->submission_data)->toBe(['notes' => 'review']);
+});

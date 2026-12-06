@@ -117,7 +117,7 @@ final readonly class RecordParticipantCheckInAction
                     actorType: $data->actorType,
                     occurrenceId: $occurrenceId,
                     sessionId: $data->sessionId,
-                    note: $existing?->notes ?? $data->note,
+                    note: $existing->notes ?? $data->note,
                     source: $data->source,
                 ), ParticipantAttendanceStatus::Attended);
 

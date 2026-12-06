@@ -59,7 +59,8 @@
     ],
     "table:event_links": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\SyncEventScopeContentAction"
     ],
     "table:event_media": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
@@ -72,11 +73,13 @@
     ],
     "table:event_audiences": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\SyncEventScopeContentAction"
     ],
     "table:event_audience_profiles": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\SyncEventScopeContentAction"
     ],
     "table:event_eligibility_rules": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
