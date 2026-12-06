@@ -30,6 +30,7 @@ final readonly class RemoveNonfinancialConversions
                 ->where('owner_type', $reference->ownerType)
                 ->where('owner_id', $reference->ownerId)
                 ->whereNull('affiliate_payout_id')
+                ->whereNull('paid_at')
                 ->where('commission_minor', 0)
                 ->where('held_minor', 0)
                 ->where('value_minor', 0)

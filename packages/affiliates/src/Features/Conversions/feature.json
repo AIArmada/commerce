@@ -17,7 +17,8 @@
       "AIArmada\\Affiliates\\Features\\Conversions\\Actions\\VoidAffiliateConversion",
       "AIArmada\\Affiliates\\Features\\Conversions\\Actions\\AwardPerformanceBonuses",
       "AIArmada\\Affiliates\\Features\\Conversions\\Actions\\DetachConversionAttribution",
-      "AIArmada\\Affiliates\\Features\\Conversions\\Actions\\RemoveNonfinancialConversions"
+      "AIArmada\\Affiliates\\Features\\Conversions\\Actions\\RemoveNonfinancialConversions",
+      "AIArmada\\Affiliates\\Features\\Conversions\\Actions\\RestoreNonfinancialConversionHistory"
     ],
     "table:affiliate_balances": [
       "AIArmada\\Affiliates\\Features\\Conversions\\Actions\\ReservePayoutFunds",

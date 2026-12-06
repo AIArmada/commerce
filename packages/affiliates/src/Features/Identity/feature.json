@@ -29,7 +29,8 @@
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\ProvisionAffiliateVoucher",
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\MaintainAffiliateNetwork",
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\EnsureOwnedAffiliate",
-      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\CreateGlobalAffiliateIdentity"
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\CreateGlobalAffiliateIdentity",
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\RestoreOwnedAffiliateHistory"
     ]
   },
   "extensions": {}
