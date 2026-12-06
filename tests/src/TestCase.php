@@ -237,6 +237,50 @@ abstract class TestCase extends Orchestra
         ];
     }
 
+    protected function getCorePackageProviders($app): array
+    {
+        return [
+            LaravelDataServiceProvider::class,
+            LaravelSettingsServiceProvider::class,
+            SupportServiceProvider::class,
+            EventServiceProvider::class,
+            SessionServiceProvider::class,
+            ViewServiceProvider::class,
+            HashServiceProvider::class,
+            CacheServiceProvider::class,
+            DatabaseServiceProvider::class,
+            TranslationServiceProvider::class,
+            ValidationServiceProvider::class,
+            CartServiceProvider::class,
+            CheckoutServiceProvider::class,
+            ChipServiceProvider::class,
+            JntServiceProvider::class,
+            DocsServiceProvider::class,
+            EventsServiceProvider::class,
+            EngagementServiceProvider::class,
+            SignalsServiceProvider::class,
+            GrowthServiceProvider::class,
+            ContactingServiceProvider::class,
+            CustomersServiceProvider::class,
+            VoucherServiceProvider::class,
+            PermissionServiceProvider::class,
+            SluggableServiceProvider::class,
+            AuthzServiceProvider::class,
+            AddressingServiceProvider::class,
+            AffiliatesServiceProvider::class,
+            AffiliateNetworkServiceProvider::class,
+            ShippingServiceProvider::class,
+            ProductsServiceProvider::class,
+            SeatingServiceProvider::class,
+            CommunicationsServiceProvider::class,
+            ModerationServiceProvider::class,
+            ReferencesServiceProvider::class,
+            RewardsServiceProvider::class,
+            LinksServiceProvider::class,
+            TicketingServiceProvider::class,
+        ];
+    }
+
     protected function getPackageAliases($app): array
     {
         return [
