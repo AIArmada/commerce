@@ -34,7 +34,12 @@ describe('OrderProcessingCheck Health Check', function (): void {
             $result = OwnerContext::withOwner(null, fn (): Result => $check->run());
 
             expect($result->status->equals(Status::warning()))->toBeTrue()
-                ->and($result->meta['reason'] ?? null)->not->toBe('owner_context_missing')
+                ->and($result->meta)->toBe([
+                    'stuck_pending' => 1,
+                    'stuck_processing' => 0,
+                    'max_pending_hours' => 24,
+                    'max_processing_hours' => 48,
+                ])
                 ->and($result->notificationMessage)->toBe('1 orders pending payment for >24h');
 
             expect($check->maxPendingHours(48))->toBe($check)
@@ -44,7 +49,11 @@ describe('OrderProcessingCheck Health Check', function (): void {
 
             expect($healthy->status->equals(Status::ok()))->toBeTrue()
                 ->and($healthy->notificationMessage)->toBe('Order processing is healthy')
-                ->and($healthy->meta['stuck_processing'])->toBe(0);
+                ->and($healthy->meta)->toBe([
+                    'orders_today' => 0,
+                    'stuck_pending' => 0,
+                    'stuck_processing' => 0,
+                ]);
 
             expect($check->maxAge(12, 36))->toBe($check);
 
@@ -52,7 +61,12 @@ describe('OrderProcessingCheck Health Check', function (): void {
 
             expect($warning->status->equals(Status::warning()))->toBeTrue()
                 ->and($warning->notificationMessage)->toBe('1 orders pending payment for >12h')
-                ->and($warning->meta['max_processing_hours'])->toBe(36);
+                ->and($warning->meta)->toBe([
+                    'stuck_pending' => 1,
+                    'stuck_processing' => 0,
+                    'max_pending_hours' => 12,
+                    'max_processing_hours' => 36,
+                ]);
         });
     });
 });
