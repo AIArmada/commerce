@@ -7,13 +7,65 @@ namespace AIArmada\Commerce\Tests\Support;
 use Illuminate\Database\Connectors\PostgresConnector;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use PDO;
+use Pest\Contracts\HasPrintableTestCaseName;
 use RuntimeException;
 
 final class PostgresTestDatabase
 {
-    private static ?string $schema = null;
-
     private static ?int $processId = null;
+
+    private static ?string $freshSchema = null;
+
+    /** @var array<string, string> */
+    private static array $workerSchemas = [];
+
+    /** @var array<string, bool> */
+    private static array $migratedScopes = [];
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function workerConfiguration(string $scope): array
+    {
+        $configuration = self::configuration();
+        $processId = self::workerProcessId();
+        $key = self::scopeKey($processId, $scope);
+        $migrated = self::$migratedScopes[$key] ?? false;
+
+        if (! $migrated) {
+            $connection = self::workerConnection($configuration, $processId);
+
+            if (isset(self::$workerSchemas[$key])) {
+                self::dropSchema($connection, self::$workerSchemas[$key]);
+            }
+
+            $schema = 'commerce_test_' . bin2hex(random_bytes(12));
+            $connection->exec(sprintf('CREATE SCHEMA "%s"', $schema));
+            self::$workerSchemas[$key] = $schema;
+        }
+
+        self::$migratedScopes[$key] = false;
+
+        $_SERVER['LARAVEL_PARALLEL_TESTING_WITHOUT_DATABASES'] = true;
+        RefreshDatabaseState::$migrated = $migrated;
+        RefreshDatabaseState::$lazilyRefreshed = false;
+
+        return self::configurationForSchema($configuration, self::$workerSchemas[$key]);
+    }
+
+    public static function ownsWorkerSchema(string $scope, string $schema): bool
+    {
+        return (self::$workerSchemas[self::scopeKey(self::workerProcessId(), $scope)] ?? null) === $schema;
+    }
+
+    public static function recordMigrationState(string $scope, string $schema, bool $migrated): void
+    {
+        $key = self::scopeKey(self::workerProcessId(), $scope);
+
+        if ((self::$workerSchemas[$key] ?? null) === $schema) {
+            self::$migratedScopes[$key] = $migrated;
+        }
+    }
 
     /**
      * @return array<string, mixed>
@@ -21,35 +73,83 @@ final class PostgresTestDatabase
     public static function freshConfiguration(): array
     {
         $configuration = self::configuration();
+        $connection = self::workerConnection($configuration, self::workerProcessId());
+
+        if (self::$freshSchema !== null) {
+            self::dropSchema($connection, self::$freshSchema);
+        }
+
+        $schema = 'commerce_test_' . bin2hex(random_bytes(12));
+        $connection->exec(sprintf('CREATE SCHEMA "%s"', $schema));
+        self::$freshSchema = $schema;
+
+        $_SERVER['LARAVEL_PARALLEL_TESTING_WITHOUT_DATABASES'] = true;
+        RefreshDatabaseState::$migrated = false;
+        RefreshDatabaseState::$lazilyRefreshed = false;
+
+        return self::configurationForSchema($configuration, $schema);
+    }
+
+    private static function workerProcessId(): int
+    {
         $processId = getmypid();
 
         if ($processId === false) {
             throw new RuntimeException('Cannot identify the PostgreSQL test worker.');
         }
 
+        return $processId;
+    }
+
+    private static function scopeKey(int $processId, string $scope): string
+    {
+        if (str_starts_with($scope, 'P\\') && is_subclass_of($scope, HasPrintableTestCaseName::class)) {
+            $scope = get_parent_class($scope) ?: $scope;
+        }
+
+        return $processId . ':' . $scope;
+    }
+
+    /**
+     * @param  array<string, mixed>  $configuration
+     */
+    private static function workerConnection(array $configuration, int $processId): PDO
+    {
         $connection = (new PostgresConnector)->connect($configuration);
 
-        if (self::$processId === $processId && self::$schema !== null) {
-            self::dropSchema($connection, self::$schema);
-        } else {
+        if (self::$processId !== $processId) {
             self::assertServerVersion($connection);
+            self::$processId = $processId;
+            self::$freshSchema = null;
+            self::$workerSchemas = [];
+            self::$migratedScopes = [];
 
             register_shutdown_function(static function () use ($configuration, $processId): void {
-                if (getmypid() === $processId && self::$schema !== null) {
-                    self::dropSchema((new PostgresConnector)->connect($configuration), self::$schema);
+                if (getmypid() !== $processId) {
+                    return;
+                }
+
+                $connection = (new PostgresConnector)->connect($configuration);
+
+                foreach (self::$workerSchemas as $schema) {
+                    self::dropSchema($connection, $schema);
+                }
+
+                if (self::$freshSchema !== null) {
+                    self::dropSchema($connection, self::$freshSchema);
                 }
             });
         }
 
-        $schema = 'commerce_test_' . bin2hex(random_bytes(12));
-        $connection->exec(sprintf('CREATE SCHEMA "%s"', $schema));
-        self::$schema = $schema;
-        self::$processId = $processId;
+        return $connection;
+    }
 
-        $_SERVER['LARAVEL_PARALLEL_TESTING_WITHOUT_DATABASES'] = true;
-        RefreshDatabaseState::$migrated = false;
-        RefreshDatabaseState::$lazilyRefreshed = false;
-
+    /**
+     * @param  array<string, mixed>  $configuration
+     * @return array<string, mixed>
+     */
+    private static function configurationForSchema(array $configuration, string $schema): array
+    {
         $configuration['search_path'] = $schema;
         $configuration['server_options'] = ['application_name' => $schema];
 
@@ -74,10 +174,7 @@ final class PostgresTestDatabase
             }
         });
 
-        $configuration['search_path'] = $schema;
-        $configuration['server_options'] = ['application_name' => $schema];
-
-        return $configuration;
+        return self::configurationForSchema($configuration, $schema);
     }
 
     /**

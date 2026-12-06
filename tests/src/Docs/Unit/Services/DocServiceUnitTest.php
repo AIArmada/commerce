@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Contracts\PdfRenderer;
 use AIArmada\Docs\Features\Lifecycle\Actions\CalculateDocumentTotals;
@@ -18,16 +19,14 @@ use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 
+uses(FreshPostgresSchema::class);
+
 beforeEach(function (): void {
     $connection = DB::connection();
 
     while ($connection->transactionLevel() > 0) {
         $connection->commit();
     }
-});
-
-afterEach(function (): void {
-    $this->artisan('migrate:fresh');
 });
 
 beforeEach(function (): void {

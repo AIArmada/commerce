@@ -62,6 +62,17 @@ abstract class AddressingDatabaseTestCase extends AddressingGeographyTestCase
     {
         parent::setUp();
 
+        $owner = User::query()->create([
+            'name' => 'Default Owner',
+            'email' => 'default-owner@example.com',
+            'password' => 'secret',
+        ]);
+
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    }
+
+    protected function setUpDatabase(): void
+    {
         Schema::dropIfExists('users');
         Schema::create('users', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -82,13 +93,5 @@ abstract class AddressingDatabaseTestCase extends AddressingGeographyTestCase
             $table->uuid('id')->primary();
             $table->timestamps();
         });
-
-        $owner = User::query()->create([
-            'name' => 'Default Owner',
-            'email' => 'default-owner@example.com',
-            'password' => 'secret',
-        ]);
-
-        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
     }
 }

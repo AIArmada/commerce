@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Contracts\DocumentSharing;
@@ -15,16 +16,14 @@ use AIArmada\Docs\Runtime\DocumentRendering;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+uses(FreshPostgresSchema::class);
+
 beforeEach(function (): void {
     $connection = DB::connection();
 
     while ($connection->transactionLevel() > 0) {
         $connection->commit();
     }
-});
-
-afterEach(function (): void {
-    $this->artisan('migrate:fresh');
 });
 
 beforeEach(function (): void {

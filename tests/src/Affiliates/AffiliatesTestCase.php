@@ -7,7 +7,7 @@ namespace AIArmada\Commerce\Tests\Affiliates;
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Cart\CartServiceProvider;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -16,7 +16,6 @@ use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Orders\Features\Lifecycle\FeatureModule as OrdersLifecycleModule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\LaravelData\LaravelDataServiceProvider;
@@ -32,7 +31,7 @@ use Spatie\LaravelSettings\LaravelSettingsServiceProvider;
  */
 abstract class AffiliatesTestCase extends Orchestra
 {
-    use RefreshDatabase;
+    use RefreshPostgresDatabase;
 
     protected function defineDatabaseMigrations(): void
     {
@@ -49,6 +48,19 @@ abstract class AffiliatesTestCase extends Orchestra
 
         Model::reguard();
 
+        $owner = User::query()->create([
+            'name' => 'Default Owner',
+            'email' => 'default-owner@example.com',
+            'password' => 'secret',
+        ]);
+
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+
+        (new OrdersLifecycleModule)->register($this->app);
+    }
+
+    protected function setUpDatabase(): void
+    {
         Schema::dropIfExists('users');
         Schema::create('users', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -64,16 +76,6 @@ abstract class AffiliatesTestCase extends Orchestra
             $table->string('name');
             $table->timestamps();
         });
-
-        $owner = User::query()->create([
-            'name' => 'Default Owner',
-            'email' => 'default-owner@example.com',
-            'password' => 'secret',
-        ]);
-
-        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
-
-        (new OrdersLifecycleModule)->register($this->app);
     }
 
     protected function defineEnvironment($app): void
@@ -82,7 +84,7 @@ abstract class AffiliatesTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
 
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
+        $app['config']->set('database.connections.testing', $this->postgresConfiguration());
 
         $app['config']->set('cache.default', 'array');
         $app['config']->set('session.driver', 'array');
