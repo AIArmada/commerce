@@ -25,6 +25,8 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
+use LogicException;
+use RuntimeException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -136,7 +138,20 @@ final class DefaultEventCheckInService implements EventCheckInService
             throw new InvalidArgumentException('The selected pass does not belong to the selected registration.');
         }
 
-        [$attendance, $wasCreated] = DB::transaction(function () use (
+        $eventClass = ModelResolver::eventClass();
+        $connection = (new $eventClass)->getConnection();
+
+        foreach ([ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), ModelResolver::registrationClass(), ModelResolver::registrationParticipantClass(), ModelResolver::attendanceClass(), EventAttendanceLog::class, Pass::class] as $class) {
+            if ((new $class)->getConnection() !== $connection) {
+                throw new LogicException('Check-in requires a shared database connection.');
+            }
+        }
+
+        if (isset($data['attendee_type']) && (new ($this->resolveModelClass($data['attendee_type'], 'attendee_type')))->getConnection() !== $connection) {
+            throw new LogicException('The attendee must share the event database connection.');
+        }
+
+        [$attendance, $wasCreated] = $connection->transaction(function () use (
             $data,
             $eventId,
             $isWalkIn,
@@ -146,6 +161,7 @@ final class DefaultEventCheckInService implements EventCheckInService
             $registration,
             $session,
         ): array {
+            EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
             $sessionId = $session !== null ? (string) $session->getKey() : null;
 
             [$lockedPass, $lockedParticipant, $lockedRegistration] = $this->lockCheckInIdentity(
@@ -158,6 +174,23 @@ final class DefaultEventCheckInService implements EventCheckInService
                 $data['attendee_type'] ?? null,
                 $data['attendee_id'] ?? null,
             );
+
+            if ($lockedRegistration !== null && ((string) $lockedRegistration->getAttribute('event_id') !== $eventId
+                || ! $this->lifecycle->canCheckInRegistration($this->statusValue($lockedRegistration)))) {
+                throw new InvalidArgumentException('The selected registration is no longer eligible for check-in.');
+            }
+
+            if ($lockedParticipant !== null && ((string) $lockedParticipant->getAttribute('event_id') !== $eventId
+                || (string) $lockedParticipant->getAttribute('event_registration_id') !== (string) $lockedRegistration?->getKey())) {
+                throw new InvalidArgumentException('The selected participant no longer belongs to the selected registration.');
+            }
+
+            if ($lockedPass !== null && $lockedRegistration !== null && (
+                $lockedPass->registration_type !== $this->registrations->registrationMorphClass()
+                || (string) $lockedPass->registration_id !== (string) $lockedRegistration->getKey()
+            )) {
+                throw new InvalidArgumentException('The selected pass no longer belongs to the selected registration.');
+            }
 
             $this->revalidateLockedScope(
                 $lockedPass,
@@ -204,7 +237,11 @@ final class DefaultEventCheckInService implements EventCheckInService
                 'metadata' => $data['metadata'] ?? null,
             ]);
 
-            EventAttendanceLog::query()->create([
+            if (! $attendance->exists) {
+                throw new RuntimeException('Check-in persistence was cancelled.');
+            }
+
+            $log = EventAttendanceLog::query()->create([
                 'event_attendance_id' => $attendance->getKey(),
                 'action' => 'checked_in',
                 'source' => $data['check_in_source'] ?? 'manual',
@@ -212,6 +249,10 @@ final class DefaultEventCheckInService implements EventCheckInService
                 'performed_by_id' => $data['performed_by_id'] ?? null,
                 'occurred_at' => CarbonImmutable::now(),
             ]);
+
+            if (! $log->exists) {
+                throw new RuntimeException('Check-in log persistence was cancelled.');
+            }
 
             return [$attendance, true];
         });
@@ -221,7 +262,7 @@ final class DefaultEventCheckInService implements EventCheckInService
         if ($wasCreated) {
             $owner = OwnerContext::resolve();
 
-            DB::afterCommit(static function () use ($owner, $record): void {
+            $connection->afterCommit(static function () use ($owner, $record): void {
                 OwnerContext::withOwner($owner, static function () use ($record): void {
                     event(new EventAttendanceCheckedIn($record));
 
