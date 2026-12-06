@@ -143,39 +143,7 @@ function migrationPolicyViolations(string $path, string $source): array
     return $violations;
 }
 
-function migrationPolicyIsBlocking(string $path, string $source, string $rule, array $baseline, bool $strict): bool
-{
-    if ($strict || $rule === 'migration.jsonb') {
-        return true;
-    }
-
-    $blob = sha1('blob ' . strlen($source) . "\0" . $source);
-
-    return ($baseline[$path] ?? null) !== $blob;
-}
-
-function frozenMigrationDebt(): array
-{
-    return [
-        'packages/tax/database/migrations/2001_05_01_000001_create_tax_zones_table.php' => 'e0cb7e410cc1df1cf82f951fc6c07740cb59beda',
-    ];
-}
-
-function migrationDebtErrors(array $baseline): array
-{
-    $frozen = frozenMigrationDebt();
-    $errors = [];
-
-    foreach ($baseline as $path => $blob) {
-        if (! is_string($path) || ! is_string($blob) || ($frozen[$path] ?? null) !== $blob) {
-            $errors[] = $path;
-        }
-    }
-
-    return $errors;
-}
-
-function checkMigrationPolicy(string $root, bool $strict = false): int
+function checkMigrationPolicy(string $root): int
 {
     $process = proc_open(
         ['git', '-C', $root, 'ls-files', '-z', '--', 'packages', 'demo/database', 'tests/database'],
@@ -194,22 +162,6 @@ function checkMigrationPolicy(string $root, bool $strict = false): int
         throw new RuntimeException('Cannot enumerate tracked migrations.');
     }
 
-    $baselinePath = $root . '/audits/migration-policy-debt.json';
-    $baselineSource = file_get_contents($baselinePath);
-    if ($baselineSource === false) {
-        throw new RuntimeException('Cannot read migration policy debt snapshot.');
-    }
-
-    $baseline = json_decode($baselineSource, true, flags: JSON_THROW_ON_ERROR);
-    if (! is_array($baseline)) {
-        throw new RuntimeException('Invalid migration policy debt snapshot.');
-    }
-    $invalidDebt = migrationDebtErrors($baseline);
-    if ($invalidDebt !== []) {
-        throw new RuntimeException('Migration debt may only shrink from the frozen source: ' . implode(', ', $invalidDebt));
-    }
-
-    $remainingDebt = [];
     $checked = 0;
     $runtimeChecked = 0;
     $violations = 0;
@@ -242,19 +194,8 @@ function checkMigrationPolicy(string $root, bool $strict = false): int
 
         $checked++;
         foreach (migrationPolicyViolations($path, $contents) as $violation) {
-            $blocking = migrationPolicyIsBlocking($path, $contents, $violation['rule'], $baseline, $strict);
-            if (! $blocking) {
-                $remainingDebt[$path] = true;
-            }
-            fwrite(STDERR, sprintf('%s:%d: [%s%s] %s%s', $path, $violation['line'], $violation['rule'], $blocking ? '' : ' (frozen debt)', $violation['message'], PHP_EOL));
+            fwrite(STDERR, sprintf('%s:%d: [%s] %s%s', $path, $violation['line'], $violation['rule'], $violation['message'], PHP_EOL));
             $findings++;
-            $violations += (int) $blocking;
-        }
-    }
-
-    if (! $strict) {
-        foreach (array_diff_key($baseline, $remainingDebt) as $path => $blob) {
-            fwrite(STDERR, sprintf('%s: Remove stale or changed migration debt entry.%s', $path, PHP_EOL));
             $violations++;
         }
     }
@@ -269,10 +210,10 @@ function checkMigrationPolicy(string $root, bool $strict = false): int
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
-    if ($argc > 2 || ($argc === 2 && $argv[1] !== '--strict')) {
-        fwrite(STDERR, 'Usage: php check-migration-policy.php [--strict]' . PHP_EOL);
+    if ($argc !== 1) {
+        fwrite(STDERR, 'Usage: php check-migration-policy.php' . PHP_EOL);
         exit(2);
     }
 
-    exit(checkMigrationPolicy(dirname(__DIR__, 2), $argc === 2));
+    exit(checkMigrationPolicy(dirname(__DIR__, 2)));
 }

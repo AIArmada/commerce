@@ -513,11 +513,6 @@ it('holds shared locks on tax geography references until the zone transaction en
         $country = AddressCountry::factory()->create(['iso2' => 'MY']);
         $state = State::factory()->create(['country_id' => $country->id, 'country_code' => 'MY']);
 
-        Schema::table((new TaxZone)->getTable(), function (Blueprint $table): void {
-            $table->dropForeign(['country_id']);
-            $table->dropForeign(['state_id']);
-        });
-
         $first->beginTransaction();
         $zone = TaxZone::factory()->make(['country_id' => $country->id, 'state_id' => $state->id]);
         expect($zone->saveQuietly())->toBeTrue();
@@ -550,11 +545,6 @@ it('holds the area lock across a direct tax coverage attachment transaction', fu
         $zone = TaxZone::factory()->create(['country_id' => $country->id]);
         $areaTable = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
 
-        Schema::table($areaTable, function (Blueprint $table): void {
-            $table->dropForeign(['tax_zone_id']);
-            $table->dropForeign(['address_area_id']);
-        });
-
         $first->beginTransaction();
         $zone->areas()->attach($area->id);
         DB::setDefaultConnection('tax_pg_second');
@@ -572,7 +562,6 @@ it('holds the area lock across a direct tax coverage attachment transaction', fu
     }
 });
 
-
 it('rejects a jurisdiction reference after a competing geography removal commits and accepts rollback', function (string $kind, bool $commit): void {
     $context = taxPostgresSetup();
 
@@ -587,14 +576,6 @@ it('rejects a jurisdiction reference after a competing geography removal commits
             : null;
         $zone = $kind === 'area' ? TaxZone::factory()->create(['country_id' => $country->id]) : null;
         $reference = $state ?? $area ?? $country;
-
-        Schema::table((new TaxZone)->getTable(), function (Blueprint $table): void {
-            $table->dropForeign(['country_id']);
-            $table->dropForeign(['state_id']);
-        });
-        Schema::table((string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'), function (Blueprint $table): void {
-            $table->dropForeign(['address_area_id']);
-        });
 
         $first->beginTransaction();
         $first->table($reference->getTable())->where('id', $reference->getKey())->delete();
