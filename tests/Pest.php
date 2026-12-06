@@ -20,6 +20,7 @@ use AIArmada\Commerce\Tests\AffiliateNetwork\AffiliateNetworkTestCase;
 use AIArmada\Commerce\Tests\Affiliates\AffiliatesTestCase;
 use AIArmada\Commerce\Tests\Affiliates\Engine\AffiliatesEngineTestCase;
 use AIArmada\Commerce\Tests\Chip\ChipContainerTestCase;
+use AIArmada\Commerce\Tests\Chip\ChipDatabaseTestCase;
 use AIArmada\Commerce\Tests\Communications\Engine\CommunicationsEngineTestCase;
 use AIArmada\Commerce\Tests\CompositeCheckout\CompositeCheckoutTestCase;
 use AIArmada\Commerce\Tests\ContainerTestCase;
@@ -51,6 +52,7 @@ use PHPUnit\Framework\TestCase as PHPUnitTestCase;
 pest()->tia()->locally()->baselined();
 
 $pureUnitTests = [
+    __DIR__ . '/src/Chip/Feature/DuneFeatureCatalogTest.php',
     __DIR__ . '/src/Chip/Unit/ChipPaymentStatusMapperTest.php',
     __DIR__ . '/src/Chip/Unit/Data/BankAccountDataObjectTest.php',
     __DIR__ . '/src/Chip/Unit/Data/ClientDataObjectTest.php',
@@ -67,6 +69,7 @@ $pureUnitTests = [
     __DIR__ . '/src/Chip/Unit/Enums/PurchaseStatusTest.php',
     __DIR__ . '/src/Chip/Unit/Enums/RequestClientDetailTest.php',
     __DIR__ . '/src/Chip/Unit/Enums/SendInstructionStateTest.php',
+    __DIR__ . '/src/Chip/Unit/Models/ChipBaseLoggingCoverageTest.php',
     __DIR__ . '/src/Chip/Unit/ResolveWebhookPurchaseIdTest.php',
     __DIR__ . '/src/Docs/Unit/Enums/ResetFrequencyTest.php',
     __DIR__ . '/src/Moderation/EnumsTest.php',
@@ -99,11 +102,20 @@ $chipContainerTests = [
     __DIR__ . '/src/Chip/Unit/Clients/ChipSendClientTest.php',
 ];
 
+$chipDatabaseTests = [
+    __DIR__ . '/src/Chip/Feature/ChipCustomerDirectoryTest.php',
+    __DIR__ . '/src/Chip/Feature/OwnerResolutionTest.php',
+    __DIR__ . '/src/Chip/Feature/OwnerScopingTest.php',
+    __DIR__ . '/src/Chip/Feature/SendCreationActionsTest.php',
+    __DIR__ . '/src/Chip/Unit/Services/LocalAnalyticsServiceTest.php',
+];
+
 $lightweightTests = [...$pureUnitTests, ...$containerTests, ...$chipContainerTests];
 
 pest()->extend(PHPUnitTestCase::class)->in(...$pureUnitTests);
 pest()->extend(ContainerTestCase::class)->in(...$containerTests);
 pest()->extend(ChipContainerTestCase::class)->in(...$chipContainerTests);
+pest()->extend(ChipDatabaseTestCase::class)->in(...$chipDatabaseTests);
 
 pest()->extend(TestCase::class)->in(
     'src/Ticketing',
@@ -113,7 +125,7 @@ pest()->extend(TestCase::class)->in(
     'src/Addressing/AddressOwnerGuardTest.php',
     'src/Authz',
     'src/Checkout/*Test.php',
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Chip', $lightweightTests),
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Chip', [...$lightweightTests, ...$chipDatabaseTests]),
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/CommerceSupport', $lightweightTests),
     'src/Contacting',
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Docs', $lightweightTests),

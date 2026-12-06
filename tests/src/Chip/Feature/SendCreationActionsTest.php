@@ -9,17 +9,9 @@ use AIArmada\Chip\Features\Payouts\Actions\CreateBankAccount;
 use AIArmada\Chip\Features\Payouts\Actions\CreateSendInstruction;
 use AIArmada\Chip\Features\Payouts\Models\BankAccount;
 use AIArmada\Chip\Services\ChipSendService;
-use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
     config(['chip.owner.enabled' => false, 'chip.database.table_prefix' => 'chip_']);
-
-    Schema::dropIfExists('chip_send_instructions');
-    Schema::dropIfExists('chip_bank_accounts');
-
-    $root = dirname(__DIR__, 4);
-    (require $root . '/packages/chip/database/migrations/2000_07_01_000004_create_chip_bank_accounts_table.php')->up();
-    (require $root . '/packages/chip/database/migrations/2000_07_01_000006_create_chip_send_instructions_table.php')->up();
 });
 
 it('persists the complete remote bank account and creates an exact-cent payout', function (): void {
