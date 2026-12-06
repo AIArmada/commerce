@@ -8,8 +8,10 @@ use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueActivityCredential;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueOwnershipCapability;
 use AIArmada\Affiliates\Features\Identity\Actions\RevalidateIdentitySeal;
+use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateActivityCredentials;
 use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
@@ -18,6 +20,7 @@ use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
@@ -276,4 +279,29 @@ test('global identity creation refuses ambient owner and rolls back on proof vet
         ->and(Affiliate::query()->globalOnly()->where('code', $data->code)->exists())->toBeFalse()
         ->and(AffiliateCredential::query()->count())->toBe(0)
         ->and(AffiliateOwnershipCapability::query()->count())->toBe(0);
+});
+
+
+test('activity revocation preserves proof history and requires the exact affiliate reference', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $issued = app(CreateGlobalAffiliateIdentity::class)->handle(new GlobalAffiliateIdentityData(
+            'IDENT-DISARM', 'Identity Disarm', 'internal_activity', ['kind' => 'anonymous'], 7, 14,
+        ));
+        $affiliate = Affiliate::query()->globalOnly()->findOrFail($issued->affiliateId);
+        $action = app(RevokeAffiliateActivityCredentials::class);
+        $credential = AffiliateCredential::query()->findOrFail($issued->activityCredential->id);
+
+        expect(fn () => $action->handle(new AffiliateLifecycleReference($issued->affiliateId, 'foreign', 'foreign')))
+            ->toThrow(AuthorizationException::class)
+            ->and($credential->refresh()->status)->toBe('active');
+
+        $action->handle($affiliate->lifecycleReference());
+        $revokedAt = $credential->refresh()->revoked_at;
+        expect($credential->status)->toBe('revoked')
+            ->and($revokedAt)->not->toBeNull()
+            ->and(AffiliateOwnershipCapability::query()->findOrFail($issued->ownershipCapability->id)->status)->toBe('active');
+
+        $action->handle($affiliate->lifecycleReference());
+        expect($credential->refresh()->revoked_at?->equalTo($revokedAt))->toBeTrue();
+    });
 });

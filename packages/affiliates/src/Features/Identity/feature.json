@@ -10,7 +10,8 @@
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\IssueActivityCredential",
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\ClaimAffiliateIdentity",
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\DeleteAffiliate",
-      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\TouchActivityCredential"
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\TouchActivityCredential",
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\RevokeAffiliateActivityCredentials"
     ],
     "table:affiliate_ownership_capabilities": [
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\IssueOwnershipCapability",

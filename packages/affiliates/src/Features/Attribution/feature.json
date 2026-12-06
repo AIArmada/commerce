@@ -8,7 +8,8 @@
       "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\AttachAffiliateToCart",
       "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\DeleteAttributions",
       "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\CreateLandingAttribution",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\CreateOutboundAttribution"
+      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\CreateOutboundAttribution",
+      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\DisarmAffiliateTracking"
     ],
     "store:affiliate-tracking-rate-limit": [
       "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\TrackAffiliateVisit"
@@ -21,7 +22,8 @@
     "table:affiliate_links": [
       "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\CreateTrackingLink",
       "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\UpdateTrackingLink",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\ManageTrackingLinks"
+      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\ManageTrackingLinks",
+      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\DisarmAffiliateTracking"
     ]
   },
   "extensions": {}
