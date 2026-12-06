@@ -16,9 +16,9 @@ final readonly class ManageReportActorLifecycleAction
     {
         $this->validate($actor);
 
-        return [
-            'reporter' => Report::query()->whereMorphedTo('reporter', $actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all(),
-            'handler' => Report::query()->whereMorphedTo('reviewedBy', $actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all(),
+        return array_values([
+            'reporter' => Report::query()->whereMorphedTo('reporter', $actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all()),
+            'handler' => array_values(Report::query()->whereMorphedTo('reviewedBy', $actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all()),
         ];
     }
 

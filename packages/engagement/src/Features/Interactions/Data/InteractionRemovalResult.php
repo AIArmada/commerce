@@ -14,6 +14,6 @@ final readonly class InteractionRemovalResult
 
     public static function fromRemoval(?RemovedInteractionData $removal): self
     {
-        return new self($removal?->id, $removal !== null, $removal?->wasActive ?? false);
+        return new self($removal?->id, $removal !== null, $removal !== null && $removal->wasActive);
     }
 }

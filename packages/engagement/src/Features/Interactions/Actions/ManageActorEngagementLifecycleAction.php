@@ -29,15 +29,15 @@ final readonly class ManageActorEngagementLifecycleAction
             $bookmarks = Bookmark::query()->forOwner()->forBookmarker($actor)
                 ->whereIn('bookmarkable_type', $selection->bookmarkableTypes)->orderBy('id')->get();
 
-            return [
+            return array_values([
                 'follows' => Follow::query()->forOwner()->forFollower($actor)->whereIn('followable_type', $selection->followableTypes)
-                    ->orderBy('id')->get()->map(static fn (Follow $follow): array => $follow->attributesToArray())->values()->all(),
-                'bookmarks' => $bookmarks->map(static fn (Bookmark $bookmark): array => $bookmark->attributesToArray())->values()->all(),
-                'responses' => Response::query()->forOwner()->forResponder($actor)->whereIn('respondable_type', $selection->respondableTypes)
+                    ->orderBy('id')->get()->map(static fn (Follow $follow): array => $follow->attributesToArray())->all()),
+                'bookmarks' => array_values($bookmarks->map(static fn (Bookmark $bookmark): array => $bookmark->attributesToArray())->all()),
+                'responses' => array_values(Response::query()->forOwner()->forResponder($actor)->whereIn('respondable_type', $selection->respondableTypes)
                     ->when($selection->responseTypes !== [], static fn ($query) => $query->whereIn('response_type', $selection->responseTypes))
-                    ->orderBy('id')->get()->map(static fn (Response $response): array => $response->attributesToArray())->values()->all(),
-                'collection_items' => BookmarkCollectionItem::query()->forOwner()->whereIn('bookmark_id', $bookmarks->modelKeys())
-                    ->orderBy('id')->get()->map(static fn (BookmarkCollectionItem $item): array => $item->attributesToArray())->values()->all(),
+                    ->orderBy('id')->get()->map(static fn (Response $response): array => $response->attributesToArray())->all()),
+                'collection_items' => array_values(BookmarkCollectionItem::query()->forOwner()->whereIn('bookmark_id', $bookmarks->modelKeys())
+                    ->orderBy('id')->get()->map(static fn (BookmarkCollectionItem $item): array => $item->attributesToArray())->all()),
             ];
         });
     }

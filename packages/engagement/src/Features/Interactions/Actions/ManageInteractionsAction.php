@@ -84,9 +84,9 @@ final readonly class ManageInteractionsAction implements WritesInteractionRecord
 
     public function detachActor(Model & CanInteract $actor, ActorInteractionSelection $selection): void
     {
-        $bookmarkIds = Bookmark::query()->forOwner()->forBookmarker($actor)
+        $bookmarkIds = array_values(Bookmark::query()->forOwner()->forBookmarker($actor)
             ->whereIn('bookmarkable_type', $selection->bookmarkableTypes)
-            ->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
+            ->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
 
         $this->manageBookmarkCollectionItems->detachForBookmarks($bookmarkIds);
         $this->manageBookmarks->detachForActor($actor, $selection);

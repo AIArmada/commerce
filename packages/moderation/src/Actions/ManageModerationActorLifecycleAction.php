@@ -21,7 +21,7 @@ final readonly class ManageModerationActorLifecycleAction
     {
         $this->validateActor($actor);
 
-        return $this->actorActions($actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
+        return array_values($this->actorActions($actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
     }
 
     public function detachActor(Model $actor): void

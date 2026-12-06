@@ -84,7 +84,7 @@ final readonly class ManageScopedRoleLifecycleAction
         $scopeIds = array_values(array_unique(array_column([...$roles, ...$permissions], $teamKey)));
 
         $connection->transaction(function () use ($actor, $roles, $permissions, $scopeIds, $teamKey): void {
-            $scopes = AuthzScope::query()->whereKey($scopeIds)->orderBy('id')->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
+            $scopes = array_values(AuthzScope::query()->whereKey($scopeIds)->orderBy('id')->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
 
             $this->lockActor($actor);
 

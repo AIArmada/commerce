@@ -38,7 +38,7 @@ final readonly class MembershipInvitationsQuery
             return [];
         }
 
-        return $this->pendingQuery($subject)->latest('created_at')->orderByDesc('id')->get()->values()->all();
+        return array_values($this->pendingQuery($subject)->latest('created_at')->orderByDesc('id')->get()->all());
     }
 
     /** @return list<MembershipInvitation> */
@@ -48,8 +48,8 @@ final readonly class MembershipInvitationsQuery
             return [];
         }
 
-        return $this->subjectQuery($subject)
-            ->latest('created_at')->orderByDesc('id')->limit(max(0, min(100, $limit)))->get()->values()->all();
+        return array_values($this->subjectQuery($subject)
+            ->latest('created_at')->orderByDesc('id')->limit(max(0, min(100, $limit)))->get()->all());
     }
 
     public function pendingExistsForRecipient(MembershipIdentity $subject, string $channel, string $recipient): bool
