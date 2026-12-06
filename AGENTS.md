@@ -103,7 +103,7 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Integrity Rules
 
-- Never add database-level constraints or cascades: no `->constrained()`, no `->cascadeOnDelete()`, no FK constraints.
+- Never add database foreign-key constraints or referential cascades. UUID reference columns use `foreignUuid()` without `constrained()`. Unique indexes, including PostgreSQL partial unique indexes, are permitted for business uniqueness.
 - Enforce cascades and integrity in application logic through models, Actions, and services.
 - No soft deletes: never use the `SoftDeletes` trait and never add `deleted_at` columns.
 

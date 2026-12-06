@@ -11,8 +11,7 @@ use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Ticketing\Features\TicketTypes\Actions\AttachTicketTypeSeatSection;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketTypeSeatingOption;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 it('prevents a referenced map or section from being detached or deleted', function (): void {
@@ -29,7 +28,6 @@ it('prevents a referenced map or section from being detached or deleted', functi
         ->and(fn () => app(DeleteSeatMap::class)->handle($map))->toThrow(ValidationException::class)
         ->and(fn () => $map->delete())->toThrow(ValidationException::class)
         ->and(fn () => $section->delete())->toThrow(ValidationException::class)
-        ->and(fn () => DB::transaction(fn () => DB::table($section->getTable())->where('id', $section->id)->delete()))->toThrow(QueryException::class)
         ->and($map->fresh()->seatable_id)->toBe($event->id)
         ->and($seat->fresh())->not->toBeNull();
 
@@ -38,4 +36,6 @@ it('prevents a referenced map or section from being detached or deleted', functi
 
     expect($map->fresh()->seatable_id)->toBeNull()
         ->and(app(DeleteSeatMap::class)->handle($map))->toBeTrue();
+
+    expect(fn () => TicketTypeSeatingOption::query()->create(['ticket_type_id' => $ticket->id, 'seat_section_id' => $section->id]))->toThrow(AuthorizationException::class);
 });

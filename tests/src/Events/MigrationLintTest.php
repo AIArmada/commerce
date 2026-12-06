@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-it('has no soft deletes in event migrations', function (): void {
-    $dir = __DIR__ . '/../../../packages/events/database/migrations/';
-    $files = glob($dir . '*.php');
+it('has no soft deletes or foreign key constraints in event and ticketing migrations', function (): void {
+    $files = glob(__DIR__ . '/../../../packages/{events,ticketing}/database/migrations/*.php', GLOB_BRACE);
     expect($files)->not->toBeEmpty();
 
     foreach ($files as $file) {
@@ -12,15 +11,8 @@ it('has no soft deletes in event migrations', function (): void {
 
         expect($content)->not->toContain('softDeletes')
             ->and($content)->not->toContain('softDeletesTz')
-            ->and($content)->not->toContain('constrained(');
-
-        if (basename($file) === '2002_11_01_000007_create_event_locations_table.php') {
-            $foreign = "\$table->foreign('venue_space_id')->references('id')->on(config('events.database.tables.venue_spaces', 'venue_spaces'))->restrictOnDelete();";
-            expect($content)->toContain($foreign)
-                ->and(str_replace($foreign, '', $content))->not->toContain("foreign('");
-        } else {
-            expect($content)->not->toContain("foreign('");
-        }
+            ->and($content)->not->toMatch('/->\\s*(?:foreign|constrained|cascadeOnDelete|restrictOnDelete|nullOnDelete|noActionOnDelete)\\s*\\(/i')
+            ->and($content)->not->toMatch('/\\bFOREIGN\\s+KEY\\b/i');
     }
 });
 

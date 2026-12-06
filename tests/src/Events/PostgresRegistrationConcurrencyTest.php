@@ -259,7 +259,7 @@ it('serializes language and facility replacements and deletion guards on Postgre
             DB::setDefaultConnection('events_postgres_second');
 
             try {
-                expect($attach)->toThrow(QueryException::class, '23503');
+                expect($attach)->toThrow(ValidationException::class);
             } finally {
                 DB::setDefaultConnection('events_postgres_first');
             }

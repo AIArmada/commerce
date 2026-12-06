@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
+use LogicException;
 
 /**
  * @property string $id
@@ -100,6 +102,29 @@ final class EventLocation extends Model
             'sort_order' => 'integer',
             'metadata' => 'array',
         ];
+    }
+
+    /** @param array<string, mixed> $options */
+    public function save(array $options = []): bool
+    {
+        if ($this->venue_space_id === null || ($this->exists && ! $this->isDirty('venue_space_id'))) {
+            return parent::save($options);
+        }
+
+        $connection = $this->getConnection();
+        $space = $this->venueSpace();
+
+        if ($space->getRelated()->getConnection() !== $connection) {
+            throw new LogicException('Event location and venue space must share a database connection.');
+        }
+
+        return $connection->transaction(function () use ($space, $options): bool {
+            if ($space->lockForUpdate()->first(['id']) === null) {
+                throw ValidationException::withMessages(['venue_space_id' => 'The selected space is unavailable.']);
+            }
+
+            return parent::save($options);
+        });
     }
 
     protected static function booted(): void

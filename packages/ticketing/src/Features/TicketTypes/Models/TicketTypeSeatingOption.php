@@ -9,11 +9,13 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Ticketing\Database\Factories\TicketTypeSeatingOptionFactory;
 use AIArmada\Ticketing\Support\TicketingOwnerGuard;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * @property string $id
@@ -42,6 +44,29 @@ class TicketTypeSeatingOption extends Model
     protected static function newFactory(): TicketTypeSeatingOptionFactory
     {
         return TicketTypeSeatingOptionFactory::new();
+    }
+
+    /** @param array<string, mixed> $options */
+    public function save(array $options = []): bool
+    {
+        if ($this->seat_section_id === null || ($this->exists && ! $this->isDirty('seat_section_id'))) {
+            return parent::save($options);
+        }
+
+        $connection = $this->getConnection();
+        $section = $this->section();
+
+        if ($section->getRelated()->getConnection() !== $connection) {
+            throw new LogicException('Ticket seating option and section must share a database connection.');
+        }
+
+        return $connection->transaction(function () use ($section, $options): bool {
+            if ($section->lockForUpdate()->first(['id']) === null) {
+                throw new AuthorizationException('The section relation is not accessible in the current owner scope.');
+            }
+
+            return parent::save($options);
+        });
     }
 
     protected static function booted(): void

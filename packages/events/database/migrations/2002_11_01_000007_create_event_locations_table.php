@@ -22,8 +22,7 @@ return new class extends Migration
             $table->uuid('locationable_id')->nullable()->index();
             $table->index(['locationable_type', 'locationable_id']);
             $table->uuid('venue_id')->nullable()->index();
-            $table->uuid('venue_space_id')->nullable()->index();
-            $table->foreign('venue_space_id')->references('id')->on(config('events.database.tables.venue_spaces', 'venue_spaces'))->restrictOnDelete();
+            $table->foreignUuid('venue_space_id')->nullable()->index();
             $table->uuid('venue_space_type_id')->nullable()->index();
             $table->string('space_name_snapshot')->nullable()->after('venue_space_type_id');
             $table->string('label')->nullable();
