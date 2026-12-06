@@ -29,7 +29,11 @@ final readonly class ManageVenueSpaceAction
             $space = $this->resolve($spaceId);
             $this->authorize($actor, $spaceId === null ? 'create' : 'update', $spaceId === null ? $space::class : $space);
 
-            $attributes = Arr::only($data, $space->getFillable());
+            $attributes = $this->normalize(Arr::only($data, $space->getFillable()));
+            if ($spaceId === null) {
+                $attributes += ['status' => 'active', 'visibility' => 'public'];
+            }
+
             $venueId = array_key_exists('venue_id', $attributes) ? $attributes['venue_id'] : $space->venue_id;
             $venueClass = ModelResolver::venueClass();
 
@@ -107,6 +111,26 @@ final readonly class ManageVenueSpaceAction
 
             return $spaces->count();
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function normalize(array $attributes): array
+    {
+        foreach (['venue_id', 'name', 'slug', 'code', 'space_type', 'level', 'unit_no', 'block', 'wing', 'status', 'visibility'] as $field) {
+            if (isset($attributes[$field]) && is_string($attributes[$field])) {
+                $value = mb_trim($attributes[$field]);
+                $attributes[$field] = $value === '' ? null : $value;
+            }
+        }
+
+        if (isset($attributes['capacity']) && $attributes['capacity'] === '') {
+            $attributes['capacity'] = null;
+        }
+
+        return $attributes;
     }
 
     private function resolve(?string $spaceId): VenueSpace
