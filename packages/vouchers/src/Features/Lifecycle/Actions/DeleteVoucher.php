@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDeletion;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use RuntimeException;
 
 final class DeleteVoucher implements VoucherDeletion
@@ -43,14 +42,6 @@ final class DeleteVoucher implements VoucherDeletion
             ? OwnerWriteGuard::findOrFailForOwner(Voucher::class, $voucherId, lockForUpdate: true)
             : Voucher::query()->whereKey($voucherId)->lockForUpdate()->first();
 
-        if (! $locked instanceof Voucher || $locked->delete() !== true) {
-            return false;
-        }
-
-        $locked->getConnection()->table((new VoucherUsage)->getTable())
-            ->where('voucher_id', $voucherId)
-            ->delete();
-
-        return true;
+        return $locked instanceof Voucher && $locked->delete() === true;
     }
 }

@@ -11,11 +11,11 @@
       "AIArmada\\Vouchers\\Features\\Lifecycle\\Actions\\ChangeVoucherAvailability",
       "AIArmada\\Vouchers\\Features\\Lifecycle\\Actions\\IssueAffiliateVoucher",
       "AIArmada\\Vouchers\\Features\\Lifecycle\\Actions\\DepleteVoucher",
-      "AIArmada\\Vouchers\\Features\\Lifecycle\\Actions\\DeleteVoucher"
+      "AIArmada\\Vouchers\\Features\\Lifecycle\\Persistence\\VoucherDeletionModel"
     ],
     "table:voucher_usage": [
       "AIArmada\\Vouchers\\Features\\Lifecycle\\Actions\\RecordVoucherUsage",
-      "AIArmada\\Vouchers\\Features\\Lifecycle\\Actions\\DeleteVoucher"
+      "AIArmada\\Vouchers\\Features\\Lifecycle\\Persistence\\VoucherDeletionModel"
     ],
     "store:voucher-lookups": [
       "AIArmada\\Vouchers\\Features\\Lifecycle\\Persistence\\VoucherLookupCache"
