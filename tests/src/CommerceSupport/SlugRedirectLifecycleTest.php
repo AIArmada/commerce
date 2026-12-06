@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\DeleteSlugRedirectAction;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\RecordSlugRedirectAction;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\ResolveSlugRedirectAction;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\SaveSlugRedirectAction;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
+use Illuminate\Support\Facades\Event;
+
+beforeEach(function (): void {
+    $migration = require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000011_create_slug_redirects_table.php.stub';
+    $migration->up();
+});
+
+it('flattens historical redirects when a slug changes and reclaims an old canonical path', function (): void {
+    $target = User::factory()->create();
+    $record = app(RecordSlugRedirectAction::class);
+    $resolve = app(ResolveSlugRedirectAction::class);
+
+    $record->execute($target, 'second', '/second', 'first', '/first');
+    $record->execute($target, 'third', '/third', 'second', '/second');
+
+    expect($resolve->execute('/first')->destination_path)->toBe('/third')
+        ->and($resolve->execute('/second')->destination_path)->toBe('/third');
+
+    $record->execute($target, 'first', '/first', 'third', '/third');
+
+    expect($resolve->execute('/first'))->toBeNull()
+        ->and($resolve->execute('/second')->destination_path)->toBe('/first')
+        ->and($resolve->execute('/third')->destination_path)->toBe('/first');
+
+    $id = $resolve->execute('/third')->id;
+    app(MarkSlugRedirectUsedAction::class)->execute($id);
+
+    expect(SlugRedirect::query()->findOrFail($id)->redirect_count)->toBe(1);
+});
+
+it('rejects a self redirect, a cross-record source takeover and a chained destination', function (): void {
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+    $save = app(SaveSlugRedirectAction::class);
+
+    $save->execute($first, 'old', '/old', 'new', '/new');
+
+    expect(fn () => $save->execute($first, 'new', '/new', 'old', '/old'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $save->execute($second, 'old', '/old', 'other', '/other'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $save->execute($first, 'new', '/new', 'new', '/new'))->toThrow(InvalidArgumentException::class);
+});
+
+it('honors deletion vetoes in the canonical redirect writer', function (): void {
+    $target = User::factory()->create();
+    $redirect = app(SaveSlugRedirectAction::class)->execute($target, 'old', '/old', 'new', '/new');
+    Event::listen('eloquent.deleting: ' . SlugRedirect::class, static fn (SlugRedirect $record): ?bool => $record->id === $redirect->id ? false : null);
+
+    expect(app(DeleteSlugRedirectAction::class)->execute($redirect->id))->toBeFalse()
+        ->and(SlugRedirect::query()->whereKey($redirect->id)->exists())->toBeTrue();
+});

@@ -48,12 +48,12 @@ test('casts reference_parts and metadata as array', function (): void {
         'type' => ReferenceType::Article,
         'status' => ReferenceStatus::Published,
         'title' => 'Test Article',
-        'reference_parts' => [['type' => 'jilid', 'value' => '1']],
+        'reference_parts' => [['type' => 'volume', 'value' => '1']],
         'metadata' => ['source' => 'library'],
     ])->refresh();
 
     expect($ref->reference_parts)->toBeArray();
-    expect($ref->reference_parts[0]['type'])->toBe('jilid');
+    expect($ref->reference_parts[0]['type'])->toBe('volume');
     expect($ref->metadata)->toBeArray();
     expect($ref->metadata['source'])->toBe('library');
 });

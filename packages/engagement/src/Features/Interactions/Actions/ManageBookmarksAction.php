@@ -11,12 +11,16 @@ use AIArmada\Engagement\Enums\BookmarkStatus;
 use AIArmada\Engagement\Events\BookmarkArchived;
 use AIArmada\Engagement\Events\BookmarkCreated;
 use AIArmada\Engagement\Events\BookmarkRemoved;
+use AIArmada\Engagement\Features\Interactions\Data\ActorInteractionSelection;
 use AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Support\InteractionSnapshotGuard;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use RuntimeException;
 
 final readonly class ManageBookmarksAction
@@ -195,6 +199,48 @@ final readonly class ManageBookmarksAction
                 ));
             }
         });
+    }
+
+    public function detachForActor(Model & CanInteract $actor, ActorInteractionSelection $selection): void
+    {
+        EngagementModelGuard::assertWritableIdentity($actor, 'actor');
+
+        Bookmark::query()->forOwner()->forBookmarker($actor)
+            ->whereIn('bookmarkable_type', $selection->bookmarkableTypes)
+            ->lockForUpdate()
+            ->eachById(static function (Bookmark $record): void {
+                if ($record->delete() !== true) {
+                    throw new RuntimeException('Interaction deletion failed.');
+                }
+            });
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    public function restoreForActor(Model & CanInteract $actor, ActorInteractionSelection $selection, array $rows): void
+    {
+        foreach ($rows as $row) {
+            $subject = InteractionSnapshotGuard::subject($actor, new Bookmark, $row, 'bookmarker', 'bookmarkable', $selection->bookmarkableTypes, Bookmarkable::class);
+
+            if (! $subject instanceof Bookmarkable) {
+                continue;
+            }
+
+            if (Bookmark::query()->forOwner()->forBookmarker($actor)
+                ->where('bookmarkable_type', $subject->getMorphClass())
+                ->where('bookmarkable_id', $subject->getKey())
+                ->lockForUpdate()->first() !== null) {
+                continue;
+            }
+
+            $record = new Bookmark(Arr::only($row, (new Bookmark)->getFillable()));
+            $record->setAttribute('id', $row['id']);
+            $record->setAttribute('created_at', $row['created_at'] ?? CarbonImmutable::now());
+            $record->setAttribute('updated_at', $row['updated_at'] ?? CarbonImmutable::now());
+
+            if (! $record->save()) {
+                throw new RuntimeException('Interaction restoration failed.');
+            }
+        }
     }
 
     private function assertModels(CanInteract $actor, object $subject, string $subjectContract): void

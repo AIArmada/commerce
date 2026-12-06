@@ -12,6 +12,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -177,6 +178,34 @@ it('scopes affiliate-derived rows by affiliate_id through the affiliate owner sc
         ->and(AffiliateSupportTicket::query()->count())->toBe(1)
         ->and(AffiliateTaxDocument::query()->count())->toBe(1)
         ->and(AffiliateProgramMembership::query()->count())->toBe(1);
+
+    $globalAffiliate = OwnerContext::withOwner(null, fn (): Affiliate => Affiliate::create([
+        'code' => 'AFF-REL-GLOBAL',
+        'name' => 'Global Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 500,
+        'currency' => 'USD',
+    ]));
+
+    OwnerContext::withOwner(null, fn (): AffiliateLink => AffiliateLink::create([
+        'affiliate_id' => $globalAffiliate->getKey(),
+        'destination_url' => 'https://example.com/global',
+        'tracking_url' => 'https://example.com/t/global',
+    ]));
+
+    $setOwner($ownerA);
+
+    expect(AffiliateLink::query()->forAffiliateOwner($ownerB)->pluck('affiliate_id')->all())
+        ->toBe([$affiliateB->getKey()])
+        ->and(AffiliateLink::query()->forAffiliateOwner($ownerA, includeGlobal: true)->pluck('affiliate_id')->all())
+        ->toEqualCanonicalizing([$affiliateA->getKey(), $globalAffiliate->getKey()])
+        ->and(AffiliateLink::query()->forAffiliateOwner(null)->pluck('affiliate_id')->all())
+        ->toBe([$globalAffiliate->getKey()])
+        ->and(AffiliateLink::query()->forAffiliateOwner($ownerA)->where('affiliate_id', $affiliateB->getKey())->exists())
+        ->toBeFalse()
+        ->and(AffiliateLink::query()->pluck('affiliate_id')->all())
+        ->toBe([$affiliateA->getKey()]);
 });
 
 class AffiliateIdOwnerScopingTestOwner extends Model

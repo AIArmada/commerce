@@ -12,12 +12,16 @@ use AIArmada\Engagement\Events\FollowCreated;
 use AIArmada\Engagement\Events\FollowMuted;
 use AIArmada\Engagement\Events\FollowRemoved;
 use AIArmada\Engagement\Events\FollowUnmuted;
+use AIArmada\Engagement\Features\Interactions\Data\ActorInteractionSelection;
 use AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Support\InteractionSnapshotGuard;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use RuntimeException;
 
 final readonly class ManageFollowsAction
@@ -249,6 +253,48 @@ final readonly class ManageFollowsAction
 
             return $follow;
         });
+    }
+
+    public function detachForActor(Model & CanInteract $actor, ActorInteractionSelection $selection): void
+    {
+        EngagementModelGuard::assertWritableIdentity($actor, 'actor');
+
+        Follow::query()->forOwner()->forFollower($actor)
+            ->whereIn('followable_type', $selection->followableTypes)
+            ->lockForUpdate()
+            ->eachById(static function (Follow $record): void {
+                if ($record->delete() !== true) {
+                    throw new RuntimeException('Interaction deletion failed.');
+                }
+            });
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    public function restoreForActor(Model & CanInteract $actor, ActorInteractionSelection $selection, array $rows): void
+    {
+        foreach ($rows as $row) {
+            $subject = InteractionSnapshotGuard::subject($actor, new Follow, $row, 'follower', 'followable', $selection->followableTypes, Followable::class);
+
+            if (! $subject instanceof Followable) {
+                continue;
+            }
+
+            if (Follow::query()->forOwner()->forFollower($actor)
+                ->where('followable_type', $subject->getMorphClass())
+                ->where('followable_id', $subject->getKey())
+                ->lockForUpdate()->first() !== null) {
+                continue;
+            }
+
+            $record = new Follow(Arr::only($row, (new Follow)->getFillable()));
+            $record->setAttribute('id', $row['id']);
+            $record->setAttribute('created_at', $row['created_at'] ?? CarbonImmutable::now());
+            $record->setAttribute('updated_at', $row['updated_at'] ?? CarbonImmutable::now());
+
+            if (! $record->save()) {
+                throw new RuntimeException('Interaction restoration failed.');
+            }
+        }
     }
 
     private function assertModels(CanInteract $actor, object $subject, string $subjectContract): void

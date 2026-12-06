@@ -67,7 +67,7 @@ it('creates the published support migration JSON columns as JSONB', function ():
     foreach ([
         'tags' => ['name', 'slug', 'description'],
         'webhook_calls' => ['headers', 'payload', 'attachments'],
-        'saved_searches' => ['query', 'filters', 'meta'],
+        'saved_searches' => ['filters', 'meta'],
         'reports' => ['metadata'],
         'notification_preferences' => ['channels_ordering', 'fallback_channels', 'meta'],
     ] as $table => $columns) {
@@ -75,6 +75,9 @@ it('creates the published support migration JSON columns as JSONB', function ():
             expect(Schema::getColumnType($table, $column))->toBe('jsonb');
         }
     }
+
+    expect(Schema::getColumnType('saved_searches', 'query'))->toBe('varchar')
+        ->and(Schema::hasColumns('saved_searches', ['radius_km', 'lat', 'lng', 'notify']))->toBeTrue();
 });
 
 function helpersAndMigrationStubsRepoPath(string $relativePath): string
