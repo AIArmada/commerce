@@ -333,6 +333,8 @@ Consent, preferences, quiet hours and rate limits resolve through `Drivers\Eligi
 
 Webhooks are allowlisted per provider (`communications.webhooks.providers`), HMAC-signed (configurable header and algorithm, default `X-Webhook-Signature` with SHA-256 over the exact timestamp header, a literal `.` and the raw body), timestamp-bound (`X-Webhook-Timestamp`, default 300s tolerance), and rate-limited (`throttle:communications-webhooks`). Unconfigured providers fail closed — see `03-configuration.md`.
 
+Custom quiet-hours resolvers can construct `AIArmada\Communications\Data\QuietHoursWindow` from a recipient's `HH:MM:SS` start/end and `DateTimeZone`. `contains()` evaluates an immutable instant in the recipient timezone; `nextAllowedAt()` returns the first non-suppressed instant, accounting for overnight windows and timezone transitions. Boundaries are inclusive to second precision. It returns null outside quiet hours or when the window covers every second of the day; callers must distinguish those cases using `contains()`. Recipient lookup, missing preferences and bypass policy remain the resolver's responsibility.
+
 ## Tracking tokens
 
 ```php

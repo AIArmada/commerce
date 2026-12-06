@@ -2,9 +2,9 @@
 
 Temporary tracking for the complete implementation contract in this branch's pull request description. Remove before final merge.
 
-- Baseline inventory: pending
-- Runtime implementation: pending
-- Exact-head verification: pending
-- Dependency synchronization: pending
-
-Record exact SHAs, source evidence, test counts, query budgets, CI links and unresolved blockers here or in the PR description; do not duplicate previous work.
+- Baseline: initial head 40410a8a678ef8d3c03245283266f8c0eae7da0e; creation base 9d81c4696d922adf5cedccfedf473a03a3afa57f. #98 merged at e5a86e2f45dbc4ef1b131e0181e2eb3dd3932e15; #99 open at 9eb5eaa7263f161de9eb305b414dc9f8b9b21264; #88 still open. Final synchronization pending.
+- W4-C1 inventory started: Delivery owns DispatchManagedNotificationAction, StartDeliveryAttemptAction, CompleteDeliveryAttemptAction, PersistDeliveryFencingAction, RecordNotificationSending/Sent/FailureAction and TransitionDeliveryAction. Reuse these, not a second state machine.
+- W4-C2 partial implementation: Data/QuietHoursWindow centralizes wall-clock interval calculation and next eligible instant; overnight, inclusive second boundaries, DST gaps/folds, always-quiet and invalid time cases covered in tests/src/Communications/QuietHoursWindowTest.php. Existing host calculation returned the still-suppressed inclusive end; now next eligible is strictly outside the window. Host retains recipient policy and no database schema changes. PHP 8.4 standalone syntax check and nine deterministic calculation cases passed locally; Pest and all PHP 8.5 CI gates pending.
+- W4-C2 remaining: typed exact-owner preference reads, precedence and bounded query tests; coordinate #99 preference-write changes; inspect delivery eligibility use of nextAllowedAt before marking complete.
+- Wave 5: inventory and all implementation/verification pending.
+- Exact-head verification and dependency synchronization: pending. Do not mark any wave complete.
