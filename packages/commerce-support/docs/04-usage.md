@@ -177,7 +177,7 @@ php artisan db:seed --class="AIArmada\CommerceSupport\Database\Seeders\TimezoneS
 
 ## Saved searches and reporting
 
-Set `commerce-support.saved_searches.max_per_owner` to a non-negative integer to enforce an owner quota; `null` means unlimited. Store host search filters, including geographic filters, in the existing JSONB `filters` column. `CreateSavedSearch`, `DeleteOwnerSavedSearchesAction`, and `RestoreOwnerSavedSearchesAction` serialize changes on the persisted owner row. The reporting lifecycle uses `Open`, `Triaged`, `Resolved`, and `Dismissed`, with explicit reopening to `Open`. First terminal timestamps remain recorded across reopen operations. `ManageReportActorLifecycleAction` preserves report history when reporter or handler identities are detached.
+Set `commerce-support.saved_searches.max_per_owner` to a non-negative integer to enforce an owner quota; `null` means unlimited. Use a nullable text `query`, JSONB `filters` and `meta`, nullable geographic radius and coordinates (`radius_km`, `lat`, `lng`), and the generic `NotificationCadence` values in `notify`. Host-specific filter keys remain in `filters`. `CreateSavedSearch`, `DeleteOwnerSavedSearchesAction`, and `RestoreOwnerSavedSearchesAction` serialize changes on the persisted owner row. The reporting lifecycle uses `Open`, `Triaged`, `Resolved`, and `Dismissed`, with explicit reopening to `Open`. First terminal timestamps remain recorded across reopen operations. `ManageReportActorLifecycleAction` preserves report history when reporter or handler identities are detached.
 
 
 ## Slug redirects

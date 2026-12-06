@@ -8,19 +8,26 @@ use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class UpdateSavedSearch
 {
     /** @param array<string,mixed> $content */
     public function execute(Model & Authenticatable $user, string $id, array $content): SavedSearch
     {
-        if (! $user->exists) {
+        if (! $user->exists || $user->getConnection() !== (new SavedSearch)->getConnection()) {
             throw new InvalidArgumentException('User must be persisted.');
         }
 
-        $search = SavedSearch::query()->whereMorphedTo('user', $user)->whereKey($id)->firstOrFail();
-        $search->fill($content)->saveOrFail();
+        return $user->getConnection()->transaction(function () use ($user, $id, $content): SavedSearch {
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $search = SavedSearch::query()->whereMorphedTo('user', $user)->whereKey($id)->lockForUpdate()->firstOrFail();
 
-        return $search;
+            if (! $search->fill($content)->saveOrFail()) {
+                throw new RuntimeException('Saved search update failed.');
+            }
+
+            return $search;
+        });
     }
 }
