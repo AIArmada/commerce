@@ -19,7 +19,7 @@ final readonly class ManageRecipientInboxLifecycle
     /** @return list<array<string, mixed>> */
     public function snapshot(Model $recipient): array
     {
-        return $this->transaction($recipient, fn (Model $locked): array => $this->query($locked)->lazyById(100)->map(static fn (NotificationInbox $row): array => $row->attributesToArray())->values()->all());
+        return $this->transaction($recipient, fn (Model $locked): array => array_values($this->query($locked)->lazyById(100)->map(static fn (NotificationInbox $row): array => $row->attributesToArray())->all()));
     }
 
     public function detach(Model $recipient): void
