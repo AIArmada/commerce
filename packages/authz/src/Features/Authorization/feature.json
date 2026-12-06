@@ -25,6 +25,7 @@
       "AIArmada\\Authz\\Features\\Authorization\\Actions\\DeletePermissionDefinition"
     ],
     "table:model_has_roles": [
+      "AIArmada\\Authz\\Features\\Authorization\\Actions\\ManageScopedRoleLifecycleAction",
       "AIArmada\\Authz\\Features\\Authorization\\Actions\\DeleteScopeAssignments",
       "AIArmada\\Authz\\Features\\Authorization\\Actions\\AssignGlobalSuperAdmin",
       "AIArmada\\Authz\\Features\\Authorization\\Actions\\AssignExistingRole",
@@ -34,6 +35,7 @@
       "AIArmada\\Authz\\Features\\Authorization\\Actions\\DeleteRoleDefinition"
     ],
     "table:model_has_permissions": [
+      "AIArmada\\Authz\\Features\\Authorization\\Actions\\ManageScopedRoleLifecycleAction",
       "AIArmada\\Authz\\Features\\Authorization\\Actions\\DeleteScopeAssignments",
       "AIArmada\\Authz\\Features\\Authorization\\Actions\\SyncUserPermissions",
       "AIArmada\\Authz\\Features\\Authorization\\Actions\\DeletePermissionDefinition"
