@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 use AIArmada\Events\Features\Catalog\Actions\SyncEventReferencesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventSeriesMembershipAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
 use AIArmada\Events\Features\Catalog\Models\EventLink;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
+use AIArmada\Events\Features\Catalog\Models\EventSeries;
+use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
 use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 
 it('synchronizes explicitly selected content groups without modifying another event scope', function (): void {
@@ -59,4 +62,28 @@ it('does not publish or delete private references during public reference synchr
 
     expect(EventReference::query()->where('event_id', $event->id)->sole()->id)->toBe($private->id)
         ->and($private->refresh()->visibility)->toBe('private');
+});
+
+it('synchronizes event series membership without changing occurrence membership', function (): void {
+    config()->set('events.owner.enabled', false);
+
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $series = EventSeries::factory()->create();
+    $other = EventSeries::factory()->create();
+    $item = EventSeriesItem::factory()->create([
+        'event_series_id' => $series->id,
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+        'seriesable_type' => EventOccurrence::class,
+        'seriesable_id' => $occurrence->id,
+    ]);
+
+    $action = app(SyncEventSeriesMembershipAction::class);
+    $action->handle($event, [$series->id, $other->id]);
+    $action->handle($event, [$other->id]);
+    $action->handle($event, [$other->id]);
+
+    expect(EventSeriesItem::query()->where('event_id', $event->id)->whereNull('event_occurrence_id')->sole()->event_series_id)->toBe($other->id)
+        ->and($item->fresh()?->event_occurrence_id)->toBe($occurrence->id);
 });

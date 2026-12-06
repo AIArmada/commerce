@@ -104,7 +104,8 @@
     ],
     "table:event_series_items": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteSeriesDependents"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteSeriesDependents",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\SyncEventSeriesMembershipAction"
     ],
     "table:event_series_rules": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteSeriesDependents"
