@@ -138,12 +138,20 @@ it('searches UUID owner keys and treats wildcard characters literally on Postgre
     expect($registry->search(User::class, (string) $literal->getKey()))->toHaveKey($literal->getKey());
 
     config()->set('filament-vouchers.owners', [
+        ['model' => User::class, 'label' => 'Users', 'title_attribute' => 'name', 'search_attributes' => ['name']],
+    ]);
+    $registry = new OwnerTypeRegistry;
+    expect($registry->search(User::class, '0'))->toHaveCount(2);
+
+    config()->set('filament-vouchers.owners', [
         ['model' => User::class, 'label' => 'Users', 'title_attribute' => 'name', 'search_attributes' => ['name', 'email', 'id']],
     ]);
 
     $registry = new OwnerTypeRegistry;
     expect($registry->search(User::class, '100%_'))->toBe([$literal->getKey() => $literal->name])
-        ->and($registry->search(User::class, (string) $literal->getKey()))->toHaveKey($literal->getKey());
+        ->and($registry->search(User::class, (string) $literal->getKey()))->toHaveKey($literal->getKey())
+        ->and($registry->search(User::class, '0'))->not->toBeEmpty()
+        ->and($registry->search(User::class, 'no-such-owner'))->toBe([]);
 });
 
 it('converts cents to display format and back', function (): void {

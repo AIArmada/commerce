@@ -98,7 +98,7 @@ final class OwnerTypeRegistry
 
             $label = $this->formatLabel($owner, $definition);
 
-            $search = $search ? mb_trim($search) : null;
+            $search = $search === null ? null : mb_trim($search);
             if ($search === null || $search === '') {
                 return [$owner->getKey() => $label];
             }
@@ -112,7 +112,7 @@ final class OwnerTypeRegistry
 
         /** @var class-string<Model> $modelClass */
         $query = $modelClass::query()->limit($limit);
-        $search = $search ? mb_trim($search) : null;
+        $search = $search === null ? null : mb_trim($search);
         $keyName = $query->getModel()->getKeyName();
         $titleAttribute = (string) Arr::get($definition, 'title_attribute', $keyName);
         $searchableColumns = Arr::wrap($definition['search_attributes'] ?? []);

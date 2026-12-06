@@ -148,6 +148,9 @@ it('uses configured institution label and search columns with one query', functi
 
     expect($options)->toBe([$matched->getKey() => $matched->email])
         ->and($queries)->toHaveCount(1);
+
+    config()->set('filament-persons.resources.institution.search_columns', ['id']);
+    expect(AffiliationsRelationManager::getInstitutionOptions((string) $matched->getKey()))->toBe([$matched->getKey() => $matched->email]);
 });
 
 it('treats like wildcards and the escape character literally', function (): void {
@@ -158,11 +161,13 @@ it('treats like wildcards and the escape character literally', function (): void
     $percent = User::factory()->create(['name' => 'Rate 100%']);
     $underscore = User::factory()->create(['name' => 'Code A_B']);
     $bang = User::factory()->create(['name' => 'Bang! Academy']);
+    $slash = User::factory()->create(['name' => 'Back\\slash Academy']);
     User::factory()->create(['name' => 'Plain 100X']);
 
     expect(AffiliationsRelationManager::getInstitutionOptions('%'))->toBe([$percent->getKey() => 'Rate 100%'])
         ->and(AffiliationsRelationManager::getInstitutionOptions('_'))->toBe([$underscore->getKey() => 'Code A_B'])
-        ->and(AffiliationsRelationManager::getInstitutionOptions('!'))->toBe([$bang->getKey() => 'Bang! Academy']);
+        ->and(AffiliationsRelationManager::getInstitutionOptions('!'))->toBe([$bang->getKey() => 'Bang! Academy'])
+        ->and(AffiliationsRelationManager::getInstitutionOptions('\\'))->toBe([$slash->getKey() => 'Back\\slash Academy']);
 });
 
 it('orders institution results by label and primary key before applying the cap', function (): void {
