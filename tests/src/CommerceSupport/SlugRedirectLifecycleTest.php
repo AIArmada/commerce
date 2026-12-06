@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\DeleteSlugRedirectAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\PurgeSlugRedirectsAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\RecordSlugRedirectAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\ResolveSlugRedirectAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\SaveSlugRedirectAction;
@@ -71,4 +74,81 @@ it('indexes destination equality for long multibyte paths with a PostgreSQL hash
 
     expect($indexes->contains(static fn (array $index): bool => $index['columns'] === ['destination_path'] && $index['type'] === 'hash'))->toBeTrue()
         ->and(SlugRedirect::query()->where('destination_path', $path)->exists())->toBeTrue();
+
+    $connection = $redirect->getConnection();
+    $connection->transaction(function () use ($connection, $path, $redirect): void {
+        $connection->statement('SET LOCAL enable_seqscan = off');
+        $plan = $connection->selectOne('EXPLAIN (FORMAT JSON) SELECT id FROM ' . $connection->getQueryGrammar()->wrapTable($redirect->getTable()) . ' WHERE destination_path = ?', [$path]);
+        $json = (array) $plan;
+        expect((string) reset($json))->toContain('destination_path_index');
+        $connection->statement('SET LOCAL enable_seqscan = on');
+    });
+});
+
+it('serializes redirect graph changes with two PostgreSQL connections in both orders', function (): void {
+    ExtractionRaceDatabase::run('commerce-support', function (ExtractionRaceDatabase $race): void {
+        $migration = require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000011_create_slug_redirects_table.php.stub';
+        $migration->up();
+
+        $target = User::factory()->create();
+        $id = (string) $target->getKey();
+        $reference = new RecordReference($target->getMorphClass(), $id);
+        $record = app(RecordSlugRedirectAction::class);
+        $save = app(SaveSlugRedirectAction::class);
+        $purge = app(PurgeSlugRedirectsAction::class);
+        $delete = app(DeleteSlugRedirectAction::class);
+        $resolve = app(ResolveSlugRedirectAction::class);
+
+        $record->execute($target, 'second', '/second', 'first', '/first');
+        $redirectId = $resolve->execute('/first')->id;
+
+        $race->blocked(
+            fn () => $record->execute($target, 'third', '/third', 'second', '/second'),
+            fn () => $purge->execute($reference),
+        );
+        expect($resolve->execute('/first')->destination_path)->toBe('/third')
+            ->and($resolve->execute('/second')->destination_path)->toBe('/third');
+
+        $race->blocked(
+            fn () => $purge->execute($reference),
+            fn () => $save->execute(User::query()->findOrFail($id), 'first', '/first', 'third', '/third'),
+        );
+        expect($resolve->execute('/first'))->toBeNull()
+            ->and($resolve->execute('/second'))->toBeNull();
+
+        $race->onSecond(fn () => $save->execute(User::query()->findOrFail($id), 'first', '/first', 'third', '/third'));
+        $redirect = $resolve->execute('/first');
+        expect($redirect->destination_path)->toBe('/third')
+            ->and($redirect->id)->not->toBe($redirectId);
+
+        $race->blocked(
+            fn () => $delete->execute($redirect->id),
+            fn () => $record->execute(User::query()->findOrFail($id), 'fourth', '/fourth', 'third', '/third'),
+        );
+        expect($resolve->execute('/first'))->toBeNull();
+        $race->onSecond(fn () => $record->execute(User::query()->findOrFail($id), 'fourth', '/fourth', 'third', '/third'));
+        expect($resolve->execute('/third')->destination_path)->toBe('/fourth');
+    });
+});
+
+it('does not require a target row lock to purge while a canonical slug caller holds it', function (): void {
+    ExtractionRaceDatabase::run('commerce-support', function (ExtractionRaceDatabase $race): void {
+        $migration = require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000011_create_slug_redirects_table.php.stub';
+        $migration->up();
+
+        $target = User::factory()->create();
+        $record = app(RecordSlugRedirectAction::class);
+        $purge = app(PurgeSlugRedirectsAction::class);
+        $record->execute($target, 'second', '/second', 'first', '/first');
+        $reference = new RecordReference($target->getMorphClass(), (string) $target->getKey());
+
+        $target->getConnection()->transaction(function () use ($race, $target, $purge, $reference, $record): void {
+            User::query()->whereKey($target->getKey())->lockForUpdate()->firstOrFail();
+            expect($race->onSecond(fn () => $purge->execute($reference)))->toBe(1);
+
+            expect($record->execute($target, 'third', '/third', 'second', '/second'))->toBeTrue();
+        });
+
+        expect(app(ResolveSlugRedirectAction::class)->execute('/second')->destination_path)->toBe('/third');
+    });
 });
