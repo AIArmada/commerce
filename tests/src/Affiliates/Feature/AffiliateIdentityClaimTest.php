@@ -318,18 +318,32 @@ test('metadata identity reads exclude foreign and revoked claims even with owner
     $other = OwnerContext::fromTypeAndIdOrFail($otherType, $otherId);
     $metadata = ['profile_kind' => 'example', 'selected' => true];
 
-    $owned = OwnerContext::withOwner($owner, fn () => createTestAffiliate([
-        'code' => 'MARKED-OWNER',
-        'owner_type' => $type,
-        'owner_id' => $id,
-        'metadata' => $metadata,
-    ]));
-    OwnerContext::withOwner($other, fn () => createTestAffiliate([
-        'code' => 'MARKED-FOREIGN',
-        'owner_type' => $otherType,
-        'owner_id' => $otherId,
-        'metadata' => $metadata,
-    ]));
+    $createOwned = function (User $identity, string $code) use ($metadata): Affiliate {
+        return OwnerContext::withOwner($identity, function () use ($identity, $code, $metadata): Affiliate {
+            $affiliate = new Affiliate([
+                'code' => $code,
+                'name' => 'Test Affiliate',
+                'status' => 'active',
+                'commission_type' => 'percentage',
+                'commission_rate' => 1000,
+                'currency' => 'USD',
+                'metadata' => $metadata,
+            ]);
+            $affiliate->assignOwner($identity);
+            $affiliate->saveOrFail();
+
+            return $affiliate;
+        });
+    };
+
+    expect($owner)->toBeInstanceOf(User::class)
+        ->and($other)->toBeInstanceOf(User::class);
+
+    $owned = $createOwned($owner, 'MARKED-OWNER');
+    $foreign = $createOwned($other, 'MARKED-FOREIGN');
+
+    expect($owned->belongsToOwner($owner))->toBeTrue()
+        ->and($foreign->belongsToOwner($other))->toBeTrue();
 
     [$guest, $revoked] = OwnerContext::withOwner(null, function () use ($metadata, $type, $id, $otherType, $otherId): array {
         $guests = [];
