@@ -110,13 +110,14 @@ it('transitions reports through an authorized action', function (): void {
     expect($report->status)->toBe(ReportStatus::Open)
         ->and($report->reported_at)->not->toBeNull();
 
-    expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Triaged, $reviewer))->toBeTrue();
+    expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Triaged, $reviewer, 'assigned for review'))->toBeTrue();
 
     $report->refresh();
 
     expect($report->status)->toBe(ReportStatus::Triaged)
         ->and($report->reviewed_by_type)->toBe($reviewer->getMorphClass())
-        ->and($report->triaged_at)->not->toBeNull();
+        ->and($report->triaged_at)->not->toBeNull()
+        ->and($report->resolution)->toBe('assigned for review');
 
     expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Resolved, $reviewer, 'confirmed spam'))->toBeTrue();
 
@@ -160,6 +161,7 @@ it('reopens a report without erasing the original terminal timestamp', function 
     $action = app(TransitionReport::class);
     $id = (string) $report->getKey();
     $action->execute($id, ReportStatus::Dismissed, $reviewer, 'dismissed');
+    expect($report->fresh()->reviewed_by_id)->toBe((string) $reviewer->getKey());
     $terminalAt = $report->fresh()->dismissed_at;
 
     $action->execute($id, ReportStatus::Open, $reviewer);
@@ -167,6 +169,8 @@ it('reopens a report without erasing the original terminal timestamp', function 
     expect($report->fresh()->status)->toBe(ReportStatus::Open)
         ->and($report->fresh()->dismissed_at->equalTo($terminalAt))->toBeTrue()
         ->and($report->fresh()->resolution)->toBeNull()
+        ->and($report->fresh()->reviewed_by_id)->toBeNull()
+        ->and($report->fresh()->reviewed_by_type)->toBeNull()
         ->and($report->fresh()->last_state_change_at)->not->toBeNull();
 });
 

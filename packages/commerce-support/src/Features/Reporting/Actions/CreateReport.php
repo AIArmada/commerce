@@ -21,6 +21,11 @@ final readonly class CreateReport
         }
 
         $report = app(Report::class)->newInstance($content);
+
+        if ($reportable->getConnection() !== $report->getConnection() || ($reporter !== null && $reporter->getConnection() !== $report->getConnection())) {
+            throw new InvalidArgumentException('Report identities must share the report database connection.');
+        }
+
         $report->severity = $severity;
         $report->reportable()->associate($reportable);
 

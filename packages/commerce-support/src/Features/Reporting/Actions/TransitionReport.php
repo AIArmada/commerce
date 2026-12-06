@@ -47,10 +47,15 @@ final readonly class TransitionReport
             $report->status = $status;
 
             $report->last_state_change_at = $now;
-            $report->reviewedBy()->associate($reviewer);
+            if ($status === ReportStatus::Open) {
+                $report->reviewedBy()->dissociate();
+            } else {
+                $report->reviewedBy()->associate($reviewer);
+            }
 
             if ($status === ReportStatus::Triaged) {
                 $report->triaged_at = $now;
+                $report->resolution = $resolution;
             } elseif ($status === ReportStatus::Resolved) {
                 $report->resolved_at ??= $now;
                 $report->resolution = $resolution;
