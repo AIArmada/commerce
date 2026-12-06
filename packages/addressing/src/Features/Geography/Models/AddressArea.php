@@ -73,10 +73,13 @@ class AddressArea extends TransactionalDeletionModel
                 AddressAreaStateBridge::forgetAll();
             }
         });
+    }
 
-        static::deleting(static function (AddressArea $area): void {
-            app(GeographyReferenceMaintenance::class)->clearArea((string) $area->getKey());
-        });
+    protected function performDeleteOnModel(): void
+    {
+        app(GeographyReferenceMaintenance::class)->clearArea($this->referenceDeletionKey());
+
+        parent::performDeleteOnModel();
     }
 
     protected $fillable = [

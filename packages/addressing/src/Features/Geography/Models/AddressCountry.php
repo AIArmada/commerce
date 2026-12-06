@@ -39,11 +39,11 @@ class AddressCountry extends TransactionalDeletionModel
     use HasFactory;
     use HasUuids;
 
-    protected static function booted(): void
+    protected function performDeleteOnModel(): void
     {
-        static::deleting(static function (AddressCountry $country): void {
-            app(GeographyReferenceMaintenance::class)->clearCountry((string) $country->getKey());
-        });
+        app(GeographyReferenceMaintenance::class)->clearCountry($this->referenceDeletionKey());
+
+        parent::performDeleteOnModel();
     }
 
     protected $fillable = [

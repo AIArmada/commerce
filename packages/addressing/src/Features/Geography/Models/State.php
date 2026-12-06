@@ -29,11 +29,11 @@ class State extends TransactionalDeletionModel
     use HasFactory;
     use HasUuids;
 
-    protected static function booted(): void
+    protected function performDeleteOnModel(): void
     {
-        static::deleting(static function (State $state): void {
-            app(GeographyReferenceMaintenance::class)->clearState((string) $state->getKey());
-        });
+        app(GeographyReferenceMaintenance::class)->clearState($this->referenceDeletionKey());
+
+        parent::performDeleteOnModel();
     }
 
     protected $fillable = [

@@ -414,3 +414,40 @@ it('preserves an owned zone and all rates when another owner references it', fun
         ->and($rate->fresh())->not->toBeNull()
         ->and(TaxRate::withoutOwnerScope()->whereKey($foreignId)->exists())->toBeTrue();
 });
+
+
+it('protects tax geography from normal and quiet addressing deletion without database restrict constraints', function (bool $quiet): void {
+    config(['tax.owner.enabled' => false]);
+
+    $zoneTable = (new TaxZone)->getTable();
+    $areaTable = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+
+    Schema::table($zoneTable, function (Blueprint $table): void {
+        $table->dropForeign(['country_id']);
+        $table->dropForeign(['state_id']);
+    });
+    Schema::table($areaTable, function (Blueprint $table): void {
+        $table->dropForeign(['address_area_id']);
+    });
+
+    $country = TaxGeography::country('MY');
+    $state = TaxGeography::state('MY', '15');
+    $area = AddressArea::query()->where('source_id', 'my:state:wilayah-persekutuan-labuan')->firstOrFail();
+
+    $zone = app(SaveTaxZoneAction::class)->execute([
+        'name' => 'Protected geography',
+        'code' => 'PROTECTED-GEOGRAPHY',
+        'country_id' => $country->id,
+        'state_id' => $state->id,
+        'area_ids' => [$area->id],
+    ]);
+
+    foreach ([$country, $state, $area] as $reference) {
+        expect(fn () => $quiet ? $reference->deleteQuietly() : $reference->delete())
+            ->toThrow(ValidationException::class, 'Geography referenced by a tax jurisdiction cannot be deleted.')
+            ->and($reference->fresh())->not->toBeNull();
+    }
+
+    expect($zone->fresh())->not->toBeNull()
+        ->and($zone->areas()->whereKey($area->id)->exists())->toBeTrue();
+})->with([false, true]);
