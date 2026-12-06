@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import json
 import os
-import re
 from collections import defaultdict, deque
 from pathlib import Path
 
