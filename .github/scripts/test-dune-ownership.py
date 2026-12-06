@@ -216,9 +216,14 @@ class PhpstanOwnershipTests(unittest.TestCase):
                              r"public function run(?\Illuminate\Database\Query\Builder $query): void { $query?->delete(); }")
                 source_class(root, "src/EntryPoints/StaticWrite.php",
                              r"public function run(): void { \Illuminate\Support\Facades\Cache::put('probe', 1); }")
+                adapter_policy_packages = {"filament-events", "filament-jnt"}
+                adapter_policy = any(item.parents[2].name in adapter_policy_packages for item in rules)
+                forbidden_directories = ("EntryPoints", "Services", "Models")
+                if adapter_policy:
+                    forbidden_directories += ("Actions", "Persistence", "Drivers")
                 self.analyse(root, rule, {
                     (f"src/{directory}/{operation}.php", "packageArchitecture.writeLocation")
-                    for directory in ("EntryPoints", "Services", "Models")
+                    for directory in forbidden_directories
                     for operation in ("DatabaseWrite", "CacheWrite")
                 } | {
                     ("src/EntryPoints/NullsafeWrite.php", "packageArchitecture.writeLocation"),
