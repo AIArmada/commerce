@@ -19,6 +19,7 @@ use AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationReference;
 use AIArmada\Communications\Features\Delivery\Actions\CommunicationManagerService;
 use AIArmada\Communications\Features\Delivery\Actions\DispatchManagedNotificationAction;
+use AIArmada\Communications\Features\Delivery\Actions\ManagedNotificationLifecycle;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
@@ -289,4 +290,51 @@ it('does not treat an uncommitted cache-lock holder as a completed replay', func
     }
 
     expect(Communication::query()->where('idempotency_key', 'in-flight-key')->exists())->toBeFalse();
+});
+
+it('adopts only the original persisted recipient and rejects a conflicting recipient without another send', function (): void {
+    Queue::fake();
+
+    $owner = User::factory()->create();
+    $recipient = User::factory()->create();
+    $otherRecipient = User::factory()->create();
+    $notification = new class extends Notification implements CommunicationContextAware
+    {
+        public function via(object $notifiable): array
+        {
+            return ['mail'];
+        }
+
+        public function toMail(object $notifiable): MailMessage
+        {
+            return (new MailMessage)->subject('Managed')->line('Managed');
+        }
+
+        public function withCommunicationContext(
+            string $communicationId,
+            array $deliveryIdsByChannel,
+            ?string $ownerType = null,
+            ?string $ownerId = null,
+        ): static {
+            return $this;
+        }
+    };
+
+    OwnerContext::withOwner($owner, function () use ($recipient, $otherRecipient, $notification): void {
+        $action = app(ManagedNotificationLifecycle::class);
+        $context = CommunicationContextData::from(['idempotencyKey' => 'managed-recipient-identity']);
+        $now = CarbonImmutable::now();
+
+        $first = $action->adoptOrDispatch($recipient, clone $notification, clone $notification, $context, $now, 60);
+        expect($first)->not->toBeNull();
+
+        $replayed = $action->adoptOrDispatch($recipient, clone $notification, clone $notification, $context, $now, 60);
+        expect($replayed?->communicationId)->toBe($first->communicationId);
+
+        expect(fn () => $action->adoptOrDispatch($otherRecipient, clone $notification, clone $notification, $context, $now, 60))
+            ->toThrow(InvalidArgumentException::class, 'different recipient');
+
+        expect(Communication::query()->where('idempotency_key', 'managed-recipient-identity')->count())->toBe(1);
+        Queue::assertPushed(DispatchManagedNotificationJob::class, 1);
+    });
 });

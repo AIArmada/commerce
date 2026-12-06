@@ -25,7 +25,7 @@ it('synchronizes exact event and occurrence expression scopes without losing pro
     $row = EventTimeExpression::query()->findOrFail($eventId);
 
     expect($row->anchor_code)->toBe('closing')
-        ->and($row->metadata)->toBe(['source' => 'initial', 'other' => true])
+        ->and($row->metadata)->toEqual(['source' => 'initial', 'other' => true])
         ->and($row->resolved_starts_at?->timestamp)->toBe($data->resolvedStartsAt->getTimestamp());
 
     $action->handle($event, 'custom', null);

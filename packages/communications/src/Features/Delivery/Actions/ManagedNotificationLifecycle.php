@@ -6,28 +6,28 @@ namespace AIArmada\Communications\Features\Delivery\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
+use AIArmada\Communications\Contracts\CommunicationContextAware;
 use AIArmada\Communications\Contracts\DeliveryFencing;
 use AIArmada\Communications\Data\CommunicationContextData;
+use AIArmada\Communications\Data\ManagedCommunicationSnapshot;
+use AIArmada\Communications\Data\ManagedDeliveryResolutionSnapshot;
 use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
 use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Enums\DeliveryStatus;
+use AIArmada\Communications\Enums\RecipientRole;
 use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationCancellation;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
-use AIArmada\Communications\Data\ManagedCommunicationSnapshot;
-use AIArmada\Communications\Data\ManagedDeliveryResolutionSnapshot;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\ConnectionInterface;
 use Illuminate\Notifications\Notification;
-use AIArmada\Communications\Contracts\CommunicationContextAware;
-use AIArmada\Communications\Enums\RecipientRole;
-use RuntimeException;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class ManagedNotificationLifecycle
 {
@@ -40,8 +40,8 @@ final readonly class ManagedNotificationLifecycle
 
     public function adoptOrDispatch(
         Model $recipient,
-        Notification&CommunicationContextAware $notification,
-        Notification&CommunicationContextAware $redrive,
+        Notification & CommunicationContextAware $notification,
+        Notification & CommunicationContextAware $redrive,
         CommunicationContextData $context,
         CarbonImmutable $now,
         int $stalledMinutes,
@@ -75,7 +75,16 @@ final readonly class ManagedNotificationLifecycle
                     return null;
                 }
 
+                if ($locked['communication']->category->value !== $context->category
+                    || $locked['communication']->purpose !== $context->purpose
+                    || $locked['communication']->subject_type !== $context->subjectType
+                    || $locked['communication']->subject_id !== $context->subjectId
+                ) {
+                    throw new InvalidArgumentException('Managed communication idempotency key belongs to a different communication context.');
+                }
+
                 $recipientIds = $locked['communication']->recipients()
+                    ->forOwner()
                     ->where('recipient_type', $recipient->getMorphClass())
                     ->where('recipient_id', (string) $recipient->getKey())
                     ->where('role', RecipientRole::To->value)
@@ -262,14 +271,14 @@ final readonly class ManagedNotificationLifecycle
 
             $metadata = is_array($resolvedAttempt->metadata) ? $resolvedAttempt->metadata : [];
             $metadata[$auditKey] = [
-                    'decision' => $decision,
-                    'actor_type' => $actorType,
-                    'actor_id' => $actorId,
-                    'actor_role' => $actorRole,
-                    'provider_message_id' => $decision === 'sent' ? (string) $providerMessageId : null,
-                    'reason' => $decision === 'failed' ? (string) $reason : null,
-                    'resolved_at' => CarbonImmutable::now('UTC')->toIso8601String(),
-                ];
+                'decision' => $decision,
+                'actor_type' => $actorType,
+                'actor_id' => $actorId,
+                'actor_role' => $actorRole,
+                'provider_message_id' => $decision === 'sent' ? (string) $providerMessageId : null,
+                'reason' => $decision === 'failed' ? (string) $reason : null,
+                'resolved_at' => CarbonImmutable::now('UTC')->toIso8601String(),
+            ];
             $this->fencingPersistence->recordAttemptMetadata($resolvedAttempt, $metadata);
 
             $resolvedDelivery = $delivery->refresh();
@@ -309,11 +318,8 @@ final readonly class ManagedNotificationLifecycle
         $allPreSend = $deliveries->isNotEmpty();
 
         foreach ($deliveries as $delivery) {
-            $statusValue = $delivery->status instanceof DeliveryStatus
-                ? $delivery->status->value
-                : (string) $delivery->status;
-            $status = DeliveryStatus::tryFrom($statusValue);
-            $channelStatuses[(string) $delivery->channel] = $status->value ?? $statusValue;
+            $status = $delivery->status;
+            $channelStatuses[(string) $delivery->channel] = $status->value;
             $hasDelivered = $hasDelivered || $this->isDelivered($status);
             $hasInFlight = $hasInFlight || $this->isInFlight($status);
             $hasAmbiguous = $hasAmbiguous || $this->isAmbiguous($status);
