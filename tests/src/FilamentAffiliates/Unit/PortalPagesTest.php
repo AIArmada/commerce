@@ -25,15 +25,12 @@ it('PortalDashboard returns view data with hasAffiliate', function (): void {
         ->toHaveKey('conversionRate');
 });
 
-it('PortalLinks mount initializes targetUrl', function (): void {
+it('PortalLinks initializes targetUrl and returns view data', function (): void {
     $page = new PortalLinks;
     $page->mount();
 
     expect($page->targetUrl)->toBe(mb_rtrim((string) config('app.url'), '/') . '/');
-});
 
-it('PortalLinks returns view data', function (): void {
-    $page = new PortalLinks;
     $viewData = $page->getViewData();
 
     expect($viewData)

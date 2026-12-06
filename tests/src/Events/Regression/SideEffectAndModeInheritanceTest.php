@@ -42,14 +42,13 @@ it('does not emit approval events or queue welcome notifications when the transa
         'is_primary' => true,
     ])->addContactMethod(ContactMethodData::email('rollback@example.com'));
 
-    try {
-        DB::transaction(function () use ($registration): void {
-            app(RegistrationServiceInterface::class)->approve((string) $registration->getKey());
+    expect(fn () => DB::transaction(function () use ($registration): void {
+        app(RegistrationServiceInterface::class)->approve((string) $registration->getKey());
 
-            throw new RuntimeException('rollback');
-        });
-    } catch (RuntimeException) {
-    }
+        expect($registration->fresh()->status->getValue())->toBe('confirmed');
+
+        throw new RuntimeException('intentional approval rollback');
+    }))->toThrow(RuntimeException::class, 'intentional approval rollback');
 
     expect($registration->fresh()->status->getValue())->toBe('pending');
 

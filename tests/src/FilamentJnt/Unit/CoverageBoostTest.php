@@ -3,28 +3,21 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentJnt\FilamentJntTestCase;
-use AIArmada\CommerceSupport\Filament\Pages\ReadOnlyListRecords;
-use AIArmada\FilamentJnt\Actions\CancelOrderAction;
-use AIArmada\FilamentJnt\Actions\SyncTrackingAction;
-use AIArmada\FilamentJnt\Resources\BaseJntResource;
 use AIArmada\FilamentJnt\Resources\JntOrderResource;
 use AIArmada\FilamentJnt\Resources\JntOrderResource\Pages\ListJntOrders;
 use AIArmada\FilamentJnt\Resources\JntOrderResource\Pages\ViewJntOrder;
-use AIArmada\FilamentJnt\Resources\JntOrderResource\Schemas\JntOrderInfolist;
-use AIArmada\FilamentJnt\Resources\JntOrderResource\Tables\JntOrderTable;
 use AIArmada\FilamentJnt\Resources\JntTrackingEventResource;
 use AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Pages\ListJntTrackingEvents;
 use AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Pages\ViewJntTrackingEvent;
-use AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Schemas\JntTrackingEventInfolist;
-use AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Tables\JntTrackingEventTable;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ListJntWebhookLogs;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ViewJntWebhookLog;
-use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Schemas\JntWebhookLogInfolist;
-use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Tables\JntWebhookLogTable;
-use AIArmada\FilamentJnt\Widgets\JntStatsWidget;
+use AIArmada\Jnt\Features\Orders\Models\JntOrder;
+use AIArmada\Jnt\Features\Orders\Models\JntOrderItem;
+use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
@@ -85,7 +78,7 @@ function makeFilamentJntTable(): Table
     return Table::make($livewire);
 }
 
-it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions', function (): void {
+it('builds Filament JNT resources, schemas, tables and read-only pages', function (): void {
     $schemaLivewire = filamentJnt_makeSchemaLivewire();
 
     foreach ([
@@ -101,20 +94,13 @@ it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions'
         expect($resource::getNavigationBadge())->toBeNull();
     }
 
-    expect(JntOrderTable::configure(makeFilamentJntTable()))->toBeInstanceOf(Table::class);
-    expect(JntOrderInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-    expect(JntTrackingEventTable::configure(makeFilamentJntTable()))->toBeInstanceOf(Table::class);
-    expect(JntTrackingEventInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-    expect(JntWebhookLogTable::configure(makeFilamentJntTable()))->toBeInstanceOf(Table::class);
-    expect(JntWebhookLogInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-
     foreach ([ListJntOrders::class, ListJntTrackingEvents::class, ListJntWebhookLogs::class] as $pageClass) {
         $page = app($pageClass);
 
         expect($page->getTitle())->toBeString();
         expect($page->getSubheading())->toBeString();
 
-        $method = new ReflectionMethod(ReadOnlyListRecords::class, 'getHeaderActions');
+        $method = new ReflectionMethod($pageClass, 'getHeaderActions');
 
         expect($method->invoke($page))->toBe([]);
     }
@@ -126,11 +112,48 @@ it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions'
 
         expect($method->invoke($page))->toBeArray();
     }
+});
 
-    expect(app(JntStatsWidget::class))->toBeInstanceOf(JntStatsWidget::class);
+it('caps actual infolist tracking events and items using configuration', function (): void {
+    config()->set('jnt.owner.enabled', false);
+    config()->set('filament-jnt.infolist.tracking_events_limit', 2);
+    config()->set('filament-jnt.infolist.items_limit', 1);
 
-    expect(SyncTrackingAction::make())->toBeInstanceOf(Action::class);
-    expect(CancelOrderAction::make())->toBeInstanceOf(Action::class);
+    $order = JntOrder::query()->create([
+        'order_id' => 'ORD-INFOLIST-1',
+        'customer_code' => 'CUST',
+    ]);
 
-    expect(is_a(BaseJntResource::class, Filament\Resources\Resource::class, true))->toBeTrue();
+    foreach (range(1, 5) as $index) {
+        JntTrackingEvent::query()->create([
+            'order_id' => $order->id,
+            'tracking_number' => 'TRK-INFOLIST-1',
+            'scan_type_code' => '20',
+            'scan_time' => now()->addMinutes($index),
+        ]);
+    }
+
+    foreach (range(1, 3) as $index) {
+        JntOrderItem::query()->create([
+            'order_id' => $order->id,
+            'name' => 'Item ' . $index,
+            'quantity' => 1,
+            'weight_grams' => 100,
+            'unit_price_minor' => 100,
+            'currency' => 'MYR',
+        ]);
+    }
+
+    $schema = JntOrderResource::infolist(Schema::make(filamentJnt_makeSchemaLivewire())->record($order));
+    $components = collect($schema->getFlatComponents());
+    $tracking = $components->first(fn (Component $component): bool => $component instanceof RepeatableEntry && $component->getName() === 'trackingEvents');
+    $items = $components->first(fn (Component $component): bool => $component instanceof RepeatableEntry && $component->getName() === 'items');
+
+    expect($tracking)->toBeInstanceOf(RepeatableEntry::class)
+        ->and($items)->toBeInstanceOf(RepeatableEntry::class);
+
+    expect($tracking->getState())->toHaveCount(2)
+        ->and($items->getState())->toHaveCount(1)
+        ->and(JntTrackingEvent::query()->where('order_id', $order->id)->count())->toBe(5)
+        ->and($order->items()->count())->toBe(3);
 });

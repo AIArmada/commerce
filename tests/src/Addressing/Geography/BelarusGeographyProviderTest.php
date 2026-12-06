@@ -5,22 +5,19 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Belarus\BelarusGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 6 oblasts plus Minsk city with ISO codes', function (): void {
-    $areas = app(BelarusGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->where('level', 1))->toHaveCount(7)
-        ->and($areas->get('by:oblast:brest')->code)->toBe('BR')
-        ->and($areas->get('by:oblast:gomel')->code)->toBe('HO')
-        ->and($areas->get('by:city:minsk')->code)->toBe('HM')
-        ->and($areas->get('by:oblast:grodno')->code)->toBe('HR')
-        ->and($areas->get('by:oblast:mogilev')->code)->toBe('MA')
-        ->and($areas->get('by:oblast:minsk')->code)->toBe('MI')
-        ->and($areas->get('by:oblast:vitebsk')->code)->toBe('VI');
-});
-
-it('ships 118 raions with per-oblast parents', function (): void {
+it('ships 6 oblasts plus Minsk city and 118 raions with exact codes and parent links', function (): void {
     $areas = app(BelarusGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
+    expect($areas->where('level', 1))->toHaveCount(7)
+        ->and($byId->get('by:oblast:brest')->code)->toBe('BR')
+        ->and($byId->get('by:oblast:gomel')->code)->toBe('HO')
+        ->and($byId->get('by:city:minsk')->code)->toBe('HM')
+        ->and($byId->get('by:oblast:grodno')->code)->toBe('HR')
+        ->and($byId->get('by:oblast:mogilev')->code)->toBe('MA')
+        ->and($byId->get('by:oblast:minsk')->code)->toBe('MI')
+        ->and($byId->get('by:oblast:vitebsk')->code)->toBe('VI');
+
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(118)
@@ -34,7 +31,7 @@ it('ships 118 raions with per-oblast parents', function (): void {
         ->and($byId->get('by:district:vyerkhnyadzvinsk')->name)->toBe('Vyerkhnyadzvinsk');
 });
 
-it('links Byaroza-cluster codes to Byaroza not Brest', function (): void {
+it('pins postal retargets, fills, ties, drops and Byaroza links', function (): void {
     $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
     $source = new CsvPostalCodeSource('BY', $dir . '/belarus-postal-codes.csv', $dir . '/belarus-postal-code-areas.csv', 'aiarmada.addressing.belarus');
 
@@ -44,13 +41,6 @@ it('links Byaroza-cluster codes to Byaroza not Brest', function (): void {
         ->and($byCode->get('225209')->areaSourceId)->toBe('by:district:byaroza')
         ->and($byCode->get('225247')->areaSourceId)->toBe('by:district:byaroza')
         ->and($byCode->get('224000')->areaSourceId)->toBe('by:district:brest');
-});
-
-it('pins retargets, fills, ties, and drops', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('BY', $dir . '/belarus-postal-codes.csv', $dir . '/belarus-postal-code-areas.csv', 'aiarmada.addressing.belarus');
-
-    $byCode = $source->postalCodes()->collect()->keyBy->code;
 
     expect($byCode->get('211440')->areaSourceId)->toBe('by:district:polotsk')
         ->and($byCode->get('211620')->areaSourceId)->toBe('by:district:vyerkhnyadzvinsk')

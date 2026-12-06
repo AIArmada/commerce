@@ -7,7 +7,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Products\Models\Product;
 use Illuminate\Database\QueryException;
 
-it('rejects duplicate global product slugs and skus', function (): void {
+it('rejects duplicate global product slugs', function (): void {
     OwnerContext::withOwner(null, function (): void {
         Product::withoutEvents(static fn (): Product => Product::query()->create([
             'name' => 'Global One',

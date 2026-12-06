@@ -5,17 +5,13 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Afghanistan\AfghanistanGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('spells the province Uruzgan per the list page (ISO AF-URU)', function (): void {
-    $areas = app(AfghanistanGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('af:province:uruzgan')->name)->toBe('Uruzgan')
-        ->and($areas->get('af:province:uruzgan')->code)->toBe('URU')
-        ->and($areas->has('af:province:urozgan'))->toBeFalse();
-});
-
-it('ships 401 COD-AB districts under provinces with parent links', function (): void {
+it('pins all 34 province codes, names and 401 district parent links and counts', function (): void {
     $areas = app(AfghanistanGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
+    expect($byId->get('af:province:uruzgan')->name)->toBe('Uruzgan')
+        ->and($byId->has('af:province:urozgan'))->toBeFalse();
+
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(401)
@@ -24,10 +20,6 @@ it('ships 401 COD-AB districts under provinces with parent links', function (): 
         ->and($l2->where('parentSourceId', 'af:province:kabul'))->toHaveCount(15)
         ->and($byId->get('af:district:kabul')->code)->toBe('AF0101')
         ->and($byId->get('af:district:ghazni:jaghatu')->parentSourceId)->toBe('af:province:ghazni');
-});
-
-it('pins the 34 ISO 3166-2:AF province codes', function (): void {
-    $areas = app(AfghanistanGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     $iso = [
         'af:province:badakhshan' => 'BDS', 'af:province:badghis' => 'BDG',
@@ -50,12 +42,8 @@ it('pins the 34 ISO 3166-2:AF province codes', function (): void {
     ];
 
     foreach ($iso as $id => $code) {
-        expect($areas->get($id)->code)->toBe($code);
+        expect($byId->get($id)->code)->toBe($code);
     }
-});
-
-it('pins the per-province COD-AB district counts', function (): void {
-    $areas = app(AfghanistanGeographyProvider::class)->addressAreaSource()->areas()->collect();
 
     $counts = [
         'af:province:badakhshan' => 28, 'af:province:badghis' => 7,

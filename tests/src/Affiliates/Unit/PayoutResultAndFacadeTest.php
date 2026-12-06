@@ -12,6 +12,9 @@ test('PayoutResult can be created with success and external reference', function
     expect($result->failureReason)->toBeNull();
     expect($result->failureCode)->toBeNull();
     expect($result->metadata)->toBe(['provider' => 'paypal']);
+    expect($result->isSuccess())->toBeTrue();
+    expect($result->isPending())->toBeFalse();
+    expect($result->getStatus())->toBe('completed');
 });
 
 test('PayoutResult can be created with failure', function (): void {
@@ -22,6 +25,9 @@ test('PayoutResult can be created with failure', function (): void {
     expect($result->failureReason)->toBe('Insufficient funds');
     expect($result->failureCode)->toBe('INSUFFICIENT_FUNDS');
     expect($result->metadata)->toBe([]);
+    expect($result->isSuccess())->toBeFalse();
+    expect($result->isPending())->toBeFalse();
+    expect($result->getStatus())->toBe('failed');
 });
 
 test('PayoutResult can be created as pending', function (): void {
@@ -31,34 +37,8 @@ test('PayoutResult can be created as pending', function (): void {
     expect($result->externalReference)->toBe('TXN_PENDING_123');
     expect($result->metadata['status'])->toBe('pending');
     expect($result->metadata['estimated_arrival'])->toBe('2024-01-20');
-});
-
-test('PayoutResult isSuccess returns correct value', function (): void {
-    $successResult = PayoutResult::success('TXN_123');
-    $failureResult = PayoutResult::failure('Error');
-
-    expect($successResult->isSuccess())->toBeTrue();
-    expect($failureResult->isSuccess())->toBeFalse();
-});
-
-test('PayoutResult isPending returns correct value', function (): void {
-    $pendingResult = PayoutResult::pending('TXN_123');
-    $successResult = PayoutResult::success('TXN_123');
-    $failureResult = PayoutResult::failure('Error');
-
-    expect($pendingResult->isPending())->toBeTrue();
-    expect($successResult->isPending())->toBeFalse();
-    expect($failureResult->isPending())->toBeFalse();
-});
-
-test('PayoutResult getStatus returns correct status string', function (): void {
-    $successResult = PayoutResult::success('TXN_123');
-    $pendingResult = PayoutResult::pending('TXN_123');
-    $failureResult = PayoutResult::failure('Error');
-
-    expect($successResult->getStatus())->toBe('completed');
-    expect($pendingResult->getStatus())->toBe('pending');
-    expect($failureResult->getStatus())->toBe('failed');
+    expect($result->isPending())->toBeTrue();
+    expect($result->getStatus())->toBe('pending');
 });
 
 test('PayoutResult can be created via constructor directly', function (): void {

@@ -170,7 +170,7 @@ test('it ignores inactive templates', function (): void {
     expect($template)->toBeNull();
 });
 
-test('it generates tracking pixel url', function (): void {
+test('it generates tracking pixel and tracked link urls', function (): void {
     $doc = Doc::factory()->create();
 
     $email = DocEmail::create([
@@ -185,22 +185,8 @@ test('it generates tracking pixel url', function (): void {
     $url = $emailService->getTrackingPixelUrl($email);
 
     expect($url)->toBeString()->toContain('docs/track/open');
-});
 
-test('it generates tracked link url', function (): void {
-    $doc = Doc::factory()->create();
-
-    $email = DocEmail::create([
-        'doc_id' => $doc->id,
-        'recipient_email' => 'track@example.com',
-        'subject' => 'Test',
-        'body' => 'Test body',
-        'status' => EmailStatus::Sent,
-    ]);
-
-    $emailService = app(TrackDocEmail::class);
-    $originalUrl = 'https://example.com/document';
-    $trackedUrl = $emailService->getTrackedLinkUrl($email, $originalUrl);
+    $trackedUrl = $emailService->getTrackedLinkUrl($email, 'https://example.com/document');
 
     expect($trackedUrl)->toBeString()->toContain('docs/track/click');
 });

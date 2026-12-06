@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Kiribati\KiribatiGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 24 councils under island groups with parent links', function (): void {
+it('ships 24 councils with verified island group names, codes and parent links', function (): void {
     $areas = app(KiribatiGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -16,11 +16,6 @@ it('ships 24 councils under island groups with parent links', function (): void 
         ->and($l2->where('parentSourceId', 'ki:island:line'))->toHaveCount(3)
         ->and($byId->get('ki:council:canton')->parentSourceId)->toBe('ki:island:phoenix')
         ->and($byId->get('ki:council:south-tarawa')->parentSourceId)->toBe('ki:island:gilbert');
-});
-
-it('pins the MICTTD/census Kanton spelling with a stable source id', function (): void {
-    $areas = app(KiribatiGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('ki:council:canton')->name)->toBe('Kanton')
         ->and($areas->where('name', 'Canton'))->toHaveCount(0);

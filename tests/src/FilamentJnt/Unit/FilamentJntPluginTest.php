@@ -12,10 +12,6 @@ use Filament\Panel;
 
 uses(TestCase::class);
 
-it('exposes a stable plugin id', function (): void {
-    expect(FilamentJntPlugin::make()->getId())->toBe('filament-jnt');
-});
-
 it('registers JNT resources and widgets when all features enabled', function (): void {
     config()->set('filament-jnt.features', [
         'orders' => true,
@@ -26,7 +22,11 @@ it('registers JNT resources and widgets when all features enabled', function ():
 
     $panel = Panel::make();
 
-    FilamentJntPlugin::make()->register($panel);
+    $plugin = FilamentJntPlugin::make();
+
+    expect($plugin->getId())->toBe('filament-jnt');
+
+    $plugin->register($panel);
 
     expect($panel->getResources())->toBe([
         JntOrderResource::class,

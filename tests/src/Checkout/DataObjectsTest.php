@@ -167,7 +167,7 @@ describe('PaymentRequest', function (): void {
 });
 
 describe('ChipPurchasePayloadBuilder', function (): void {
-    it('omits optional client fields when they are not provided', function (): void {
+    it('omits optional phone and address fields when they are not provided', function (): void {
         $session = new CheckoutSession;
         $session->id = 'session_without_phone';
 
@@ -253,31 +253,6 @@ describe('ChipPurchasePayloadBuilder', function (): void {
             'state' => 'Wilayah Persekutuan',
             'zip_code' => '50450',
             'country' => 'MY',
-        ]);
-    });
-
-    it('omits address keys when billing data is absent', function (): void {
-        $session = new CheckoutSession;
-        $session->id = 'session_no_address';
-
-        $request = new PaymentRequest(
-            amount: 1000,
-            currency: 'MYR',
-            gateway: 'chip',
-            description: 'Test payment',
-            customerEmail: 'test@example.com',
-            customerName: 'Test User',
-            customerPhone: null,
-            successUrl: 'https://example.com/success',
-            failureUrl: 'https://example.com/failure',
-            cancelUrl: 'https://example.com/cancel',
-        );
-
-        $payload = (new ChipPurchasePayloadBuilder)->build($session, $request);
-
-        expect($payload['client'])->toBe([
-            'email' => 'test@example.com',
-            'full_name' => 'Test User',
         ]);
     });
 

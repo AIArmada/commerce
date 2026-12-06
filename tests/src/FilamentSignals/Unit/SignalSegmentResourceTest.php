@@ -44,8 +44,9 @@ it('scopes signal segments to the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $query = SignalSegmentResource::getEloquentQuery();
+    expect(SignalSegmentResource::getEloquentQuery()->pluck('id')->all())->toBe([$segmentA->id]);
 
-    expect($query->count())->toBe(1)
-        ->and($query->first()?->id)->toBe($segmentA->id);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
+
+    expect(SignalSegmentResource::getEloquentQuery()->pluck('id')->all())->toBe([$segmentB->id]);
 });

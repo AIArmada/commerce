@@ -182,7 +182,7 @@ describe('voucher creation validation', function (): void {
         expect($voucher->status->value)->toBe('paused');
     });
 
-    it('generates uniform secure codes from the unambiguous alphabet', function (): void {
+    it('generates codes of the configured length from the unambiguous alphabet', function (): void {
         config()->set('vouchers.code.prefix', '');
         config()->set('vouchers.code.length', 8);
 

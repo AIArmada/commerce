@@ -22,6 +22,7 @@ describe('AffiliateRank Model', function (): void {
         ]);
 
         expect($rank)->toBeInstanceOf(AffiliateRank::class)
+            ->and($rank->getTable())->toBe('affiliate_ranks')
             ->and($rank->name)->toBe('Gold')
             ->and($rank->slug)->toBe('gold')
             ->and($rank->level)->toBe(2)
@@ -61,7 +62,7 @@ describe('AffiliateRank Model', function (): void {
         expect(Affiliate::query()->where('rank_id', $rank->id)->count())->toBe(1);
     });
 
-    it('determines if rank is higher than another', function (): void {
+    it('compares higher, lower and equal ranks', function (): void {
         $goldRank = AffiliateRank::create([
             'name' => 'Gold',
             'slug' => 'gold',
@@ -77,38 +78,11 @@ describe('AffiliateRank Model', function (): void {
         ]);
 
         expect($goldRank->isHigherThan($silverRank))->toBeTrue()
-            ->and($silverRank->isHigherThan($goldRank))->toBeFalse();
-    });
-
-    it('determines if rank is lower than another', function (): void {
-        $goldRank = AffiliateRank::create([
-            'name' => 'Gold',
-            'slug' => 'gold',
-            'level' => 3,
-            'commission_rate_basis_points' => 2000,
-        ]);
-
-        $silverRank = AffiliateRank::create([
-            'name' => 'Silver',
-            'slug' => 'silver',
-            'level' => 2,
-            'commission_rate_basis_points' => 1500,
-        ]);
-
-        expect($silverRank->isLowerThan($goldRank))->toBeTrue()
-            ->and($goldRank->isLowerThan($silverRank))->toBeFalse();
-    });
-
-    it('returns equal for same level ranks', function (): void {
-        $rank = AffiliateRank::create([
-            'name' => 'Gold',
-            'slug' => 'gold',
-            'level' => 2,
-            'commission_rate_basis_points' => 1500,
-        ]);
-
-        expect($rank->isHigherThan($rank))->toBeFalse()
-            ->and($rank->isLowerThan($rank))->toBeFalse();
+            ->and($silverRank->isHigherThan($goldRank))->toBeFalse()
+            ->and($silverRank->isLowerThan($goldRank))->toBeTrue()
+            ->and($goldRank->isLowerThan($silverRank))->toBeFalse()
+            ->and($goldRank->isHigherThan($goldRank))->toBeFalse()
+            ->and($goldRank->isLowerThan($goldRank))->toBeFalse();
     });
 
     it('gets override rate for specific depth', function (): void {
@@ -126,21 +100,8 @@ describe('AffiliateRank Model', function (): void {
 
         expect($rank->getOverrideRateForDepth(1))->toBe(500)
             ->and($rank->getOverrideRateForDepth(2))->toBe(300)
-            ->and($rank->getOverrideRateForDepth(3))->toBe(100);
-    });
-
-    it('returns zero for undefined override depth', function (): void {
-        $rank = AffiliateRank::create([
-            'name' => 'Gold',
-            'slug' => 'gold',
-            'level' => 2,
-            'commission_rate_basis_points' => 1500,
-            'override_rates' => [
-                1 => 500,
-            ],
-        ]);
-
-        expect($rank->getOverrideRateForDepth(5))->toBe(0);
+            ->and($rank->getOverrideRateForDepth(3))->toBe(100)
+            ->and($rank->getOverrideRateForDepth(5))->toBe(0);
     });
 
     it('returns zero override when override_rates is null', function (): void {
@@ -154,7 +115,7 @@ describe('AffiliateRank Model', function (): void {
         expect($rank->getOverrideRateForDepth(1))->toBe(0);
     });
 
-    it('checks qualification requirements - passes all', function (): void {
+    it('checks each qualification threshold and exact minimums', function (): void {
         $rank = AffiliateRank::create([
             'name' => 'Gold',
             'slug' => 'gold',
@@ -165,63 +126,11 @@ describe('AffiliateRank Model', function (): void {
             'min_active_downlines' => 5,
         ]);
 
-        expect($rank->meetsQualification(15000, 60000, 10))->toBeTrue();
-    });
-
-    it('checks qualification requirements - fails personal sales', function (): void {
-        $rank = AffiliateRank::create([
-            'name' => 'Gold',
-            'slug' => 'gold',
-            'level' => 2,
-            'commission_rate_basis_points' => 1500,
-            'min_personal_sales' => 10000,
-            'min_team_sales' => 50000,
-            'min_active_downlines' => 5,
-        ]);
-
-        expect($rank->meetsQualification(5000, 60000, 10))->toBeFalse();
-    });
-
-    it('checks qualification requirements - fails team sales', function (): void {
-        $rank = AffiliateRank::create([
-            'name' => 'Gold',
-            'slug' => 'gold',
-            'level' => 2,
-            'commission_rate_basis_points' => 1500,
-            'min_personal_sales' => 10000,
-            'min_team_sales' => 50000,
-            'min_active_downlines' => 5,
-        ]);
-
-        expect($rank->meetsQualification(15000, 30000, 10))->toBeFalse();
-    });
-
-    it('checks qualification requirements - fails active downlines', function (): void {
-        $rank = AffiliateRank::create([
-            'name' => 'Gold',
-            'slug' => 'gold',
-            'level' => 2,
-            'commission_rate_basis_points' => 1500,
-            'min_personal_sales' => 10000,
-            'min_team_sales' => 50000,
-            'min_active_downlines' => 5,
-        ]);
-
-        expect($rank->meetsQualification(15000, 60000, 3))->toBeFalse();
-    });
-
-    it('passes qualification with exact minimum values', function (): void {
-        $rank = AffiliateRank::create([
-            'name' => 'Gold',
-            'slug' => 'gold',
-            'level' => 2,
-            'commission_rate_basis_points' => 1500,
-            'min_personal_sales' => 10000,
-            'min_team_sales' => 50000,
-            'min_active_downlines' => 5,
-        ]);
-
-        expect($rank->meetsQualification(10000, 50000, 5))->toBeTrue();
+        expect($rank->meetsQualification(15000, 60000, 10))->toBeTrue()
+            ->and($rank->meetsQualification(5000, 60000, 10))->toBeFalse()
+            ->and($rank->meetsQualification(15000, 30000, 10))->toBeFalse()
+            ->and($rank->meetsQualification(15000, 60000, 3))->toBeFalse()
+            ->and($rank->meetsQualification(10000, 50000, 5))->toBeTrue();
     });
 
     it('casts numeric fields as integers', function (): void {
@@ -327,12 +236,6 @@ describe('AffiliateRank Model', function (): void {
             ->and(fn () => $administration->update($id, ['min_active_downlines' => -1]))
             ->toThrow(ValidationException::class)
             ->and($rank->fresh()->override_rates)->toBe([1 => 500]);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $rank = new AffiliateRank;
-
-        expect($rank->getTable())->toBe('affiliate_ranks');
     });
 });
 

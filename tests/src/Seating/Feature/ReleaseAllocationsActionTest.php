@@ -22,16 +22,23 @@ beforeEach(function (): void {
     ]);
 });
 
-it('releases active allocations', function (): void {
+it('releases active allocations and records their reason without losing metadata', function (): void {
+    SeatAllocation::query()->firstOrFail()->update(['metadata' => ['source' => 'checkout']]);
+
     $count = app(ReleaseAllocationsAction::class)->handle(
         allocToType: $this->allocToType,
         allocToId: $this->allocToId,
+        reason: 'Order cancelled',
     );
 
     expect($count)->toBe(1);
     $allocation = SeatAllocation::query()->first();
     expect($allocation->status)->toBe('released');
-    expect($allocation->released_at)->not->toBeNull();
+    expect($allocation->released_at)->not->toBeNull()
+        ->and($allocation->metadata)->toBe([
+            'source' => 'checkout',
+            'release_reason' => 'Order cancelled',
+        ]);
 });
 
 it('releases every active allocation in a batch', function (): void {
@@ -70,19 +77,4 @@ it('does not release revoked allocations', function (): void {
     );
 
     expect($count)->toBe(0);
-});
-
-it('records the release reason without overwriting existing metadata', function (): void {
-    SeatAllocation::query()->firstOrFail()->update(['metadata' => ['source' => 'checkout']]);
-
-    app(ReleaseAllocationsAction::class)->handle(
-        allocToType: $this->allocToType,
-        allocToId: $this->allocToId,
-        reason: 'Order cancelled',
-    );
-
-    expect(SeatAllocation::query()->firstOrFail()->metadata)->toBe([
-        'source' => 'checkout',
-        'release_reason' => 'Order cancelled',
-    ]);
 });

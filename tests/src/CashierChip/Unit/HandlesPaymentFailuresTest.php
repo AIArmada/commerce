@@ -26,6 +26,9 @@ describe('HandlesPaymentFailures', function (): void {
             throw new RuntimeException('Ignored payment should not be retrieved.');
         });
 
-        $this->assertTrue(true);
+        $payment = Mockery::mock(Payment::class);
+        $payment->shouldReceive('validate')->once();
+
+        $user->handlePaymentFailure(fn (): Payment => $payment);
     });
 });

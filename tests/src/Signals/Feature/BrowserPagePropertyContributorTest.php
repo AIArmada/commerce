@@ -37,18 +37,26 @@ it('merges browser page properties from every registered contributor', function 
     ]);
 });
 
-it('replaces a contributor of the same class instead of duplicating it', function (): void {
+it('replaces a contributor of the same class and invokes only its replacement', function (): void {
     $registry = app(BrowserPageProperties::class);
     $contributor = new class implements BrowserPagePropertyContributor
     {
+        public int $calls = 0;
+
         public function currentPageProperties(): array
         {
-            return ['value' => 1];
+            return ['value' => ++$this->calls];
         }
     };
 
-    $registry->add($contributor);
-    $registry->add($contributor);
+    $replacement = clone $contributor;
+    $replacement->calls = 10;
 
-    expect($registry->currentPageProperties())->toBe(['value' => 1]);
+    $registry->add($contributor);
+    $registry->add($replacement);
+    $registry->add($replacement);
+
+    expect($registry->currentPageProperties())->toBe(['value' => 11])
+        ->and($contributor->calls)->toBe(0)
+        ->and($replacement->calls)->toBe(11);
 });

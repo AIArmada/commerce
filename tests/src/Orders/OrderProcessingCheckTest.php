@@ -10,41 +10,8 @@ use Spatie\Health\Checks\Result;
 use Spatie\Health\Enums\Status;
 
 describe('OrderProcessingCheck Health Check', function (): void {
-    describe('Health Check Configuration', function (): void {
-        it('can configure max pending hours', function (): void {
-            $check = new OrderProcessingCheck;
-            $result = $check->maxPendingHours(48);
-
-            expect($result)->toBe($check);
-            expect(method_exists($check, 'maxPendingHours'))->toBeTrue();
-        });
-
-        it('can configure max processing hours', function (): void {
-            $check = new OrderProcessingCheck;
-            $result = $check->maxProcessingHours(72);
-
-            expect($result)->toBe($check);
-            expect(method_exists($check, 'maxProcessingHours'))->toBeTrue();
-        });
-
-        it('can configure both max ages', function (): void {
-            $check = new OrderProcessingCheck;
-            $result = $check->maxAge(36, 60);
-
-            expect($result)->toBe($check);
-            expect(method_exists($check, 'maxAge'))->toBeTrue();
-        });
-    });
-
     describe('Health Check Execution', function (): void {
-        it('can run health check', function (): void {
-            $check = new OrderProcessingCheck;
-            $result = $check->run();
-
-            expect($result)->toBeInstanceOf(Result::class);
-        });
-
-        it('uses explicit global owner context when owner resolver returns null', function (): void {
+        it('checks actual thresholds in explicit global owner context', function (): void {
             config()->set('orders.owner.enabled', true);
             config()->set('orders.owner.include_global', false);
             config()->set('orders.owner.auto_assign_on_create', false);
@@ -67,7 +34,25 @@ describe('OrderProcessingCheck Health Check', function (): void {
             $result = OwnerContext::withOwner(null, fn (): Result => $check->run());
 
             expect($result->status->equals(Status::warning()))->toBeTrue()
-                ->and($result->meta['reason'] ?? null)->not->toBe('owner_context_missing');
+                ->and($result->meta['reason'] ?? null)->not->toBe('owner_context_missing')
+                ->and($result->notificationMessage)->toBe('1 orders pending payment for >24h');
+
+            expect($check->maxPendingHours(48))->toBe($check)
+                ->and($check->maxProcessingHours(72))->toBe($check);
+
+            $healthy = OwnerContext::withOwner(null, fn (): Result => $check->run());
+
+            expect($healthy->status->equals(Status::ok()))->toBeTrue()
+                ->and($healthy->notificationMessage)->toBe('Order processing is healthy')
+                ->and($healthy->meta['stuck_processing'])->toBe(0);
+
+            expect($check->maxAge(12, 36))->toBe($check);
+
+            $warning = OwnerContext::withOwner(null, fn (): Result => $check->run());
+
+            expect($warning->status->equals(Status::warning()))->toBeTrue()
+                ->and($warning->notificationMessage)->toBe('1 orders pending payment for >12h')
+                ->and($warning->meta['max_processing_hours'])->toBe(36);
         });
     });
 });

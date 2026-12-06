@@ -35,9 +35,7 @@ beforeEach(function (): void {
             'dashboard_url' => 'https://gate.chip-in.asia',
         ],
     ]);
-});
 
-it('shows and manages CHIP subscriptions in the customer portal', function (): void {
     if (! Schema::hasTable('cashier_chip_subscriptions')) {
         Schema::create('cashier_chip_subscriptions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -71,10 +69,11 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
             $table->timestamps();
         });
     }
+});
 
+it('shows and manages CHIP subscriptions in the customer portal', function (): void {
     /** @var class-string<Model> $userModel */
     $userModel = ChipBillableUser::class;
-    config()->set('cashier.models.billable', $userModel);
 
     /** @var Model $user */
     $user = $userModel::query()->create([
@@ -158,43 +157,8 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
 });
 
 it('limits customer portal subscriptions and can load more', function (): void {
-    if (! Schema::hasTable('cashier_chip_subscriptions')) {
-        Schema::create('cashier_chip_subscriptions', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuidMorphs('billable');
-            $table->nullableMorphs('owner');
-            $table->string('type');
-            $table->string('chip_id')->unique();
-            $table->string('chip_status');
-            $table->string('chip_price')->nullable();
-            $table->integer('quantity')->nullable();
-            $table->string('recurring_token')->nullable();
-            $table->string('billing_interval')->default('month');
-            $table->integer('billing_interval_count')->default(1);
-            $table->timestamp('trial_ends_at')->nullable();
-            $table->timestamp('next_billing_at')->nullable();
-            $table->timestamp('ends_at')->nullable();
-            $table->timestamps();
-        });
-    }
-
-    if (! Schema::hasTable('cashier_chip_subscription_items')) {
-        Schema::create('cashier_chip_subscription_items', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('subscription_id');
-            $table->nullableMorphs('owner');
-            $table->string('chip_id')->unique();
-            $table->string('chip_product')->nullable();
-            $table->string('chip_price')->nullable();
-            $table->integer('quantity')->nullable();
-            $table->integer('unit_amount')->nullable();
-            $table->timestamps();
-        });
-    }
-
     /** @var class-string<Model> $userModel */
     $userModel = ChipBillableUser::class;
-    config()->set('cashier.models.billable', $userModel);
 
     /** @var Model $user */
     $user = $userModel::query()->create([

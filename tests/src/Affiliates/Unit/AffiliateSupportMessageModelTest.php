@@ -38,17 +38,8 @@ describe('AffiliateSupportMessage Model', function (): void {
 
         expect($message)->toBeInstanceOf(AffiliateSupportMessage::class)
             ->and($message->message)->toBe('This is a test message.')
-            ->and($message->is_staff_reply)->toBeFalse();
-    });
-
-    it('belongs to ticket', function (): void {
-        $message = AffiliateSupportMessage::create([
-            'ticket_id' => $this->ticket->id,
-            'message' => 'Test message',
-            'is_staff_reply' => false,
-        ]);
-
-        expect($message->ticket())->toBeInstanceOf(BelongsTo::class)
+            ->and($message->is_staff_reply)->toBeFalse()
+            ->and($message->ticket())->toBeInstanceOf(BelongsTo::class)
             ->and($message->ticket->id)->toBe($this->ticket->id);
     });
 
@@ -63,7 +54,8 @@ describe('AffiliateSupportMessage Model', function (): void {
         $affiliate = app(AffiliateDirectory::class)->findById((string) $message->affiliate_id);
 
         expect($affiliate?->id)->toBe($this->affiliate->id)
-            ->and(method_exists($message, 'affiliate'))->toBeFalse();
+            ->and(method_exists($message, 'affiliate'))->toBeFalse()
+            ->and($message->refresh()->staff_id)->toBeNull();
     });
 
     it('can be created as staff reply', function (): void {
@@ -71,42 +63,11 @@ describe('AffiliateSupportMessage Model', function (): void {
             'ticket_id' => $this->ticket->id,
             'staff_id' => 'staff_123',
             'message' => 'Staff response',
-            'is_staff_reply' => true,
-        ]);
-
-        expect($message->is_staff_reply)->toBeTrue()
-            ->and($message->staff_id)->toBe('staff_123');
-    });
-
-    it('casts is_staff_reply as boolean', function (): void {
-        $message = AffiliateSupportMessage::create([
-            'ticket_id' => $this->ticket->id,
-            'message' => 'Test message',
             'is_staff_reply' => 1,
         ]);
 
-        expect($message->is_staff_reply)->toBeBool();
-    });
-
-    it('allows affiliate_id to be null for staff messages', function (): void {
-        $message = AffiliateSupportMessage::create([
-            'ticket_id' => $this->ticket->id,
-            'staff_id' => 'staff_456',
-            'message' => 'Staff only message',
-            'is_staff_reply' => true,
-        ]);
-
-        expect($message->affiliate_id)->toBeNull();
-    });
-
-    it('allows staff_id to be null for affiliate messages', function (): void {
-        $message = AffiliateSupportMessage::create([
-            'ticket_id' => $this->ticket->id,
-            'affiliate_id' => $this->affiliate->id,
-            'message' => 'Affiliate message',
-            'is_staff_reply' => false,
-        ]);
-
-        expect($message->staff_id)->toBeNull();
+        expect($message->refresh()->is_staff_reply)->toBeTrue()
+            ->and($message->staff_id)->toBe('staff_123')
+            ->and($message->affiliate_id)->toBeNull();
     });
 });

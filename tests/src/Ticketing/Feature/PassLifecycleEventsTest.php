@@ -17,21 +17,24 @@ use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
     Relation::morphMap(['workshop' => User::class]);
-    $this->pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
 });
 
 it('fires PassRevoked on revoke', function (): void {
-    Event::fake([PassRevoked::class]);
-    app(RevokePassAction::class)->handle($this->pass, 'test');
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
 
-    Event::assertDispatched(PassRevoked::class, fn (PassRevoked $event): bool => $event->pass->id === $this->pass->getKey());
+    Event::fake([PassRevoked::class]);
+    app(RevokePassAction::class)->handle($pass, 'test');
+
+    Event::assertDispatched(PassRevoked::class, fn (PassRevoked $event): bool => $event->pass->id === $pass->getKey());
 });
 
 it('fires PassCancelled on cancel', function (): void {
-    Event::fake([PassCancelled::class]);
-    app(CancelPassAction::class)->handle($this->pass, 'test');
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
 
-    Event::assertDispatched(PassCancelled::class, fn (PassCancelled $event): bool => $event->pass->id === $this->pass->getKey());
+    Event::fake([PassCancelled::class]);
+    app(CancelPassAction::class)->handle($pass, 'test');
+
+    Event::assertDispatched(PassCancelled::class, fn (PassCancelled $event): bool => $event->pass->id === $pass->getKey());
 });
 
 it('fires PassVoided on void (from revoked)', function (): void {

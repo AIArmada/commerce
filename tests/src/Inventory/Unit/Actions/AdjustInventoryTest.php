@@ -21,7 +21,7 @@ describe('AdjustInventory', function (): void {
         ]);
     });
 
-    it('adjusts inventory and creates movement', function (): void {
+    it('adjusts inventory and records the movement and event', function (): void {
         Event::fake();
 
         InventoryLevel::factory()->create([
@@ -40,7 +40,13 @@ describe('AdjustInventory', function (): void {
         expect($movement->note)->toBe('Test note');
         expect($movement->user_id)->toBe('01920000-0000-7000-8000-000000000401');
 
-        Event::assertDispatched(InventoryAdjusted::class);
+        expect($this->item->inventoryLevels()->where('location_id', $this->location->id)->sole()->quantity_on_hand)->toBe(15);
+
+        Event::assertDispatched(InventoryAdjusted::class, function (InventoryAdjusted $event): bool {
+            return $event->oldQuantity === 10
+                && $event->newQuantity === 15
+                && $event->inventoryable->is($this->item);
+        });
     });
 
     it('creates inventory level if not exists', function (): void {
@@ -84,25 +90,5 @@ describe('AdjustInventory', function (): void {
         expect(fn () => $this->action->handle($this->item, $this->location->id, 9))->toThrow(InvalidArgumentException::class)
             ->and($level->fresh()->quantity_on_hand)->toBe(20)
             ->and(InventoryMovement::query()->count())->toBe($before);
-    });
-
-    it('dispatches inventory adjusted event with correct data', function (): void {
-        Event::fake();
-
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'quantity_on_hand' => 10,
-            'quantity_reserved' => 0,
-        ]);
-
-        $this->action->handle($this->item, $this->location->id, 25);
-
-        Event::assertDispatched(InventoryAdjusted::class, function (InventoryAdjusted $event): bool {
-            return $event->oldQuantity === 10
-                && $event->newQuantity === 25
-                && $event->inventoryable->is($this->item);
-        });
     });
 });

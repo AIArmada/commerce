@@ -19,6 +19,8 @@ describe('Cart Metadata Management', function (): void {
         expect($this->cart->getMetadata('user_id'))->toBe(123);
         expect($this->cart->getMetadata('currency'))->toBe('USD');
         expect($this->cart->getMetadata('notes'))->toBe('Special delivery instructions');
+        expect($this->cart->hasMetadata('user_id'))->toBeTrue();
+        expect($this->cart->hasMetadata('missing_key'))->toBeFalse();
     });
 
     test('returns default value for missing metadata', function (): void {
@@ -27,18 +29,11 @@ describe('Cart Metadata Management', function (): void {
         expect($this->cart->getMetadata('missing_key', 42))->toBe(42);
     });
 
-    test('can check if metadata exists', function (): void {
-        $this->cart->setMetadata('existing_key', 'value');
-
-        expect($this->cart->hasMetadata('existing_key'))->toBeTrue();
-        expect($this->cart->hasMetadata('missing_key'))->toBeFalse();
-    });
-
     test('can remove metadata', function (): void {
         $this->cart->setMetadata('temp_key', 'temp_value');
         expect($this->cart->hasMetadata('temp_key'))->toBeTrue();
 
-        $this->cart->removeMetadata('temp_key');
+        expect($this->cart->removeMetadata('temp_key'))->toBe($this->cart);
         expect($this->cart->hasMetadata('temp_key'))->toBeFalse();
         expect($this->cart->getMetadata('temp_key'))->toBeNull();
     });
@@ -51,7 +46,7 @@ describe('Cart Metadata Management', function (): void {
             'cart_created_at' => '2024-01-01 12:00:00',
         ];
 
-        $this->cart->setMetadataBatch($metadata);
+        expect($this->cart->setMetadataBatch($metadata))->toBe($this->cart);
 
         expect($this->cart->getMetadata('user_id'))->toBe(456);
         expect($this->cart->getMetadata('session_id'))->toBe('abc123');
@@ -69,18 +64,6 @@ describe('Cart Metadata Management', function (): void {
 
         expect($this->cart->getMetadata('key2'))->toBe('value2');
         expect($this->cart->getMetadata('key3'))->toBe('value3');
-    });
-
-    test('removeMetadata returns cart instance for method chaining', function (): void {
-        $this->cart->setMetadata('temp_key', 'temp_value');
-        $result = $this->cart->removeMetadata('temp_key');
-
-        expect($result)->toBe($this->cart);
-    });
-
-    test('setMetadataBatch returns cart instance for method chaining', function (): void {
-        $result = $this->cart->setMetadataBatch(['key' => 'value']);
-        expect($result)->toBe($this->cart);
     });
 
     test('setMetadataBatch returns early for empty array', function (): void {

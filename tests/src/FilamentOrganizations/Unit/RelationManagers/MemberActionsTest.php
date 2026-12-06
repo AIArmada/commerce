@@ -69,17 +69,6 @@ it('changes and removes members through the row actions', function (): void {
     expect($org->members()->whereKey($member->getKey())->exists())->toBeFalse();
 });
 
-it('refuses to remove a member of another organization', function (): void {
-    [$org, $owner, $manager] = memberOrganization();
-    $foreignOwner = User::factory()->create();
-    $foreignOrg = CreateOrganizationAction::make()->handle($foreignOwner, ['name' => 'Foreign']);
-    $foreign = User::factory()->create();
-    app(AddMemberAction::class)->handle($foreignOrg, $foreign, MemberRole::Viewer);
-
-    expect(fn () => memberAction('remove', $manager)->record($foreign)->call())->toThrow(AuthorizationException::class)
-        ->and($foreignOrg->members()->whereKey($foreign->getKey())->exists())->toBeTrue();
-});
-
 it('rejects changing or removing a foreign member consistently', function (): void {
     [$org, $owner, $manager] = memberOrganization();
     $foreignOwner = User::factory()->create();

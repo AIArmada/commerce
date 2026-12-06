@@ -21,7 +21,7 @@ function makePayableOrder(int $grandTotal = 10000): Order
     return $order->refresh();
 }
 
-it('rejects zero and negative payment amounts', function (): void {
+it('rejects nonpositive amounts and amounts above outstanding balance', function (): void {
     $order = makePayableOrder();
 
     expect(fn (): Order => app(RegisterOrderPayment::class)->execute($order, 'txn_zero', 'stripe', 0))
@@ -29,12 +29,6 @@ it('rejects zero and negative payment amounts', function (): void {
 
     expect(fn (): Order => app(RegisterOrderPayment::class)->execute($order, 'txn_neg', 'stripe', -100))
         ->toThrow(InvalidArgumentException::class, 'greater than zero');
-
-    expect($order->payments()->count())->toBe(0);
-});
-
-it('rejects a payment above the outstanding balance', function (): void {
-    $order = makePayableOrder(10000);
 
     expect(fn (): Order => app(RegisterOrderPayment::class)->execute($order, 'txn_over', 'stripe', 10001))
         ->toThrow(InvalidArgumentException::class, 'outstanding balance');

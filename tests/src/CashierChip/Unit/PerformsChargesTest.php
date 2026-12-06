@@ -9,21 +9,13 @@ use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 uses(CashierChipTestCase::class);
 
 describe('PerformsCharges', function (): void {
-
-    it('pay returns payment', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-
-        $payment = $user->pay(1000);
-
-        $this->assertInstanceOf(Payment::class, $payment);
-    });
-
     it('pay with returns payment', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
 
         $payment = $user->payWith(1000, ['card', 'fpx']);
 
         $this->assertInstanceOf(Payment::class, $payment);
+        $this->assertSame(1000, $payment->rawAmount());
     });
 
     it('create payment returns payment', function (): void {

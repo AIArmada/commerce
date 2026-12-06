@@ -8,6 +8,7 @@ use AIArmada\CashierChip\Events\PaymentFailed;
 use AIArmada\CashierChip\Features\PaymentMethods\EntryPoints\Listeners\HandlePurchasePreauthorized;
 use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Listeners\HandlePurchasePaymentFailure;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\Chip\Contracts\ChipCustomerDirectoryInterface;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Events\PurchasePaymentFailure;
 use AIArmada\Chip\Events\PurchasePreauthorized;
@@ -126,10 +127,11 @@ describe('MoreListeners', function (): void {
         $purchase = PurchaseData::from($purchaseData);
         $event = new PurchasePreauthorized($purchase, $purchaseData);
 
-        $listener = new HandlePurchasePreauthorized;
-        $listener->handle($event);
+        $directory = Mockery::mock(ChipCustomerDirectoryInterface::class);
+        $directory->shouldReceive('findByChipCustomerId')->never();
+        app()->instance(ChipCustomerDirectoryInterface::class, $directory);
 
-        $this->assertTrue(true);
+        (new HandlePurchasePreauthorized)->handle($event);
     });
 
     it('handle purchase preauthorized returns early without recurring token', function (): void {

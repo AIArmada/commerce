@@ -168,7 +168,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
         );
     });
 
-    it('silently returns when the session reference is missing', function (): void {
+    it('ignores missing and unknown session references', function (): void {
         $checkoutService = mock(CheckoutServiceInterface::class);
         $checkoutService->shouldReceive('handlePaymentCallback')->never();
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
@@ -179,14 +179,6 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
             callbackType: 'success',
             expectedGateways: ['chip'],
         );
-    });
-
-    it('silently returns when the session does not exist in the database', function (): void {
-        $checkoutService = mock(CheckoutServiceInterface::class);
-        $checkoutService->shouldReceive('handlePaymentCallback')->never();
-        app()->instance(CheckoutServiceInterface::class, $checkoutService);
-
-        $action = app(ProcessCheckoutPaymentNotification::class);
         $action->handle(
             payload: ['reference' => 'chk_' . (string) Str::uuid()],
             callbackType: 'success',

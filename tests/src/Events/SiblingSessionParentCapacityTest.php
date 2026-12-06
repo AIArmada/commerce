@@ -137,17 +137,17 @@ it('uses the stricter session cap when the session is tighter than the parent', 
     });
 });
 
-it('treats null session capacity as parent-bounded', function (): void {
-    OwnerContext::withOwner(null, function (): void {
+it('uses the non-null capacity when one scope is unbounded', function (?int $parentCapacity, ?int $sessionCapacity): void {
+    OwnerContext::withOwner(null, function () use ($parentCapacity, $sessionCapacity): void {
         $event = Event::factory()->free()->published()->create();
         $occurrence = EventOccurrence::factory()->create([
             'event_id' => $event->id,
-            'capacity' => 1,
+            'capacity' => $parentCapacity,
         ]);
         $session = EventSession::factory()->create([
             'event_id' => $event->id,
             'event_occurrence_id' => $occurrence->id,
-            'capacity' => null,
+            'capacity' => $sessionCapacity,
         ]);
 
         $action = app(RegisterForFreeAction::class);
@@ -160,32 +160,7 @@ it('treats null session capacity as parent-bounded', function (): void {
             ['name' => 'Second', 'is_primary' => true],
         ]))->toThrow(EventCapacityExceededException::class);
     });
-});
-
-it('treats null parent capacity as session-bounded', function (): void {
-    OwnerContext::withOwner(null, function (): void {
-        $event = Event::factory()->free()->published()->create();
-        $occurrence = EventOccurrence::factory()->create([
-            'event_id' => $event->id,
-            'capacity' => null,
-        ]);
-        $session = EventSession::factory()->create([
-            'event_id' => $event->id,
-            'event_occurrence_id' => $occurrence->id,
-            'capacity' => 1,
-        ]);
-
-        $action = app(RegisterForFreeAction::class);
-
-        $action->execute('session', (string) $session->getKey(), participants: [
-            ['name' => 'First', 'is_primary' => true],
-        ]);
-
-        expect(fn () => $action->execute('session', (string) $session->getKey(), participants: [
-            ['name' => 'Second', 'is_primary' => true],
-        ]))->toThrow(EventCapacityExceededException::class);
-    });
-});
+})->with([[1, null], [null, 1]]);
 
 it('leaves no partial records when a batch exceeds capacity', function (): void {
     OwnerContext::withOwner(null, function (): void {

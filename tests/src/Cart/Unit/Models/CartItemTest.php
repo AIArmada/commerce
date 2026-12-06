@@ -117,19 +117,8 @@ it('can calculate price sum with conditions', function (): void {
     );
 
     expect($item->getRawSubtotal())->toBe(18000)
-        ->and($item->getRawSubtotalWithoutConditions())->toBe(20000);
-});
-
-it('can calculate discount amount', function (): void {
-    $item = new CartItem(
-        id: 'product-1',
-        name: 'Test Product',
-        price: 100.0,
-        quantity: 2,
-        conditions: [$this->condition1]
-    );
-
-    expect($item->getDiscountAmount()->getAmount())->toBe(2000);
+        ->and($item->getRawSubtotalWithoutConditions())->toBe(20000)
+        ->and($item->getDiscountAmount()->getAmount())->toBe(2000);
 });
 
 it('can convert to array', function (): void {
@@ -371,7 +360,7 @@ it('validates required fields on creation', function (): void {
     ))->toThrow(InvalidCartItemException::class);
 });
 
-it('can convert to JSON', function (): void {
+it('can convert to JSON through both serialization APIs', function (): void {
     $item = new CartItem(
         id: 'product-1',
         name: 'Test Product',
@@ -384,23 +373,8 @@ it('can convert to JSON', function (): void {
 
     expect($decoded)->toBeArray()
         ->and($decoded['id'])->toBe('product-1')
-        ->and($decoded['name'])->toBe('Test Product');
-});
-
-it('can be JSON serialized', function (): void {
-    $item = new CartItem(
-        id: 'product-1',
-        name: 'Test Product',
-        price: 9999,
-        quantity: 2
-    );
-
-    $json = json_encode($item);
-    $decoded = json_decode($json, true);
-
-    expect($decoded)->toBeArray()
-        ->and($decoded['id'])->toBe('product-1')
-        ->and($decoded['name'])->toBe('Test Product');
+        ->and($decoded['name'])->toBe('Test Product')
+        ->and(json_decode(json_encode($item), true))->toBe($decoded);
 });
 
 it('can be converted to string', function (): void {
@@ -625,22 +599,8 @@ it('can check if associated with model class', function (): void {
     expect($itemWithStringModel->isAssociatedWith('stdClass'))->toBeTrue()
         ->and($itemWithStringModel->isAssociatedWith('SomeOtherClass'))->toBeFalse()
         ->and($itemWithObjectModel->isAssociatedWith('stdClass'))->toBeTrue()
-        ->and($itemWithoutModel->isAssociatedWith('stdClass'))->toBeFalse();
-});
-
-it('can get associated model', function (): void {
-    $modelInstance = new stdClass;
-    $modelInstance->id = 123;
-
-    $item = new CartItem(
-        id: 'product-1',
-        name: 'Test Product',
-        price: 100.0,
-        quantity: 2,
-        associatedModel: $modelInstance
-    );
-
-    expect($item->getAssociatedModel())->toBe($modelInstance);
+        ->and($itemWithoutModel->isAssociatedWith('stdClass'))->toBeFalse()
+        ->and($itemWithObjectModel->getAssociatedModel())->toBe($modelInstance);
 });
 
 it('throws exception when creating item with non-existent model class', function (): void {

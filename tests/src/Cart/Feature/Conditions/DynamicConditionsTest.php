@@ -120,7 +120,7 @@ it('requires ALL rules to be met before applying condition', function (): void {
     expect($this->cart->total()->getAmount())->toBe(20400);
 });
 
-it('applies condition when adding items triggers rules', function (): void {
+it('applies and removes the volume discount as item count changes', function (): void {
     $volumeDiscount = new CartCondition(
         name: 'Volume Discount',
         type: 'discount',
@@ -143,30 +143,8 @@ it('applies condition when adding items triggers rules', function (): void {
 
     expect($this->cart->getConditions())->toHaveCount(1);
     expect($this->cart->total()->getAmount())->toBe(14250);
-});
-
-it('removes condition when removing items breaks rules', function (): void {
-    $volumeDiscount = new CartCondition(
-        name: 'Volume Discount',
-        type: 'discount',
-        target: 'cart@grand_total/aggregate',
-        value: '-5%',
-        rules: [
-            fn (Cart $cart) => $cart->getItems()->count() >= 3,
-        ]
-    );
-
-    $this->cart->registerDynamicCondition($volumeDiscount);
-
-    $this->cart->add('product-a', 'Product A', 50.00, 1);
-    $this->cart->add('product-b', 'Product B', 50.00, 1);
-    $this->cart->add('product-c', 'Product C', 50.00, 1);
-
-    expect($this->cart->getConditions())->toHaveCount(1);
-    expect($this->cart->total()->getAmount())->toBe(14250);
 
     $this->cart->remove('product-c');
-
     expect($this->cart->getConditions())->toHaveCount(0);
     expect($this->cart->total()->getAmount())->toBe(10000);
 });
@@ -319,32 +297,6 @@ it('handles complex business logic rules', function (): void {
     expect($this->cart->getConditions())->toHaveCount(1);
     expect($this->cart->getConditions()->first()->getName())->toBe('VIP Customer Discount');
     expect($this->cart->total()->getAmount())->toBe(17000);
-});
-
-it('handles edge case with removing item triggers conditions update', function (): void {
-    $volumeDiscount = new CartCondition(
-        name: 'Volume Discount',
-        type: 'discount',
-        target: 'cart@grand_total/aggregate',
-        value: '-5%',
-        rules: [
-            fn (Cart $cart) => $cart->getItems()->count() >= 2,
-        ]
-    );
-
-    $this->cart->registerDynamicCondition($volumeDiscount);
-
-    $this->cart->add('product-a', 'Product A', 50.00, 1);
-    $this->cart->add('product-b', 'Product B', 50.00, 1);
-
-    expect($this->cart->getConditions())->toHaveCount(1);
-    expect($this->cart->total()->getAmount())->toBe(9500);
-
-    $this->cart->remove('product-b');
-
-    expect($this->cart->getItems())->toHaveCount(1);
-    expect($this->cart->getConditions())->toHaveCount(0);
-    expect($this->cart->total()->getAmount())->toBe(5000);
 });
 
 it('maintains dynamic conditions after clearing and re-adding items', function (): void {

@@ -97,17 +97,6 @@ describe('CreateVoucher Action', function (): void {
             ->and($voucher->metadata)->toBe(['campaign' => 'summer']);
     });
 
-    it('can be run as action', function (): void {
-        $voucher = CreateVoucher::run([
-            'code' => 'ACTION-TEST',
-            'type' => VoucherType::Fixed,
-            'value' => 100,
-        ]);
-
-        expect($voucher)->toBeInstanceOf(VoucherData::class)
-            ->and($voucher->code)->toBe('ACTION-TEST');
-    });
-
     it('persists promotion traceability and compound configuration', function (): void {
         $voucher = CreateVoucher::run([
             'code' => 'ACTION-PROMOTION-LINK',
@@ -120,7 +109,9 @@ describe('CreateVoucher Action', function (): void {
             ],
         ]);
 
-        expect($voucher->promotionId)->toBe('01920000-0000-7000-8000-000000000701')
+        expect($voucher)->toBeInstanceOf(VoucherData::class)
+            ->and($voucher->code)->toBe('ACTION-PROMOTION-LINK')
+            ->and($voucher->promotionId)->toBe('01920000-0000-7000-8000-000000000701')
             ->and($voucher->valueConfig)->toBe([
                 'buy' => ['quantity' => 2],
                 'get' => ['quantity' => 1, 'discount' => '100%'],
@@ -277,12 +268,13 @@ describe('AddVoucherToWallet Action', function (): void {
         };
 
         $action = app(AddVoucherToWallet::class);
-        $wallet = $action->handle('WALLET-TEST', EloquentRecordReference::fromModel($owner));
+        $wallet = $action->handle('  wallet-test  ', EloquentRecordReference::fromModel($owner), ['source' => 'signup']);
 
         expect($wallet)->toBeInstanceOf(WalletClaimData::class)
             ->and($wallet->voucherId)->toBe($voucher->id)
             ->and($wallet->holderType)->toBe('user')
-            ->and($wallet->holderId)->toBe('01920000-0000-7000-8000-000000000702');
+            ->and($wallet->holderId)->toBe('01920000-0000-7000-8000-000000000702')
+            ->and($wallet->metadata)->toBe(['source' => 'signup']);
     });
 
     it('throws exception for non-existent voucher', function (): void {
@@ -307,69 +299,6 @@ describe('AddVoucherToWallet Action', function (): void {
         $action->handle('NON-EXISTENT', EloquentRecordReference::fromModel($owner));
     })->throws(VoucherNotFoundException::class);
 
-    it('adds wallet entry with metadata', function (): void {
-        $voucher = Voucher::create([
-            'code' => 'META-TEST',
-            'name' => 'Meta Test Voucher',
-            'type' => VoucherType::Percentage,
-            'value' => 10,
-            'status' => 'active',
-        ]);
-
-        $owner = new class extends Model
-        {
-            public $exists = true;
-
-            protected $table = 'users';
-
-            public function getKey(): string
-            {
-                return '01920000-0000-7000-8000-000000000703';
-            }
-
-            public function getMorphClass(): string
-            {
-                return 'user';
-            }
-        };
-
-        $action = app(AddVoucherToWallet::class);
-        $wallet = $action->handle('META-TEST', EloquentRecordReference::fromModel($owner), ['source' => 'signup']);
-
-        expect($wallet->metadata)->toBe(['source' => 'signup']);
-    });
-
-    it('normalizes code before lookup', function (): void {
-        $voucher = Voucher::create([
-            'code' => 'NORMALIZE-TEST',
-            'name' => 'Normalize Test Voucher',
-            'type' => VoucherType::Fixed,
-            'value' => 100,
-            'status' => 'active',
-        ]);
-
-        $owner = new class extends Model
-        {
-            public $exists = true;
-
-            protected $table = 'users';
-
-            public function getKey(): string
-            {
-                return '01920000-0000-7000-8000-000000000704';
-            }
-
-            public function getMorphClass(): string
-            {
-                return 'user';
-            }
-        };
-
-        $action = app(AddVoucherToWallet::class);
-        $wallet = $action->handle('  normalize-test  ', EloquentRecordReference::fromModel($owner));
-
-        expect($wallet->voucherId)->toBe($voucher->id);
-    });
 });
 
 describe('RecordVoucherUsage Action', function (): void {

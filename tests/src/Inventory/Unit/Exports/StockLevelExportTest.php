@@ -28,24 +28,6 @@ describe('StockLevelExport', function (): void {
         expect($filename)->toContain(CarbonImmutable::now()->format('Y-m-d'));
     });
 
-    it('exports all stock levels', function (): void {
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'quantity_on_hand' => 100,
-            'quantity_reserved' => 10,
-        ]);
-
-        $export = new StockLevelExport;
-        $rows = iterator_to_array($export->getRows());
-
-        expect($rows)->toHaveCount(1);
-        expect($rows[0][3])->toBe(100);
-        expect($rows[0][4])->toBe(10);
-        expect($rows[0][5])->toBe(90);
-    });
-
     it('filters by location', function (): void {
         $location2 = InventoryLocation::factory()->create(['name' => 'Location 2']);
 
@@ -240,6 +222,7 @@ describe('StockLevelExport', function (): void {
 
         $export = new StockLevelExport;
         $rows = iterator_to_array($export->getRows());
+        expect($rows)->toHaveCount(1);
 
         expect($rows[0][0])->toBe($this->item->getMorphClass());
         expect($rows[0][1])->toBe($this->item->getKey());

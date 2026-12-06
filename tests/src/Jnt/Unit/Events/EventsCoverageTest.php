@@ -23,7 +23,9 @@ describe('JntOrderStatusChanged event', function (): void {
             ->and($event->orderReference)->toBe('ORDER123')
             ->and($event->trackingNumber)->toBe('JNT123456')
             ->and($event->currentStatus)->toBe(TrackingStatus::Delivered)
-            ->and($event->previousStatusCode)->toBeNull();
+            ->and($event->previousStatusCode)->toBeNull()
+            ->and($event->getOrderId())->toBe('ORDER123')
+            ->and($event->getTrackingNumber())->toBe('JNT123456');
     });
 
     it('retains the previous status code', function (): void {
@@ -45,20 +47,6 @@ describe('JntOrderStatusChanged event', function (): void {
             ->and((new JntOrderStatusChanged((string) $order->getKey(), $order->order_id, $order->tracking_number, $order->owner_type, $order->owner_id, TrackingStatus::DeliveryAttempted))->requiresAttention())->toBeTrue()
             ->and((new JntOrderStatusChanged((string) $order->getKey(), $order->order_id, $order->tracking_number, $order->owner_type, $order->owner_id, TrackingStatus::Delivered))->isTerminal())->toBeTrue()
             ->and((new JntOrderStatusChanged((string) $order->getKey(), $order->order_id, $order->tracking_number, $order->owner_type, $order->owner_id, TrackingStatus::InTransit))->isTerminal())->toBeFalse();
-    });
-
-    it('returns the public order and tracking identifiers', function (): void {
-        $order = new JntOrder;
-        $order->forceFill([
-            'id' => 'test-uuid',
-            'order_id' => 'ORDER123',
-            'tracking_number' => 'JNT123456',
-        ]);
-
-        $event = new JntOrderStatusChanged((string) $order->getKey(), $order->order_id, $order->tracking_number, $order->owner_type, $order->owner_id, TrackingStatus::PickedUp);
-
-        expect($event->getOrderId())->toBe('ORDER123')
-            ->and($event->getTrackingNumber())->toBe('JNT123456');
     });
 
     it('does not resolve a cross-tenant order from tampered event ownership', function (): void {

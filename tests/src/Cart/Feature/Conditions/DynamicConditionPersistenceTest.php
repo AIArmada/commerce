@@ -171,7 +171,6 @@ it('skips conditions without rule factory during restoration', function (): void
             'invalid_condition' => [
                 'type' => 'discount',
                 'target' => 'cart@cart_subtotal/aggregate',
-                'target_definition' => conditionTargetDefinition('cart@cart_subtotal/aggregate'),
                 'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
                 'value' => '-10%',
                 'rule_factory_key' => 'non_existent_key',
@@ -195,7 +194,6 @@ it('skips restoration when no rules factory is set', function (): void {
             'some_condition' => [
                 'type' => 'discount',
                 'target' => 'cart@cart_subtotal/aggregate',
-                'target_definition' => conditionTargetDefinition('cart@cart_subtotal/aggregate'),
                 'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
                 'value' => '-10%',
                 'rule_factory_key' => 'min_order_discount',
@@ -221,7 +219,6 @@ it('handles metadata with missing rule factory key gracefully', function (): voi
             'no_factory_key' => [
                 'type' => 'discount',
                 'target' => 'cart@cart_subtotal/aggregate',
-                'target_definition' => conditionTargetDefinition('cart@cart_subtotal/aggregate'),
                 'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
                 'value' => '-10%',
                 'created_at' => time(),

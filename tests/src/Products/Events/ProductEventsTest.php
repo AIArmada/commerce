@@ -24,24 +24,6 @@ describe('Product Events', function (): void {
 
             expect($event->product)->toBe($product);
         });
-
-        it('can be dispatched', function (): void {
-            $product = Product::create([
-                'name' => 'Event Test Product',
-                'price' => 2000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $dispatched = false;
-            Event::listen(ProductCreated::class, function ($event) use (&$dispatched, $product): void {
-                $dispatched = true;
-                expect($event->product->id)->toBe($product->id);
-            });
-
-            ProductCreated::dispatch($product);
-
-            expect($dispatched)->toBeTrue();
-        });
     });
 
     describe('ProductUpdated Event', function (): void {
@@ -56,24 +38,6 @@ describe('Product Events', function (): void {
 
             expect($event->product)->toBe($product);
         });
-
-        it('can be dispatched', function (): void {
-            $product = Product::create([
-                'name' => 'Update Event Product',
-                'price' => 2500,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $dispatched = false;
-            Event::listen(ProductUpdated::class, function ($event) use (&$dispatched, $product): void {
-                $dispatched = true;
-                expect($event->product->id)->toBe($product->id);
-            });
-
-            ProductUpdated::dispatch($product);
-
-            expect($dispatched)->toBeTrue();
-        });
     });
 
     describe('ProductDeleted Event', function (): void {
@@ -87,24 +51,6 @@ describe('Product Events', function (): void {
             $event = new ProductDeleted($product);
 
             expect($event->product)->toBe($product);
-        });
-
-        it('can be dispatched', function (): void {
-            $product = Product::create([
-                'name' => 'Delete Event Product',
-                'price' => 3000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $dispatched = false;
-            Event::listen(ProductDeleted::class, function ($event) use (&$dispatched, $product): void {
-                $dispatched = true;
-                expect($event->product->id)->toBe($product->id);
-            });
-
-            ProductDeleted::dispatch($product);
-
-            expect($dispatched)->toBeTrue();
         });
     });
 
@@ -121,25 +67,6 @@ describe('Product Events', function (): void {
             expect($event->product)->toBe($product)
                 ->and($event->oldStatus)->toBe(ProductStatus::Draft)
                 ->and($event->newStatus)->toBe(ProductStatus::Active);
-        });
-
-        it('can be dispatched', function (): void {
-            $product = Product::create([
-                'name' => 'Status Event Product',
-                'price' => 4000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $dispatched = false;
-            Event::listen(ProductStatusChanged::class, function ($event) use (&$dispatched): void {
-                $dispatched = true;
-                expect($event->oldStatus)->toBe(ProductStatus::Draft)
-                    ->and($event->newStatus)->toBe(ProductStatus::Active);
-            });
-
-            ProductStatusChanged::dispatch($product, ProductStatus::Draft, ProductStatus::Active);
-
-            expect($dispatched)->toBeTrue();
         });
     });
 
@@ -169,32 +96,6 @@ describe('Product Events', function (): void {
             expect($event->product)->toBe($product)
                 ->and($event->variants)->toHaveCount(2)
                 ->and($event->variants->first()->sku)->toBe('VAR-001');
-        });
-
-        it('can be dispatched', function (): void {
-            $product = Product::create([
-                'name' => 'Variants Event Product',
-                'price' => 5000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $variant = Variant::create([
-                'product_id' => $product->id,
-                'name' => 'Event Variant',
-                'sku' => 'VAR-EVT-001',
-            ]);
-
-            $variants = collect([$variant]);
-
-            $dispatched = false;
-            Event::listen(VariantsGenerated::class, function ($event) use (&$dispatched): void {
-                $dispatched = true;
-                expect($event->variants)->toHaveCount(1);
-            });
-
-            VariantsGenerated::dispatch($product, $variants);
-
-            expect($dispatched)->toBeTrue();
         });
 
         it('works with empty variants collection', function (): void {

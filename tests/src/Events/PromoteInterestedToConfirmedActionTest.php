@@ -33,6 +33,7 @@ it('promotes interested registration to confirmed', function (): void {
 
         expect($registration->status->getValue())->toBe('confirmed');
         expect($registration->approved_at)->not->toBeNull();
+        expect($registration->passes)->toHaveCount(1);
     });
 });
 
@@ -47,22 +48,6 @@ it('throws for non-interested registrations', function (): void {
         app(PromoteInterestedToConfirmedAction::class)->execute((string) $registration->getKey());
     });
 })->throws(NotInterestedRegistrationException::class);
-
-it('issues passes on promotion', function (): void {
-    OwnerContext::withOwner(null, function (): void {
-        $event = Event::factory()->free()->published()->create();
-        $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
-        $registration = EventRegistration::factory()->create([
-            'event_id' => $event->id,
-            'event_occurrence_id' => $occurrence->id,
-            'status' => 'interested',
-        ]);
-
-        app(PromoteInterestedToConfirmedAction::class)->execute((string) $registration->getKey());
-
-        expect($registration->fresh()->passes)->toHaveCount(1);
-    });
-});
 
 it('blocks promotion when the session is at capacity', function (): void {
     OwnerContext::withOwner(null, function (): void {

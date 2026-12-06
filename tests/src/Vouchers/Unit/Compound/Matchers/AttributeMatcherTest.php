@@ -24,16 +24,6 @@ function makeAttributeTestCartItem(string $id, string $name, int $price, array $
 
 describe('AttributeMatcher', function (): void {
     describe('constructor and fromArray', function (): void {
-        it('creates matcher with attribute, operator, and value', function (): void {
-            $matcher = new AttributeMatcher('color', '=', 'red');
-
-            $array = $matcher->toArray();
-
-            expect($array['attribute'])->toBe('color')
-                ->and($array['operator'])->toBe('=')
-                ->and($array['value'])->toBe('red');
-        });
-
         it('creates from array config', function (): void {
             $matcher = AttributeMatcher::fromArray([
                 'attribute' => 'size',

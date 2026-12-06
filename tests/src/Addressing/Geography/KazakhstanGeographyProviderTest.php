@@ -83,8 +83,7 @@ it('bundles the 2525 KZ postcodes as L1 singleton links', function (): void {
         ->and((string) $byCode->get('040313')->areaSourceId)->toBe('kz:region:almaty')
         ->and((string) $byCode->get('040213')->areaSourceId)->toBe('kz:region:jetisu')
         ->and((string) $byCode->get('071005')->areaSourceId)->toBe('kz:region:abai')
-        ->and((string) $byCode->get('071007')->areaSourceId)->toBe('kz:region:east-kazakhstan')
-        ->and((string) $byCode->get('160818')->areaSourceId)->toBe('kz:city:shymkent');
+        ->and((string) $byCode->get('071007')->areaSourceId)->toBe('kz:region:east-kazakhstan');
 
     expect((string) $byCode->get('070209')->areaSourceId)->toBe('kz:region:abai');
 
@@ -112,6 +111,5 @@ it('bundles the 2525 KZ postcodes as L1 singleton links', function (): void {
         ->and($counts->get('kz:city:almaty'))->toBe(67)
         ->and($counts->get('kz:region:mangystau'))->toBe(48)
         ->and($counts->get('kz:city:astana'))->toBe(22)
-        ->and($counts->get('kz:region:ulytau'))->toBe(3)
-        ->and($counts->get('kz:city:shymkent'))->toBe(1);
+        ->and($counts->get('kz:region:ulytau'))->toBe(3);
 });

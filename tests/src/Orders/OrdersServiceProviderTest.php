@@ -17,16 +17,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 
 describe('OrdersServiceProvider', function (): void {
-    it('can call register method without errors', function (): void {
-        $provider = new OrdersServiceProvider(app());
-        expect(fn () => $provider->register())->not->toThrow(Exception::class);
-    });
-
-    it('can call boot method without errors', function (): void {
-        $provider = new OrdersServiceProvider(app());
-        expect(fn () => $provider->boot())->not->toThrow(Exception::class);
-    });
-
     it('does not register event listeners when docs and payment notifications are disabled', function (): void {
         config()->set('orders.integrations.docs.enabled', false);
         config()->set('orders.notifications.payment_confirmation.enabled', false);

@@ -55,7 +55,7 @@ it('creates invitations in the active owner scope', function (): void {
         ->and(MembershipInvitation::query()->find($this->invitation->id))->not->toBeNull();
 });
 
-it('accepts a valid invitation', function (): void {
+it('accepts an invitation once and rejects replay', function (): void {
     AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
         user: $this->acceptor,
@@ -64,13 +64,7 @@ it('accepts a valid invitation', function (): void {
     expect($this->invitation->fresh())
         ->accepted_at->not->toBeNull()
         ->accepted_by->toBe($this->acceptor->getKey());
-});
-
-it('rejects replaying an accepted invitation', function (): void {
-    AcceptInvitationAction::make()->handle(
-        invitation: $this->invitation,
-        user: $this->acceptor,
-    );
+    Event::assertDispatched(MembershipInvitationAccepted::class);
 
     expect(fn () => AcceptInvitationAction::make()->handle(
         invitation: $this->invitation,
@@ -78,25 +72,6 @@ it('rejects replaying an accepted invitation', function (): void {
     ))->toThrow(RuntimeException::class, 'Invitation is no longer valid.');
 
     expect($this->subject->members()->count())->toBe(1);
-});
-
-it('adds user as member on acceptance', function (): void {
-    AcceptInvitationAction::make()->handle(
-        invitation: $this->invitation,
-        user: $this->acceptor,
-    );
-
-    $this->subject->load('members');
-    expect($this->subject->members)->toHaveCount(1);
-});
-
-it('dispatches MembershipInvitationAccepted event', function (): void {
-    AcceptInvitationAction::make()->handle(
-        invitation: $this->invitation,
-        user: $this->acceptor,
-    );
-
-    Event::assertDispatched(MembershipInvitationAccepted::class);
 });
 
 it('throws on expired invitation', function (): void {

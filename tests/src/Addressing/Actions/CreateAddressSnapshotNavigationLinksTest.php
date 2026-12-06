@@ -21,43 +21,23 @@ beforeEach(function (): void {
     $this->snapshotable->save();
 });
 
-it('snapshot copies google_maps_url from address', function (): void {
+it('snapshot copies all navigation links from address', function (): void {
     $address = Address::create([
         'line1' => '123 Main St',
         'country_code' => 'MY',
         'google_maps_url' => 'https://maps.app.goo.gl/snapshot-test',
-    ]);
-
-    $snapshot = AddressSnapshot::query()->findOrFail($this->action->execute($this->snapshotable->getMorphClass(), $this->snapshotable->getKey(), (string) $address->getKey(), reason: 'test'));
-
-    expect($snapshot->google_maps_url)->toBe('https://maps.app.goo.gl/snapshot-test');
-});
-
-it('snapshot copies waze_url from address', function (): void {
-    $address = Address::create([
-        'line1' => '123 Main St',
-        'country_code' => 'MY',
         'waze_url' => 'https://waze.com/ul/snapshot-test',
-    ]);
-
-    $snapshot = AddressSnapshot::query()->findOrFail($this->action->execute($this->snapshotable->getMorphClass(), $this->snapshotable->getKey(), (string) $address->getKey(), reason: 'test'));
-
-    expect($snapshot->waze_url)->toBe('https://waze.com/ul/snapshot-test');
-});
-
-it('snapshot copies navigation_links from address', function (): void {
-    $address = Address::create([
-        'line1' => '123 Main St',
-        'country_code' => 'MY',
         'navigation_links' => ['apple_maps' => ['url' => 'https://maps.apple.com/test']],
     ]);
 
     $snapshot = AddressSnapshot::query()->findOrFail($this->action->execute($this->snapshotable->getMorphClass(), $this->snapshotable->getKey(), (string) $address->getKey(), reason: 'test'));
 
+    expect($snapshot->google_maps_url)->toBe('https://maps.app.goo.gl/snapshot-test');
+    expect($snapshot->waze_url)->toBe('https://waze.com/ul/snapshot-test');
     expect($snapshot->navigation_links)->toBe(['apple_maps' => ['url' => 'https://maps.apple.com/test']]);
 });
 
-it('snapshot copies nav links from AddressData', function (): void {
+it('snapshot copies navigation links and Google identifiers from AddressData', function (): void {
     $addressData = AddressData::from([
         'line1' => '123 Main St',
         'city' => 'KL',
@@ -65,19 +45,6 @@ it('snapshot copies nav links from AddressData', function (): void {
         'google_maps_url' => 'https://maps.app.goo.gl/data-test',
         'waze_url' => 'https://waze.com/ul/data-test',
         'navigation_links' => ['grab' => ['url' => 'https://grab.com/directions']],
-    ]);
-
-    $snapshot = AddressSnapshot::query()->findOrFail($this->action->execute($this->snapshotable->getMorphClass(), $this->snapshotable->getKey(), $addressData, reason: 'test'));
-
-    expect($snapshot->google_maps_url)->toBe('https://maps.app.goo.gl/data-test');
-    expect($snapshot->waze_url)->toBe('https://waze.com/ul/data-test');
-    expect($snapshot->navigation_links)->toBe(['grab' => ['url' => 'https://grab.com/directions']]);
-});
-
-it('snapshot copies google identifiers from AddressData', function (): void {
-    $addressData = AddressData::from([
-        'line1' => '123 Main St',
-        'countryCode' => 'MY',
         'google_place_id' => 'ChIJc6C6R_Ei2jERtP6Y3Y6Y3Y4',
         'google_feature_id' => '0x31cc:0x8e9f',
         'google_cid' => '1234567890123456789',
@@ -85,6 +52,10 @@ it('snapshot copies google identifiers from AddressData', function (): void {
     ]);
 
     $snapshot = AddressSnapshot::query()->findOrFail($this->action->execute($this->snapshotable->getMorphClass(), $this->snapshotable->getKey(), $addressData, reason: 'test'));
+
+    expect($snapshot->google_maps_url)->toBe('https://maps.app.goo.gl/data-test');
+    expect($snapshot->waze_url)->toBe('https://waze.com/ul/data-test');
+    expect($snapshot->navigation_links)->toBe(['grab' => ['url' => 'https://grab.com/directions']]);
 
     expect($snapshot->google_place_id)->toBe('ChIJc6C6R_Ei2jERtP6Y3Y6Y3Y4')
         ->and($snapshot->google_feature_id)->toBe('0x31cc:0x8e9f')

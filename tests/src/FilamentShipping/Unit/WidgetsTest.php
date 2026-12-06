@@ -19,20 +19,12 @@ use AIArmada\Shipping\Features\Shipments\States\Pending;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
 
 uses(TestCase::class);
 
 describe('ShippingDashboardWidget', function (): void {
-    it('can be instantiated', function (): void {
-        $widget = new ShippingDashboardWidget;
-
-        expect($widget)->toBeInstanceOf(ShippingDashboardWidget::class);
-    });
-
     it('has polling enabled', function (): void {
         $widget = new ShippingDashboardWidget;
 
@@ -43,12 +35,6 @@ describe('ShippingDashboardWidget', function (): void {
 });
 
 describe('PendingShipmentsWidget', function (): void {
-    it('can be instantiated', function (): void {
-        $widget = new PendingShipmentsWidget;
-
-        expect($widget)->toBeInstanceOf(PendingShipmentsWidget::class);
-    });
-
     it('spans full width', function (): void {
         $widget = new PendingShipmentsWidget;
 
@@ -68,35 +54,15 @@ describe('PendingShipmentsWidget', function (): void {
 });
 
 describe('CarrierPerformanceWidget', function (): void {
-    it('can be instantiated', function (): void {
+    it('polls every sixty seconds and spans full width', function (): void {
         $widget = new CarrierPerformanceWidget;
 
-        expect($widget)->toBeInstanceOf(CarrierPerformanceWidget::class);
-    });
-
-    it('has longer polling interval', function (): void {
-        $widget = new CarrierPerformanceWidget;
-
-        $reflection = new ReflectionProperty($widget, 'pollingInterval');
-
-        expect($reflection->getValue($widget))->toBe('60s');
-    });
-
-    it('spans full width', function (): void {
-        $widget = new CarrierPerformanceWidget;
-
-        $reflection = new ReflectionProperty($widget, 'columnSpan');
-
-        expect($reflection->getValue($widget))->toBe('full');
+        expect((new ReflectionProperty($widget, 'pollingInterval'))->getValue($widget))->toBe('60s')
+            ->and((new ReflectionProperty($widget, 'columnSpan'))->getValue($widget))->toBe('full');
     });
 
     it('builds chart data and options', function (): void {
-        Schema::dropIfExists('test_owners');
-        Schema::create('test_owners', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->timestamps();
-        });
+        $this->resetUuidTestOwners();
 
         $owner = WidgetTestOwner::query()->create(['name' => 'Owner A']);
 
@@ -153,12 +119,6 @@ describe('CarrierPerformanceWidget', function (): void {
 });
 
 describe('PendingActionsWidget', function (): void {
-    it('can be instantiated', function (): void {
-        $widget = new PendingActionsWidget;
-
-        expect($widget)->toBeInstanceOf(PendingActionsWidget::class);
-    });
-
     it('has polling enabled', function (): void {
         $widget = new PendingActionsWidget;
 
@@ -170,12 +130,7 @@ describe('PendingActionsWidget', function (): void {
     it('scopes pending shipment count to current owner plus global', function (): void {
         config()->set('shipping.owner.enabled', true);
         config()->set('shipping.owner.include_global', true);
-        Schema::dropIfExists('test_owners');
-        Schema::create('test_owners', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->timestamps();
-        });
+        $this->resetUuidTestOwners();
 
         $ownerA = WidgetTestOwner::query()->create(['name' => 'Owner A']);
         $ownerB = WidgetTestOwner::query()->create(['name' => 'Owner B']);

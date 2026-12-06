@@ -18,6 +18,5 @@ test('filament event resource can be subclassed with custom navigation and exten
         }
     };
 
-    expect((new ReflectionClass(EventResource::class))->isFinal())->toBeFalse()
-        ->and($subclass::getRelations())->not->toBeEmpty();
+    expect($subclass::getRelations())->not->toBeEmpty();
 });

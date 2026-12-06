@@ -66,7 +66,7 @@ function makeWork(string $title = 'Contributor Work'): Reference
     ]);
 }
 
-test('syncs contributors as an unordered UUID set stable by contributor id', function (): void {
+test('syncs contributors as an unordered UUID set and retains identities on repeated sync', function (): void {
     $first = makeContributorUser('contrib-first@example.test');
     $second = makeContributorUser('contrib-second@example.test');
     $work = makeWork();
@@ -84,6 +84,11 @@ test('syncs contributors as an unordered UUID set stable by contributor id', fun
 
     expect($stored)->toEqualCanonicalizing($expected)
         ->and(ReferenceContributor::query()->count())->toBe(2);
+
+    $linkIds = $work->contributors()->pluck('id')->sort()->values()->all();
+    (new SyncReferenceContributors)->handle($work, ReferenceContributorRole::Author, $first->getMorphClass(), $expected);
+
+    expect($work->contributors()->pluck('id')->sort()->values()->all())->toBe($linkIds);
 
     (new SyncReferenceContributors)->handle($work, ReferenceContributorRole::Author, $first->getMorphClass(), []);
 
@@ -244,20 +249,6 @@ test('blocks contributor sync against another owner even for a retained model', 
     )))->toThrow(AuthorizationException::class);
 
     expect(ReferenceContributor::query()->where('reference_id', $work->getKey())->count())->toBe(0);
-});
-
-test('repeated sync keeps a single contributor identity', function (): void {
-    $author = makeContributorUser('contrib-repeat@example.test');
-    $work = makeWork();
-    $action = new SyncReferenceContributors;
-    $ids = [(string) $author->getKey()];
-
-    $action->handle($work, ReferenceContributorRole::Author, $author->getMorphClass(), $ids);
-    $first = $work->contributors()->firstOrFail()->getKey();
-    $action->handle($work, ReferenceContributorRole::Author, $author->getMorphClass(), $ids);
-
-    expect($work->contributors()->count())->toBe(1)
-        ->and($work->contributors()->firstOrFail()->getKey())->toBe($first);
 });
 
 test('contributor queries inherit reference owner visibility', function (): void {

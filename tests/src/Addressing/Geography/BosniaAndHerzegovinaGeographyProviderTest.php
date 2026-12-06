@@ -25,7 +25,7 @@ it('ships 143 municipalities under 2 entities plus terminal Brčko', function ()
         ->and($byId->get('ba:municipality:trnovo-rs')->name)->toBe('Trnovo (RS)');
 });
 
-it('links 563 postcodes with the B14 Sarajevo, Stanari and Bijeljina fixes', function (): void {
+it('links 563 postcodes with verified remaps, dual-operator legs and exclusions', function (): void {
     $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
     $source = new CsvPostalCodeSource('BA', $dir . '/bosnia-and-herzegovina-postal-codes.csv', $dir . '/bosnia-and-herzegovina-postal-code-areas.csv', 'aiarmada.addressing.bosnia_and_herzegovina');
 
@@ -56,13 +56,6 @@ it('links 563 postcodes with the B14 Sarajevo, Stanari and Bijeljina fixes', fun
 
     expect($byCode->has('76000'))->toBeFalse()
         ->and($byCode->get('76300')->sole()->areaSourceId)->toBe('ba:municipality:bijeljina');
-});
-
-it('fills the OPEN-12 proven-live codes with dual-operator legs', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('BA', $dir . '/bosnia-and-herzegovina-postal-codes.csv', $dir . '/bosnia-and-herzegovina-postal-code-areas.csv', 'aiarmada.addressing.bosnia_and_herzegovina');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
 
     foreach (['71124' => 'ba:municipality:novo-sarajevo', '71213' => 'ba:municipality:ilidza', '71214' => 'ba:municipality:ilidza', '71216' => 'ba:municipality:ilidza'] as $code => $primary) {
         $legs = $byCode->get($code)->keyBy->areaSourceId;

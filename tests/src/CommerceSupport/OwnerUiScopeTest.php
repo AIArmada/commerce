@@ -151,7 +151,7 @@ it('respects a pinned owner config without ambient context', function (): void {
     }
 });
 
-it('suppresses include-global matching through the scope override', function (): void {
+it('suppresses include-global matching for queries and access checks', function (): void {
     $owner = User::query()->create([
         'name' => 'Override Owner',
         'email' => 'owner-ui-scope-override@example.com',
@@ -162,11 +162,11 @@ it('suppresses include-global matching through the scope override', function ():
         'label' => 'override-owned',
     ]));
 
-    OwnerContext::withOwner(null, fn (): Model => OwnerUiScopeFixture::query()->create([
+    $globalRecord = OwnerContext::withOwner(null, fn (): Model => OwnerUiScopeFixture::query()->create([
         'label' => 'override-global',
     ]));
 
-    OwnerContext::withOwner($owner, function (): void {
+    OwnerContext::withOwner($owner, function () use ($globalRecord): void {
         $withGlobal = OwnerUiScope::apply(OwnerUiScopeFixture::query(), includeGlobal: true)->count();
 
         $suppressed = OwnerScopeOverride::withoutIncludeGlobal(
@@ -174,23 +174,8 @@ it('suppresses include-global matching through the scope override', function ():
         );
 
         expect($withGlobal)->toBe(2)
-            ->and($suppressed)->toBe(1);
-    });
-});
-
-it('suppresses included global records for access checks too', function (): void {
-    $owner = User::query()->create([
-        'name' => 'Suppressed Access Owner',
-        'email' => 'owner-ui-scope-suppressed-access@example.com',
-        'password' => 'secret',
-    ]);
-
-    $globalRecord = OwnerContext::withOwner(null, fn (): Model => OwnerUiScopeFixture::query()->create([
-        'label' => 'suppressed-global',
-    ]));
-
-    OwnerContext::withOwner($owner, function () use ($globalRecord): void {
-        expect(OwnerUiScope::canAccessRecord($globalRecord, includeGlobal: true))->toBeTrue()
+            ->and($suppressed)->toBe(1)
+            ->and(OwnerUiScope::canAccessRecord($globalRecord, includeGlobal: true))->toBeTrue()
             ->and(OwnerScopeOverride::withoutIncludeGlobal(
                 fn (): bool => OwnerUiScope::canAccessRecord($globalRecord, includeGlobal: true)
             ))->toBeFalse();

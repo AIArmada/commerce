@@ -22,23 +22,12 @@ test('WaybillPrintedEvent → it exposes waybill data', function (): void {
         ->and($event->getOrderId())->toBe('ORDER123')
         ->and($event->getTrackingNumber())->toBe('TRACK456')
         ->and($event->hasTrackingNumber())->toBeTrue()
-        ->and($event->getTemplateName())->toBe('default');
-});
-
-test('WaybillPrintedEvent → it detects base64 content', function (): void {
-    $waybillData = new PrintWaybillData(
-        orderId: 'ORDER123',
-        trackingNumber: null,
-        base64Content: base64_encode('PDF content'),
-        urlContent: null,
-        isMultiParcel: false,
-    );
-
-    $event = new WaybillPrintedEvent($waybillData);
-
-    expect($event->hasBase64Content())->toBeTrue()
+        ->and($event->getTemplateName())->toBe('default')
+        ->and($event->hasBase64Content())->toBeTrue()
         ->and($event->hasUrlContent())->toBeFalse()
-        ->and($event->getPdfContent())->not->toBeNull();
+        ->and($event->getPdfContent())->not->toBeNull()
+        ->and($event->getFileSize())->not->toBeNull()
+        ->and($event->getFileSize())->toContain('B');
 });
 
 test('WaybillPrintedEvent → it detects URL content', function (): void {
@@ -70,21 +59,6 @@ test('WaybillPrintedEvent → it handles waybill without tracking number', funct
 
     expect($event->getTrackingNumber())->toBeNull()
         ->and($event->hasTrackingNumber())->toBeFalse();
-});
-
-test('WaybillPrintedEvent → it provides file size', function (): void {
-    $waybillData = new PrintWaybillData(
-        orderId: 'ORDER123',
-        trackingNumber: null,
-        base64Content: base64_encode('PDF content here'),
-        urlContent: null,
-        isMultiParcel: false,
-    );
-
-    $event = new WaybillPrintedEvent($waybillData);
-
-    expect($event->getFileSize())->not->toBeNull()
-        ->and($event->getFileSize())->toContain('B');
 });
 
 test('WaybillPrintedEvent → it can be dispatched', function (): void {

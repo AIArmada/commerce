@@ -101,6 +101,7 @@ describe('ReportNetworkConversionController', function (): void {
             'link_code' => $link->link->slug,
             'external_reference' => 'ORDER-1',
             'revenue_minor' => 89900,
+            'engine_touch_at' => null,
             'currency' => 'MYR',
         ], 'site-secret');
 
@@ -110,6 +111,7 @@ describe('ReportNetworkConversionController', function (): void {
 
         expect($payload['duplicate'])->toBeFalse()
             ->and($payload['conversion']['commissionMinor'])->toBe(13485)
+            ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Posted)
             ->and($payload['conversion']['affiliateId'])->toBe((string) $affiliate->getKey())
             ->and($payload['conversion']['externalReference'])->toBe('ORDER-1')
             ->and($payload['conversion']['metadata']['attribution_winner'])->toBe('network')
@@ -268,21 +270,6 @@ describe('ReportNetworkConversionController', function (): void {
             ->and($balances['MYR']->payableMinor)->toBe(0)
             ->and($leg->metadata['fulfilled'] ?? null)->toBeNull()
             ->and(AffiliateConversion::where('external_reference', 'ORDER-ENGINE-WINS')->exists())->toBeFalse();
-    });
-
-    test('a null engine touch lets the network win as an engine abstention', function (): void {
-        [, , , $link] = postbackFixtures('engine-abstained.example');
-
-        $payload = reportConversion([
-            'site' => 'engine-abstained.example',
-            'link_code' => $link->link->slug,
-            'external_reference' => 'ORDER-ENGINE-ABSTAINED',
-            'revenue_minor' => 2500,
-            'engine_touch_at' => null,
-        ], 'site-secret')->getData(true);
-
-        expect($payload['decision'])->toBe(['attribution_winner' => 'network', 'attribution_decision_reason' => 'engine_unattributed'])
-            ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Posted);
     });
 
     test('redelivery keeps the first decision when reported touch times change', function (): void {

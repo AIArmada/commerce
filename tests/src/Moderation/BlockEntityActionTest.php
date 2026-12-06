@@ -32,78 +32,31 @@ test('creates a block record via the action', function (): void {
         blockedBy: $this->moderator,
         reason: BlockReason::Harassment,
         notes: 'Repeated harassment in comments',
-        metadata: [],
+        metadata: ['source' => 'automated', 'confidence' => 0.95],
     );
+
+    $block = Block::findOrFail($block->id);
 
     expect($block)->toBeInstanceOf(Block::class);
     expect($block->blockable_id)->toBe($this->blockable->id);
     expect($block->blocked_by_id)->toBe($this->moderator->id);
     expect($block->reason->value)->toBe('harassment');
-    expect($block->status->value)->toBe('active');
+    expect($block->status)->toBe(BlockStatus::Active);
     expect($block->notes)->toBe('Repeated harassment in comments');
+    expect($block->metadata)->toBe(['source' => 'automated', 'confidence' => 0.95]);
 });
 
-test('defaults reason to other when not specified', function (): void {
+test('uses configured expiry and defaults when optional arguments are omitted', function (): void {
+    config()->set('moderation.defaults.block_duration_days', 7);
+    $this->freezeTime();
+
     $block = $this->action->execute(
         blockable: $this->blockable,
         metadata: [],
     );
 
-    expect($block->reason)->toBeInstanceOf(BlockReason::class);
-    expect($block->reason->value)->toBe('other');
-});
-
-test('defaults blockedBy to null when not provided', function (): void {
-    $block = $this->action->execute(
-        blockable: $this->blockable,
-        reason: BlockReason::Spam,
-        metadata: [],
-    );
-
+    expect($block->reason)->toBe(BlockReason::Other);
     expect($block->blocked_by_type)->toBeNull();
     expect($block->blocked_by_id)->toBeNull();
-});
-
-test('sets default expiration date based on config', function (): void {
-    $block = $this->action->execute(
-        blockable: $this->blockable,
-        reason: BlockReason::PolicyViolation,
-        metadata: [],
-    );
-
-    expect($block->expires_at)->not->toBeNull();
-});
-
-test('creates block with active status', function (): void {
-    $block = $this->action->execute(
-        blockable: $this->blockable,
-        reason: BlockReason::Spam,
-        metadata: [],
-    );
-
-    expect($block->status->value)->toBe('active');
-    expect($block->status)->toBe(BlockStatus::Active);
-});
-
-test('works within a transaction', function (): void {
-    $block = $this->action->execute(
-        blockable: $this->blockable,
-        reason: BlockReason::CopyrightViolation,
-        metadata: [],
-    );
-
-    expect(Block::find($block->id))->not->toBeNull();
-});
-
-test('stores metadata when provided', function (): void {
-    $metadata = ['source' => 'automated', 'confidence' => 0.95];
-
-    $block = $this->action->execute(
-        blockable: $this->blockable,
-        reason: BlockReason::Spam,
-        metadata: $metadata,
-    );
-
-    expect($block->metadata)->toBe($metadata);
-    expect($block->metadata['source'])->toBe('automated');
+    expect($block->expires_at->toDateTimeString())->toBe(now()->addDays(7)->toDateTimeString());
 });

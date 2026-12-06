@@ -515,28 +515,8 @@ abstract class TestCase extends Orchestra
         $this->loadMigrationsFrom(__DIR__ . '/../../packages/links/database/migrations');
     }
 
-    protected function setUpDatabase(): void
+    protected function resetUsers(): void
     {
-        Schema::dropIfExists('media');
-        Schema::create('media', function (Blueprint $table): void {
-            $table->id();
-            $table->morphs('model');
-            $table->uuid()->nullable()->unique();
-            $table->string('collection_name');
-            $table->string('name');
-            $table->string('file_name');
-            $table->string('mime_type')->nullable();
-            $table->string('disk');
-            $table->string('conversions_disk')->nullable();
-            $table->unsignedBigInteger('size');
-            $table->jsonb('manipulations');
-            $table->jsonb('custom_properties');
-            $table->jsonb('generated_conversions');
-            $table->jsonb('responsive_images');
-            $table->unsignedInteger('order_column')->nullable()->index();
-            $table->nullableTimestamps();
-        });
-
         Schema::dropIfExists('users');
         Schema::create('users', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -545,16 +525,10 @@ abstract class TestCase extends Orchestra
             $table->string('password');
             $table->timestamps();
         });
+    }
 
-        Schema::create('notifications', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('type');
-            $table->uuidMorphs('notifiable');
-            $table->jsonb('data');
-            $table->timestamp('read_at')->nullable();
-            $table->timestamps();
-        });
-
+    protected function resetPermissions(): void
+    {
         Schema::dropIfExists('role_has_permissions');
         Schema::dropIfExists('model_has_roles');
         Schema::dropIfExists('model_has_permissions');
@@ -623,6 +597,52 @@ abstract class TestCase extends Orchestra
 
             $table->primary(['permission_id', 'role_id'], 'role_has_permissions_permission_id_role_id_primary');
         });
+    }
+
+    protected function resetUuidTestOwners(): void
+    {
+        Schema::dropIfExists('test_owners');
+        Schema::create('test_owners', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('name');
+            $table->timestamps();
+        });
+    }
+
+    protected function setUpDatabase(): void
+    {
+        Schema::dropIfExists('media');
+        Schema::create('media', function (Blueprint $table): void {
+            $table->id();
+            $table->morphs('model');
+            $table->uuid()->nullable()->unique();
+            $table->string('collection_name');
+            $table->string('name');
+            $table->string('file_name');
+            $table->string('mime_type')->nullable();
+            $table->string('disk');
+            $table->string('conversions_disk')->nullable();
+            $table->unsignedBigInteger('size');
+            $table->jsonb('manipulations');
+            $table->jsonb('custom_properties');
+            $table->jsonb('generated_conversions');
+            $table->jsonb('responsive_images');
+            $table->unsignedInteger('order_column')->nullable()->index();
+            $table->nullableTimestamps();
+        });
+
+        $this->resetUsers();
+
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->uuidMorphs('notifiable');
+            $table->jsonb('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+
+        $this->resetPermissions();
 
         Schema::dropIfExists('carts');
         Schema::create('carts', function (Blueprint $table): void {
@@ -635,11 +655,6 @@ abstract class TestCase extends Orchestra
             $table->jsonb('items')->nullable();
             $table->jsonb('conditions')->nullable();
             $table->jsonb('metadata')->nullable();
-            $table->boolean('is_collaborative')->default(false);
-            $table->uuid('owner_user_id')->nullable();
-            $table->jsonb('collaborators')->nullable();
-            $table->integer('max_collaborators')->default(5);
-            $table->string('collaboration_mode', 20)->default('edit');
             $table->bigInteger('version')->default(1)->index();
             $table->timestamp('expires_at')->nullable()->index();
             $table->timestamp('expired_at')->nullable();
@@ -720,12 +735,6 @@ abstract class TestCase extends Orchestra
             $table->timestamp('checkout_started_at')->nullable();
             $table->timestamp('checkout_abandoned_at')->nullable();
 
-            $table->boolean('is_collaborative')->default(false);
-            $table->unsignedSmallInteger('collaborator_count')->default(0);
-
-            $table->string('fraud_risk_level', 10)->nullable();
-            $table->decimal('fraud_score', 5, 2)->nullable();
-
             $table->timestamps();
 
             $table->unique(['owner_scope', 'identifier', 'instance']);
@@ -736,8 +745,6 @@ abstract class TestCase extends Orchestra
             $table->index('last_activity_at');
             $table->index('checkout_started_at');
             $table->index('checkout_abandoned_at');
-            $table->index('is_collaborative');
-            $table->index('fraud_risk_level');
         });
 
         Schema::dropIfExists('cart_snapshot_items');
@@ -795,69 +802,6 @@ abstract class TestCase extends Orchestra
             $table->index('is_global');
         });
 
-        Schema::dropIfExists('cart_events');
-        Schema::create('cart_events', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('cart_id')->index();
-            $table->nullableUuidMorphs('owner');
-            $table->string('event_type', 100)->index();
-            $table->uuid('event_id')->unique();
-            $table->jsonb('payload');
-            $table->jsonb('metadata')->nullable();
-            $table->unsignedBigInteger('aggregate_version');
-            $table->unsignedBigInteger('stream_position');
-            $table->timestamp('occurred_at')->index();
-            $table->timestamps();
-
-            $table->index(['cart_id', 'stream_position'], 'idx_cart_events_stream');
-            $table->index(['cart_id', 'aggregate_version'], 'idx_cart_events_version');
-            $table->index(['event_type', 'occurred_at'], 'idx_cart_events_type_time');
-        });
-
-        Schema::dropIfExists('cart_fraud_signals');
-        Schema::create('cart_fraud_signals', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('cart_id')->index();
-            $table->nullableUuidMorphs('owner');
-            $table->string('user_id')->nullable()->index();
-            $table->string('ip_address')->nullable()->index();
-            $table->string('session_id')->nullable()->index();
-            $table->string('signal_type')->index();
-            $table->string('detector')->index();
-            $table->unsignedSmallInteger('score')->index();
-            $table->string('message');
-            $table->jsonb('metadata')->nullable();
-            $table->timestamp('created_at')->nullable()->index();
-        });
-
-        Schema::dropIfExists('stock_transactions');
-        Schema::create('stock_transactions', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuidMorphs('stockable');
-            $table->uuid('user_id')->nullable();
-            $table->integer('quantity');
-            $table->enum('type', ['in', 'out']);
-            $table->string('reason')->nullable();
-            $table->text('note')->nullable();
-            $table->timestamp('transaction_date')->useCurrent();
-            $table->timestamps();
-        });
-
-        Schema::dropIfExists('stock_reservations');
-        Schema::create('stock_reservations', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuidMorphs('stockable');
-            $table->string('cart_id')->nullable()->index();
-            $table->string('session_id')->nullable()->index();
-            $table->integer('quantity');
-            $table->timestamp('expires_at')->index();
-            $table->string('reference_type')->nullable();
-            $table->string('reference_id')->nullable();
-            $table->timestamps();
-
-            $table->index(['stockable_type', 'stockable_id', 'cart_id']);
-        });
-
         Schema::dropIfExists('test_products');
         Schema::create('test_products', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -881,12 +825,6 @@ abstract class TestCase extends Orchestra
                 $table->nullableUuidMorphs('owner');
                 $table->jsonb('metadata')->nullable();
                 $table->timestamps();
-            });
-        }
-
-        if (! Schema::hasColumn($customersTable, 'is_guest')) {
-            Schema::table($customersTable, function (Blueprint $table): void {
-                $table->boolean('is_guest')->default(false)->index();
             });
         }
 
@@ -960,14 +898,6 @@ abstract class TestCase extends Orchestra
                 $table->nullableUuidMorphs('created_by');
                 $table->jsonb('metadata')->nullable();
                 $table->timestamps();
-            });
-        }
-
-        if (! Schema::hasTable('customer_customer_group')) {
-            Schema::create('customer_customer_group', function (Blueprint $table): void {
-                $table->uuid('customer_id');
-                $table->uuid('customer_group_id');
-                $table->primary(['customer_id', 'customer_group_id']);
             });
         }
 

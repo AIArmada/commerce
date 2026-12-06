@@ -32,16 +32,22 @@ beforeEach(function (): void {
 });
 
 it('creates a pending application', function (): void {
+    $meta = ['evidence_url' => 'https://example.com/proof.pdf'];
     $application = ApplyForMembershipAction::make()->handle(
         subject: $this->subject,
         user: $this->user,
         justification: 'I want to manage this entity.',
+        meta: $meta,
     );
 
     expect($application)
         ->status->toBe(ApplicationStatus::Pending)
         ->justification->toBe('I want to manage this entity.')
-        ->applicant_id->toBe($this->user->getKey());
+        ->applicant_id->toBe($this->user->getKey())
+        ->subject_type->toBe($this->subject->getMorphClass())
+        ->subject_id->toBe($this->subject->getKey());
+    expect($application->meta)->toBe($meta);
+    Event::assertDispatched(MembershipApplicationSubmitted::class);
 });
 
 it('rejects applications without justification', function (): void {
@@ -52,41 +58,6 @@ it('rejects applications without justification', function (): void {
         user: $this->user,
         justification: '',
     );
-});
-
-it('dispatches MembershipApplicationSubmitted event', function (): void {
-    ApplyForMembershipAction::make()->handle(
-        subject: $this->subject,
-        user: $this->user,
-        justification: 'Claiming this entity.',
-    );
-
-    Event::assertDispatched(MembershipApplicationSubmitted::class);
-});
-
-it('stores meta data with the application', function (): void {
-    $meta = ['evidence_url' => 'https://example.com/proof.pdf'];
-
-    $application = ApplyForMembershipAction::make()->handle(
-        subject: $this->subject,
-        user: $this->user,
-        justification: 'With evidence.',
-        meta: $meta,
-    );
-
-    expect($application->meta)->toBe($meta);
-});
-
-it('associates application with the correct subject', function (): void {
-    $application = ApplyForMembershipAction::make()->handle(
-        subject: $this->subject,
-        user: $this->user,
-        justification: 'Claiming this subject.',
-    );
-
-    expect($application)
-        ->subject_type->toBe($this->subject->getMorphClass())
-        ->subject_id->toBe($this->subject->getKey());
 });
 
 it('allows multiple applications on the same subject', function (): void {

@@ -81,15 +81,7 @@ describe('PriceCalculator Service', function (): void {
                 ->and($result->originalPrice)->toBe(10000)
                 ->and($result->finalPrice)->toBe(10000)
                 ->and($result->discountAmount)->toBe(0)
-                ->and($result->discountSource)->toBeNull();
-        });
-
-        it('includes base price in breakdown', function (): void {
-            $item = new TestPriceableItem((string) Str::uuid(), 5000);
-
-            $result = $this->calculator->calculate($item);
-
-            expect($result->breakdown)->not->toBeEmpty()
+                ->and($result->discountSource)->toBeNull()
                 ->and($result->breakdown[0]['type'])->toBe('base');
         });
 
@@ -105,7 +97,7 @@ describe('PriceCalculator Service', function (): void {
     });
 
     describe('calculate method parameters', function (): void {
-        it('accepts quantity and context parameters', function (): void {
+        it('falls back to base price for unmatched pricing context', function (): void {
             $item = new TestPriceableItem((string) Str::uuid(), 1000);
 
             $result = $this->calculator->calculate($item, 10, [
@@ -114,27 +106,17 @@ describe('PriceCalculator Service', function (): void {
                 'price_list_id' => 'some-id',
             ]);
 
-            expect($result)->toBeInstanceOf(PriceResultData::class)
-                ->and($this->calculator->calculateMany([['item' => $item, 'quantity' => 10]], ['price_list_id' => 'some-id'])[0])->toBeInstanceOf(PriceResultData::class)
-                ->and(PriceList::query()->count())->toBeInt();
-        });
-    });
+            expect($result->originalPrice)->toBe(1000)
+                ->and($result->finalPrice)->toBe(1000)
+                ->and($result->discountAmount)->toBe(0)
+                ->and($result->discountSource)->toBeNull();
 
-    describe('PriceResult structure', function (): void {
-        it('returns all expected fields', function (): void {
-            $item = new TestPriceableItem((string) Str::uuid(), 10000);
+            $batch = $this->calculator->calculateMany([['item' => $item, 'quantity' => 10]], ['price_list_id' => 'some-id'])[0];
 
-            $result = $this->calculator->calculate($item);
-
-            expect($result)->toHaveProperty('originalPrice')
-                ->and($result)->toHaveProperty('finalPrice')
-                ->and($result)->toHaveProperty('discountAmount')
-                ->and($result)->toHaveProperty('discountSource')
-                ->and($result)->toHaveProperty('discountPercentage')
-                ->and($result)->toHaveProperty('priceListName')
-                ->and($result)->toHaveProperty('tierDescription')
-                ->and($result)->toHaveProperty('promotionName')
-                ->and($result)->toHaveProperty('breakdown');
+            expect($batch->originalPrice)->toBe(1000)
+                ->and($batch->finalPrice)->toBe(1000)
+                ->and($batch->discountAmount)->toBe(0)
+                ->and($batch->discountSource)->toBeNull();
         });
     });
 
@@ -252,28 +234,7 @@ describe('PriceCalculator Service', function (): void {
     });
 
     describe('tier pricing', function (): void {
-        it('returns tier price for qualifying quantity', function (): void {
-            $itemId = (string) Str::uuid();
-
-            PriceTier::create([
-                'tierable_type' => TestPriceableItem::class,
-                'tierable_id' => $itemId,
-                'min_quantity' => 10,
-                'max_quantity' => 49,
-                'amount' => 900,
-                'currency' => 'MYR',
-            ]);
-
-            $item = new TestPriceableItem($itemId, 1000);
-            $result = $this->calculator->calculate($item, 25);
-
-            expect($result->finalPrice)->toBe(900)
-                ->and($result->discountSource)->toBe('Tier Pricing')
-                ->and($result->tierDescription)->toBe('10-49 units')
-                ->and($result->breakdown[0]['type'])->toBe('tier');
-        });
-
-        it('returns highest matching tier for quantity', function (): void {
+        it('selects the qualifying tier across bounded and open-ended quantities', function (): void {
             $itemId = (string) Str::uuid();
 
             PriceTier::create([
@@ -295,6 +256,13 @@ describe('PriceCalculator Service', function (): void {
             ]);
 
             $item = new TestPriceableItem($itemId, 1000);
+            $bounded = $this->calculator->calculate($item, 25);
+
+            expect($bounded->finalPrice)->toBe(900)
+                ->and($bounded->discountSource)->toBe('Tier Pricing')
+                ->and($bounded->tierDescription)->toBe('10-49 units')
+                ->and($bounded->breakdown[0]['type'])->toBe('tier');
+
             $result = $this->calculator->calculate($item, 100);
 
             expect($result->finalPrice)->toBe(800)
@@ -323,10 +291,6 @@ describe('PriceCalculator Service', function (): void {
 
     describe('promotional pricing', function (): void {
         beforeEach(function (): void {
-            if (! class_exists('AIArmada\Promotions\Models\Promotion')) {
-                $this->markTestSkipped('Promotions package is not installed.');
-            }
-
             app()->instance(PromotionServiceInterface::class, new PromotionService(new TargetingEngine));
         });
 
@@ -659,44 +623,6 @@ describe('PriceCalculator Service', function (): void {
             expect($result->finalPrice)->toBe(6000)
                 ->and($result->discountSource)->toBe('Customer Specific Price');
         });
-    });
-});
-
-describe('TestPriceableItem', function (): void {
-    it('implements Priceable interface correctly', function (): void {
-        $itemId = (string) Str::uuid();
-        $item = new TestPriceableItem($itemId, 5000, 6000);
-
-        expect($item->getBuyableIdentifier())->toBe($itemId)
-            ->and($item->getBasePrice())->toBe(5000)
-            ->and($item->getComparePrice())->toBe(6000)
-            ->and($item->isOnSale())->toBeTrue()
-            ->and($item->getDiscountPercentage())->toBe(16.7);
-    });
-
-    it('returns null discount percentage when not on sale', function (): void {
-        $item = new TestPriceableItem((string) Str::uuid(), 5000);
-
-        expect($item->isOnSale())->toBeFalse()
-            ->and($item->getDiscountPercentage())->toBeNull();
-    });
-
-    it('returns null compare price when not set', function (): void {
-        $item = new TestPriceableItem((string) Str::uuid(), 5000);
-
-        expect($item->getComparePrice())->toBeNull();
-    });
-
-    it('is not on sale when compare price equals base price', function (): void {
-        $item = new TestPriceableItem((string) Str::uuid(), 5000, 5000);
-
-        expect($item->isOnSale())->toBeFalse();
-    });
-
-    it('is not on sale when compare price is less than base price', function (): void {
-        $item = new TestPriceableItem((string) Str::uuid(), 5000, 4000);
-
-        expect($item->isOnSale())->toBeFalse();
     });
 });
 

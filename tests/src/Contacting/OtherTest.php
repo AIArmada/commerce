@@ -2,27 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Contacting\Data\ContactLinksData;
 use AIArmada\Contacting\Features\ContactMethods\Actions\BuildContactLinksAction;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Contacting\Features\Snapshots\Models\ContactSnapshot;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
-
-test('BuildContactLinksAction builds mailto link', function (): void {
-    $action = new BuildContactLinksAction;
-
-    $cm = new ContactMethod;
-    $cm->type = 'email';
-    $cm->value = 'admin@example.com';
-    $cm->normalized_value = 'admin@example.com';
-
-    if (! function_exists('config') || ! app()->bound('config')) {
-        $this->markTestSkipped('Requires Laravel app');
-    }
-
-    $links = $action->execute([$cm]);
-    expect($links->mailtoUrl)->toBe('mailto:admin@example.com');
-});
 
 test('BuildContactLinksAction returns null for empty contact methods', function (): void {
     $action = new BuildContactLinksAction;
@@ -32,16 +15,7 @@ test('BuildContactLinksAction returns null for empty contact methods', function 
     expect($links->telUrl)->toBeNull();
     expect($links->whatsappUrl)->toBeNull();
     expect($links->websiteUrl)->toBeNull();
-});
-
-test('ContactLinksData constructor', function (): void {
-    $data = new ContactLinksData(
-        mailtoUrl: 'mailto:admin@example.com',
-        whatsappUrl: 'https://wa.me/60123456789',
-    );
-
-    expect($data->mailtoUrl)->toBe('mailto:admin@example.com');
-    expect($data->whatsappUrl)->toBe('https://wa.me/60123456789');
+    expect($links->links)->toBe([]);
 });
 
 test('migrations have no forbidden patterns', function (): void {

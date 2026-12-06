@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwner;
-use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwnerResolver;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentInventory\Resources\InventoryAllocationResource;
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource;
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
@@ -272,7 +272,7 @@ describe('InventorySerialResource', function (): void {
 
         app()->bind(
             OwnerResolverInterface::class,
-            fn () => new TestOwnerResolver($ownerA),
+            fn () => new FixedOwnerResolver($ownerA),
         );
 
         /** @var InventorySerial $serial */

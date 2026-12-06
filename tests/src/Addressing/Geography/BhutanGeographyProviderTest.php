@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Bhutan\BhutanGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 20 ISO-coded dzongkhags with the B16 renames', function (): void {
+it('ships 20 ISO-coded dzongkhags and 205 gewogs with canonical names', function (): void {
     $areas = app(BhutanGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
@@ -20,11 +20,7 @@ it('ships 20 ISO-coded dzongkhags with the B16 renames', function (): void {
         ->and($byId->get('bt:district:mongar')->name)->toBe('Mongar')
         ->and($byId->get('bt:district:pemagatshel')->name)->toBe('Pemagatshel')
         ->and($byId->get('bt:district:trashi-yangtse')->name)->toBe('Trashi Yangtse');
-});
 
-it('ships 205 gewogs under their districts', function (): void {
-    $areas = app(BhutanGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(205)

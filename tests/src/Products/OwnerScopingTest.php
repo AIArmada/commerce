@@ -235,7 +235,7 @@ it('blocks updating global products from an owner context', function (): void {
         ->toThrow(AuthorizationException::class);
 });
 
-it('scopes Category->products to the category owner plus global', function (): void {
+it('scopes category product queries and counts to the category owner plus global', function (): void {
     config()->set('products.owner.auto_assign_on_create', false);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
@@ -284,50 +284,6 @@ it('scopes Category->products to the category owner plus global', function (): v
         ->toContain($productA->id)
         ->toContain($productGlobal->id)
         ->not->toContain($productB->id);
-});
-
-it('counts Category::withCount(products) using owner-correlated scoping', function (): void {
-    config()->set('products.owner.auto_assign_on_create', false);
-
-    $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
-    $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
-
-    $category = OwnerContext::withOwner($ownerA, static function () use ($ownerA): Category {
-        return Category::query()->create([
-            'owner_type' => $ownerA->getMorphClass(),
-            'owner_id' => $ownerA->getKey(),
-            'name' => 'A Category',
-        ]);
-    });
-
-    $productA = OwnerContext::withOwner($ownerA, static function () use ($ownerA): Product {
-        return Product::query()->create([
-            'owner_type' => $ownerA->getMorphClass(),
-            'owner_id' => $ownerA->getKey(),
-            'name' => 'A',
-            'price' => 1000,
-        ]);
-    });
-
-    $productB = OwnerContext::withOwner($ownerB, static function () use ($ownerB): Product {
-        return Product::query()->create([
-            'owner_type' => $ownerB->getMorphClass(),
-            'owner_id' => $ownerB->getKey(),
-            'name' => 'B',
-            'price' => 1000,
-        ]);
-    });
-
-    $productGlobal = OwnerContext::withOwner(null, static function (): Product {
-        return Product::query()->create([
-            'owner_type' => null,
-            'owner_id' => null,
-            'name' => 'G',
-            'price' => 1000,
-        ]);
-    });
-
-    $category->products()->attach([$productA->id, $productB->id, $productGlobal->id]);
 
     app()->instance(OwnerResolverInterface::class, new class($ownerA) implements OwnerResolverInterface
     {

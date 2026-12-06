@@ -15,6 +15,8 @@ use Filament\Panel;
 
 it('registers pages, resources, and widgets on the panel', function (): void {
     $plugin = FilamentChipPlugin::make();
+    expect(app(FilamentChipPlugin::class))->toBe($plugin);
+
     $panel = Panel::make();
 
     $plugin->register($panel);
@@ -29,13 +31,6 @@ it('registers pages, resources, and widgets on the panel', function (): void {
 
     expect($panel->getWidgets())
         ->toContain(ChipStatsWidget::class);
-});
-
-it('is resolved as a singleton via the container', function (): void {
-    $a = app(FilamentChipPlugin::class);
-    $b = FilamentChipPlugin::make();
-
-    expect($a)->toBe($b);
 });
 
 it('registers only real resources', function (): void {

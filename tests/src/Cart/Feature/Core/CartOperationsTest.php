@@ -160,22 +160,6 @@ describe('Cart Conditions', function (): void {
         Cart::clear();
     });
 
-    it('can add and apply cart conditions', function (): void {
-        Cart::add('taxable-item', 'Taxable Item', 100.00, 1);
-
-        $taxCondition = new CartCondition(
-            name: 'VAT',
-            type: 'tax',
-            target: 'cart@cart_subtotal/aggregate',
-            value: '10%'
-        );
-
-        Cart::addCondition($taxCondition);
-
-        expect(Cart::getConditions())->toHaveCount(1);
-        expect(Cart::total()->getAmount())->toBe(11000);
-    });
-
     it('can remove cart conditions', function (): void {
         Cart::add('taxable-item', 'Taxable Item', 100.00, 1);
 
@@ -187,6 +171,9 @@ describe('Cart Conditions', function (): void {
         );
 
         Cart::addCondition($taxCondition);
+        expect(Cart::getConditions())->toHaveCount(1);
+        expect(Cart::total()->getAmount())->toBe(11000);
+
         Cart::removeCondition('VAT');
 
         expect(Cart::getConditions())->toHaveCount(0);

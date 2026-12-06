@@ -82,6 +82,9 @@ describe('MaxVouchersRule', function (): void {
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 3]);
 
         expect($decision->isAllowed())->toBeTrue();
+
+        expect($rule->getType())->toBe('max_vouchers');
+        expect($rule->getPriority())->toBe(10);
     });
 
     it('denies adding voucher when at limit', function (): void {
@@ -113,13 +116,6 @@ describe('MaxVouchersRule', function (): void {
 
         expect($decision->isAllowed())->toBeTrue();
     });
-
-    it('has correct type and priority', function (): void {
-        $rule = new MaxVouchersRule;
-
-        expect($rule->getType())->toBe('max_vouchers');
-        expect($rule->getPriority())->toBe(10);
-    });
 });
 
 describe('MutualExclusionRule', function (): void {
@@ -132,6 +128,9 @@ describe('MutualExclusionRule', function (): void {
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['groups' => ['group_a', 'group_b']]);
 
         expect($decision->isAllowed())->toBeTrue();
+
+        expect($rule->getType())->toBe('mutual_exclusion');
+        expect($rule->getPriority())->toBe(30);
     });
 
     it('denies vouchers from same exclusion group', function (): void {
@@ -157,13 +156,6 @@ describe('MutualExclusionRule', function (): void {
 
         expect($decision->isAllowed())->toBeTrue();
     });
-
-    it('has correct type and priority', function (): void {
-        $rule = new MutualExclusionRule;
-
-        expect($rule->getType())->toBe('mutual_exclusion');
-        expect($rule->getPriority())->toBe(30);
-    });
 });
 
 describe('TypeRestrictionRule', function (): void {
@@ -178,6 +170,9 @@ describe('TypeRestrictionRule', function (): void {
         ]);
 
         expect($decision->isAllowed())->toBeTrue();
+
+        expect($rule->getType())->toBe('type_restriction');
+        expect($rule->getPriority())->toBe(40);
     });
 
     it('denies adding voucher type at limit', function (): void {
@@ -194,13 +189,6 @@ describe('TypeRestrictionRule', function (): void {
         expect($decision->reason)->toContain('percentage');
         expect($decision->conflictsWith)->not->toBeNull();
     });
-
-    it('has correct type and priority', function (): void {
-        $rule = new TypeRestrictionRule;
-
-        expect($rule->getType())->toBe('type_restriction');
-        expect($rule->getPriority())->toBe(40);
-    });
 });
 
 describe('MaxDiscountRule', function (): void {
@@ -213,6 +201,9 @@ describe('MaxDiscountRule', function (): void {
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 2000]);
 
         expect($decision->isAllowed())->toBeTrue();
+
+        expect($rule->getType())->toBe('max_discount');
+        expect($rule->getPriority())->toBe(20);
     });
 
     it('denies discount exceeding maximum', function (): void {
@@ -248,13 +239,6 @@ describe('MaxDiscountRule', function (): void {
 
         expect($decision->isDenied())->toBeTrue();
     });
-
-    it('has correct type and priority', function (): void {
-        $rule = new MaxDiscountRule;
-
-        expect($rule->getType())->toBe('max_discount');
-        expect($rule->getPriority())->toBe(20);
-    });
 });
 
 describe('MaxDiscountPercentageRule', function (): void {
@@ -267,6 +251,9 @@ describe('MaxDiscountPercentageRule', function (): void {
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 50]);
 
         expect($decision->isAllowed())->toBeTrue();
+
+        expect($rule->getType())->toBe('max_discount_percentage');
+        expect($rule->getPriority())->toBe(25);
     });
 
     it('denies discount exceeding percentage limit', function (): void {
@@ -302,13 +289,6 @@ describe('MaxDiscountPercentageRule', function (): void {
 
         expect($decision->isAllowed())->toBeTrue();
     });
-
-    it('has correct type and priority', function (): void {
-        $rule = new MaxDiscountPercentageRule;
-
-        expect($rule->getType())->toBe('max_discount_percentage');
-        expect($rule->getPriority())->toBe(25);
-    });
 });
 
 describe('ValueThresholdRule', function (): void {
@@ -321,6 +301,9 @@ describe('ValueThresholdRule', function (): void {
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['minimum' => 5000]);
 
         expect($decision->isAllowed())->toBeTrue();
+
+        expect($rule->getType())->toBe('value_threshold');
+        expect($rule->getPriority())->toBe(5);
     });
 
     it('denies stacking when cart below minimum value', function (): void {
@@ -356,13 +339,6 @@ describe('ValueThresholdRule', function (): void {
 
         expect($decision->isAllowed())->toBeTrue();
     });
-
-    it('has correct type and priority', function (): void {
-        $rule = new ValueThresholdRule;
-
-        expect($rule->getType())->toBe('value_threshold');
-        expect($rule->getPriority())->toBe(5);
-    });
 });
 
 describe('CampaignExclusionRule', function (): void {
@@ -375,6 +351,9 @@ describe('CampaignExclusionRule', function (): void {
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isAllowed())->toBeTrue();
+
+        expect($rule->getType())->toBe('campaign_exclusion');
+        expect($rule->getPriority())->toBe(55);
     });
 
     it('denies vouchers from same campaign by default', function (): void {
@@ -398,13 +377,6 @@ describe('CampaignExclusionRule', function (): void {
 
         expect($decision->isAllowed())->toBeTrue();
     });
-
-    it('has correct type and priority', function (): void {
-        $rule = new CampaignExclusionRule;
-
-        expect($rule->getType())->toBe('campaign_exclusion');
-        expect($rule->getPriority())->toBe(55);
-    });
 });
 
 describe('CategoryExclusionRule', function (): void {
@@ -417,6 +389,9 @@ describe('CategoryExclusionRule', function (): void {
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isAllowed())->toBeTrue();
+
+        expect($rule->getType())->toBe('category_exclusion');
+        expect($rule->getPriority())->toBe(50);
     });
 
     it('denies vouchers targeting same category by default', function (): void {
@@ -439,12 +414,5 @@ describe('CategoryExclusionRule', function (): void {
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isAllowed())->toBeTrue();
-    });
-
-    it('has correct type and priority', function (): void {
-        $rule = new CategoryExclusionRule;
-
-        expect($rule->getType())->toBe('category_exclusion');
-        expect($rule->getPriority())->toBe(50);
     });
 });

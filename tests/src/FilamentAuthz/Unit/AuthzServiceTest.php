@@ -25,18 +25,9 @@ describe('Authz Service', function (): void {
             ->and($reflection->invoke(null))->toBe(Authz::class);
     });
 
-    it('is scoped to one container lifecycle by the Filament adapter', function (): void {
-        $first = app(Authz::class);
-
-        expect($first)->toBe(app(Authz::class));
-
-        app()->forgetScopedInstances();
-
-        expect(app(Authz::class))->not->toBe($first);
-    });
-
     it('does not carry permission discovery cache into the next request lifecycle', function (): void {
         $first = app(Authz::class);
+        expect($first)->toBe(app(Authz::class));
         $permissionCache = new ReflectionProperty(Authz::class, 'permissionCache');
         $permissionCache->setValue($first, [
             'page' => [

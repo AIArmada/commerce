@@ -6,7 +6,7 @@ namespace AIArmada\Commerce\Tests\Products;
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Testing\OwnerScopingContractTests;
+use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\Products\Enums\AttributeType;
 use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\AttributeGroup;
@@ -25,79 +25,76 @@ use LogicException;
 
 trait ProductOwnerScopingContractTests
 {
-    use OwnerScopingContractTests {
-        test_model_uses_has_owner_trait as protected runModelUsesHasOwnerTrait;
-        test_model_can_be_assigned_owner as protected runModelCanBeAssignedOwner;
-        test_model_can_be_global as protected runModelCanBeGlobal;
-        test_for_owner_scope_filters_by_owner as protected runForOwnerScopeFiltersByOwner;
-        test_for_owner_with_include_global_includes_global_records as protected runForOwnerWithIncludeGlobal;
-        test_global_only_scope_returns_only_global_records as protected runGlobalOnlyScopeReturnsOnlyGlobalRecords;
-        test_owner_context_with_owner_scopes_queries as protected runOwnerContextWithOwnerScopesQueries;
-        test_remove_owner_throws_on_persisted_owned_record as protected runRemoveOwnerThrowsOnPersistedOwnedRecord;
-        test_remove_owner_allowed_on_unsaved_model as protected runRemoveOwnerAllowedOnUnsavedModel;
-        test_cross_tenant_access_prevented as protected runCrossTenantAccessPrevented;
-    }
-
-    protected function test_model_uses_has_owner_trait(): void
+    protected function verifyOwnerReadContract(): void
     {
-        $this->runModelUsesHasOwnerTrait();
+        $class = $this->getModelClass();
+
+        expect(class_uses_recursive($class))->toContain(HasOwner::class);
+
+        $owner1 = $this->createOwner();
+        $owner2 = $this->createOwner();
+        $model1 = $this->createModelForOwner($owner1);
+        $model2 = $this->createModelForOwner($owner2);
+        $global = $this->createGlobalModel();
+
+        expect($model1->hasOwner())->toBeTrue()
+            ->and($model1->belongsToOwner($owner1))->toBeTrue()
+            ->and($model2->belongsToOwner($owner2))->toBeTrue()
+            ->and($global->isGlobal())->toBeTrue()
+            ->and($global->hasOwner())->toBeFalse();
+
+        expect($class::withoutGlobalScopes()->forOwner($owner1)->get()->modelKeys())->toBe([$model1->getKey()])
+            ->and($class::withoutGlobalScopes()->forOwner($owner2)->get()->modelKeys())->toBe([$model2->getKey()])
+            ->and($class::withoutGlobalScopes()->forOwner($owner1, includeGlobal: true)->get()->modelKeys())
+            ->toEqualCanonicalizing([$model1->getKey(), $global->getKey()])
+            ->and($class::withoutGlobalScopes()->globalOnly()->get()->modelKeys())->toBe([$global->getKey()]);
+
+        $resolved = OwnerContext::withOwner($owner1, fn (): array => $class::withoutGlobalScopes()
+            ->forOwner(OwnerContext::resolve())->get()->modelKeys());
+
+        expect($resolved)->toBe([$model1->getKey()])
+            ->and($class::withoutGlobalScopes()->forOwner($owner2)->whereKey($model1->getKey())->exists())->toBeFalse();
     }
 
-    protected function test_model_can_be_assigned_owner(): void
-    {
-        $this->runModelCanBeAssignedOwner();
-    }
-
-    protected function test_model_can_be_global(): void
-    {
-        $this->runModelCanBeGlobal();
-    }
-
-    protected function test_for_owner_scope_filters_by_owner(): void
-    {
-        $this->runForOwnerScopeFiltersByOwner();
-    }
-
-    protected function test_for_owner_with_include_global_includes_global_records(): void
-    {
-        $this->runForOwnerWithIncludeGlobal();
-    }
-
-    protected function test_global_only_scope_returns_only_global_records(): void
-    {
-        $this->runGlobalOnlyScopeReturnsOnlyGlobalRecords();
-    }
-
-    protected function test_owner_context_with_owner_scopes_queries(): void
-    {
-        $this->runOwnerContextWithOwnerScopesQueries();
-    }
-
-    protected function test_assign_owner_sets_owner(): void
+    protected function verifyPersistedGlobalCannotBeAssignedOwner(): void
     {
         $owner = $this->createOwner();
         $model = $this->createGlobalModel();
 
+        expect($model->isGlobal())->toBeTrue();
+
         expect(function () use ($model, $owner): void {
             $model->assignOwner($owner);
             $model->save();
-        })
-            ->toThrow(InvalidArgumentException::class, 'persisted global');
+        })->toThrow(InvalidArgumentException::class, 'persisted global');
     }
 
-    protected function test_remove_owner_throws_on_persisted_owned_record(): void
+    protected function verifyPersistedOwnerCannotBeRemoved(): void
     {
-        $this->runRemoveOwnerThrowsOnPersistedOwnedRecord();
+        $owner = $this->createOwner();
+        $model = $this->createModelForOwner($owner);
+
+        expect($model->hasOwner())->toBeTrue();
+
+        expect(fn () => $model->removeOwner())
+            ->toThrow(InvalidArgumentException::class, 'Owner cannot be removed from a persisted');
     }
 
-    protected function test_remove_owner_allowed_on_unsaved_model(): void
+    protected function verifyUnsavedOwnerCanBeRemoved(): void
     {
-        $this->runRemoveOwnerAllowedOnUnsavedModel();
-    }
+        $owner = $this->createOwner();
+        $class = $this->getModelClass();
+        $model = new $class;
 
-    protected function test_cross_tenant_access_prevented(): void
-    {
-        $this->runCrossTenantAccessPrevented();
+        $model->assignOwner($owner);
+
+        expect($model->hasOwner())->toBeTrue()
+            ->and($model->belongsToOwner($owner))->toBeTrue();
+
+        $model->removeOwner();
+
+        expect($model->isGlobal())->toBeTrue()
+            ->and($model->hasOwner())->toBeFalse();
     }
 
     /**

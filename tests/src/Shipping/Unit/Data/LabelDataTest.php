@@ -19,6 +19,8 @@ describe('LabelData', function (): void {
         expect($label->content)->toBe(base64_encode('fake pdf content'));
         expect($label->size)->toBe('a4');
         expect($label->trackingNumber)->toBe('TRACK123');
+        expect($label->hasUrl())->toBeTrue();
+        expect($label->hasContent())->toBeTrue();
     });
 
     it('can create label data with minimal fields', function (): void {
@@ -29,22 +31,15 @@ describe('LabelData', function (): void {
         expect($label->content)->toBeNull();
         expect($label->size)->toBeNull();
         expect($label->trackingNumber)->toBeNull();
-    });
+        expect($label->hasUrl())->toBeFalse();
+        expect($label->hasContent())->toBeFalse();
+        expect($label->getDecodedContent())->toBeNull();
 
-    it('checks if label has url', function (): void {
-        $withUrl = new LabelData(format: 'pdf', url: 'https://example.com/label.pdf');
-        $withoutUrl = new LabelData(format: 'zpl');
+        $urlOnly = new LabelData(format: 'pdf', url: 'https://example.com/label.pdf');
 
-        expect($withUrl->hasUrl())->toBeTrue();
-        expect($withoutUrl->hasUrl())->toBeFalse();
-    });
-
-    it('checks if label has content', function (): void {
-        $withContent = new LabelData(format: 'zpl', content: 'ZPL content');
-        $withoutContent = new LabelData(format: 'pdf', url: 'https://example.com/label.pdf');
-
-        expect($withContent->hasContent())->toBeTrue();
-        expect($withoutContent->hasContent())->toBeFalse();
+        expect($urlOnly->hasUrl())->toBeTrue()
+            ->and($urlOnly->hasContent())->toBeFalse()
+            ->and($urlOnly->getDecodedContent())->toBeNull();
     });
 
     it('decodes base64 content', function (): void {
@@ -53,12 +48,8 @@ describe('LabelData', function (): void {
 
         $label = new LabelData(format: 'zpl', content: $encodedContent);
 
-        expect($label->getDecodedContent())->toBe($originalContent);
-    });
-
-    it('returns null when decoding without content', function (): void {
-        $label = new LabelData(format: 'pdf', url: 'https://example.com/label.pdf');
-
-        expect($label->getDecodedContent())->toBeNull();
+        expect($label->getDecodedContent())->toBe($originalContent)
+            ->and($label->hasUrl())->toBeFalse()
+            ->and($label->hasContent())->toBeTrue();
     });
 });

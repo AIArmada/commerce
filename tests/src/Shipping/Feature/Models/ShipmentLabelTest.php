@@ -26,24 +26,6 @@ describe('ShipmentLabel Model', function (): void {
         expect($label->shipment_id)->toBe($shipment->id);
         expect($label->format)->toBe('pdf');
         expect($label->generated_at)->not->toBeNull();
-    });
-
-    it('belongs to a shipment', function (): void {
-        $shipment = Shipment::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'reference' => 'TEST-SHIP',
-            'carrier_code' => 'test-carrier',
-            'origin_address' => ['name' => 'Origin'],
-            'destination_address' => ['name' => 'Dest'],
-        ]);
-
-        $label = ShipmentLabel::create([
-            'shipment_id' => $shipment->id,
-            'format' => 'png',
-            'generated_at' => now(),
-        ]);
-
         expect($label->shipment)->toBeInstanceOf(Shipment::class);
         expect($label->shipment->id)->toBe($shipment->id);
     });
@@ -127,34 +109,9 @@ describe('ShipmentLabel Model', function (): void {
 
         expect($labelWithUrl->hasUrl())->toBeTrue();
         expect($labelWithoutUrl->hasUrl())->toBeFalse();
-    });
-
-    it('can check if label has content', function (): void {
-        $shipment = Shipment::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'reference' => 'TEST-SHIP',
-            'carrier_code' => 'test-carrier',
-            'origin_address' => ['name' => 'Origin'],
-            'destination_address' => ['name' => 'Dest'],
-        ]);
-
-        $labelWithContent = ShipmentLabel::create([
-            'shipment_id' => $shipment->id,
-            'format' => 'zpl',
-            'content' => 'ZPL content',
-            'generated_at' => now(),
-        ]);
-
-        $labelWithoutContent = ShipmentLabel::create([
-            'shipment_id' => $shipment->id,
-            'format' => 'pdf',
-            'url' => 'https://example.com/label.pdf',
-            'generated_at' => now(),
-        ]);
-
-        expect($labelWithContent->hasContent())->toBeTrue();
-        expect($labelWithoutContent->hasContent())->toBeFalse();
+        expect($labelWithoutUrl->hasContent())->toBeTrue();
+        expect($labelWithUrl->hasContent())->toBeFalse();
+        expect($labelWithUrl->getDecodedContent())->toBeNull();
     });
 
     it('can decode base64 content', function (): void {
@@ -178,25 +135,5 @@ describe('ShipmentLabel Model', function (): void {
         ]);
 
         expect($label->getDecodedContent())->toBe($originalContent);
-    });
-
-    it('returns null when decoding content without content', function (): void {
-        $shipment = Shipment::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'reference' => 'TEST-SHIP',
-            'carrier_code' => 'test-carrier',
-            'origin_address' => ['name' => 'Origin'],
-            'destination_address' => ['name' => 'Dest'],
-        ]);
-
-        $label = ShipmentLabel::create([
-            'shipment_id' => $shipment->id,
-            'format' => 'pdf',
-            'url' => 'https://example.com/label.pdf',
-            'generated_at' => now(),
-        ]);
-
-        expect($label->getDecodedContent())->toBeNull();
     });
 });

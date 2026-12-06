@@ -31,5 +31,6 @@ it('registers and provides the FilamentDocsPlugin singleton', function (): void 
 
     expect(app()->bound(FilamentDocsPlugin::class))->toBeTrue();
     expect((new FilamentDocsServiceProvider(app()))->provides())->toContain(FilamentDocsPlugin::class);
-    expect(app(FilamentDocsPlugin::class))->toBeInstanceOf(FilamentDocsPlugin::class);
+    expect(app(FilamentDocsPlugin::class))->toBeInstanceOf(FilamentDocsPlugin::class)
+        ->and(app(FilamentDocsPlugin::class))->toBe(app(FilamentDocsPlugin::class));
 });

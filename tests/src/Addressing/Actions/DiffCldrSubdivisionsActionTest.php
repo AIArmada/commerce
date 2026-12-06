@@ -41,7 +41,9 @@ function cldrMySubdivisions(): array
     ];
 }
 
-it('reports missing, stale, and renamed subdivision codes', function (): void {
+it('accepts a matching pinned version and reports missing, stale and renamed subdivision codes', function (): void {
+    config()->set('addressing.reference.cldr_version', '48.0.0');
+
     $result = app(DiffCldrSubdivisionsAction::class)->execute('MY', cldrTestCheckout(cldrMySubdivisions()));
 
     $byCode = [];
@@ -65,14 +67,6 @@ it('refuses checkouts that disagree with the pinned version', function (): void 
 
     app(DiffCldrSubdivisionsAction::class)->execute('MY', cldrTestCheckout(cldrMySubdivisions()));
 })->throws(RuntimeException::class, 'pins [49.0.0]');
-
-it('accepts checkouts that match the pinned version', function (): void {
-    config()->set('addressing.reference.cldr_version', '48.0.0');
-
-    $result = app(DiffCldrSubdivisionsAction::class)->execute('MY', cldrTestCheckout(cldrMySubdivisions()));
-
-    expect($result->cldrVersion)->toBe('48.0.0');
-});
 
 it('requires a checkout path', function (): void {
     app(DiffCldrSubdivisionsAction::class)->execute('MY');

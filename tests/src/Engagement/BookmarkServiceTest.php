@@ -12,17 +12,15 @@ beforeEach(function (): void {
     $this->subject = engagementSubject();
 });
 
-it('creates a bookmark', function (): void {
+it('creates and removes the same bookmark via status', function (): void {
     $bookmark = $this->manager->bookmark($this->actor, $this->subject);
 
     expect($bookmark->status)->toBe(BookmarkStatus::Active);
-});
 
-it('removes bookmark via status', function (): void {
-    $this->manager->bookmark($this->actor, $this->subject);
     $this->manager->removeBookmark($this->actor, $this->subject);
 
-    expect(Bookmark::query()->where('status', 'removed')->count())->toBe(1);
+    expect($bookmark->fresh()->status)->toBe(BookmarkStatus::Removed)
+        ->and(Bookmark::query()->where('status', 'removed')->count())->toBe(1);
 });
 
 it('clears archive timestamps when restoring a bookmark', function (): void {

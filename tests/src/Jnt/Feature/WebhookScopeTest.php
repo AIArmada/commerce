@@ -15,14 +15,13 @@ it('limits the JNT webhook model to JNT rows in the shared webhook table', funct
         'processing_status' => JntWebhookLog::STATUS_PENDING,
     ]);
 
-    JntWebhookLog::query()->create([
+    $jnt = JntWebhookLog::query()->create([
         'name' => JntWebhookLog::WEBHOOK_NAME,
         'url' => '/webhooks/jnt/status',
         'payload' => ['provider' => 'jnt'],
         'processing_status' => JntWebhookLog::STATUS_PENDING,
     ]);
 
-    expect(JntWebhookLog::query()->count())->toBe(1)
-        ->and(JntWebhookLog::query()->firstOrFail()->name)->toBe(JntWebhookLog::WEBHOOK_NAME)
+    expect(JntWebhookLog::query()->pluck('id')->all())->toBe([$jnt->id])
         ->and(DB::table('webhook_calls')->where('name', 'other.webhooks.status')->count())->toBe(1);
 });

@@ -45,15 +45,9 @@ it('returns custom carrier name from config', function (): void {
     expect($driver->getCarrierName())->toBe('Custom Zone Shipping');
 });
 
-it('supports rate quotes capability', function (): void {
+it('advertises rate quotes without tracking or label generation', function (): void {
     expect($this->driver->supports(DriverCapability::RateQuotes))->toBeTrue();
-});
-
-it('does not support tracking capability', function (): void {
     expect($this->driver->supports(DriverCapability::Tracking))->toBeFalse();
-});
-
-it('does not support label generation capability', function (): void {
     expect($this->driver->supports(DriverCapability::LabelGeneration))->toBeFalse();
 });
 
@@ -90,6 +84,7 @@ it('returns rates from matching zone', function (): void {
         'carrier_code' => 'zone',
         'method_code' => 'standard',
         'name' => 'Standard Delivery',
+        'description' => 'Delivery within 3-5 business days',
         'calculation_type' => 'flat',
         'base_rate' => 800,
         'estimated_days_min' => 3,
@@ -113,6 +108,7 @@ it('returns rates from matching zone', function (): void {
     expect($rates[0]->estimatedDays)->toBe(3);
     expect($rates[0]->serviceDescription)->toBe('Standard Delivery');
     expect($rates[0]->calculatedLocally)->toBeTrue();
+    expect($rates[0]->note)->toBe('Delivery within 3-5 business days');
 });
 
 it('returns multiple rates from one zone', function (): void {
@@ -429,6 +425,10 @@ it('services destination with matching zone', function (): void {
     ]);
 
     expect($this->driver->servicesDestination($this->destination))->toBeTrue();
+
+    $result = $this->driver->validateAddress($this->destination);
+    expect($result)->toBeInstanceOf(AddressValidationResult::class);
+    expect($result->isValid())->toBeTrue();
 });
 
 it('does not service destination without matching zone', function (): void {
@@ -441,24 +441,6 @@ it('does not service destination without matching zone', function (): void {
     );
 
     expect($this->driver->servicesDestination($jpDestination))->toBeFalse();
-});
-
-it('validates address as valid for serviceable destination', function (): void {
-    ShippingZone::create([
-        'owner_type' => 'TestOwner',
-        'owner_id' => '01920000-0000-7000-8000-000000000201',
-        'name' => 'Malaysia Zone',
-        'code' => 'MY',
-        'type' => 'country',
-        'countries' => ['MY'],
-        'priority' => 10,
-        'active' => true,
-    ]);
-
-    $result = $this->driver->validateAddress($this->destination);
-
-    expect($result)->toBeInstanceOf(AddressValidationResult::class);
-    expect($result->isValid())->toBeTrue();
 });
 
 it('validates address as invalid for unserviceable destination', function (): void {
@@ -539,38 +521,4 @@ it('applies rate calculation types correctly', function (): void {
 
     expect($rates)->toHaveCount(1);
     expect($rates[0]->rate)->toBe(1100);
-});
-
-it('includes rate description as note', function (): void {
-    $zone = ShippingZone::create([
-        'owner_type' => 'TestOwner',
-        'owner_id' => '01920000-0000-7000-8000-000000000201',
-        'name' => 'Malaysia Zone',
-        'code' => 'MY',
-        'type' => 'country',
-        'countries' => ['MY'],
-        'priority' => 10,
-        'active' => true,
-    ]);
-
-    ShippingRate::create([
-        'zone_id' => $zone->id,
-        'method_code' => 'standard',
-        'name' => 'Standard Delivery',
-        'description' => 'Delivery within 3-5 business days',
-        'calculation_type' => 'flat',
-        'base_rate' => 800,
-        'active' => true,
-    ]);
-
-    $packages = [new PackageData(weight: 1000)];
-
-    $rates = $this->driver->getRates(
-        $this->origin,
-        $this->destination,
-        $packages,
-        ['owner_id' => '01920000-0000-7000-8000-000000000201', 'owner_type' => 'TestOwner'],
-    );
-
-    expect($rates[0]->note)->toBe('Delivery within 3-5 business days');
 });

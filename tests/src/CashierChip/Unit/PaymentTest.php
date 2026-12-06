@@ -10,32 +10,27 @@ use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 uses(CashierChipTestCase::class);
 
 describe('Payment', function (): void {
-    it('can get id', function (): void {
+    it('exposes successful payment details and validates the payment', function (): void {
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
         $payment = new Payment($purchase);
 
-        $this->assertEquals('pur_123', $payment->id());
+        $payment->validate();
+
+        expect($payment->id())->toBe('pur_123')
+            ->and($payment->status())->toBe('paid')
+            ->and($payment->isSucceeded())->toBeTrue()
+            ->and($payment->asChipPurchase())->toBe($purchase)
+            ->and($payment->capture())->toBe($payment)
+            ->and($payment->cancel())->toBe($payment)
+            ->and($payment->status())->toBe('paid');
     });
 
-    it('can get status', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $this->assertEquals('paid', $payment->status());
-    });
-
-    it('is succeeded', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $this->assertTrue($payment->isSucceeded());
-    });
-
-    it('is pending', function (): void {
+    it('identifies pending execution as processing', function (): void {
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'pending_execute']);
         $payment = new Payment($purchase);
 
         $this->assertTrue($payment->isPending());
+        $this->assertTrue($payment->isProcessing());
     });
 
     it('overdue purchase remains pending and not expired', function (): void {
@@ -65,6 +60,8 @@ describe('Payment', function (): void {
         $payment = new Payment($purchase);
 
         $this->assertTrue($payment->isCancelled());
+        $this->assertSame($payment, $payment->cancel());
+        $this->assertSame('cancelled', $payment->status());
     });
 
     it('released purchase is cancelled', function (): void {
@@ -104,6 +101,7 @@ describe('Payment', function (): void {
         $payment = new Payment($purchase);
 
         $this->assertTrue($payment->requiresRedirect());
+        $this->assertSame('https://chip.example.com/checkout/pur_123', $payment->checkoutUrl());
     });
 
     it('requires capture for held purchase', function (): void {
@@ -120,27 +118,11 @@ describe('Payment', function (): void {
         $this->assertFalse($payment->requiresCapture());
     });
 
-    it('is processing', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'pending_execute']);
+    it('identifies a pending charge as processing', function (): void {
+        $purchase = PurchaseData::from(['id' => 'pur_124', 'status' => 'pending_charge']);
         $payment = new Payment($purchase);
 
         $this->assertTrue($payment->isProcessing());
-
-        $purchase2 = PurchaseData::from(['id' => 'pur_124', 'status' => 'pending_charge']);
-        $payment2 = new Payment($purchase2);
-
-        $this->assertTrue($payment2->isProcessing());
-    });
-
-    it('get checkout url', function (): void {
-        $purchase = PurchaseData::from([
-            'id' => 'pur_123',
-            'status' => 'created',
-            'checkout_url' => 'https://chip.example.com/checkout/pur_123',
-        ]);
-        $payment = new Payment($purchase);
-
-        $this->assertEquals('https://chip.example.com/checkout/pur_123', $payment->checkoutUrl());
     });
 
     it('get recurring token', function (): void {
@@ -154,33 +136,16 @@ describe('Payment', function (): void {
         $this->assertEquals('tok_123', $payment->recurringToken());
     });
 
-    it('get currency', function (): void {
+    it('exposes currency and integer raw amount', function (): void {
         $purchase = PurchaseData::from([
             'id' => 'pur_123',
             'status' => 'paid',
-            'payment' => ['amount' => 1000, 'currency' => 'MYR'],
+            'purchase' => ['total' => 1000, 'currency' => 'SGD'],
         ]);
         $payment = new Payment($purchase);
 
-        $this->assertEquals('MYR', $payment->currency());
-    });
-
-    it('get raw amount', function (): void {
-        $purchase = PurchaseData::from([
-            'id' => 'pur_123',
-            'status' => 'paid',
-            'payment' => ['amount' => 1000, 'currency' => 'MYR'],
-        ]);
-        $payment = new Payment($purchase);
-
-        $this->assertIsInt($payment->rawAmount());
-    });
-
-    it('as chip purchase', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $this->assertSame($purchase, $payment->asChipPurchase());
+        expect($payment->currency())->toBe('SGD')
+            ->and($payment->rawAmount())->toBe(1000);
     });
 
     it('set customer', function (): void {
@@ -193,29 +158,23 @@ describe('Payment', function (): void {
         $this->assertSame($user, $payment->customer());
     });
 
-    it('to array', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
+    it('preserves purchase data in array and JSON representations', function (): void {
+        $purchase = PurchaseData::from([
+            'id' => 'pur_123',
+            'status' => 'paid',
+            'reference' => 'ref_123',
+            'purchase' => ['total' => 1000, 'currency' => 'MYR'],
+        ]);
         $payment = new Payment($purchase);
 
         $array = $payment->toArray();
 
-        $this->assertIsArray($array);
-    });
-
-    it('to json', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $json = $payment->toJson();
-
-        $this->assertJson($json);
-    });
-
-    it('json serialize', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid', 'reference' => 'ref_123']);
-        $payment = new Payment($purchase);
-
-        $this->assertIsArray($payment->jsonSerialize());
+        expect($array)->toBe($purchase->toArray())
+            ->and($array['id'])->toBe('pur_123')
+            ->and($array['reference'])->toBe('ref_123')
+            ->and($array['purchase']['total'])->toBe(1000)
+            ->and($payment->jsonSerialize())->toBe($array)
+            ->and(json_decode($payment->toJson(), true, flags: JSON_THROW_ON_ERROR))->toEqual($array);
     });
 
     it('validate throws on requires redirect', function (): void {
@@ -242,39 +201,4 @@ describe('Payment', function (): void {
 
         $payment->validate();
     })->throws(IncompletePayment::class);
-
-    it('validate passes on success', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $payment->validate();
-        $this->assertTrue(true);
-    });
-
-    it('capture returns self when not held', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $result = $payment->capture();
-
-        $this->assertSame($payment, $result);
-    });
-
-    it('cancel returns self when succeeded', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $payment = new Payment($purchase);
-
-        $result = $payment->cancel();
-
-        $this->assertSame($payment, $result);
-    });
-
-    it('cancel returns self when cancelled', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'cancelled']);
-        $payment = new Payment($purchase);
-
-        $result = $payment->cancel();
-
-        $this->assertSame($payment, $result);
-    });
 });

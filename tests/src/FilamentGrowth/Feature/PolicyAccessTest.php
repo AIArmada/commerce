@@ -137,18 +137,21 @@ it('registers experiment and variant policies', function (): void {
         ->and(Gate::getPolicyFor(Variant::class))->toBeInstanceOf(VariantPolicy::class);
 });
 
-it('allows authenticated users to manage experiments within the resolved owner scope', function (): void {
+it('allows authenticated users to manage experiments and variants within the resolved owner scope', function (): void {
     $owner = filamentGrowthPolicyUser();
     $actor = filamentGrowthPolicyUser();
 
     filamentGrowthBindOwner($owner);
-    [$experiment] = filamentGrowthCreateOwnedExperiment($owner);
+    [$experiment, $variant] = filamentGrowthCreateOwnedExperiment($owner);
     $this->actingAs($actor);
 
-    OwnerContext::withOwner($owner, function () use ($experiment): void {
+    OwnerContext::withOwner($owner, function () use ($experiment, $variant): void {
         expect(ExperimentResource::canCreate())->toBeTrue()
             ->and(ExperimentResource::canEdit($experiment))->toBeTrue()
-            ->and(ExperimentResource::canDelete($experiment))->toBeTrue();
+            ->and(ExperimentResource::canDelete($experiment))->toBeTrue()
+            ->and(VariantResource::canCreate())->toBeTrue()
+            ->and(VariantResource::canEdit($variant))->toBeTrue()
+            ->and(VariantResource::canDelete($variant))->toBeTrue();
     });
 });
 
@@ -170,44 +173,18 @@ it('allows bulk experiment and variant mutations when writable records exist', f
     });
 });
 
-it('denies guest experiment resource mutations', function (): void {
+it('denies guest experiment and variant resource mutations', function (): void {
     $owner = filamentGrowthPolicyUser();
 
     filamentGrowthBindOwner($owner);
-    [$experiment] = filamentGrowthCreateOwnedExperiment($owner);
+    [$experiment, $variant] = filamentGrowthCreateOwnedExperiment($owner);
     auth()->logout();
 
-    OwnerContext::withOwner($owner, function () use ($experiment): void {
+    OwnerContext::withOwner($owner, function () use ($experiment, $variant): void {
         expect(ExperimentResource::canCreate())->toBeFalse()
             ->and(ExperimentResource::canEdit($experiment))->toBeFalse()
-            ->and(ExperimentResource::canDelete($experiment))->toBeFalse();
-    });
-});
-
-it('allows authenticated users to manage variants within the resolved owner scope', function (): void {
-    $owner = filamentGrowthPolicyUser();
-    $actor = filamentGrowthPolicyUser();
-
-    filamentGrowthBindOwner($owner);
-    [, $variant] = filamentGrowthCreateOwnedExperiment($owner, 'Variant Policy Experiment');
-    $this->actingAs($actor);
-
-    OwnerContext::withOwner($owner, function () use ($variant): void {
-        expect(VariantResource::canCreate())->toBeTrue()
-            ->and(VariantResource::canEdit($variant))->toBeTrue()
-            ->and(VariantResource::canDelete($variant))->toBeTrue();
-    });
-});
-
-it('denies guest variant resource mutations', function (): void {
-    $owner = filamentGrowthPolicyUser();
-
-    filamentGrowthBindOwner($owner);
-    [, $variant] = filamentGrowthCreateOwnedExperiment($owner, 'Guest Variant Policy Experiment');
-    auth()->logout();
-
-    OwnerContext::withOwner($owner, function () use ($variant): void {
-        expect(VariantResource::canCreate())->toBeFalse()
+            ->and(ExperimentResource::canDelete($experiment))->toBeFalse()
+            ->and(VariantResource::canCreate())->toBeFalse()
             ->and(VariantResource::canEdit($variant))->toBeFalse()
             ->and(VariantResource::canDelete($variant))->toBeFalse();
     });

@@ -24,28 +24,13 @@ describe('MaxStockExceeded', function (): void {
         ]);
     });
 
-    it('event stores properties correctly', function (): void {
+    it('exposes max stock payload and calculates overage', function (): void {
         $event = new MaxStockExceeded($this->item, $this->level);
 
         expect($event->inventoryable)->toBe($this->item);
         expect($event->level)->toBe($this->level);
-    });
-
-    it('get on hand returns correct quantity', function (): void {
-        $event = new MaxStockExceeded($this->item, $this->level);
-
         expect($event->getOnHand())->toBe(150);
-    });
-
-    it('get max stock returns correct value', function (): void {
-        $event = new MaxStockExceeded($this->item, $this->level);
-
         expect($event->getMaxStock())->toBe(100);
-    });
-
-    it('get overage calculates correctly', function (): void {
-        $event = new MaxStockExceeded($this->item, $this->level);
-
         expect($event->getOverage())->toBe(50);
     });
 

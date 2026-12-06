@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Eswatini\EswatiniGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('pins the verified Eswatini tree of 4 regions and 59 tinkhundla', function (): void {
+it('ships four regions and 59 tinkhundla with verified names, codes and parents', function (): void {
     $areas = app(EswatiniGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -26,11 +26,6 @@ it('pins the verified Eswatini tree of 4 regions and 59 tinkhundla', function ()
         ->and($kids('sz:region:lubombo'))->toBe(11)
         ->and($kids('sz:region:manzini'))->toBe(18)
         ->and($kids('sz:region:shiselweni'))->toBe(15);
-});
-
-it('pins the four 2018 inkhundla added since the stale 55-tree', function (): void {
-    $areas = app(EswatiniGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('sz:inkhundla:siphocosini')->name)->toBe('Siphocosini')
         ->and($byId->get('sz:inkhundla:siphocosini')->parentSourceId)->toBe('sz:region:hhohho')
@@ -40,11 +35,6 @@ it('pins the four 2018 inkhundla added since the stale 55-tree', function (): vo
         ->and($byId->get('sz:inkhundla:phondo')->parentSourceId)->toBe('sz:region:manzini')
         ->and($byId->get('sz:inkhundla:kumethula')->name)->toBe('Kumethula')
         ->and($byId->get('sz:inkhundla:kumethula')->parentSourceId)->toBe('sz:region:shiselweni');
-});
-
-it('pins the Gilgal and Zombodze Emuva entity renames with new ids', function (): void {
-    $areas = app(EswatiniGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('sz:inkhundla:gilgal')->name)->toBe('Gilgal')
         ->and($byId->get('sz:inkhundla:gilgal')->parentSourceId)->toBe('sz:region:lubombo')
@@ -52,11 +42,6 @@ it('pins the Gilgal and Zombodze Emuva entity renames with new ids', function ()
         ->and($byId->get('sz:inkhundla:zombodze-emuva')->parentSourceId)->toBe('sz:region:shiselweni')
         ->and($byId->has('sz:inkhundla:hlane'))->toBeFalse()
         ->and($byId->has('sz:inkhundla:zombodze'))->toBeFalse();
-});
-
-it('pins the five spelling renames with stable ids and the holds', function (): void {
-    $areas = app(EswatiniGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('sz:inkhundla:hlambanyatsi')->name)->toBe('Mhlambanyatsi')
         ->and($byId->get('sz:inkhundla:ekukhanyeni')->name)->toBe('Kukhanyeni')

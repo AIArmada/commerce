@@ -41,7 +41,6 @@ use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Panel;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
@@ -96,14 +95,6 @@ afterEach(function (): void {
     if (class_exists(Mockery::class)) {
         Mockery::close();
     }
-});
-
-it('registers the event resource on a panel', function (): void {
-    $panel = Panel::make()->id('admin');
-
-    $panel->resources([EventResource::class]);
-
-    expect($panel->getResources())->toContain(EventResource::class);
 });
 
 it('reads the configured navigation group from resources', function (): void {

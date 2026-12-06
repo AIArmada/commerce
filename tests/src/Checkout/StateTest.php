@@ -25,17 +25,11 @@ describe('State transitions', function (): void {
             ->and($session->isDirty())->toBeFalse();
     });
 
-    it('allows processing to payment failed transition', function (): void {
+    it('allows processing to transition to either payment failed or completed', function (): void {
         $session = new CheckoutSession;
         $session->status = new Processing($session);
 
-        expect($session->status->canTransitionTo(PaymentFailed::class))->toBeTrue();
-    });
-
-    it('allows processing to completed transition', function (): void {
-        $session = new CheckoutSession;
-        $session->status = new Processing($session);
-
-        expect($session->status->canTransitionTo(Completed::class))->toBeTrue();
+        expect($session->status->canTransitionTo(PaymentFailed::class))->toBeTrue()
+            ->and($session->status->canTransitionTo(Completed::class))->toBeTrue();
     });
 });

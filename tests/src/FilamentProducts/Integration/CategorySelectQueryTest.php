@@ -37,10 +37,15 @@ it('limits the product categories select query to the required columns', functio
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    /** @var Select $component */
-    $options = $component->getOptionsForJs();
+    try {
+        /** @var Select $component */
+        $options = $component->getOptionsForJs();
+        $queryLog = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+    }
 
-    $queries = collect(DB::getQueryLog())
+    $queries = collect($queryLog)
         ->pluck('query')
         ->filter(fn (string $query): bool => str_contains($query, 'product_categories'))
         ->implode("\n");

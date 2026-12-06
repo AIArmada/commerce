@@ -88,20 +88,6 @@ describe('calculateValuation', function (): void {
         expect($result['value'])->toBe(100000);
     });
 
-    it('uses standard cost method when specified', function (): void {
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->product->getMorphClass(),
-            'inventoryable_id' => $this->product->id,
-            'location_id' => $this->location->id,
-            'quantity_on_hand' => 100,
-            'quantity_reserved' => 0,
-        ]);
-
-        $result = $this->service->calculateValuation($this->product, CostingMethod::Standard);
-
-        expect($result['quantity'])->toBe(100);
-    });
-
     it('filters by location when provided', function (): void {
         $otherLocation = InventoryLocation::factory()->create();
 

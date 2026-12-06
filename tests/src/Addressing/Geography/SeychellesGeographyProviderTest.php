@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Seychelles\SeychellesGeographyProvider;
 
-it('pins the verified Seychelles tree of 27 districts', function (): void {
+it('pins the 27 Seychelles districts with exact codes and local French names', function (): void {
     $areas = app(SeychellesGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -42,10 +42,6 @@ it('pins the verified Seychelles tree of 27 districts', function (): void {
         ->and($byId->get('sc:district:roche-caiman')->code)->toBe('25')
         ->and($byId->get('sc:district:ile-perseverance-i')->code)->toBe('26')
         ->and($byId->get('sc:district:ile-perseverance-ii')->code)->toBe('27');
-});
-
-it('keeps the local French district name forms', function (): void {
-    $byId = app(SeychellesGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     expect($byId->get('sc:district:anse-aux-pins')->name)->toBe('Anse-aux-Pins')
         ->and($byId->get('sc:district:grandanse-mahe')->name)->toBe('Grand\'Anse Mahé')

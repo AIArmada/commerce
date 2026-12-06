@@ -22,7 +22,7 @@ describe('Product data object', function (): void {
         expect($product->getTotalPriceInCents())->toBe(41139);
     });
 
-    it('exports to array for API payloads', function (): void {
+    it('exports and round-trips the CHIP request payload without nulls', function (): void {
         $product = ProductData::make('One-time Item', Money::MYR(5000));
 
         expect($product->toArray())->toBe([
@@ -34,6 +34,16 @@ describe('Product data object', function (): void {
             'category' => null,
             'total_price_override' => null,
         ]);
+
+        $request = $product->toRequestArray();
+        expect($request)->toBe([
+            'name' => 'One-time Item',
+            'quantity' => '1',
+            'price' => 5000,
+            'discount' => 0,
+            'tax_percent' => 0.0,
+        ]);
+        expect(ProductData::from($request)->toArray())->toBe($product->toArray());
     });
 
     it('round-trips a total price override including zero', function (): void {
@@ -57,28 +67,6 @@ describe('Product data object', function (): void {
 
         expect($parsed->tax_percent)->toBe('0.4999999999999999999999')
             ->and($parsed->getTotalPriceInCents())->toBe(100);
-    });
-
-    it('exports a request array without nulls for the CHIP wire', function (): void {
-        $product = ProductData::make('One-time Item', Money::MYR(5000));
-
-        expect($product->toRequestArray())->toBe([
-            'name' => 'One-time Item',
-            'quantity' => '1',
-            'price' => 5000,
-            'discount' => 0,
-            'tax_percent' => 0.0,
-        ]);
-    });
-
-    it('round-trips through the request array', function (): void {
-        $product = ProductData::make('One-time Item', Money::MYR(5000));
-
-        $request = $product->toRequestArray();
-        $restored = ProductData::from($request);
-
-        expect($request)->not->toHaveKey('category')
-            ->and($restored->toArray())->toBe($product->toArray());
     });
 
     it('keeps an empty-string category in the request array', function (): void {

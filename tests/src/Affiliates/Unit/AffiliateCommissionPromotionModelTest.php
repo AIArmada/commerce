@@ -22,6 +22,7 @@ describe('AffiliateCommissionPromotion Model', function (): void {
         ]);
 
         expect($promo)->toBeInstanceOf(AffiliateCommissionPromotion::class)
+            ->and($promo->getTable())->toBe('affiliate_commission_promotions')
             ->and($promo->name)->toBe('Holiday Bonus')
             ->and($promo->bonus_type)->toBe('percentage')
             ->and($promo->bonus_value)->toBe(500);
@@ -257,10 +258,5 @@ describe('AffiliateCommissionPromotion Model', function (): void {
             ->and($active->pluck('name')->contains('Expired Scoped'))->toBeFalse()
             ->and($active->pluck('name')->contains('Future Scoped'))->toBeFalse()
             ->and($active->pluck('name')->contains('Maxed Out Scoped'))->toBeFalse();
-    });
-
-    it('uses correct table name from config', function (): void {
-        $promo = new AffiliateCommissionPromotion;
-        expect($promo->getTable())->toBe('affiliate_commission_promotions');
     });
 });

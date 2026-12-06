@@ -80,21 +80,14 @@ function createCashbackVoucherDataFor(
 }
 
 describe('CashbackVoucherCondition', function (): void {
-    describe('basic functionality', function (): void {
-        it('creates condition from voucher data', function (): void {
-            $voucher = createCashbackVoucherDataFor();
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
+    it('exposes the voucher identity and cashback configuration', function (): void {
+        $voucher = createCashbackVoucherDataFor();
+        $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            expect($condition)->toBeInstanceOf(CashbackVoucherCondition::class);
-        });
-
-        it('has correct name format', function (): void {
-            $voucher = createCashbackVoucherDataFor();
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getName())->toBe('voucher_CASHBACK');
-        });
-
+        expect($condition->getName())->toBe('voucher_CASHBACK')
+            ->and($condition->getVoucher())->toBe($voucher)
+            ->and($condition->getVoucherCode())->toBe('CASHBACK')
+            ->and($condition->getValueConfig())->toBe($voucher->valueConfig);
     });
 
     describe('discount calculation', function (): void {
@@ -201,55 +194,27 @@ describe('CashbackVoucherCondition', function (): void {
         });
     });
 
-    describe('credit configuration', function (): void {
-        it('returns credit destination', function (): void {
-            $voucher = createCashbackVoucherDataFor(creditTo: 'wallet');
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
+    it('exposes configured and absent cashback credit limits', function (): void {
+        $voucher = createCashbackVoucherDataFor(
+            maxCashback: 2500,
+            minOrderValue: 5000,
+            creditTo: 'wallet',
+            creditDelayHours: 48,
+            requiresOrderCompletion: true
+        );
+        $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            expect($condition->getCreditDestination())->toBe('wallet');
-        });
+        expect($condition->getCreditDestination())->toBe('wallet')
+            ->and($condition->getCreditDelayHours())->toBe(48)
+            ->and($condition->requiresOrderCompletion())->toBeTrue()
+            ->and($condition->getMinOrderValue())->toBe(5000)
+            ->and($condition->getMaxCashback())->toBe(2500);
 
-        it('returns credit delay hours', function (): void {
-            $voucher = createCashbackVoucherDataFor(creditDelayHours: 48);
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
+        $unlimited = createCashbackVoucherDataFor();
+        $condition = new CashbackVoucherCondition($unlimited, $unlimited->valueConfig);
 
-            expect($condition->getCreditDelayHours())->toBe(48);
-        });
-
-        it('returns requires order completion flag', function (): void {
-            $voucher = createCashbackVoucherDataFor(requiresOrderCompletion: true);
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->requiresOrderCompletion())->toBeTrue();
-        });
-
-        it('returns min order value', function (): void {
-            $voucher = createCashbackVoucherDataFor(minOrderValue: 5000);
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getMinOrderValue())->toBe(5000);
-        });
-
-        it('returns null min order value when not set', function (): void {
-            $voucher = createCashbackVoucherDataFor(minOrderValue: null);
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getMinOrderValue())->toBeNull();
-        });
-
-        it('returns max cashback', function (): void {
-            $voucher = createCashbackVoucherDataFor(maxCashback: 2500);
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getMaxCashback())->toBe(2500);
-        });
-
-        it('returns null max cashback when not set', function (): void {
-            $voucher = createCashbackVoucherDataFor(maxCashback: null);
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getMaxCashback())->toBeNull();
-        });
+        expect($condition->getMinOrderValue())->toBeNull()
+            ->and($condition->getMaxCashback())->toBeNull();
     });
 
     describe('cashback config for processing', function (): void {
@@ -302,32 +267,6 @@ describe('CashbackVoucherCondition', function (): void {
             $cart = createCashbackTestCart(5000);
 
             expect($condition->getDiscountDescription($cart))->toBe('RM1 cashback per item to points');
-        });
-    });
-
-    describe('voucher accessors', function (): void {
-        it('returns voucher data', function (): void {
-            $voucher = createCashbackVoucherDataFor();
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getVoucher())->toBe($voucher);
-        });
-
-        it('returns voucher code', function (): void {
-            $voucher = createCashbackVoucherDataFor();
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getVoucherCode())->toBe('CASHBACK');
-        });
-
-        it('returns value config', function (): void {
-            $voucher = createCashbackVoucherDataFor();
-            $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
-
-            $config = $condition->getValueConfig();
-            expect($config)->toHaveKey('rate');
-            expect($config)->toHaveKey('rate_type');
-            expect($config)->toHaveKey('credit_to');
         });
     });
 });

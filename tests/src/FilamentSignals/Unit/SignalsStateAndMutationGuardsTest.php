@@ -33,7 +33,7 @@ it('rejects inaccessible tracked property and segment ids during saved report mu
     ]);
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
-    TrackedProperty::query()->create([
+    $ownerAProperty = TrackedProperty::query()->create([
         'name' => 'Owner A Property',
         'slug' => 'owner-a-property',
         'write_key' => 'owner-a-property-key',
@@ -59,6 +59,14 @@ it('rejects inaccessible tracked property and segment ids during saved report mu
         'tracked_property_id' => $ownerBProperty->id,
         'signal_segment_id' => $ownerBSegment->id,
     ]))->toThrow(ValidationException::class, 'Selected tracked property is not accessible.');
+
+    expect(fn () => app(SavedSignalReportMutationGuard::class)->sanitize([
+        'name' => 'Invalid scoped report',
+        'slug' => 'invalid-scoped-report',
+        'report_type' => 'acquisition',
+        'tracked_property_id' => $ownerAProperty->id,
+        'signal_segment_id' => $ownerBSegment->id,
+    ]))->toThrow(ValidationException::class, 'Selected segment is not accessible.');
 });
 
 it('rejects inaccessible goal slugs during funnel mutation writes', function (): void {

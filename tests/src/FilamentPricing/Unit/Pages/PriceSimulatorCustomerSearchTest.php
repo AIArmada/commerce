@@ -13,7 +13,7 @@ use Filament\Schemas\Schema;
 
 uses(TestCase::class);
 
-it('searches simulator customers by name without querying accessors', function (): void {
+it('searches simulator customers by name and company without querying accessors', function (): void {
     $owner = User::query()->create([
         'name' => 'Simulator Owner',
         'email' => 'simulator-owner@example.com',
@@ -24,27 +24,7 @@ it('searches simulator customers by name without querying accessors', function (
 
     $customer = Customer::query()->create(['first_name' => 'Sim', 'last_name' => 'Ulator']);
     Customer::query()->create(['first_name' => 'Unrelated', 'last_name' => 'Person']);
-
-    $select = priceSimCustomerSelect();
-
-    expect($select)->toBeInstanceOf(Select::class);
-
-    $results = $select->getSearchResults('Ulator');
-
-    expect($results)->toHaveKey((string) $customer->getKey())
-        ->and($results)->toHaveCount(1);
-});
-
-it('matches simulator customers by company name', function (): void {
-    $owner = User::query()->create([
-        'name' => 'Simulator Company Owner',
-        'email' => 'simulator-company-owner@example.com',
-        'password' => 'secret',
-    ]);
-
-    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
-
-    $customer = Customer::query()->create([
+    $companyCustomer = Customer::query()->create([
         'first_name' => 'Acme',
         'last_name' => 'Buyer',
         'company' => 'Acme Industrial Widgets',
@@ -54,9 +34,15 @@ it('matches simulator customers by company name', function (): void {
 
     expect($select)->toBeInstanceOf(Select::class);
 
-    $results = $select->getSearchResults('Industrial');
+    $results = $select->getSearchResults('Ulator');
 
-    expect($results)->toHaveKey((string) $customer->getKey());
+    expect($results)->toHaveKey((string) $customer->getKey())
+        ->and($results)->toHaveCount(1);
+
+    $companyResults = $select->getSearchResults('Industrial');
+
+    expect($companyResults)->toHaveKey((string) $companyCustomer->getKey())
+        ->and($companyResults)->toHaveCount(1);
 });
 
 function priceSimCustomerSelect(): ?Select

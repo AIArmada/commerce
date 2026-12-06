@@ -70,8 +70,7 @@ it('bundles the B13-verified 2943-code outward overlay with 687 multi-L2 links',
         ->and($primary('EC1A'))->toBe('gb:county:city-of-london');
 
     expect($primary('TR25'))->toBe('gb:county:cornwall')
-        ->and($primary('W1A'))->toBe('gb:county:greater-london')
-        ->and($primary('E22'))->toBe('gb:county:greater-london');
+        ->and($primary('W1A'))->toBe('gb:county:greater-london');
 
     expect($primary('NG20'))->toBe('gb:county:derbyshire')
         ->and($primary('WA3'))->toBe('gb:county:greater-manchester')

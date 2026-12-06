@@ -45,7 +45,7 @@ beforeEach(function (): void {
     $this->state = $state;
 });
 
-it('syncs typed postal and administrative assignments', function (): void {
+it('syncs typed assignments and replaces them with an empty map', function (): void {
     $address = Address::query()->create([
         'country_code' => 'MY',
         'country' => 'Malaysia',
@@ -61,20 +61,7 @@ it('syncs typed postal and administrative assignments', function (): void {
     expect($address->areaAssignments()->count())->toBe(2)
         ->and($address->areaAssignments()->where('role', 'postal_locality')->exists())->toBeTrue()
         ->and($address->areaAssignments()->where('role', 'administrative_district')->exists())->toBeTrue();
-});
 
-it('replaces all persisted assignments when given an empty map', function (): void {
-    $address = Address::query()->create([
-        'country_code' => 'MY',
-        'country' => 'Malaysia',
-        'state_id' => $this->state->getKey(),
-    ]);
-    $areas = AddressArea::query()->where('source', 'areas')->get()->keyBy('source_id');
-
-    app(AddressAssignmentWriter::class)->execute((string) $address->getKey(), [
-        'postal_locality' => $areas['postal']->getKey(),
-        'administrative_district' => $areas['admin']->getKey(),
-    ]);
     app(AddressAssignmentWriter::class)->execute((string) $address->getKey(), []);
 
     expect($address->areaAssignments()->exists())->toBeFalse();

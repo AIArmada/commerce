@@ -30,27 +30,8 @@ describe('OrderPayment Model', function (): void {
             expect($payment)->toBeInstanceOf(OrderPayment::class)
                 ->and($payment->gateway)->toBe('stripe')
                 ->and($payment->amount)->toBe(10000)
-                ->and($payment->status)->toBe(PaymentStatus::Pending);
-        });
-
-        it('belongs to an order', function (): void {
-            $order = Order::create([
-                'order_number' => 'ORD-PAY2-' . uniqid(),
-                'status' => Created::class,
-                'currency' => 'MYR',
-                'subtotal' => 5000,
-                'grand_total' => 5000,
-            ]);
-
-            $payment = OrderPayment::create([
-                'order_id' => $order->id,
-                'gateway' => 'manual',
-                'amount' => 5000,
-                'currency' => 'MYR',
-                'status' => PaymentStatus::Completed,
-            ]);
-
-            expect($payment->order->id)->toBe($order->id);
+                ->and($payment->status)->toBe(PaymentStatus::Pending)
+                ->and($payment->order->id)->toBe($order->id);
         });
 
         it('rejects a duplicate non-null transaction identity at the application boundary', function (): void {

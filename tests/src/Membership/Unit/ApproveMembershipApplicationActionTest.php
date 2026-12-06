@@ -54,17 +54,10 @@ it('approves a pending application', function (): void {
     expect($this->application->fresh())
         ->status->toBe(ApplicationStatus::Approved)
         ->granted_role->toBe($role->spatieRoleName())
-        ->reviewer_id->toBe($this->reviewer->getKey());
+        ->reviewer_id->toBe($this->reviewer->getKey())
+        ->reviewed_at->not->toBeNull();
 
     expect(Role::query()->where('name', $role->spatieRoleName())->exists())->toBeTrue();
-});
-
-it('adds applicant as a member on approval', function (): void {
-    ApproveMembershipApplicationAction::make()->handle(
-        application: $this->application,
-        reviewer: $this->reviewer,
-        role: MemberRole::Admin,
-    );
 
     $this->subject->load('members');
     expect($this->subject->members)->toHaveCount(1);
@@ -89,16 +82,6 @@ it('stores reviewer note on approval', function (): void {
     );
 
     expect($this->application->fresh()->reviewer_note)->toBe('Verified credentials.');
-});
-
-it('sets reviewed_at timestamp', function (): void {
-    ApproveMembershipApplicationAction::make()->handle(
-        application: $this->application,
-        reviewer: $this->reviewer,
-        role: MemberRole::Admin,
-    );
-
-    expect($this->application->fresh()->reviewed_at)->not->toBeNull();
 });
 
 it('rejects approving a terminal application', function (): void {

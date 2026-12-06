@@ -39,29 +39,11 @@ describe('AffiliateAttribution Model', function (): void {
         ]);
 
         expect($attribution)->toBeInstanceOf(AffiliateAttribution::class)
+            ->and($attribution->getTable())->toBe('affiliate_attributions')
             ->and($attribution->affiliate_code)->toBe($this->affiliate->code)
-            ->and($attribution->cart_instance)->toBe('default');
-    });
-
-    it('references the affiliate through its identity directory', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-        ]);
-
-        expect(app(AffiliateDirectory::class)->findById($attribution->affiliate_id)?->id)->toBe($this->affiliate->id)
+            ->and($attribution->cart_instance)->toBe('default')
+            ->and(app(AffiliateDirectory::class)->findById($attribution->affiliate_id)?->id)->toBe($this->affiliate->id)
             ->and(method_exists($attribution, 'affiliate'))->toBeFalse();
-    });
-
-    it('has many conversions', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-        ]);
-
-        expect(AffiliateConversion::query()->where('affiliate_attribution_id', $attribution->id)->count())->toBe(0);
     });
 
     it('reads touchpoints through the attribution feature', function (): void {
@@ -87,7 +69,7 @@ describe('AffiliateAttribution Model', function (): void {
             ->and($touches[0]->touchedAt)->toBeInstanceOf(CarbonImmutable::class);
     });
 
-    it('stores UTM parameters', function (): void {
+    it('persists attribution tracking fields', function (): void {
         $attribution = AffiliateAttribution::create([
             'affiliate_id' => $this->affiliate->id,
             'affiliate_code' => $this->affiliate->code,
@@ -97,59 +79,23 @@ describe('AffiliateAttribution Model', function (): void {
             'campaign' => 'summer_sale',
             'term' => 'affiliate marketing',
             'content' => 'banner_ad',
-        ]);
+            'landing_url' => 'https://example.com/product',
+            'referrer_url' => 'https://google.com/search',
+            'cookie_value' => 'aff_cookie_123456',
+            'voucher_code' => 'SUMMER20',
+            'cart_identifier' => 'cart_abc123',
+        ])->refresh();
 
         expect($attribution->source)->toBe('google')
             ->and($attribution->medium)->toBe('cpc')
             ->and($attribution->campaign)->toBe('summer_sale')
             ->and($attribution->term)->toBe('affiliate marketing')
-            ->and($attribution->content)->toBe('banner_ad');
-    });
-
-    it('stores referrer and landing URLs', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-            'landing_url' => 'https://example.com/product',
-            'referrer_url' => 'https://google.com/search',
-        ]);
-
-        expect($attribution->landing_url)->toBe('https://example.com/product')
-            ->and($attribution->referrer_url)->toBe('https://google.com/search');
-    });
-
-    it('stores cookie value', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-            'cookie_value' => 'aff_cookie_123456',
-        ]);
-
-        expect($attribution->cookie_value)->toBe('aff_cookie_123456');
-    });
-
-    it('stores voucher code', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-            'voucher_code' => 'SUMMER20',
-        ]);
-
-        expect($attribution->voucher_code)->toBe('SUMMER20');
-    });
-
-    it('stores cart identifier', function (): void {
-        $attribution = AffiliateAttribution::create([
-            'affiliate_id' => $this->affiliate->id,
-            'affiliate_code' => $this->affiliate->code,
-            'cart_instance' => 'default',
-            'cart_identifier' => 'cart_abc123',
-        ]);
-
-        expect($attribution->cart_identifier)->toBe('cart_abc123');
+            ->and($attribution->content)->toBe('banner_ad')
+            ->and($attribution->landing_url)->toBe('https://example.com/product')
+            ->and($attribution->referrer_url)->toBe('https://google.com/search')
+            ->and($attribution->cookie_value)->toBe('aff_cookie_123456')
+            ->and($attribution->voucher_code)->toBe('SUMMER20')
+            ->and($attribution->cart_identifier)->toBe('cart_abc123');
     });
 
     it('keeps subject fields separate from cart fields', function (): void {
@@ -250,7 +196,9 @@ describe('AffiliateAttribution Model', function (): void {
         app(AttributionActivity::class)->touch('refresh-model-last-seen');
         $attribution->refresh();
 
-        expect($attribution->last_seen_at->gt($originalLastSeen))->toBeTrue();
+        expect($attribution->last_seen_at)->toBeInstanceOf(CarbonImmutable::class)
+            ->and($attribution->last_seen_at->gt($originalLastSeen))->toBeTrue()
+            ->and($attribution->last_seen_at->isToday())->toBeTrue();
     });
 
     it('cascade deletes touchpoints on delete', function (): void {
@@ -344,11 +292,5 @@ describe('AffiliateAttribution Model', function (): void {
 
         expect($attribution->owner_type)->toBe('App\\Models\\User')
             ->and($attribution->owner_id)->toBe('11111111-1111-4111-8111-000000000011');
-    });
-
-    it('uses correct table name from config', function (): void {
-        $attribution = new AffiliateAttribution;
-
-        expect($attribution->getTable())->toBe('affiliate_attributions');
     });
 });

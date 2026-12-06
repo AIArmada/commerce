@@ -5,18 +5,15 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Thailand\ThailandGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 76 provinces plus Bangkok and Pattaya', function (): void {
-    $areas = app(ThailandGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->where('level', 1))->toHaveCount(78)
-        ->and($areas->get('th:metropolitan_administration:pattaya')->name)->toBe('Pattaya')
-        ->and($areas->get('th:metropolitan_administration:pattaya')->code)->toBe('S')
-        ->and($areas->get('th:metropolitan_administration:pattaya')->type)->toBe('metropolitan_administration');
-});
-
-it('ships 928 amphoe and khet under provinces with parent links', function (): void {
+it('ships 78 first-level areas and 928 amphoe and khet with parent links', function (): void {
     $areas = app(ThailandGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
+    expect($areas->where('level', 1))->toHaveCount(78)
+        ->and($byId->get('th:metropolitan_administration:pattaya')->name)->toBe('Pattaya')
+        ->and($byId->get('th:metropolitan_administration:pattaya')->code)->toBe('S')
+        ->and($byId->get('th:metropolitan_administration:pattaya')->type)->toBe('metropolitan_administration');
+
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(928)

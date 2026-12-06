@@ -60,7 +60,7 @@ it('sets primary address', function (): void {
     expect($primary->id)->toBe($this->address1->id);
 });
 
-it('unsets old primary of same type', function (): void {
+it('switches the primary of the same type and invalidates the loaded relation', function (): void {
     $this->model->attachAddress($this->address1, type: 'primary', isPrimary: true);
     $this->model->attachAddress($this->address2, type: 'primary', isPrimary: false);
     $this->model->load('addresses');
@@ -68,7 +68,8 @@ it('unsets old primary of same type', function (): void {
     $this->model->setPrimaryAddress($this->address2, type: 'primary');
 
     $primary = $this->model->primaryAddress('primary');
-    expect($primary->id)->toBe($this->address2->id);
+    expect($primary?->is($this->address2))->toBeTrue()
+        ->and(Addressable::query()->where('addressable_id', $this->model->getKey())->where('type', 'primary')->where('is_primary', true)->pluck('address_id')->all())->toBe([$this->address2->id]);
 });
 
 it('preserves primary of different type', function (): void {
@@ -118,16 +119,6 @@ it('rejects making an unattached address primary', function (): void {
     expect($this->model->primaryAddress('shipping')?->is($this->address2))->toBeTrue();
 });
 
-it('invalidates a loaded address relation after changing the primary address', function (): void {
-    $this->model->attachAddress($this->address1, type: 'shipping', isPrimary: true);
-    $this->model->attachAddress($this->address2, type: 'shipping');
-    $this->model->load('addresses');
-
-    $this->model->setPrimaryAddress($this->address2, type: 'shipping');
-
-    expect($this->model->primaryAddress('shipping')?->is($this->address2))->toBeTrue();
-});
-
 it('lists addresses of type', function (): void {
     $this->model->attachAddress($this->address1, type: 'shipping');
     $this->model->attachAddress($this->address2, type: 'billing');
@@ -137,7 +128,7 @@ it('lists addresses of type', function (): void {
     expect($shippingAddresses->first()->id)->toBe($this->address1->id);
 });
 
-it('returns only currently valid primary addresses', function (): void {
+it('filters current primary addresses and valid pivots using validity windows', function (): void {
     $addressablesTable = AddressingTableResolver::resolve('addressables');
     $now = CarbonImmutable::now();
 
@@ -166,32 +157,6 @@ it('returns only currently valid primary addresses', function (): void {
 
     expect($primary)->not->toBeNull();
     expect($primary->id)->toBe($this->address1->id);
-});
-
-it('filters addressable pivots to those valid now', function (): void {
-    $addressablesTable = AddressingTableResolver::resolve('addressables');
-    $now = CarbonImmutable::now();
-
-    $this->model->attachAddress($this->address1, type: 'shipping', isPrimary: true);
-    $this->model->attachAddress($this->address2, type: 'shipping', isPrimary: false);
-
-    DB::table($addressablesTable)
-        ->where('addressable_type', $this->model->getMorphClass())
-        ->where('addressable_id', $this->model->getKey())
-        ->where('address_id', $this->address1->id)
-        ->update([
-            'valid_from' => $now->subDay(),
-            'valid_until' => $now->addDay(),
-        ]);
-
-    DB::table($addressablesTable)
-        ->where('addressable_type', $this->model->getMorphClass())
-        ->where('addressable_id', $this->model->getKey())
-        ->where('address_id', $this->address2->id)
-        ->update([
-            'valid_from' => $now->addDay(),
-            'valid_until' => null,
-        ]);
 
     $validAddressIds = Addressable::query()->validNow()->pluck('address_id')->all();
 

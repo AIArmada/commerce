@@ -19,10 +19,6 @@ use Illuminate\Validation\ValidationException;
 uses(FilamentOrganizationsTestCase::class);
 
 it('validates organization slug uniqueness on edit', function (): void {
-    $owner = User::factory()->create();
-    $first = CreateOrganizationAction::make()->handle($owner, ['name' => 'First Workspace']);
-    $second = CreateOrganizationAction::make()->handle($owner, ['name' => 'Second Workspace']);
-
     $schema = OrganizationResource::form(Schema::make())->model(Organization::class);
 
     $slugInput = collect($schema->getComponents())
@@ -77,7 +73,7 @@ it('searches transfer candidates with a capped member query', function (): void 
 
     $this->actingAs($owner);
 
-    for ($i = 0; $i < 60; $i++) {
+    for ($i = 0; $i < 51; $i++) {
         $member = User::factory()->create(['name' => "Transfer Member {$i}"]);
         app(AddMemberAction::class)->handle($org, $member, MemberRole::Viewer);
     }

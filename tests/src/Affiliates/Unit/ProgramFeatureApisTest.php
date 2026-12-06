@@ -87,6 +87,7 @@ describe('Program feature APIs', function (): void {
             expect($membership)->toBeInstanceOf(MembershipRecord::class);
             expect($membership->status)->toBe(MembershipStatus::Approved->value);
             expect($membership->approvedAt)->not->toBeNull();
+            expect($membership->appliedAt)->not->toBeNull();
         });
 
         test('creates membership with pending status when approval required', function (): void {
@@ -96,13 +97,6 @@ describe('Program feature APIs', function (): void {
 
             expect($membership->status)->toBe(MembershipStatus::Pending->value);
             expect($membership->approvedAt)->toBeNull();
-        });
-
-        test('returns existing membership if already joined', function (): void {
-            $first = app(ProgramEnrollment::class)->join($this->affiliate->id, $this->program->id);
-            $second = app(ProgramEnrollment::class)->join($this->affiliate->id, $this->program->id);
-
-            expect($first->id)->toBe($second->id);
         });
 
         test('retries return the original enrollment without dispatching another join event', function (): void {
@@ -117,12 +111,6 @@ describe('Program feature APIs', function (): void {
                 ->and($second->id)->toBe($first->id);
 
             Event::assertDispatchedTimes(AffiliateProgramJoined::class, 1);
-        });
-
-        test('sets applied_at timestamp', function (): void {
-            $membership = app(ProgramEnrollment::class)->join($this->affiliate->id, $this->program->id);
-
-            expect($membership->appliedAt)->not->toBeNull();
         });
 
         test('rejects cross-tenant program joins when owner scoping is enabled', function (): void {

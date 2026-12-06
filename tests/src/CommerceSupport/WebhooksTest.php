@@ -44,23 +44,7 @@ it('rejects unsigned invalid or unconfigured commerce webhook signatures', funct
         ->and($validator->isValid($request, supportWebhookConfig('')))->toBeFalse();
 });
 
-it('processes commerce webhooks and marks webhook calls as processed', function (): void {
-    $webhookCall = WebhookCall::query()->create([
-        'name' => 'support-test',
-        'url' => 'https://example.test/webhooks/support-test',
-        'headers' => [],
-        'payload' => ['event_type' => 'payment.completed', 'id' => 'evt_123'],
-        'exception' => null,
-    ]);
-
-    (new SupportWebhookProcessor($webhookCall))->handle();
-
-    expect(SupportWebhookProcessor::$processed)->toBe([
-        ['payment.completed', ['event_type' => 'payment.completed', 'id' => 'evt_123']],
-    ])->and($webhookCall->fresh()?->processed_at)->not->toBeNull();
-});
-
-it('processes duplicate webhook deliveries only once', function (): void {
+it('processes a webhook and ignores subsequent deliveries of the same row', function (): void {
     $webhookCall = WebhookCall::query()->create([
         'name' => 'support-test',
         'url' => 'https://example.test/webhooks/support-test',
@@ -70,6 +54,11 @@ it('processes duplicate webhook deliveries only once', function (): void {
     ]);
 
     (new SupportWebhookProcessor($webhookCall))->handle();
+
+    expect(SupportWebhookProcessor::$processed)->toBe([
+        ['payment.completed', ['event_type' => 'payment.completed', 'id' => 'evt_dupe']],
+    ])->and($webhookCall->fresh()?->processed_at)->not->toBeNull();
+
     (new SupportWebhookProcessor($webhookCall->fresh()))->handle();
 
     expect(SupportWebhookProcessor::$processed)->toBe([
@@ -100,7 +89,8 @@ it('deduplicates processed provider events across separate webhook rows', functi
     expect(SupportWebhookProcessor::$processed)->toBe([
         ['payment.completed', ['event_type' => 'payment.completed', 'id' => 'evt_provider_1']],
     ])->and($first->fresh()?->processed_at)->not->toBeNull()
-        ->and($second->fresh()?->processed_at)->not->toBeNull();
+        ->and($second->fresh()?->processed_at)->not->toBeNull()
+        ->and($second->fresh()?->status)->toBe('processed');
 });
 
 it('does not deduplicate rows that share an event_id but have different event types', function (): void {
@@ -182,38 +172,6 @@ it('processes distinct events without a provider id independently', function ():
 
 it('processes all commerce webhooks by default', function (): void {
     expect((new CommerceWebhookProfile)->shouldProcess(Request::create('/webhooks/test', 'POST')))->toBeTrue();
-});
-
-it('deduplicates concurrent same-event deliveries through the unique claim', function (): void {
-    Schema::dropIfExists('webhook_calls');
-
-    commerceSupportMigration('1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
-
-    $payload = ['event_type' => 'payment.completed', 'id' => 'evt_race_1'];
-
-    $first = WebhookCall::query()->create([
-        'name' => 'support-test',
-        'url' => 'https://example.test/webhooks/support-test',
-        'headers' => [],
-        'payload' => $payload,
-        'exception' => null,
-    ]);
-
-    $second = WebhookCall::query()->create([
-        'name' => 'support-test',
-        'url' => 'https://example.test/webhooks/support-test',
-        'headers' => [],
-        'payload' => $payload,
-        'exception' => null,
-    ]);
-
-    (new SupportWebhookProcessor($first))->handle();
-    (new SupportWebhookProcessor($second))->handle();
-
-    expect(SupportWebhookProcessor::$processed)->toHaveCount(1)
-        ->and($first->fresh()?->processed_at)->not->toBeNull()
-        ->and($second->fresh()?->processed_at)->not->toBeNull()
-        ->and($second->fresh()?->status)->toBe('processed');
 });
 
 it('distinguishes PostgreSQL duplicate keys from other database errors', function (): void {

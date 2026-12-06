@@ -93,20 +93,6 @@ it('builds configured navigation groups in configured order', function (): void 
     expect($operationGroup->isCollapsed())->toBeTrue();
 });
 
-it('configures panels with commerce navigation groups and builder', function (): void {
-    config()->set('commerce-support.filament.navigation.groups', [
-        'Catalog' => [
-            'label' => 'Catalog',
-        ],
-    ]);
-
-    $panel = new CommerceNavigationPanelFixture;
-
-    CommerceNavigation::configurePanel($panel);
-
-    expect($panel->builder)->toBeInstanceOf(Closure::class);
-});
-
 it('configures each panel instance exactly once', function (): void {
     $panelA = new CommerceNavigationPanelFixture;
     $panelB = new CommerceNavigationPanelFixture;

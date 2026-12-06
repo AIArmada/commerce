@@ -528,7 +528,13 @@ it('tolerates non-array sidebar entries when building the form', function (): vo
 
     $sections = $method->invoke($page, ['Catalog' => 'junk'], ['Navmgr\\FakeResource' => 'junk', 7 => ['group' => 'x']]);
 
-    expect($sections)->toBeArray();
+    expect($sections)->toHaveCount(2)
+        ->and($sections[0]['group_key'])->toBe('')
+        ->and($sections[0]['items'])->toHaveCount(1)
+        ->and($sections[0]['items'][0]['component'])->toBe('Navmgr\\FakeResource')
+        ->and($sections[1]['group_key'])->toBe('Catalog')
+        ->and($sections[1]['label'])->toBe('Catalog')
+        ->and($sections[1]['items'])->toBe([]);
 });
 
 final class NavmgrLabelBombFixture
@@ -538,18 +544,6 @@ final class NavmgrLabelBombFixture
         throw new RuntimeException('must not be called');
     }
 }
-
-it('tolerates enum navigation groups in component options', function (): void {
-    navmgrMockSettings([], [], false);
-
-    Filament::getCurrentOrDefaultPanel()->pages([NavmgrEnumGroupPageFixture::class]);
-
-    $page = new ManageCommerceNavigation('navmgr-test');
-    $method = new ReflectionMethod(ManageCommerceNavigation::class, 'getComponentOptions');
-    $options = $method->invoke($page);
-
-    expect($options[NavmgrEnumGroupPageFixture::class])->toContain('[Shop]');
-});
 
 enum NavmgrGroupFixture
 {
@@ -582,7 +576,7 @@ it('searches allowed component labels without accepting unknown values', functio
 
 it('limits component search results to fifty allowed entries', function (): void {
     $overrides = [];
-    foreach (range(1, 60) as $number) {
+    foreach (range(1, 51) as $number) {
         $overrides['Navmgr\\Stored' . $number] = [];
     }
     navmgrMockSettings([], $overrides, false);

@@ -11,175 +11,57 @@ use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Mockery\MockInterface;
 
-describe('Tab Configuration', function (): void {
-    it('can enable resources tab', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->resourcesTab();
+it('honors explicit tab visibility overrides', function (): void {
+    $plugin = FilamentAuthzPlugin::make();
 
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
+    $plugin->resourcesTab()->pagesTab()->widgetsTab()->customPermissionsTab();
 
-    it('can disable resources tab', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->resourcesTab(false);
+    expect($plugin->shouldShowResourcesTab())->toBeTrue()
+        ->and($plugin->shouldShowPagesTab())->toBeTrue()
+        ->and($plugin->shouldShowWidgetsTab())->toBeTrue()
+        ->and($plugin->shouldShowCustomPermissionsTab())->toBeTrue();
 
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
+    $plugin->resourcesTab(false)->pagesTab(false)->widgetsTab(false)->customPermissionsTab(false);
 
-    it('can enable pages tab', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->pagesTab();
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can disable pages tab', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->pagesTab(false);
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can enable widgets tab', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->widgetsTab();
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can disable widgets tab', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->widgetsTab(false);
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can enable custom permissions tab', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->customPermissionsTab();
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can disable custom permissions tab', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->customPermissionsTab(false);
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
+    expect($plugin->shouldShowResourcesTab())->toBeFalse()
+        ->and($plugin->shouldShowPagesTab())->toBeFalse()
+        ->and($plugin->shouldShowWidgetsTab())->toBeFalse()
+        ->and($plugin->shouldShowCustomPermissionsTab())->toBeFalse();
 });
 
 describe('Permission Format Settings', function (): void {
-    it('can set permission separator', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->permissionSeparator('_');
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can set permission case format', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->permissionCase('camel');
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('supports snake case', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->permissionCase('snake');
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('supports kebab case', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->permissionCase('kebab');
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('supports camel case', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->permissionCase('camel');
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('supports pascal case', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->permissionCase('pascal');
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('supports upper snake case', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->permissionCase('upper_snake');
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('supports lower case', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->permissionCase('lower');
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
     it('defaults the permission case to camel', function (): void {
         expect(FilamentAuthzPlugin::make()->getPermissionCase())->toBe('camel');
     });
 
-    it('honors an explicit permission case over the default', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->permissionCase('snake');
+    it('honors explicit permission format overrides', function (): void {
+        $plugin = FilamentAuthzPlugin::make()->permissionSeparator(':');
 
-        expect($plugin->getPermissionCase())->toBe('snake');
+        expect($plugin->getPermissionSeparator())->toBe(':');
+
+        foreach (['snake', 'kebab', 'camel', 'pascal', 'upper_snake', 'lower'] as $case) {
+            expect($plugin->permissionCase($case)->getPermissionCase())->toBe($case);
+        }
     });
 });
 
-describe('Exclude Settings', function (): void {
-    it('can exclude resources', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->excludeResources([RoleResource::class, PermissionResource::class]);
+it('honors explicit and lazy discovery exclusions', function (): void {
+    $plugin = FilamentAuthzPlugin::make()
+        ->excludeResources([RoleResource::class, PermissionResource::class])
+        ->excludePages([Dashboard::class])
+        ->excludeWidgets([AccountWidget::class, FilamentInfoWidget::class]);
 
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
+    expect($plugin->getExcludedResources())->toBe([RoleResource::class, PermissionResource::class])
+        ->and($plugin->getExcludedPages())->toBe([Dashboard::class])
+        ->and($plugin->getExcludedWidgets())->toBe([AccountWidget::class, FilamentInfoWidget::class]);
 
-    it('can exclude pages', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->excludePages([Dashboard::class]);
+    $plugin->excludeResources(fn (): array => [RoleResource::class])
+        ->excludePages(fn (): array => [Dashboard::class])
+        ->excludeWidgets(fn (): array => [AccountWidget::class]);
 
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can exclude widgets', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->excludeWidgets([AccountWidget::class, FilamentInfoWidget::class]);
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can use closure for excludeResources', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->excludeResources(fn () => [RoleResource::class]);
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can use closure for excludePages', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->excludePages(fn () => [Dashboard::class]);
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
-
-    it('can use closure for excludeWidgets', function (): void {
-        $plugin = FilamentAuthzPlugin::make()
-            ->excludeWidgets(fn () => [AccountWidget::class]);
-
-        expect($plugin)->toBeInstanceOf(FilamentAuthzPlugin::class);
-    });
+    expect($plugin->getExcludedResources())->toBe([RoleResource::class])
+        ->and($plugin->getExcludedPages())->toBe([Dashboard::class])
+        ->and($plugin->getExcludedWidgets())->toBe([AccountWidget::class]);
 });
 
 describe('Navigation Settings', function (): void {

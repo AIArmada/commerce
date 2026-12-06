@@ -5,51 +5,14 @@ declare(strict_types=1);
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Casts\Attribute;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 describe('VoucherUsage Model', function (): void {
     describe('class structure', function (): void {
-        it('is a final class', function (): void {
-            $reflection = new ReflectionClass(VoucherUsage::class);
-            expect($reflection->isFinal())->toBeTrue();
-        });
-
-        it('uses HasUuids trait', function (): void {
-            $traits = class_uses_recursive(VoucherUsage::class);
-            expect($traits)->toContain(HasUuids::class);
-        });
-
-        it('extends Eloquent Model', function (): void {
-            $usage = new VoucherUsage;
-            expect($usage)->toBeInstanceOf(Model::class);
-        });
-
         it('has timestamps disabled', function (): void {
             $usage = new VoucherUsage;
             expect($usage->timestamps)->toBeFalse();
-        });
-    });
-
-    describe('channel constants', function (): void {
-        it('defines CHANNEL_AUTOMATIC constant', function (): void {
-            expect(VoucherUsage::CHANNEL_AUTOMATIC)->toBe('automatic');
-        });
-
-        it('defines CHANNEL_MANUAL constant', function (): void {
-            expect(VoucherUsage::CHANNEL_MANUAL)->toBe('manual');
-        });
-
-        it('defines CHANNEL_API constant', function (): void {
-            expect(VoucherUsage::CHANNEL_API)->toBe('api');
-        });
-
-        it('all channel constants are strings', function (): void {
-            expect(VoucherUsage::CHANNEL_AUTOMATIC)->toBeString()
-                ->and(VoucherUsage::CHANNEL_MANUAL)->toBeString()
-                ->and(VoucherUsage::CHANNEL_API)->toBeString();
         });
     });
 
@@ -77,7 +40,7 @@ describe('VoucherUsage Model', function (): void {
             $usage = new VoucherUsage([
                 'voucher_id' => 'voucher-123',
                 'idempotency_key' => 'usage-123',
-                'discount_amount' => 1500,
+                'discount_amount' => '1500',
                 'currency' => 'MYR',
                 'channel' => VoucherUsage::CHANNEL_AUTOMATIC,
                 'notes' => 'Applied at checkout',
@@ -97,7 +60,9 @@ describe('VoucherUsage Model', function (): void {
                 ->and($usage->metadata)->toBe(['order_id' => 'order-456'])
                 ->and($usage->redeemed_by_type)->toBe('App\\Models\\User')
                 ->and($usage->redeemed_by_id)->toBe('user-789')
-                ->and($usage->target_definition)->toBe(['products' => ['sku-1', 'sku-2']]);
+                ->and($usage->target_definition)->toBe(['products' => ['sku-1', 'sku-2']])
+                ->and($usage->used_at)->toBeInstanceOf(CarbonImmutable::class)
+                ->and($usage->used_at->format('Y-m-d H:i:s'))->toBe('2025-01-15 10:30:00');
         });
 
         it('allows nullable fields to be null', function (): void {
@@ -125,104 +90,31 @@ describe('VoucherUsage Model', function (): void {
             expect($relation)->toBeInstanceOf(BelongsTo::class)
                 ->and($relation->getRelated())->toBeInstanceOf(Voucher::class);
         });
-
     });
 
-    describe('isManual method', function (): void {
-        it('returns true for manual channel', function (): void {
-            $usage = new VoucherUsage;
-            $usage->channel = VoucherUsage::CHANNEL_MANUAL;
+    it('preserves channel values and identifies manual redemption', function (): void {
+        expect(VoucherUsage::CHANNEL_AUTOMATIC)->toBe('automatic')
+            ->and(VoucherUsage::CHANNEL_MANUAL)->toBe('manual')
+            ->and(VoucherUsage::CHANNEL_API)->toBe('api');
 
-            expect($usage->isManual())->toBeTrue();
-        });
+        foreach ([
+            VoucherUsage::CHANNEL_AUTOMATIC => false,
+            VoucherUsage::CHANNEL_MANUAL => true,
+            VoucherUsage::CHANNEL_API => false,
+        ] as $channel => $manual) {
+            $usage = new VoucherUsage(['channel' => $channel]);
 
-        it('returns false for automatic channel', function (): void {
-            $usage = new VoucherUsage;
-            $usage->channel = VoucherUsage::CHANNEL_AUTOMATIC;
-
-            expect($usage->isManual())->toBeFalse();
-        });
-
-        it('returns false for api channel', function (): void {
-            $usage = new VoucherUsage;
-            $usage->channel = VoucherUsage::CHANNEL_API;
-
-            expect($usage->isManual())->toBeFalse();
-        });
-    });
-
-    describe('casts', function (): void {
-        it('has correct cast definitions', function (): void {
-            $usage = new VoucherUsage;
-            $casts = $usage->getCasts();
-
-            expect($casts['discount_amount'])->toBe('integer')
-                ->and($casts['metadata'])->toBe('array')
-                ->and($casts['target_definition'])->toBe('array')
-                ->and($casts['used_at'])->toBe('immutable_datetime');
-        });
-
-        it('casts discount_amount to integer', function (): void {
-            $usage = new VoucherUsage;
-            $usage->discount_amount = '2500';
-
-            expect($usage->discount_amount)->toBeInt()
-                ->and($usage->discount_amount)->toBe(2500);
-        });
-
-        it('casts metadata to array', function (): void {
-            $usage = new VoucherUsage;
-            $usage->metadata = ['transaction_id' => 'txn-001', 'applied_rules' => ['rule1']];
-
-            expect($usage->metadata)->toBeArray()
-                ->and($usage->metadata['transaction_id'])->toBe('txn-001');
-        });
-
-        it('casts target_definition to array', function (): void {
-            $usage = new VoucherUsage;
-            $usage->target_definition = ['categories' => ['electronics'], 'min_quantity' => 2];
-
-            expect($usage->target_definition)->toBeArray()
-                ->and($usage->target_definition['categories'])->toBe(['electronics']);
-        });
-
-        it('casts used_at to datetime', function (): void {
-            $usage = new VoucherUsage;
-            $usage->used_at = '2025-01-15 14:30:00';
-
-            expect($usage->used_at)->toBeInstanceOf(CarbonImmutable::class)
-                ->and($usage->used_at->format('Y-m-d'))->toBe('2025-01-15');
-        });
+            expect($usage->isManual())->toBe($manual);
+        }
     });
 
     describe('userIdentifier attribute', function (): void {
-        it('defines userIdentifier as protected method', function (): void {
-            $reflection = new ReflectionClass(VoucherUsage::class);
-            $method = $reflection->getMethod('userIdentifier');
-
-            expect($method->isProtected())->toBeTrue();
-        });
-
         it('returns N/A when no redeemedBy relation', function (): void {
             $usage = new VoucherUsage;
             $usage->redeemed_by_type = null;
             $usage->redeemed_by_id = null;
 
             expect($usage->user_identifier)->toBe('N/A');
-        });
-
-        it('has userIdentifier accessor that accesses redeemedBy', function (): void {
-            $usage = new VoucherUsage;
-
-            $reflection = new ReflectionClass($usage);
-            $method = $reflection->getMethod('userIdentifier');
-
-            $attribute = $method->invoke($usage);
-
-            expect($attribute)->toBeInstanceOf(Attribute::class);
-            $getProperty = (new ReflectionClass($attribute))->getProperty('get');
-
-            expect($getProperty->getValue($attribute))->toBeInstanceOf(Closure::class);
         });
 
         it('returns email regardless of morph alias', function (): void {

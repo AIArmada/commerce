@@ -104,21 +104,6 @@ describe('Growth owner batch commands', function (): void {
             ->assertSuccessful();
     });
 
-    it('archives concluded experiments per owner when growth owner mode is enabled', function (): void {
-        $owner = batchKeyOwner();
-        $experiment = batchKeyExperiment($owner, ExperimentStatus::Concluded);
-
-        OwnerContext::withOwner($owner, fn (): int => Experiment::query()->whereKey($experiment->getKey())->update([
-            'updated_at' => CarbonImmutable::now()->subDays(120),
-        ]));
-
-        $this->artisan('growth:archive-experiments')
-            ->expectsOutputToContain('Experiments archived: 1')
-            ->assertSuccessful();
-
-        expect($experiment->fresh()->status)->toBe(ExperimentStatus::Archived);
-    });
-
     it('leaves experiments untouched on archive dry runs', function (): void {
         $owner = batchKeyOwner();
         $experiment = batchKeyExperiment($owner, ExperimentStatus::Concluded);

@@ -11,12 +11,14 @@ it('creates conversions with held_minor defaulting to zero', function (): void {
 
     expect(Schema::hasColumn($conversions, 'held_minor'))->toBeTrue();
 
+    $id = (string) Str::uuid();
+
     DB::table($conversions)->insert([
-        'id' => (string) Str::uuid(),
+        'id' => $id,
         'affiliate_id' => (string) Str::uuid(),
         'affiliate_code' => 'TESTCODE',
         'commission_currency' => 'USD',
     ]);
 
-    expect(DB::table($conversions)->value('held_minor'))->toBe(0);
+    expect(DB::table($conversions)->where('id', $id)->value('held_minor'))->toBe(0);
 });

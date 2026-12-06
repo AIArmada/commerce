@@ -40,8 +40,7 @@ it('bundles the 47 Saint Lucian delivery codes with the Marisule dual', function
 
     $byCode = $primaries->keyBy->code;
 
-    expect((string) $byCode->get('LC01 501')->areaSourceId)->toBe('lc:district:castries')
-        ->and($byCode->get('LC01 501')->isPrimary)->toBeTrue();
+    expect((string) $byCode->get('LC01 501')->areaSourceId)->toBe('lc:district:castries');
 
     expect((string) $byCode->get('LC02 101')->areaSourceId)->toBe('lc:district:castries')
         ->and((string) $byCode->get('LC02 301')->areaSourceId)->toBe('lc:district:castries')

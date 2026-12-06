@@ -10,27 +10,6 @@ beforeEach(function (): void {
     config()->set('cart.snapshots.synchronization.queue_sync', false);
 });
 
-it('applies active global conditions to new carts', function (): void {
-    Condition::factory()->create([
-        'name' => 'global-tax',
-        'display_name' => 'Global Tax',
-        'type' => 'tax',
-        'target' => 'cart@grand_total/aggregate',
-        'target_definition' => conditionTargetDefinition('cart@grand_total/aggregate'),
-        'value' => '10%',
-        'is_global' => true,
-        'is_active' => true,
-    ]);
-
-    app('cart')->add('sku-001', 'Product', 1000, 1);
-
-    expect(app('cart')->getItems())->toHaveCount(1);
-
-    $snapshot = SnapshotCondition::first();
-    expect($snapshot)->not->toBeNull();
-    expect($snapshot->is_global)->toBeTrue();
-});
-
 it('ignores inactive global conditions', function (): void {
     Condition::factory()->create([
         'name' => 'inactive-fee',
@@ -63,7 +42,7 @@ it('ignores non-global conditions', function (): void {
     expect(CartFacade::getConditions()->has('local-discount'))->toBeFalse();
 });
 
-it('re-evaluates rules whenever items are added', function (): void {
+it('re-evaluates minimum item rules whenever items are added', function (int $minimum): void {
     Condition::factory()->create([
         'name' => 'bulk-discount',
         'type' => 'discount',
@@ -72,15 +51,14 @@ it('re-evaluates rules whenever items are added', function (): void {
         'value' => '-20%',
         'is_global' => true,
         'is_active' => true,
-        'rules' => ['factory_keys' => ['min-items'], 'context' => ['min' => 2]],
+        'rules' => ['factory_keys' => ['min-items'], 'context' => ['min' => $minimum]],
     ]);
 
-    CartFacade::add('sku-001', 'Product', 1000, 1);
-    expect(CartFacade::getConditions()->has('bulk-discount'))->toBeFalse();
-
-    CartFacade::add('sku-002', 'Product', 1000, 1);
-    expect(CartFacade::getConditions()->has('bulk-discount'))->toBeTrue();
-});
+    for ($i = 1; $i <= $minimum; $i++) {
+        CartFacade::add("sku-{$i}", 'Product', 1000, 1);
+        expect(CartFacade::getConditions()->has('bulk-discount'))->toBe($i === $minimum);
+    }
+})->with([2, 3, 4]);
 
 it('respects the enable_global_conditions flag', function (): void {
     config(['cart.conditions.apply_global' => false]);
@@ -171,48 +149,9 @@ it('handles conditions with different targets correctly', function (): void {
     expect($totalCondition->getTargetDefinition()->toDsl())->toBe('cart@grand_total/aggregate');
 });
 
-it('prevents conditions from being applied when rules do not match', function (): void {
-    Condition::factory()->create([
-        'name' => 'three-item-discount',
-        'type' => 'discount',
-        'target' => 'cart@grand_total/aggregate',
-        'target_definition' => conditionTargetDefinition('cart@grand_total/aggregate'),
-        'value' => '-15%',
-        'is_global' => true,
-        'is_active' => true,
-        'rules' => ['factory_keys' => ['min-items'], 'context' => ['min' => 3]],
-    ]);
+it('applies conditions based on minimum total', function (bool $queueSync): void {
+    config()->set('cart.snapshots.synchronization.queue_sync', $queueSync);
 
-    CartFacade::add('sku-001', 'Product', 1000, 1);
-    CartFacade::add('sku-002', 'Product', 1000, 1);
-    expect(CartFacade::getConditions()->has('three-item-discount'))->toBeFalse();
-
-    CartFacade::add('sku-003', 'Product', 1000, 1);
-    expect(CartFacade::getConditions()->has('three-item-discount'))->toBeTrue();
-});
-
-it('applies conditions when item count reaches threshold via adding items', function (): void {
-    Condition::factory()->create([
-        'name' => 'bulk-discount',
-        'type' => 'discount',
-        'target' => 'cart@grand_total/aggregate',
-        'target_definition' => conditionTargetDefinition('cart@grand_total/aggregate'),
-        'value' => '-20%',
-        'is_global' => true,
-        'is_active' => true,
-        'rules' => ['factory_keys' => ['min-items'], 'context' => ['min' => 4]],
-    ]);
-
-    CartFacade::add('sku-001', 'Product', 1000, 1);
-    CartFacade::add('sku-002', 'Product', 1000, 1);
-    CartFacade::add('sku-003', 'Product', 1000, 1);
-    expect(CartFacade::getConditions()->has('bulk-discount'))->toBeFalse();
-
-    CartFacade::add('sku-004', 'Product', 1000, 1);
-    expect(CartFacade::getConditions()->has('bulk-discount'))->toBeTrue();
-});
-
-it('applies conditions based on minimum total', function (): void {
     Condition::factory()->create([
         'name' => 'free-shipping',
         'type' => 'shipping',
@@ -229,7 +168,7 @@ it('applies conditions based on minimum total', function (): void {
 
     CartFacade::add('sku-002', 'Product', 1000, 2);
     expect(CartFacade::getConditions()->has('free-shipping'))->toBeTrue();
-});
+})->with([false, true])->group('hang-reproduction');
 
 it('prevents conditions from applying when total below minimum threshold', function (): void {
     Condition::factory()->create([
@@ -596,20 +535,6 @@ it('applies item-level conditions based on item price threshold', function (): v
     expect($item->conditions->has('premium-item-fee'))->toBeTrue();
 });
 
-it('handles empty cart gracefully', function (): void {
-    Condition::factory()->create([
-        'name' => 'always-active',
-        'type' => 'fee',
-        'target' => 'cart@grand_total/aggregate',
-        'target_definition' => conditionTargetDefinition('cart@grand_total/aggregate'),
-        'value' => '+100',
-        'is_global' => true,
-        'is_active' => true,
-    ]);
-
-    expect(CartFacade::getConditions()->isEmpty())->toBeTrue();
-});
-
 it('handles clearing cart with active conditions', function (): void {
     Condition::factory()->create([
         'name' => 'auto-tax',
@@ -620,6 +545,8 @@ it('handles clearing cart with active conditions', function (): void {
         'is_global' => true,
         'is_active' => true,
     ]);
+
+    expect(CartFacade::getConditions()->isEmpty())->toBeTrue();
 
     CartFacade::add('sku-001', 'Product', 1000, 1);
     expect(CartFacade::getConditions()->has('auto-tax'))->toBeTrue();
@@ -677,7 +604,7 @@ it('does not apply conditions that become deactivated between cart operations', 
     expect(CartFacade::getConditions()->has('seasonal-promo'))->toBeFalse();
 });
 
-it('creates condition snapshots with correct global flag', function (): void {
+it('applies active global conditions to new carts and creates the correct snapshot', function (): void {
     Condition::factory()->create([
         'name' => 'snapshot-test',
         'type' => 'tax',
@@ -689,6 +616,9 @@ it('creates condition snapshots with correct global flag', function (): void {
     ]);
 
     CartFacade::add('sku-001', 'Product', 1000, 1);
+
+    expect(CartFacade::getItems())->toHaveCount(1)
+        ->and(CartFacade::getConditions()->has('snapshot-test'))->toBeTrue();
 
     $snapshot = SnapshotCondition::where('name', 'snapshot-test')->first();
     expect($snapshot)->not->toBeNull();

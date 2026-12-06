@@ -6,14 +6,14 @@ use AIArmada\Chip\Data\PaymentData;
 use Akaunting\Money\Money;
 
 describe('Payment data object with Money', function (): void {
-    it('creates payment from array with Money objects', function (): void {
+    it('creates typed Money amounts and exposes exact minor units', function (): void {
         $payment = PaymentData::from([
             'is_outgoing' => false,
             'payment_type' => 'purchase',
             'amount' => 10000,
             'net_amount' => 9700,
             'fee_amount' => 300,
-            'pending_amount' => 0,
+            'pending_amount' => 500,
             'currency' => 'MYR',
             'paid_on' => 1700000000,
         ]);
@@ -21,19 +21,8 @@ describe('Payment data object with Money', function (): void {
         expect($payment->amount)->toBeInstanceOf(Money::class)
             ->and($payment->net_amount)->toBeInstanceOf(Money::class)
             ->and($payment->fee_amount)->toBeInstanceOf(Money::class)
-            ->and($payment->pending_amount)->toBeInstanceOf(Money::class);
-    });
-
-    it('returns amounts in cents for API communication', function (): void {
-        $payment = PaymentData::from([
-            'amount' => 10000,
-            'net_amount' => 9700,
-            'fee_amount' => 300,
-            'pending_amount' => 500,
-            'currency' => 'MYR',
-        ]);
-
-        expect($payment->getAmountInCents())->toBe(10000)
+            ->and($payment->pending_amount)->toBeInstanceOf(Money::class)
+            ->and($payment->getAmountInCents())->toBe(10000)
             ->and($payment->getNetAmountInCents())->toBe(9700)
             ->and($payment->getFeeAmountInCents())->toBe(300)
             ->and($payment->getPendingAmountInCents())->toBe(500);

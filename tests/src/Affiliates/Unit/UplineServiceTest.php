@@ -73,26 +73,9 @@ describe('UplineApi', function (): void {
 
             expect($entry)->not->toBeNull();
             expect($entry->depth)->toBe(1);
+            expect($this->rootAffiliate->fresh()->direct_downline_count)->toBe(1);
         });
 
-        test('updates network counts on sponsor', function (): void {
-            $this->service->add((string) $this->rootAffiliate->getKey());
-
-            $affiliate = Affiliate::create([
-                'code' => 'COUNT-' . uniqid(),
-                'name' => 'Count Test Affiliate',
-                'contact_email' => 'count@example.com',
-                'status' => Active::class,
-                'commission_type' => CommissionType::Percentage,
-                'commission_rate' => 1000,
-                'currency' => 'USD',
-            ]);
-
-            $this->service->add((string) $affiliate->getKey(), (string) $this->rootAffiliate->getKey());
-
-            $this->rootAffiliate->refresh();
-            expect($this->rootAffiliate->direct_downline_count)->toBeGreaterThanOrEqual(1);
-        });
     });
 
     describe('removeFromUpline', function (): void {
@@ -183,7 +166,7 @@ describe('UplineApi', function (): void {
 
             $upline = $this->service->ancestors((string) $this->rootAffiliate->getKey());
 
-            expect($upline)->toBeArray();
+            expect($upline)->toBeArray()->toBeEmpty();
         });
     });
 
@@ -446,6 +429,7 @@ describe('UplineApi', function (): void {
             expect($tree['id'])->toBe($this->rootAffiliate->id);
             expect($tree['name'])->toBe($this->rootAffiliate->name);
             expect($tree['code'])->toBe($this->rootAffiliate->code);
+            expect($tree['stats'])->toBeArray()->toHaveKeys(['direct_recruits', 'total_downline']);
         });
 
         test('includes children in tree', function (): void {
@@ -494,14 +478,6 @@ describe('UplineApi', function (): void {
             expect($tree['children'][0]['children'])->toBeEmpty();
         });
 
-        test('includes stats in nodes', function (): void {
-            $this->service->add((string) $this->rootAffiliate->getKey());
-
-            $tree = $this->service->tree((string) $this->rootAffiliate->getKey());
-
-            expect($tree['stats'])->toBeArray();
-            expect($tree['stats'])->toHaveKeys(['direct_recruits', 'total_downline']);
-        });
     });
 });
 

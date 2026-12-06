@@ -44,7 +44,7 @@ describe('AffiliateBalance Model', function (): void {
         ]);
     });
 
-    it('can be created with required fields', function (): void {
+    it('persists balance fields, resolves affiliate identity, and calculates the total', function (): void {
         $balance = AffiliateBalance::create([
             'affiliate_id' => $this->affiliate->id,
             'currency' => 'USD',
@@ -54,40 +54,18 @@ describe('AffiliateBalance Model', function (): void {
             'minimum_payout_minor' => 1000,
         ]);
 
+        $balance->refresh();
+        $identity = app(AffiliateDirectory::class)->findById($balance->affiliate_id);
+
         expect($balance)->toBeInstanceOf(AffiliateBalance::class)
+            ->and($balance->getTable())->toBe('affiliate_balances')
             ->and($balance->holding_minor)->toBe(5000)
             ->and($balance->available_minor)->toBe(10000)
             ->and($balance->lifetime_earnings_minor)->toBe(50000)
-            ->and($balance->minimum_payout_minor)->toBe(1000);
-    });
-
-    it('resolves affiliate identity without an ORM relationship', function (): void {
-        $balance = AffiliateBalance::create([
-            'affiliate_id' => $this->affiliate->id,
-            'currency' => 'USD',
-            'holding_minor' => 0,
-            'available_minor' => 0,
-            'lifetime_earnings_minor' => 0,
-            'minimum_payout_minor' => 1000,
-        ]);
-
-        $identity = app(AffiliateDirectory::class)->findById($balance->affiliate_id);
-
-        expect($identity?->id)->toBe($this->affiliate->id)
-            ->and(method_exists($balance, 'affiliate'))->toBeFalse();
-    });
-
-    it('calculates total balance correctly', function (): void {
-        $balance = AffiliateBalance::create([
-            'affiliate_id' => $this->affiliate->id,
-            'currency' => 'USD',
-            'holding_minor' => 5000,
-            'available_minor' => 10000,
-            'lifetime_earnings_minor' => 15000,
-            'minimum_payout_minor' => 1000,
-        ]);
-
-        expect($balance->getTotalBalanceMinor())->toBe(15000);
+            ->and($balance->minimum_payout_minor)->toBe(1000)
+            ->and($identity?->id)->toBe($this->affiliate->id)
+            ->and(method_exists($balance, 'affiliate'))->toBeFalse()
+            ->and($balance->getTotalBalanceMinor())->toBe(15000);
     });
 
     it('returns true for canRequestPayout when available exceeds minimum', function (): void {
@@ -217,43 +195,19 @@ describe('AffiliateBalance Model', function (): void {
         expect($balance->available_minor)->toBe(0);
     });
 
-    it('formats holding amount correctly', function (): void {
+    it('formats each monetary balance in minor units', function (): void {
         $balance = AffiliateBalance::create([
             'affiliate_id' => $this->affiliate->id,
             'currency' => 'USD',
             'holding_minor' => 12345,
-            'available_minor' => 0,
-            'lifetime_earnings_minor' => 12345,
-            'minimum_payout_minor' => 1000,
-        ]);
-
-        expect($balance->formatHolding())->toBe('123.45');
-    });
-
-    it('formats available amount correctly', function (): void {
-        $balance = AffiliateBalance::create([
-            'affiliate_id' => $this->affiliate->id,
-            'currency' => 'USD',
-            'holding_minor' => 0,
             'available_minor' => 98765,
-            'lifetime_earnings_minor' => 98765,
-            'minimum_payout_minor' => 1000,
-        ]);
-
-        expect($balance->formatAvailable())->toBe('987.65');
-    });
-
-    it('formats lifetime earnings correctly', function (): void {
-        $balance = AffiliateBalance::create([
-            'affiliate_id' => $this->affiliate->id,
-            'currency' => 'USD',
-            'holding_minor' => 0,
-            'available_minor' => 0,
             'lifetime_earnings_minor' => 1000000,
             'minimum_payout_minor' => 1000,
-        ]);
+        ])->refresh();
 
-        expect($balance->formatLifetimeEarnings())->toBe('10,000.00');
+        expect($balance->formatHolding())->toBe('123.45')
+            ->and($balance->formatAvailable())->toBe('987.65')
+            ->and($balance->formatLifetimeEarnings())->toBe('10,000.00');
     });
 
     it('casts monetary fields as integers', function (): void {
@@ -270,12 +224,6 @@ describe('AffiliateBalance Model', function (): void {
             ->and($balance->available_minor)->toBeInt()
             ->and($balance->lifetime_earnings_minor)->toBeInt()
             ->and($balance->minimum_payout_minor)->toBeInt();
-    });
-
-    it('uses correct table name from config', function (): void {
-        $balance = new AffiliateBalance;
-
-        expect($balance->getTable())->toBe('affiliate_balances');
     });
 });
 

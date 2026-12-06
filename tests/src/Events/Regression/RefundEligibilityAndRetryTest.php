@@ -46,9 +46,9 @@ it('derives the event-level refund deadline from the primary occurrence', functi
         ->and($deadline?->toDateTimeString())->toBe($startsAt->subHours(48)->toDateTimeString());
 });
 
-it('does not rewrite payment state when a refund failure is not a genuine restoration', function (): void {
+it('restores payment state only when a failed refund was genuinely pending', function (): void {
     $event = Event::factory()->create();
-    $registration = EventRegistration::factory()->create([
+    $confirmed = EventRegistration::factory()->create([
         'event_id' => $event->getKey(),
         'status' => 'confirmed',
         'payment_status' => null,
@@ -56,15 +56,7 @@ it('does not rewrite payment state when a refund failure is not a genuine restor
         'external_order_type' => 'order',
     ]);
 
-    app(SyncEventOrderRegistrationsAction::class)->handle('order-not-refunding', 'order', 'refund_failed');
-
-    expect($registration->fresh()?->status->getValue())->toBe('confirmed')
-        ->and($registration->fresh()?->payment_status)->toBeNull();
-});
-
-it('restores payments only for registrations that were genuinely refund pending', function (): void {
-    $event = Event::factory()->create();
-    $registration = EventRegistration::factory()->create([
+    $refunding = EventRegistration::factory()->create([
         'event_id' => $event->getKey(),
         'status' => 'refund_pending',
         'payment_status' => null,
@@ -73,10 +65,17 @@ it('restores payments only for registrations that were genuinely refund pending'
         'metadata' => ['refund' => ['original_status' => 'confirmed']],
     ]);
 
-    app(SyncEventOrderRegistrationsAction::class)->handle('order-refunding', 'order', 'refund_failed');
+    $action = app(SyncEventOrderRegistrationsAction::class);
+    $action->handle('order-not-refunding', 'order', 'refund_failed');
+    $action->handle('order-refunding', 'order', 'refund_failed');
 
-    expect($registration->fresh()?->status->getValue())->toBe('confirmed')
-        ->and($registration->fresh()?->payment_status)->toBe('paid');
+    $confirmed->refresh();
+    $refunding->refresh();
+
+    expect($confirmed->status->getValue())->toBe('confirmed')
+        ->and($confirmed->payment_status)->toBeNull()
+        ->and($refunding->status->getValue())->toBe('confirmed')
+        ->and($refunding->payment_status)->toBe('paid');
 });
 
 it('runs tenant-owned refund transitions inside the verified owner context', function (): void {

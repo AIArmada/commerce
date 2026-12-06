@@ -33,9 +33,12 @@ it('converts holds to allocations', function (): void {
         allocToId: (string) Str::orderedUuid(),
     );
 
-    expect($allocations)->toHaveCount(1);
-    expect(SeatAllocation::count())->toBe(1);
-    expect($this->hold->fresh()->isConverted())->toBeTrue();
+    $allocation = $allocations->sole()->fresh();
+
+    expect($allocation->seat_id)->toBe($this->hold->seat_id)
+        ->and($allocation->seat_section_id)->toBe($this->hold->seat->seat_section_id)
+        ->and(SeatAllocation::count())->toBe(1)
+        ->and($this->hold->fresh()->isConverted())->toBeTrue();
 });
 
 it('converts ownerless holds without requiring global context when owner mode is disabled', function (): void {
@@ -70,17 +73,6 @@ it('skips already converted holds', function (): void {
     );
 
     expect($allocations)->toHaveCount(0);
-});
-
-it('denormalizes seat_section_id on allocation', function (): void {
-    $allocations = app(ConvertHoldsToAllocationsAction::class)->handle(
-        holds: [$this->hold],
-        allocToType: 'pass',
-        allocToId: (string) Str::orderedUuid(),
-    );
-
-    $allocation = $allocations->first();
-    expect($allocation->seat_section_id)->not->toBeNull();
 });
 
 it('does not create duplicate active allocations for competing holds', function (): void {

@@ -18,24 +18,26 @@ describe('AffiliateOfferCreative Model', function (): void {
         test('can create creative', function (): void {
             $creative = AffiliateOfferCreative::factory()->forOffer($this->offer)->create([
                 'name' => 'Banner 728x90',
+                'is_active' => true,
+                'metadata' => ['tags' => ['sale', 'promo']],
             ]);
 
-            expect($creative->id)->not->toBeEmpty();
+            expect($creative->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
+            $creative->refresh();
+            expect($creative->is_active)->toBeTrue();
+            expect($creative->metadata)->toBe(['tags' => ['sale', 'promo']]);
+            expect($creative->offer)->toBeInstanceOf(AffiliateOffer::class);
+            expect($creative->offer->id)->toBe($this->offer->id);
             expect($creative->name)->toBe('Banner 728x90');
             expect($creative->offer_id)->toBe($this->offer->id);
         });
-
-        test('uses uuid primary key', function (): void {
-            $creative = AffiliateOfferCreative::factory()->forOffer($this->offer)->create();
-
-            expect($creative->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-        });
-
     });
 
     describe('creative types', function (): void {
         test('creates banner creative', function (): void {
             $creative = AffiliateOfferCreative::factory()->banner(300, 250)->forOffer($this->offer)->create();
+
+            $creative->refresh();
 
             expect($creative->type)->toBe(CreativeType::Banner);
             expect($creative->width)->toBe(300);
@@ -70,39 +72,6 @@ describe('AffiliateOfferCreative Model', function (): void {
             expect($creative->type)->toBe(CreativeType::Video);
             expect($creative->width)->toBe(1920);
             expect($creative->height)->toBe(1080);
-        });
-    });
-
-    describe('relationships', function (): void {
-        test('belongs to offer', function (): void {
-            $creative = AffiliateOfferCreative::factory()->forOffer($this->offer)->create();
-
-            expect($creative->offer)->toBeInstanceOf(AffiliateOffer::class);
-            expect($creative->offer->id)->toBe($this->offer->id);
-        });
-    });
-
-    describe('casts', function (): void {
-        test('width and height are integers', function (): void {
-            $creative = AffiliateOfferCreative::factory()->banner(728, 90)->forOffer($this->offer)->create();
-
-            expect($creative->width)->toBeInt();
-            expect($creative->height)->toBeInt();
-        });
-
-        test('is_active is boolean', function (): void {
-            $creative = AffiliateOfferCreative::factory()->active()->forOffer($this->offer)->create();
-
-            expect($creative->is_active)->toBeTrue();
-            expect($creative->is_active)->toBeBool();
-        });
-
-        test('metadata is array', function (): void {
-            $creative = AffiliateOfferCreative::factory()->forOffer($this->offer)->create([
-                'metadata' => ['tags' => ['sale', 'promo']],
-            ]);
-
-            expect($creative->metadata)->toBe(['tags' => ['sale', 'promo']]);
         });
     });
 });

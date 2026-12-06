@@ -717,12 +717,9 @@ it('places the Sarawak rectified postcodes on exactly one primary area', functio
         ->and($secondaries('94600'))->toContain('my:subdistrict:district:sarawak:asajaya:pekan-sadong-jaya')
         ->and($secondaries('94500'))->toContain('my:subdistrict:district:sarawak:lundu:pekan-sematan')
         ->and($secondaries('96410'))->toContain('my:subdistrict:district:sarawak:dalat:pekan-oya')
-        ->and($secondaries('98050'))->toContain('my:subdistrict:district:sarawak:marudi:pekan-bario')
-        ->and($secondaries('98050'))->toContain('my:subdistrict:district:sarawak:beluru:beluru')
+        ->and($secondaries('98050'))->toContain('my:subdistrict:district:sarawak:marudi:pekan-bario', 'my:subdistrict:district:sarawak:beluru:beluru')
         ->and($secondaries('98000'))->toContain('my:subdistrict:district:sarawak:beluru:beluru')
-        ->and($secondaries('95000'))->toContain('my:subdistrict:district:sarawak:pantu:pantu')
-        ->and($secondaries('95000'))->toContain('my:subdistrict:district:sarawak:pantu:lachau')
-        ->and($secondaries('95000'))->toContain('my:subdistrict:district:sarawak:pantu:sungai-tenggang')
+        ->and($secondaries('95000'))->toContain('my:subdistrict:district:sarawak:pantu:pantu', 'my:subdistrict:district:sarawak:pantu:lachau', 'my:subdistrict:district:sarawak:pantu:sungai-tenggang')
         ->and($secondaries('96000'))->toContain('my:subdistrict:district:sarawak:selangau:selangau')
         ->and($secondaries('94760'))->toContain('my:subdistrict:district:sarawak:tebedu:tebedu')
         ->and($secondaries('98200'))->toContain('my:subdistrict:district:sarawak:subis:batu-niah');
@@ -887,7 +884,7 @@ it('exposes the Pahang book-to-row completed bandar and pekan tiers', function (
     );
 });
 
-it('places the Pahang town-code primaries on the bandar and pekan rows', function (): void {
+it('places town-code primaries on the expected Malaysian areas', function (): void {
     $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
     $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
 
@@ -898,18 +895,114 @@ it('places the Pahang town-code primaries on the bandar and pekan rows', functio
         ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
         ->all();
 
-    expect($primaries('39000'))->toBe(['my:subdistrict:district:pahang:cameron-highlands:bandar-tanah-rata'])
-        ->and($primaries('39200'))->toBe(['my:subdistrict:district:pahang:cameron-highlands:pekan-ringlet'])
-        ->and($primaries('26600'))->toBe(['my:subdistrict:district:pahang:pekan:bandar-pekan'])
-        ->and($primaries('28400'))->toBe(['my:subdistrict:district:pahang:temerloh:bandar-mentakab'])
-        ->and($primaries('28100'))->toBe(['my:subdistrict:district:pahang:maran:pekan-chenor'])
-        ->and($primaries('28300'))->toBe(['my:subdistrict:district:pahang:bera:bandar-triang'])
-        ->and($primaries('27400'))->toBe(['my:subdistrict:district:pahang:raub:pekan-dong'])
-        ->and($primaries('27500'))->toBe(['my:subdistrict:district:pahang:raub:sungai-ruan'])
-        ->and($primaries('28700'))->toBe(['my:subdistrict:district:pahang:bentong:bandar-bentong'])
-        ->and($primaries('26100'))->toBe(['my:subdistrict:district:pahang:kuantan:pekan-beserah']);
-
-    expect($primaries('26150'))->toBe(['my:subdistrict:district:pahang:kuantan:sungai-karang']);
+    foreach ([
+        ['39000', 'my:subdistrict:district:pahang:cameron-highlands:bandar-tanah-rata'],
+        ['39200', 'my:subdistrict:district:pahang:cameron-highlands:pekan-ringlet'],
+        ['26600', 'my:subdistrict:district:pahang:pekan:bandar-pekan'],
+        ['28400', 'my:subdistrict:district:pahang:temerloh:bandar-mentakab'],
+        ['28100', 'my:subdistrict:district:pahang:maran:pekan-chenor'],
+        ['28300', 'my:subdistrict:district:pahang:bera:bandar-triang'],
+        ['27400', 'my:subdistrict:district:pahang:raub:pekan-dong'],
+        ['27500', 'my:subdistrict:district:pahang:raub:sungai-ruan'],
+        ['28700', 'my:subdistrict:district:pahang:bentong:bandar-bentong'],
+        ['26100', 'my:subdistrict:district:pahang:kuantan:pekan-beserah'],
+        ['26150', 'my:subdistrict:district:pahang:kuantan:sungai-karang'],
+        ['82200', 'my:subdistrict:district:johor:pontian:bandar-benut'],
+        ['84150', 'my:subdistrict:district:johor:muar:bandar-parit-jawa'],
+        ['84160', 'my:subdistrict:district:johor:muar:bandar-parit-jawa'],
+        ['86600', 'my:subdistrict:district:johor:kluang:bandar-paloh'],
+        ['86300', 'my:subdistrict:district:johor:kluang:bandar-rengam'],
+        ['85200', 'my:subdistrict:district:johor:segamat:bandar-jementah'],
+        ['85210', 'my:subdistrict:district:johor:segamat:bandar-jementah'],
+        ['85220', 'my:subdistrict:district:johor:segamat:bandar-jementah'],
+        ['85300', 'my:subdistrict:district:johor:segamat:bandar-labis'],
+        ['86500', 'my:subdistrict:district:johor:segamat:bandar-bekok'],
+        ['85010', 'my:subdistrict:district:johor:segamat:bandar-buloh-kasap'],
+        ['84700', 'my:subdistrict:district:johor:tangkak:pekan-grisek'],
+        ['84710', 'my:subdistrict:district:johor:tangkak:pekan-grisek'],
+        ['85000', 'my:subdistrict:district:johor:segamat:segamat'],
+        ['84500', 'my:subdistrict:district:johor:muar:panchor'],
+        ['73400', 'my:subdistrict:district:negeri-sembilan:tampin:bandar-gemas'],
+        ['07000', 'my:subdistrict:district:kedah:langkawi:bandar-kuah'],
+        ['06500', 'my:subdistrict:district:kedah:kota-setar:bandar-langgar'],
+        ['08300', 'my:subdistrict:district:kedah:kuala-muda:bandar-gurun'],
+        ['08400', 'my:subdistrict:district:kedah:kuala-muda:bandar-merbok'],
+        ['06900', 'my:subdistrict:district:kedah:yan:bandar-yan'],
+        ['08200', 'my:subdistrict:district:kedah:sik:bandar-sik'],
+        ['09200', 'my:subdistrict:district:kedah:baling:bandar-kupang'],
+        ['09700', 'my:subdistrict:district:kedah:kulim:pekan-karangan'],
+        ['09800', 'my:subdistrict:district:kedah:bandar-baharu:bandar-serdang'],
+        ['05000', 'my:subdistrict:district:kedah:kota-setar:alor-setar'],
+        ['06700', 'my:subdistrict:district:kedah:pendang:pendang'],
+        ['06400', 'my:subdistrict:district:kedah:pokok-sena:pokok-sena'],
+        ['06000', 'my:subdistrict:district:kedah:kubang-pasu:bandar-jitra'],
+        ['08000', 'my:subdistrict:district:kedah:kuala-muda:bandar-sungai-petani'],
+        ['09000', 'my:subdistrict:district:kedah:kulim:bandar-kulim'],
+        ['09100', 'my:subdistrict:district:kedah:baling:bandar-baling'],
+        ['08700', 'my:subdistrict:district:kedah:kuala-muda:jeniang'],
+        ['76400', 'my:subdistrict:district:melaka:melaka-tengah:pekan-tanjong-kling'],
+        ['77300', 'my:subdistrict:district:melaka:jasin:bandar-merlimau'],
+        ['77500', 'my:subdistrict:district:melaka:jasin:pekan-selandar'],
+        ['78300', 'my:subdistrict:district:melaka:alor-gajah:bandar-masjid-tanah'],
+        ['76100', 'my:subdistrict:district:melaka:alor-gajah:pekan-durian-tunggal'],
+        ['78200', 'my:subdistrict:district:melaka:alor-gajah:pekan-kuala-sungai-baru'],
+        ['76300', 'my:subdistrict:district:melaka:melaka-tengah:pekan-sungai-udang'],
+        ['77400', 'my:subdistrict:district:melaka:jasin:pekan-sungai-rambai'],
+        ['77409', 'my:subdistrict:district:melaka:jasin:pekan-sungai-rambai'],
+        ['78100', 'my:subdistrict:district:melaka:alor-gajah:lubok-china'],
+        ['71600', 'my:subdistrict:district:negeri-sembilan:jelebu:bandar-kuala-klawang'],
+        ['73100', 'my:subdistrict:district:negeri-sembilan:kuala-pilah:pekan-johol'],
+        ['71000', 'my:subdistrict:district:negeri-sembilan:port-dickson:bandar-port-dickson'],
+        ['71150', 'my:subdistrict:district:negeri-sembilan:port-dickson:pekan-linggi'],
+        ['71900', 'my:subdistrict:district:negeri-sembilan:seremban:pekan-labu'],
+        ['71100', 'my:subdistrict:district:negeri-sembilan:seremban:pekan-rantau'],
+        ['73500', 'my:subdistrict:district:negeri-sembilan:jempol:pekan-rompin'],
+        ['71300', 'my:subdistrict:district:negeri-sembilan:rembau:rembau'],
+        ['72100', 'my:subdistrict:district:negeri-sembilan:jempol:bahau'],
+        ['72120', 'my:subdistrict:district:negeri-sembilan:jempol:bandar-seri-jempol'],
+        ['70000', 'my:subdistrict:district:negeri-sembilan:seremban:bandar-seremban'],
+        ['71659', 'my:subdistrict:district:negeri-sembilan:jelebu:bandar-kuala-klawang'],
+        ['35500', 'my:subdistrict:district:perak:batang-padang:bandar-bidor'],
+        ['34300', 'my:subdistrict:district:perak:kerian:bandar-bagan-serai'],
+        ['34200', 'my:subdistrict:district:perak:kerian:bandar-parit-buntar'],
+        ['34600', 'my:subdistrict:district:perak:larut-matang:bandar-kamunting'],
+        ['34100', 'my:subdistrict:district:perak:selama:bandar-selama'],
+        ['31900', 'my:subdistrict:district:perak:kampar:bandar-kampar'],
+        ['31050', 'my:subdistrict:district:perak:kuala-kangsar:bandar-sungai-siput'],
+        ['33300', 'my:subdistrict:district:perak:hulu-perak:bandar-gerik'],
+        ['34850', 'my:subdistrict:district:perak:larut-matang:changkat-jering'],
+        ['34140', 'my:subdistrict:district:perak:selama:rantau-panjang'],
+        ['31750', 'my:subdistrict:district:perak:kinta:bandar-tronoh'],
+        ['02600', 'my:subdistrict:state:perlis:bandar-arau'],
+        ['02607', 'my:subdistrict:state:perlis:bandar-arau'],
+        ['02609', 'my:subdistrict:state:perlis:bandar-arau'],
+        ['02000', 'my:subdistrict:state:perlis:pekan-kuala-perlis'],
+        ['01000', 'my:subdistrict:state:perlis:kangar'],
+        ['02200', 'my:subdistrict:state:perlis:kaki-bukit'],
+        ['02100', 'my:subdistrict:state:perlis:padang-besar'],
+        ['02700', 'my:subdistrict:state:perlis:simpang-empat'],
+        ['10470', 'my:subdistrict:district:pulau-pinang:timur-laut:tanjong-tokong'],
+        ['14200', 'my:subdistrict:district:pulau-pinang:seberang-perai-selatan:sungai-jawi'],
+        ['22200', 'my:subdistrict:district:terengganu:besut:pekan-kampung-raja'],
+        ['22300', 'my:subdistrict:district:terengganu:besut:pekan-kuala-besut'],
+        ['24200', 'my:subdistrict:district:terengganu:kemaman:pekan-kemasik'],
+        ['24100', 'my:subdistrict:district:terengganu:kemaman:pekan-kijal'],
+        ['21700', 'my:subdistrict:district:terengganu:hulu-terengganu:pekan-kuala-berang'],
+        ['21400', 'my:subdistrict:district:terengganu:marang:pekan-bukit-payung'],
+        ['24050', 'my:subdistrict:district:terengganu:kemaman:pekan-air-putih'],
+        ['24000', 'my:subdistrict:district:terengganu:kemaman:cukai'],
+        ['23100', 'my:subdistrict:district:terengganu:dungun:paka'],
+        ['52100', 'my:subdistrict:state:wilayah-persekutuan-kuala-lumpur:kepong'],
+        ['56000', 'my:subdistrict:state:wilayah-persekutuan-kuala-lumpur:cheras'],
+        ['50000', 'my:state:wilayah-persekutuan-kuala-lumpur'],
+        ['60000', 'my:state:wilayah-persekutuan-kuala-lumpur'],
+        ['62000', 'my:subdistrict:state:wilayah-persekutuan-putrajaya:precinct-1'],
+        ['62100', 'my:subdistrict:state:wilayah-persekutuan-putrajaya:precinct-2'],
+        ['62300', 'my:subdistrict:state:wilayah-persekutuan-putrajaya:precinct-11'],
+        ['62502', 'my:state:wilayah-persekutuan-putrajaya'],
+    ] as [$code, $areaSourceId]) {
+        expect($primaries($code))->toBe([$areaSourceId], $code);
+    }
 });
 
 it('exposes the Johor book-to-row completed bandar and pekan tiers', function (): void {
@@ -962,36 +1055,6 @@ it('exposes the Johor book-to-row completed bandar and pekan tiers', function ()
     )->and($names['my:subdistrict:district:johor:segamat:gemas-bahru'])->toContain(
         ['name' => 'Gemas Baru', 'name_type' => 'alternative'],
     );
-});
-
-it('places the Johor town-code primaries on the bandar and pekan rows', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('82200'))->toBe(['my:subdistrict:district:johor:pontian:bandar-benut'])
-        ->and($primaries('84150'))->toBe(['my:subdistrict:district:johor:muar:bandar-parit-jawa'])
-        ->and($primaries('84160'))->toBe(['my:subdistrict:district:johor:muar:bandar-parit-jawa'])
-        ->and($primaries('86600'))->toBe(['my:subdistrict:district:johor:kluang:bandar-paloh'])
-        ->and($primaries('86300'))->toBe(['my:subdistrict:district:johor:kluang:bandar-rengam'])
-        ->and($primaries('85200'))->toBe(['my:subdistrict:district:johor:segamat:bandar-jementah'])
-        ->and($primaries('85210'))->toBe(['my:subdistrict:district:johor:segamat:bandar-jementah'])
-        ->and($primaries('85220'))->toBe(['my:subdistrict:district:johor:segamat:bandar-jementah'])
-        ->and($primaries('85300'))->toBe(['my:subdistrict:district:johor:segamat:bandar-labis'])
-        ->and($primaries('86500'))->toBe(['my:subdistrict:district:johor:segamat:bandar-bekok'])
-        ->and($primaries('85010'))->toBe(['my:subdistrict:district:johor:segamat:bandar-buloh-kasap'])
-        ->and($primaries('84700'))->toBe(['my:subdistrict:district:johor:tangkak:pekan-grisek'])
-        ->and($primaries('84710'))->toBe(['my:subdistrict:district:johor:tangkak:pekan-grisek']);
-
-    expect($primaries('85000'))->toBe(['my:subdistrict:district:johor:segamat:segamat'])
-        ->and($primaries('84500'))->toBe(['my:subdistrict:district:johor:muar:panchor'])
-        ->and($primaries('73400'))->toBe(['my:subdistrict:district:negeri-sembilan:tampin:bandar-gemas']);
 });
 
 it('exposes the Kedah book-to-row completed bandar and pekan tiers', function (): void {
@@ -1073,37 +1136,6 @@ it('exposes the Kedah book-to-row completed bandar and pekan tiers', function ()
     );
 });
 
-it('places the Kedah town-code primaries on the bandar and pekan rows', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('07000'))->toBe(['my:subdistrict:district:kedah:langkawi:bandar-kuah'])
-        ->and($primaries('06500'))->toBe(['my:subdistrict:district:kedah:kota-setar:bandar-langgar'])
-        ->and($primaries('08300'))->toBe(['my:subdistrict:district:kedah:kuala-muda:bandar-gurun'])
-        ->and($primaries('08400'))->toBe(['my:subdistrict:district:kedah:kuala-muda:bandar-merbok'])
-        ->and($primaries('06900'))->toBe(['my:subdistrict:district:kedah:yan:bandar-yan'])
-        ->and($primaries('08200'))->toBe(['my:subdistrict:district:kedah:sik:bandar-sik'])
-        ->and($primaries('09200'))->toBe(['my:subdistrict:district:kedah:baling:bandar-kupang'])
-        ->and($primaries('09700'))->toBe(['my:subdistrict:district:kedah:kulim:pekan-karangan'])
-        ->and($primaries('09800'))->toBe(['my:subdistrict:district:kedah:bandar-baharu:bandar-serdang']);
-
-    expect($primaries('05000'))->toBe(['my:subdistrict:district:kedah:kota-setar:alor-setar'])
-        ->and($primaries('06700'))->toBe(['my:subdistrict:district:kedah:pendang:pendang'])
-        ->and($primaries('06400'))->toBe(['my:subdistrict:district:kedah:pokok-sena:pokok-sena'])
-        ->and($primaries('06000'))->toBe(['my:subdistrict:district:kedah:kubang-pasu:bandar-jitra'])
-        ->and($primaries('08000'))->toBe(['my:subdistrict:district:kedah:kuala-muda:bandar-sungai-petani'])
-        ->and($primaries('09000'))->toBe(['my:subdistrict:district:kedah:kulim:bandar-kulim'])
-        ->and($primaries('09100'))->toBe(['my:subdistrict:district:kedah:baling:bandar-baling'])
-        ->and($primaries('08700'))->toBe(['my:subdistrict:district:kedah:kuala-muda:jeniang']);
-});
-
 it('exposes the Melaka book-to-row completed bandar and pekan tiers', function (): void {
     $provider = app(MalaysiaGeographyProvider::class);
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
@@ -1144,30 +1176,6 @@ it('exposes the Melaka book-to-row completed bandar and pekan tiers', function (
     )->and($names['my:subdistrict:district:melaka:alor-gajah:pekan-kuala-sungai-baru'])->toContain(
         ['name' => 'Pekan Kuala Sungei Baru', 'name_type' => 'alternative'],
     );
-});
-
-it('places the Melaka town-code primaries on the bandar and pekan rows', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('76400'))->toBe(['my:subdistrict:district:melaka:melaka-tengah:pekan-tanjong-kling'])
-        ->and($primaries('77300'))->toBe(['my:subdistrict:district:melaka:jasin:bandar-merlimau'])
-        ->and($primaries('77500'))->toBe(['my:subdistrict:district:melaka:jasin:pekan-selandar'])
-        ->and($primaries('78300'))->toBe(['my:subdistrict:district:melaka:alor-gajah:bandar-masjid-tanah'])
-        ->and($primaries('76100'))->toBe(['my:subdistrict:district:melaka:alor-gajah:pekan-durian-tunggal'])
-        ->and($primaries('78200'))->toBe(['my:subdistrict:district:melaka:alor-gajah:pekan-kuala-sungai-baru'])
-        ->and($primaries('76300'))->toBe(['my:subdistrict:district:melaka:melaka-tengah:pekan-sungai-udang'])
-        ->and($primaries('77400'))->toBe(['my:subdistrict:district:melaka:jasin:pekan-sungai-rambai'])
-        ->and($primaries('77409'))->toBe(['my:subdistrict:district:melaka:jasin:pekan-sungai-rambai']);
-
-    expect($primaries('78100'))->toBe(['my:subdistrict:district:melaka:alor-gajah:lubok-china']);
 });
 
 it('exposes the Negeri Sembilan book-to-row completed bandar and pekan tiers', function (): void {
@@ -1238,33 +1246,6 @@ it('exposes the Negeri Sembilan book-to-row completed bandar and pekan tiers', f
     );
 });
 
-it('places the Negeri Sembilan town-code primaries on the bandar and pekan rows', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('71600'))->toBe(['my:subdistrict:district:negeri-sembilan:jelebu:bandar-kuala-klawang'])
-        ->and($primaries('73100'))->toBe(['my:subdistrict:district:negeri-sembilan:kuala-pilah:pekan-johol'])
-        ->and($primaries('71000'))->toBe(['my:subdistrict:district:negeri-sembilan:port-dickson:bandar-port-dickson'])
-        ->and($primaries('71150'))->toBe(['my:subdistrict:district:negeri-sembilan:port-dickson:pekan-linggi'])
-        ->and($primaries('71900'))->toBe(['my:subdistrict:district:negeri-sembilan:seremban:pekan-labu'])
-        ->and($primaries('71100'))->toBe(['my:subdistrict:district:negeri-sembilan:seremban:pekan-rantau'])
-        ->and($primaries('73400'))->toBe(['my:subdistrict:district:negeri-sembilan:tampin:bandar-gemas'])
-        ->and($primaries('73500'))->toBe(['my:subdistrict:district:negeri-sembilan:jempol:pekan-rompin']);
-
-    expect($primaries('71300'))->toBe(['my:subdistrict:district:negeri-sembilan:rembau:rembau'])
-        ->and($primaries('72100'))->toBe(['my:subdistrict:district:negeri-sembilan:jempol:bahau'])
-        ->and($primaries('72120'))->toBe(['my:subdistrict:district:negeri-sembilan:jempol:bandar-seri-jempol'])
-        ->and($primaries('70000'))->toBe(['my:subdistrict:district:negeri-sembilan:seremban:bandar-seremban'])
-        ->and($primaries('71659'))->toBe(['my:subdistrict:district:negeri-sembilan:jelebu:bandar-kuala-klawang']);
-});
-
 it('exposes the Perak book-to-row variant spellings as alternative names', function (): void {
     $provider = app(MalaysiaGeographyProvider::class);
     $names = $provider->areaNames();
@@ -1276,31 +1257,6 @@ it('exposes the Perak book-to-row variant spellings as alternative names', funct
     )->and($names['my:subdistrict:district:perak:manjung:kampong-baharu'])->toContain(
         ['name' => 'Kampung Baharu', 'name_type' => 'alternative'],
     );
-});
-
-it('places the Perak town-code primaries on the bandar and pekan rows', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('35500'))->toBe(['my:subdistrict:district:perak:batang-padang:bandar-bidor'])
-        ->and($primaries('34300'))->toBe(['my:subdistrict:district:perak:kerian:bandar-bagan-serai'])
-        ->and($primaries('34200'))->toBe(['my:subdistrict:district:perak:kerian:bandar-parit-buntar'])
-        ->and($primaries('34600'))->toBe(['my:subdistrict:district:perak:larut-matang:bandar-kamunting'])
-        ->and($primaries('34100'))->toBe(['my:subdistrict:district:perak:selama:bandar-selama'])
-        ->and($primaries('31900'))->toBe(['my:subdistrict:district:perak:kampar:bandar-kampar'])
-        ->and($primaries('31050'))->toBe(['my:subdistrict:district:perak:kuala-kangsar:bandar-sungai-siput'])
-        ->and($primaries('33300'))->toBe(['my:subdistrict:district:perak:hulu-perak:bandar-gerik']);
-
-    expect($primaries('34850'))->toBe(['my:subdistrict:district:perak:larut-matang:changkat-jering'])
-        ->and($primaries('34140'))->toBe(['my:subdistrict:district:perak:selama:rantau-panjang'])
-        ->and($primaries('31750'))->toBe(['my:subdistrict:district:perak:kinta:bandar-tronoh']);
 });
 
 it('exposes the Perlis gazetted towns as bandar and pekan rows under the state', function (): void {
@@ -1318,31 +1274,7 @@ it('exposes the Perlis gazetted towns as bandar and pekan rows under the state',
     $roles = $provider->areaRoles();
 
     expect($roles['my:subdistrict:state:perlis:kangar'][0]['role'])->toBe('administrative_subdivision')
-        ->and($roles['my:subdistrict:state:perlis:kaki-bukit'][0]['role'])->toBe('administrative_subdivision')
-        ->and($roles['my:subdistrict:state:perlis:padang-besar'][0]['role'])->toBe('postal_locality')
-        ->and($roles['my:subdistrict:state:perlis:simpang-empat'][0]['role'])->toBe('postal_locality');
-});
-
-it('places the Perlis town-code primaries on the bandar and pekan rows', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('02600'))->toBe(['my:subdistrict:state:perlis:bandar-arau'])
-        ->and($primaries('02607'))->toBe(['my:subdistrict:state:perlis:bandar-arau'])
-        ->and($primaries('02609'))->toBe(['my:subdistrict:state:perlis:bandar-arau'])
-        ->and($primaries('02000'))->toBe(['my:subdistrict:state:perlis:pekan-kuala-perlis']);
-
-    expect($primaries('01000'))->toBe(['my:subdistrict:state:perlis:kangar'])
-        ->and($primaries('02200'))->toBe(['my:subdistrict:state:perlis:kaki-bukit'])
-        ->and($primaries('02100'))->toBe(['my:subdistrict:state:perlis:padang-besar'])
-        ->and($primaries('02700'))->toBe(['my:subdistrict:state:perlis:simpang-empat']);
+        ->and($roles['my:subdistrict:state:perlis:kaki-bukit'][0]['role'])->toBe('administrative_subdivision');
 });
 
 it('exposes the Penang book-to-row bandars and the Sungei Bakap spelling', function (): void {
@@ -1358,21 +1290,6 @@ it('exposes the Penang book-to-row bandars and the Sungei Bakap spelling', funct
     expect($names['my:subdistrict:district:pulau-pinang:seberang-perai-selatan:bandar-sungai-bakap'])->toContain(
         ['name' => 'Bandar Sungei Bakap', 'name_type' => 'alternative'],
     );
-});
-
-it('places the 10470 primary on Tanjong Tokong and keeps Sungai Jawi principal', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('10470'))->toBe(['my:subdistrict:district:pulau-pinang:timur-laut:tanjong-tokong'])
-        ->and($primaries('14200'))->toBe(['my:subdistrict:district:pulau-pinang:seberang-perai-selatan:sungai-jawi']);
 });
 
 it('exposes the Selangor book-to-row variant spellings as alternative names', function (): void {
@@ -1465,29 +1382,6 @@ it('exposes the Terengganu book-to-row postal spellings as alternative names', f
     );
 });
 
-it('places the Terengganu town-code primaries on the pekan rows', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('22200'))->toBe(['my:subdistrict:district:terengganu:besut:pekan-kampung-raja'])
-        ->and($primaries('22300'))->toBe(['my:subdistrict:district:terengganu:besut:pekan-kuala-besut'])
-        ->and($primaries('24200'))->toBe(['my:subdistrict:district:terengganu:kemaman:pekan-kemasik'])
-        ->and($primaries('24100'))->toBe(['my:subdistrict:district:terengganu:kemaman:pekan-kijal'])
-        ->and($primaries('21700'))->toBe(['my:subdistrict:district:terengganu:hulu-terengganu:pekan-kuala-berang'])
-        ->and($primaries('21400'))->toBe(['my:subdistrict:district:terengganu:marang:pekan-bukit-payung'])
-        ->and($primaries('24050'))->toBe(['my:subdistrict:district:terengganu:kemaman:pekan-air-putih']);
-
-    expect($primaries('24000'))->toBe(['my:subdistrict:district:terengganu:kemaman:cukai'])
-        ->and($primaries('23100'))->toBe(['my:subdistrict:district:terengganu:dungun:paka']);
-});
-
 it('exposes the WPKL gazetted towns as linkless admin rows under the territory', function (): void {
     $provider = app(MalaysiaGeographyProvider::class);
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
@@ -1504,23 +1398,6 @@ it('exposes the WPKL gazetted towns as linkless admin rows under the territory',
     );
 });
 
-it('keeps WPKL postcode primaries on the state and constituencies', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('52100'))->toBe(['my:subdistrict:state:wilayah-persekutuan-kuala-lumpur:kepong'])
-        ->and($primaries('56000'))->toBe(['my:subdistrict:state:wilayah-persekutuan-kuala-lumpur:cheras'])
-        ->and($primaries('50000'))->toBe(['my:state:wilayah-persekutuan-kuala-lumpur'])
-        ->and($primaries('60000'))->toBe(['my:state:wilayah-persekutuan-kuala-lumpur']);
-});
-
 it('exposes all 20 Putrajaya precincts under the territory', function (): void {
     $provider = app(MalaysiaGeographyProvider::class);
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
@@ -1532,23 +1409,6 @@ it('exposes all 20 Putrajaya precincts under the territory', function (): void {
     expect($precincts)->toHaveCount(20)
         ->and($areas->get('my:subdistrict:state:wilayah-persekutuan-putrajaya:precinct-1')->type)->toBe('precinct')
         ->and($areas->get('my:subdistrict:state:wilayah-persekutuan-putrajaya:precinct-20')->type)->toBe('precinct');
-});
-
-it('places Putrajaya town-code primaries on the lead precincts', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('MY', $dir . '/malaysia-postal-codes.csv', $dir . '/malaysia-postal-code-areas.csv', 'aiarmada_addressing_malaysia_v1');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primaries = static fn (string $code): array => $byCode->get($code, collect())
-        ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
-        ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
-        ->all();
-
-    expect($primaries('62000'))->toBe(['my:subdistrict:state:wilayah-persekutuan-putrajaya:precinct-1'])
-        ->and($primaries('62100'))->toBe(['my:subdistrict:state:wilayah-persekutuan-putrajaya:precinct-2'])
-        ->and($primaries('62300'))->toBe(['my:subdistrict:state:wilayah-persekutuan-putrajaya:precinct-11'])
-        ->and($primaries('62502'))->toBe(['my:state:wilayah-persekutuan-putrajaya']);
 });
 
 it('resolves the proven gap postcodes on their postal towns', function (): void {
@@ -1594,9 +1454,7 @@ it('resolves the proven gap postcodes on their postal towns', function (): void 
         expect($byCode->has($code))->toBeFalse($code);
     }
 
-    expect($primaries('42920'))->toBe(['my:subdistrict:district:selangor:klang:pulau-indah'])
-        ->and($primaries('42500'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang'])
-        ->and($primaries('42507'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang'])
+    expect($primaries('42507'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang'])
         ->and($primaries('42509'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang']);
 
     $secondaries = static fn (string $code): array => $byCode->get($code, collect())

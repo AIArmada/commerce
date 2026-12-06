@@ -558,8 +558,20 @@ it('encodes mailto local parts without creating header or fragment delimiters', 
     $method->value = 'person?subject=test@example.com';
     $method->normalized_value = $method->value;
 
-    expect((new BuildContactLinksAction)->execute([$method])->mailtoUrl)
-        ->toBe('mailto:person%3Fsubject%3Dtest@example.com');
+    $ordinary = new ContactMethod;
+    $ordinary->type = 'email';
+    $ordinary->value = 'admin@example.com';
+    $ordinary->normalized_value = $ordinary->value;
+
+    $links = (new BuildContactLinksAction)->execute([$method, $ordinary]);
+
+    expect($links->mailtoUrl)->toBe('mailto:person%3Fsubject%3Dtest@example.com')
+        ->and($links->links['email'])->toBe([
+            'mailto:person%3Fsubject%3Dtest@example.com',
+            'mailto:admin@example.com',
+        ]);
+
+    expect((new BuildContactLinksAction)->execute([$ordinary])->mailtoUrl)->toBe('mailto:admin@example.com');
 });
 
 it('rolls back a parent cascade when a contact or social profile refuses deletion', function (string $target): void {

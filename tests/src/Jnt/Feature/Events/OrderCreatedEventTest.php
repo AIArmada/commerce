@@ -6,7 +6,7 @@ use AIArmada\Jnt\Data\OrderData;
 use AIArmada\Jnt\Events\OrderCreatedEvent;
 use Illuminate\Support\Facades\Event;
 
-test('OrderCreatedEvent → it exposes order data', function (): void {
+test('OrderCreatedEvent exposes and serializes order data', function (): void {
     $orderData = new OrderData(
         orderId: 'ORDER123',
         trackingNumber: 'TRACK456',
@@ -19,6 +19,14 @@ test('OrderCreatedEvent → it exposes order data', function (): void {
         ->and($event->getOrderId())->toBe('ORDER123')
         ->and($event->getTrackingNumber())->toBe('TRACK456')
         ->and($event->hasTrackingNumber())->toBeTrue();
+
+    $array = $event->toArray();
+
+    expect($array)->toMatchArray([
+        'txlogisticId' => 'ORDER123',
+        'billCode' => 'TRACK456',
+        'sortingCode' => 'SC789',
+    ]);
 });
 
 test('OrderCreatedEvent → it handles order without tracking number', function (): void {
@@ -33,22 +41,6 @@ test('OrderCreatedEvent → it handles order without tracking number', function 
         ->and($event->hasTrackingNumber())->toBeFalse();
 });
 
-test('OrderCreatedEvent → it converts to array', function (): void {
-    $orderData = new OrderData(
-        orderId: 'ORDER123',
-        trackingNumber: 'TRACK456',
-        sortingCode: 'SC789',
-    );
-
-    $event = new OrderCreatedEvent($orderData);
-    $array = $event->toArray();
-
-    expect($array)->toBeArray()
-        ->and($array['txlogisticId'])->toBe('ORDER123')
-        ->and($array['billCode'])->toBe('TRACK456')
-        ->and($array['sortingCode'])->toBe('SC789');
-});
-
 test('OrderCreatedEvent → it can be dispatched', function (): void {
     Event::fake();
 
@@ -56,5 +48,5 @@ test('OrderCreatedEvent → it can be dispatched', function (): void {
 
     OrderCreatedEvent::dispatch($orderData);
 
-    Event::assertDispatched(OrderCreatedEvent::class);
+    Event::assertDispatched(OrderCreatedEvent::class, fn (OrderCreatedEvent $event): bool => $event->order === $orderData);
 });

@@ -10,19 +10,23 @@ beforeEach(function (): void {
 });
 
 describe('BatchRateLimiter', function (): void {
-    it('processes all items in batch', function (): void {
-        $items = [1, 2, 3, 4, 5];
+    it('processes keyed items in iteration order', function (): void {
+        $items = ['a' => 1, 'b' => 2, 'c' => 3, 'd' => 4, 'e' => 5];
+        $processedOrder = [];
 
         $results = BatchRateLimiter::make()
             ->keyPrefix('shipping:test')
             ->maxAttempts(100)
+            ->execute($items, function ($item) use (&$processedOrder) {
+                $processedOrder[] = $item;
 
-            ->execute($items, fn ($item) => $item * 2, 'process');
+                return $item * 2;
+            }, 'process');
 
-        expect($results)->toHaveCount(5);
-        expect($results[0]['success'])->toBeTrue();
-        expect($results[0]['result'])->toBe(2);
-        expect($results[4]['result'])->toBe(10);
+        expect(array_keys($results))->toBe(['a', 'b', 'c', 'd', 'e'])
+            ->and($processedOrder)->toBe([1, 2, 3, 4, 5])
+            ->and($results['a']['success'])->toBeTrue()
+            ->and(array_column($results, 'result'))->toBe([2, 4, 6, 8, 10]);
     });
 
     it('captures errors for failed items', function (): void {
@@ -43,17 +47,6 @@ describe('BatchRateLimiter', function (): void {
         expect($results[1]['success'])->toBeFalse();
         expect($results[1]['error'])->toBe('Item 2 failed');
         expect($results[2]['success'])->toBeTrue();
-    });
-
-    it('preserves array keys', function (): void {
-        $items = ['a' => 1, 'b' => 2, 'c' => 3];
-
-        $results = BatchRateLimiter::make()
-            ->keyPrefix('shipping:test')
-            ->maxAttempts(100)
-            ->execute($items, fn ($item) => $item, 'process');
-
-        expect($results)->toHaveKeys(['a', 'b', 'c']);
     });
 
     it('reports excess operations without invoking their callbacks or waiting', function (): void {
@@ -78,22 +71,5 @@ describe('BatchRateLimiter', function (): void {
             ->execute([], fn ($item) => $item, 'process');
 
         expect($results)->toBeEmpty();
-    });
-
-    it('preserves iteration order', function (): void {
-        $items = range(1, 10);
-        $processedOrder = [];
-
-        BatchRateLimiter::make()
-            ->keyPrefix('shipping:test')
-            ->maxAttempts(100)
-
-            ->execute($items, function ($item) use (&$processedOrder) {
-                $processedOrder[] = $item;
-
-                return $item;
-            }, 'process');
-
-        expect($processedOrder)->toBe(range(1, 10));
     });
 });

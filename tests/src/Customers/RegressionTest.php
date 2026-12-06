@@ -226,7 +226,7 @@ describe('user profile uniqueness', function (): void {
         expect($profileA->getKey())->not->toBe($profileB->getKey());
     });
 
-    it('returns the existing profile when getOrCreate races a duplicate', function (): void {
+    it('returns the existing profile on repeated getOrCreate calls', function (): void {
         $owner = CustomersTestOwner::query()->create(['name' => 'Owner']);
 
         $user = RepairTestUser::query()->create([
@@ -406,8 +406,8 @@ describe('bounded segment operations', function (): void {
             'accepts_marketing' => true,
         ]);
 
-        expect($segment->countMatchingCustomers())->toBe($segment->getMatchingCustomers()->count())
-            ->and($segment->countMatchingCustomers())->toBeGreaterThanOrEqual(1);
+        expect($segment->countMatchingCustomers())->toBe(1)
+            ->and($segment->getMatchingCustomers()->count())->toBe(1);
     });
 });
 
@@ -489,12 +489,15 @@ describe('narrowed customer fillable', function (): void {
             ->and($customer->metadata)->toBeNull();
     });
 
-    it('still stamps marketing consent timestamps through opt-in and opt-out', function (): void {
+    it('defaults to no marketing consent and stamps opt-in and opt-out timestamps', function (): void {
         $customer = Customer::query()->create([
             'first_name' => 'Consent',
             'last_name' => 'Stamps',
             'status' => CustomerStatus::Active,
         ]);
+
+        expect($customer->accepts_marketing)->toBeFalse()
+            ->and($customer->fresh()?->accepts_marketing)->toBeFalse();
 
         $customer = app(SaveCustomerDetails::class)->update($customer, ['accepts_marketing' => true]);
 
@@ -693,20 +696,6 @@ describe('slug conflict handling', function (): void {
             $armed = false;
         }
     });
-});
-
-describe('marketing default and customer indexes', function (): void {
-    it('defaults new customers to no marketing consent', function (): void {
-        $customer = Customer::query()->create([
-            'first_name' => 'Default',
-            'last_name' => 'Consent',
-            'status' => CustomerStatus::Active,
-        ]);
-
-        expect($customer->accepts_marketing)->toBeFalse()
-            ->and($customer->fresh()?->accepts_marketing)->toBeFalse();
-    });
-
 });
 
 describe('reactivation clears deactivated_at', function (): void {

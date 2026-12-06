@@ -11,24 +11,12 @@ use Illuminate\Support\Facades\Schema;
 
 abstract class InventoryTestCase extends TestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-    }
-
     protected function getPackageProviders($app): array
     {
         $providers = parent::getPackageProviders($app);
         $providers[] = InventoryServiceProvider::class;
 
         return $providers;
-    }
-
-    protected function defineDatabaseMigrations(): void
-    {
-        parent::defineDatabaseMigrations();
-
-        $this->loadMigrationsFrom(__DIR__ . '/../../../packages/inventory/database/migrations');
     }
 
     protected function setUpDatabase(): void

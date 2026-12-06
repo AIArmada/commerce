@@ -10,18 +10,13 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Governance\Actions\DefaultEventSubmissionConverter;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
 
-it('creates an event in draft status', function (): void {
-    $event = Event::factory()->create();
-
-    expect($event->status->getValue())->toBe(Event::DRAFT);
-});
-
-it('creates an event with an occurrence', function (): void {
+it('creates a draft event with an occurrence', function (): void {
     $event = Event::factory()->create();
     $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
 
-    expect($event->occurrences)->toHaveCount(1);
-    expect($occurrence->event_id)->toBe($event->id);
+    expect($event->fresh()->status->getValue())->toBe(Event::DRAFT)
+        ->and($event->occurrences()->pluck('id')->all())->toBe([$occurrence->getKey()])
+        ->and($occurrence->fresh()->event_id)->toBe($event->id);
 });
 
 it('normalizes submission content when converting a submission', function (): void {
@@ -75,16 +70,6 @@ it('creates an event with owner polymorphic reference', function (): void {
 
     expect($event->owner_type)->toBe($owner->getMorphClass())
         ->and($event->owner_id)->toBe((string) $owner->getKey());
-});
-
-it('publishes event using lifecycle workflow', function (): void {
-    $event = Event::factory()->create(['status' => 'scheduled']);
-
-    app(EventLifecycleWorkflow::class)->publish((string) $event->getKey());
-    $event->refresh();
-
-    expect($event->status->getValue())->toBe(Event::PUBLISHED);
-    expect($event->published_at)->not->toBeNull();
 });
 
 it('cancels event and creates change log', function (): void {

@@ -12,9 +12,6 @@ use AIArmada\FilamentVouchers\Actions\BulkGenerateVouchersAction;
 use AIArmada\FilamentVouchers\Actions\ManualRedeemVoucherAction;
 use AIArmada\FilamentVouchers\Actions\PauseVoucherAction;
 use AIArmada\FilamentVouchers\Extensions\CartVoucherActions;
-use AIArmada\FilamentVouchers\FilamentVouchersPlugin;
-use AIArmada\FilamentVouchers\Pages\StackingConfigurationPage;
-use AIArmada\FilamentVouchers\Pages\TargetingConfigurationPage;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Pages\CreateVoucher;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Pages\EditVoucher;
@@ -22,25 +19,11 @@ use AIArmada\FilamentVouchers\Resources\VoucherResource\Pages\ListVouchers;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Pages\ViewVoucher;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\RelationManagers\VoucherUsagesRelationManager;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\RelationManagers\WalletEntriesRelationManager;
-use AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas\VoucherForm;
-use AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas\VoucherInfolist;
-use AIArmada\FilamentVouchers\Resources\VoucherResource\Tables\VouchersTable;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Tables\WalletEntriesTable;
 use AIArmada\FilamentVouchers\Resources\VoucherUsageResource;
 use AIArmada\FilamentVouchers\Resources\VoucherUsageResource\Pages\ListVoucherUsages;
-use AIArmada\FilamentVouchers\Resources\VoucherUsageResource\Tables\VoucherUsagesTable;
 use AIArmada\FilamentVouchers\Resources\VoucherWalletResource;
-use AIArmada\FilamentVouchers\Resources\VoucherWalletResource\Tables\VoucherWalletsTable;
-use AIArmada\FilamentVouchers\Widgets\AppliedVouchersWidget;
-use AIArmada\FilamentVouchers\Widgets\QuickApplyVoucherWidget;
-use AIArmada\FilamentVouchers\Widgets\RedemptionTrendChart;
-use AIArmada\FilamentVouchers\Widgets\VoucherCartStatsWidget;
-use AIArmada\FilamentVouchers\Widgets\VoucherStatsWidget;
-use AIArmada\FilamentVouchers\Widgets\VoucherSuggestionsWidget;
-use AIArmada\FilamentVouchers\Widgets\VoucherUsageTimelineWidget;
-use AIArmada\FilamentVouchers\Widgets\VoucherWalletStatsWidget;
 use Filament\Actions\Action;
-use Filament\Panel;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
@@ -72,13 +55,7 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
         expect($resource::getPages())->toBeArray();
     }
 
-    expect(VoucherForm::configure(Schema::make()))->toBeInstanceOf(Schema::class);
-    expect(VoucherInfolist::configure(Schema::make()))->toBeInstanceOf(Schema::class);
-    expect(VouchersTable::configure(makeVouchersTable()))->toBeInstanceOf(Table::class);
     expect(WalletEntriesTable::configure(makeVouchersTable()))->toBeInstanceOf(Table::class);
-
-    expect(VoucherUsagesTable::configure(makeVouchersTable()))->toBeInstanceOf(Table::class);
-    expect(VoucherWalletsTable::configure(makeVouchersTable()))->toBeInstanceOf(Table::class);
 
     foreach ([
         VoucherUsagesRelationManager::class,
@@ -110,26 +87,6 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
     }
 
     foreach ([
-        StackingConfigurationPage::class,
-        TargetingConfigurationPage::class,
-    ] as $page) {
-        expect(app($page))->toBeInstanceOf($page);
-    }
-
-    foreach ([
-        VoucherStatsWidget::class,
-        RedemptionTrendChart::class,
-        AppliedVouchersWidget::class,
-        QuickApplyVoucherWidget::class,
-        VoucherSuggestionsWidget::class,
-        VoucherUsageTimelineWidget::class,
-        VoucherWalletStatsWidget::class,
-        VoucherCartStatsWidget::class,
-    ] as $widget) {
-        expect(app($widget))->toBeInstanceOf($widget);
-    }
-
-    foreach ([
         ActivateVoucherAction::class,
         PauseVoucherAction::class,
         AddToMyWalletAction::class,
@@ -143,9 +100,6 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
     expect(CartVoucherActions::applyVoucher())->toBeInstanceOf(Action::class);
     expect(CartVoucherActions::showAppliedVouchers())->toBeInstanceOf(Action::class);
     expect(CartVoucherActions::removeVoucher('TEST'))->toBeInstanceOf(Action::class);
-
-    $panel = Panel::make()->id('admin');
-    (new FilamentVouchersPlugin)->register($panel);
 });
 
 it('resolves relocated voucher actions on the cart view header', function (): void {

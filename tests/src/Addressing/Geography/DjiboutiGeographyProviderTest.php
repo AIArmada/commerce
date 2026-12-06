@@ -7,7 +7,7 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Geography\Djibouti\DjiboutiGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 20 sub-prefectures under regions with parent links', function (): void {
+it('ships 20 sub-prefectures with verified parent links and town spellings', function (): void {
     $areas = app(DjiboutiGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -25,10 +25,6 @@ it('ships 20 sub-prefectures under regions with parent links', function (): void
         // placement, UPU 77601 routing, GeoNames admin1 DJ-05, Sagallo).
         ->and($byId->get('dj:subprefecture:lac-assal')->parentSourceId)->toBe('dj:region:tadjourah')
         ->and($byId->get('dj:subprefecture:adailou')->parentSourceId)->toBe('dj:region:tadjourah');
-});
-
-it('uses the verified town-article spellings', function (): void {
-    $byId = app(DjiboutiGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     expect($byId->get('dj:subprefecture:adailou')->name)->toBe('Adailou')
         ->and($byId->get('dj:subprefecture:lac-assal')->name)->toBe('Lac Assal')

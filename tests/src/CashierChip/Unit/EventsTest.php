@@ -14,56 +14,28 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 
 uses(CashierChipTestCase::class);
 
-it('can create payment succeeded event', function (): void {
+it('preserves billable and purchase payloads on payment events', function (): void {
     $billable = new User(['id' => 1, 'name' => 'Test']);
-    $purchase = ['id' => 'test-purchase'];
+    $paid = ['id' => 'test-purchase'];
+    $failed = ['id' => 'test-purchase', 'error' => 'declined'];
 
-    $event = new PaymentSucceeded($billable, $purchase);
-
-    expect($event->billable)->toBe($billable);
-    expect($event->purchase)->toBe($purchase);
+    foreach ([new PaymentSucceeded($billable, $paid), new PaymentFailed($billable, $failed)] as $event) {
+        expect($event->billable)->toBe($billable)
+            ->and($event->purchase)->toBe($event instanceof PaymentSucceeded ? $paid : $failed);
+    }
 });
 
-it('can create payment failed event', function (): void {
-    $billable = new User(['id' => 1, 'name' => 'Test']);
-    $purchase = ['id' => 'test-purchase', 'error' => 'declined'];
-
-    $event = new PaymentFailed($billable, $purchase);
-
-    expect($event->billable)->toBe($billable);
-    expect($event->purchase)->toBe($purchase);
-});
-
-it('can create subscription created event', function (): void {
+it('preserves subscription references and renewal outcomes on subscription events', function (): void {
     $subscription = new RecordReference('subscription', 'test-sub-id');
+    $created = new SubscriptionCreated($subscription);
+    $canceled = new SubscriptionCanceled($subscription);
+    $failed = new SubscriptionRenewalFailed($subscription, 'Payment declined');
+    $renewed = new SubscriptionRenewed($subscription, 'test-purchase');
 
-    $event = new SubscriptionCreated($subscription);
+    foreach ([$created, $canceled, $failed, $renewed] as $event) {
+        expect($event->subscription)->toBe($subscription);
+    }
 
-    expect($event->subscription)->toBe($subscription);
-});
-
-it('can create subscription canceled event', function (): void {
-    $subscription = new RecordReference('subscription', 'test-sub-id');
-
-    $event = new SubscriptionCanceled($subscription);
-
-    expect($event->subscription)->toBe($subscription);
-});
-
-it('can create subscription renewal failed event', function (): void {
-    $subscription = new RecordReference('subscription', 'test-sub-id');
-    $event = new SubscriptionRenewalFailed($subscription, 'Payment declined');
-
-    expect($event->subscription)->toBe($subscription);
-    expect($event->reason)->toBe('Payment declined');
-});
-
-it('can create subscription renewed event', function (): void {
-    $subscription = new RecordReference('subscription', 'test-sub-id');
-    $purchaseId = 'test-purchase';
-
-    $event = new SubscriptionRenewed($subscription, $purchaseId);
-
-    expect($event->subscription)->toBe($subscription);
-    expect($event->purchaseId)->toBe($purchaseId);
+    expect($failed->reason)->toBe('Payment declined')
+        ->and($renewed->purchaseId)->toBe('test-purchase');
 });

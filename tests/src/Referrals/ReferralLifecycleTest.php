@@ -162,7 +162,7 @@ it('rejects a self-invite when the host supplies the referrer contact', function
         ->toThrow(LogicException::class, 'cannot invite their own contact');
 });
 
-it('rejects acceptance with a different contact and leaves the invite pending', function (): void {
+it('rejects acceptance with a different contact or by the referrer and leaves the invite pending', function (): void {
     $owner = $this->newOwner();
     $referrer = User::factory()->create();
     $invitee = User::factory()->create();
@@ -173,15 +173,8 @@ it('rejects acceptance with a different contact and leaves the invite pending', 
         ->toThrow(ReferralInviteNotFoundException::class);
 
     expect($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
-});
 
-it('rejects acceptance by the referrer morph and leaves the invite pending', function (): void {
-    $owner = $this->newOwner();
-    $referrer = User::factory()->create();
-    $program = $this->newProgram($owner);
-    $created = $this->newInvite($owner, $program, $referrer, 'other.contact@example.com');
-
-    expect(fn () => $this->acceptInvite($owner, (string) $created->token, $referrer, 'other.contact@example.com'))
+    expect(fn () => $this->acceptInvite($owner, (string) $created->token, $referrer, 'addressed@example.com'))
         ->toThrow(ReferralInviteNotFoundException::class);
 
     expect($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
@@ -952,11 +945,10 @@ it('authorizes affiliates policies only for the exact pending referral reward', 
         new AffiliateAwardProposal($key, 1300, 'MYR', ReferralRewardStatus::class, 'registration:affiliate-policy', (string) $reward->invite_id),
     ));
 
-    $canonicalRecipient = $recipient;
     $forgedRecipient = new AwardRecipient(
-        $canonicalRecipient->id,
-        $canonicalRecipient->morphType,
-        $canonicalRecipient->connectionName,
+        $recipient->id,
+        $recipient->morphType,
+        $recipient->connectionName,
         $owner->getMorphClass(),
         (string) $owner->getKey(),
     );
@@ -1009,26 +1001,6 @@ it('delegates fulfilment and reversal to the bound rail only once', function ():
         ->and($rail->reverseCalls)->toBe(1)
         ->and($fulfilledReplay->external_reference)->toBe('fake-rail-reference')
         ->and($reversedReplay->status)->toBe(ReferralRewardStatus::Reversed);
-});
-
-it('expires due invites and leaves future invites pending', function (): void {
-    $start = CarbonImmutable::parse('2026-03-01 12:00:00 UTC');
-    CarbonImmutable::setTestNow($start);
-    $owner = $this->newOwner();
-    $referrer = User::factory()->create();
-    $dueProgram = $this->newProgram($owner, ['invite_expiry_days' => 1]);
-    $futureProgram = $this->newProgram($owner, ['invite_expiry_days' => 30]);
-    $dueInvitee = User::factory()->create(['email' => 'due@example.com']);
-    $futureInvitee = User::factory()->create(['email' => 'future@example.com']);
-    $due = $this->newInvite($owner, $dueProgram, $referrer, $dueInvitee->email);
-    CarbonImmutable::setTestNow($start->addDays(1));
-    $future = $this->newInvite($owner, $futureProgram, $referrer, $futureInvitee->email);
-    CarbonImmutable::setTestNow($start->addDays(2));
-
-    Artisan::call('referrals:expire-invites');
-
-    expect($due->invite->fresh()->status)->toBe(ReferralInviteStatus::Expired)
-        ->and($future->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
 });
 
 it('expires due invites across tenants when referral owner scoping is disabled', function (): void {

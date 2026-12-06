@@ -15,7 +15,7 @@ beforeEach(function (): void {
     config()->set('events.owner.enabled', true);
 });
 
-it('records a headcount log for an open-door event', function (): void {
+it('records a headcount log for an open-door event and enforces the minimum count', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->freeOpenDoor()->published()->create();
         $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
@@ -30,12 +30,19 @@ it('records a headcount log for an open-door event', function (): void {
 
         $log = EventHeadcountLog::query()->findOrFail($logId);
 
-        expect($log->exists)->toBeTrue();
         expect($log->event_id)->toBe($event->id);
         expect($log->event_occurrence_id)->toBe($occurrence->id);
         expect($log->count)->toBe(50);
         expect($log->interval_label)->toBe('10:00-10:15');
         expect($log->notes)->toBe('Peak crowd');
+
+        $minimumId = app(RecordHeadcountLogAction::class)->execute(
+            'occurrence',
+            (string) $occurrence->getKey(),
+            count: 0,
+        );
+
+        expect(EventHeadcountLog::query()->findOrFail($minimumId)->count)->toBe(1);
     });
 });
 
@@ -64,21 +71,6 @@ it('throws when open door mode is not headcount', function (): void {
             count: 1,
         );
     }))->toThrow(WrongOpenDoorModeException::class);
-});
-
-it('enforces minimum count of 1', function (): void {
-    OwnerContext::withOwner(null, function (): void {
-        $event = Event::factory()->freeOpenDoor()->published()->create();
-        $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
-
-        $logId = app(RecordHeadcountLogAction::class)->execute(
-            'occurrence',
-            (string) $occurrence->getKey(),
-            count: 0,
-        );
-
-        expect(EventHeadcountLog::query()->findOrFail($logId)->count)->toBe(1);
-    });
 });
 
 it('rejects cancelled headcount persistence', function (): void {

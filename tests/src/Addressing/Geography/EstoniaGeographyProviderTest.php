@@ -5,21 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Estonia\EstoniaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('exposes corrected Estonian municipality names', function (): void {
-    $areas = app(EstoniaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('ee:rural_municipality:noo')->name)->toBe('Nõo')
-        ->and($areas->get('ee:rural_municipality:noo')->code)->toBe('528')
-        ->and($areas->get('ee:rural_municipality:pohja-parnumaa')->name)->toBe('Põhja-Pärnumaa')
-        ->and($areas->get('ee:rural_municipality:pohja-parnumaa')->code)->toBe('637')
-        ->and($areas->get('ee:rural_municipality:pohja-parnumaa')->type)->toBe('rural_municipality')
-        ->and($areas->get('ee:rural_municipality:poltsamaa')->name)->toBe('Põltsamaa')
-        ->and($areas->get('ee:rural_municipality:joelahtme')->name)->toBe('Jõelähtme')
-        ->and($areas->get('ee:rural_municipality:joelahtme')->code)->toBe('245')
-        ->and($areas->has('ee:rural_municipality:pohja-parnu'))->toBeFalse();
-});
-
-it('ships 15 EHAK counties with 78 post-merger municipalities', function (): void {
+it('ships 15 EHAK counties and 78 municipalities with verified names, codes and parents', function (): void {
     $areas = app(EstoniaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
@@ -42,10 +28,16 @@ it('ships 15 EHAK counties with 78 post-merger municipalities', function (): voi
         ->and($l2->where('parentSourceId', 'ee:county:rapla'))->toHaveCount(4)
         ->and($l2->where('parentSourceId', 'ee:county:viljandi'))->toHaveCount(4)
         ->and($l2->where('parentSourceId', 'ee:county:hiiu'))->toHaveCount(1);
-});
 
-it('pins the B11 current-EHAK municipality codes', function (): void {
-    $areas = app(EstoniaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
+    expect($byId->get('ee:rural_municipality:noo')->name)->toBe('Nõo')
+        ->and($byId->get('ee:rural_municipality:noo')->code)->toBe('528')
+        ->and($byId->get('ee:rural_municipality:pohja-parnumaa')->name)->toBe('Põhja-Pärnumaa')
+        ->and($byId->get('ee:rural_municipality:pohja-parnumaa')->code)->toBe('637')
+        ->and($byId->get('ee:rural_municipality:pohja-parnumaa')->type)->toBe('rural_municipality')
+        ->and($byId->get('ee:rural_municipality:poltsamaa')->name)->toBe('Põltsamaa')
+        ->and($byId->get('ee:rural_municipality:joelahtme')->name)->toBe('Jõelähtme')
+        ->and($byId->get('ee:rural_municipality:joelahtme')->code)->toBe('245')
+        ->and($byId->has('ee:rural_municipality:pohja-parnu'))->toBeFalse();
 
     $fixed = [
         'ee:rural_municipality:laane-harju' => '431',
@@ -61,13 +53,13 @@ it('pins the B11 current-EHAK municipality codes', function (): void {
     ];
 
     foreach ($fixed as $id => $code) {
-        expect($areas->get($id)->code)->toBe($code);
+        expect($byId->get($id)->code)->toBe($code);
     }
 
-    expect($areas->get('ee:rural_municipality:kiili')->code)->toBe('305')
-        ->and($areas->get('ee:rural_municipality:saku')->code)->toBe('719')
-        ->and($areas->get('ee:urban_municipality:narva')->code)->toBe('511')
-        ->and($areas->get('ee:urban_municipality:tallinn')->code)->toBe('784');
+    expect($byId->get('ee:rural_municipality:kiili')->code)->toBe('305')
+        ->and($byId->get('ee:rural_municipality:saku')->code)->toBe('719')
+        ->and($byId->get('ee:urban_municipality:narva')->code)->toBe('511')
+        ->and($byId->get('ee:urban_municipality:tallinn')->code)->toBe('784');
 });
 
 it('bundles the B11-verified 5481-code overlay with 17 duals', function (): void {

@@ -11,7 +11,6 @@ use AIArmada\Events\Features\Governance\Actions\ApproveAssignmentRequestAction;
 use AIArmada\Events\Features\Governance\Actions\CancelAssignmentRequestAction;
 use AIArmada\Events\Features\Governance\Actions\RejectAssignmentRequestAction;
 use AIArmada\Events\Features\Governance\Actions\SubmitAssignmentRequestAction;
-use AIArmada\Events\Features\Governance\Models\EventManagementAssignment;
 use AIArmada\Events\Features\Governance\Models\EventManagementAssignmentRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -49,8 +48,9 @@ test('assignment requests can be submitted only once while pending', function ()
 
     $request = $action->handle($manageable, $requestor, 'Please grant access.');
 
-    expect($request)->toBeInstanceOf(EventManagementAssignmentRequest::class)
-        ->and($request->status)->toBe(AssignmentRequestStatus::Pending)
+    $request->refresh();
+
+    expect($request->status)->toBe(AssignmentRequestStatus::Pending)
         ->and($request->manageable_id)->toBe($manageable->getKey())
         ->and($request->requestor_id)->toBe($requestor->getKey());
 
@@ -71,8 +71,9 @@ test('assignment requests can be approved and rejected with timestamps', functio
     $approvedRequest = $submitAction->handle($manageable, $requestor, 'Approve this person.');
     $assignment = $approveAction->handle($approvedRequest, $reviewer, 'lead', 'Approved.');
 
-    expect($assignment)->toBeInstanceOf(EventManagementAssignment::class)
-        ->and($assignment->manageable_id)->toBe($manageable->getKey())
+    $assignment->refresh();
+
+    expect($assignment->manageable_id)->toBe($manageable->getKey())
         ->and($assignment->manager_id)->toBe($requestor->getKey())
         ->and($assignment->role)->toBe('lead');
 

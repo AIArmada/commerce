@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Guatemala\GuatemalaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 22 departments with 340 municipalities under department parents', function (): void {
+it('ships 22 departments and 340 municipalities with verified names and parents', function (): void {
     $areas = app(GuatemalaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
@@ -20,11 +20,6 @@ it('ships 22 departments with 340 municipalities under department parents', func
         ->and($byId->get('gt:department:sacatepequez')->code)->toBe('03')
         ->and($byId->get('gt:department:peten')->code)->toBe('17')
         ->and($byId->get('gt:department:jutiapa')->code)->toBe('22');
-});
-
-it('pins the B19 municipality renames with the old slug retired', function (): void {
-    $areas = app(GuatemalaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('gt:municipality:antigua')->name)->toBe('Antigua Guatemala')
         ->and($byId->get('gt:municipality:antigua')->parentSourceId)->toBe('gt:department:sacatepequez')

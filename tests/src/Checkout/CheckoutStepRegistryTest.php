@@ -9,30 +9,15 @@ use AIArmada\Checkout\Runtime\CheckoutStepInterface;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 
 describe('CheckoutStepRegistry', function (): void {
-    it('can register a step', function (): void {
+    it('registers steps and returns false or null for unknown identifiers', function (): void {
         $registry = new CheckoutStepRegistry;
         $step = createMockStep('test_step', 'Test Step');
-
         $registry->register('test_step', $step);
 
         expect($registry->has('test_step'))->toBeTrue()
-            ->and($registry->get('test_step'))->toBe($step);
-    });
-
-    it('can check if step exists', function (): void {
-        $registry = new CheckoutStepRegistry;
-        $step = createMockStep('test_step', 'Test Step');
-
-        $registry->register('test_step', $step);
-
-        expect($registry->has('test_step'))->toBeTrue()
-            ->and($registry->has('nonexistent'))->toBeFalse();
-    });
-
-    it('returns null for nonexistent step', function (): void {
-        $registry = new CheckoutStepRegistry;
-
-        expect($registry->get('nonexistent'))->toBeNull();
+            ->and($registry->get('test_step'))->toBe($step)
+            ->and($registry->has('nonexistent'))->toBeFalse()
+            ->and($registry->get('nonexistent'))->toBeNull();
     });
 
     it('can get all registered steps', function (): void {
@@ -82,7 +67,7 @@ describe('CheckoutStepRegistry', function (): void {
             ->and($ordered[2]->getIdentifier())->toBe('step3');
     });
 
-    it('excludes disabled steps from ordered list', function (): void {
+    it('excludes disabled steps from ordered steps and enabled identifiers', function (): void {
         $registry = new CheckoutStepRegistry;
         $step1 = createMockStep('step1', 'Step 1');
         $step2 = createMockStep('step2', 'Step 2');
@@ -98,7 +83,8 @@ describe('CheckoutStepRegistry', function (): void {
 
         expect($ordered)->toHaveCount(2)
             ->and($ordered[0]->getIdentifier())->toBe('step1')
-            ->and($ordered[1]->getIdentifier())->toBe('step3');
+            ->and($ordered[1]->getIdentifier())->toBe('step3')
+            ->and(array_values($registry->getEnabledStepIdentifiers()))->toBe(['step1', 'step3']);
     });
 
     it('can set custom order', function (): void {
@@ -181,25 +167,6 @@ describe('CheckoutStepRegistry', function (): void {
 
         expect(fn () => $registry->insertBefore('nonexistent', 'step1', $step))
             ->toThrow(CheckoutStepException::class);
-    });
-
-    it('can get enabled step identifiers', function (): void {
-        $registry = new CheckoutStepRegistry;
-        $step1 = createMockStep('step1', 'Step 1');
-        $step2 = createMockStep('step2', 'Step 2');
-        $step3 = createMockStep('step3', 'Step 3');
-
-        $registry->register('step1', $step1);
-        $registry->register('step2', $step2);
-        $registry->register('step3', $step3);
-
-        $registry->disable('step2');
-
-        $identifiers = $registry->getEnabledStepIdentifiers();
-
-        expect($identifiers)->toContain('step1')
-            ->and($identifiers)->not->toContain('step2')
-            ->and($identifiers)->toContain('step3');
     });
 
     it('can get order', function (): void {

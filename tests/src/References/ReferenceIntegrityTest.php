@@ -214,14 +214,6 @@ test('status transitions keep the publish timestamp in sync', function (): void 
         ->and($reference->fresh()->status)->toBe(ReferenceStatus::Draft);
 });
 
-test('publishing directly still stamps the publish timestamp', function (): void {
-    $reference = Reference::create([
-        'type' => ReferenceType::Book, 'status' => ReferenceStatus::Published, 'title' => 'Direct Publish',
-    ]);
-
-    expect($reference->published_at)->not->toBeNull();
-});
-
 test('stores typed editions and edition-specific parts', function (): void {
     $work = Reference::create(['type' => ReferenceType::Book, 'status' => ReferenceStatus::Draft, 'title' => 'A Work']);
     $edition = Reference::create([

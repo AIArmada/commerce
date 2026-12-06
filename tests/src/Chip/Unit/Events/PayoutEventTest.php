@@ -38,14 +38,24 @@ describe('PayoutEvent base class', function (): void {
     }
 
     it('can create PayoutSuccess from payload', function (): void {
-        $payload = createPayoutPayload();
+        $payload = createPayoutPayload([
+            'id' => 'payout_xyz789',
+            'payment' => ['amount' => 75000, 'currency' => 'USD'],
+            'reference' => 'MY-PAYOUT-REF',
+            'client' => ['email' => 'jane@example.com', 'full_name' => 'Jane Smith'],
+        ]);
 
         $event = PayoutSuccess::fromPayload($payload);
 
         expect($event)->toBeInstanceOf(PayoutSuccess::class)
             ->and($event->payout)->toBeInstanceOf(PayoutData::class)
             ->and($event->payload)->toBe($payload)
-            ->and($event->eventType())->toBe(WebhookEventType::PayoutSuccess);
+            ->and($event->eventType())->toBe(WebhookEventType::PayoutSuccess)
+            ->and($event->getPayoutId())->toBe('payout_xyz789')
+            ->and($event->getAmount())->toBe(75000)
+            ->and($event->getCurrency())->toBe('USD')
+            ->and($event->getReference())->toBe('MY-PAYOUT-REF')
+            ->and($event->getRecipientName())->toBe('Jane Smith');
     });
 
     it('can create PayoutPending from payload', function (): void {
@@ -54,7 +64,8 @@ describe('PayoutEvent base class', function (): void {
         $event = PayoutPending::fromPayload($payload);
 
         expect($event)->toBeInstanceOf(PayoutPending::class)
-            ->and($event->eventType())->toBe(WebhookEventType::PayoutPending);
+            ->and($event->eventType())->toBe(WebhookEventType::PayoutPending)
+            ->and($event->getStatus())->toBe('pending');
     });
 
     it('can create PayoutFailed from payload', function (): void {
@@ -74,53 +85,6 @@ describe('PayoutEvent base class', function (): void {
             ->and($event->eventType())->toBe(WebhookEventType::PayoutFailed)
             ->and($event->getErrorMessage())->toBe('Insufficient funds')
             ->and($event->getErrorCode())->toBe('INSUFFICIENT_FUNDS');
-    });
-
-    it('provides correct getPayoutId', function (): void {
-        $payload = createPayoutPayload(['id' => 'payout_xyz789']);
-        $event = PayoutSuccess::fromPayload($payload);
-
-        expect($event->getPayoutId())->toBe('payout_xyz789');
-    });
-
-    it('provides correct getAmount', function (): void {
-        $payload = createPayoutPayload(['payment' => ['amount' => 75000]]);
-        $event = PayoutSuccess::fromPayload($payload);
-
-        expect($event->getAmount())->toBe(75000);
-    });
-
-    it('provides correct getCurrency', function (): void {
-        $payload = createPayoutPayload(['payment' => ['currency' => 'USD']]);
-        $event = PayoutSuccess::fromPayload($payload);
-
-        expect($event->getCurrency())->toBe('USD');
-    });
-
-    it('provides correct getStatus', function (): void {
-        $payload = createPayoutPayload(['status' => 'pending']);
-        $event = PayoutPending::fromPayload($payload);
-
-        expect($event->getStatus())->toBe('pending');
-    });
-
-    it('provides correct getReference', function (): void {
-        $payload = createPayoutPayload(['reference' => 'MY-PAYOUT-REF']);
-        $event = PayoutSuccess::fromPayload($payload);
-
-        expect($event->getReference())->toBe('MY-PAYOUT-REF');
-    });
-
-    it('provides correct getRecipientName', function (): void {
-        $payload = createPayoutPayload([
-            'client' => [
-                'email' => 'jane@example.com',
-                'full_name' => 'Jane Smith',
-            ],
-        ]);
-        $event = PayoutSuccess::fromPayload($payload);
-
-        expect($event->getRecipientName())->toBe('Jane Smith');
     });
 
     it('provides documented card details', function (): void {
@@ -149,7 +113,6 @@ describe('PayoutEvent base class', function (): void {
 
         expect($liveEvent->isTest())->toBeFalse();
     });
-
 });
 
 describe('PayoutFailed specific methods', function (): void {

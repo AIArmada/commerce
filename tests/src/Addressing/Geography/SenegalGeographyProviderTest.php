@@ -5,23 +5,20 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Senegal\SenegalGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('exposes corrected Senegalese region slugs and names', function (): void {
-    $areas = app(SenegalGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('sn:region:diourbel')->name)->toBe('Diourbel')
-        ->and($areas->get('sn:region:diourbel')->code)->toBe('DB')
-        ->and($areas->get('sn:region:tambacounda')->name)->toBe('Tambacounda')
-        ->and($areas->get('sn:region:tambacounda')->code)->toBe('TC')
-        ->and($areas->get('sn:region:thies')->name)->toBe('Thiès')
-        ->and($areas->get('sn:region:thies')->type)->toBe('region')
-        ->and($areas->has('sn:region:diourbel-region'))->toBeFalse()
-        ->and($areas->has('sn:region:tambacounda-region'))->toBeFalse()
-        ->and($areas->has('sn:region:thies-region'))->toBeFalse();
-});
-
-it('ships 46 departments under 14 regions with the Keur Massar split', function (): void {
+it('ships the Senegalese hierarchy with corrected region names and Keur Massar split', function (): void {
     $areas = app(SenegalGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
+    expect($byId->get('sn:region:diourbel')->name)->toBe('Diourbel')
+        ->and($byId->get('sn:region:diourbel')->code)->toBe('DB')
+        ->and($byId->get('sn:region:tambacounda')->name)->toBe('Tambacounda')
+        ->and($byId->get('sn:region:tambacounda')->code)->toBe('TC')
+        ->and($byId->get('sn:region:thies')->name)->toBe('Thiès')
+        ->and($byId->get('sn:region:thies')->type)->toBe('region')
+        ->and($byId->has('sn:region:diourbel-region'))->toBeFalse()
+        ->and($byId->has('sn:region:tambacounda-region'))->toBeFalse()
+        ->and($byId->has('sn:region:thies-region'))->toBeFalse();
+
     $l2 = $areas->where('level', 2);
 
     $expected = [

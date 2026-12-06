@@ -22,7 +22,7 @@ beforeEach(function (): void {
 });
 
 describe('ProcessChipWebhook', function (): void {
-    it('processes a paid purchase webhook', function (): void {
+    it('processes and stores a paid purchase webhook', function (): void {
         $payload = WebhookFactory::make()->paid()->toArray();
 
         $webhookCall = WebhookCall::create([
@@ -36,6 +36,15 @@ describe('ProcessChipWebhook', function (): void {
 
         Event::assertDispatched(PurchasePaid::class);
         Event::assertDispatched(WebhookReceived::class);
+
+        $webhook = Webhook::query()
+            ->withoutOwnerScope()
+            ->whereKey($webhookCall->getKey())
+            ->first();
+
+        expect($webhook)->not->toBeNull();
+        expect($webhook->event_type)->toBe($payload['event_type'] ?? '');
+        expect($webhook->status)->toBe('processed');
     });
 
     it('processes a created purchase webhook', function (): void {
@@ -88,27 +97,6 @@ describe('ProcessChipWebhook', function (): void {
         Event::assertDispatched(PaymentRefunded::class);
     });
 
-    it('stores webhook record on processing', function (): void {
-        $payload = WebhookFactory::make()->paid()->toArray();
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        $webhook = Webhook::query()
-            ->withoutOwnerScope()
-            ->whereKey($webhookCall->getKey())
-            ->first();
-
-        expect($webhook)->not->toBeNull();
-        expect($webhook->event_type)->toBe($payload['event_type'] ?? '');
-        expect($webhook->status)->toBe('processed');
-    });
 });
 
 describe('WebhookSimulatorDispatch', function (): void {

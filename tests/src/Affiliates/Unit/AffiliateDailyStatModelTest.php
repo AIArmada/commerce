@@ -37,6 +37,7 @@ describe('AffiliateDailyStat Model', function (): void {
         ]);
 
         expect($stat)->toBeInstanceOf(AffiliateDailyStat::class)
+            ->and($stat->getTable())->toBe('affiliate_daily_stats')
             ->and($stat->clicks)->toBe(100)
             ->and($stat->unique_clicks)->toBe(80)
             ->and($stat->conversions)->toBe(5)
@@ -227,10 +228,5 @@ describe('AffiliateDailyStat Model', function (): void {
         expect($stat->breakdown)->toBeArray()
             ->and($stat->breakdown['by_product'])->toBeArray()
             ->and($stat->breakdown['by_product']['SKU001'])->toBe(3);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $stat = new AffiliateDailyStat;
-        expect($stat->getTable())->toBe('affiliate_daily_stats');
     });
 });

@@ -33,23 +33,19 @@ describe('AffiliateOfferLink Model', function (): void {
                 ->forOffer($this->offer)
                 ->forAffiliateId((string) $this->affiliate->getKey())
                 ->withTarget('https://example.com/product')
-                ->create();
+                ->create(['metadata' => ['campaign' => 'summer_sale']]);
 
-            expect($link->id)->not->toBeEmpty();
+            expect($link->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
+            $link->refresh();
+            expect($link->metadata)->toBe(['campaign' => 'summer_sale']);
+            expect($link->offer)->toBeInstanceOf(AffiliateOffer::class);
+            expect($link->offer->id)->toBe($this->offer->id);
+            expect($link->link)->toBeInstanceOf(Link::class);
+            expect($link->link->id)->toBe($link->link_id);
             expect($link->offer_id)->toBe($this->offer->id);
             expect($link->affiliate_id)->toBe($this->affiliate->id);
             expect($link->link->destination_url)->toBe('https://example.com/product');
         });
-
-        test('uses uuid primary key', function (): void {
-            $link = AffiliateOfferLink::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->create();
-
-            expect($link->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-        });
-
     });
 
     describe('tracked link', function (): void {
@@ -132,6 +128,7 @@ describe('AffiliateOfferLink Model', function (): void {
                 ->create();
 
             expect($link->isExpired())->toBeFalse();
+            expect($link->link()->withoutOwnerScope()->first()->expires_at)->toBeInstanceOf(CarbonImmutable::class);
         });
 
         test('isExpired returns false when expires_at is null', function (): void {
@@ -145,15 +142,6 @@ describe('AffiliateOfferLink Model', function (): void {
     });
 
     describe('relationships', function (): void {
-        test('belongs to offer', function (): void {
-            $link = AffiliateOfferLink::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->create();
-
-            expect($link->offer)->toBeInstanceOf(AffiliateOffer::class);
-            expect($link->offer->id)->toBe($this->offer->id);
-        });
 
         test('resolves affiliate through the identity contract', function (): void {
             $link = AffiliateOfferLink::factory()
@@ -177,16 +165,6 @@ describe('AffiliateOfferLink Model', function (): void {
 
             expect($link->site)->toBeInstanceOf(AffiliateSite::class);
             expect($link->site->id)->toBe($this->site->id);
-        });
-
-        test('belongs to tracked link', function (): void {
-            $link = AffiliateOfferLink::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->create();
-
-            expect($link->link)->toBeInstanceOf(Link::class);
-            expect($link->link->id)->toBe($link->link_id);
         });
     });
 
@@ -212,27 +190,6 @@ describe('AffiliateOfferLink Model', function (): void {
 
             expect($link->is_active)->toBeTrue();
             expect($link->is_active)->toBeBool();
-        });
-
-        test('backing link expires_at is immutable datetime', function (): void {
-            $link = AffiliateOfferLink::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->expiresAt(now()->addDays(30))
-                ->create();
-
-            expect($link->link()->withoutOwnerScope()->first()->expires_at)->toBeInstanceOf(CarbonImmutable::class);
-        });
-
-        test('metadata is array', function (): void {
-            $link = AffiliateOfferLink::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->create([
-                    'metadata' => ['campaign' => 'summer_sale'],
-                ]);
-
-            expect($link->metadata)->toBe(['campaign' => 'summer_sale']);
         });
     });
 });

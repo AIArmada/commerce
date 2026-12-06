@@ -106,7 +106,7 @@ describe('TrackNetworkLinkCookie middleware', function (): void {
             ->and($cart->getVersion())->toBe($version);
     });
 
-    test('does not create a cart snapshot on a page view with only an existing cookie', function (): void {
+    test('restores a cart snapshot from a valid existing cookie on a page view', function (): void {
         $link = AffiliateOfferLink::factory()
             ->forOffer($this->offer)
             ->forAffiliateId((string) $this->affiliate->getKey())

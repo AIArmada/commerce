@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\TimorLeste\TimorLesteGeographyProvider;
 
-it('ships 14 ISO-coded L1 areas with 67 administrative posts', function (): void {
+it('ships 14 areas and 67 administrative posts with verified parent links', function (): void {
     $areas = app(TimorLesteGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
     $l2 = $areas->where('type', 'administrative_post');
 
     expect($areas->where('level', 1))->toHaveCount(14)
@@ -16,11 +17,6 @@ it('ships 14 ISO-coded L1 areas with 67 administrative posts', function (): void
         ->and($byId->get('tl:special_administrative_region:oecusse')->code)->toBe('OE')
         ->and($byId->get('tl:municipality:dili')->code)->toBe('DI')
         ->and($byId->get('tl:municipality:baucau')->code)->toBe('BA');
-});
-
-it('pins the verified TL tree of 4/4/8/6/7/5/5/5/4/6/4/5/4 posts', function (): void {
-    $areas = app(TimorLesteGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('parentSourceId', 'tl:municipality:aileu'))->toHaveCount(4)
         ->and($areas->where('parentSourceId', 'tl:municipality:ainaro'))->toHaveCount(4)
