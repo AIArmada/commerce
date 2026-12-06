@@ -35,7 +35,7 @@ final readonly class RestoreOwnerSavedSearchesAction
                 throw new InvalidArgumentException('Invalid saved search snapshot.');
             }
 
-            $selected[$row['id']] = $row;
+            $selected[$row['id']] ??= $row;
         }
 
         $owner->getConnection()->transaction(function () use ($owner, $selected): void {
@@ -73,10 +73,11 @@ final readonly class RestoreOwnerSavedSearchesAction
                     $search->searchable()->associate($target);
                 }
 
+                $search->timestamps = false;
                 $search->created_at = $row['created_at'] ?? $search->freshTimestamp();
                 $search->updated_at = $row['updated_at'] ?? $search->created_at;
 
-                if (! $search->saveOrFail()) {
+                if (! $search->saveQuietly()) {
                     throw new RuntimeException('Saved search restoration failed.');
                 }
             }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Features\UserPreferences\Actions;
 
 use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
-use DomainException;
+use AIArmada\CommerceSupport\Features\UserPreferences\Exceptions\SavedSearchQuotaExceeded;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
@@ -24,7 +24,7 @@ final readonly class AssertSavedSearchQuota
         }
 
         if (SavedSearch::query()->whereMorphedTo('user', $owner)->count() + $additional > $limit) {
-            throw new DomainException('Saved search quota exceeded.');
+            throw new SavedSearchQuotaExceeded($limit);
         }
     }
 }
