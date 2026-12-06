@@ -84,3 +84,10 @@ test('uses config-driven table name', function (): void {
     config()->set('moderation.database.table_prefix', $originalPrefix);
     config()->set('moderation.database.tables.moderation_actions', $originalPrefix . 'actions');
 });
+
+test('filters moderation history by actionable identity', function (): void {
+    expect(ModerationAction::query()->forActionable($this->actionable->getMorphClass(), (string) $this->actionable->getKey())->pluck('id')->all())
+        ->toBe([$this->action->id])
+        ->and(ModerationAction::query()->forActionable($this->moderator->getMorphClass(), (string) $this->moderator->getKey())->exists())
+        ->toBeFalse();
+});
