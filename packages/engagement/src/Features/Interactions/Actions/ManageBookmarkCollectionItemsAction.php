@@ -120,6 +120,10 @@ final readonly class ManageBookmarkCollectionItemsAction
     /** @param list<string> $bookmarkIds */
     public function detachForBookmarks(array $bookmarkIds): void
     {
+        if ($bookmarkIds === []) {
+            return;
+        }
+
         $items = BookmarkCollectionItem::query()->forOwner()->whereIn('bookmark_id', $bookmarkIds);
 
         if (BookmarkCollectionItem::query()->withoutOwnerScope()->whereIn('bookmark_id', $bookmarkIds)->whereNotIn('id', (clone $items)->select('id'))->exists()) {
