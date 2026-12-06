@@ -180,7 +180,9 @@ it('reopens a report without erasing the original terminal timestamp', function 
         ->and($report->fresh()->last_state_change_at)->not->toBeNull();
 });
 
-class HostWorkflowReport extends Report {}
+class HostWorkflowReport extends Report
+{
+}
 
 it('uses the host report model for creation and authorized transitions', function (): void {
     app()->bind(Report::class, HostWorkflowReport::class);
@@ -297,7 +299,7 @@ it('avoids transactions for invalid ids and reads a single locked batch once', f
             ->and($connection->getQueryLog())->toBeEmpty();
 
         expect($delete->execute([(string) $report->getKey()], $actor))->toBe(1);
-        $locked = array_filter($connection->getQueryLog(), static fn (array $query): bool => str_contains(strtolower($query['query']), 'for update') && str_contains($query['query'], '"reports"'));
+        $locked = array_filter($connection->getQueryLog(), static fn (array $query): bool => str_contains(mb_strtolower($query['query']), 'for update') && str_contains($query['query'], '"reports"'));
         expect($locked)->toHaveCount(1);
     } finally {
         $connection->disableQueryLog();
