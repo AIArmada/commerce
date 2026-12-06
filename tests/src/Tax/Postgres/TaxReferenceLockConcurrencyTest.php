@@ -19,6 +19,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @return array{0: Connection, 1: Connection, 2: string}
@@ -570,3 +571,73 @@ it('holds the area lock across a direct tax coverage attachment transaction', fu
         taxPostgresTeardown($context);
     }
 });
+
+
+it('rejects a jurisdiction reference after a competing geography removal commits and accepts rollback', function (string $kind, bool $commit): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first, $second] = $context;
+        $country = AddressCountry::factory()->create(['iso2' => 'MY']);
+        $state = $kind === 'state'
+            ? State::factory()->create(['country_id' => $country->id, 'country_code' => 'MY'])
+            : null;
+        $area = $kind === 'area'
+            ? AddressArea::factory()->create(['country_id' => $country->id, 'country_code' => 'MY'])
+            : null;
+        $zone = $kind === 'area' ? TaxZone::factory()->create(['country_id' => $country->id]) : null;
+        $reference = $state ?? $area ?? $country;
+
+        Schema::table((new TaxZone)->getTable(), function (Blueprint $table): void {
+            $table->dropForeign(['country_id']);
+            $table->dropForeign(['state_id']);
+        });
+        Schema::table((string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'), function (Blueprint $table): void {
+            $table->dropForeign(['address_area_id']);
+        });
+
+        $first->beginTransaction();
+        $first->table($reference->getTable())->where('id', $reference->getKey())->delete();
+
+        DB::setDefaultConnection('tax_pg_second');
+        $second->statement("SET lock_timeout = '500ms'");
+
+        $attach = static function () use ($country, $state, $area, $zone): void {
+            if ($zone !== null && $area !== null) {
+                TaxZone::query()->findOrFail($zone->id)->areas()->attach($area->id);
+
+                return;
+            }
+
+            TaxZone::factory()->create(['country_id' => $country->id, 'state_id' => $state?->id]);
+        };
+
+        expect($attach)->toThrow(QueryException::class, '55P03');
+
+        if ($commit) {
+            $first->commit();
+
+            expect($attach)->toThrow(ValidationException::class);
+
+            return;
+        }
+
+        $first->rollBack();
+        $attach();
+
+        if ($zone !== null && $area !== null) {
+            expect(TaxZone::query()->findOrFail($zone->id)->areas()->whereKey($area->id)->exists())->toBeTrue();
+        } else {
+            expect(TaxZone::query()->where('country_id', $country->id)->where('state_id', $state?->id)->exists())->toBeTrue();
+        }
+    } finally {
+        taxPostgresTeardown($context);
+    }
+})->with([
+    'country commit' => ['country', true],
+    'country rollback' => ['country', false],
+    'state commit' => ['state', true],
+    'state rollback' => ['state', false],
+    'area commit' => ['area', true],
+    'area rollback' => ['area', false],
+]);
