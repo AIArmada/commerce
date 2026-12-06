@@ -36,6 +36,13 @@ final readonly class RestrictAffiliateFacts implements AffiliateFactScopeReader
 
         $profiles = $connection->table($affiliate->getTable() . ' as reporting_affiliate')
             ->selectRaw('1')
+            ->where(static function (Builder $identity): void {
+                $identity->where(static function (Builder $global): void {
+                    $global->whereNull('reporting_affiliate.owner_type')->whereNull('reporting_affiliate.owner_id');
+                })->orWhere(static function (Builder $owned): void {
+                    $owned->whereNotNull('reporting_affiliate.owner_type')->whereNotNull('reporting_affiliate.owner_id');
+                });
+            })
             ->whereIn('reporting_affiliate.id', $affiliateIds)
             ->whereColumn('reporting_affiliate.id', $factTable . '.affiliate_id');
 
@@ -76,8 +83,6 @@ final readonly class RestrictAffiliateFacts implements AffiliateFactScopeReader
                         });
                 });
             }
-
-            $profiles->whereColumn('reporting_affiliate.code', $factTable . '.affiliate_code');
         }
 
         return $query->whereExists($profiles);

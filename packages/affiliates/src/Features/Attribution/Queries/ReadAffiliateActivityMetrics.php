@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScopeReader;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Model;
@@ -85,6 +86,31 @@ final readonly class ReadAffiliateActivityMetrics
             ->all();
     }
 
+    /** @param  list<string>  $affiliateIds */
+    public function latestFactAt(array $affiliateIds): ?CarbonImmutable
+    {
+        $latest = [
+            $this->facts(new AffiliateTouchpoint, $affiliateIds)->max('touched_at'),
+            $this->facts(new AffiliateAttribution, $affiliateIds)->max('first_seen_at'),
+        ];
+
+        $newest = null;
+
+        foreach ($latest as $value) {
+            if ($value === null) {
+                continue;
+            }
+
+            $at = CarbonImmutable::parse($value, 'UTC');
+
+            if ($newest === null || $at->greaterThan($newest)) {
+                $newest = $at;
+            }
+        }
+
+        return $newest;
+    }
+
     /**
      * @param  list<string>  $affiliateIds
      * @param  list<string>|null  $linkIds
@@ -110,8 +136,22 @@ final readonly class ReadAffiliateActivityMetrics
         }
 
         if ($linkIds !== null) {
-            $landings->whereIn('affiliate_link_id', $linkIds);
-            $visits->whereIn('affiliate_link_id', $linkIds);
+            $link = new AffiliateLink;
+
+            if ($link->getConnection() !== $landings->getConnection()) {
+                throw new LogicException('Link reporting requires a shared database connection.');
+            }
+
+            foreach ([[$landings, new AffiliateAttribution], [$visits, new AffiliateTouchpoint]] as [$query, $fact]) {
+                $table = $fact->getTable();
+                $query->whereIn('affiliate_link_id', $linkIds)
+                    ->whereExists(static function (Builder $match) use ($link, $table): void {
+                        $match->from($link->getTable() . ' as reporting_link')
+                            ->selectRaw('1')
+                            ->whereColumn('reporting_link.id', $table . '.affiliate_link_id')
+                            ->whereColumn('reporting_link.affiliate_id', $table . '.affiliate_id');
+                    });
+            }
         }
 
         return $landings->union($visits);
