@@ -176,5 +176,4 @@ class WebhookRetryManager
         return $updatedAt instanceof CarbonImmutable
             && $updatedAt->lessThan(CarbonImmutable::now()->subMinutes(self::STALE_PROCESSING_MINUTES));
     }
-
 }
