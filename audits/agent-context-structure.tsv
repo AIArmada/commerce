@@ -635,3 +635,53 @@ packages/docs/docs/01-overview.md	42	## Read next	Reviewed descriptive heading o
 packages/filament-affiliate-network/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
 packages/filament-affiliate-network/docs/01-overview.md	5	# Filament Affiliate Network Plugin	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
 packages/filament-affiliate-network/docs/01-overview.md	135	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/CONTEXT.md	2	title: Customers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/customers/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/customers/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/customers/CONTEXT.md	14	# Customers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/customers/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	2	title: Filament Addressing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	14	# Filament Addressing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	2	title: Filament Affiliates Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	14	# Filament Affiliates Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	2	title: Filament Authz Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	14	# Filament Authz Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	2	title: Filament Cart Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	14	# Filament Cart Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	2	title: Filament Cashier Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	14	# Filament Cashier Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	2	title: Filament Commerce Support Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	14	# Filament Commerce Support Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	2	title: Filament Customers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	14	# Filament Customers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	2	title: Filament Inventory Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	14	# Filament Inventory Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	2	title: Filament Jnt Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	14	# Filament Jnt Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
