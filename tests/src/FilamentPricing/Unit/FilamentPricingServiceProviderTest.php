@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentPricing\FilamentPricingServiceProvider;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('boots and registers without errors', function (): void {
     $provider = new FilamentPricingServiceProvider(app());
