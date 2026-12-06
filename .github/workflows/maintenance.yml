@@ -137,7 +137,9 @@ jobs:
           restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-
       - name: Run phpstan
         id: run-phpstan
-        run: composer test:phpstan
+        run: |
+          php vendor/bin/testbench package:discover --ansi
+          composer test:phpstan
       - name: Save phpstan cache
         if: ${{ github.ref == 'refs/heads/main' && steps.phpstan-cache.outputs.cache-hit != 'true' && steps.run-phpstan.outcome == 'success' }}
         continue-on-error: true
@@ -238,6 +240,12 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
+      - name: Restore Dune architecture cache
+        uses: actions/cache/restore@v6
+        with:
+          path: build/phpstan-arch-*
+          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-
       - run: bash .github/scripts/check-dune.sh
 
 

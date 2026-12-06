@@ -311,13 +311,6 @@ jobs:
           path: var/cache/phpstan
           key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
           restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-
-      - name: Restore Dune architecture cache
-        id: dune-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: build/phpstan-arch-*
-          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-
       - name: Run Pint
         id: run-pint
         if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}
@@ -370,13 +363,9 @@ jobs:
       - name: Run PHPStan
         id: run-phpstan
         if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}
-        run: composer test:phpstan
-      - name: Verify Dune architecture
-        id: run-dune
-        if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}
-        env:
-          CHANGED_PACKAGES: ${{ needs.changes.outputs.affected_packages }}
-        run: bash .github/scripts/check-dune.sh
+        run: |
+          php vendor/bin/testbench package:discover --ansi
+          composer test:phpstan
       - name: Save Pint cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.pint_scope == 'full' && steps.pint-cache.outputs.cache-hit != 'true' && steps.run-pint.outcome == 'success' }}
         continue-on-error: true
@@ -398,6 +387,37 @@ jobs:
         with:
           path: var/cache/phpstan
           key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
+
+  dune-architecture:
+    name: Dune package architecture
+    needs: [changes, dependencies]
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Restore Dune architecture cache
+        id: dune-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: build/phpstan-arch-*
+          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-
+      - name: Verify Dune architecture
+        id: run-dune
+        env:
+          CHANGED_PACKAGES: ${{ needs.changes.outputs.affected_packages }}
+        run: bash .github/scripts/check-dune.sh
       - name: Trim Dune compiled containers before cache save
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dune-cache.outputs.cache-hit != 'true' && steps.run-dune.outcome == 'success' }}
         run: rm -rf build/phpstan-arch-*/cache
@@ -747,8 +767,8 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, workflow-lint, dependencies, static-analysis, tests, affiliate-pdf, postgres-integration]
-    if: always()
+    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, tests, affiliate-pdf, postgres-integration]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
