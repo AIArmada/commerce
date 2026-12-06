@@ -426,3 +426,20 @@ packages/shipping/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter,
 packages/shipping/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
 packages/shipping/CONTEXT.md	17	# Shipping Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
 packages/shipping/CONTEXT.md	35	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/docs/04-usage.md	2	title: Usage	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-affiliate-network/docs/04-usage.md	5	# Usage	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	2	title: Filament Cashier CHIP Overview	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	5	# Filament Cashier CHIP	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	118	## Quick Links	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	120	| Guide | Description |	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	121	|-------|-------------|	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	128	## Read next	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliates/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliates/docs/01-overview.md	5	# Affiliates Package	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliates/docs/01-overview.md	150	## Read next	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/cashier-chip/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/cashier-chip/docs/01-overview.md	5	# Cashier CHIP	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/cashier-chip/docs/01-overview.md	76	## Read next	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliate-network/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliate-network/docs/01-overview.md	5	# Affiliate Network Package	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliate-network/docs/01-overview.md	169	## Read next	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
