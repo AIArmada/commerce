@@ -252,6 +252,7 @@ def main():
     root = pathlib.Path(__file__).resolve().parents[2] / "audits"
     inventory = load(root / "agent-context-inventory.tsv", INVENTORY_HEADER)
     claims = load(root / "agent-context-claims.tsv", CLAIM_HEADER)
+    claims.extend(load(root / "agent-context-claims-routing.tsv", CLAIM_HEADER))
     report = validate(inventory, claims)
     protocol = json.loads((root / "agent-context-preregistration.json").read_text(encoding="utf-8"))
     validate_frozen_totals(report, protocol["inventory"])

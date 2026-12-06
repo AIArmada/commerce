@@ -247,3 +247,132 @@ CONTEXT-MAP.md	113	| --- | --- | --- |	Reviewed navigation heading, frontmatter 
 CONTEXT-MAP.md	162	## Family map	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
 CONTEXT-MAP.md	177	## Editing checklist	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
 CONTEXT-MAP.md	189	## AI retrieval layer	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	1	# Spatie Laravel & PHP Guidelines (Reference)	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	3	## Table of Contents	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	5	- [Core Laravel Principle](#core-laravel-principle)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	6	- [PHP Standards](#php-standards)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	7	- [Class Structure](#class-structure)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	8	- [Type Declarations and Docblocks](#type-declarations-and-docblocks)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	9	- [Control Flow](#control-flow)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	10	- [Laravel Conventions](#laravel-conventions)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	11	- [Strings and Formatting](#strings-and-formatting)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	12	- [Enums](#enums)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	13	- [Comments](#comments)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	14	- [Whitespace](#whitespace)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	15	- [Validation](#validation)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	16	- [Blade Templates](#blade-templates)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	17	- [Authorization](#authorization)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	18	- [Translations](#translations)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	19	- [API Routing](#api-routing)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	20	- [Testing](#testing)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	21	- [Quick Reference](#quick-reference)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	1	# Spatie Laravel & PHP Guidelines (Reference)	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	3	## Table of Contents	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	5	- [Core Laravel Principle](#core-laravel-principle)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	6	- [PHP Standards](#php-standards)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	7	- [Class Structure](#class-structure)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	8	- [Type Declarations and Docblocks](#type-declarations-and-docblocks)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	9	- [Control Flow](#control-flow)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	10	- [Laravel Conventions](#laravel-conventions)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	11	- [Strings and Formatting](#strings-and-formatting)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	12	- [Enums](#enums)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	13	- [Comments](#comments)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	14	- [Whitespace](#whitespace)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	15	- [Validation](#validation)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	16	- [Blade Templates](#blade-templates)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	17	- [Authorization](#authorization)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	18	- [Translations](#translations)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	19	- [API Routing](#api-routing)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	20	- [Testing](#testing)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	21	- [Quick Reference](#quick-reference)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.codex/skills/pest-testing/SKILL.md	10	# Pest Testing 4	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	22	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	26	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	168	## Common Pitfalls	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	10	# Pest Testing 4	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	22	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	26	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	168	## Common Pitfalls	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	10	# Pest Testing 4	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	22	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	26	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	168	## Common Pitfalls	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	9	# Spatie Laravel & PHP Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	98	## References	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	9	# Spatie Laravel & PHP Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	98	## References	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	10	# Livewire Development	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	21	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	25	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	122	## Best Practices	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	10	# Livewire Development	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	21	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	25	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	122	## Best Practices	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	10	# Livewire Development	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	21	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	25	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	122	## Best Practices	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	10	# Commerce Package Docs Truth Sync	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	22	## Read First	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	30	## Workflow	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	48	## Expected Output	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	9	# Spatie Version Control Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	9	# Spatie Version Control Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	9	# Spatie JavaScript Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	9	# Spatie JavaScript Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	2	title: AIArmada Commerce AI Entry	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	3	status: current	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	4	kind: ai-entrypoint	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	7	# AIArmada Commerce AI Entry	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	51	## Cross-package guides	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.

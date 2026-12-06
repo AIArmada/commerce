@@ -8,6 +8,8 @@ on:
       - 'audits/agent-context-eval/**'
       - 'audits/agent-context-inventory.tsv'
       - 'audits/agent-context-claims.tsv'
+      - 'audits/agent-context-claims-routing.tsv'
+      - 'audits/agent-context-structure.tsv'
       - '.github/scripts/check-agent-context-ledger.py'
       - '.github/scripts/test-agent-context-ledger.py'
       - 'audits/agent-context-preregistration.json'
