@@ -56,7 +56,7 @@ final readonly class UpdateInventoryLevel
                 }
 
                 $newOnHand = filter_var(
-                    is_string($quantity) ? (ltrim($quantity, '0') ?: '0') : $quantity,
+                    is_string($quantity) ? (mb_ltrim($quantity, '0') ?: '0') : $quantity,
                     FILTER_VALIDATE_INT,
                     ['options' => ['min_range' => 0, 'max_range' => 2147483647]],
                 );

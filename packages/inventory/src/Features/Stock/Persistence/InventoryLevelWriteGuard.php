@@ -27,11 +27,13 @@ final class InventoryLevelWriteGuard
         }
 
         $active = self::$active ??= new WeakMap;
+
         if (isset($active[$level])) {
             throw new LogicException('Inventory level is already being mutated.');
         }
 
         $active[$level] = $operation;
+
         try {
             return $write();
         } finally {
