@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentProducts\Queries\ProductStatsAggregator;
 use AIArmada\FilamentProducts\Widgets\CategoryDistributionChart;
 use AIArmada\FilamentProducts\Widgets\ProductTypeDistributionWidget;
 use AIArmada\FilamentProducts\Widgets\TopSellingProductsWidget;
 use AIArmada\Products\Queries\CatalogStatistics;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
     config()->set('products.owner.enabled', false);

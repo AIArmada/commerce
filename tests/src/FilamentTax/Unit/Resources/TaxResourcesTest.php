@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentTax\Resources\TaxClassResource;
 use AIArmada\FilamentTax\Resources\TaxRateResource;
 use AIArmada\FilamentTax\Resources\TaxZoneResource;
@@ -11,7 +11,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('exposes the tax administration resource surface', function (string $resource, array $columns, array $pages): void {
     $schema = $resource::form(Schema::make());
