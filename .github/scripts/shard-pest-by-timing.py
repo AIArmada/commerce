@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+import glob
+import json
+import math
+import statistics
+import sys
+import xml.etree.ElementTree as ET
+from collections import defaultdict
+from pathlib import Path, PurePosixPath
+
+
+def load(path):
+    if not path.exists():
+        return {}
+    values = json.loads(path.read_text())
+    return {name: float(value) for name, value in values.items()
+            if isinstance(value, (int, float)) and math.isfinite(value) and value >= 0}
+
+
+def normalize(raw):
+    parts = PurePosixPath(raw.replace("\\", "/")).parts
+    for index in range(len(parts) - 1):
+        if parts[index:index + 2] == ("tests", "src"):
+            return "/".join(parts[index:])
+    return None
+
+
+def merge(path, pattern):
+    values = load(path)
+    observed = defaultdict(float)
+    for filename in sorted(glob.glob(pattern, recursive=True)):
+        root = ET.parse(filename).getroot()
+        def visit(node):
+            file = normalize(node.get("file", ""))
+            if node.tag == "testsuite" and file and node.get("time") is not None:
+                observed[file] += float(node.get("time"))
+                return
+            if node.tag == "testcase" and file:
+                observed[file] += float(node.get("time", "0"))
+                return
+            for child in node:
+                visit(child)
+        visit(root)
+    if not observed:
+        raise ValueError("No file-level timings found in JUnit artifacts")
+    for name, duration in observed.items():
+        if math.isfinite(duration) and duration >= 0:
+            values[name] = duration
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(values, sort_keys=True, indent=2) + "\n")
+
+
+def select(path, index, total, roots):
+    if not 1 <= index <= total:
+        raise ValueError("Invalid shard index or total")
+    paths = ["tests/src"] if roots == "all" else json.loads(roots)
+    files = set()
+    for item in paths:
+        root = Path(item)
+        if not root.exists():
+            raise ValueError(f"Missing test root: {root}")
+        files.update(p.as_posix() for p in ([root] if root.is_file() else root.rglob("*Test.php"))
+                     if p.is_file() and p.name.endswith("Test.php"))
+    timings = load(path)
+    known = [value for name, value in timings.items() if name in files and value > 0]
+    default = statistics.median(known) if known else 1.0
+    def weight(name):
+        return timings.get(name, default) or default
+    bins = [[] for _ in range(total)]
+    loads = [0.0] * total
+    for name in sorted(files, key=lambda name: (-weight(name), name)):
+        bucket = min(range(total), key=lambda i: (loads[i], len(bins[i]), i))
+        bins[bucket].append(name)
+        loads[bucket] += weight(name)
+    return sorted(bins[index - 1])
+
+
+if __name__ == "__main__":
+    command, path, *args = sys.argv[1:]
+    if command == "merge" and len(args) == 1:
+        merge(Path(path), args[0])
+    elif command == "select" and len(args) == 3:
+        for file in select(Path(path), int(args[0]), int(args[1]), args[2]):
+            print(file)
+    else:
+        raise SystemExit("Usage: merge TIMINGS GLOB | select TIMINGS INDEX TOTAL ROOTS")
