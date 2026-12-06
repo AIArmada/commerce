@@ -5,8 +5,10 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\ExpireMembershipInvitationAction;
+use AIArmada\Membership\Data\MembershipIdentity;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Queries\MembershipInvitationsQuery;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -246,4 +248,24 @@ it('throws and preserves the pending invitation when expiry persistence is cance
     expect($invitation->refresh()->getRawOriginal())->toBe($originalAttributes)
         ->and($invitation->status)->toBe(InvitationStatus::Pending)
         ->and($invitation->expired_at)->toBeNull();
+});
+
+it('reads pending invitations and resolves only the matching bearer token', function (): void {
+    $identity = new MembershipIdentity($this->subject->getMorphClass(), (string) $this->subject->getKey());
+    $attributes = [
+        'subject_type' => $identity->type,
+        'subject_id' => $identity->id,
+        'role' => 'viewer',
+        'invited_by' => $this->inviter->getKey(),
+    ];
+    $pending = $this->createInvitation([...$attributes, 'recipient' => 'pending@example.com', 'expires_at' => now()->addDay()], 'pending-token');
+    $expired = $this->createInvitation([...$attributes, 'recipient' => 'expired@example.com', 'expires_at' => now()->subDay()], 'expired-token');
+    $query = app(MembershipInvitationsQuery::class);
+
+    expect($query->findByToken('pending-token')?->getKey())->toBe($pending->getKey())
+        ->and($query->findByToken('incorrect-token'))->toBeNull()
+        ->and($query->pendingForSubject($identity))->toHaveCount(1)
+        ->and($query->pendingForSubject($identity)[0]->getKey())->toBe($pending->getKey())
+        ->and($query->recentForSubject($identity))->toHaveCount(2)
+        ->and($query->find((string) $expired->getKey())?->getKey())->toBe($expired->getKey());
 });

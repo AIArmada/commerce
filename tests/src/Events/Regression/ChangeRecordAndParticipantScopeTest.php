@@ -9,11 +9,18 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Changes\Actions\DispatchEventChangeChainAction;
 use AIArmada\Events\Features\Changes\Models\EventChangeLog;
+use AIArmada\Events\Features\Changes\Models\EventUpdate;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     config()->set('events.owner.enabled', false);
+});
+
+it('uses the canonical item foreign key for event update subclasses', function (): void {
+    $update = new class extends EventUpdate {};
+
+    expect($update->items()->getForeignKeyName())->toBe('event_update_id');
 });
 
 it('records add and remove entries from the union of changed keys', function (): void {

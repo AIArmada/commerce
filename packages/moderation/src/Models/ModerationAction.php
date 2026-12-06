@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Moderation\Enums\ModerationActionType;
 use Eloquent;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -55,6 +56,15 @@ class ModerationAction extends Model
             'type' => ModerationActionType::class,
             'metadata' => 'array',
         ];
+    }
+
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeForActionable(Builder $query, string $type, string $id): Builder
+    {
+        return $query->where('actionable_type', $type)->where('actionable_id', $id);
     }
 
     /**

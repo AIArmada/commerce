@@ -127,3 +127,8 @@ An explicit invalid panel or guard is rejected rather than falling back to a
 different guard. Both commands refuse to run when
 `CommandProhibitor::prohibitDestructiveCommands()` has prohibited them (for
 example in production).
+
+
+## Scoped account lifecycle
+
+The `ManageScopedRoleLifecycleAction` snapshots, detaches, and restores only non-global role and direct permission assignments for a canonical `RecordReference`. Invoke it from the authorized account lifecycle workflow, inside the host transaction when one exists. Restoration validates the snapshot identity and shape, locks surviving scopes and definitions, rejects incompatible guards or role scopes, and does not recreate deleted definitions or scopes. Global assignments are untouched. `ScopedRoleCatalog::roleNamesFor()` reads role names for an actor and an existing scopeable reference without creating a scope.
