@@ -14,7 +14,7 @@ use RuntimeException;
 final readonly class CreateReport
 {
     /** @param array<string,mixed> $content */
-    public function execute(Model $reportable, (Model & Authenticatable) | null $reporter, array $content, ReportSeverity $severity = ReportSeverity::Medium): Report
+    public function execute(Model $reportable, (Model & Authenticatable) | null $reporter, array $content, ReportSeverity $severity = ReportSeverity::Medium, ?string $reporterFingerprint = null): Report
     {
         if (! $reportable->exists || ($reporter !== null && ! $reporter->exists)) {
             throw new InvalidArgumentException('Report identities must be persisted.');
@@ -27,6 +27,7 @@ final readonly class CreateReport
         }
 
         $report->severity = $severity;
+        $report->reporter_fingerprint = $reporterFingerprint;
         $report->reportable()->associate($reportable);
 
         if ($reporter !== null) {

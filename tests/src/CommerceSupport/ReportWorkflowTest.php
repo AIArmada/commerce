@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\DeleteReports;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\UpdateReport;
 use AIArmada\CommerceSupport\Features\Reporting\Api\ReportSeverity;
 use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use AIArmada\CommerceSupport\Features\Reporting\Models\Report;
@@ -23,6 +25,7 @@ beforeEach(function (): void {
         $table->string('reportable_id');
         $table->string('reporter_type')->nullable();
         $table->string('reporter_id')->nullable();
+        $table->string('reporter_fingerprint', 128)->nullable();
         $table->string('report_type');
         $table->string('status');
         $table->string('severity');
@@ -186,4 +189,26 @@ it('uses the host report model for creation and authorized transitions', functio
     expect($report)->toBeInstanceOf(HostWorkflowReport::class)
         ->and(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Triaged, $reviewer))->toBeTrue()
         ->and($report->fresh()->status)->toBe(ReportStatus::Triaged);
+});
+
+it('updates report content and actor associations only through the authorized writer', function (): void {
+    $reviewer = User::factory()->create();
+    $reporter = User::factory()->create();
+    $outsider = User::factory()->create();
+    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+    $report = app(CreateReport::class)->execute($reviewer, $reporter, ['report_type' => 'spam'], reporterFingerprint: 'fingerprint');
+    $id = (string) $report->getKey();
+
+    expect(fn () => app(UpdateReport::class)->execute($id, $outsider, $reporter, null, ['report_type' => 'other']))->toThrow(AuthorizationException::class);
+
+    $updated = app(UpdateReport::class)->execute($id, $reviewer, $reporter, null, ['report_type' => 'other', 'status' => 'resolved']);
+
+    expect($updated->status)->toBe(ReportStatus::Open)
+        ->and($updated->report_type)->toBe('other')
+        ->and($updated->reporter_id)->toBeNull()
+        ->and($updated->reporter_type)->toBeNull()
+        ->and($updated->reportable_id)->toBe((string) $reporter->getKey())
+        ->and($updated->reporter_fingerprint)->toBe('fingerprint')
+        ->and(app(DeleteReports::class)->execute([$id, $id]))->toBe(1)
+        ->and(Report::query()->whereKey($id)->exists())->toBeFalse();
 });

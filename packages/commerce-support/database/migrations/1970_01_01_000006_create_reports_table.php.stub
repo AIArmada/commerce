@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('reportable_id')->index();
             $table->string('reporter_type')->nullable()->index();
             $table->string('reporter_id')->nullable()->index();
+            $table->string('reporter_fingerprint', 128)->nullable()->index();
             $table->string('report_type')->index();
             $table->string('status')->index();
             $table->string('severity')->index();

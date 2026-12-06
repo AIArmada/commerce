@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $reportable_id
  * @property string|null $reporter_type
  * @property string|null $reporter_id
+ * @property string|null $reporter_fingerprint
  * @property string $report_type
  * @property ReportStatus $status
  * @property ReportSeverity $severity
@@ -107,6 +108,13 @@ class Report extends Model
         static::creating(function (Report $report): void {
             $report->reported_at ??= CarbonImmutable::now();
             $report->last_state_change_at ??= $report->reported_at;
+
+            match ($report->status) {
+                ReportStatus::Triaged => $report->triaged_at ??= $report->reported_at,
+                ReportStatus::Resolved => $report->resolved_at ??= $report->reported_at,
+                ReportStatus::Dismissed => $report->dismissed_at ??= $report->reported_at,
+                ReportStatus::Open => null,
+            };
         });
     }
 }
