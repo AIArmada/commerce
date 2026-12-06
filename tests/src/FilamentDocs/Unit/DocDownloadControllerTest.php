@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Contracts\PdfRenderer;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 
-uses(TestCase::class);
+uses(TestCase::class, FreshPostgresSchema::class);
 
 beforeEach(function (): void {
     $connection = DB::connection();
@@ -22,10 +23,6 @@ beforeEach(function (): void {
     while ($connection->transactionLevel() > 0) {
         $connection->commit();
     }
-});
-
-afterEach(function (): void {
-    $this->artisan('migrate:fresh');
 });
 
 it('generates a missing pdf before download', function (): void {

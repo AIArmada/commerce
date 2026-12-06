@@ -14,8 +14,8 @@ locks=$(query 'SHOW max_locks_per_transaction')
 data_dir=$(query 'SHOW data_directory')
 storage=$(docker exec "$container" stat -f -c %T "$data_dir")
 
-if [[ ! "$version" =~ ^19[0-9]{4}$ || "$locks" != 2048 ]]; then
-    echo "Expected PostgreSQL 19 and 2048 locks; got version=$version locks=$locks" >&2
+if [[ ! "$version" =~ ^19[0-9]{4}$ || "$locks" != 4096 ]]; then
+    echo "Expected PostgreSQL 19 and 4096 locks; got version=$version locks=$locks" >&2
     exit 1
 fi
 

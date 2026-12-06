@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Signals;
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\SignalsServiceProvider;
 use DateInterval;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\Permission\Models\Permission;
@@ -20,7 +19,7 @@ use Spatie\Permission\Models\Role;
 
 abstract class SignalsTestCase extends Orchestra
 {
-    use RefreshDatabase;
+    use RefreshPostgresDatabase;
 
     protected function defineDatabaseMigrations(): void
     {
@@ -31,6 +30,17 @@ abstract class SignalsTestCase extends Orchestra
     {
         parent::setUp();
 
+        $owner = User::query()->create([
+            'name' => 'Default Owner',
+            'email' => 'signals-owner@example.com',
+            'password' => 'secret',
+        ]);
+
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    }
+
+    protected function setUpDatabase(): void
+    {
         Schema::dropIfExists('users');
         Schema::create('users', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -39,14 +49,6 @@ abstract class SignalsTestCase extends Orchestra
             $table->string('password');
             $table->timestamps();
         });
-
-        $owner = User::query()->create([
-            'name' => 'Default Owner',
-            'email' => 'signals-owner@example.com',
-            'password' => 'secret',
-        ]);
-
-        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
     }
 
     protected function setUpCommerceSchema(): void
@@ -64,7 +66,7 @@ abstract class SignalsTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
 
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
+        $app['config']->set('database.connections.testing', $this->postgresConfiguration());
 
         $app['config']->set('cache.default', 'array');
         $app['config']->set('session.driver', 'array');

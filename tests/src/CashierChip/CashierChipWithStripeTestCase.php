@@ -20,14 +20,16 @@ abstract class CashierChipWithStripeTestCase extends CashierChipTestCase
 
     protected function defineDatabaseMigrations(): void
     {
-        Schema::create('users', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->nullableUuidMorphs('owner');
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('phone')->nullable();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('users')) {
+            Schema::create('users', function (Blueprint $table): void {
+                $table->uuid('id')->primary();
+                $table->nullableUuidMorphs('owner');
+                $table->string('name');
+                $table->string('email')->unique();
+                $table->string('phone')->nullable();
+                $table->timestamps();
+            });
+        }
 
         if (! Schema::hasTable('webhook_calls')) {
             (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();

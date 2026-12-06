@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
@@ -19,7 +20,7 @@ use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-uses(TestCase::class);
+uses(TestCase::class, FreshPostgresSchema::class);
 
 beforeEach(function (): void {
     $connection = DB::connection();
@@ -27,10 +28,6 @@ beforeEach(function (): void {
     while ($connection->transactionLevel() > 0) {
         $connection->commit();
     }
-});
-
-afterEach(function (): void {
-    $this->artisan('migrate:fresh');
 });
 
 afterEach(function (): void {
