@@ -255,7 +255,6 @@ final readonly class ManageFollowsAction
         });
     }
 
-
     public function detachForActor(Model & CanInteract $actor, ActorInteractionSelection $selection): void
     {
         EngagementModelGuard::assertWritableIdentity($actor, 'actor');
