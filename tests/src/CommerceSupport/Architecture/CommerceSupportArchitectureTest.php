@@ -142,13 +142,15 @@ it('keeps runtime database code free of unsupported database dialects', function
         ...(glob("{$repositoryPath}/packages/*/src", GLOB_ONLYDIR) ?: []),
         ...(glob("{$repositoryPath}/packages/*/config", GLOB_ONLYDIR) ?: []),
         ...(glob("{$repositoryPath}/packages/*/database", GLOB_ONLYDIR) ?: []),
+        ...(glob("{$repositoryPath}/packages/*/resources", GLOB_ONLYDIR) ?: []),
+        "{$repositoryPath}/stubs",
         "{$repositoryPath}/demo/app",
         "{$repositoryPath}/demo/config",
         "{$repositoryPath}/demo/database",
     ];
     $patterns = [
-        '/\b(?:pdo_mysql|pdo_sqlite|pdo_sqlsrv|mysql|mariadb|sqlite|sqlsrv)\b/i',
-        '/\b(?:mysql|mariadb|sqlite|sqlserver)(?:connection|grammar|connector|processor)\b/i',
+        '/\b(?:pdo_mysql|pdo_sqlite|pdo_sqlsrv|mysql|mariadb|sqlite|sqlsrv|sqlserver)\b/i',
+        '/\b(?:mysql|mariadb|sqlite|sqlsrv|sqlserver)(?:connection|grammar|connector|processor)\b/i',
         '/\b(?:JSON_EXTRACT|JSON_UNQUOTE|JSON_CONTAINS|JSON_SEARCH|JSON_TYPE|GROUP_CONCAT|DATE_FORMAT|STRFTIME|DATE_ADD|DATE_SUB|DATEDIFF|TIMESTAMPDIFF|FIND_IN_SET|IFNULL|UNIX_TIMESTAMP)\s*\(/i',
         '/\b(?:INSERT\s+IGNORE|ON\s+DUPLICATE\s+KEY)\b/i',
     ];

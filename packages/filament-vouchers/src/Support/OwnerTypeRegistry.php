@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -123,7 +124,7 @@ final class OwnerTypeRegistry
 
             $query->where(function ($builder) use ($columns, $pattern): void {
                 foreach ($columns as $column) {
-                    $builder->orWhereRaw(new IdentifierExpression('CAST(%s AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(), [(string) $column]), [$pattern]);
+                    $builder->whereRaw(new IdentifierExpression('CAST(%s AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(), [(string) $column]), [$pattern], 'or');
                 }
             });
         }
@@ -167,6 +168,10 @@ final class OwnerTypeRegistry
             }
 
             return $this->formatLabel($owner, $definition);
+        }
+
+        if (in_array(HasUuids::class, class_uses_recursive($modelClass), true) && (! is_string($key) || ! Str::isUuid($key))) {
+            return null;
         }
 
         /** @var class-string<Model> $modelClass */
