@@ -29,8 +29,8 @@ final readonly class ManageActorEngagementLifecycleAction
             $bookmarks = Bookmark::query()->forOwner()->forBookmarker($actor)
                 ->whereIn('bookmarkable_type', $selection->bookmarkableTypes)->orderBy('id')->get();
 
-            return array_values([
-                'follows' => Follow::query()->forOwner()->forFollower($actor)->whereIn('followable_type', $selection->followableTypes)
+            return [
+                'follows' => array_values(Follow::query()->forOwner()->forFollower($actor)->whereIn('followable_type', $selection->followableTypes)
                     ->orderBy('id')->get()->map(static fn (Follow $follow): array => $follow->attributesToArray())->all()),
                 'bookmarks' => array_values($bookmarks->map(static fn (Bookmark $bookmark): array => $bookmark->attributesToArray())->all()),
                 'responses' => array_values(Response::query()->forOwner()->forResponder($actor)->whereIn('respondable_type', $selection->respondableTypes)

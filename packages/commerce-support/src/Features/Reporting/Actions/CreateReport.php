@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Features\Reporting\Models\Report;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class CreateReport
 {
@@ -28,7 +29,7 @@ final readonly class CreateReport
         }
 
         if (! $report->saveOrFail()) {
-            throw new \RuntimeException('Report creation failed.');
+            throw new RuntimeException('Report creation failed.');
         }
 
         return $report;

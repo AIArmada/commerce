@@ -250,7 +250,6 @@ it('throws and preserves the pending invitation when expiry persistence is cance
         ->and($invitation->expired_at)->toBeNull();
 });
 
-
 it('reads pending invitations and resolves only the matching bearer token', function (): void {
     $identity = new MembershipIdentity($this->subject->getMorphClass(), (string) $this->subject->getKey());
     $attributes = [

@@ -30,7 +30,7 @@ final readonly class MembershipDirectoryQuery
         $memberKey = $relation->getRelated()->getQualifiedKeyName();
         $roleColumn = $relation->qualifyPivotColumn('role');
 
-        return $subject->newQuery()
+        return array_values($subject->newQuery()
             ->whereHas('members', static function (Builder $query) use ($memberKey, $memberId, $roles, $roleColumn): void {
                 $query->where($memberKey, $memberId)->whereNotNull($roleColumn)->where($roleColumn, '!=', '');
 
@@ -40,7 +40,7 @@ final readonly class MembershipDirectoryQuery
             })
             ->orderBy($subject->getQualifiedKeyName())
             ->pluck($subject->getQualifiedKeyName())
-            ->map(static fn (mixed $id): string => (string) $id)->values()->all();
+            ->map(static fn (mixed $id): string => (string) $id)->all());
     }
 
     /** @return list<MembershipDirectoryRecord> */

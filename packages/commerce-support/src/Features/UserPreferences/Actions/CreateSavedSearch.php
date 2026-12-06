@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class CreateSavedSearch
 {
@@ -32,7 +33,7 @@ final readonly class CreateSavedSearch
             }
 
             if (! $search->saveOrFail()) {
-                throw new \RuntimeException('Saved search creation failed.');
+                throw new RuntimeException('Saved search creation failed.');
             }
 
             return $search;

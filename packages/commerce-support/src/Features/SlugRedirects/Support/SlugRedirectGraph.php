@@ -37,7 +37,7 @@ final readonly class SlugRedirectGraph
     {
         $decoded = rawurldecode($path);
 
-        if (strlen($path) > 2048 || ! str_starts_with($path, '/') || ! str_starts_with($decoded, '/') || str_starts_with($decoded, '//')
+        if (mb_strlen($path) > 2048 || ! str_starts_with($path, '/') || ! str_starts_with($decoded, '/') || str_starts_with($decoded, '//')
             || preg_match('~(?:^|/)\.{1,2}(?:/|$)~', $decoded) !== 0
             || preg_match('/[\x00-\x20\x7f\\\\?#]/', $decoded) !== 0) {
             throw new InvalidArgumentException('A canonical local redirect path is required.');
