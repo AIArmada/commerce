@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\FilamentCartSignalRecorder;
@@ -16,11 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
-uses(SignalsTestCase::class);
-
-beforeEach(function (): void {
-    $this->setUpCommerceSchema();
-});
+uses(SignalsCommerceTestCase::class);
 
 function revenueTestProperty(): TrackedProperty
 {

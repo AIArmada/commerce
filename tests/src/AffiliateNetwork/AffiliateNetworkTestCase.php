@@ -16,7 +16,6 @@ use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Orders\Features\Lifecycle\FeatureModule as OrdersLifecycleModule;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -41,6 +40,7 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/links/database/migrations');
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/contacting/database/migrations');
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/orders/database/migrations');
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/users');
     }
 
     protected function setUp(): void
@@ -69,15 +69,6 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         if (! Schema::hasTable('media')) {
             (require base_path('vendor/spatie/laravel-medialibrary/database/migrations/create_media_table.php.stub'))->up();
         }
-
-        Schema::dropIfExists('users');
-        Schema::create('users', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('password');
-            $table->timestamps();
-        });
     }
 
     protected function defineEnvironment($app): void

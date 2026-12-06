@@ -11,8 +11,6 @@ use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServicePro
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\SignalsServiceProvider;
 use DateInterval;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -24,6 +22,7 @@ abstract class SignalsTestCase extends Orchestra
     protected function defineDatabaseMigrations(): void
     {
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/signals/database/migrations');
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/users');
     }
 
     protected function setUp(): void
@@ -37,27 +36,6 @@ abstract class SignalsTestCase extends Orchestra
         ]);
 
         app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
-    }
-
-    protected function setUpDatabase(): void
-    {
-        Schema::dropIfExists('users');
-        Schema::create('users', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('password');
-            $table->timestamps();
-        });
-    }
-
-    protected function setUpCommerceSchema(): void
-    {
-        Schema::dropIfExists('orders');
-        Schema::dropIfExists('checkout_sessions');
-
-        (require __DIR__ . '/../../../packages/orders/database/migrations/2002_04_01_000001_create_orders_table.php')->up();
-        (require __DIR__ . '/../../../packages/checkout/database/migrations/2002_12_01_000001_create_checkout_sessions_table.php')->up();
     }
 
     protected function defineEnvironment($app): void

@@ -6,7 +6,7 @@ use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutStarted;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Events\OrderPaid;
 use AIArmada\Orders\Models\Order;
@@ -15,11 +15,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
-uses(SignalsTestCase::class);
-
-beforeEach(function (): void {
-    $this->setUpCommerceSchema();
-});
+uses(SignalsCommerceTestCase::class);
 
 it('records a checkout completed signal for the matching owner property', function (): void {
     $owner = User::query()->firstOrFail();
