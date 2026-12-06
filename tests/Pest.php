@@ -53,6 +53,7 @@ use AIArmada\Commerce\Tests\Rewards\RewardsTestCase;
 use AIArmada\Commerce\Tests\Seating\SeatingTestCase;
 use AIArmada\Commerce\Tests\Shipping\ShippingTestCase;
 use AIArmada\Commerce\Tests\Support\LazyDefaultOwnerResolver;
+use AIArmada\Commerce\Tests\Tax\TaxContainerTestCase;
 use AIArmada\Commerce\Tests\Tax\TaxTestCase;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\Commerce\Tests\Ticketing\TicketingTestCase;
@@ -155,7 +156,11 @@ $chipContainerTests = [
     __DIR__ . '/src/Chip/Unit/Clients/ChipSendClientTest.php',
 ];
 
-$lightweightTests = [...$pureUnitTests, ...$containerTests, ...$chipContainerTests];
+$taxContainerTests = [
+    __DIR__ . '/src/Tax/Unit/Services/TaxCountryRegistryTest.php',
+];
+
+$lightweightTests = [...$pureUnitTests, ...$containerTests, ...$chipContainerTests, ...$taxContainerTests];
 
 pest()->extend(PHPUnitTestCase::class)->in(...$pureUnitTests);
 pest()->extend(ContainerTestCase::class)->in(...$containerTests);
@@ -293,7 +298,8 @@ pest()->extend(JntTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ .
 
 pest()->extend(InventoryTestCase::class)->in('src/Inventory');
 
-pest()->extend(TaxTestCase::class)->in('src/Tax');
+pest()->extend(TaxContainerTestCase::class)->in(...$taxContainerTests);
+pest()->extend(TaxTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Tax', $taxContainerTests));
 
 pest()->extend(FilamentInventoryTestCase::class)->in('src/FilamentInventory');
 
