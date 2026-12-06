@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\Inventory\Contracts\CheckoutReservationServiceInterface;
 use AIArmada\Inventory\Data\ReservationLine;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
@@ -12,6 +13,8 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use Illuminate\Support\Facades\DB;
+
+uses(FreshPostgresSchema::class);
 
 /**
  * @return list<array{success: bool, result?: array<string, mixed>, exception?: string, message?: string}>

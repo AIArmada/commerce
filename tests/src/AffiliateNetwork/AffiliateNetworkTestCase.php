@@ -7,7 +7,7 @@ namespace AIArmada\Commerce\Tests\AffiliateNetwork;
 use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -17,7 +17,6 @@ use AIArmada\Orders\Features\Lifecycle\FeatureModule as OrdersLifecycleModule;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -33,7 +32,7 @@ use Spatie\MediaLibrary\MediaLibraryServiceProvider;
  */
 abstract class AffiliateNetworkTestCase extends Orchestra
 {
-    use RefreshDatabase;
+    use RefreshPostgresDatabase;
 
     protected function defineDatabaseMigrations(): void
     {
@@ -54,6 +53,19 @@ abstract class AffiliateNetworkTestCase extends Orchestra
             return 'AIArmada\\AffiliateNetwork\\Database\\Factories\\' . Str::afterLast($modelName, '\\') . 'Factory';
         });
 
+        $owner = User::query()->create([
+            'name' => 'Default Owner',
+            'email' => 'default-owner@example.com',
+            'password' => 'secret',
+        ]);
+
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+
+        (new OrdersLifecycleModule)->register($this->app);
+    }
+
+    protected function setUpDatabase(): void
+    {
         if (! Schema::hasTable('media')) {
             (require base_path('vendor/spatie/laravel-medialibrary/database/migrations/create_media_table.php.stub'))->up();
         }
@@ -66,16 +78,6 @@ abstract class AffiliateNetworkTestCase extends Orchestra
             $table->string('password');
             $table->timestamps();
         });
-
-        $owner = User::query()->create([
-            'name' => 'Default Owner',
-            'email' => 'default-owner@example.com',
-            'password' => 'secret',
-        ]);
-
-        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
-
-        (new OrdersLifecycleModule)->register($this->app);
     }
 
     protected function defineEnvironment($app): void
@@ -84,7 +86,7 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
 
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
+        $app['config']->set('database.connections.testing', $this->postgresConfiguration());
 
         $app['config']->set('cache.default', 'array');
         $app['config']->set('session.driver', 'array');

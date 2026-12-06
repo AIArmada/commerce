@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-uses(TestCase::class);
+uses(TestCase::class, FreshPostgresSchema::class);
 
 beforeEach(function (): void {
     $connection = DB::connection();
@@ -53,10 +54,6 @@ beforeEach(function (): void {
             return EloquentRecordReference::fromModel($user instanceof Model ? $user : null);
         }
     });
-});
-
-afterEach(function (): void {
-    $this->artisan('migrate:fresh');
 });
 
 it('allows same-tenant document routes and blocks cross-tenant document routes', function (): void {
