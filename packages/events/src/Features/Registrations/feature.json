@@ -10,7 +10,8 @@
       "AIArmada\\Events\\Features\\Registrations\\Actions\\DeleteRegistrationsScopeDependents",
       "AIArmada\\Events\\Features\\Registrations\\Actions\\PromoteInterestedToConfirmedAction",
       "AIArmada\\Events\\Features\\Registrations\\Actions\\RecordRegistrationPaymentStatusAction",
-      "AIArmada\\Events\\Features\\Registrations\\Actions\\RegisterForFreeAction"
+      "AIArmada\\Events\\Features\\Registrations\\Actions\\RegisterForFreeAction",
+      "AIArmada\\Events\\Features\\Registrations\\Actions\\MergeEventRegistrationMetadataAction"
     ],
     "table:event_registration_participants": [
       "AIArmada\\Events\\Features\\Registrations\\Actions\\CreateEventComponentRegistrationsAction",

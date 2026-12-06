@@ -201,3 +201,25 @@ it('validates schedule times, timezones, and initial lifecycle state timestamps'
     expect($published->status->getValue())->toBe('published')
         ->and($published->published_at)->not->toBeNull();
 });
+
+it('rejects deleting the last occurrence of a published event before removing its dependents', function (): void {
+    $event = Event::factory()->create(['status' => 'published', 'published_at' => now()]);
+    $first = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $second = EventOccurrence::factory()->create(['event_id' => $event->id]);
+
+    expect($first->delete())->toBeTrue();
+    expect(fn (): mixed => $second->delete())->toThrow(ValidationException::class);
+
+    expect($event->occurrences()->whereKey($second)->exists())->toBeTrue();
+
+    expect($event->delete())->toBeTrue()
+        ->and(EventOccurrence::query()->whereKey($second)->exists())->toBeFalse();
+});
+
+it('permits removing the last occurrence from an unpublished event', function (): void {
+    $event = Event::factory()->create(['status' => 'draft', 'published_at' => null]);
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+
+    expect($occurrence->delete())->toBeTrue()
+        ->and($event->occurrences()->exists())->toBeFalse();
+});

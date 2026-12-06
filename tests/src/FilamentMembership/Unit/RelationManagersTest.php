@@ -34,12 +34,15 @@ it('checks both polymorphic subject keys', function (): void {
 
     $application->setAttribute('id', 'request-1');
     $application->exists = true;
+    $application->syncOriginal();
 
     MembershipRelationManager::assertSubject($subject, $application);
     $application->subject_id = 'subject-2';
+    $application->syncOriginal();
     expect(fn () => MembershipRelationManager::assertSubject($subject, $application))->toThrow(HttpException::class);
     $application->subject_id = 'subject-1';
     $application->subject_type = 'other';
+    $application->syncOriginal();
     expect(fn () => MembershipRelationManager::assertSubject($subject, $application))->toThrow(HttpException::class);
 });
 

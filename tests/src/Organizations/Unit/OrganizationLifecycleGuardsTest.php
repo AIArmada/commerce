@@ -124,7 +124,7 @@ it('rejects an ownership transfer target from a different member model', functio
     $otherOrg->save();
 
     expect(fn () => TransferOrganizationOwnershipAction::make()->handle($organization, $creator, $otherOrg->refresh()))
-        ->toThrow(InvalidArgumentException::class, 'member model');
+        ->toThrow(InvalidArgumentException::class, 'membership user model');
 });
 
 it('rejects publication using a stale active organization instance', function (): void {

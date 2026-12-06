@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Attendance\Models;
 
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Events\Database\Factories\EventAttendanceFactory;
 use AIArmada\Events\Features\Attendance\Actions\DeleteAttendanceDependents;
 use AIArmada\Events\Platform\ModelResolver;
@@ -44,6 +45,7 @@ use Illuminate\Support\Carbon;
  */
 class EventAttendance extends Model
 {
+    use DeletesAtomically;
     use HasFactory;
     use HasUuids;
     use ScopesByEventOwner;
@@ -69,7 +71,7 @@ class EventAttendance extends Model
     protected static function booted(): void
     {
         static::deleting(function (EventAttendance $attendance): void {
-            app(DeleteAttendanceDependents::class)->handle((string) $attendance->getKey());
+            app(DeleteAttendanceDependents::class)->handle($attendance);
         });
     }
 
@@ -160,7 +162,7 @@ class EventAttendance extends Model
      */
     public function logs(): HasMany
     {
-        return $this->hasMany(EventAttendanceLog::class);
+        return $this->hasMany(EventAttendanceLog::class, 'event_attendance_id');
     }
 
     protected static function newFactory(): EventAttendanceFactory

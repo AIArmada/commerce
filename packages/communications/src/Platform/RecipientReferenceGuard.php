@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Communications\Features\RecipientRouting\Queries;
+namespace AIArmada\Communications\Platform;
 
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
@@ -11,7 +11,7 @@ use InvalidArgumentException;
 
 final readonly class RecipientReferenceGuard
 {
-    public function resolve(Model $recipient): Model
+    public function resolve(Model $recipient, bool $lockForUpdate = false): Model
     {
         if (! $recipient->exists || $recipient->getKey() === null) {
             throw new InvalidArgumentException('Recipient must be persisted.');
@@ -24,10 +24,10 @@ final readonly class RecipientReferenceGuard
             $config = $class::ownerScopeConfig();
 
             if ($config->enabled) {
-                return OwnerWriteGuard::findOrFailForOwner($class, $recipient->getKey());
+                return OwnerWriteGuard::findOrFailForOwner($class, $recipient->getKey(), lockForUpdate: $lockForUpdate);
             }
         }
 
-        return $recipient->newQuery()->whereKey($recipient->getKey())->firstOrFail();
+        return $recipient->newQuery()->whereKey($recipient->getKey())->when($lockForUpdate, static fn ($query) => $query->lockForUpdate())->firstOrFail();
     }
 }

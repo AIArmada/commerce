@@ -10,6 +10,8 @@ interface RegistrationsApi
 
     public function summarize(string $registrationId): ?RegistrationSummary;
 
+    public function offlineAdmissionForOrder(string $eventId, string $orderId, string $orderType): ?RegistrationSummary;
+
     /**
      * @param  list<string>|null  $registrationIds
      * @return list<RegistrationSummary>

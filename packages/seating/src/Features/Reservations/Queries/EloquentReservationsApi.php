@@ -13,7 +13,6 @@ use AIArmada\Seating\Features\Reservations\Actions\ReleaseAllocationsAction;
 use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
-use AIArmada\Seating\Features\Reservations\Persistence\SeatReservationCleaner;
 use Carbon\CarbonImmutable;
 
 final readonly class EloquentReservationsApi implements ReservationsApi
@@ -21,7 +20,6 @@ final readonly class EloquentReservationsApi implements ReservationsApi
     public function __construct(
         private EnsureSeatHoldAction $ensureSeatHold,
         private ReleaseAllocationsAction $releaseAllocations,
-        private SeatReservationCleaner $cleaner,
         private MapsApi $maps,
     ) {}
 
@@ -119,15 +117,5 @@ final readonly class EloquentReservationsApi implements ReservationsApi
     public function isSeatOccupied(string $seatId, CarbonImmutable $now): bool
     {
         return $this->seatOccupancy([$seatId], $now) !== [];
-    }
-
-    public function deleteForSeat(string $seatId, ?string $ownerType, string | int | null $ownerId): int
-    {
-        return $this->cleaner->deleteForSeat($seatId, $ownerType, $ownerId);
-    }
-
-    public function deleteForSection(string $sectionId, array $seatIds, ?string $ownerType, string | int | null $ownerId): int
-    {
-        return $this->cleaner->deleteForSection($sectionId, $seatIds, $ownerType, $ownerId);
     }
 }

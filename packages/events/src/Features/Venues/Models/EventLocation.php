@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Venues\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\Events\Database\Factories\EventLocationFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteEventLocationDependents;
+use AIArmada\Events\Features\Venues\Actions\GuardEventLocationReferenceAction;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use Carbon\CarbonImmutable;
@@ -72,6 +74,7 @@ final class EventLocation extends Model
     use HasAddresses;
     use HasFactory;
     use HasUuids;
+    use SavesAtomically;
     use ScopesByEventOwner;
 
     protected $fillable = [
@@ -100,6 +103,11 @@ final class EventLocation extends Model
             'sort_order' => 'integer',
             'metadata' => 'array',
         ];
+    }
+
+    protected function prepareAtomicSave(): void
+    {
+        app(GuardEventLocationReferenceAction::class)->handle($this);
     }
 
     protected static function booted(): void

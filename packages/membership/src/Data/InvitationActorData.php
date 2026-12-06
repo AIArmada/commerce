@@ -9,5 +9,6 @@ final readonly class InvitationActorData
     public function __construct(
         public string $id,
         public ?string $email = null,
+        public bool $emailVerified = false,
     ) {}
 }

@@ -29,7 +29,8 @@ it('prevents duplicate active follows', function (): void {
 
 it('unfollows without deleting', function (): void {
     $follow = $this->manager->follow($this->actor, $this->subject);
-    $this->manager->unfollow($this->actor, $this->subject);
+    expect($this->manager->unfollow($this->actor, $this->subject)?->wasActive)->toBeTrue()
+        ->and($this->manager->unfollow($this->actor, $this->subject))->toBeNull();
 
     expect($follow->fresh()->status)->toBe(FollowStatus::Unfollowed);
 });
@@ -43,7 +44,8 @@ it('unfollows a muted follow without decrementing active follower counts twice',
 
     Event::fake([FollowRemoved::class]);
 
-    $manager->unfollow($actor, $subject);
+    expect($manager->unfollow($actor, $subject)?->wasActive)->toBeFalse()
+        ->and($manager->unfollow($actor, $subject))->toBeNull();
 
     expect($follow->fresh()->status)->toBe(FollowStatus::Unfollowed);
 

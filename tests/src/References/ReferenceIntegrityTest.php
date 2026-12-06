@@ -380,3 +380,41 @@ test('allows unchanged publication timestamps across model hydration', function 
         ->and($reference->fresh()->title)->toBe('Published after editing')
         ->and($reference->fresh()->published_at?->format('U.u'))->toBe($publishedAt?->format('U.u'));
 });
+
+test('unifies moderation transitions with publication timestamps and explicit verification attribution', function (): void {
+    $actor = (string) Str::uuid();
+    $reference = Reference::create([
+        'type' => ReferenceType::Book,
+        'status' => ReferenceStatus::Pending,
+        'title' => 'Moderated reference',
+    ]);
+
+    $publishedAt = $reference->published_at;
+    expect($publishedAt)->not->toBeNull()
+        ->and($reference->last_state_change_at)->not->toBeNull();
+
+    $transition = new TransitionReferenceStatus;
+    $transition->handle($reference, ReferenceStatus::Verified, $actor);
+    $reference->refresh();
+    $verifiedAt = $reference->verified_at;
+    $stateChangedAt = $reference->last_state_change_at;
+
+    expect($reference->status)->toBe(ReferenceStatus::Verified)
+        ->and($reference->verified_by)->toBe($actor)
+        ->and($verifiedAt)->not->toBeNull()
+        ->and($reference->published_at)->toEqual($publishedAt);
+
+    $transition->handle($reference, ReferenceStatus::Verified, (string) Str::uuid());
+    expect($reference->fresh()->verified_at)->toEqual($verifiedAt)
+        ->and($reference->fresh()->last_state_change_at)->toEqual($stateChangedAt)
+        ->and($reference->fresh()->verified_by)->toBe($actor);
+
+    $reference->update(['status' => ReferenceStatus::Rejected]);
+    expect($reference->fresh()->rejected_at)->not->toBeNull()
+        ->and($reference->fresh()->published_at)->toEqual($publishedAt)
+        ->and(ReferenceStatus::Rejected->permitsPublication())->toBeFalse();
+
+    $reference->update(['status' => ReferenceStatus::Archived]);
+    expect(fn () => $transition->handle($reference, ReferenceStatus::Verified, $actor))
+        ->toThrow(ValidationException::class, 'The requested reference status transition is not allowed.');
+});

@@ -10,6 +10,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::table('users', function (Blueprint $table): void {
+            $table->timestampTz('email_verified_at')->nullable();
+        });
+
         Schema::dropIfExists('test_subjects');
         Schema::create('test_subjects', function (Blueprint $table): void {
             $table->uuid('id')->primary();

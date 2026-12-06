@@ -11,6 +11,7 @@ use AIArmada\Engagement\Enums\BookmarkStatus;
 use AIArmada\Engagement\Events\BookmarkArchived;
 use AIArmada\Engagement\Events\BookmarkCreated;
 use AIArmada\Engagement\Events\BookmarkRemoved;
+use AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
@@ -123,11 +124,11 @@ final readonly class ManageBookmarksAction
     }
 
     /** @param array<string, mixed> $options */
-    public function removeBookmark(CanInteract $actor, Bookmarkable $subject, array $options = []): void
+    public function removeBookmark(CanInteract $actor, Bookmarkable $subject, array $options = []): ?RemovedInteractionData
     {
         $this->assertModels($actor, $subject, Bookmarkable::class);
 
-        (new Bookmark)->getConnection()->transaction(function () use ($actor, $subject): void {
+        return (new Bookmark)->getConnection()->transaction(function () use ($actor, $subject): ?RemovedInteractionData {
             $actorIdentity = EngagementModelGuard::identity($actor, 'actor');
             $subjectIdentity = EngagementModelGuard::identity($subject, 'subject');
             $bookmark = Bookmark::query()->forOwner()
@@ -153,7 +154,11 @@ final readonly class ManageBookmarksAction
                     $bookmark->owner_type,
                     $bookmark->owner_id,
                 ));
+
+                return new RemovedInteractionData((string) $bookmark->getKey(), true);
             }
+
+            return null;
         });
     }
 

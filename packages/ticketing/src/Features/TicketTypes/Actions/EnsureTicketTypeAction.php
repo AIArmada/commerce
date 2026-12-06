@@ -7,6 +7,7 @@ namespace AIArmada\Ticketing\Features\TicketTypes\Actions;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use RuntimeException;
 
 final readonly class EnsureTicketTypeAction
 {
@@ -45,7 +46,11 @@ final readonly class EnsureTicketTypeAction
 
         if ($ticketType->isDirty() || ! $ticketType->exists) {
             try {
-                $ticketType->getConnection()->transaction(fn (): bool => $ticketType->save());
+                $ticketType->getConnection()->transaction(function () use ($ticketType): void {
+                    if (! $ticketType->save()) {
+                        throw new RuntimeException('Ticket type persistence was cancelled.');
+                    }
+                });
             } catch (UniqueConstraintViolationException $exception) {
                 if ($ticketType->exists) {
                     throw $exception;

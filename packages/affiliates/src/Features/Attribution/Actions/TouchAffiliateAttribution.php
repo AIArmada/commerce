@@ -10,7 +10,10 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Support\IpHasher;
+use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
+use LogicException;
+use RuntimeException;
 
 final readonly class TouchAffiliateAttribution implements AttributionActivity
 {
@@ -59,6 +62,31 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
 
             return $locked->toData();
         }, attempts: 3);
+    }
+
+    public function touchPassiveLanding(string $attributionId): void
+    {
+        $connection = (new AffiliateAttribution)->getConnection();
+        if ($connection->transactionLevel() === 0) {
+            throw new LogicException('Passive landing attribution requires the caller transaction.');
+        }
+
+        $attribution = AffiliateAttribution::ownerScopeConfig()->enabled
+            ? OwnerWriteGuard::findOrFailForOwner(AffiliateAttribution::class, $attributionId, lockForUpdate: true)
+            : AffiliateAttribution::query()->whereKey($attributionId)->lockForUpdate()->firstOrFail();
+
+        if ($attribution->attribution_type !== 'landing'
+            || ($attribution->expires_at !== null && $attribution->expires_at->lessThanOrEqualTo(CarbonImmutable::now()))) {
+            throw new RuntimeException('Only active landing attributions can be touched passively.');
+        }
+
+        $now = CarbonImmutable::now();
+        $attribution->last_seen_at = $now;
+        $attribution->last_cookie_seen_at = $now;
+
+        if (! $attribution->save()) {
+            throw new RuntimeException('Attribution update was vetoed.');
+        }
     }
 
     /**

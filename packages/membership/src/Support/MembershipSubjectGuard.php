@@ -33,12 +33,12 @@ final class MembershipSubjectGuard
 
     public function findInvitationOrFail(string $id, bool $lockForUpdate = false): MembershipInvitation
     {
-        return $this->findModelOrFail(MembershipInvitation::class, $id, $lockForUpdate);
+        return $this->findModelOrFail(MembershipInvitationModel::resolve(), $id, $lockForUpdate);
     }
 
     public function findApplicationOrFail(string $id, bool $lockForUpdate = false): MembershipApplication
     {
-        return $this->findModelOrFail(MembershipApplication::class, $id, $lockForUpdate);
+        return $this->findModelOrFail(MembershipApplicationModel::resolve(), $id, $lockForUpdate);
     }
 
     /**

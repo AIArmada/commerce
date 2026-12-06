@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Models;
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
+use AIArmada\Affiliates\Exceptions\OpenPayoutReservationException;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
@@ -25,7 +26,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use InvalidArgumentException;
 use Spatie\ModelStates\HasStates;
 
 /**
@@ -178,20 +178,21 @@ class AffiliateConversion extends Model
      * couples through the payout lock plus an Approved-only count
      * check, so a raced reversal fails closed instead of deadlocking.
      */
-    public function assertNotReservedByOpenPayout(): void
+    public function hasOpenPayoutReservation(): bool
     {
-        if ($this->affiliate_payout_id === null) {
-            return;
-        }
-
-        if (! app(PayoutAccountingReader::class)->isOpen(
+        return $this->affiliate_payout_id !== null && app(PayoutAccountingReader::class)->isOpen(
             $this->affiliate_payout_id,
             spl_object_id($this->getConnection()),
-        )) {
+        );
+    }
+
+    public function assertNotReservedByOpenPayout(): void
+    {
+        if (! $this->hasOpenPayoutReservation()) {
             return;
         }
 
-        throw new InvalidArgumentException(sprintf(
+        throw new OpenPayoutReservationException(sprintf(
             'Conversion [%s] is reserved by open payout [%s]; cancel or fail that payout first to release the funds.',
             (string) $this->getKey(),
             (string) $this->affiliate_payout_id,

@@ -104,6 +104,7 @@ it('detects past-due invitations before a sweep and expires them idempotently', 
 
 it('verifies the invitation token when one is provided', function (): void {
     $acceptor = User::query()->create(['name' => 'Token Acceptor', 'email' => 'token-acceptor@app.com', 'password' => 'secret']);
+    $acceptor->forceFill(['email_verified_at' => now()])->save();
     $invitation = $this->withMembershipOwner(fn (): MembershipInvitation => $this->createInvitation([
         'subject_type' => $this->subject->getMorphClass(),
         'subject_id' => $this->subject->getKey(),

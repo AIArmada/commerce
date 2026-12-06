@@ -14,8 +14,10 @@ use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 describe('AffiliateAttribution Model', function (): void {
     beforeEach(function (): void {
@@ -292,5 +294,39 @@ describe('AffiliateAttribution Model', function (): void {
 
         expect($attribution->owner_type)->toBe('App\\Models\\User')
             ->and($attribution->owner_id)->toBe('11111111-1111-4111-8111-000000000011');
+    });
+});
+
+test('passive landing activity preserves expiry and rejects non-landing attribution', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $affiliate = Affiliate::create([
+            'code' => 'PASSIVE1',
+            'name' => 'Passive Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 500,
+            'currency' => 'USD',
+        ]);
+        $expiry = CarbonImmutable::now()->addDay()->startOfSecond();
+        $attribution = AffiliateAttribution::create([
+            'affiliate_id' => $affiliate->id,
+            'affiliate_code' => $affiliate->code,
+            'attribution_type' => 'landing',
+            'cookie_value' => 'passive-last-seen',
+            'last_seen_at' => CarbonImmutable::yesterday(),
+            'last_cookie_seen_at' => CarbonImmutable::yesterday(),
+            'expires_at' => $expiry,
+        ]);
+        $activity = app(AttributionActivity::class);
+        DB::transaction(fn () => $activity->touchPassiveLanding($attribution->id));
+        $attribution->refresh();
+
+        expect($attribution->last_seen_at->isToday())->toBeTrue()
+            ->and($attribution->last_cookie_seen_at->isToday())->toBeTrue()
+            ->and($attribution->expires_at->equalTo($expiry))->toBeTrue();
+
+        $attribution->update(['attribution_type' => 'outbound']);
+        expect(fn () => DB::transaction(fn () => $activity->touchPassiveLanding($attribution->id)))
+            ->toThrow(RuntimeException::class, 'Only active landing attributions');
     });
 });

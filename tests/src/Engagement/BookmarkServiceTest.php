@@ -17,7 +17,8 @@ it('creates and removes the same bookmark via status', function (): void {
 
     expect($bookmark->status)->toBe(BookmarkStatus::Active);
 
-    $this->manager->removeBookmark($this->actor, $this->subject);
+    expect($this->manager->removeBookmark($this->actor, $this->subject)?->wasActive)->toBeTrue()
+        ->and($this->manager->removeBookmark($this->actor, $this->subject))->toBeNull();
 
     expect($bookmark->fresh()->status)->toBe(BookmarkStatus::Removed)
         ->and(Bookmark::query()->where('status', 'removed')->count())->toBe(1);

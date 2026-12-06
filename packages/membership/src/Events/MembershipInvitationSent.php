@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Events;
 
-use AIArmada\Membership\Data\InvitationDeliveryData;
+use AIArmada\Membership\Data\InvitationSentData;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -14,6 +14,6 @@ final class MembershipInvitationSent
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public function __construct(
-        public InvitationDeliveryData $delivery,
+        public InvitationSentData $invitation,
     ) {}
 }

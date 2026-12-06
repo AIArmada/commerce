@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Models;
 
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Events\Database\Factories\EventRegistrationFactory;
 use AIArmada\Events\Features\Registrations\Actions\DeleteRegistrationDependents;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Completed;
@@ -83,6 +84,8 @@ use Spatie\ModelStates\HasStates;
  */
 class EventRegistration extends Model
 {
+    use DeletesAtomically;
+
     /** @use HasFactory<EventRegistrationFactory> */
     use HasFactory;
 
@@ -149,10 +152,7 @@ class EventRegistration extends Model
         });
 
         static::deleting(function (EventRegistration $registration): void {
-            app(DeleteRegistrationDependents::class)->handle(
-                (string) $registration->getKey(),
-                $registration->getMorphClass(),
-            );
+            app(DeleteRegistrationDependents::class)->handle($registration);
         });
     }
 

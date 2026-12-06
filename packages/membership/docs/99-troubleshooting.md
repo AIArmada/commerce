@@ -15,8 +15,8 @@ Confirm the invitation is pending and unexpired. Acceptance is recipient-bound
 per channel: the email verifier requires the accepting user's normalized email
 to match the stored recipient, and a non-email channel requires its registered
 `InvitationRecipientVerifier` to confirm the accepting user owns the recipient
-identity. When the raw credential is passed to `AcceptInvitationAction`,
-confirm it matches the invitation as well. A failure surfaces as
+identity. Always pass the non-empty raw credential to `AcceptInvitationAction`
+and confirm it matches the invitation. A failure surfaces as
 `Invitation recipient identity could not be verified.` or
 `Invitation token is invalid.`
 
