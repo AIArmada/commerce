@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Pages\CreateReturnAuthorization;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Pages\EditReturnAuthorization;
@@ -18,7 +18,7 @@ use AIArmada\FilamentShipping\Resources\ShippingZoneResource\Pages\CreateShippin
 use AIArmada\FilamentShipping\Resources\ShippingZoneResource\Pages\EditShippingZone;
 use AIArmada\FilamentShipping\Resources\ShippingZoneResource\Pages\ListShippingZones;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('wires shipment pages to the correct resource', function (): void {
     expect(CreateShipment::getResource())->toBe(ShipmentResource::class);

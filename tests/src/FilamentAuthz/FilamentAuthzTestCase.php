@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\FilamentAuthz;
 
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeTeamResolver;
-use AIArmada\Commerce\Tests\TestCase as BaseTestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase as BaseTestCase;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
