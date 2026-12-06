@@ -19,5 +19,7 @@ final readonly class ConversionInspection
         public int $commissionMinor,
         public ?CarbonImmutable $occurredAt,
         public int $connectionIdentity,
+        public ?string $idempotencyKey,
+        public ?string $externalReference,
     ) {}
 }

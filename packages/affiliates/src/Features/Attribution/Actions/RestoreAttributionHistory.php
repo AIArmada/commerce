@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateHistoryRow;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -45,6 +46,12 @@ final readonly class RestoreAttributionHistory
         }
 
         return $connection->transaction(function () use ($model, $row, $connection): bool {
+            $owner = OwnerContext::resolve();
+            if ($owner === null || ! $owner->exists || $owner->getMorphClass() !== $row->affiliate->ownerType
+                || (string) $owner->getKey() !== $row->affiliate->ownerId || $owner->getConnection() !== $connection) {
+                throw new AuthorizationException('Affiliate history restoration requires the exact persisted owner.');
+            }
+
             $profile = $this->profiles->lock($row->affiliate->id, spl_object_id($connection));
 
             if ($profile === null || $row->affiliate->ownerId === null || ! $row->affiliate->matches($profile->reference)) {
