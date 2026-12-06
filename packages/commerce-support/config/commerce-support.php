@@ -10,6 +10,7 @@ return [
         'tables' => [
             'saved_searches' => env('COMMERCE_SUPPORT_TABLE_SAVED_SEARCHES', 'saved_searches'),
             'reports' => env('COMMERCE_SUPPORT_TABLE_REPORTS', 'reports'),
+            'slug_redirects' => env('COMMERCE_SUPPORT_TABLE_SLUG_REDIRECTS', 'slug_redirects'),
             'notification_preferences' => env('COMMERCE_SUPPORT_TABLE_NOTIFICATION_PREFERENCES', 'notification_preferences'),
             'languages' => env('COMMERCE_SUPPORT_TABLE_LANGUAGES', 'languages'),
             'currencies' => env('COMMERCE_SUPPORT_TABLE_CURRENCIES', 'currencies'),

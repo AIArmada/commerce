@@ -178,3 +178,8 @@ php artisan db:seed --class="AIArmada\CommerceSupport\Database\Seeders\TimezoneS
 ## Saved searches and reporting
 
 Set `commerce-support.saved_searches.max_per_owner` to a non-negative integer to enforce an owner quota; `null` means unlimited. Store host search filters, including geographic filters, in the existing JSONB `filters` column. `CreateSavedSearch`, `DeleteOwnerSavedSearchesAction`, and `RestoreOwnerSavedSearchesAction` serialize changes on the persisted owner row. The reporting lifecycle uses `Open`, `Triaged`, `Resolved`, and `Dismissed`, with explicit reopening to `Open`. First terminal timestamps remain recorded across reopen operations. `ManageReportActorLifecycleAction` preserves report history when reporter or handler identities are detached.
+
+
+## Slug redirects
+
+`RecordSlugRedirectAction` maintains historical source paths for a persisted redirectable identity. Hosts supply canonical local paths and optionally implement `FirstSlugVisitReader`; no analytics package is required. `SaveSlugRedirectAction` validates and saves a manual redirect, `ResolveSlugRedirectAction` resolves a path to its final destination, and `MarkSlugRedirectUsedAction`, `DeleteSlugRedirectAction`, and `PurgeSlugRedirectsAction` own usage and cleanup writes. Graph mutations serialize on a PostgreSQL transaction-scoped advisory lock and reject self-redirects, cycles, and cross-record redirect chains.
