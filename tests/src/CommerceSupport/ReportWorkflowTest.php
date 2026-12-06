@@ -30,10 +30,10 @@ beforeEach(function (): void {
         $table->string('reviewed_by_type')->nullable();
         $table->string('reviewed_by_id')->nullable();
         $table->timestampTz('reported_at')->nullable();
-        $table->timestampTz('reviewed_at')->nullable();
+        $table->timestampTz('triaged_at')->nullable();
         $table->timestampTz('resolved_at')->nullable();
-        $table->timestampTz('rejected_at')->nullable();
-        $table->timestampTz('archived_at')->nullable();
+        $table->timestampTz('dismissed_at')->nullable();
+        $table->timestampTz('last_state_change_at')->nullable();
         $table->text('resolution')->nullable();
         $table->text('internal_notes')->nullable();
         $table->jsonb('metadata')->nullable();
@@ -109,13 +109,13 @@ it('transitions reports through an authorized action', function (): void {
     expect($report->status)->toBe(ReportStatus::Open)
         ->and($report->reported_at)->not->toBeNull();
 
-    expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::UnderReview, $reviewer))->toBeTrue();
+    expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Triaged, $reviewer))->toBeTrue();
 
     $report->refresh();
 
-    expect($report->status)->toBe(ReportStatus::UnderReview)
+    expect($report->status)->toBe(ReportStatus::Triaged)
         ->and($report->reviewed_by_type)->toBe($reviewer->getMorphClass())
-        ->and($report->reviewed_at)->not->toBeNull();
+        ->and($report->triaged_at)->not->toBeNull();
 
     expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Resolved, $reviewer, 'confirmed spam'))->toBeTrue();
 
@@ -146,5 +146,25 @@ it('rejects unauthorized review and preserves the first terminal transition', fu
         ->and($report->fresh()->resolution)->toBe('confirmed')
         ->and($report->fresh()->resolved_at->equalTo($resolvedAt))->toBeTrue();
 
-    expect(fn () => $action->execute($id, ReportStatus::Rejected, $reviewer))->toThrow(DomainException::class);
+    expect(fn () => $action->execute($id, ReportStatus::Dismissed, $reviewer))->toThrow(DomainException::class);
+});
+
+it('reopens a report without erasing the original terminal timestamp', function (): void {
+    $reviewer = User::factory()->create();
+    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+
+    $report = new Report(['report_type' => 'spam']);
+    $report->reportable()->associate($reviewer);
+    $report->saveOrFail();
+    $action = app(TransitionReport::class);
+    $id = (string) $report->getKey();
+    $action->execute($id, ReportStatus::Dismissed, $reviewer, 'dismissed');
+    $terminalAt = $report->fresh()->dismissed_at;
+
+    $action->execute($id, ReportStatus::Open, $reviewer);
+
+    expect($report->fresh()->status)->toBe(ReportStatus::Open)
+        ->and($report->fresh()->dismissed_at->equalTo($terminalAt))->toBeTrue()
+        ->and($report->fresh()->resolution)->toBeNull()
+        ->and($report->fresh()->last_state_change_at)->not->toBeNull();
 });

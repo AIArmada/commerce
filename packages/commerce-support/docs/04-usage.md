@@ -173,3 +173,8 @@ php artisan db:seed --class="AIArmada\CommerceSupport\Database\Seeders\TimezoneS
 
 `--dry-run` lists what would be published, `--force` overwrites existing published files, and
 `--tags=` accepts `*-migrations` (always) plus `*-config` (only with `--with-config`).
+
+
+## Saved searches and reporting
+
+Set `commerce-support.saved_searches.max_per_owner` to a non-negative integer to enforce an owner quota; `null` means unlimited. Store host search filters, including geographic filters, in the existing JSONB `filters` column. `CreateSavedSearch`, `DeleteOwnerSavedSearchesAction`, and `RestoreOwnerSavedSearchesAction` serialize changes on the persisted owner row. The reporting lifecycle uses `Open`, `Triaged`, `Resolved`, and `Dismissed`, with explicit reopening to `Open`. First terminal timestamps remain recorded across reopen operations. `ManageReportActorLifecycleAction` preserves report history when reporter or handler identities are detached.

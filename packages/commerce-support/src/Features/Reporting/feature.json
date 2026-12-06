@@ -4,7 +4,8 @@
   "owns": {
     "table:reports": [
       "AIArmada\\CommerceSupport\\Features\\Reporting\\Actions\\CreateReport",
-      "AIArmada\\CommerceSupport\\Features\\Reporting\\Actions\\TransitionReport"
+      "AIArmada\\CommerceSupport\\Features\\Reporting\\Actions\\TransitionReport",
+      "AIArmada\\CommerceSupport\\Features\\Reporting\\Actions\\ManageReportActorLifecycleAction"
     ]
   },
   "extensions": {}

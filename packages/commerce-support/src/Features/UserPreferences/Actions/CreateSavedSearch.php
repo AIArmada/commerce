@@ -11,22 +11,31 @@ use InvalidArgumentException;
 
 final readonly class CreateSavedSearch
 {
-    /** @param array<string,mixed> $content */
+    public function __construct(private AssertSavedSearchQuota $quota) {}
+
+    /** @param array<string, mixed> $content */
     public function execute(Model & Authenticatable $user, array $content, ?Model $searchable = null): SavedSearch
     {
-        if (! $user->exists || ($searchable !== null && ! $searchable->exists)) {
+        if (! $user->exists || $user->getConnection() !== (new SavedSearch)->getConnection() || ($searchable !== null && ! $searchable->exists)) {
             throw new InvalidArgumentException('Saved search identities must be persisted.');
         }
 
-        $search = new SavedSearch($content);
-        $search->user()->associate($user);
+        return $user->getConnection()->transaction(function () use ($user, $content, $searchable): SavedSearch {
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $this->quota->execute($user);
 
-        if ($searchable !== null) {
-            $search->searchable()->associate($searchable);
-        }
+            $search = new SavedSearch($content);
+            $search->user()->associate($user);
 
-        $search->saveOrFail();
+            if ($searchable !== null) {
+                $search->searchable()->associate($searchable);
+            }
 
-        return $search;
+            if (! $search->saveOrFail()) {
+                throw new \RuntimeException('Saved search creation failed.');
+            }
+
+            return $search;
+        });
     }
 }

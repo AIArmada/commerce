@@ -39,6 +39,10 @@ return [
         'team_type' => env('COMMERCE_OWNER_TEAM_TYPE'),
     ],
 
+    'saved_searches' => [
+        'max_per_owner' => null,
+    ],
+
     'targeting' => [
         'trust_proxy_headers' => env('COMMERCE_TARGETING_TRUST_PROXY_HEADERS', false),
     ],

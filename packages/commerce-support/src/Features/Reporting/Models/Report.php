@@ -28,10 +28,10 @@ use Illuminate\Support\Carbon;
  * @property string|null $reviewed_by_type
  * @property string|null $reviewed_by_id
  * @property CarbonImmutable|null $reported_at
- * @property CarbonImmutable|null $reviewed_at
+ * @property CarbonImmutable|null $triaged_at
  * @property CarbonImmutable|null $resolved_at
- * @property CarbonImmutable|null $rejected_at
- * @property CarbonImmutable|null $archived_at
+ * @property CarbonImmutable|null $dismissed_at
+ * @property CarbonImmutable|null $last_state_change_at
  * @property string|null $resolution
  * @property string|null $internal_notes
  * @property array<array-key, mixed>|null $metadata
@@ -79,10 +79,10 @@ class Report extends Model
             'status' => ReportStatus::class,
             'severity' => ReportSeverity::class,
             'reported_at' => 'immutable_datetime',
-            'reviewed_at' => 'immutable_datetime',
+            'triaged_at' => 'immutable_datetime',
             'resolved_at' => 'immutable_datetime',
-            'rejected_at' => 'immutable_datetime',
-            'archived_at' => 'immutable_datetime',
+            'dismissed_at' => 'immutable_datetime',
+            'last_state_change_at' => 'immutable_datetime',
             'metadata' => 'array',
         ];
     }
@@ -106,6 +106,7 @@ class Report extends Model
     {
         static::creating(function (Report $report): void {
             $report->reported_at ??= CarbonImmutable::now();
+            $report->last_state_change_at ??= $report->reported_at;
         });
     }
 }

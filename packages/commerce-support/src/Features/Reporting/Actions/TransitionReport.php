@@ -19,7 +19,7 @@ final readonly class TransitionReport
 
     public function execute(string $id, ReportStatus $status, Model & Authenticatable $reviewer, ?string $resolution = null): bool
     {
-        if (! $reviewer->exists) {
+        if (! $reviewer->exists || $reviewer->getConnection() !== (new Report)->getConnection()) {
             throw new InvalidArgumentException('The reviewer must be persisted.');
         }
 
@@ -32,10 +32,9 @@ final readonly class TransitionReport
             }
 
             $allowed = match ($report->status) {
-                ReportStatus::Open => [ReportStatus::UnderReview, ReportStatus::Resolved, ReportStatus::Rejected, ReportStatus::Archived],
-                ReportStatus::UnderReview => [ReportStatus::Resolved, ReportStatus::Rejected, ReportStatus::Archived],
-                ReportStatus::Resolved, ReportStatus::Rejected => [ReportStatus::Archived],
-                ReportStatus::Archived => [],
+                ReportStatus::Open => [ReportStatus::Triaged, ReportStatus::Resolved, ReportStatus::Dismissed],
+                ReportStatus::Triaged => [ReportStatus::Open, ReportStatus::Resolved, ReportStatus::Dismissed],
+                ReportStatus::Resolved, ReportStatus::Dismissed => [ReportStatus::Open],
             };
 
             if (! in_array($status, $allowed, true)) {
@@ -45,19 +44,20 @@ final readonly class TransitionReport
             $now = CarbonImmutable::now();
             $report->status = $status;
 
-            if ($status === ReportStatus::Archived) {
-                $report->archived_at = $now;
-            } else {
-                $report->reviewedBy()->associate($reviewer);
-                $report->reviewed_at ??= $now;
+            $report->last_state_change_at = $now;
+            $report->reviewedBy()->associate($reviewer);
 
-                if ($status === ReportStatus::Resolved) {
-                    $report->resolved_at = $now;
-                    $report->resolution = $resolution;
-                } elseif ($status === ReportStatus::Rejected) {
-                    $report->rejected_at = $now;
-                    $report->resolution = $resolution;
-                }
+            if ($status === ReportStatus::Triaged) {
+                $report->triaged_at = $now;
+            } elseif ($status === ReportStatus::Resolved) {
+                $report->resolved_at ??= $now;
+                $report->resolution = $resolution;
+            } elseif ($status === ReportStatus::Dismissed) {
+                $report->dismissed_at ??= $now;
+                $report->resolution = $resolution;
+            } else {
+                $report->triaged_at = null;
+                $report->resolution = null;
             }
 
             return $report->save();
