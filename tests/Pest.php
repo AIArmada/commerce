@@ -95,6 +95,7 @@ $pureUnitTests = [
     __DIR__ . '/src/Chip/Unit/ResolveWebhookPurchaseIdTest.php',
     __DIR__ . '/src/Docs/Unit/Enums/ResetFrequencyTest.php',
     __DIR__ . '/src/Moderation/EnumsTest.php',
+    __DIR__ . '/src/Products/MeasurementNormalizerTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/AddressDataTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/LabelDataTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/PackageDataTest.php',
@@ -104,6 +105,8 @@ $pureUnitTests = [
     __DIR__ . '/src/Shipping/Unit/Data/ShipmentResultDataTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/ShippingMethodDataTest.php',
     __DIR__ . '/src/Vouchers/Unit/Compound/CompoundEnumsTest.php',
+    __DIR__ . '/src/Vouchers/Unit/Data/VoucherValidationResultTest.php',
+    __DIR__ . '/src/Vouchers/Unit/StackingEnumsTest.php',
     __DIR__ . '/src/Vouchers/Unit/VoucherTypeEnumTest.php',
 ];
 
@@ -112,9 +115,11 @@ $containerTests = [
     __DIR__ . '/src/Chip/Unit/Exceptions/ExceptionsTest.php',
     __DIR__ . '/src/Chip/Unit/ExceptionsAndHealthTest.php',
     __DIR__ . '/src/CommerceSupport/OwnerTupleParserTest.php',
+    __DIR__ . '/src/Pricing/PriceResultDTOTest.php',
     __DIR__ . '/src/Promotions/PromotionTypeEnumTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/TrackingDataTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/TrackingEventDataTest.php',
+    __DIR__ . '/src/Vouchers/Unit/VoucherDataMoneyTest.php',
 ];
 
 $chipContainerTests = [
@@ -205,7 +210,7 @@ pest()->extend(CustomersTestCase::class)->in('src/Customers');
 
 pest()->extend(OrdersTestCase::class)->in(...commerceHarnessTestFiles(__DIR__ . '/src/Orders/*Test.php', $filamentIntegrationTests));
 
-pest()->extend(PricingTestCase::class)->in('src/Pricing');
+pest()->extend(PricingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Pricing', $lightweightTests));
 
 pest()->extend(PromotionsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Promotions', $lightweightTests));
 
@@ -257,7 +262,7 @@ pest()->extend(FilamentAffiliateNetworkTestCase::class)->in('src/FilamentAffilia
 
 pest()->extend(PersonsTestCase::class)->in('src/Persons');
 
-pest()->extend(ProductsTestCase::class)->in('src/Products');
+pest()->extend(ProductsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Products', $lightweightTests));
 
 pest()->extend(JntTestCase::class)->in('src/Jnt');
 
