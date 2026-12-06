@@ -272,6 +272,7 @@ it('batches typed preferences with bounded reads and rolls back a vetoed write',
     OwnerContext::withOwner(null, function () use ($recipient, $other): void {
         $action = app(SaveRecipientPreference::class);
         $writes = [];
+
         foreach (range(1, 20) as $index) {
             $writes[] = new RecipientPreferenceWrite(new RecipientPreferenceKey(scopeType: 'family', scopeKey: 'rule-' . $index), new RecipientPreferenceData(locale: 'en'));
         }
@@ -280,6 +281,7 @@ it('batches typed preferences with bounded reads and rolls back a vetoed write',
         $connection = $recipient->getConnection();
         $connection->flushQueryLog();
         $connection->enableQueryLog();
+
         try {
             $created = $action->ensureMany($recipient, $writes);
             $queries = $connection->getQueryLog();
@@ -325,6 +327,7 @@ it('restores routing destinations with bounded reads and idempotent duplicate ha
         for ($attempt = 0; $attempt < 2; $attempt++) {
             $connection->flushQueryLog();
             $connection->enableQueryLog();
+
             try {
                 $routing->restore($recipient, $duplicate);
                 $queries = $connection->getQueryLog();
