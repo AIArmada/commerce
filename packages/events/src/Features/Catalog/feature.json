@@ -10,7 +10,8 @@
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CreateEventFromSubmissionAction",
       "AIArmada\\Events\\Features\\Catalog\\Actions\\ManageEventAction",
       "AIArmada\\Events\\Features\\Catalog\\Actions\\DefaultEventLifecycleWorkflow",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\ConfigureEventAdmissionAction"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\ConfigureEventAdmissionAction",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\SyncPrimaryEventOccurrenceAction"
     ],
     "table:event_occurrences": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\BatchCreateOccurrencesAction",
@@ -83,7 +84,8 @@
     ],
     "table:event_time_expressions": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\SyncEventTimeExpressionAction"
     ],
     "table:event_itineraries": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents",

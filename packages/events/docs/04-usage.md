@@ -1442,3 +1442,7 @@ app(SynchronizeEventContent::class)->handle($event);
 `Platform\EventContentNormalizer` is canonical for title/summary/description
 normalization (titles trimmed with collapsed whitespace, blank summaries and
 descriptions stored as `null`).
+
+### Anchored event time expressions
+
+`SyncEventTimeExpressionAction` accepts an event, occurrence or session, an anchor type and a typed `EventTimeExpressionWrite`. It serializes against the persisted event and scope, validates their shared connection, merges provided metadata keys and preserves the resolved start when omitted. Passing null removes only expressions for that anchor and exact scope. Host code supplies the anchor vocabulary and resolver inputs.
