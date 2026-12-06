@@ -93,18 +93,13 @@ final class AbandonedCartsWidget extends BaseWidget
     }
 
     /**
-     * Apply a metadata search clause.
-     *
-     * PostgreSQL JSONB columns cannot be searched with LIKE directly,
-     * so cast metadata to text first.
-     *
      * @param  Builder<Cart>  $query
      */
     private function applyMetadataSearch(Builder $query, string $search): Builder
     {
         $pattern = LikeSearch::contains($search);
 
-        return $query->whereRaw('CAST(metadata AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(), [$pattern]);
+        return $query->whereRaw("COALESCE(metadata->>'customer_email', metadata->>'email', 'Unknown') ILIKE ? " . LikeSearch::escapeClause(), [$pattern]);
     }
 
     private function getItemsCount(Cart $record): int

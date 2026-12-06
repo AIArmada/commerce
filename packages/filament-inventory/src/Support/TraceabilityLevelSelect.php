@@ -24,8 +24,9 @@ final class TraceabilityLevelSelect
                 ->where(function (Builder $query) use ($search): void {
                     self::searchInventoryableId($query, $search);
 
-                    $query->orWhere('inventoryable_type', 'like', '%' . $search . '%')
-                        ->orWhereHas('location', fn (Builder $location): Builder => $location->where('name', 'like', '%' . $search . '%'));
+                    $pattern = LikeSearch::contains($search);
+                    LikeSearch::orWhereLike($query, 'inventoryable_type', $pattern);
+                    $query->orWhereHas('location', fn (Builder $location) => LikeSearch::whereLike($location, 'name', $pattern));
                 })
                 ->orderBy('id')
                 ->limit(50)

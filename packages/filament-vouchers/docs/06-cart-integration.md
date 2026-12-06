@@ -191,7 +191,7 @@ if ($bridge->isAvailable()) {
 | `removeVoucher($cart, $code)` | Remove a voucher from a cart |
 | `hasVoucher($cart, $code)` | Check if voucher is applied to cart |
 | `countCartsWithVoucher($code)` | Count active carts using a voucher |
-| `getVoucherCartStats()` | Get aggregate statistics for dashboards |
+| `getVoucherCartStats()` | Count owner-visible carts with actual voucher conditions using PostgreSQL JSONB containment |
 
 ### Example: Cart Lookup
 

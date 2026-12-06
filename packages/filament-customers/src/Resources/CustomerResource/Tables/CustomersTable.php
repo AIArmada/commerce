@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCustomers\Resources\CustomerResource\Tables;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Features\Identity\Actions\DeleteCustomer;
 use AIArmada\Customers\Features\Identity\Actions\SaveCustomerDetails;
@@ -90,12 +91,12 @@ final class CustomersTable
                     ->options(static fn (SelectFilter $filter): array => self::segmentOptionsForValues(
                         (array) ($filter->getState()['values'] ?? []),
                     ))
-                    ->getSearchResultsUsing(static fn (string $search): array => self::segmentOptionsQuery()
-                        ->whereLike('name', '%' . $search . '%', caseSensitive: false)
-                        ->orderBy('name')
-                        ->limit(50)
-                        ->pluck('name', 'id')
-                        ->all())
+                    ->getSearchResultsUsing(static function (string $search): array {
+                        $query = self::segmentOptionsQuery();
+                        LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
+
+                        return $query->orderBy('name')->orderBy('id')->limit(50)->pluck('name', 'id')->all();
+                    })
                     ->getOptionLabelsUsing(static fn (array $values): array => self::segmentOptionsForValues($values))
                     ->query(static function (Builder $query, array $data): Builder {
                         $values = array_values(array_filter($data['values'] ?? []));

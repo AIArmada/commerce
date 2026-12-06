@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherLookupInvalidation;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use AIArmada\Vouchers\Features\Wallet\Api\DeletedVoucherWalletCleanup;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use AIArmada\Vouchers\Services\VoucherService;
 use Akaunting\Money\Money;
+use Illuminate\Database\Connection;
+use Illuminate\Database\DatabaseTransactionsManager;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
-it('cascades voucher deletion to usage and wallet rows with foreign keys enforced', function (bool $throughService): void {
+it('cleans voucher usage and wallet rows through the application lifecycle without foreign keys', function (string $mode): void {
     $customer = User::factory()->create();
     $originalConnection = DB::getDefaultConnection();
     $connection = 'voucher-cascade';
@@ -33,6 +41,9 @@ it('cascades voucher deletion to usage and wallet rows with foreign keys enforce
             (require $file)->up();
         }
 
+        expect(Schema::getForeignKeys((new VoucherUsage)->getTable()))->toBe([])
+            ->and(Schema::getForeignKeys((new VoucherWallet)->getTable()))->toBe([]);
+
         $voucher = Voucher::create([
             'code' => 'CASCADEDELETE',
             'name' => 'Cascade deletion',
@@ -47,15 +58,220 @@ it('cascades voucher deletion to usage and wallet rows with foreign keys enforce
         $wallet = $service->addToWallet($voucher->code, $customer);
         $usage = $voucher->usages()->sole();
 
-        expect($throughService ? $service->delete($voucher->code) : $voucher->delete())->toBeTrue()
+        expect(fn () => DB::transaction(fn () => app(DeletedVoucherWalletCleanup::class)->purgeDeletedVoucher($voucher->id, $connection)))
+            ->toThrow(LogicException::class)
+            ->and(VoucherWallet::query()->whereKey($wallet->id)->exists())->toBeTrue();
+
+        $deleted = match ($mode) {
+            'service' => $service->delete($voucher->code),
+            'quiet' => $voucher->deleteQuietly(),
+            default => $voucher->delete(),
+        };
+
+        expect($deleted)->toBeTrue()
             ->and(VoucherUsage::query()->whereKey($usage->getKey())->exists())->toBeFalse()
             ->and(VoucherWallet::query()->whereKey($wallet->id)->exists())->toBeFalse();
+
+        $stale = new VoucherWallet([
+            'voucher_id' => $voucher->id,
+            'holder_id' => $customer->id,
+            'holder_type' => $customer->getMorphClass(),
+        ]);
+
+        expect(fn () => $stale->saveQuietly())->toThrow(ModelNotFoundException::class)
+            ->and(VoucherWallet::query()->where('voucher_id', $voucher->id)->exists())->toBeFalse();
     } finally {
         DB::setDefaultConnection($originalConnection);
         Schema::clearResolvedInstance('db.schema');
         DB::purge($connection);
     }
 })->with([
-    'model deletion' => false,
-    'service deletion' => true,
+    'model deletion' => 'model',
+    'quiet model deletion' => 'quiet',
+    'service deletion' => 'service',
 ]);
+
+/** @param Closure(Connection, Connection): void $test */
+function withVoucherDeletionConnections(Closure $test): void
+{
+    $original = DB::getDefaultConnection();
+    $configuration = PostgresTestDatabase::isolatedConfiguration();
+
+    config([
+        'database.connections.voucher_first' => $configuration,
+        'database.connections.voucher_second' => $configuration,
+        'vouchers.owner.enabled' => false,
+        'activitylog.enabled' => false,
+        'audit.enabled' => false,
+    ]);
+
+    $first = DB::connection('voucher_first');
+    $second = DB::connection('voucher_second');
+
+    try {
+        DB::setDefaultConnection('voucher_first');
+        Schema::clearResolvedInstance('db.schema');
+
+        foreach (glob(dirname(__DIR__, 4) . '/packages/vouchers/database/migrations/*.php') as $file) {
+            (require $file)->up();
+        }
+
+        $second->statement("SET lock_timeout = '500ms'");
+
+        $test($first, $second);
+    } finally {
+        foreach ([$first, $second] as $connection) {
+            while ($connection->transactionLevel() > 0) {
+                $connection->rollBack();
+            }
+        }
+
+        DB::setDefaultConnection($original);
+        Schema::clearResolvedInstance('db.schema');
+        DB::purge('voucher_second');
+        DB::purge('voucher_first');
+    }
+}
+
+function createVoucherDeletionReference(string $connection, string $voucherId, string $kind): VoucherUsage | VoucherWallet
+{
+    if ($kind === 'usage') {
+        return VoucherUsage::on($connection)->create([
+            'voucher_id' => $voucherId,
+            'discount_amount' => 100,
+            'currency' => 'MYR',
+            'used_at' => now(),
+        ]);
+    }
+
+    return VoucherWallet::on($connection)->create([
+        'voucher_id' => $voucherId,
+        'holder_type' => 'user',
+        'holder_id' => (string) Str::uuid(),
+        'claimed_at' => now(),
+    ]);
+}
+
+function createVoucherForDeletionConcurrency(): Voucher
+{
+    return Voucher::create([
+        'code' => 'CONCURRENT-DELETE',
+        'name' => 'Concurrent deletion',
+        'type' => 'fixed',
+        'value' => 100,
+        'currency' => 'MYR',
+        'status' => 'active',
+    ]);
+}
+
+it('serializes voucher deletion behind an in-flight dependent insertion', function (string $kind): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second) use ($kind): void {
+        $voucher = createVoucherForDeletionConcurrency();
+
+        $first->beginTransaction();
+        $reference = createVoucherDeletionReference('voucher_first', $voucher->id, $kind);
+        $competing = Voucher::on('voucher_second')->findOrFail($voucher->id);
+
+        expect(fn () => $competing->delete())->toThrow(QueryException::class, '55P03')
+            ->and($second->table($reference->getTable())->where('voucher_id', $voucher->id)->exists())->toBeFalse();
+
+        $first->commit();
+
+        expect($second->table($reference->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1)
+            ->and($competing->delete())->toBeTrue()
+            ->and($second->table($reference->getTable())->where('voucher_id', $voucher->id)->exists())->toBeFalse()
+            ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBeFalse();
+    });
+})->with(['usage', 'wallet']);
+
+it('serializes dependent insertion behind voucher deletion and respects its outcome', function (string $kind, bool $commit): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second) use ($kind, $commit): void {
+        $voucher = createVoucherForDeletionConcurrency();
+
+        $first->beginTransaction();
+        expect($voucher->deleteQuietly())->toBeTrue();
+
+        expect(fn () => createVoucherDeletionReference('voucher_second', $voucher->id, $kind))
+            ->toThrow(QueryException::class, '55P03');
+
+        $table = $kind === 'usage' ? (new VoucherUsage)->getTable() : (new VoucherWallet)->getTable();
+
+        if ($commit) {
+            $first->commit();
+
+            expect(fn () => createVoucherDeletionReference('voucher_second', $voucher->id, $kind))
+                ->toThrow(ModelNotFoundException::class)
+                ->and($second->table($table)->where('voucher_id', $voucher->id)->exists())->toBeFalse();
+
+            return;
+        }
+
+        $first->rollBack();
+
+        expect(createVoucherDeletionReference('voucher_second', $voucher->id, $kind)->exists)->toBeTrue()
+            ->and($second->table($table)->where('voucher_id', $voucher->id)->count())->toBe(1);
+    });
+})->with([
+    'usage commit' => ['usage', true],
+    'usage rollback' => ['usage', false],
+    'wallet commit' => ['wallet', true],
+    'wallet rollback' => ['wallet', false],
+]);
+
+it('allows independent voucher references and wallet claim lookups to share the parent lock', function (string $kind): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second) use ($kind): void {
+        $voucher = createVoucherForDeletionConcurrency();
+
+        $first->beginTransaction();
+        $reference = createVoucherDeletionReference('voucher_first', $voucher->id, $kind);
+
+        $second->beginTransaction();
+        DB::setDefaultConnection('voucher_second');
+
+        try {
+            expect(app(VoucherCatalog::class)->lockForWalletClaim($voucher->code, $voucher->id, 'user', (string) Str::uuid()))->toBe($voucher->id);
+            expect(createVoucherDeletionReference('voucher_second', $voucher->id, $kind)->exists)->toBeTrue();
+            $second->commit();
+        } finally {
+            DB::setDefaultConnection('voucher_first');
+        }
+
+        $first->commit();
+
+        expect($second->table($reference->getTable())->where('voucher_id', $voucher->id)->count())->toBe(2);
+    });
+})->with(['usage', 'wallet']);
+
+it('rejects malformed voucher reference identities before querying PostgreSQL', function (string $kind): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second) use ($kind): void {
+        expect(fn () => createVoucherDeletionReference('voucher_first', 'not-a-uuid', $kind))->toThrow(ModelNotFoundException::class);
+    });
+})->with(['usage', 'wallet']);
+
+it('invalidates deleted voucher identity only after the outer transaction commits', function (bool $commit): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second) use ($commit): void {
+        $first->setTransactionManager(new DatabaseTransactionsManager);
+        $voucher = createVoucherForDeletionConcurrency();
+        $invalidations = 0;
+        $cache = Mockery::mock(VoucherLookupInvalidation::class);
+        $cache->shouldReceive('forgetIdentity')->with($voucher->code, null, null, 'voucher_first')
+            ->times($commit ? 1 : 0)
+            ->andReturnUsing(function () use (&$invalidations): void {
+                $invalidations++;
+            });
+        app()->instance(VoucherLookupInvalidation::class, $cache);
+
+        $first->beginTransaction();
+        expect($voucher->deleteQuietly())->toBeTrue()
+            ->and($invalidations)->toBe(0);
+
+        if ($commit) {
+            $first->commit();
+        } else {
+            $first->rollBack();
+        }
+
+        expect($invalidations)->toBe($commit ? 1 : 0)
+            ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBe(! $commit);
+    });
+})->with([true, false]);

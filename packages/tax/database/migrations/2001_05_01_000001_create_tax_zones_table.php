@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -20,8 +19,8 @@ return new class extends Migration
             $table->string('name');
             $table->string('code');
             $table->text('description')->nullable();
-            $table->foreignUuid('country_id')->nullable()->constrained(AddressingTableResolver::resolve('countries'))->restrictOnDelete();
-            $table->foreignUuid('state_id')->nullable()->constrained(AddressingTableResolver::resolve('states'))->restrictOnDelete();
+            $table->uuid('country_id')->nullable();
+            $table->uuid('state_id')->nullable();
             $table->boolean('is_additive')->default(false);
             $table->string('jurisdiction_level')->default('national');
             $table->boolean('requires_jurisdiction_confirmation')->default(false);
@@ -33,12 +32,13 @@ return new class extends Migration
             $table->timestampsTz();
             $table->index(['owner_type', 'owner_id', 'code']);
             $table->index(['country_id', 'state_id', 'is_active', 'is_additive', 'priority'], 'tax_zones_geography_resolution_index');
+            $table->index('state_id');
             $table->index('is_default');
         });
 
-        Schema::create($areas, function (Blueprint $table) use ($zones): void {
-            $table->foreignUuid('tax_zone_id')->constrained($zones)->cascadeOnDelete();
-            $table->foreignUuid('address_area_id')->constrained(AddressingTableResolver::resolve('areas'))->restrictOnDelete();
+        Schema::create($areas, function (Blueprint $table): void {
+            $table->uuid('tax_zone_id');
+            $table->uuid('address_area_id');
             $table->primary(['tax_zone_id', 'address_area_id']);
             $table->index('address_area_id');
         });

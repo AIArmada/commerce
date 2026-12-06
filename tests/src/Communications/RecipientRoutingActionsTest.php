@@ -40,6 +40,13 @@ it('routes to verified destinations ahead of unverified ones and protects recipi
             'is_primary' => true,
         ]);
 
+        $action->create($recipient, [
+            'channel' => 'mail',
+            'address' => 'older-verified@example.com',
+            'verified_at' => now()->subDay(),
+            'is_primary' => true,
+        ]);
+
         expect($verified->recipient_id)->toBe($recipient->getKey())
             ->and(app(DestinationResolver::class)->resolve($recipient, 'mail')?->destination)->toBe('verified@example.com');
 

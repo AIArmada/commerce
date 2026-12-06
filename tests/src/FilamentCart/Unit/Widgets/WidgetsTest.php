@@ -6,7 +6,6 @@ use AIArmada\FilamentCart\FilamentCartPlugin;
 use AIArmada\FilamentCart\Widgets\AbandonedCartsWidget;
 use AIArmada\FilamentCart\Widgets\CartStatsWidget;
 use AIArmada\FilamentCart\Widgets\RecentActivityWidget;
-use Illuminate\Database\Eloquent\Builder;
 
 describe('Cart widgets', function (): void {
     it('respects widget feature toggles in plugin registration', function (): void {
@@ -25,19 +24,5 @@ describe('Cart widgets', function (): void {
             ->toContain(AbandonedCartsWidget::class)
             ->not->toContain(CartStatsWidget::class)
             ->not->toContain(RecentActivityWidget::class);
-    });
-
-    it('casts metadata to text on PostgreSQL for abandoned cart email search', function (): void {
-        $widget = new AbandonedCartsWidget;
-        $method = new ReflectionMethod($widget, 'applyMetadataSearch');
-        $method->setAccessible(true);
-
-        $builder = Mockery::mock(Builder::class);
-        $builder->shouldReceive('whereRaw')
-            ->once()
-            ->with("CAST(metadata AS TEXT) ILIKE ? ESCAPE '\\'", ['%alice%'])
-            ->andReturnSelf();
-
-        $method->invoke($widget, $builder, 'alice');
     });
 });
