@@ -12,6 +12,7 @@ use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -23,6 +24,7 @@ use AIArmada\Tax\Persistence\TaxZoneBuilder;
 use AIArmada\Tax\Persistence\TaxZoneDeletionModel;
 use AIArmada\Tax\Queries\TaxGeographyReferenceLock;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -231,6 +233,12 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
 
             if (! $this->exists) {
                 self::assignOwnerOnCreate($this, $config);
+
+                $owner = OwnerContext::resolveConfigured($config);
+
+                if ($owner !== null && ! $this->belongsToOwner($owner)) {
+                    throw new AuthorizationException('Cannot write tax zones outside the current owner scope.');
+                }
             }
         }
 

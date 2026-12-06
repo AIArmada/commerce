@@ -579,3 +579,14 @@ it('rejects stale jurisdiction geography after another model changes the zone', 
         ->and($zone->fresh()->country_id)->toBe(TaxGeography::country('US')->id)
         ->and($zone->fresh()->state_id)->toBeNull();
 });
+
+it('does not create an unowned tax zone inside an owner context when automatic assignment is disabled', function (bool $quiet) use ($bindOwner): void {
+    config(['tax.owner.enabled' => true, 'tax.owner.auto_assign_on_create' => false]);
+    $owner = User::factory()->create();
+    $bindOwner($owner);
+
+    $zone = TaxZone::factory()->make(['code' => 'UNASSIGNED-ZONE']);
+
+    expect(fn () => $quiet ? $zone->saveQuietly() : $zone->save())->toThrow(AuthorizationException::class)
+        ->and(TaxZone::query()->withoutOwnerScope()->where('code', 'UNASSIGNED-ZONE')->exists())->toBeFalse();
+})->with([false, true]);
