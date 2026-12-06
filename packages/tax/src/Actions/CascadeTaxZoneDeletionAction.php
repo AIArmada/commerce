@@ -10,21 +10,12 @@ use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 final readonly class CascadeTaxZoneDeletionAction
 {
     public function execute(TaxZone $zone): void
     {
-        if ($zone->getConnection() !== (new TaxRate)->getConnection() || $zone->getConnection() !== (new TaxExemption)->getConnection()) {
-            throw new AuthorizationException('Tax zone deletion must use the tax reference connection.');
-        }
-
-        if (! is_string($zone->getKey()) || $zone->getKey() !== $zone->getRawOriginal($zone->getKeyName())) {
-            throw new AuthorizationException('Invalid tax zone deletion identity.');
-        }
-
         $query = $zone->newQuery()
             ->withoutOwnerScope()
             ->whereKey($zone->getKey());
@@ -41,35 +32,29 @@ final readonly class CascadeTaxZoneDeletionAction
             throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
         }
 
-        $zone = $locked;
-        $config = OwnerScopeConfigFactory::forModelClass($zone::class);
-
-        if ($config->enabled) {
-            $owner = OwnerContext::resolveConfigured($config);
-
-            if ($owner === null) {
-                if ($zone->owner_type !== null || $zone->owner_id !== null || ! OwnerContext::isExplicitGlobal()) {
-                    throw new AuthorizationException('Cannot delete tax zones without a matching or explicit global owner context.');
-                }
-            } elseif (! $zone->belongsToOwner($owner)) {
-                throw new AuthorizationException('Cannot delete tax zones outside the current owner scope.');
-            }
-        }
-
         if (TaxExemption::query()->withoutOwnerScope()->where('tax_zone_id', $zone->getKey())->exists()) {
             throw ValidationException::withMessages([
                 'zone' => 'A tax zone with linked exemptions cannot be deleted. Deactivate the zone instead.',
             ]);
         }
 
-        if ($config->enabled) {
+        if (OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
+            $owner = OwnerContext::resolve();
+
+            if ($owner === null) {
+                if ($zone->owner_type !== null || $zone->owner_id !== null) {
+                    throw new AuthorizationException('Cannot delete owned tax zones without an owner context.');
+                }
+            } elseif (! $zone->belongsToOwner($owner)) {
+                throw new AuthorizationException('Cannot delete tax zones outside the current owner scope.');
+            }
+
             if ($zone->owner_type === null && $zone->owner_id === null) {
                 $hasOwnedRates = TaxRate::query()
                     ->withoutOwnerScope()
                     ->where('zone_id', $zone->id)
-                    ->where(static fn (Builder $query): Builder => $query
-                        ->whereNotNull('owner_type')
-                        ->orWhereNotNull('owner_id'))
+                    ->whereNotNull('owner_type')
+                    ->whereNotNull('owner_id')
                     ->exists();
 
                 if ($hasOwnedRates) {
@@ -83,23 +68,7 @@ final readonly class CascadeTaxZoneDeletionAction
                     ->whereNull('owner_id')
                     ->delete();
 
-                $zone->areas()->detach();
-
                 return;
-            }
-
-            $hasForeignRates = TaxRate::query()
-                ->withoutOwnerScope()
-                ->where('zone_id', $zone->id)
-                ->where(static fn (Builder $query): Builder => $query
-                    ->whereNull('owner_type')
-                    ->orWhereNull('owner_id')
-                    ->orWhere('owner_type', '!=', $zone->owner_type)
-                    ->orWhere('owner_id', '!=', $zone->owner_id))
-                ->exists();
-
-            if ($hasForeignRates) {
-                throw new AuthorizationException('Cannot delete an owned tax zone while rates outside its owner scope exist.');
             }
 
             TaxRate::query()
@@ -109,12 +78,9 @@ final readonly class CascadeTaxZoneDeletionAction
                 ->where('owner_id', $zone->owner_id)
                 ->delete();
 
-            $zone->areas()->detach();
-
             return;
         }
 
         $zone->rates()->delete();
-        $zone->areas()->detach();
     }
 }

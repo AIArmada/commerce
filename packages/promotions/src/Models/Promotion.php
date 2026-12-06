@@ -14,9 +14,6 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Promotions\Actions\IncrementPromotionUsage;
 use AIArmada\Promotions\Database\Factories\PromotionFactory;
 use AIArmada\Promotions\Enums\PromotionType;
-use AIArmada\Promotions\Persistence\PromotionBuilder;
-use AIArmada\Promotions\Persistence\PromotionDeletionModel;
-use AIArmada\Promotions\Persistence\PromotionTargetPivot;
 use AIArmada\Promotions\Support\IssuedVoucherTrackingState;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Carbon\CarbonImmutable;
@@ -60,7 +57,7 @@ use Throwable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class Promotion extends PromotionDeletionModel implements Auditable
+class Promotion extends Model implements Auditable
 {
     use HasCommerceAudit;
 
@@ -73,8 +70,6 @@ class Promotion extends PromotionDeletionModel implements Auditable
     use HasOwnerScopeConfig;
     use HasUuids;
     use LogsCommerceActivity;
-
-    protected static string $builder = PromotionBuilder::class;
 
     protected static string $ownerScopeConfigKey = 'promotions.owner';
 
@@ -149,7 +144,7 @@ class Promotion extends PromotionDeletionModel implements Auditable
             $productClass,
             'promotionable',
             (string) config('promotions.database.tables.promotionables', 'promotionables')
-        )->using(PromotionTargetPivot::class);
+        );
     }
 
     /**
@@ -171,7 +166,7 @@ class Promotion extends PromotionDeletionModel implements Auditable
             $categoryClass,
             'promotionable',
             (string) config('promotions.database.tables.promotionables', 'promotionables')
-        )->using(PromotionTargetPivot::class);
+        );
     }
 
     /**

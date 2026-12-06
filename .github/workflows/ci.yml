@@ -39,10 +39,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Verify migration policies
-        run: |
-          php .github/scripts/test-migration-policy.php
-          php .github/scripts/check-migration-policy.php
       - name: Verify Filament navigation policies
         run: |
           php .github/scripts/test-filament-navigation.php

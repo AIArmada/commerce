@@ -6,7 +6,7 @@ namespace AIArmada\Addressing\Features\Geography\Models;
 
 use AIArmada\Addressing\Database\Factories\StateFactory;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
-use AIArmada\Addressing\Persistence\GeographyDeletionModel;
+use AIArmada\Addressing\Persistence\TransactionalDeletionModel;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -24,16 +24,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property float|null $longitude
  * @property-read AddressCountry $country
  */
-class State extends GeographyDeletionModel
+class State extends TransactionalDeletionModel
 {
     use HasFactory;
     use HasUuids;
 
-    protected function performDeleteOnModel(): void
+    protected static function booted(): void
     {
-        app(GeographyReferenceMaintenance::class)->clearState($this->referenceDeletionKey(ModelResolver::stateClass()));
-
-        parent::performDeleteOnModel();
+        static::deleting(static function (State $state): void {
+            app(GeographyReferenceMaintenance::class)->clearState((string) $state->getKey());
+        });
     }
 
     protected $fillable = [

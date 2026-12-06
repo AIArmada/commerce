@@ -133,9 +133,29 @@ Adopt addressing when a package does any of the following:
 
 Do not adopt it only because a package has a `country` column unrelated to an address. For example, analytics, localization, or content targeting may need country metadata but not full address behavior.
 
-## Storage changes in Commerce packages
+## Should existing tables and columns be removed?
 
-Use the canonical address contract and replace superseded local storage and callers in the same change. Edit the owning base migration and verify against a freshly migrated PostgreSQL database. Do not introduce data-copy migrations, backfills, dual reads, or compatibility bridges. This repository's schema policy is enforced by the migration checks and architecture tests; external applications with existing production data own their deployment and migration plans.
+Not immediately.
+
+Use this rule:
+
+```txt
+Adopt the contract first.
+Migrate storage second.
+Remove legacy columns last.
+```
+
+Do not delete existing columns in the first adoption pass.
+
+Safe adoption order:
+
+1. Add `AddressData` conversion methods.
+2. Add mappers and casts.
+3. Update write paths to produce `AddressData`.
+4. Update read paths to consume `AddressData`.
+5. Copy data into new storage only if needed.
+6. Add tests proving old and new behavior match.
+7. Remove legacy storage in a dedicated cleanup migration.
 
 ## Storage rule
 
@@ -258,3 +278,8 @@ When a package adopts addressing, add or update:
 - `docs/04-usage.md` with copy-paste examples.
 - `docs/99-troubleshooting.md` for migration/normalization issues.
 
+## Final principle
+
+Use addressing as the shared language first. Use shared storage only when the address itself is reusable.
+
+Architecture bagus bukan bermaksud semua benda masuk satu table. Kalau semua masuk satu table, itu bukan shared domain — itu stor bawah tangga. 

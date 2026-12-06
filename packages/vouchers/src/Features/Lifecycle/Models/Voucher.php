@@ -16,8 +16,6 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDepletion;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherLookupInvalidation;
-use AIArmada\Vouchers\Features\Lifecycle\Persistence\VoucherBuilder;
-use AIArmada\Vouchers\Features\Lifecycle\Persistence\VoucherDeletionModel;
 use AIArmada\Vouchers\Features\Lifecycle\States\Active;
 use AIArmada\Vouchers\Features\Lifecycle\States\Depleted;
 use AIArmada\Vouchers\Features\Lifecycle\States\Expired;
@@ -82,7 +80,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read string $value_label
  * @property-read Model|null $promotion
  */
-class Voucher extends VoucherDeletionModel implements Auditable
+class Voucher extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;
@@ -93,8 +91,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
     use HasStates;
     use HasUuids;
     use LogsCommerceActivity;
-
-    protected static string $builder = VoucherBuilder::class;
 
     protected static string $ownerScopeConfigKey = 'vouchers.owner';
 
@@ -566,6 +562,10 @@ class Voucher extends VoucherDeletionModel implements Auditable
             if ($voucher->status instanceof Active) {
                 $voucher->last_activated_at = CarbonImmutable::now();
             }
+        });
+
+        self::deleted(function (Voucher $voucher): void {
+            $voucher->invalidateLookup($voucher->code, $voucher->owner_type, $voucher->owner_id);
         });
     }
 

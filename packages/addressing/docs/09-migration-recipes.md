@@ -19,13 +19,28 @@ dual-read bridge.
 
 This document gives migration recipes for adopting `aiarmada/addressing` without accidental data loss.
 
-## Scope
+## Golden rule
 
-These examples describe canonical address storage and mapping. External applications with existing production data own their deployment plan. Commerce package changes edit the owning base migration directly, remove superseded storage and callers in the same change, and verify a fresh PostgreSQL schema. No data backfill, dual reads, or compatibility migration is introduced.
+Do not remove old address columns or tables during the first adoption pass.
 
-## Recipe 1: Normalize an external address record
+Use this sequence:
 
-Use at an application or provider boundary where input field names differ.
+```txt
+1. Introduce AddressData conversion
+2. Add tests around existing behavior
+3. Add new storage or casts
+4. Copy data
+5. Switch reads
+6. Switch writes
+7. Verify
+8. Remove legacy storage in a separate cleanup migration
+```
+
+If a package is not production yet, breaking changes may be allowed, but still write migrations carefully and make data movement explicit.
+
+## Recipe 1: Legacy row to AddressData
+
+Use when the existing table remains for now.
 
 ```php
 use AIArmada\Addressing\Data\AddressData;
@@ -43,7 +58,7 @@ public function toAddressData(): AddressData
 }
 ```
 
-For external input with address-line field names:
+For events legacy names:
 
 ```php
 return AddressData::from([
@@ -61,15 +76,30 @@ ignored. Carry legacy district values in `components` (for example
 `'components' => ['district' => $this->district]`) or map them to a real
 area assignment instead of dropping them.
 
-## Recipe 2: Customer address storage
+## Recipe 2: Customer address storage retirement
 
-Customer saved addresses use canonical `addresses` and `addressables` and typed primary pivots. See the [usage guide](04-usage.md) for attachment examples.
+Use after every customer read and write has moved to canonical
+`Address::addresses()` and `primaryAddress()` APIs.
 
-## Recipe 3: Normalize an external record into a reusable Address
+The cleanup migration should:
 
-An external record with inline address fields can be mapped to an address attachment. The Events venue model already uses `HasAddresses`; do not recreate inline venue address columns.
+1. Preflight the configured table and one or more known package-local columns.
+2. Remove non-primary indexes before dropping the table.
+3. Drop the table only when the preflight identifies the retired shape.
+4. Avoid backfills and rollback paths; development databases are
+   delete-and-rerun.
 
-### External input fields
+Verify the migration twice on a development database and confirm that
+canonical address rows and addressable pivots remain available.
+
+## Recipe 3: Legacy address columns to Address
+
+Use when a consuming package still stores address fields inline. The
+shape below is the generic legacy column set this recipe migrates from;
+`venues` in `aiarmada/events` is already past it (it has no address
+columns at all and its models use `HasAddresses`).
+
+### Before
 
 ```txt
 <owners>.address_line_1
@@ -81,13 +111,13 @@ An external record with inline address fields can be mapped to an address attach
 <owners>.country
 ```
 
-### Canonical owner model
+### After
 
 ```txt
 <owners> use HasAddresses
 ```
 
-### Attachment example
+### Copy example
 
 ```php
 use AIArmada\Addressing\Data\AddressData;
@@ -148,7 +178,7 @@ Use when the package already has JSON columns.
 
 No migration required if columns already exist and contain compatible JSON.
 
-Use PostgreSQL JSONB for any new JSON column in the owning base migration.
+If adding a new JSON column, use the package JSON column type config in that package.
 
 ### Model
 
@@ -216,13 +246,28 @@ $address = is_array(config('cashier-chip.vendor_address_data'))
     : null;
 ```
 
+## Migration safety checklist
+
+Before running a data migration:
+
+- Confirm source table and columns.
+- Confirm target table and expected rows.
+- Confirm tenant/owner scoping if the data is tenant-owned.
+- Confirm null handling.
+- Confirm country code normalization.
+- Confirm idempotency.
+- Confirm old behavior has tests.
+- Confirm new behavior has tests.
+- Confirm no DB FK constraints/cascades are added.
+- Confirm package docs are updated.
+
 ## Verification commands
 
 Run only affected package checks.
 
 ```bash
 ./vendor/bin/pest --parallel tests/src/<Pkg>
-./vendor/bin/phpstan analyse packages/<pkg>/src
+./vendor/bin/phpstan analyse packages/<pkg>/src --level=6
 ./vendor/bin/pint --test packages/<pkg>/src
 ```
 

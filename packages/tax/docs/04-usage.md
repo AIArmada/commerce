@@ -428,8 +428,6 @@ TaxZone::forGeography($geography)->whereKey($zone->id)->exists();
 
 Zero-tax results return `taxAmount: 0` with nullable identifiers (`rateId: null`, `zoneId: $zone?->id`) rather than a fabricated zone or rate model. Exempt results use `rateId: 'exempt'` with a nullable `zoneId`.
 
-Delete zones through `DeleteTaxZonesAction` or model deletion; builder deletion and truncation bypass dependent-record protection and are rejected.
-
 ### TaxRate
 
 ```php

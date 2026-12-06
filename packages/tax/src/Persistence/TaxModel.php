@@ -19,13 +19,9 @@ abstract class TaxModel extends Model
         $connection->beginTransaction();
 
         try {
-            if ($this->exists && $this->locksPersistedRowOnSave() && $this->locksPersistedRowBeforeReferences()) {
-                $this->lockPersistedRow();
-            }
-
             $this->lockTaxReferences();
 
-            if ($this->exists && $this->locksPersistedRowOnSave() && ! $this->locksPersistedRowBeforeReferences()) {
+            if ($this->exists && $this->locksPersistedRowOnSave()) {
                 $this->lockPersistedRow();
             }
 
@@ -54,17 +50,8 @@ abstract class TaxModel extends Model
         return true;
     }
 
-    protected function locksPersistedRowBeforeReferences(): bool
-    {
-        return false;
-    }
-
     private function lockPersistedRow(): void
     {
-        if ($this->getKey() !== $this->getRawOriginal($this->getKeyName())) {
-            throw new AuthorizationException('Invalid tax record save identity.');
-        }
-
         $config = OwnerScopeConfigFactory::forModelClass(static::class);
         $row = $this->newQuery()
             ->withoutGlobalScope(OwnerScope::class)

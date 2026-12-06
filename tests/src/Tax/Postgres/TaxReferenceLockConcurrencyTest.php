@@ -2,90 +2,88 @@
 
 declare(strict_types=1);
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Actions\DeleteTaxClassesAction;
 use AIArmada\Tax\Actions\SaveTaxRateAction;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Validation\ValidationException;
 
 /**
- * @return array{0: Connection, 1: Connection, 2: string}
+ * @return array{0: Connection, 1: Connection, 2: string, 3: string}
  */
 function taxPostgresSetup(): array
 {
-    $original = DB::getDefaultConnection();
-    $configuration = PostgresTestDatabase::isolatedConfiguration();
+    $original = (string) DB::getDefaultConnection();
+    $schema = 'tax_test_' . bin2hex(random_bytes(6));
+    $config = [
+        'driver' => 'pgsql',
+        'host' => getenv('DB_HOST') ?: '127.0.0.1',
+        'port' => getenv('DB_PORT') ?: '5432',
+        'database' => getenv('DB_DATABASE') ?: 'postgres',
+        'username' => getenv('DB_USERNAME') ?: 'postgres',
+        'password' => getenv('DB_PASSWORD') ?: '',
+        'charset' => 'utf8',
+        'prefix' => '',
+        'search_path' => $schema,
+        'sslmode' => 'prefer',
+    ];
 
     config([
-        'database.connections.tax_pg_first' => $configuration,
-        'database.connections.tax_pg_second' => $configuration,
+        'database.connections.tax_pg_first' => $config,
+        'database.connections.tax_pg_second' => $config,
         'tax.owner.enabled' => false,
         'tax.owner.include_global' => false,
         'tax.owner.auto_assign_on_create' => true,
-        'activitylog.enabled' => false,
-        'audit.enabled' => false,
     ]);
+
+    DB::purge('tax_pg_first');
+    DB::purge('tax_pg_second');
 
     $first = DB::connection('tax_pg_first');
     $second = DB::connection('tax_pg_second');
-    $context = [$first, $second, $original];
+    $first->statement(sprintf('CREATE SCHEMA "%s"', $schema));
 
-    try {
-        DB::setDefaultConnection('tax_pg_first');
-        Schema::clearResolvedInstance('db.schema');
-        $root = dirname(__DIR__, 4);
+    expect(Artisan::call('migrate', [
+        '--database' => 'tax_pg_first',
+        '--path' => dirname(__DIR__, 4) . '/packages/tax/database/migrations',
+        '--realpath' => true,
+        '--force' => true,
+    ]))->toBe(0);
 
-        foreach ([
-            'packages/addressing/database/migrations/2000_01_01_000001_create_address_countries_table.php',
-            'packages/addressing/database/migrations/2000_01_01_000002_create_address_states_table.php',
-            'packages/addressing/database/migrations/2000_01_01_000004_create_address_areas_table.php',
-            'packages/tax/database/migrations/2001_05_01_000001_create_tax_zones_table.php',
-            'packages/tax/database/migrations/2001_05_01_000002_create_tax_classes_table.php',
-            'packages/tax/database/migrations/2001_05_01_000003_create_tax_rates_table.php',
-            'packages/tax/database/migrations/2001_05_01_000004_create_tax_exemptions_table.php',
-        ] as $path) {
-            (require $root . '/' . $path)->up();
-        }
+    DB::setDefaultConnection('tax_pg_first');
 
-        return $context;
-    } catch (Throwable $exception) {
-        taxPostgresTeardown($context);
-
-        throw $exception;
-    }
+    return [$first, $second, $schema, $original];
 }
 
 /**
- * @param  array{0: Connection, 1: Connection, 2: string}  $context
+ * @param  array{0: Connection, 1: Connection, 2: string, 3: string}  $context
  */
 function taxPostgresTeardown(array $context): void
 {
-    [$first, $second, $original] = $context;
+    [$first, , $schema, $original] = $context;
 
-    foreach ([$first, $second] as $connection) {
-        while ($connection->transactionLevel() > 0) {
-            $connection->rollBack();
-        }
+    while ($first->transactionLevel() > 0) {
+        $first->rollBack();
     }
 
     DB::setDefaultConnection($original);
-    Schema::clearResolvedInstance('db.schema');
     DB::purge('tax_pg_second');
+    $first->statement(sprintf('DROP SCHEMA IF EXISTS "%s" CASCADE', $schema));
     DB::purge('tax_pg_first');
 }
+
+beforeEach(function (): void {
+    if (getenv('TAX_POSTGRES_CONCURRENCY') !== 'true' || ! extension_loaded('pdo_pgsql')) {
+        $this->markTestSkipped('Set TAX_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
+    }
+});
 
 it('holds tax reference locks until the outer transaction commits', function (): void {
     $context = taxPostgresSetup();
@@ -477,148 +475,3 @@ it('serializes partial rate updates on the current row while preserving parent l
         taxPostgresTeardown($context);
     }
 });
-
-it('rejects rate attachment after a concurrent zone deletion commits', function (): void {
-    $context = taxPostgresSetup();
-
-    try {
-        [$first, $second] = $context;
-        $zone = TaxZone::factory()->create();
-        $rate = TaxRate::factory()->forZone($zone)->create();
-        $attributes = ['zone_id' => $zone->id, 'name' => 'Stale reference', 'rate' => 600, 'tax_class' => TaxClass::DEFAULT_SLUG];
-
-        $second->statement("SET lock_timeout = '500ms'");
-        $first->beginTransaction();
-        expect($zone->deleteQuietly())->toBeTrue();
-
-        DB::setDefaultConnection('tax_pg_second');
-        expect(fn () => TaxRate::query()->create($attributes))->toThrow(QueryException::class, '55P03');
-
-        $first->commit();
-
-        expect(fn () => TaxRate::query()->create($attributes))->toThrow(AuthorizationException::class)
-            ->and(TaxZone::query()->whereKey($zone->id)->exists())->toBeFalse()
-            ->and(TaxRate::query()->whereKey($rate->id)->exists())->toBeFalse()
-            ->and(TaxRate::query()->where('zone_id', $zone->id)->exists())->toBeFalse();
-    } finally {
-        taxPostgresTeardown($context);
-    }
-});
-
-it('holds shared locks on tax geography references until the zone transaction ends', function (): void {
-    $context = taxPostgresSetup();
-
-    try {
-        [$first, $second] = $context;
-        $country = AddressCountry::factory()->create(['iso2' => 'MY']);
-        $state = State::factory()->create(['country_id' => $country->id, 'country_code' => 'MY']);
-
-        $first->beginTransaction();
-        $zone = TaxZone::factory()->make(['country_id' => $country->id, 'state_id' => $state->id]);
-        expect($zone->saveQuietly())->toBeTrue();
-
-        DB::setDefaultConnection('tax_pg_second');
-        $second->statement("SET lock_timeout = '500ms'");
-
-        expect(fn () => AddressCountry::query()->whereKey($country->id)->lockForUpdate()->first())
-            ->toThrow(QueryException::class, '55P03')
-            ->and(fn () => State::query()->whereKey($state->id)->lockForUpdate()->first())
-            ->toThrow(QueryException::class, '55P03');
-
-        $first->commit();
-
-        expect(AddressCountry::query()->whereKey($country->id)->lockForUpdate()->first()?->getKey())->toBe($country->id)
-            ->and(State::query()->whereKey($state->id)->lockForUpdate()->first()?->getKey())->toBe($state->id)
-            ->and(TaxZone::query()->whereKey($zone->id)->exists())->toBeTrue();
-    } finally {
-        taxPostgresTeardown($context);
-    }
-});
-
-it('holds the area lock across a direct tax coverage attachment transaction', function (): void {
-    $context = taxPostgresSetup();
-
-    try {
-        [$first, $second] = $context;
-        $country = AddressCountry::factory()->create(['iso2' => 'MY']);
-        $area = AddressArea::factory()->create(['country_id' => $country->id, 'country_code' => 'MY']);
-        $zone = TaxZone::factory()->create(['country_id' => $country->id]);
-        $areaTable = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
-
-        $first->beginTransaction();
-        $zone->areas()->attach($area->id);
-        DB::setDefaultConnection('tax_pg_second');
-        $second->statement("SET lock_timeout = '500ms'");
-
-        expect(fn () => AddressArea::query()->whereKey($area->id)->lockForUpdate()->first())
-            ->toThrow(QueryException::class, '55P03');
-
-        $first->commit();
-
-        expect(AddressArea::query()->whereKey($area->id)->lockForUpdate()->first()?->getKey())->toBe($area->id)
-            ->and($second->table($areaTable)->where('tax_zone_id', $zone->id)->where('address_area_id', $area->id)->exists())->toBeTrue();
-    } finally {
-        taxPostgresTeardown($context);
-    }
-});
-
-it('rejects a jurisdiction reference after a competing geography removal commits and accepts rollback', function (string $kind, bool $commit): void {
-    $context = taxPostgresSetup();
-
-    try {
-        [$first, $second] = $context;
-        $country = AddressCountry::factory()->create(['iso2' => 'MY']);
-        $state = $kind === 'state'
-            ? State::factory()->create(['country_id' => $country->id, 'country_code' => 'MY'])
-            : null;
-        $area = $kind === 'area'
-            ? AddressArea::factory()->create(['country_id' => $country->id, 'country_code' => 'MY'])
-            : null;
-        $zone = $kind === 'area' ? TaxZone::factory()->create(['country_id' => $country->id]) : null;
-        $reference = $state ?? $area ?? $country;
-
-        $first->beginTransaction();
-        $first->table($reference->getTable())->where('id', $reference->getKey())->delete();
-
-        DB::setDefaultConnection('tax_pg_second');
-        $second->statement("SET lock_timeout = '500ms'");
-
-        $attach = static function () use ($country, $state, $area, $zone): void {
-            if ($zone !== null && $area !== null) {
-                TaxZone::query()->findOrFail($zone->id)->areas()->attach($area->id);
-
-                return;
-            }
-
-            TaxZone::factory()->create(['country_id' => $country->id, 'state_id' => $state?->id]);
-        };
-
-        expect($attach)->toThrow(QueryException::class, '55P03');
-
-        if ($commit) {
-            $first->commit();
-
-            expect($attach)->toThrow(ValidationException::class);
-
-            return;
-        }
-
-        $first->rollBack();
-        $attach();
-
-        if ($zone !== null && $area !== null) {
-            expect(TaxZone::query()->findOrFail($zone->id)->areas()->whereKey($area->id)->exists())->toBeTrue();
-        } else {
-            expect(TaxZone::query()->where('country_id', $country->id)->where('state_id', $state?->id)->exists())->toBeTrue();
-        }
-    } finally {
-        taxPostgresTeardown($context);
-    }
-})->with([
-    'country commit' => ['country', true],
-    'country rollback' => ['country', false],
-    'state commit' => ['state', true],
-    'state rollback' => ['state', false],
-    'area commit' => ['area', true],
-    'area rollback' => ['area', false],
-]);

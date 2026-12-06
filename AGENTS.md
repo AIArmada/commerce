@@ -93,8 +93,7 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 - Never add database foreign-key constraints or referential cascades. UUID reference columns use `foreignUuid()` without `constrained()`. Unique indexes, including PostgreSQL partial unique indexes, are permitted for business uniqueness.
 - Enforce cascades and integrity in application logic through models, Actions, and services.
-- Do not implement application soft deletion (`SoftDeletes`, `softDeletes()`, `softDeletesTz()`). Preserve externally defined lifecycle fields, including CHIP Send `deleted_at`, when required by the verified provider contract. A provider timestamp is not an Eloquent soft-delete mechanism.
-- Before changing third-party integrations, compare the official versioned API contract and preserve required fields, signatures, identifiers, status semantics and payload formats. Generic installed skill examples do not override verified provider contracts or Commerce-owned database policy.
+- No soft deletes: never use the `SoftDeletes` trait and never add `deleted_at` columns.
 
 ## Lifecycle Columns
 
@@ -114,12 +113,13 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## JSON Columns
 
-- Use JSONB for raw SQL, dynamic schema calls and test schemas outside migration files. Do not add JSON type configuration or conditional JSON indexes.
+- Use PostgreSQL JSONB for all JSON columns in Commerce migrations and test schemas (`$table->jsonb(...)`). Do not add JSON type configuration or conditional JSON indexes.
 
 ## Verification
 
-- Run `php .github/scripts/check-migration-policy.php` (CI also runs its fixtures).
 - Reject foreign-key declarations and referential actions: `rg -ni -- '->\s*(foreign|constrained|cascadeOnDelete|restrictOnDelete|nullOnDelete|noActionOnDelete|onDelete|onUpdate)\s*\(|\bFOREIGN\s+KEY\b' packages/*/database`
+- Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
+- Reject plain JSON columns: `rg -n -- "->json\(" packages/*/database`
 
 === .ai/development rules ===
 

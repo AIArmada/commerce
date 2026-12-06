@@ -38,7 +38,7 @@ keywords:
 - `Person` is intentionally shared and unscoped. `Customer` owns the owner-scoped commercial profile and may link to a person through `customers.person_id`; `Organization` remains the tenant aggregate; `EventOrganizer` remains an event-scoped role.
 - `PersonName` inherits the globality of `Person`. Do not scope `Person` without scoping `person_names` in the same release.
 - Assignment tables are polymorphic and morph-alias-agnostic; the app registers its morph map (`persons_register_morph_map('person')`), runtime code never hardcodes it.
-- UUID primary keys, `timestampTz` lifecycle columns, JSONB columns, no DB FK constraints/cascades, no soft deletes.
+- UUID primary keys, `timestampTz` lifecycle columns, configurable JSON column type, no DB FK constraints/cascades, no soft deletes.
 - If admin UI changes too, audit `filament-persons`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 

@@ -15,7 +15,6 @@ use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherWalletReader;
 use AIArmada\Vouchers\Features\Lifecycle\Api\WalletVoucherState;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletTimestampTransition;
-use AIArmada\Vouchers\Features\Wallet\Persistence\VoucherWalletPersistenceModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +37,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property-read Model|null $holder
  * @property-read Model|null $owner
  */
-final class VoucherWallet extends VoucherWalletPersistenceModel implements Auditable
+final class VoucherWallet extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasOwner;

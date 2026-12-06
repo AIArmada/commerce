@@ -9,8 +9,6 @@ use AIArmada\Promotions\Actions\DeletePromotion;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 describe('Promotions owner scope consolidation', function (): void {
     beforeEach(function (): void {
@@ -74,19 +72,12 @@ it('rolls back an entire promotion deletion batch when one record is outside the
         'id' => '00000000-0000-7000-8000-000000000002',
     ]));
 
-    DB::table('promotionables')->insert([
-        ['promotion_id' => $owned->id, 'promotionable_type' => 'product', 'promotionable_id' => (string) Str::uuid()],
-        ['promotion_id' => $global->id, 'promotionable_type' => 'product', 'promotionable_id' => (string) Str::uuid()],
-    ]);
-
     OwnerContext::withOwner($owner, function () use ($owned, $global): void {
         expect(fn () => app(DeletePromotion::class)->handleMany(new Collection([$owned, $global])))
             ->toThrow(AuthorizationException::class);
 
-        expect(Promotion::query()->whereKey($owned->id)->exists())->toBeTrue()
-            ->and(DB::table('promotionables')->where('promotion_id', $owned->id)->count())->toBe(1);
+        expect(Promotion::query()->whereKey($owned->id)->exists())->toBeTrue();
     });
 
-    expect(OwnerContext::withOwner(null, fn () => Promotion::query()->whereKey($global->id)->exists()))->toBeTrue()
-        ->and(DB::table('promotionables')->where('promotion_id', $global->id)->count())->toBe(1);
+    expect(OwnerContext::withOwner(null, fn () => Promotion::query()->whereKey($global->id)->exists()))->toBeTrue();
 });

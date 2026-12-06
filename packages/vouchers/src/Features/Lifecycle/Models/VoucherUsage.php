@@ -6,7 +6,6 @@ namespace AIArmada\Vouchers\Features\Lifecycle\Models;
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
-use AIArmada\Vouchers\Features\Lifecycle\Persistence\VoucherUsagePersistenceModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -36,7 +35,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property-read string $user_identifier
  * @property-read string $cart_identifier
  */
-final class VoucherUsage extends VoucherUsagePersistenceModel implements Auditable
+final class VoucherUsage extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;
