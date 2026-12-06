@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-uses(TestCase::class, FreshPostgresSchema::class);
+uses(FilamentTestCase::class, FreshPostgresSchema::class);
 
 beforeEach(function (): void {
     $connection = DB::connection();

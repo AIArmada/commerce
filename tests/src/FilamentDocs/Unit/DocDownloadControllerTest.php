@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Contracts\PdfRenderer;
 use AIArmada\Docs\EntryPoints\Http\Controllers\DocDownloadController;
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 
-uses(TestCase::class, FreshPostgresSchema::class);
+uses(FilamentTestCase::class, FreshPostgresSchema::class);
 
 beforeEach(function (): void {
     $connection = DB::connection();

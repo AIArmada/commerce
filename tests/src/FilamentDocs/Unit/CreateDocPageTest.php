@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Features\Templates\Models\DocTemplate;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Resources\DocResource\Pages\CreateDoc;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('delegates document creation to DocServiceInterface and defaults generate_pdf from config', function (): void {
     config()->set('filament-docs.features.auto_generate_pdf', false);

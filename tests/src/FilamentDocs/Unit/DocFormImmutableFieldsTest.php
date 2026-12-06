@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Resources\DocResource\Schemas\DocForm;
 use Filament\Actions\Action;
@@ -13,7 +13,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Contracts\TranslatableContentDriver;
 use Livewire\Component as LivewireComponent;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 if (! function_exists('filamentDocs_makeImmutableFieldsLivewire')) {
     function filamentDocs_makeImmutableFieldsLivewire(): LivewireComponent & HasSchemas
