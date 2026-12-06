@@ -95,3 +95,7 @@ mass-assignable: use the lifecycle actions, which write them explicitly.
 ### Member email resolution
 
 Member additions by email compare the trimmed, lowercased address against `LOWER(email)`. Ambiguous matches are rejected even if one matches the supplied casing exactly. Hosts should enforce case-insensitive email uniqueness and provide an index supporting this expression (for example, a PostgreSQL unique expression index on `LOWER(email)`). Configure the equivalent index for the host database; do not rely on an ordinary case-sensitive unique index.
+
+## Account deletion
+
+Hosts that delete member accounts must invoke `AssertOrganizationAccountCanBeDeletedAction` within the account deletion transaction, before deleting the account row. It locks the persisted account on the shared connection and checks the configured organization membership table. An owner must explicitly transfer ownership, and every remaining organization membership must be removed through the canonical membership actions before account deletion. This fail-closed policy prevents orphaned membership references without automatically transferring tenant ownership, discarding membership history or silently replaying organization grants. The immutable `created_by` provenance is not a live membership reference.
