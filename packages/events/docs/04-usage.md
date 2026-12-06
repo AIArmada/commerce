@@ -13,7 +13,7 @@ the legacy-name mapping.
   when constructing `EventRefundMatchData`. See [refund authorization](#refund-and-admissions-authorization).
 - Custom `RegistrationsApi` implementations return a list of child registration
   IDs from `expandComponents()`. Return an empty list when there are no children.
-- `RegistrationsApi::lockOrderLinks()` returns immutable registration and item snapshots in ID order. Call it inside the existing transaction, passing the connection object identity and, when known, the exact external order ID/type. It respects the active event owner, locks registrations before their item rows, and rejects a mismatched connection or inconsistent item event. Commerce actions use these snapshots without importing registration models or state classes.
+- `RegistrationsApi::lockOrderLinks()` returns immutable registration and item snapshots in ID order. Call it inside the existing transaction, passing the connection object identity and, when known, the exact external order ID/type. It requires the exact active event owner (including explicit global ownership), locks registrations before their item rows, and rejects a mismatched connection or inconsistent item event. Commerce actions use these snapshots without importing registration models or state classes.
 - Link bundle components to an event, occurrence, or session within the parent
   registration's event. Expansion rejects components outside that event scope.
 - Set `OwnerContext` before creating registrations or reading event scopes.
@@ -1447,3 +1447,5 @@ descriptions stored as `null`).
 ### Anchored event time expressions
 
 `SyncEventTimeExpressionAction` accepts an event, occurrence or session, an anchor type and a typed `EventTimeExpressionWrite`. It serializes against the persisted event and scope, validates their shared connection, merges provided metadata keys and preserves the resolved start when omitted. Passing null removes only expressions for that anchor and exact scope. Host code supplies the anchor vocabulary and resolver inputs.
+
+Public event-link projection synchronization changes only links with `public` visibility. Private or otherwise restricted links with the same type remain unchanged when public links are updated or removed.

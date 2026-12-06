@@ -74,15 +74,15 @@ final readonly class SyncEventScopeContentAction
             ];
 
             if ($links !== []) {
-                $existing = EventLink::query()->where($key)->whereIn('link_type', array_keys($links))->orderBy('id')->lockForUpdate()->get()->groupBy('link_type');
+                $existing = EventLink::query()->where($key)->where('visibility', 'public')->whereIn('link_type', array_keys($links))->orderBy('id')->lockForUpdate()->get()->groupBy('link_type');
 
                 foreach ($links as $type => $url) {
                     $rows = $existing->get($type, collect());
                     $row = $rows->first();
 
                     if ($url !== null) {
-                        $row ??= new EventLink($key + ['link_type' => $type]);
-                        $row->fill(['url' => $url, 'visibility' => 'public']);
+                        $row ??= new EventLink($key + ['link_type' => $type, 'visibility' => 'public']);
+                        $row->fill(['url' => $url]);
 
                         if ($row->isDirty() && ! $row->save()) {
                             throw new RuntimeException('Event link persistence was cancelled.');

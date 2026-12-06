@@ -87,3 +87,26 @@ it('synchronizes event series membership without changing occurrence membership'
     expect(EventSeriesItem::query()->where('event_id', $event->id)->whereNull('event_occurrence_id')->sole()->event_series_id)->toBe($other->id)
         ->and($item->fresh()?->event_occurrence_id)->toBe($occurrence->id);
 });
+
+it('leaves restricted links intact when synchronizing or clearing public links', function (): void {
+    config()->set('events.owner.enabled', false);
+    $event = Event::factory()->create();
+    $private = EventLink::factory()->create([
+        'event_id' => $event->id,
+        'link_type' => 'streaming',
+        'url' => 'https://example.com/private',
+        'visibility' => 'private',
+    ]);
+    $writer = app(SyncEventScopeContentAction::class);
+
+    $writer->handle($event, ['streaming' => 'https://example.com/public']);
+
+    expect(EventLink::query()->where('event_id', $event->id)->where('visibility', 'public')->sole()->url)->toBe('https://example.com/public')
+        ->and($private->refresh()->url)->toBe('https://example.com/private')
+        ->and($private->visibility)->toBe('private');
+
+    $writer->handle($event, ['streaming' => null]);
+
+    expect(EventLink::query()->where('event_id', $event->id)->sole()->id)->toBe($private->id)
+        ->and($private->refresh()->visibility)->toBe('private');
+});

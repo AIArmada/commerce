@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Queries;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Features\Registrations\Actions\CreateEventComponentRegistrationsAction;
 use AIArmada\Events\Features\Registrations\Actions\LockEventRegistrationScopeAction;
@@ -178,42 +179,44 @@ final class EloquentRegistrationsApi implements RegistrationsApi
             throw new RuntimeException('Registration order links require the caller transaction on a shared connection.');
         }
 
-        /** @var Collection<int, EventRegistration> $registrations */
-        $registrations = $registrationClass::query()
-            ->whereIn('id', array_values(array_unique($registrationIds)))
-            ->when($orderId !== null, fn (Builder $query): Builder => $query->where('external_order_id', $orderId)->where('external_order_type', $orderType))
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
+        return OwnerScopeOverride::withoutIncludeGlobal(function () use ($registrationClass, $registrationIds, $orderId, $orderType): array {
+            /** @var Collection<int, EventRegistration> $registrations */
+            $registrations = $registrationClass::query()
+                ->whereIn('id', array_values(array_unique($registrationIds)))
+                ->when($orderId !== null, fn (Builder $query): Builder => $query->where('external_order_id', $orderId)->where('external_order_type', $orderType))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
 
-        if ($registrations->isEmpty()) {
-            return [];
-        }
-
-        $items = EventRegistrationItem::query()
-            ->whereIn('event_registration_id', $registrations->modelKeys())
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get()
-            ->groupBy('event_registration_id');
-
-        $snapshots = [];
-
-        foreach ($registrations as $registration) {
-            $refs = [];
-
-            foreach ($items->get($registration->id, collect()) as $item) {
-                if ($item->event_id !== null && $item->event_id !== $registration->event_id) {
-                    throw new RuntimeException('A registration item belongs to a different event than its registration.');
-                }
-
-                $refs[] = $this->orderItemRef($item);
+            if ($registrations->isEmpty()) {
+                return [];
             }
 
-            $snapshots[] = new RegistrationOrderSnapshot($this->summary($registration), $refs);
-        }
+            $items = EventRegistrationItem::query()
+                ->whereIn('event_registration_id', $registrations->modelKeys())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->groupBy('event_registration_id');
 
-        return $snapshots;
+            $snapshots = [];
+
+            foreach ($registrations as $registration) {
+                $refs = [];
+
+                foreach ($items->get($registration->id, collect()) as $item) {
+                    if ($item->event_id !== null && $item->event_id !== $registration->event_id) {
+                        throw new RuntimeException('A registration item belongs to a different event than its registration.');
+                    }
+
+                    $refs[] = $this->orderItemRef($item);
+                }
+
+                $snapshots[] = new RegistrationOrderSnapshot($this->summary($registration), $refs);
+            }
+
+            return $snapshots;
+        });
     }
 
     public function findOrderItem(string $registrationItemId): ?EventRegistrationOrderItemRef
