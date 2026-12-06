@@ -76,6 +76,7 @@ trait ScopesByAffiliateOwner
             throw new LogicException('Affiliate ownership requires a shared database connection.');
         }
         $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+
         return OwnerQuery::applyToQueryBuilder(
             $connection->table($reference->table)->select($reference->keyColumn),
             $owner,
