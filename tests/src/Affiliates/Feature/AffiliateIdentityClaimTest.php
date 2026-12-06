@@ -17,6 +17,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
+use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateIdentitiesByMetadata;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -308,4 +309,66 @@ test('activity revocation preserves proof history and requires the exact affilia
         $action->handle($affiliate->lifecycleReference());
         expect($credential->refresh()->revoked_at?->equalTo($revokedAt))->toBeTrue();
     });
+});
+
+test('metadata identity reads exclude foreign and revoked claims even with owner scoping disabled', function (): void {
+    [$type, $id] = identityTestClaimant();
+    [$otherType, $otherId] = identityTestClaimant();
+    $owner = OwnerContext::fromTypeAndIdOrFail($type, $id);
+    $other = OwnerContext::fromTypeAndIdOrFail($otherType, $otherId);
+    $metadata = ['profile_kind' => 'example', 'selected' => true];
+
+    $owned = OwnerContext::withOwner($owner, fn () => createTestAffiliate([
+        'code' => 'MARKED-OWNER',
+        'owner_type' => $type,
+        'owner_id' => $id,
+        'metadata' => $metadata,
+    ]));
+    OwnerContext::withOwner($other, fn () => createTestAffiliate([
+        'code' => 'MARKED-FOREIGN',
+        'owner_type' => $otherType,
+        'owner_id' => $otherId,
+        'metadata' => $metadata,
+    ]));
+
+    [$guest, $revoked] = OwnerContext::withOwner(null, function () use ($metadata, $type, $id, $otherType, $otherId): array {
+        $guests = [];
+
+        foreach (['MARKED-CLAIMED', 'MARKED-REVOKED', 'MARKED-OTHER', 'UNMARKED-CLAIMED'] as $code) {
+            $affiliate = createTestAffiliate([
+                'code' => $code,
+                'metadata' => $code === 'UNMARKED-CLAIMED' ? ['selected' => false] : $metadata,
+            ]);
+            $proof = app(IssueOwnershipCapability::class)->run($affiliate);
+            $claim = app(ClaimAffiliateIdentity::class)->run(
+                $proof['plaintext_secret'],
+                $code === 'MARKED-OTHER' ? $otherType : $type,
+                $code === 'MARKED-OTHER' ? $otherId : $id,
+                true,
+            );
+
+            if ($code === 'MARKED-REVOKED') {
+                app(RevokeAffiliateClaim::class)->run($claim);
+            }
+
+            $guests[] = $affiliate;
+        }
+
+        return [$guests[0], $guests[1]];
+    });
+
+    $enabled = config('affiliates.owner.enabled');
+    config(['affiliates.owner.enabled' => false]);
+
+    try {
+        $reader = app(ReadAffiliateIdentitiesByMetadata::class);
+
+        expect($reader->firstOwnedId($owner, $metadata))->toBe((string) $owned->getKey())
+            ->and($reader->activeGlobalIdsForClaimant($owner, $metadata))->toBe([(string) $guest->getKey()])
+            ->and($reader->activeGlobalIdsForClaimant($owner, ['selected' => false]))->toHaveCount(1)
+            ->and($reader->activeGlobalIdsForClaimant($other, $metadata))->toHaveCount(1)
+            ->and($reader->activeGlobalIdsForClaimant($owner, $metadata))->not->toContain((string) $revoked->getKey());
+    } finally {
+        config(['affiliates.owner.enabled' => $enabled]);
+    }
 });

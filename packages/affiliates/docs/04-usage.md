@@ -563,3 +563,7 @@ tracking resolves the affiliate through that saved link, so changing a handle or
 tracking code cannot move attribution. Configure allowed destinations and install
 the affiliate cookie middleware on the destination application. Deactivation,
 inactive affiliates, explicit expiry, and click limits stop redirects.
+
+## Metadata-selected identity reads
+
+`ReadAffiliateIdentitiesByMetadata` resolves the first exactly owned affiliate or the active global affiliates claimed by a persisted owner/claimant. Supply an explicit nonempty metadata selection and an already authorized identity model on the same connection. The query returns IDs only, excludes revoked claims and foreign-owned profiles, and applies exact owner restrictions even when automatic owner scoping is disabled. Host-specific marker definitions and actor authorization remain the caller's responsibility.
