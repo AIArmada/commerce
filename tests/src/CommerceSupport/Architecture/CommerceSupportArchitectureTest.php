@@ -135,3 +135,48 @@ it('keeps addressing source independent of consumer namespaces', function (): vo
 
     expect($violations)->toBe([]);
 });
+
+it('keeps runtime database code free of unsupported database dialects', function (): void {
+    $repositoryPath = dirname(__DIR__, 4);
+    $directories = [
+        ...(glob("{$repositoryPath}/packages/*/src", GLOB_ONLYDIR) ?: []),
+        ...(glob("{$repositoryPath}/packages/*/config", GLOB_ONLYDIR) ?: []),
+        ...(glob("{$repositoryPath}/packages/*/database", GLOB_ONLYDIR) ?: []),
+        ...(glob("{$repositoryPath}/packages/*/resources", GLOB_ONLYDIR) ?: []),
+        "{$repositoryPath}/stubs",
+        "{$repositoryPath}/demo/app",
+        "{$repositoryPath}/demo/config",
+        "{$repositoryPath}/demo/database",
+    ];
+    $patterns = [
+        '/\b(?:pdo_mysql|pdo_sqlite|pdo_sqlsrv|mysql|mariadb|sqlite|sqlsrv|sqlserver)\b/i',
+        '/\b(?:mysql|mariadb|sqlite|sqlsrv|sqlserver)(?:connection|grammar|connector|processor)\b/i',
+        '/\b(?:JSON_EXTRACT|JSON_UNQUOTE|JSON_CONTAINS|JSON_SEARCH|JSON_TYPE|GROUP_CONCAT|DATE_FORMAT|STRFTIME|DATE_ADD|DATE_SUB|DATEDIFF|TIMESTAMPDIFF|FIND_IN_SET|IFNULL|UNIX_TIMESTAMP)\s*\(/i',
+        '/\b(?:INSERT\s+IGNORE|ON\s+DUPLICATE\s+KEY)\b/i',
+    ];
+
+    $filesystem = new Filesystem;
+    $violations = [];
+
+    foreach ($directories as $directory) {
+        foreach ($filesystem->allFiles($directory) as $file) {
+            if (preg_match('/(?:\.php(?:\.stub)?|\.sql)$/', $file->getFilename()) !== 1) {
+                continue;
+            }
+
+            $contents = $file->getContents();
+
+            if (str_contains($file->getPathname(), '/database/migrations/') && preg_match('/->\s*json\s*\(/i', $contents) === 1) {
+                $violations[] = mb_substr($file->getPathname(), mb_strlen($repositoryPath) + 1) . ': non-JSONB migration column';
+            }
+
+            foreach ($patterns as $pattern) {
+                if (preg_match($pattern, $contents, $matches) === 1) {
+                    $violations[] = mb_substr($file->getPathname(), mb_strlen($repositoryPath) + 1) . ': ' . $matches[0];
+                }
+            }
+        }
+    }
+
+    expect($violations)->toBe([]);
+});

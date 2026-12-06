@@ -38,7 +38,7 @@ final readonly class ReadAttributions implements AttributionLookup
             ->where('cart_identifier', $identifier)
             ->where('cart_instance', $instance)
             ->active()
-            ->latest('last_seen_at')
+            ->orderByRaw('last_seen_at DESC NULLS LAST')
             ->latest('id');
 
         $this->applyOwnerScope($query);
@@ -71,7 +71,7 @@ final readonly class ReadAttributions implements AttributionLookup
         $query = AffiliateAttribution::query()
             ->whereIn('cookie_value', array_values(array_unique($candidates)))
             ->active()
-            ->latest('last_cookie_seen_at')
+            ->orderByRaw('last_cookie_seen_at DESC NULLS LAST')
             ->latest('id');
 
         $this->applyOwnerScope($query);

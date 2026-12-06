@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentGrowth\Pages;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\FilamentGrowth\Resources\ExperimentResource;
 use AIArmada\Growth\Actions\AggregateExperimentMetrics;
@@ -264,10 +265,9 @@ final class ExperimentResultsPage extends Page implements HasForms
     {
         $query = ExperimentOwnership::scopeExperiments(Experiment::query());
 
-        $operator = 'ilike';
+        LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
 
         return $query
-            ->where('name', $operator, '%' . $search . '%')
             ->orderByDesc('created_at')
             ->limit(50)
             ->pluck('name', 'id')

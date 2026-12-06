@@ -19,18 +19,20 @@ final class VoucherCartConditionQuery
      *
      * @throws JsonException
      */
-    public static function apply(Builder $query, string $voucherCode): Builder
+    public static function apply(Builder $query, ?string $voucherCode): Builder
     {
         $column = $query->getModel()->qualifyColumn('conditions');
+        $condition = ['type' => 'voucher'];
+
+        if ($voucherCode !== null) {
+            $condition['attributes'] = ['voucher_code' => $voucherCode];
+        }
 
         return $query
             ->whereNotNull($column)
             ->whereRaw(
                 new IdentifierExpression('%s @> ?::jsonb', [$column]),
-                [json_encode([[
-                    'type' => 'voucher',
-                    'attributes' => ['voucher_code' => $voucherCode],
-                ]], JSON_THROW_ON_ERROR)],
+                [json_encode([$condition], JSON_THROW_ON_ERROR)],
             );
     }
 }

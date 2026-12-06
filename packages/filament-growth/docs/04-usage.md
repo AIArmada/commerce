@@ -131,7 +131,7 @@ If aggregation fails for a visible experiment, that row is skipped instead of br
 
 ## Authorization
 
-Experiment and variant resources are gated by owner-aware policies (`ExperimentPolicy`, `VariantPolicy`): a panel user only lists, views, edits, or deletes records inside the current owner scope. The results page and dashboard additionally require an authenticated user who can `viewAny` experiments.
+Experiment and variant resources are gated by owner-aware policies (`ExperimentPolicy`, `VariantPolicy`): a panel user only lists, views, edits, or deletes records inside the current owner scope. The results page and dashboard additionally require an authenticated user who can `viewAny` experiments. Experiment name searches on the results page and variant table are case-insensitive PostgreSQL substring searches; `%`, `_`, and backslashes are treated literally.
 
 The Growth settings page toggles experiment middleware for every tenant and requires the `growth.settings.manage` Gate ability. When Growth or Signals ownership is enabled, configure the platform administration panel's owner middleware to establish explicit global context on both the initial page request and subsequent Livewire requests.
 

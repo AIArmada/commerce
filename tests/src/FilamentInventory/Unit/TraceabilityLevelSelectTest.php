@@ -11,7 +11,7 @@ beforeEach(function (): void {
     config()->set('inventory.owner.enabled', false);
 });
 
-it('searches traceability levels by inventoryable id without driver-specific casts failing', function (): void {
+it('searches traceability levels by inventoryable id using PostgreSQL UUID text casts', function (): void {
     $item = InventoryItem::create(['name' => 'Traceable Item']);
     $location = InventoryLocation::factory()->create(['name' => 'Trace Warehouse']);
 
@@ -25,5 +25,7 @@ it('searches traceability levels by inventoryable id without driver-specific cas
 
     expect($results)->toHaveCount(1)
         ->and($results)->toHaveKey((string) $level->id)
-        ->and(array_values($results)[0])->toContain('Trace Warehouse');
+        ->and(array_values($results)[0])->toContain('Trace Warehouse')
+        ->and(TraceabilityLevelSelect::make()->getSearchResults('trace warehouse'))->toBe($results)
+        ->and(TraceabilityLevelSelect::make()->getSearchResults('%_'))->toBe([]);
 });

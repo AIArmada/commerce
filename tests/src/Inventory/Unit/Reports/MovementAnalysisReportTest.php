@@ -182,6 +182,17 @@ describe('MovementAnalysisReport', function (): void {
 
             expect($movers)->not->toBeEmpty();
             expect($movers->first())->toHaveKeys(['inventoryable_type', 'inventoryable_id', 'current_quantity', 'last_movement_at', 'days_since_movement']);
+
+            $withoutMovements = InventoryItem::create(['name' => 'No Movements']);
+            InventoryLevel::factory()->create([
+                'inventoryable_type' => $withoutMovements->getMorphClass(),
+                'inventoryable_id' => $withoutMovements->getKey(),
+                'location_id' => $this->location->id,
+                'quantity_on_hand' => 10,
+            ]);
+
+            expect($this->report->getSlowMovers(1, 30)->pluck('inventoryable_id')->all())
+                ->toBe([(string) $withoutMovements->getKey()]);
         });
 
     });

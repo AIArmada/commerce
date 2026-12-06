@@ -162,7 +162,7 @@ coverage. A postcode may serve multiple localities or administrative areas;
 coverage remains separate from the geographic hierarchy and does not require
 a postal-town entity. Its identity is country plus code. Edits can change
 active status, metadata, and manual coverage only. Provider-owned coverage and
-manual links carrying source IDs are preserved.
+manual links carrying source IDs are preserved. Manual coverage area searches are case-insensitive literal substring matches restricted to active areas in the selected country.
 
 Postcode import/export is enabled with `features.postal_code_import` and
 `features.postal_code_export`. The grouped JSON `coverage` column round-trips

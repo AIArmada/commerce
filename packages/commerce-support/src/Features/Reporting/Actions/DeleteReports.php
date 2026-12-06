@@ -24,7 +24,7 @@ final readonly class DeleteReports
             throw new InvalidArgumentException('The report deletion actor must be persisted on the report database connection.');
         }
 
-        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+        $ids = array_values(array_unique(array_map(Str::lower(...), array_filter($ids, Str::isUuid(...)))));
 
         sort($ids, SORT_STRING);
 

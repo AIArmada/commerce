@@ -217,7 +217,7 @@ VoucherResource::getEloquentQuery()
     // Automatically scoped by OwnerScope
 ```
 
-Configure owner types in the config to enable owner selection in forms.
+Configure owner types in the config to enable owner selection in forms. With owner scoping disabled, the owner selector searches configured attributes (or the title attribute or primary key by default) using PostgreSQL case-insensitive literal substring matching, including UUID primary keys.
 
 ## Money Helper
 

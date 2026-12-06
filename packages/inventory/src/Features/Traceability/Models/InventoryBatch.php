@@ -257,8 +257,7 @@ final class InventoryBatch extends Model implements Auditable
      */
     public function scopeFefo(Builder $query): Builder
     {
-        return $query->orderByRaw('expires_at IS NULL')
-            ->orderBy('expires_at')
+        return $query->orderByRaw('expires_at ASC NULLS LAST')
             ->orderBy('received_at');
     }
 

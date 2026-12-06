@@ -213,7 +213,7 @@ it('updates report content and actor associations only through the authorized wr
         ->and($updated->reporter_type)->toBeNull()
         ->and($updated->reportable_id)->toBe((string) $reporter->getKey())
         ->and($updated->reporter_fingerprint)->toBe('fingerprint')
-        ->and(app(DeleteReports::class)->execute([$id, $id], $reviewer))->toBe(1)
+        ->and(app(DeleteReports::class)->execute([$id, mb_strtoupper($id), $id], $reviewer))->toBe(1)
         ->and(Report::query()->whereKey($id)->exists())->toBeFalse();
 });
 

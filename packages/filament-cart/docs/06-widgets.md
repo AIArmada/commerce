@@ -25,7 +25,7 @@ with status values:
 ## AbandonedCartsWidget
 
 Footer widget on the `CartDashboard` page. Shows snapshots with
-`checkout_abandoned_at` set in the last seven days.
+`checkout_abandoned_at` set in the last seven days. Customer search uses the displayed email extracted from JSONB metadata, with case-insensitive literal matching; unrelated metadata is not searched.
 
 ## Analytics widgets
 

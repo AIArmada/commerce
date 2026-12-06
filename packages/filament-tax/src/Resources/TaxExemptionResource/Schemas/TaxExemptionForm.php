@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\ExemptableEntityQuery;
@@ -61,15 +62,14 @@ final class TaxExemptionForm
                                         /** @var Builder<Model> $query */
                                         $query = $class::query();
                                         $query = ExemptableEntityQuery::scope($query);
-                                        $operator = 'ilike';
+                                        $pattern = LikeSearch::contains($search);
 
                                         if ($class === 'AIArmada\\Customers\\Models\\Customer') {
                                             return $query
-                                                ->where(function (Builder $builder) use ($search, $operator): void {
-                                                    $builder
-                                                        ->where('first_name', $operator, "%{$search}%")
-                                                        ->orWhere('last_name', $operator, "%{$search}%")
-                                                        ->orWhere('company', $operator, "%{$search}%");
+                                                ->where(function (Builder $builder) use ($pattern): void {
+                                                    LikeSearch::whereLike($builder, 'first_name', $pattern);
+                                                    LikeSearch::orWhereLike($builder, 'last_name', $pattern);
+                                                    LikeSearch::orWhereLike($builder, 'company', $pattern);
                                                 })
                                                 ->limit(50)
                                                 ->get()
@@ -80,18 +80,18 @@ final class TaxExemptionForm
                                         }
 
                                         if ($class === 'AIArmada\\Customers\\Features\\Segmentation\\Models\\CustomerGroup') {
+                                            LikeSearch::whereLike($query, 'name', $pattern);
+
                                             return $query
-                                                ->where('name', $operator, "%{$search}%")
                                                 ->limit(50)
                                                 ->pluck('name', 'id')
                                                 ->toArray();
                                         }
 
                                         return $query
-                                            ->where(function (Builder $builder) use ($search, $operator): void {
-                                                $builder
-                                                    ->where('name', $operator, "%{$search}%")
-                                                    ->orWhere('email', $operator, "%{$search}%");
+                                            ->where(function (Builder $builder) use ($pattern): void {
+                                                LikeSearch::whereLike($builder, 'name', $pattern);
+                                                LikeSearch::orWhereLike($builder, 'email', $pattern);
                                             })
                                             ->limit(50)
                                             ->get()
