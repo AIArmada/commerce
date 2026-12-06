@@ -23,7 +23,9 @@ final readonly class DeleteSlugRedirectAction
         return $connection->transaction(function () use ($connection, $id): bool {
             $this->graph->lock($connection);
 
-            return SlugRedirect::query()->whereKey($id)->delete() > 0;
+            $redirect = SlugRedirect::query()->whereKey($id)->lockForUpdate()->first();
+
+            return $redirect !== null && $redirect->delete() === true;
         });
     }
 }

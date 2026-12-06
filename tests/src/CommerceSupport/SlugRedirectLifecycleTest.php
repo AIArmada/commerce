@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\DeleteSlugRedirectAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\RecordSlugRedirectAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\ResolveSlugRedirectAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\SaveSlugRedirectAction;
 use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
+use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
     $migration = require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000011_create_slug_redirects_table.php.stub';
@@ -47,4 +49,13 @@ it('rejects a self redirect, a cross-record source takeover and a chained destin
     expect(fn () => $save->execute($first, 'new', '/new', 'old', '/old'))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $save->execute($second, 'old', '/old', 'other', '/other'))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $save->execute($first, 'new', '/new', 'new', '/new'))->toThrow(InvalidArgumentException::class);
+});
+
+it('honors deletion vetoes in the canonical redirect writer', function (): void {
+    $target = User::factory()->create();
+    $redirect = app(SaveSlugRedirectAction::class)->execute($target, 'old', '/old', 'new', '/new');
+    Event::listen('eloquent.deleting: ' . SlugRedirect::class, static fn (SlugRedirect $record): ?bool => $record->id === $redirect->id ? false : null);
+
+    expect(app(DeleteSlugRedirectAction::class)->execute($redirect->id))->toBeFalse()
+        ->and(SlugRedirect::query()->whereKey($redirect->id)->exists())->toBeTrue();
 });

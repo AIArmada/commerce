@@ -44,7 +44,7 @@ final readonly class SaveSlugRedirectAction
             $redirect->first_visited_at ??= $firstVisitedAt;
 
             if (! $redirect->save()) {
-                throw new RuntimeException('Slug redirect persistence failed.');
+                throw new RuntimeException($id === null ? 'Slug redirect creation was cancelled.' : 'Slug redirect update failed.');
             }
 
             return $redirect;
