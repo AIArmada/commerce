@@ -7,6 +7,7 @@ namespace AIArmada\Moderation\Actions;
 use AIArmada\Moderation\Models\ModerationAction;
 use AIArmada\Moderation\Support\ModerationModelGuard;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
@@ -17,6 +18,10 @@ final readonly class DeleteModerationActionsForActionableAction
     /** @param class-string<ModerationAction> $modelClass */
     public function execute(Model $actionable, string $modelClass = ModerationAction::class): void
     {
+        if (! is_a($modelClass, ModerationAction::class, true)) {
+            throw new InvalidArgumentException('The moderation model must extend ModerationAction.');
+        }
+
         if ((new $modelClass)->getConnection() !== $actionable->getConnection()) {
             throw new LogicException('Moderation deletion requires a shared database connection.');
         }
