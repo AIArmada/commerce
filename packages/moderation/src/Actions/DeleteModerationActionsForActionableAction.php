@@ -15,7 +15,6 @@ final readonly class DeleteModerationActionsForActionableAction
 {
     public function __construct(private ModerationModelGuard $guard) {}
 
-    /** @param class-string<ModerationAction> $modelClass */
     public function execute(Model $actionable, string $modelClass = ModerationAction::class): void
     {
         if (! is_a($modelClass, ModerationAction::class, true)) {
