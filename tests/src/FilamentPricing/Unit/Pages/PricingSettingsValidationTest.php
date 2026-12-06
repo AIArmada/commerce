@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentPricing\Pages\ManagePricingSettings;
 use AIArmada\FilamentPricing\Support\PricingSettingsAccess;
 use AIArmada\Pricing\Settings\PricingSettings;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function validPricingSettingsData(): array
 {

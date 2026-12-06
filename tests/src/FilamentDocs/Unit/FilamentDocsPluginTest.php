@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentDocs\FilamentDocsPlugin;
 use AIArmada\FilamentDocs\Pages\AgingReportPage;
 use AIArmada\FilamentDocs\Pages\PendingApprovalsPage;
@@ -18,7 +18,7 @@ use AIArmada\FilamentDocs\Widgets\StatusBreakdownWidget;
 use Filament\Panel;
 use Filament\Resources\Resource;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
     app()->forgetInstance(FilamentDocsPlugin::class);

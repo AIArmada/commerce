@@ -120,6 +120,8 @@ test('status transitions keep one lock path and do not refresh or query the pare
         'parent_id' => $parent->getKey(),
     ]);
     $child->title = 'Unsaved Title';
+    defaultTestOwner();
+    OwnerContext::resolve();
 
     DB::enableQueryLog();
     DB::flushQueryLog();

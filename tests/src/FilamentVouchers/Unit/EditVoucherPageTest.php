@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Pages\EditVoucher;
 use AIArmada\FilamentVouchers\Support\ConditionTargetPreset;
 use Illuminate\Validation\ValidationException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('hydrates and persists condition target state on voucher edit', function (): void {
     $page = app(EditVoucher::class);

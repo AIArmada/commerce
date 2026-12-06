@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Sent;
 use AIArmada\FilamentDocs\Support\DocBulkActions;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('marks only eligible documents as sent and reports skips (M6)', function (): void {
     $draft = Doc::factory()->create(['status' => Draft::class]);

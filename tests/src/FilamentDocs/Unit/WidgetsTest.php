@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Models\Doc;
@@ -21,7 +21,7 @@ use Filament\Support\RawJs;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function filamentDocs_invokeMethod(object $instance, string $methodName, array $arguments = []): mixed
 {

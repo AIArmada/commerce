@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentPricing\Resources\PriceListResource;
 use AIArmada\FilamentPricing\Resources\PriceListResource\RelationManagers\PricesRelationManager;
 use AIArmada\FilamentPricing\Resources\PriceListResource\RelationManagers\TiersRelationManager;
@@ -10,7 +10,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('exposes the price list administration surface', function (): void {
     $schema = PriceListResource::form(Schema::make());

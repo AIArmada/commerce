@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentPricing\Pages\ManagePricingSettings;
 use AIArmada\Pricing\Settings\PricingSettings;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Spatie\LaravelSettings\Exceptions\MissingSettings;
 use Spatie\LaravelSettings\SettingsRepositories\DatabaseSettingsRepository;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('hydrates data from PricingSettings on mount and fills the form', function (): void {
     $settings = Mockery::mock(PricingSettings::class);

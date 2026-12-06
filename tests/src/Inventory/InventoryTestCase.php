@@ -6,8 +6,6 @@ namespace AIArmada\Commerce\Tests\Inventory;
 
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\Inventory\InventoryServiceProvider;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 abstract class InventoryTestCase extends TestCase
 {
@@ -19,15 +17,10 @@ abstract class InventoryTestCase extends TestCase
         return $providers;
     }
 
-    protected function setUpDatabase(): void
+    protected function defineFixtureMigrations(): void
     {
-        parent::setUpDatabase();
+        parent::defineFixtureMigrations();
 
-        Schema::dropIfExists('inventory_test_products');
-        Schema::create('inventory_test_products', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->timestamps();
-        });
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/inventory');
     }
 }

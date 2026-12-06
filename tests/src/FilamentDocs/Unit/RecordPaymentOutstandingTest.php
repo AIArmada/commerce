@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Models\Doc;
@@ -12,7 +12,7 @@ use AIArmada\FilamentDocs\Queries\DocumentPaymentTotals;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\TextInput;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('counts paid rows only when computing the outstanding balance', function (): void {
     $doc = Doc::factory()->create([

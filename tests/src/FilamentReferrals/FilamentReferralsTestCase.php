@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\FilamentReferrals;
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestPanelProvider;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -36,7 +37,7 @@ abstract class FilamentReferralsTestCase extends ReferralsCoreTestCase
     protected function getPackageProviders(mixed $app): array
     {
         $providers = array_values(array_filter(
-            parent::getPackageProviders($app),
+            [...parent::getPackageProviders($app), ...FilamentTestCase::presentationProviders()],
             static fn (string $provider): bool => $provider !== TestPanelProvider::class,
         ));
 

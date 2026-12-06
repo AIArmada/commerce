@@ -26,7 +26,7 @@ use function Pest\Laravel\mock;
 
 test('returns the exact contact identity from all three owning reads', function (): void {
     /** @var User $owner */
-    $owner = User::query()->firstOrFail();
+    $owner = defaultTestOwner();
 
     $owningReadOutputs = OwnerContext::withOwner($owner, function (): array {
         $customer = Customer::query()->create([

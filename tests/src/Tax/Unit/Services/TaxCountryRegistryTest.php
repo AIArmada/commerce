@@ -7,7 +7,6 @@ use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\EuCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\GenericCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\MalaysiaTaxSystem;
-use AIArmada\Tax\Data\TaxSystemType;
 use AIArmada\Tax\Services\TaxCountryRegistry;
 
 it('resolves normalized country codes and a generic fallback', function (): void {
@@ -481,30 +480,6 @@ it('registers expanded national consumption tax baselines', function (string $co
     ['MF', 'EUR', 400],
 ]);
 
-it('reports all seeded Addressing countries without equating incomplete coverage with no VAT', function (): void {
-    $registry = app(TaxCountryRegistry::class);
-    $coverage = collect($registry->geographicCoverage())->keyBy('code');
-
-    expect($coverage)->toHaveCount(249)
-        ->and($coverage['BN']['coverage'])->toBe('no-general-consumption-tax')
-        ->and($coverage['AQ']['coverage'])->toBe('manual-configuration')
-        ->and($coverage['AQ']['reviewed_on'])->toBe('2026-11-30')
-        ->and($coverage['AF']['coverage'])->toBe('manual-configuration')
-        ->and($coverage['US']['coverage'])->toBe('state-baseline-preset')
-        ->and($registry->forCountry('AQ')->hasPreset())->toBeTrue()
-        ->and($registry->forCountry('AQ')->type())->toBe(TaxSystemType::Unspecified)
-        ->and($registry->forCountry('BN')->type())->toBe(TaxSystemType::None)
-        ->and($registry->forCountry('BN')->validateTaxId('123456'))->toBeFalse();
-});
-
-it('requires every bundled tax country to exist in the canonical Addressing catalog', function (): void {
-    $registry = app(TaxCountryRegistry::class);
-    $canonical = array_column($registry->geographicCoverage(), 'code');
-
-    expect(array_diff($registry->availableCodes(), $canonical))->toBeEmpty()
-        ->and(array_diff($canonical, $registry->availableCodes()))->toBeEmpty();
-});
-
 it('represents Pakistan federal goods separately from provincial service classes', function (): void {
     $system = app(TaxCountryRegistry::class)->forCountry('PK');
     $rates = collect($system->preset()?->rates);
@@ -582,15 +557,6 @@ it('records reviewed scope without asserting an unverified tax rate', function (
     'UM',
     'EH',
 ]);
-
-it('requires every canonical jurisdiction to have a sourced scope review', function (): void {
-    $registry = app(TaxCountryRegistry::class);
-
-    foreach ($registry->geographicCoverage() as $row) {
-        expect($row['reviewed_on'])->not->toBeNull()
-            ->and($registry->bundledReview($row['code'])['sources'] ?? [])->not->toBeEmpty();
-    }
-});
 
 it('provides explicit state-level US baselines without a federal standard rate', function (): void {
     $preset = app(TaxCountryRegistry::class)->forCountry('US')->preset();

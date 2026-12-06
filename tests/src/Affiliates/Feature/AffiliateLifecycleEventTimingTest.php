@@ -10,7 +10,6 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\Draft;
 use AIArmada\Affiliates\States\Paused;
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -129,7 +128,7 @@ it('suppresses AffiliateActivated when the outer transaction rolls back', functi
 it('delivers lifecycle references under the owning affiliate scope', function (): void {
     config(['affiliates.owner.enabled' => true]);
 
-    $owner = User::query()->firstOrFail();
+    $owner = defaultTestOwner();
     $observedContact = null;
 
     Event::listen(AffiliateCreated::class, function (AffiliateCreated $event) use (&$observedContact, $owner): void {

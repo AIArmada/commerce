@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Addressing\Geography\Postal;
 
 use AIArmada\Addressing\Contracts\PostalCodeSource;
+use AIArmada\Addressing\Data\PostalCodeData;
 use Illuminate\Support\LazyCollection;
 
 /**
@@ -15,6 +16,8 @@ use Illuminate\Support\LazyCollection;
  */
 final class PostalCsvCodeSampledSource implements PostalCodeSource
 {
+    private ?LazyCollection $sampled = null;
+
     /**
      * @param  array<string, true>  $codes  Upper-cased code set to keep.
      */
@@ -31,8 +34,8 @@ final class PostalCsvCodeSampledSource implements PostalCodeSource
     /** @return LazyCollection<int, PostalCodeData> */
     public function postalCodes(): LazyCollection
     {
-        return $this->inner->postalCodes()->filter(
-            fn ($item): bool => isset($this->codes[mb_strtoupper($item->code)])
-        );
+        return $this->sampled ??= $this->inner->postalCodes()->filter(
+            fn (PostalCodeData $item): bool => isset($this->codes[mb_strtoupper($item->code)])
+        )->remember();
     }
 }

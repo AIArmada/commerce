@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\FilamentOrders\Persistence\FilamentOrdersCache;
@@ -14,7 +14,7 @@ use AIArmada\Orders\States\Returned;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('forgets the global stats through owner-scoped cache tags', function (): void {
     Cache::spy();

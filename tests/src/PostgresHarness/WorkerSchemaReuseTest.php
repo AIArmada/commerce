@@ -18,6 +18,10 @@ final class WorkerSchemaReuseProbe
 }
 
 it('retains the migrated fixture schema and rolls back rows and DDL between tests', function (string $attempt): void {
+    expect(User::query()->where('email', 'default-owner@example.com')->exists())->toBeFalse();
+    $owner = defaultTestOwner();
+    expect(defaultTestOwner()->getKey())->toBe($owner->getKey());
+
     $schema = (string) DB::connection()->getConfig('search_path');
     $usersTableOid = (string) DB::selectOne("SELECT 'users'::regclass::oid AS oid")->oid;
 
@@ -41,3 +45,21 @@ it('retains the migrated fixture schema and rolls back rows and DDL between test
         $table->id();
     });
 })->with(['first', 'second']);
+
+it('recreates a lazy owner rolled back by a nested transaction', function (): void {
+    expect(User::query()->where('email', 'default-owner@example.com')->exists())->toBeFalse();
+
+    DB::beginTransaction();
+
+    try {
+        $owner = defaultTestOwner();
+        expect(User::query()->whereKey($owner->getKey())->exists())->toBeTrue();
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(DB::connection()->transactionLevel())->toBe(1)
+        ->and(User::query()->whereKey($owner->getKey())->exists())->toBeFalse()
+        ->and(defaultTestOwner()->getKey())->toBe($owner->getKey())
+        ->and(User::query()->whereKey($owner->getKey())->exists())->toBeTrue();
+});

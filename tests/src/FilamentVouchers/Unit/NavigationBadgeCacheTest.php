@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Resources\VoucherWalletResource;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('caches navigation badges instead of counting on every render', function (): void {
     config()->set('vouchers.owner.enabled', false);

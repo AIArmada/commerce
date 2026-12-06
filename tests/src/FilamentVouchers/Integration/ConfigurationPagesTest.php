@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Pages\StackingConfigurationPage;
 use AIArmada\FilamentVouchers\Pages\TargetingConfigurationPage;
 use Filament\Schemas\Schema;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('shows read-only configuration without claiming to persist changes', function (): void {
     config()->set('vouchers.stacking.mode', 'parallel');

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Support\ConditionTargetDisplay;
 use AIArmada\FilamentVouchers\Support\ConditionTargetPreset;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('falls back to the default target for unparseable definitions', function (): void {
     $dsl = ConditionTargetDisplay::dsl(['kind' => 'nope', 'value' => '???']);

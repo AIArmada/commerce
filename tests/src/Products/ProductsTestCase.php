@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Products;
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\LazyDefaultOwnerResolver;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
-use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Products\ProductsServiceProvider;
 use DateInterval;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Permission\Models\Permission;
@@ -29,69 +27,16 @@ abstract class ProductsTestCase extends Orchestra
     protected function defineDatabaseMigrations(): void
     {
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/products/database/migrations');
+
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/users');
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/product-media');
     }
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $owner = User::query()->create([
-            'name' => 'Default Owner',
-            'email' => 'default-owner@example.com',
-            'password' => 'secret',
-        ]);
-
-        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
-    }
-
-    protected function setUpDatabase(): void
-    {
-        Schema::dropIfExists('media');
-        Schema::create('media', function (Blueprint $table): void {
-            $table->id();
-            $table->uuidMorphs('model');
-            $table->uuid()->nullable()->unique();
-            $table->string('collection_name');
-            $table->string('name');
-            $table->string('file_name');
-            $table->string('mime_type')->nullable();
-            $table->string('disk');
-            $table->string('conversions_disk')->nullable();
-            $table->unsignedBigInteger('size');
-            $table->jsonb('manipulations');
-            $table->jsonb('custom_properties');
-            $table->jsonb('generated_conversions');
-            $table->jsonb('responsive_images');
-            $table->unsignedInteger('order_column')->nullable()->index();
-            $table->nullableTimestamps();
-        });
-
-        Schema::dropIfExists('taggables');
-        Schema::dropIfExists('tags');
-
-        Schema::create('tags', function (Blueprint $table): void {
-            $table->id();
-            $table->jsonb('name');
-            $table->jsonb('slug');
-            $table->string('type')->nullable();
-            $table->integer('order_column')->nullable();
-            $table->timestamps();
-        });
-
-        Schema::create('taggables', function (Blueprint $table): void {
-            $table->unsignedBigInteger('tag_id');
-            $table->uuidMorphs('taggable');
-            $table->unique(['tag_id', 'taggable_id', 'taggable_type']);
-        });
-
-        Schema::dropIfExists('users');
-        Schema::create('users', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('password');
-            $table->timestamps();
-        });
+        app()->instance(OwnerResolverInterface::class, new LazyDefaultOwnerResolver);
     }
 
     protected function defineEnvironment($app): void

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Models\Doc;
@@ -11,7 +11,7 @@ use AIArmada\Docs\States\Paid;
 use AIArmada\FilamentDocs\Exports\DocExporter;
 use Filament\Actions\Exports\Models\Export;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('exports formatted column values for a doc record', function (): void {
     $doc = Doc::factory()->create([

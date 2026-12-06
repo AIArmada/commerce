@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource;
 use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\RelationManagers\EventsRelationManager;
@@ -54,7 +54,7 @@ if (! function_exists('filamentShipping_makeSchemaLivewire')) {
     }
 }
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('exposes the shipping rate administration surface', function (): void {
     $schema = ShippingRateResource::form(Schema::make(filamentShipping_makeSchemaLivewire()));
