@@ -7,11 +7,14 @@ use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
+
+uses(FreshPostgresSchema::class);
 
 require_once dirname(__DIR__, 3) . '/Support/OctaneEventShims.php';
 

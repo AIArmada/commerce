@@ -249,32 +249,12 @@ describe('getPendingSuggestions', function (): void {
 
         expect($suggestions)->toHaveCount(2);
         expect($suggestions->first()->id)->toBe($urgent->id);
-    });
-});
+        expect($suggestions->last()->id)->toBe($normal->id);
 
-describe('getCriticalSuggestions', function (): void {
-    it('returns only critical suggestions', function (): void {
-        $product1 = InventoryItem::create(['name' => 'Product 1']);
-        $product2 = InventoryItem::create(['name' => 'Product 2']);
-
-        InventoryReorderSuggestion::factory()
-            ->forModel($product1)
-            ->create([
-                'status' => ReorderSuggestionStatus::Pending,
-                'urgency' => ReorderUrgency::Critical,
-            ]);
-
-        InventoryReorderSuggestion::factory()
-            ->forModel($product2)
-            ->create([
-                'status' => ReorderSuggestionStatus::Pending,
-                'urgency' => ReorderUrgency::Normal,
-            ]);
-
-        $suggestions = $this->service->getCriticalSuggestions();
-
-        expect($suggestions)->toHaveCount(1);
-        expect($suggestions->first()->urgency)->toBe(ReorderUrgency::Critical);
+        $critical = $this->service->getCriticalSuggestions();
+        expect($critical)->toHaveCount(1);
+        expect($critical->first()->id)->toBe($urgent->id);
+        expect($critical->first()->urgency)->toBe(ReorderUrgency::Critical);
     });
 });
 

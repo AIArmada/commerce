@@ -34,51 +34,11 @@ describe('AffiliateSupportTicket Model', function (): void {
             ->and($ticket->category)->toBe('commissions')
             ->and($ticket->priority)->toBe('normal')
             ->and($ticket->status)->toBe('open');
-    });
 
-    it('resolves the affiliate through its identity directory', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'TICKET-AFF-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $ticket = AffiliateSupportTicket::create([
-            'affiliate_id' => $affiliate->id,
-            'subject' => 'Help Request',
-            'category' => 'general',
-            'priority' => 'low',
-            'status' => 'open',
-        ]);
-
-        $identity = app(AffiliateDirectory::class)->findById($ticket->affiliate_id);
+        $identity = app(AffiliateDirectory::class)->findById($ticket->refresh()->affiliate_id);
 
         expect($identity?->id)->toBe($affiliate->id)
             ->and(method_exists($ticket, 'affiliate'))->toBeFalse();
-    });
-
-    it('has many messages', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'TICKET-MSG-' . uniqid(),
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        $ticket = AffiliateSupportTicket::create([
-            'affiliate_id' => $affiliate->id,
-            'subject' => 'Question',
-            'category' => 'payments',
-            'priority' => 'high',
-            'status' => 'open',
-        ]);
-
-        expect($ticket->messages())->toBeInstanceOf(HasMany::class);
     });
 
     it('loads messages ordered by created_at', function (): void {
@@ -101,18 +61,21 @@ describe('AffiliateSupportTicket Model', function (): void {
 
         AffiliateSupportMessage::create([
             'ticket_id' => $ticket->id,
-            'message' => 'First message',
-            'is_staff_reply' => false,
-        ]);
-
-        AffiliateSupportMessage::create([
-            'ticket_id' => $ticket->id,
             'message' => 'Second message',
             'is_staff_reply' => true,
         ]);
 
+        $firstMessage = AffiliateSupportMessage::create([
+            'ticket_id' => $ticket->id,
+            'message' => 'First message',
+            'is_staff_reply' => false,
+        ]);
+        $firstMessage->forceFill(['created_at' => now()->subMinute()])->save();
+
         $ticket->refresh();
-        expect($ticket->messages)->toHaveCount(2);
+        expect($ticket->messages())->toBeInstanceOf(HasMany::class);
+        expect($ticket->messages)->toHaveCount(2)
+            ->and($ticket->messages->pluck('message')->all())->toBe(['First message', 'Second message']);
     });
 
     it('supports different priority levels', function (): void {

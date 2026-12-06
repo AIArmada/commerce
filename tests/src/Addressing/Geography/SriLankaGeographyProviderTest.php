@@ -5,14 +5,6 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\SriLanka\SriLankaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 25 districts under provinces with parent links', function (): void {
-    $areas = app(SriLankaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
-
-    expect($areas->where('type', 'district'))->toHaveCount(25)
-        ->and($byId->get('lk:district:ampara')->parentSourceId)->toBe('lk:province:eastern');
-});
-
 it('pins the verified Sri Lanka tree of 9 provinces and 25 districts', function (): void {
     $areas = app(SriLankaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
@@ -36,7 +28,8 @@ it('pins the verified Sri Lanka tree of 9 provinces and 25 districts', function 
         ->and($byId->get('lk:district:mullaitivu')->code)->toBe('45')
         ->and($byId->get('lk:district:mullaitivu')->parentSourceId)->toBe('lk:province:northern')
         ->and($byId->get('lk:district:nuwara-eliya')->parentSourceId)->toBe('lk:province:central')
-        ->and($byId->get('lk:district:monaragala')->parentSourceId)->toBe('lk:province:uva');
+        ->and($byId->get('lk:district:monaragala')->parentSourceId)->toBe('lk:province:uva')
+        ->and($byId->get('lk:district:ampara')->parentSourceId)->toBe('lk:province:eastern');
 });
 
 it('bundles the verified 2121-code overlay with exact primaries', function (): void {

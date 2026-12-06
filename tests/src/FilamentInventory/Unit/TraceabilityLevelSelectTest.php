@@ -15,7 +15,7 @@ it('searches traceability levels by inventoryable id without driver-specific cas
     $item = InventoryItem::create(['name' => 'Traceable Item']);
     $location = InventoryLocation::factory()->create(['name' => 'Trace Warehouse']);
 
-    InventoryLevel::factory()->create([
+    $level = InventoryLevel::factory()->create([
         'inventoryable_type' => $item->getMorphClass(),
         'inventoryable_id' => $item->getKey(),
         'location_id' => $location->id,
@@ -24,5 +24,6 @@ it('searches traceability levels by inventoryable id without driver-specific cas
     $results = TraceabilityLevelSelect::make()->getSearchResults(mb_substr((string) $item->getKey(), 0, 8));
 
     expect($results)->toHaveCount(1)
+        ->and($results)->toHaveKey((string) $level->id)
         ->and(array_values($results)[0])->toContain('Trace Warehouse');
 });

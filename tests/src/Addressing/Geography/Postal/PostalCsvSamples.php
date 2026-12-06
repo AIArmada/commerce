@@ -16,26 +16,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Shared postcode-dataset helpers for the PostalCodeCsvImport shards.
- *
- * The 164 bundled postcode datasets are sharded across files (see
- * PostalCodeCsvImportShard*Test) so parallel runs split the work, the
- * same way GeographyProviderSeedShard*Test shards full seeding.
- *
- * The import test seeds stub areas for exactly the areas its sampled
- * codes link to — never a full country. Full-tree seeding is already
- * covered by the seed shards, and the import only resolves areas by
- * (country_code, source, source_id), so stubs exercise the same path
- * without importing ~113k areas per shard file.
- */
 final class PostalCsvSamples
 {
     public const int IMPORT_SAMPLE_SIZE = 400;
 
     public const int VIOLATION_SAMPLE = 5;
-
-    public const int SHARD_TOTAL = 4;
 
     /**
      * @return array<string, array{string, string, string}> Slug => [countryCode, codesPath, linksPath].
@@ -50,13 +35,13 @@ final class PostalCsvSamples
     /**
      * @return array<string, array{string, string, string}>
      */
-    public static function datasetsForShard(int $shard): array
+    public static function datasetsForShard(int $shard, int $total): array
     {
         $filtered = [];
         $index = 0;
 
         foreach (self::datasets() as $slug => $dataset) {
-            if ($index++ % self::SHARD_TOTAL === $shard) {
+            if ($index++ % $total === $shard) {
                 $filtered[$slug] = $dataset;
             }
         }
@@ -254,7 +239,8 @@ final class PostalCsvSamples
         $stubSource = self::seedStubAreas($country, $countryCode, $codesPath, $linksPath, $sample);
         $source = new CsvPostalCodeSource($countryCode, $codesPath, $linksPath, $stubSource);
 
-        $result = app(PostalCodeImporter::class)->execute(new PostalCsvCodeSampledSource($source, $sample));
+        $sampledSource = new PostalCsvCodeSampledSource($source, $sample);
+        $result = app(PostalCodeImporter::class)->execute($sampledSource);
 
         $failureSample = array_slice(array_map(
             static fn ($failure): string => "[{$failure->code}] {$failure->reason}",
@@ -269,7 +255,7 @@ final class PostalCsvSamples
         $expectedPrimaries = [];
         $expectedLinked = [];
 
-        foreach ((new PostalCsvCodeSampledSource($source, $sample))->postalCodes() as $item) {
+        foreach ($sampledSource->postalCodes() as $item) {
             if ($item->areaSourceId === null) {
                 continue;
             }
@@ -297,6 +283,14 @@ final class PostalCsvSamples
         $multi = array_keys(array_filter($primaryCounts, static fn ($count): bool => (int) $count !== 1));
 
         expect($multi)->toBe([], count($multi) . ' sampled postcodes with != 1 primary link.');
+
+        $expectedPrimaryIds = PostalCode::query()
+            ->where('country_code', $countryCode)
+            ->whereIn('code', array_keys($expectedPrimaries))
+            ->pluck('id')
+            ->all();
+
+        expect(array_keys($primaryCounts))->toEqualCanonicalizing($expectedPrimaryIds);
 
         $missing = array_keys(array_diff_key($expectedLinked, $expectedPrimaries));
 

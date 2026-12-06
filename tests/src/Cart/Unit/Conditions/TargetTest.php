@@ -9,37 +9,20 @@ use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Conditions\Target;
 
 describe('Target', function (): void {
-    it('creates items target builder', function (): void {
-        $builder = Target::items();
+    it('creates canonical default target builders', function (): void {
+        foreach ([
+            [Target::items(), ConditionScope::ITEMS, ConditionPhase::ITEM_DISCOUNT, ConditionApplication::PER_ITEM],
+            [Target::cart(), ConditionScope::CART, ConditionPhase::CART_SUBTOTAL, ConditionApplication::AGGREGATE],
+            [Target::custom(), ConditionScope::CUSTOM, ConditionPhase::CUSTOM, ConditionApplication::AGGREGATE],
+        ] as [$builder, $scope, $phase, $application]) {
+            expect($builder)->toBeInstanceOf(ConditionTargetBuilder::class);
 
-        expect($builder)->toBeInstanceOf(ConditionTargetBuilder::class);
+            $target = $builder->build();
 
-        $target = $builder->build();
-        expect($target->scope)->toBe(ConditionScope::ITEMS)
-            ->and($target->phase)->toBe(ConditionPhase::ITEM_DISCOUNT)
-            ->and($target->application)->toBe(ConditionApplication::PER_ITEM);
-    });
-
-    it('creates cart target builder', function (): void {
-        $builder = Target::cart();
-
-        expect($builder)->toBeInstanceOf(ConditionTargetBuilder::class);
-
-        $target = $builder->build();
-        expect($target->scope)->toBe(ConditionScope::CART)
-            ->and($target->phase)->toBe(ConditionPhase::CART_SUBTOTAL)
-            ->and($target->application)->toBe(ConditionApplication::AGGREGATE);
-    });
-
-    it('creates custom target builder', function (): void {
-        $builder = Target::custom();
-
-        expect($builder)->toBeInstanceOf(ConditionTargetBuilder::class);
-
-        $target = $builder->build();
-        expect($target->scope)->toBe(ConditionScope::CUSTOM)
-            ->and($target->phase)->toBe(ConditionPhase::CUSTOM)
-            ->and($target->application)->toBe(ConditionApplication::AGGREGATE);
+            expect($target->scope)->toBe($scope)
+                ->and($target->phase)->toBe($phase)
+                ->and($target->application)->toBe($application);
+        }
     });
 
     it('supports chaining for items target', function (): void {

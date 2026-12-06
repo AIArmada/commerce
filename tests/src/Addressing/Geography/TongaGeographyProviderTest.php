@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Tonga\TongaGeographyProvider;
 
-it('ships 23 districts under divisions with parent links', function (): void {
+it('ships 23 districts with verified division names and parent links', function (): void {
     $areas = app(TongaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(23)
@@ -15,11 +16,6 @@ it('ships 23 districts under divisions with parent links', function (): void {
         ->and($byId->get('to:district:haano')->code)->toBe('TO-025')
         ->and($byId->get('to:district:eua-motua')->parentSourceId)->toBe('to:division:eua')
         ->and($byId->get('to:district:niua-foou')->parentSourceId)->toBe('to:division:niuas');
-});
-
-it('pins the verified Tonga division names and per-division district counts', function (): void {
-    $areas = app(TongaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('to:division:eua')->name)->toBe('ʻEua')
         ->and($byId->get('to:division:haapai')->name)->toBe('Haʻapai')

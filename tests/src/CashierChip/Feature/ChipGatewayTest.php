@@ -15,19 +15,12 @@ beforeEach(function (): void {
 });
 
 describe('customerPortalUrl', function (): void {
-    it('falls back to the app URL for external return URLs', function (): void {
-        $url = $this->gateway->customerPortalUrl($this->billable, 'https://example.com/dashboard');
-
-        expect($url)->toBe(url('/'));
-    });
-
-    it('passes through relative and same-host return URLs', function (): void {
-        expect($this->gateway->customerPortalUrl($this->billable, '/dashboard'))->toBe('/dashboard');
-
+    it('rejects external URLs and preserves relative and same-host URLs', function (): void {
         $appUrl = (string) config('app.url');
 
-        expect($this->gateway->customerPortalUrl($this->billable, $appUrl . '/dashboard'))
-            ->toBe($appUrl . '/dashboard');
+        expect($this->gateway->customerPortalUrl($this->billable, 'https://example.com/dashboard'))->toBe(url('/'))
+            ->and($this->gateway->customerPortalUrl($this->billable, '/dashboard'))->toBe('/dashboard')
+            ->and($this->gateway->customerPortalUrl($this->billable, $appUrl . '/dashboard'))->toBe($appUrl . '/dashboard');
     });
 
     it('returns billing panel route when it exists', function (): void {
@@ -44,33 +37,21 @@ describe('customerPortalUrl', function (): void {
         expect($url)->toContain('billing');
     });
 
-    it('rejects panels outside the allow-list', function (): void {
+    it('uses custom panels only when allow-listed', function (): void {
         $router = app('router');
         $router->get('/customer-portal', fn () => 'portal')
             ->name('filament.customer.pages.dashboard');
 
         $router->getRoutes()->refreshNameLookups();
 
-        $url = $this->gateway->customerPortalUrl($this->billable, '/dashboard', [
+        expect($this->gateway->customerPortalUrl($this->billable, '/dashboard', [
             'panel' => 'customer',
-        ]);
+        ]))->toBe('/dashboard');
 
-        expect($url)->toBe('/dashboard');
-    });
-
-    it('uses an allow-listed custom panel id from options', function (): void {
         config()->set('cashier.portal.allowed_panels', ['billing', 'customer']);
 
-        $router = app('router');
-        $router->get('/customer-portal', fn () => 'portal')
-            ->name('filament.customer.pages.dashboard');
-
-        $router->getRoutes()->refreshNameLookups();
-
-        $url = $this->gateway->customerPortalUrl($this->billable, '/dashboard', [
+        expect($this->gateway->customerPortalUrl($this->billable, '/dashboard', [
             'panel' => 'customer',
-        ]);
-
-        expect($url)->toContain('customer-portal');
+        ]))->toContain('customer-portal');
     });
 });

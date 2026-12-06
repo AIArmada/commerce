@@ -37,7 +37,9 @@ test('voucher service can find voucher', function (): void {
     $found = $service->find('findme');
 
     expect($found)->toBeInstanceOf(VoucherData::class)
-        ->and($found->code)->toBe('FINDME');
+        ->and($found->code)->toBe('FINDME')
+        ->and($service->findOrFail('findme'))->toBeInstanceOf(VoucherData::class)
+        ->and($service->findOrFail('findme')->code)->toBe('FINDME');
 });
 
 test('voucher service find returns null for non-existent', function (): void {
@@ -46,6 +48,7 @@ test('voucher service find returns null for non-existent', function (): void {
     $found = $service->find('nonexistent');
 
     expect($found)->toBeNull();
+    expect(fn () => $service->findOrFail('nonexistent'))->toThrow(VoucherNotFoundException::class);
 });
 
 test('voucher lookup can be refreshed after an out-of-band provider update', function (): void {
@@ -234,30 +237,6 @@ test('voucher creates invalidate a stale key left by an out-of-band delete', fun
     ]);
 
     expect($service->find('recreatecache')?->name)->toBe('After recreate');
-});
-
-test('voucher service find or fail throws for non-existent', function (): void {
-    $service = app(VoucherService::class);
-
-    expect(fn () => $service->findOrFail('nonexistent'))->toThrow(VoucherNotFoundException::class);
-});
-
-test('voucher service find or fail returns voucher', function (): void {
-    $voucher = Voucher::create([
-        'code' => 'FINDFAIL',
-        'name' => 'Find Fail',
-        'type' => 'percentage',
-        'value' => 10,
-        'currency' => 'MYR',
-        'status' => 'active',
-    ]);
-
-    $service = app(VoucherService::class);
-
-    $found = $service->findOrFail('findfail');
-
-    expect($found)->toBeInstanceOf(VoucherData::class)
-        ->and($found->code)->toBe('FINDFAIL');
 });
 
 test('voucher service can create voucher', function (): void {

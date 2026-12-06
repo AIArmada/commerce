@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Catalog\Models;
 
 use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
@@ -16,6 +17,7 @@ use AIArmada\Events\Features\Catalog\Actions\DeleteCatalogScopeDependents;
 use AIArmada\Events\Features\Catalog\States\EventStatus\EventStatus as EventStatusState;
 use AIArmada\Events\Features\Catalog\States\EventStatus\Published;
 use AIArmada\Events\Features\Governance\Api\GovernanceApi;
+use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\RegistersEventMedia;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
@@ -101,6 +103,7 @@ use Spatie\ModelStates\HasStates;
  */
 class Event extends Model implements HasMedia, TicketableInterface
 {
+    use DeletesAtomically;
     use HasContactMethods;
     use HasFactory;
     use HasOwner;
@@ -179,6 +182,7 @@ class Event extends Model implements HasMedia, TicketableInterface
     protected static function booted(): void
     {
         static::deleting(function (Event $event): void {
+            EventWriteGuard::findOrFail($event, lockForUpdate: true);
             app(DeleteCatalogScopeDependents::class)->deleteForScope('event', (string) $event->getKey(), $event->getMorphClass());
         });
     }

@@ -34,7 +34,7 @@ describe('offer management actions', function (): void {
     });
 
     describe('createOffer', function (): void {
-        test('creates offer with required data', function (): void {
+        test('creates an offer with required data and default draft status', function (): void {
             $offer = app(CreateOffer::class)->execute($this->site->toRecord(), [
                 'name' => 'Test Offer',
             ]);
@@ -43,6 +43,7 @@ describe('offer management actions', function (): void {
             expect($offer->name)->toBe('Test Offer');
             expect($offer->site_id)->toBe($this->site->id);
             expect($offer->slug)->toBe('test-offer');
+            expect($offer->status)->toBe(OfferStatus::Draft);
         });
 
         test('creates offer with custom slug', function (): void {
@@ -52,14 +53,6 @@ describe('offer management actions', function (): void {
             ]);
 
             expect($offer->slug)->toBe('custom-slug');
-        });
-
-        test('creates offer as draft by default', function (): void {
-            $offer = app(CreateOffer::class)->execute($this->site->toRecord(), [
-                'name' => 'Test Offer',
-            ]);
-
-            expect($offer->status)->toBe(OfferStatus::Draft);
         });
 
         test('creates offer with explicit status', function (): void {
@@ -243,24 +236,6 @@ describe('offer management actions', function (): void {
 
             expect(approvedOffersFor((string) $affiliate->getKey(), 2))->toHaveCount(2)
                 ->and(approvedOffersFor((string) $affiliate->getKey()))->toHaveCount(3);
-        });
-
-        test('includes published mirrored offers with approved network applications', function (): void {
-            $affiliate = createTestAffiliate();
-
-            $linked = AffiliateOffer::factory()->published()->forSite($this->site)->create([
-                'external_program_id' => (string) Str::uuid(),
-            ]);
-
-            AffiliateOfferApplication::factory()
-                ->forOffer($linked)
-                ->forAffiliateId((string) $affiliate->getKey())
-                ->approved()
-                ->create();
-
-            $offers = approvedOffersFor((string) $affiliate->getKey());
-
-            expect($offers->pluck('id')->all())->toContain((string) $linked->getKey());
         });
 
         test('excludes mirrored offers without approved applications', function (): void {

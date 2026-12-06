@@ -23,12 +23,11 @@ function duplicateViolationException(string $code, ?array $errorInfo): QueryExce
     return $exception;
 }
 
-it('detects PostgreSQL unique violations', function (): void {
-    expect(DuplicateKeyViolation::is(duplicateViolationException('23505', ['23505', 7, 'duplicate key value violates unique constraint'])))->toBeTrue();
-});
-
-it('rejects non-duplicate integrity violations', function (): void {
-    expect(DuplicateKeyViolation::is(duplicateViolationException('23514', ['23514', 7, 'check constraint violation'])))->toBeFalse()
-        ->and(DuplicateKeyViolation::is(duplicateViolationException('23503', ['23503', 7, 'foreign key constraint violation'])))->toBeFalse()
-        ->and(DuplicateKeyViolation::is(duplicateViolationException('HY000', null)))->toBeFalse();
-});
+it('recognizes only PostgreSQL unique violations', function (string $code, ?array $errorInfo, bool $expected): void {
+    expect(DuplicateKeyViolation::is(duplicateViolationException($code, $errorInfo)))->toBe($expected);
+})->with([
+    ['23505', ['23505', 7, 'duplicate key value violates unique constraint'], true],
+    ['23514', ['23514', 7, 'check constraint violation'], false],
+    ['23503', ['23503', 7, 'foreign key constraint violation'], false],
+    ['HY000', null, false],
+]);

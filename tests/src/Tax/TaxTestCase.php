@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Tax;
 
 use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
-use AIArmada\Commerce\Tests\TestCase as BaseTestCase;
+use AIArmada\Commerce\Tests\PackageDatabaseTestCase;
 use AIArmada\Tax\TaxServiceProvider;
-use Spatie\LaravelSettings\LaravelSettingsServiceProvider;
 use Spatie\LaravelSettings\SettingsRepositories\DatabaseSettingsRepository;
 
-abstract class TaxTestCase extends BaseTestCase
+abstract class TaxTestCase extends PackageDatabaseTestCase
 {
+    protected const array PACKAGES = ['addressing', 'tax'];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -23,7 +24,6 @@ abstract class TaxTestCase extends BaseTestCase
     {
         return array_merge(parent::getPackageProviders($app), [
             TaxServiceProvider::class,
-            LaravelSettingsServiceProvider::class,
         ]);
     }
 
@@ -47,12 +47,6 @@ abstract class TaxTestCase extends BaseTestCase
         $app['config']->set('tax.database.tables.tax_rates', 'tax_rates');
         $app['config']->set('tax.database.tables.tax_exemptions', 'tax_exemptions');
 
-        $app['config']->set('settings.repositories.database', [
-            'type' => DatabaseSettingsRepository::class,
-            'model' => 'Spatie\\LaravelSettings\\Models\\SettingsProperty',
-            'table' => 'settings',
-            'connection' => 'testing',
-        ]);
         $app['config']->set('settings.default_repository', 'database');
         $app['config']->set('settings.repositories', [
             'database' => [

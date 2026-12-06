@@ -91,7 +91,7 @@ describe('StockThresholdService', function (): void {
     });
 
     describe('evaluateThresholds', function (): void {
-        it('updates alert status on level', function (): void {
+        it('updates alert status and dispatches the out of stock event', function (): void {
             $level = InventoryLevel::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
@@ -107,22 +107,6 @@ describe('StockThresholdService', function (): void {
 
             expect($status)->toBe(AlertStatus::OutOfStock);
             expect($level->fresh()->alert_status)->toBe(AlertStatus::OutOfStock->value);
-        });
-
-        it('dispatches out of inventory event when status changes to out of stock', function (): void {
-            $level = InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 0,
-                'quantity_reserved' => 0,
-                'alert_status' => AlertStatus::None->value,
-            ]);
-
-            Event::fake();
-
-            $this->service->evaluateThresholds($level);
-
             Event::assertDispatched(OutOfInventory::class);
         });
 
@@ -325,7 +309,7 @@ describe('StockThresholdService', function (): void {
     });
 
     describe('wouldExceedMaxStock', function (): void {
-        it('returns true when receiving would exceed max', function (): void {
+        it('checks receiving quantities against the maximum', function (): void {
             $level = InventoryLevel::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
@@ -335,17 +319,6 @@ describe('StockThresholdService', function (): void {
             ]);
 
             expect($this->service->wouldExceedMaxStock($level, 30))->toBeTrue();
-        });
-
-        it('returns false when within limit', function (): void {
-            $level = InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 80,
-                'max_stock' => 100,
-            ]);
-
             expect($this->service->wouldExceedMaxStock($level, 15))->toBeFalse();
         });
 

@@ -28,6 +28,7 @@ use AIArmada\Events\Features\Catalog\Queries\DefaultEventReferenceResolver;
 use AIArmada\Events\Features\Catalog\Queries\DefaultEventTranslationProvider;
 use AIArmada\Events\Features\Catalog\Queries\EloquentCatalogApi;
 use AIArmada\Events\Features\Catalog\Queries\OwnerScopedEventImportValidator;
+use AIArmada\Events\Features\Catalog\Support\EventDeletionScope;
 use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Contracts\Foundation\Application;
@@ -47,6 +48,7 @@ final class FeatureModule implements FeatureModuleContract
         $this->defaultModelConfig('attribute', EventAttribute::class);
         $this->defaultModelConfig('audience', EventAudience::class);
 
+        $app->scoped(EventDeletionScope::class);
         $app->singleton(EventLifecycleWorkflow::class, DefaultEventLifecycleWorkflow::class);
         $app->singleton(EventCloneService::class, DefaultEventCloneService::class);
         $app->singleton(EventTemplateService::class, DefaultEventTemplateService::class);

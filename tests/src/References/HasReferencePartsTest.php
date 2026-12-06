@@ -24,39 +24,27 @@ beforeEach(function (): void {
     $this->model = new ReferencePartModel;
 });
 
-test('can set and get reference parts', function (): void {
-    $this->model->setPart(ReferencePartType::Jilid, '1');
-
-    $part = $this->model->getPart(ReferencePartType::Jilid);
-    expect($part)->toBeArray();
-    expect($part['type'])->toBe('jilid');
-    expect($part['value'])->toBe('1');
-
-    expect($this->model->getPart(ReferencePartType::Jilid->value))->toBe($part);
-});
-
-test('can remove reference parts', function (): void {
-    $this->model->setPart(ReferencePartType::Jilid, '1');
-
-    $this->model->removePart(ReferencePartType::Jilid);
-
-    expect($this->model->reference_parts)->toBe([]);
-});
-
-test('can overwrite existing reference part', function (): void {
-    $this->model->setPart(ReferencePartType::Jilid, '1');
-    $this->model->setPart(ReferencePartType::Jilid, '2');
-
-    $part = $this->model->getPart(ReferencePartType::Jilid->value);
-    expect($part['value'])->toBe('2');
-});
-
-test('hasPart returns correct boolean', function (): void {
+test('sets, retrieves, overwrites and removes a reference part', function (): void {
     expect($this->model->hasPart(ReferencePartType::Jilid))->toBeFalse();
 
     $this->model->setPart(ReferencePartType::Jilid, '1');
 
-    expect($this->model->hasPart(ReferencePartType::Jilid))->toBeTrue();
+    $part = $this->model->getPart(ReferencePartType::Jilid);
+    expect($part)->toBeArray()
+        ->and($part['type'])->toBe('jilid')
+        ->and($part['value'])->toBe('1')
+        ->and($this->model->getPart(ReferencePartType::Jilid->value))->toBe($part)
+        ->and($this->model->hasPart(ReferencePartType::Jilid))->toBeTrue();
+
+    $this->model->setPart(ReferencePartType::Jilid, '2');
+
+    expect($this->model->getPart(ReferencePartType::Jilid->value)['value'])->toBe('2')
+        ->and($this->model->reference_parts)->toHaveCount(1);
+
+    $this->model->removePart(ReferencePartType::Jilid);
+
+    expect($this->model->reference_parts)->toBe([])
+        ->and($this->model->hasPart(ReferencePartType::Jilid))->toBeFalse();
 });
 
 test('can handle multiple part types', function (): void {

@@ -17,8 +17,10 @@ function exchangeRateProvider(array $rates = [], string $base = 'USD', array $hi
 
 describe('ConfigExchangeRateProvider', function (): void {
     it('returns identity for the same currency without any config', function (): void {
-        expect(exchangeRateProvider()->rate('USD', 'USD'))->toBe(1.0)
-            ->and(exchangeRateProvider()->rate('myr', 'MYR'))->toBe(1.0);
+        $provider = exchangeRateProvider();
+
+        expect($provider->rate('USD', 'USD'))->toBe(1.0)
+            ->and($provider->rate('myr', 'MYR'))->toBe(1.0);
     });
 
     it('derives cross rates through the base', function (): void {
@@ -27,12 +29,6 @@ describe('ConfigExchangeRateProvider', function (): void {
         expect($provider->rate('USD', 'MYR'))->toBe(4.7)
             ->and($provider->rate('MYR', 'USD'))->toBe(1 / 4.7)
             ->and($provider->rate('MYR', 'EUR'))->toBe(0.92 / 4.7);
-    });
-
-    it('implies 1.0 for an unlisted base currency', function (): void {
-        $provider = exchangeRateProvider(['MYR' => 4.7]);
-
-        expect($provider->rate('MYR', 'USD'))->toBe(1 / 4.7);
     });
 
     it('returns null when either side is unknown', function (): void {

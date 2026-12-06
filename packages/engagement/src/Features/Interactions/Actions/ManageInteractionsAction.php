@@ -11,6 +11,7 @@ use AIArmada\Engagement\Contracts\Reactable;
 use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Contracts\Shareable;
 use AIArmada\Engagement\Features\Interactions\Api\WritesInteractionRecords;
+use AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollection;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
@@ -36,9 +37,9 @@ final readonly class ManageInteractionsAction implements WritesInteractionRecord
     }
 
     /** @param array<string, mixed> $options */
-    public function unfollow(CanInteract $actor, Followable $subject, array $options = []): void
+    public function unfollow(CanInteract $actor, Followable $subject, array $options = []): ?RemovedInteractionData
     {
-        $this->manageFollows->unfollow($actor, $subject, $options);
+        return $this->manageFollows->unfollow($actor, $subject, $options);
     }
 
     /** @param array<string, mixed> $options */
@@ -60,9 +61,9 @@ final readonly class ManageInteractionsAction implements WritesInteractionRecord
     }
 
     /** @param array<string, mixed> $options */
-    public function removeBookmark(CanInteract $actor, Bookmarkable $subject, array $options = []): void
+    public function removeBookmark(CanInteract $actor, Bookmarkable $subject, array $options = []): ?RemovedInteractionData
     {
-        $this->manageBookmarks->removeBookmark($actor, $subject, $options);
+        return $this->manageBookmarks->removeBookmark($actor, $subject, $options);
     }
 
     /** @param array<string, mixed> $options */
@@ -78,9 +79,9 @@ final readonly class ManageInteractionsAction implements WritesInteractionRecord
     }
 
     /** @param array<string, mixed> $options */
-    public function cancelResponse(CanInteract $actor, Respondable $subject, array $options = []): void
+    public function cancelResponse(CanInteract $actor, Respondable $subject, array $options = [], ?string $responseType = null): ?RemovedInteractionData
     {
-        $this->manageResponses->cancelResponse($actor, $subject, $options);
+        return $this->manageResponses->cancelResponse($actor, $subject, $options, $responseType);
     }
 
     /** @param array<string, mixed> $options */

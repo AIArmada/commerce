@@ -87,20 +87,18 @@ function createBundleVoucherDataFor(
 
 describe('BundleVoucherCondition', function (): void {
     describe('basic functionality', function (): void {
-        it('creates condition from voucher data', function (): void {
+        it('creates condition and exposes voucher data', function (): void {
             $voucher = createBundleVoucherDataFor();
             $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
 
             expect($condition)->toBeInstanceOf(BundleVoucherCondition::class);
-        });
-
-        it('has correct name format', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
             expect($condition->getName())->toBe('voucher_BUNDLE');
+            expect($condition->getVoucher())->toBe($voucher);
+            expect($condition->getVoucherCode())->toBe('BUNDLE');
+            $config = $condition->getValueConfig();
+            expect($config)->toHaveKey('required_products');
+            expect($config['required_products'])->toHaveCount(3);
         });
-
     });
 
     describe('required products', function (): void {
@@ -143,9 +141,10 @@ describe('BundleVoucherCondition', function (): void {
             ]);
 
             expect($condition->countCompleteBundles($cart))->toBe(0);
+            expect($condition->meetsRequirements($cart))->toBeFalse();
         });
 
-        it('counts one bundle when all products present', function (): void {
+        it('counts and values complete bundles and calculates percentage discount', function (): void {
             $voucher = createBundleVoucherDataFor();
             $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
 
@@ -156,6 +155,11 @@ describe('BundleVoucherCondition', function (): void {
             ]);
 
             expect($condition->countCompleteBundles($cart))->toBe(1);
+            expect($condition->getMissingProducts($cart))->toBeEmpty();
+            expect($condition->getBundleValue($cart))->toBe(113000);
+            expect($condition->meetsRequirements($cart))->toBeTrue();
+            expect($condition->calculateDiscount($cart))->toBe(22600);
+            expect($condition->getDiscountDescription($cart))->toBe('Work From Home Kit: 20% off');
         });
 
         it('counts one bundle only when multiples disabled', function (): void {
@@ -199,7 +203,7 @@ describe('BundleVoucherCondition', function (): void {
     });
 
     describe('missing products', function (): void {
-        it('returns all missing products', function (): void {
+        it('reports missing products and no discount for incomplete bundles', function (): void {
             $voucher = createBundleVoucherDataFor();
             $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
 
@@ -213,78 +217,12 @@ describe('BundleVoucherCondition', function (): void {
             expect($missing[0]['quantity_needed'])->toBe(1);
             expect($missing[1]['sku'])->toBe('KEYBOARD-001');
             expect($missing[1]['quantity_needed'])->toBe(1);
-        });
-
-        it('returns empty array when bundle is complete', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
-                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1],
-            ]);
-
-            expect($condition->getMissingProducts($cart))->toBeEmpty();
-        });
-    });
-
-    describe('bundle value', function (): void {
-        it('calculates total bundle value', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
-                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1],
-            ]);
-
-            expect($condition->getBundleValue($cart))->toBe(113000);
-        });
-    });
-
-    describe('requirement checking', function (): void {
-        it('meets requirements with complete bundle', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
-                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1],
-            ]);
-
-            expect($condition->meetsRequirements($cart))->toBeTrue();
-        });
-
-        it('does not meet requirements with incomplete bundle', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
-            ]);
-
-            expect($condition->meetsRequirements($cart))->toBeFalse();
+            expect($condition->calculateDiscount($cart))->toBe(0);
+            expect($condition->getDiscountDescription($cart))->toBe('Work From Home Kit: Add 2 more item(s) to complete');
         });
     });
 
     describe('discount calculation', function (): void {
-        it('calculates percentage discount on bundle', function (): void {
-            $voucher = createBundleVoucherDataFor(discount: '-20%');
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
-                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1],
-            ]);
-
-            expect($condition->calculateDiscount($cart))->toBe(22600);
-        });
-
         it('calculates fixed discount on bundle', function (): void {
             $voucher = createBundleVoucherDataFor(discount: '-5000');
             $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
@@ -296,6 +234,7 @@ describe('BundleVoucherCondition', function (): void {
             ]);
 
             expect($condition->calculateDiscount($cart))->toBe(5000);
+            expect($condition->getDiscountDescription($cart))->toBe('Work From Home Kit: RM50 off');
         });
 
         it('calculates discount for multiple bundles', function (): void {
@@ -310,82 +249,8 @@ describe('BundleVoucherCondition', function (): void {
 
             expect($condition->calculateDiscount($cart))->toBe(45200);
         });
-
-        it('returns zero discount when bundle incomplete', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
-            ]);
-
-            expect($condition->calculateDiscount($cart))->toBe(0);
-        });
     });
 
-    describe('discount description', function (): void {
-        it('returns percentage off description', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
-                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1],
-            ]);
-
-            expect($condition->getDiscountDescription($cart))->toBe('Work From Home Kit: 20% off');
-        });
-
-        it('returns fixed discount description', function (): void {
-            $voucher = createBundleVoucherDataFor(discount: '-5000');
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
-                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1],
-            ]);
-
-            expect($condition->getDiscountDescription($cart))->toBe('Work From Home Kit: RM50 off');
-        });
-
-        it('returns completion message when bundle incomplete', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
-            ]);
-
-            expect($condition->getDiscountDescription($cart))->toBe('Work From Home Kit: Add 2 more item(s) to complete');
-        });
-    });
-
-    describe('voucher accessors', function (): void {
-        it('returns voucher data', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getVoucher())->toBe($voucher);
-        });
-
-        it('returns voucher code', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getVoucherCode())->toBe('BUNDLE');
-        });
-
-        it('returns value config', function (): void {
-            $voucher = createBundleVoucherDataFor();
-            $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
-
-            $config = $condition->getValueConfig();
-            expect($config)->toHaveKey('required_products');
-            expect($config['required_products'])->toHaveCount(3);
-        });
-    });
 });
 
 it('preserves the full minor-unit value of multiple discounted bundles', function (): void {

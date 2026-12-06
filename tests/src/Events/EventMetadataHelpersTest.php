@@ -27,6 +27,9 @@ it('keeps event identity in canonical columns', function (): void {
             'title' => 'Beta',
         ]);
 
-        expect($event->fresh()->title)->toBe('Beta');
+        $event->refresh();
+
+        expect($event->title)->toBe('Beta')
+            ->and($event->metadata)->toBe(['event' => ['name' => 'Metadata Alpha']]);
     });
 });

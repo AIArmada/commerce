@@ -30,6 +30,7 @@ it('creates package data with all fields', function (): void {
     expect($package->declaredValue)->toBe(10000);
     expect($package->quantity)->toBe(2);
     expect($package->packagingType)->toBe('box');
+    expect($package->getWeightKg())->toBe(2.5);
 });
 
 it('calculates volumetric weight correctly', function (): void {
@@ -41,6 +42,7 @@ it('calculates volumetric weight correctly', function (): void {
     );
 
     expect($package->getVolumetricWeight())->toBe(1200);
+    expect($package->hasValidDimensions())->toBeTrue();
 });
 
 it('returns actual weight when greater than volumetric', function (): void {
@@ -65,14 +67,6 @@ it('returns volumetric weight when greater than actual', function (): void {
     expect($package->getVolumetricWeight())->toBe(12000);
 });
 
-it('converts weight to kg', function (): void {
-    $package = new PackageData(
-        weight: 2500,
-    );
-
-    expect($package->getWeightKg())->toBe(2.5);
-});
-
 it('returns actual weight when dimensions are missing', function (): void {
     $package = new PackageData(
         weight: 2000,
@@ -82,17 +76,6 @@ it('returns actual weight when dimensions are missing', function (): void {
     );
 
     expect($package->getVolumetricWeight())->toBe(2000);
-});
-
-it('checks valid dimensions when all dimensions present', function (): void {
-    $package = new PackageData(
-        weight: 1000,
-        length: 30,
-        width: 20,
-        height: 10,
-    );
-
-    expect($package->hasValidDimensions())->toBeTrue();
 });
 
 it('checks invalid dimensions when any dimension missing', function (): void {

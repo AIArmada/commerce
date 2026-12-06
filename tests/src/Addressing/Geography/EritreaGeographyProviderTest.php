@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Eritrea\EritreaGeographyProvider;
 
-it('ships 6 ISO-coded regions with 58 subregions', function (): void {
+it('ships six ISO-coded regions and 58 subregions with verified parents', function (): void {
     $areas = app(EritreaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('type', 'subregion');
@@ -18,11 +18,6 @@ it('ships 6 ISO-coded regions with 58 subregions', function (): void {
         ->and($byId->get('er:region:maekel')->code)->toBe('MA')
         ->and($byId->get('er:region:northern-red-sea')->code)->toBe('SK')
         ->and($byId->get('er:region:southern-red-sea')->code)->toBe('DK');
-});
-
-it('pins the verified ER tree of 11/7/14/10/12/4 subregions', function (): void {
-    $areas = app(EritreaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('parentSourceId', 'er:region:anseba'))->toHaveCount(11)
         ->and($areas->where('parentSourceId', 'er:region:maekel'))->toHaveCount(7)

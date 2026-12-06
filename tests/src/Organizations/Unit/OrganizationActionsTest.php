@@ -19,7 +19,10 @@ use AIArmada\Organizations\Enums\OrganizationVisibility;
 use AIArmada\Organizations\Http\Middleware\CurrentOrganizationMiddleware;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 uses(OrganizationsTestCase::class);
 
@@ -45,32 +48,13 @@ it('creates a private organization with exactly one owner', function (): void {
         ->and($organization->ownerMember()->first()?->is($creator))->toBeTrue();
 });
 
-it('transfers ownership transactionally and protects the final owner', function (): void {
-    $creator = User::factory()->create();
-    $newOwner = User::factory()->create();
-    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Transferable Circle']);
-
-    AddMemberAction::make()->handle($organization, $newOwner, MemberRole::Admin);
-    TransferOrganizationOwnershipAction::make()->handle($organization, $creator, $newOwner);
-
-    $organization->refresh();
-
-    expect($organization->ownerMember()->first()?->is($newOwner))->toBeTrue()
-        ->and($organization->created_by)->toBe($creator->getKey())
-        ->and($organization->members()->whereKey($creator->getKey())->first()?->pivot?->role)
-        ->toBe(MemberRole::Admin->spatieRoleName());
-
-    expect(fn () => RemoveMemberAction::make()->handle($organization, $newOwner))
-        ->toThrow(AuthorizationException::class, 'Transfer organization ownership');
-});
-
 it('rejects an ownership transfer to a non-member target', function (): void {
     $creator = User::factory()->create();
     $outsider = User::factory()->create();
     $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Guarded Circle']);
 
     expect(fn () => TransferOrganizationOwnershipAction::make()->handle($organization, $creator, $outsider))
-        ->toThrow(RuntimeException::class, 'already be an organization member');
+        ->toThrow(RuntimeException::class, 'already be a member');
 });
 
 it('does not allow a second owner through generic membership actions', function (): void {
@@ -79,7 +63,7 @@ it('does not allow a second owner through generic membership actions', function 
     $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Safe Circle']);
 
     expect(fn () => AddMemberAction::make()->handle($organization, $secondUser, MemberRole::Owner))
-        ->toThrow(AuthorizationException::class, 'second owner');
+        ->toThrow(AuthorizationException::class, 'initial ownership assignment or ownership transfer');
 });
 
 it('transitions visibility without changing lifecycle status', function (): void {
@@ -94,7 +78,9 @@ it('transitions visibility without changing lifecycle status', function (): void
         ->and($organization->published_at)->not->toBeNull();
 
     MakeOrganizationPrivateAction::make()->handle($organization, $creator);
-    expect($organization->fresh()->visibility)->toBe(OrganizationVisibility::Private);
+    expect($organization->fresh()->visibility)->toBe(OrganizationVisibility::Private)
+        ->and($organization->fresh()->status)->toBe(OrganizationStatus::Active)
+        ->and($organization->fresh()->published_at)->toBeNull();
 });
 
 it('retains terminal lifecycle timestamps after restoration', function (): void {
@@ -132,7 +118,7 @@ it('allows an explicit global route override', function (): void {
     expect($result)->toBe('ok');
 });
 
-it('protects a transferred owner from generic membership demotion and removal', function (): void {
+it('transfers ownership transactionally and protects the new owner against stale membership mutations', function (): void {
     $creator = User::factory()->create();
     $target = User::factory()->create();
     $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Protected Owner']);
@@ -140,6 +126,14 @@ it('protects a transferred owner from generic membership demotion and removal', 
     $stale = $organization->fresh();
 
     TransferOrganizationOwnershipAction::make()->handle($organization, $creator, $target);
+    $organization->refresh();
+
+    expect($organization->created_by)->toBe($creator->getKey())
+        ->and($organization->members()->whereKey($creator->getKey())->first()?->pivot?->role)
+        ->toBe(MemberRole::Admin->spatieRoleName());
+
+    expect(fn () => RemoveMemberAction::make()->handle($organization, $target))
+        ->toThrow(AuthorizationException::class, 'Protected membership role.');
 
     expect(fn () => AddMemberAction::make()->handle($stale, $target, MemberRole::Admin))
         ->toThrow(AuthorizationException::class)
@@ -150,4 +144,19 @@ it('protects a transferred owner from generic membership demotion and removal', 
 
     expect($organization->ownerMember()->count())->toBe(1)
         ->and($organization->ownerMember()->first()?->is($target))->toBeTrue();
+});
+
+it('rejects a second organization owner at the database boundary', function (): void {
+    $creator = User::factory()->create();
+    $secondUser = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Database Protected Circle']);
+
+    expect(fn () => DB::transaction(fn () => DB::table($organization->membersTable())->insert([
+        'id' => (string) Str::uuid(),
+        'organization_id' => $organization->getKey(),
+        'user_id' => $secondUser->getKey(),
+        'role' => MemberRole::Owner->spatieRoleName(),
+    ])))->toThrow(UniqueConstraintViolationException::class);
+
+    expect($organization->ownerMember()->count())->toBe(1);
 });

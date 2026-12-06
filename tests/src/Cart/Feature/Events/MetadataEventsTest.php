@@ -13,54 +13,33 @@ describe('Metadata Events Dispatch', function (): void {
         Cart::clear();
     });
 
-    it('dispatches MetadataAdded event when adding metadata', function (): void {
+    it('dispatches MetadataAdded with complete payload', function (): void {
         Cart::setMetadata('customer_note', 'Please gift wrap this order');
 
         Event::assertDispatched(MetadataAdded::class, function (MetadataAdded $event) {
-            return $event->key === 'customer_note' &&
-                   $event->value === 'Please gift wrap this order' &&
-                   $event->cart instanceof AIArmada\Cart\Cart;
+            $data = $event->toArray();
+
+            return $event->key === 'customer_note'
+                && $event->value === 'Please gift wrap this order'
+                && $event->cart instanceof AIArmada\Cart\Cart
+                && $data['key'] === 'customer_note'
+                && $data['value'] === 'Please gift wrap this order'
+                && isset($data['cart'], $data['timestamp']);
         });
     });
 
-    it('dispatches MetadataRemoved event when removing metadata', function (): void {
+    it('dispatches MetadataRemoved with complete payload', function (): void {
         Cart::setMetadata('promo_code', 'SAVE20');
 
         Cart::removeMetadata('promo_code');
 
         Event::assertDispatched(MetadataRemoved::class, function (MetadataRemoved $event) {
-            return $event->key === 'promo_code' &&
-                   $event->cart instanceof AIArmada\Cart\Cart;
-        });
-    });
-
-    it('includes comprehensive data in MetadataAdded event', function (): void {
-        Cart::setMetadata('shipping_preference', 'express');
-
-        Event::assertDispatched(MetadataAdded::class, function (MetadataAdded $event) {
             $data = $event->toArray();
 
-            return isset($data['key']) &&
-                   isset($data['value']) &&
-                   isset($data['cart']) &&
-                   isset($data['timestamp']) &&
-                   $data['key'] === 'shipping_preference' &&
-                   $data['value'] === 'express';
-        });
-    });
-
-    it('includes comprehensive data in MetadataRemoved event', function (): void {
-        Cart::setMetadata('gift_message', 'Happy Birthday!');
-
-        Cart::removeMetadata('gift_message');
-
-        Event::assertDispatched(MetadataRemoved::class, function (MetadataRemoved $event) {
-            $data = $event->toArray();
-
-            return isset($data['key']) &&
-                   isset($data['cart']) &&
-                   isset($data['timestamp']) &&
-                   $data['key'] === 'gift_message';
+            return $event->key === 'promo_code'
+                && $event->cart instanceof AIArmada\Cart\Cart
+                && $data['key'] === 'promo_code'
+                && isset($data['cart'], $data['timestamp']);
         });
     });
 

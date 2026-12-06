@@ -22,7 +22,7 @@ describe('InventoryLevel', function (): void {
         ]);
     });
 
-    it('can create inventory level', function (): void {
+    it('persists stock quantities and resolves inventory relationships', function (): void {
         $level = InventoryLevel::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -34,15 +34,11 @@ describe('InventoryLevel', function (): void {
         expect($level)->toBeInstanceOf(InventoryLevel::class);
         expect($level->quantity_on_hand)->toBe(100);
         expect($level->quantity_reserved)->toBe(20);
-    });
-
-    it('available attribute calculates correctly', function (): void {
-        $level = InventoryLevel::factory()->create([
-            'quantity_on_hand' => 100,
-            'quantity_reserved' => 30,
-        ]);
-
-        expect($level->available)->toBe(70);
+        expect($level->available)->toBe(80);
+        expect($level->location)->not->toBeNull();
+        expect($level->location->id)->toBe($this->location->id);
+        expect($level->inventoryable)->not->toBeNull();
+        expect($level->inventoryable->id)->toBe($this->item->id);
     });
 
     it('available never goes below zero', function (): void {
@@ -139,7 +135,7 @@ describe('InventoryLevel', function (): void {
         expect($level->getAlertStatusEnum())->toBe(AlertStatus::LowStock);
     });
 
-    it('has available returns true when sufficient', function (): void {
+    it('checks available quantity at and beyond the stock boundary', function (): void {
         $level = InventoryLevel::factory()->create([
             'quantity_on_hand' => 50,
             'quantity_reserved' => 10,
@@ -147,14 +143,6 @@ describe('InventoryLevel', function (): void {
 
         expect($level->hasAvailable(30))->toBeTrue();
         expect($level->hasAvailable(40))->toBeTrue();
-    });
-
-    it('has available returns false when insufficient', function (): void {
-        $level = InventoryLevel::factory()->create([
-            'quantity_on_hand' => 50,
-            'quantity_reserved' => 10,
-        ]);
-
         expect($level->hasAvailable(50))->toBeFalse();
     });
 
@@ -340,25 +328,6 @@ describe('InventoryLevel', function (): void {
         expect($overStocked)->toHaveCount(1);
     });
 
-    it('location relationship', function (): void {
-        $level = InventoryLevel::factory()->create([
-            'location_id' => $this->location->id,
-        ]);
-
-        expect($level->location)->not->toBeNull();
-        expect($level->location->id)->toBe($this->location->id);
-    });
-
-    it('inventoryable relationship', function (): void {
-        $level = InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-        ]);
-
-        expect($level->inventoryable)->not->toBeNull();
-        expect($level->inventoryable->id)->toBe($this->item->id);
-    });
-
     it('rejects deleting a level referenced by an allocation', function (): void {
         $level = InventoryLevel::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
@@ -374,8 +343,6 @@ describe('InventoryLevel', function (): void {
             'location_id' => $this->location->id,
             'level_id' => $level->id,
             'cart_id' => 'cart-1',
-            'level_id' => $level->id,
-            'location_id' => $this->location->id,
             'expires_at' => now()->addHour(),
         ]);
 

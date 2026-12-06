@@ -108,7 +108,7 @@ function payoutHarness(string $prefix): array
     return [$program->refresh(), $award->refresh(), $memberId, $staff];
 }
 
-it('submits manual payouts as submitted and confirms them with spend', function (): void {
+it('submits manual payouts, confirms with spend and persists replay-safe confirmation evidence', function (): void {
     [$program, $award, $memberId, $staff] = payoutHarness('pay-core-1');
 
     $request = RequestRewardPayoutAction::run(
@@ -134,42 +134,17 @@ it('submits manual payouts as submitted and confirms them with spend', function 
 
     expect(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe((int) $request->amount_minor);
 
-    $confirmed = ConfirmRewardPayoutAction::run(
-        $request,
-        ['bank_reference' => 'bank-ref-1', 'transferred_at' => '2026-06-17T00:00:00Z'],
-        'user',
-        (string) Str::uuid(),
-        'staff',
-    );
-
-    expect($confirmed->status)->toBe(RewardPayoutRequestStatus::Confirmed);
-
-    expect((int) RewardBudgetMovement::query()->where('program_id', $program->getKey())
-        ->where('kind', RewardBudgetMovementKind::Spend)->sum('amount_minor'))->toBe((int) $request->amount_minor)
-        ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe(0);
-});
-
-it('persists the authorized confirmation attempt and refuses a changed replay', function (): void {
-    [$program, $award, $memberId, $staff] = payoutHarness('pay-core-confirm-audit');
-
-    $request = RequestRewardPayoutAction::run(
-        (string) $award->getKey(),
-        RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail(),
-        'manual',
-        'program',
-        'user',
-        $staff,
-        'staff',
-    );
-    ApproveRewardPayoutAction::run($request, 'user', (string) Str::uuid(), 'staff', 'ok');
-    SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
-
     $confirmer = (string) Str::uuid();
     $transfer = ['bank_reference' => 'bank-audit-1', 'transferred_at' => '2026-06-17T00:00:00Z'];
 
     $confirmed = ConfirmRewardPayoutAction::run($request, $transfer, 'user', $confirmer, 'staff');
 
     $confirmation = $confirmed->evidence['confirmation'] ?? null;
+
+    expect($confirmed->status)->toBe(RewardPayoutRequestStatus::Confirmed);
+    expect((int) RewardBudgetMovement::query()->where('program_id', $program->getKey())
+        ->where('kind', RewardBudgetMovementKind::Spend)->sum('amount_minor'))->toBe((int) $request->amount_minor)
+        ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe(0);
 
     expect($confirmation)->toBeArray()
         ->and($confirmation['bank_reference'] ?? null)->toBe('bank-audit-1')

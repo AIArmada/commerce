@@ -91,6 +91,10 @@ describe('merchant seam', function (): void {
             ->and($first->id)->toBe($second->id)
             ->and($first->affiliateCode)->toBe($affiliate->code)
             ->and(AffiliateConversion::query()->where('origin', 'marketplace')->count())->toBe(1);
+
+        expect($ledger->findPosted('marketplace', $draft->sourceRef)?->id)->toBe($first->id)
+            ->and($ledger->findPosted('marketplace', 'missing'))->toBeNull()
+            ->and($ledger->postingsForSourceRef('marketplace', $draft->sourceRef))->toHaveCount(1);
     });
 
     test('ledger rejects an idempotency collision rather than returning a different posting', function (): void {
@@ -190,17 +194,6 @@ describe('merchant seam', function (): void {
 
         expect(app(MerchantLedger::class)->postExternalConversion($draft))->toBeNull()
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
-    });
-
-    test('ledger finds postings for reconciliation', function (): void {
-        $affiliate = createTestAffiliate();
-        $draft = merchantSeamDraft((string) $affiliate->getKey());
-        $ledger = app(MerchantLedger::class);
-        $ledger->postExternalConversion($draft);
-
-        expect($ledger->findPosted('marketplace', $draft->sourceRef))->not->toBeNull()
-            ->and($ledger->findPosted('marketplace', 'missing'))->toBeNull()
-            ->and($ledger->postingsForSourceRef('marketplace', $draft->sourceRef))->toHaveCount(1);
     });
 
     test('identity resolves affiliates by id and email', function (): void {
@@ -344,15 +337,6 @@ describe('merchant seam', function (): void {
             ->and($balance->holding_minor)->toBe(0)
             ->and($balance->available_minor)->toBe(0)
             ->and($balance->lifetime_earnings_minor)->toBe(0);
-    });
-
-    test('reconciliation excludes a voided merchant posting', function (): void {
-        $affiliate = createTestAffiliate();
-        $draft = merchantSeamDraft((string) $affiliate->getKey());
-        $ledger = app(MerchantLedger::class);
-        $ledger->postExternalConversion($draft);
-        $ledger->voidPosted('marketplace', $draft->sourceRef, $draft->externalReference, 'refund');
-
         expect($ledger->postingsForSourceRef('marketplace', $draft->sourceRef))->toBe([])
             ->and($ledger->postingsForExternalReference($draft->externalReference))->toBe([]);
     });

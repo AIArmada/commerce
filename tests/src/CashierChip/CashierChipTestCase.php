@@ -11,15 +11,14 @@ use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
 use AIArmada\CashierChip\Testing\FakeChipCollectService;
 use AIArmada\Chip\ChipServiceProvider;
 use AIArmada\Commerce\Tests\CashierChip\Fixtures\User;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
-use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Illuminate\Cache\CacheServiceProvider;
 use Illuminate\Database\DatabaseServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Events\EventServiceProvider;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Session\SessionServiceProvider;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -27,7 +26,7 @@ use Spatie\Permission\PermissionServiceProvider;
 
 abstract class CashierChipTestCase extends Orchestra
 {
-    use RefreshDatabase;
+    use RefreshPostgresDatabase;
 
     /**
      * The fake CHIP service.
@@ -47,13 +46,6 @@ abstract class CashierChipTestCase extends Orchestra
         Cashier::useSubscriptionModel(Subscription::class);
         Cashier::useSubscriptionItemModel(SubscriptionItem::class);
         Cashier::rememberOctaneDefaults();
-
-        if (file_exists(__DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionFactory.php')) {
-            require_once __DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionFactory.php';
-        }
-        if (file_exists(__DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionItemFactory.php')) {
-            require_once __DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionItemFactory.php';
-        }
 
         $this->fakeChip = Cashier::fake();
     }
@@ -84,7 +76,7 @@ abstract class CashierChipTestCase extends Orchestra
         $app['config']->set('app.env', 'testing');
         $app['config']->set('database.default', 'testing');
 
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
+        $app['config']->set('database.connections.testing', $this->postgresConfiguration());
 
         $app['config']->set('session.driver', 'array');
 
@@ -113,15 +105,17 @@ abstract class CashierChipTestCase extends Orchestra
      */
     protected function defineDatabaseMigrations(): void
     {
-        Schema::create('users', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->nullableUuidMorphs('owner');
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('phone')->nullable();
-            $table->timestamp('trial_ends_at')->nullable();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('users')) {
+            Schema::create('users', function (Blueprint $table): void {
+                $table->uuid('id')->primary();
+                $table->nullableUuidMorphs('owner');
+                $table->string('name');
+                $table->string('email')->unique();
+                $table->string('phone')->nullable();
+                $table->timestamp('trial_ends_at')->nullable();
+                $table->timestamps();
+            });
+        }
 
         if (! Schema::hasTable('activity_log')) {
             Schema::create('activity_log', function (Blueprint $table): void {
@@ -154,15 +148,7 @@ abstract class CashierChipTestCase extends Orchestra
             'email' => 'test-' . uniqid() . '@example.com',
         ], $attributes));
 
-        app()->instance(OwnerResolverInterface::class, new class($user) implements OwnerResolverInterface
-        {
-            public function __construct(private readonly User $owner) {}
-
-            public function resolve(): ?RecordReference
-            {
-                return EloquentRecordReference::fromModel($this->owner);
-            }
-        });
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($user));
 
         if (is_string($chipCustomerId) && $chipCustomerId !== '') {
             Cashier::chipCustomerDirectory()->link(new RecordReference($user->getMorphClass(), (string) $user->getKey()), $chipCustomerId);

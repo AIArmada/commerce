@@ -7,7 +7,7 @@ namespace AIArmada\Commerce\Tests\AffiliateNetwork;
 use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -16,8 +16,6 @@ use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Orders\Features\Lifecycle\FeatureModule as OrdersLifecycleModule;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -33,7 +31,7 @@ use Spatie\MediaLibrary\MediaLibraryServiceProvider;
  */
 abstract class AffiliateNetworkTestCase extends Orchestra
 {
-    use RefreshDatabase;
+    use RefreshPostgresDatabase;
 
     protected function defineDatabaseMigrations(): void
     {
@@ -42,6 +40,7 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/links/database/migrations');
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/contacting/database/migrations');
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/orders/database/migrations');
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/users');
     }
 
     protected function setUp(): void
@@ -52,19 +51,6 @@ abstract class AffiliateNetworkTestCase extends Orchestra
 
         Factory::guessFactoryNamesUsing(function (string $modelName): string {
             return 'AIArmada\\AffiliateNetwork\\Database\\Factories\\' . Str::afterLast($modelName, '\\') . 'Factory';
-        });
-
-        if (! Schema::hasTable('media')) {
-            (require base_path('vendor/spatie/laravel-medialibrary/database/migrations/create_media_table.php.stub'))->up();
-        }
-
-        Schema::dropIfExists('users');
-        Schema::create('users', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('password');
-            $table->timestamps();
         });
 
         $owner = User::query()->create([
@@ -78,13 +64,20 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         (new OrdersLifecycleModule)->register($this->app);
     }
 
+    protected function setUpDatabase(): void
+    {
+        if (! Schema::hasTable('media')) {
+            (require base_path('vendor/spatie/laravel-medialibrary/database/migrations/create_media_table.php.stub'))->up();
+        }
+    }
+
     protected function defineEnvironment($app): void
     {
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('app.env', 'testing');
 
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', PostgresTestDatabase::freshConfiguration());
+        $app['config']->set('database.connections.testing', $this->postgresConfiguration());
 
         $app['config']->set('cache.default', 'array');
         $app['config']->set('session.driver', 'array');

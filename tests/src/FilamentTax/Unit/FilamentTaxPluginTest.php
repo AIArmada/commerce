@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 use AIArmada\FilamentTax\FilamentTaxPlugin;
 use AIArmada\FilamentTax\Pages\ManageTaxSettings;
@@ -18,14 +18,10 @@ use AIArmada\FilamentTax\Widgets\ZoneCoverageWidget;
 use Filament\Pages\SettingsPage;
 use Filament\Panel;
 
-it('creates plugin instance', function (): void {
+it('registers resources, widgets, and pages on the panel', function (): void {
     $plugin = FilamentTaxPlugin::make();
 
     expect($plugin)->toBeInstanceOf(FilamentTaxPlugin::class);
-});
-
-it('registers resources, widgets, and pages on the panel', function (): void {
-    $plugin = FilamentTaxPlugin::make();
 
     $panel = Mockery::mock(Panel::class);
 

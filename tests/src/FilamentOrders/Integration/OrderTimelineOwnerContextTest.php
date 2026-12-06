@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentOrders\Fixtures\TestOwner;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -14,7 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Attributes\Locked;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
     Schema::dropIfExists('test_owners');
@@ -51,7 +51,7 @@ function timelineOrder(TestOwner $owner): Order
     });
 }
 
-it('stamps a visible order at mount and renders its timeline', function (): void {
+it('stamps a visible order and retains its timeline across hydration', function (): void {
     $owner = timelineOwner('Timeline Owner A');
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
 
@@ -61,6 +61,13 @@ it('stamps a visible order at mount and renders its timeline', function (): void
 
     expect($widget->record)->not->toBeNull()
         ->and($widget->recordOwnerStamp)->toBeString()
+        ->and($widget->getTimelineEvents()->pluck('type')->all())->toContain('created');
+
+    $stamp = $widget->recordOwnerStamp;
+    $widget->hydrateVerifiesRecordOwnerContext();
+
+    expect($widget->record)->not->toBeNull()
+        ->and($widget->recordOwnerStamp)->toBe($stamp)
         ->and($widget->getTimelineEvents()->pluck('type')->all())->toContain('created');
 });
 
@@ -76,19 +83,6 @@ it('fails closed at mount for a cross-owner order', function (): void {
     expect($widget->record)->toBeNull()
         ->and($widget->recordOwnerStamp)->toBeNull()
         ->and($widget->getTimelineEvents())->toBeEmpty();
-});
-
-it('keeps rendering when the owner context is unchanged', function (): void {
-    $owner = timelineOwner('Timeline Stable Owner');
-    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
-
-    $widget = app(OrderTimelineWidget::class);
-    $widget->mount(timelineOrder($owner));
-    $widget->mountVerifiesRecordOwnerContext();
-    $widget->hydrateVerifiesRecordOwnerContext();
-
-    expect($widget->record)->not->toBeNull()
-        ->and($widget->getTimelineEvents()->pluck('type')->all())->toContain('created');
 });
 
 it('clears the record and timeline after an owner switch', function (): void {

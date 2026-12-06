@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -34,9 +35,11 @@ return new class extends Migration
 
             $table->index(['subject_type', 'subject_id', 'status']);
             $table->index(['subject_type', 'subject_id', 'created_at']);
-            $table->index(['subject_type', 'subject_id', 'channel', 'recipient', 'role', 'status'], 'membership_invitations_pending_lookup_idx');
             $table->index('recipient');
             $table->index('invited_by');
         });
+
+        $table = DB::connection()->getQueryGrammar()->wrapTable($tableName);
+        DB::statement("CREATE UNIQUE INDEX membership_invitations_pending_unique ON {$table} (subject_type, subject_id, channel, recipient) WHERE status = 'pending'");
     }
 };

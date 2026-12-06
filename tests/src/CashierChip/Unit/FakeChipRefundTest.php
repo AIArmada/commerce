@@ -13,7 +13,7 @@ use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 uses(CashierChipTestCase::class);
 
 describe('FakeChipCollectService refunds', function (): void {
-    it('routes an armed pending refund through the union branch as PurchaseData', function (): void {
+    it('returns a pending refund once before completing the next refund', function (): void {
         $service = new FakeChipCollectService;
         $created = $service->createPurchase(['purchase' => ['currency' => 'MYR']]);
 
@@ -23,14 +23,6 @@ describe('FakeChipCollectService refunds', function (): void {
 
         expect($pending)->toBeInstanceOf(PurchaseData::class)
             ->and($pending->status)->toBe('pending_refund');
-    });
-
-    it('consumes the pending-refund lever after one use', function (): void {
-        $service = new FakeChipCollectService;
-        $created = $service->createPurchase(['purchase' => ['currency' => 'MYR']]);
-
-        $service->getFakeClient()->pendingRefundOnce();
-        $service->refundPurchase($created->id);
 
         $completed = $service->refundPurchase($created->id);
 

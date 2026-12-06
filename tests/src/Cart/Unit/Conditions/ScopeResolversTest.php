@@ -14,23 +14,13 @@ use AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers\DefaultScopeResolver;
 use Tests\Support\Cart\InMemoryStorage;
 
 describe('DefaultScopeResolver', function (): void {
-    it('can be instantiated', function (): void {
+    it('implements the resolver contract and supports only its configured scope', function (): void {
         $resolver = new DefaultScopeResolver(ConditionScope::CART);
 
         expect($resolver)->toBeInstanceOf(DefaultScopeResolver::class)
-            ->and($resolver)->toBeInstanceOf(ConditionScopeResolverInterface::class);
-    });
-
-    it('supports matching scope', function (): void {
-        $resolver = new DefaultScopeResolver(ConditionScope::CART);
-
-        expect($resolver->supports(ConditionScope::CART))->toBeTrue();
-    });
-
-    it('does not support non-matching scope', function (): void {
-        $resolver = new DefaultScopeResolver(ConditionScope::CART);
-
-        expect($resolver->supports(ConditionScope::ITEMS))->toBeFalse()
+            ->and($resolver)->toBeInstanceOf(ConditionScopeResolverInterface::class)
+            ->and($resolver->supports(ConditionScope::CART))->toBeTrue()
+            ->and($resolver->supports(ConditionScope::ITEMS))->toBeFalse()
             ->and($resolver->supports(ConditionScope::CUSTOM))->toBeFalse();
     });
 

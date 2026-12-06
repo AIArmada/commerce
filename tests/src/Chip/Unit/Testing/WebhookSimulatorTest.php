@@ -65,9 +65,11 @@ describe('WebhookSimulator', function (): void {
             ->and($payload['event_type'])->toBe('purchase.payment_failure');
     });
 
-    it('can create simulator for specific event type', function (): void {
-        $simulator = WebhookSimulator::forEvent(WebhookEventType::PurchasePaid);
-        expect($simulator)->toBeInstanceOf(WebhookSimulator::class);
+    it('creates a paid payload for a specific event type', function (): void {
+        $payload = WebhookSimulator::forEvent(WebhookEventType::PurchasePaid)->getPayload();
+
+        expect($payload['event_type'])->toBe('purchase.paid')
+            ->and($payload['status'])->toBe('paid');
     });
 
     it('creates realistic payloads for pending refund events', function (): void {

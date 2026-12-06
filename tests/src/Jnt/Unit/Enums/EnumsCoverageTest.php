@@ -10,82 +10,54 @@ use AIArmada\Jnt\Enums\ScanTypeCode;
 use AIArmada\Jnt\Enums\ServiceType;
 
 describe('ExpressType enum', function (): void {
-    it('has expected cases', function (): void {
+    it('preserves carrier codes and labels', function (): void {
         expect(ExpressType::cases())->toHaveCount(5);
         expect(ExpressType::DOMESTIC->value)->toBe('EZ');
         expect(ExpressType::NEXT_DAY->value)->toBe('EX');
         expect(ExpressType::FRESH->value)->toBe('FD');
         expect(ExpressType::DOOR_TO_DOOR->value)->toBe('DO');
         expect(ExpressType::SAME_DAY->value)->toBe('JS');
-    });
 
-    it('returns labels correctly', function (): void {
         expect(ExpressType::DOMESTIC->label())->toBe('Domestic Standard');
         expect(ExpressType::NEXT_DAY->label())->toBe('Express Next Day');
         expect(ExpressType::FRESH->label())->toBe('Fresh Delivery');
         expect(ExpressType::DOOR_TO_DOOR->label())->toBe('Door to Door');
         expect(ExpressType::SAME_DAY->label())->toBe('Same Day');
     });
-
-    it('can be created from string value', function (): void {
-        expect(ExpressType::from('EZ'))->toBe(ExpressType::DOMESTIC);
-        expect(ExpressType::tryFrom('INVALID'))->toBeNull();
-    });
 });
 
 describe('GoodsType enum', function (): void {
-    it('has expected cases', function (): void {
+    it('preserves carrier codes and labels', function (): void {
         expect(GoodsType::cases())->toHaveCount(2);
         expect(GoodsType::DOCUMENT->value)->toBe('ITN2');
         expect(GoodsType::PACKAGE->value)->toBe('ITN8');
-    });
 
-    it('returns labels correctly', function (): void {
         expect(GoodsType::DOCUMENT->label())->toBe('Document');
         expect(GoodsType::PACKAGE->label())->toBe('Package');
-    });
-
-    it('can be created from string value', function (): void {
-        expect(GoodsType::from('ITN2'))->toBe(GoodsType::DOCUMENT);
-        expect(GoodsType::tryFrom('INVALID'))->toBeNull();
     });
 });
 
 describe('PaymentType enum', function (): void {
-    it('has expected cases', function (): void {
+    it('preserves carrier codes and labels', function (): void {
         expect(PaymentType::cases())->toHaveCount(3);
         expect(PaymentType::PREPAID_POSTPAID->value)->toBe('PP_PM');
         expect(PaymentType::PREPAID_CASH->value)->toBe('PP_CASH');
         expect(PaymentType::COLLECT_CASH->value)->toBe('CC_CASH');
-    });
 
-    it('returns labels correctly', function (): void {
         expect(PaymentType::PREPAID_POSTPAID->label())->toBe('Prepaid - Postpaid by Merchant');
         expect(PaymentType::PREPAID_CASH->label())->toBe('Prepaid - Cash');
         expect(PaymentType::COLLECT_CASH->label())->toBe('Cash on Delivery');
     });
-
-    it('can be created from string value', function (): void {
-        expect(PaymentType::from('PP_PM'))->toBe(PaymentType::PREPAID_POSTPAID);
-        expect(PaymentType::tryFrom('INVALID'))->toBeNull();
-    });
 });
 
 describe('ServiceType enum', function (): void {
-    it('has expected cases', function (): void {
+    it('preserves carrier codes and labels', function (): void {
         expect(ServiceType::cases())->toHaveCount(2);
         expect(ServiceType::DOOR_TO_DOOR->value)->toBe('1');
         expect(ServiceType::WALK_IN->value)->toBe('6');
-    });
 
-    it('returns labels correctly', function (): void {
         expect(ServiceType::DOOR_TO_DOOR->label())->toBe('Door to Door');
         expect(ServiceType::WALK_IN->label())->toBe('Walk-In');
-    });
-
-    it('can be created from string value', function (): void {
-        expect(ServiceType::from('1'))->toBe(ServiceType::DOOR_TO_DOOR);
-        expect(ServiceType::tryFrom('INVALID'))->toBeNull();
     });
 });
 

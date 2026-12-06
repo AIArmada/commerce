@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentShipping\Actions\ApproveReturnAction;
 use AIArmada\FilamentShipping\Actions\CancelShipmentAction;
 use AIArmada\FilamentShipping\Actions\PrintLabelAction;
@@ -17,18 +17,11 @@ use Filament\Actions\BulkAction;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 describe('Actions namespace', function (): void {
-    it('has action files in the correct location', function (): void {
+    it('has no separate legacy bulk action classes', function (): void {
         $actionsPath = dirname(__DIR__, 4) . '/packages/filament-shipping/src/Actions';
-
-        expect(file_exists($actionsPath . '/ShipAction.php'))->toBeTrue();
-        expect(file_exists($actionsPath . '/PrintLabelAction.php'))->toBeTrue();
-        expect(file_exists($actionsPath . '/CancelShipmentAction.php'))->toBeTrue();
-        expect(file_exists($actionsPath . '/SyncTrackingAction.php'))->toBeTrue();
-        expect(file_exists($actionsPath . '/ApproveReturnAction.php'))->toBeTrue();
-        expect(file_exists($actionsPath . '/RejectReturnAction.php'))->toBeTrue();
 
         expect(file_exists($actionsPath . '/BulkShipAction.php'))->toBeFalse();
         expect(file_exists($actionsPath . '/BulkPrintLabelsAction.php'))->toBeFalse();
@@ -44,9 +37,10 @@ describe('Actions namespace', function (): void {
             SyncTrackingAction::make(),
         ];
 
+        expect(array_map(fn (Action $action): string => $action->getName(), $actions))->toBe(['ship', 'print_label', 'cancel', 'sync_tracking']);
+
         foreach ($actions as $action) {
             expect($action)->toBeInstanceOf(Action::class);
-            expect($action->getName())->not()->toBeNull();
             expect($action->getLabel())->not()->toBeEmpty();
         }
     });

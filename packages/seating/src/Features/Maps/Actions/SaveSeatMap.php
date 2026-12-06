@@ -10,6 +10,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
+use RuntimeException;
 
 final readonly class SaveSeatMap
 {
@@ -24,9 +25,23 @@ final readonly class SaveSeatMap
             'layout_metadata' => ['nullable', 'array'],
         ])->validate();
 
-        return (new SeatMap)->getConnection()->transaction(function () use ($attributes, $record, $host): SeatMap {
-            if ($host !== null && (! $host->exists || ! OwnerUiScope::canMutateHost($host))) {
-                throw new AuthorizationException('The seat-map host is not writable in the current owner scope.');
+        $connection = (new SeatMap)->getConnection();
+
+        if ($host !== null && (! $host->exists || $host->getConnection() !== $connection)) {
+            throw new AuthorizationException('The seat map and its persisted host must share a database connection.');
+        }
+
+        return $connection->transaction(function () use ($attributes, $record, $host): SeatMap {
+            if ($host !== null) {
+                if (! OwnerUiScope::canMutateHost($host)) {
+                    throw new AuthorizationException('The seat-map host is not writable in the current owner scope.');
+                }
+
+                $host = $host->newQuery()->whereKey($host->getKey())->lockForUpdate()->firstOrFail();
+
+                if (! OwnerUiScope::canMutateHost($host)) {
+                    throw new AuthorizationException('The seat-map host is not writable in the current owner scope.');
+                }
             }
 
             if ($record === null) {
@@ -46,7 +61,13 @@ final readonly class SaveSeatMap
             }
 
             $map->fill($attributes);
-            $map->saveOrFail();
+            if ($map->exists && $map->isDirty(['layout_metadata', 'version', 'status'])) {
+                app(SeatMapReservationGuard::class)->handle($map, includeHistory: false);
+            }
+
+            if (! $map->save()) {
+                throw new RuntimeException('Seat-map persistence was cancelled.');
+            }
 
             return $map;
         });

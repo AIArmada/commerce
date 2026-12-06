@@ -26,51 +26,6 @@ describe('InventoryAllocated', function (): void {
         ]);
     });
 
-    it('event stores properties correctly', function (): void {
-        $allocations = new Collection([
-            InventoryAllocation::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location1->id,
-                'quantity' => 5,
-                'cart_id' => 'cart-123',
-            ]),
-        ]);
-
-        $event = new InventoryAllocated(
-            $this->item,
-            $allocations,
-            'cart-123'
-        );
-
-        expect($event->inventoryable)->toBe($this->item);
-        expect($event->allocations)->toBe($allocations);
-        expect($event->cartId)->toBe('cart-123');
-    });
-
-    it('get total quantity sums allocations', function (): void {
-        $allocations = new Collection([
-            InventoryAllocation::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location1->id,
-                'quantity' => 5,
-                'cart_id' => 'cart-123',
-            ]),
-            InventoryAllocation::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location2->id,
-                'quantity' => 3,
-                'cart_id' => 'cart-123',
-            ]),
-        ]);
-
-        $event = new InventoryAllocated($this->item, $allocations, 'cart-123');
-
-        expect($event->getTotalQuantity())->toBe(8);
-    });
-
     it('defers dispatch until after commit', function (): void {
         expect(InventoryAllocated::class)->toImplement(ShouldDispatchAfterCommit::class);
     });
@@ -104,7 +59,7 @@ describe('InventoryAllocated', function (): void {
         }
     });
 
-    it('get location count returns unique locations', function (): void {
+    it('exposes the allocation payload, total quantity and unique location count', function (): void {
         $allocations = new Collection([
             InventoryAllocation::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
@@ -131,6 +86,10 @@ describe('InventoryAllocated', function (): void {
 
         $event = new InventoryAllocated($this->item, $allocations, 'cart-123');
 
-        expect($event->getLocationCount())->toBe(2);
+        expect($event->inventoryable)->toBe($this->item)
+            ->and($event->allocations)->toBe($allocations)
+            ->and($event->cartId)->toBe('cart-123')
+            ->and($event->getTotalQuantity())->toBe(10)
+            ->and($event->getLocationCount())->toBe(2);
     });
 });

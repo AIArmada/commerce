@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Zambia\ZambiaGeographyProvider;
 
-it('ships 10 provinces with ISO codes and 116 districts', function (): void {
+it('ships 10 provinces and 116 districts with verified names and parents', function (): void {
     $areas = app(ZambiaGeographyProvider::class)->addressAreaSource()->areas();
 
     expect($areas->where('level', 1))->toHaveCount(10)
@@ -22,11 +22,6 @@ it('ships 10 provinces with ISO codes and 116 districts', function (): void {
         ->and($byId->get('zm:province:copperbelt')->code)->toBe('08')
         ->and($byId->get('zm:province:lusaka')->code)->toBe('09')
         ->and($byId->get('zm:province:muchinga')->code)->toBe('10');
-});
-
-it('names Mansa bare and pins per-province district counts', function (): void {
-    $areas = app(ZambiaGeographyProvider::class)->addressAreaSource()->areas();
-    $byId = $areas->keyBy('sourceId');
 
     expect($byId->has('zm:district:mansa-district-zambia'))->toBeFalse()
         ->and($byId->get('zm:district:mansa')->name)->toBe('Mansa')

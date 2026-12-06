@@ -42,6 +42,7 @@ return new class extends Migration
             $table->string('pricing_mode')->nullable()->index();
             $table->string('registration_mode')->nullable()->index();
             $table->boolean('issue_passes_for_free')->nullable()->default(null);
+            $table->string('admission_configuration_hash', 64)->nullable();
 
             $table->index(['status', 'visibility'], 'events_public_listing_idx');
             $table->index('updated_at', 'events_updated_at_idx');

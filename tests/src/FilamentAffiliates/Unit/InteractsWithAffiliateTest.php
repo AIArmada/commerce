@@ -38,48 +38,14 @@ it('returns null affiliate when user is not authenticated', function (): void {
     $testClass = new TestInteractsWithAffiliateClass;
 
     expect($testClass->getAffiliate())->toBeNull();
-});
-
-it('hasAffiliate returns false when no affiliate', function (): void {
-    $testClass = new TestInteractsWithAffiliateClass;
-
     expect($testClass->hasAffiliate())->toBeFalse();
-});
-
-it('getConversions returns empty collection when no affiliate', function (): void {
-    $testClass = new TestInteractsWithAffiliateClass;
-    $conversions = $testClass->getConversions();
-
-    expect($conversions)
-        ->toBeInstanceOf(Collection::class)
-        ->toBeEmpty();
-});
-
-it('getPayouts returns empty collection when no affiliate', function (): void {
-    $testClass = new TestInteractsWithAffiliateClass;
-    $payouts = $testClass->getPayouts();
-
-    expect($payouts)
-        ->toBeInstanceOf(Collection::class)
-        ->toBeEmpty();
-});
-
-it('getTotalEarnings returns empty breakdown when no affiliate', function (): void {
-    $testClass = new TestInteractsWithAffiliateClass;
-
+    expect($testClass->getConversions())->toBeInstanceOf(Collection::class)->toBeEmpty();
+    expect($testClass->getPayouts())->toBeInstanceOf(Collection::class)->toBeEmpty();
     expect($testClass->getTotalEarnings())->toBe([]);
-});
-
-it('getPendingEarnings returns empty breakdown when no affiliate', function (): void {
-    $testClass = new TestInteractsWithAffiliateClass;
-
     expect($testClass->getPendingEarnings())->toBe([]);
-});
-
-it('getAvailableEarnings returns empty breakdown when no affiliate', function (): void {
-    $testClass = new TestInteractsWithAffiliateClass;
-
     expect($testClass->getAvailableEarnings())->toBe([]);
+    expect($testClass->getTotalClicks())->toBe(0);
+    expect($testClass->getTotalConversions())->toBe(0);
 });
 
 it('returns earnings broken down by currency', function (): void {
@@ -144,18 +110,6 @@ it('formats a per-currency breakdown', function (): void {
     expect($testClass->formatBreakdown(['USD' => 10000, 'MYR' => 5000]))->toBe('MYR 50.00 · USD 100.00')
         ->and($testClass->formatBreakdown([]))->toBe('USD 0.00')
         ->and($testClass->formatBreakdown(['USD' => 0, 'MYR' => 5000]))->toBe('MYR 50.00');
-});
-
-it('getTotalClicks returns zero when no affiliate', function (): void {
-    $testClass = new TestInteractsWithAffiliateClass;
-
-    expect($testClass->getTotalClicks())->toBe(0);
-});
-
-it('getTotalConversions returns zero when no affiliate', function (): void {
-    $testClass = new TestInteractsWithAffiliateClass;
-
-    expect($testClass->getTotalConversions())->toBe(0);
 });
 
 it('formatAmount formats with USD by default', function (): void {

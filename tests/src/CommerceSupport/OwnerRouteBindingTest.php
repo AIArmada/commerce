@@ -46,14 +46,16 @@ it('resolves route-bound models inside the current owner scope', function (): vo
 
     $resolvedOwnerRecord = OwnerContext::withOwner($ownerA, fn (): Model => OwnerRouteBinding::resolve(OwnerRouteBindingFixture::class, (string) $ownerRecord->getKey()));
 
-    expect($resolvedOwnerRecord->label)->toBe('owner-a');
+    expect($resolvedOwnerRecord->getKey())->toBe($ownerRecord->getKey())
+        ->and($resolvedOwnerRecord->label)->toBe('owner-a');
 
     expect(fn (): Model => OwnerContext::withOwner($ownerA, fn (): Model => OwnerRouteBinding::resolve(OwnerRouteBindingFixture::class, (string) $globalRecord->getKey())))
         ->toThrow(AuthorizationException::class);
 
     $resolvedGlobalRecord = OwnerContext::withOwner($ownerA, fn (): Model => OwnerRouteBinding::resolve(OwnerRouteBindingFixture::class, (string) $globalRecord->getKey(), true));
 
-    expect($resolvedGlobalRecord->label)->toBe('global');
+    expect($resolvedGlobalRecord->getKey())->toBe($globalRecord->getKey())
+        ->and($resolvedGlobalRecord->label)->toBe('global');
 
     expect(fn (): Model => OwnerContext::withOwner($ownerB, fn (): Model => OwnerRouteBinding::resolve(OwnerRouteBindingFixture::class, (string) $ownerRecord->getKey())))
         ->toThrow(AuthorizationException::class);

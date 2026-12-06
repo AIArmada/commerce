@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentPricing\Pages\ManagePricingSettings;
 use AIArmada\FilamentPricing\Support\PricingSettingsAccess;
 use AIArmada\Pricing\Settings\PricingSettings;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function validPricingSettingsData(): array
 {
@@ -28,7 +28,7 @@ function validPricingSettingsData(): array
     ];
 }
 
-it('rejects out-of-range settings instead of persisting them', function (array $override): void {
+it('rejects out-of-range settings instead of persisting them', function (array $override, string $field): void {
     $settings = Mockery::mock(PricingSettings::class)->makePartial();
     $settings->shouldNotReceive('save');
 
@@ -41,14 +41,22 @@ it('rejects out-of-range settings instead of persisting them', function (array $
     $page = new ManagePricingSettings;
     $page->data = array_merge(validPricingSettingsData(), $override);
 
-    expect(fn () => $page->save())->toThrow(ValidationException::class);
+    try {
+        $page->save();
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('data.' . $field);
+
+        return;
+    }
+
+    $this->fail('Expected a validation exception.');
 })->with([
-    'decimal places above max' => [['decimalPlaces' => 9]],
-    'decimal places below min' => [['decimalPlaces' => -1]],
-    'unknown currency' => [['defaultCurrency' => 'XX']],
-    'unknown rounding' => [['roundingMode' => 'sideways']],
-    'negative minimum' => [['minimumOrderValue' => -5]],
-    'maximum below minimum' => [['minimumOrderValue' => 2000, 'maximumOrderValue' => 1000]],
+    'decimal places above max' => [['decimalPlaces' => 9], 'decimalPlaces'],
+    'decimal places below min' => [['decimalPlaces' => -1], 'decimalPlaces'],
+    'unknown currency' => [['defaultCurrency' => 'XX'], 'defaultCurrency'],
+    'unknown rounding' => [['roundingMode' => 'sideways'], 'roundingMode'],
+    'negative minimum' => [['minimumOrderValue' => -5], 'minimumOrderValue'],
+    'maximum below minimum' => [['minimumOrderValue' => 2000, 'maximumOrderValue' => 1000], 'maximumOrderValue'],
 ]);
 
 it('keeps the settings page closed without the configured ability', function (): void {
@@ -88,4 +96,17 @@ it('rejects direct save calls without the configured ability', function (): void
     $page->data = validPricingSettingsData();
 
     expect(fn () => $page->save())->toThrow(HttpException::class);
+});
+
+it('reads settings navigation from its own config keys rather than the resource group', function (): void {
+    config()->set('filament-pricing.navigation.group', 'Pricing Resources');
+    config()->set('filament-pricing.navigation.settings_group', 'Pricing Settings');
+    config()->set('filament-pricing.pages.navigation_sort.settings', 42);
+
+    expect(ManagePricingSettings::getNavigationGroup())->toBe('Pricing Settings')
+        ->and(ManagePricingSettings::getNavigationSort())->toBe(42);
+
+    config()->set('filament-pricing.pages.navigation_sort.settings', 'invalid');
+
+    expect(ManagePricingSettings::getNavigationSort())->toBeNull();
 });

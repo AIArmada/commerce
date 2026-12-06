@@ -5,9 +5,10 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Ukraine\UkraineGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 27 first-level areas matching ISO 3166-2:UA', function (): void {
+it('ships 27 first-level areas and 136 post-reform raions', function (): void {
     $areas = app(UkraineGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
     $l1 = $areas->where('level', 1);
 
     expect($l1)->toHaveCount(27)
@@ -16,10 +17,7 @@ it('ships 27 first-level areas matching ISO 3166-2:UA', function (): void {
         ->and($l1->where('type', 'republic'))->toHaveCount(1)
         ->and($byId->get('ua:city:kyiv')->code)->toBe('30')
         ->and($byId->get('ua:city:sevastopol')->code)->toBe('40');
-});
 
-it('ships 136 post-reform raions', function (): void {
-    $areas = app(UkraineGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(136)

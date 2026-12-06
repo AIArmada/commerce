@@ -47,35 +47,31 @@ function createAuditableModel(array $auditInclude = []): Model
     };
 }
 
-it('returns audit include list', function (): void {
+it('returns explicit audit include list and respects it', function (): void {
     $model = createAuditableModel(['name', 'email', 'status']);
 
-    expect($model->getAuditInclude())->toBe(['name', 'email', 'status']);
+    expect($model->getAuditInclude())->toBe(['name', 'email', 'status'])
+        ->and($model->isAuditableAttribute('name'))->toBeTrue()
+        ->and($model->isAuditableAttribute('email'))->toBeTrue()
+        ->and($model->isAuditableAttribute('status'))->toBeTrue()
+        ->and($model->isAuditableAttribute('password'))->toBeFalse();
 });
 
 it('returns audit exclude list with sensitive fields merged', function (): void {
     $model = createAuditableModel();
     $excludeList = $model->getAuditExclude();
 
-    expect($excludeList)->toContain('password');
-    expect($excludeList)->toContain('credit_card');
-    expect($excludeList)->toContain('cvv');
-    expect($excludeList)->toContain('ssn');
+    expect($excludeList)->toContain('password', 'credit_card', 'cvv', 'ssn', 'email', 'phone', 'name', 'postcode')
+        ->and($model->isAuditableAttribute('email'))->toBeFalse()
+        ->and($model->isAuditableAttribute('status'))->toBeTrue()
+        ->and($model->isAuditableAttribute('password'))->toBeFalse()
+        ->and($model->isAuditableAttribute('name'))->toBeFalse();
 });
 
 it('returns audit threshold', function (): void {
     $model = createAuditableModel();
 
     expect($model->getAuditThreshold())->toBe(100);
-});
-
-it('checks if attribute is auditable when using include list', function (): void {
-    $model = createAuditableModel(['name', 'email', 'status']);
-
-    expect($model->isAuditableAttribute('name'))->toBeTrue();
-    expect($model->isAuditableAttribute('email'))->toBeTrue();
-    expect($model->isAuditableAttribute('status'))->toBeTrue();
-    expect($model->isAuditableAttribute('password'))->toBeFalse();
 });
 
 it('redacts sensitive fields in audit transformation', function (): void {
@@ -106,14 +102,6 @@ it('redacts sensitive fields in audit transformation', function (): void {
     expect($transformed['new_values']['password'])->toBe('[REDACTED]');
 });
 
-it('excludes PII from auditable attributes by default', function (): void {
-    $model = createAuditableModel();
-
-    expect($model->getAuditExclude())->toContain('email', 'phone', 'name', 'postcode')
-        ->and($model->isAuditableAttribute('email'))->toBeFalse()
-        ->and($model->isAuditableAttribute('status'))->toBeTrue();
-});
-
 it('adds commerce tags to audit data', function (): void {
     $model = createAuditableModel();
 
@@ -126,16 +114,6 @@ it('adds commerce tags to audit data', function (): void {
 
     // Spatie Auditing stores tags as comma-separated string
     expect($transformed['tags'])->toBe('commerce');
-});
-
-it('uses non-sensitive attributes when no include list specified', function (): void {
-    $model = createAuditableModel([]);
-
-    expect($model->isAuditableAttribute('status'))->toBeTrue();
-
-    expect($model->isAuditableAttribute('password'))->toBeFalse();
-    expect($model->isAuditableAttribute('name'))->toBeFalse();
-    expect($model->isAuditableAttribute('email'))->toBeFalse();
 });
 
 it('includes default sensitive fields', function (): void {

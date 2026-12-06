@@ -6,41 +6,7 @@ use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
 use AIArmada\CommerceSupport\Support\CanonicalJson;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-
-uses(RefreshDatabase::class);
-
-beforeEach(function (): void {
-    if (! Schema::hasTable('conditions')) {
-        Schema::create('conditions', function ($table): void {
-            $table->uuid('id')->primary();
-            $table->string('owner_scope')->default('global');
-            $table->string('name');
-            $table->string('display_name')->nullable();
-            $table->text('description')->nullable();
-            $table->string('type');
-            $table->string('target');
-            $table->jsonb('target_definition')->nullable();
-            $table->string('value');
-            $table->string('operator')->nullable();
-            $table->boolean('is_charge')->default(false);
-            $table->boolean('is_dynamic')->default(false);
-            $table->boolean('is_discount')->default(false);
-            $table->boolean('is_percentage')->default(false);
-            $table->string('parsed_value')->nullable();
-            $table->integer('order')->default(0);
-            $table->jsonb('attributes')->nullable();
-            $table->jsonb('rules')->nullable();
-            $table->boolean('is_active')->default(true);
-            $table->boolean('is_global')->default(false);
-            $table->nullableUuidMorphs('owner');
-            $table->timestamps();
-            $table->unique(['owner_scope', 'name']);
-        });
-    }
-});
 
 describe('Condition Model Instantiation', function (): void {
     it('can be instantiated with required fields', function (): void {
@@ -58,24 +24,15 @@ describe('Condition Model Instantiation', function (): void {
         expect($condition->type)->toBe('discount');
         expect($condition->target)->toBe('cart@cart_subtotal/aggregate');
         expect($condition->value)->toBe('-10%');
-    });
-
-    it('uses uuid as primary key', function (): void {
-        $condition = Condition::create([
-            'name' => 'uuid_test',
-            'type' => 'tax',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '10%',
-        ]);
 
         expect($condition->id)->toBeString();
         expect(mb_strlen($condition->id))->toBe(36);
     });
 
     it('uses custom table name from config', function (): void {
-        $condition = new Condition;
+        config()->set('cart.database.conditions_table', 'custom_conditions');
 
-        expect($condition->getTable())->toBe(config('cart.database.conditions_table', 'conditions'));
+        expect((new Condition)->getTable())->toBe('custom_conditions');
     });
 });
 
@@ -93,6 +50,9 @@ describe('Computed Derived Fields', function (): void {
         expect($condition->is_discount)->toBeTrue();
         expect($condition->is_charge)->toBeFalse();
         expect($condition->parsed_value)->toBe('-0.25');
+        expect($condition->isDiscount())->toBeTrue();
+        expect($condition->isCharge())->toBeFalse();
+        expect($condition->isPercentage())->toBeTrue();
     });
 
     it('computes percentage charge fields correctly', function (): void {
@@ -108,6 +68,8 @@ describe('Computed Derived Fields', function (): void {
         expect($condition->is_discount)->toBeFalse();
         expect($condition->is_charge)->toBeTrue();
         expect($condition->parsed_value)->toBe('0.15');
+        expect($condition->isCharge())->toBeTrue();
+        expect($condition->isDiscount())->toBeFalse();
     });
 
     it('computes fixed addition fields correctly', function (): void {
@@ -138,6 +100,7 @@ describe('Computed Derived Fields', function (): void {
         expect($condition->is_discount)->toBeTrue();
         expect($condition->is_charge)->toBeFalse();
         expect($condition->parsed_value)->toBe('-10.00');
+        expect($condition->isPercentage())->toBeFalse();
     });
 
     it('computes multiplication fields correctly', function (): void {
@@ -182,30 +145,6 @@ describe('Computed Derived Fields', function (): void {
 });
 
 describe('Type Check Methods', function (): void {
-    it('identifies discount correctly', function (): void {
-        $condition = Condition::create([
-            'name' => 'discount_check',
-            'type' => 'discount',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '-10%',
-        ]);
-
-        expect($condition->isDiscount())->toBeTrue();
-        expect($condition->isCharge())->toBeFalse();
-    });
-
-    it('identifies charge correctly', function (): void {
-        $condition = Condition::create([
-            'name' => 'charge_check',
-            'type' => 'tax',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '10%',
-        ]);
-
-        expect($condition->isCharge())->toBeTrue();
-        expect($condition->isDiscount())->toBeFalse();
-    });
-
     it('identifies fee type correctly', function (): void {
         $feeCondition = Condition::create([
             'name' => 'fee_check',
@@ -247,25 +186,6 @@ describe('Type Check Methods', function (): void {
 
         expect($condition->isShipping())->toBeTrue();
         expect($condition->isTax())->toBeFalse();
-    });
-
-    it('identifies percentage correctly', function (): void {
-        $percentCondition = Condition::create([
-            'name' => 'percent_check',
-            'type' => 'discount',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '-20%',
-        ]);
-
-        $fixedCondition = Condition::create([
-            'name' => 'fixed_check',
-            'type' => 'discount',
-            'target' => 'cart@cart_subtotal/aggregate',
-            'value' => '-20.00',
-        ]);
-
-        expect($percentCondition->isPercentage())->toBeTrue();
-        expect($fixedCondition->isPercentage())->toBeFalse();
     });
 
     it('identifies global correctly', function (): void {
@@ -421,7 +341,7 @@ describe('Normalize Rules Definition', function (): void {
         expect($result['context'])->toBe(['valid' => 'keep_this']);
     });
 
-    it('normalizes string boolean values in context', function (): void {
+    it('normalizes typed, encoded and nested context values', function (): void {
         $result = Condition::normalizeRulesDefinition([
             'factory_keys' => ['test'],
             'context' => [
@@ -429,113 +349,42 @@ describe('Normalize Rules Definition', function (): void {
                 'is_disabled' => 'false',
                 'is_TRUE' => 'TRUE',
                 'is_FALSE' => 'FALSE',
-            ],
-        ], true);
-
-        expect($result['context']['is_enabled'])->toBeTrue();
-        expect($result['context']['is_disabled'])->toBeFalse();
-        expect($result['context']['is_TRUE'])->toBeTrue();
-        expect($result['context']['is_FALSE'])->toBeFalse();
-    });
-
-    it('normalizes numeric strings in context', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'integer' => '42',
                 'float' => '3.14',
                 'exponent' => '1e5',
-            ],
-        ], true);
-
-        expect($result['context']['integer'])->toBe(42);
-        expect($result['context']['float'])->toBe(3.14);
-        expect($result['context']['exponent'])->toBe(100000.0);
-    });
-
-    it('normalizes JSON strings in context', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'array' => '["a", "b", "c"]',
                 'object' => '{"key": "value"}',
-            ],
-        ], true);
-
-        expect($result['context']['array'])->toBe(['a', 'b', 'c']);
-        expect($result['context']['object'])->toBe(['key' => 'value']);
-    });
-
-    it('normalizes comma-separated strings to arrays', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'list' => 'a, b, c',
                 'numbers' => '1, 2, 3',
-            ],
-        ], true);
-
-        expect($result['context']['list'])->toBe(['a', 'b', 'c']);
-        expect($result['context']['numbers'])->toBe([1, 2, 3]);
-    });
-
-    it('trims whitespace from string values', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'padded' => '  value  ',
-            ],
-        ], true);
-
-        expect($result['context']['padded'])->toBe('value');
-    });
-
-    it('returns null for empty trimmed strings', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'empty' => '   ',
-            ],
-        ], true);
-
-        expect($result['context'])->not->toHaveKey('empty');
-    });
-
-    it('preserves boolean values as-is', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'bool_true' => true,
                 'bool_false' => false,
-            ],
-        ], true);
-
-        expect($result['context']['bool_true'])->toBeTrue();
-        expect($result['context']['bool_false'])->toBeFalse();
-    });
-
-    it('preserves numeric values as-is', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
                 'int' => 42,
-                'float' => 3.14,
-            ],
-        ], true);
-
-        expect($result['context']['int'])->toBe(42);
-        expect($result['context']['float'])->toBe(3.14);
-    });
-
-    it('recursively normalizes array values', function (): void {
-        $result = Condition::normalizeRulesDefinition([
-            'factory_keys' => ['test'],
-            'context' => [
+                'typed_float' => 3.14,
                 'nested' => ['value1', '42', 'true'],
             ],
         ], true);
 
-        expect($result['context']['nested'])->toBe(['value1', 42, true]);
+        expect($result['context'])->toBe([
+            'is_enabled' => true,
+            'is_disabled' => false,
+            'is_TRUE' => true,
+            'is_FALSE' => false,
+            'integer' => 42,
+            'float' => 3.14,
+            'exponent' => 100000.0,
+            'array' => ['a', 'b', 'c'],
+            'object' => ['key' => 'value'],
+            'list' => ['a', 'b', 'c'],
+            'numbers' => [1, 2, 3],
+            'padded' => 'value',
+            'bool_true' => true,
+            'bool_false' => false,
+            'int' => 42,
+            'typed_float' => 3.14,
+            'nested' => ['value1', 42, true],
+        ]);
     });
 });
 
@@ -712,43 +561,18 @@ describe('Model Scopes', function (): void {
         ]);
     });
 
-    it('filters active conditions', function (): void {
-        $active = Condition::query()->active()->get();
-
-        expect($active->count())->toBe(3);
-        expect($active->pluck('name')->toArray())->not->toContain('inactive_tax');
-    });
-
-    it('filters by type', function (): void {
-        $discounts = Condition::query()->ofType('discount')->get();
-
-        expect($discounts->count())->toBe(2);
-        expect($discounts->pluck('type')->unique()->toArray())->toBe(['discount']);
-    });
-
-    it('filters discounts', function (): void {
-        $discounts = Condition::query()->discounts()->get();
-
-        expect($discounts->every(fn ($c) => $c->is_discount))->toBeTrue();
-    });
-
-    it('filters charges', function (): void {
-        $charges = Condition::query()->charges()->get();
-
-        expect($charges->every(fn ($c) => $c->is_charge))->toBeTrue();
-    });
-
-    it('filters global conditions', function (): void {
-        $globals = Condition::query()->global()->get();
-
-        expect($globals->count())->toBe(1);
-        expect($globals->first()->name)->toBe('global_fee');
-    });
-
-    it('filters percentage-based conditions', function (): void {
-        $percentages = Condition::query()->percentageBased()->get();
-
-        expect($percentages->every(fn ($c) => $c->is_percentage))->toBeTrue();
+    it('filters active, type, discount, charge, global and percentage conditions', function (): void {
+        expect(Condition::query()->active()->pluck('name')->sort()->values()->all())
+            ->toBe(['active_discount', 'global_fee', 'percentage_discount']);
+        expect(Condition::query()->ofType('discount')->pluck('name')->sort()->values()->all())
+            ->toBe(['active_discount', 'percentage_discount']);
+        expect(Condition::query()->discounts()->pluck('name')->sort()->values()->all())
+            ->toBe(['active_discount', 'percentage_discount']);
+        expect(Condition::query()->charges()->pluck('name')->sort()->values()->all())
+            ->toBe(['global_fee', 'inactive_tax']);
+        expect(Condition::query()->global()->pluck('name')->all())->toBe(['global_fee']);
+        expect(Condition::query()->percentageBased()->pluck('name')->sort()->values()->all())
+            ->toBe(['active_discount', 'inactive_tax', 'percentage_discount']);
     });
 
     it('filters for items scope by item target DSL conditions', function (): void {

@@ -21,19 +21,19 @@ describe('AffiliateOffer Model', function (): void {
         test('can create offer', function (): void {
             $offer = AffiliateOffer::factory()->forSite($this->site)->create([
                 'name' => 'Summer Sale',
+                'is_featured' => true,
+                'restrictions' => ['countries' => ['US', 'CA']],
             ]);
 
-            expect($offer->id)->not->toBeEmpty();
+            expect($offer->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
+            $offer->refresh();
+            expect($offer->site)->toBeInstanceOf(AffiliateSite::class);
+            expect($offer->site->id)->toBe($this->site->id);
+            expect($offer->is_featured)->toBeTrue();
+            expect($offer->restrictions)->toBe(['countries' => ['US', 'CA']]);
             expect($offer->name)->toBe('Summer Sale');
             expect($offer->site_id)->toBe($this->site->id);
         });
-
-        test('uses uuid primary key', function (): void {
-            $offer = AffiliateOffer::factory()->forSite($this->site)->create();
-
-            expect($offer->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-        });
-
     });
 
     describe('isActive', function (): void {
@@ -76,12 +76,6 @@ describe('AffiliateOffer Model', function (): void {
     });
 
     describe('relationships', function (): void {
-        test('belongs to site', function (): void {
-            $offer = AffiliateOffer::factory()->forSite($this->site)->create();
-
-            expect($offer->site)->toBeInstanceOf(AffiliateSite::class);
-            expect($offer->site->id)->toBe($this->site->id);
-        });
 
         test('belongs to category', function (): void {
             $category = AffiliateOfferCategory::factory()->create();
@@ -90,7 +84,6 @@ describe('AffiliateOffer Model', function (): void {
             expect($offer->category)->toBeInstanceOf(AffiliateOfferCategory::class);
             expect($offer->category->id)->toBe($category->id);
         });
-
     });
 
     describe('cascading deletes', function (): void {
@@ -143,21 +136,6 @@ describe('AffiliateOffer Model', function (): void {
 
             expect($offer->isFixed())->toBeTrue();
             expect($offer->formattedRate())->toContain('5');
-        });
-
-        test('is_featured is boolean', function (): void {
-            $offer = AffiliateOffer::factory()->featured()->forSite($this->site)->create();
-
-            expect($offer->is_featured)->toBeTrue();
-            expect($offer->is_featured)->toBeBool();
-        });
-
-        test('restrictions is array', function (): void {
-            $offer = AffiliateOffer::factory()->forSite($this->site)->create([
-                'restrictions' => ['countries' => ['US', 'CA']],
-            ]);
-
-            expect($offer->restrictions)->toBe(['countries' => ['US', 'CA']]);
         });
 
         test('starts_at and ends_at are immutable datetime', function (): void {

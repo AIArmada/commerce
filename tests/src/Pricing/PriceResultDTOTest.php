@@ -7,51 +7,6 @@ use AIArmada\Pricing\Exceptions\InvalidCurrencyException;
 use AIArmada\Pricing\Support\PriceResultFormatter;
 
 describe('PriceResultData', function (): void {
-    describe('hasDiscount', function (): void {
-        it('returns true when there is a discount', function (): void {
-            $result = new PriceResultData(
-                originalPrice: 10000,
-                finalPrice: 8000,
-                discountAmount: 2000,
-                discountSource: 'Promotion',
-            );
-
-            expect($result->hasDiscount())->toBeTrue();
-        });
-
-        it('returns false when there is no discount', function (): void {
-            $result = new PriceResultData(
-                originalPrice: 10000,
-                finalPrice: 10000,
-                discountAmount: 0,
-            );
-
-            expect($result->hasDiscount())->toBeFalse();
-        });
-    });
-
-    describe('getFormattedSavings', function (): void {
-        it('formats savings correctly', function (): void {
-            $result = new PriceResultData(
-                originalPrice: 10000,
-                finalPrice: 8000,
-                discountAmount: 2000,
-            );
-
-            expect(PriceResultFormatter::getFormattedSavings($result))->toBe('RM20.00');
-        });
-
-        it('formats zero savings', function (): void {
-            $result = new PriceResultData(
-                originalPrice: 10000,
-                finalPrice: 10000,
-                discountAmount: 0,
-            );
-
-            expect(PriceResultFormatter::getFormattedSavings($result))->toBe('RM0.00');
-        });
-    });
-
     describe('getFormattedFinalPrice', function (): void {
         it('formats final price correctly', function (): void {
             $result = new PriceResultData(
@@ -110,7 +65,9 @@ describe('PriceResultData', function (): void {
                 ->and($result->priceListName)->toBe('Retail')
                 ->and($result->tierDescription)->toBe('10+ units')
                 ->and($result->promotionName)->toBe('Summer Sale')
-                ->and($result->breakdown)->toBe($breakdown);
+                ->and($result->breakdown)->toBe($breakdown)
+                ->and($result->hasDiscount())->toBeTrue()
+                ->and(PriceResultFormatter::getFormattedSavings($result))->toBe('RM20.00');
         });
 
         it('handles null optional properties', function (): void {
@@ -125,7 +82,9 @@ describe('PriceResultData', function (): void {
                 ->and($result->priceListName)->toBeNull()
                 ->and($result->tierDescription)->toBeNull()
                 ->and($result->promotionName)->toBeNull()
-                ->and($result->breakdown)->toBe([]);
+                ->and($result->breakdown)->toBe([])
+                ->and($result->hasDiscount())->toBeFalse()
+                ->and(PriceResultFormatter::getFormattedSavings($result))->toBe('RM0.00');
         });
     });
 

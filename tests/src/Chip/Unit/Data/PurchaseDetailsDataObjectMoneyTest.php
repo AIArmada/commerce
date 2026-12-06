@@ -20,28 +20,14 @@ describe('PurchaseDetails data object with Money', function (): void {
         ];
 
         $details = PurchaseDetailsData::from($data);
+        $subtotal = $details->getSubtotal();
 
         expect($details->total)->toBeInstanceOf(Money::class)
             ->and($details->debt)->toBeInstanceOf(Money::class)
             ->and($details->getTotalInCents())->toBe(20000)
             ->and($details->products[0])->toBeInstanceOf(ProductData::class)
-            ->and($details->products[0]->price)->toBeInstanceOf(Money::class);
-    });
-
-    it('calculates subtotal as Money from products', function (): void {
-        $data = [
-            'currency' => 'MYR',
-            'products' => [
-                ['name' => 'Product A', 'quantity' => 1, 'price' => 10000],
-                ['name' => 'Product B', 'quantity' => 2, 'price' => 5000],
-            ],
-            'total' => 20000,
-        ];
-
-        $details = PurchaseDetailsData::from($data);
-        $subtotal = $details->getSubtotal();
-
-        expect($subtotal)->toBeInstanceOf(Money::class)
+            ->and($details->products[0]->price)->toBeInstanceOf(Money::class)
+            ->and($subtotal)->toBeInstanceOf(Money::class)
             ->and($subtotal->getAmount())->toBe(20000)
             ->and($details->getSubtotalInCents())->toBe(20000);
     });

@@ -33,7 +33,7 @@ describe('TransferInventory', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Source and destination locations must be different');
     });
 
-    it('transfers inventory between locations', function (): void {
+    it('transfers stock, creates the destination level, records one movement and dispatches the event', function (): void {
         Event::fake();
 
         InventoryLevel::factory()->create([
@@ -58,70 +58,17 @@ describe('TransferInventory', function (): void {
         expect($movement->from_location_id)->toBe($this->fromLocation->id);
         expect($movement->to_location_id)->toBe($this->toLocation->id);
 
-        Event::assertDispatched(InventoryTransferred::class);
-    });
+        $ledger = InventoryMovement::query()->where('inventoryable_id', $this->item->getKey())->sole();
+        $fromLevel = InventoryLevel::where('location_id', $this->fromLocation->id)->sole();
+        $toLevel = InventoryLevel::where('location_id', $this->toLocation->id)->sole();
 
-    it('records exactly one ledger movement for a transfer', function (): void {
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->fromLocation->id,
-            'quantity_on_hand' => 50,
-        ]);
+        expect($ledger->id)->toBe($movement->id)
+            ->and($fromLevel->quantity_on_hand)->toBe(30)
+            ->and($toLevel->quantity_on_hand)->toBe(20);
 
-        $movement = $this->action->handle($this->item, $this->fromLocation->id, $this->toLocation->id, 20);
-
-        $ledger = InventoryMovement::query()->where('inventoryable_id', $this->item->getKey())->get();
-
-        expect($ledger)->toHaveCount(1)
-            ->and($ledger->first()->id)->toBe($movement->id)
-            ->and($movement->quantity)->toBe(20);
-    });
-
-    it('updates source location quantity', function (): void {
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->fromLocation->id,
-            'quantity_on_hand' => 100,
-            'quantity_reserved' => 0,
-        ]);
-
-        $this->action->handle($this->item, $this->fromLocation->id, $this->toLocation->id, 30);
-
-        $fromLevel = InventoryLevel::where('location_id', $this->fromLocation->id)->first();
-        expect($fromLevel->quantity_on_hand)->toBe(70);
-    });
-
-    it('updates destination location quantity', function (): void {
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->fromLocation->id,
-            'quantity_on_hand' => 100,
-            'quantity_reserved' => 0,
-        ]);
-
-        $this->action->handle($this->item, $this->fromLocation->id, $this->toLocation->id, 30);
-
-        $toLevel = InventoryLevel::where('location_id', $this->toLocation->id)->first();
-        expect($toLevel)->not->toBeNull();
-        expect($toLevel->quantity_on_hand)->toBe(30);
-    });
-
-    it('creates destination level if not exists', function (): void {
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->fromLocation->id,
-            'quantity_on_hand' => 50,
-            'quantity_reserved' => 0,
-        ]);
-
-        $this->action->handle($this->item, $this->fromLocation->id, $this->toLocation->id, 10);
-
-        $toLevel = InventoryLevel::where('location_id', $this->toLocation->id)->first();
-        expect($toLevel)->not->toBeNull();
+        Event::assertDispatched(InventoryTransferred::class, function (InventoryTransferred $event): bool {
+            return $event->inventoryable->is($this->item);
+        });
     });
 
     it('throws exception when insufficient inventory', function (): void {
@@ -151,22 +98,4 @@ describe('TransferInventory', function (): void {
 
         $this->action->handle($this->item, $this->fromLocation->id, $this->toLocation->id, 20);
     })->throws(InsufficientInventoryException::class);
-
-    it('dispatches inventory transferred event', function (): void {
-        Event::fake();
-
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->fromLocation->id,
-            'quantity_on_hand' => 100,
-            'quantity_reserved' => 0,
-        ]);
-
-        $this->action->handle($this->item, $this->fromLocation->id, $this->toLocation->id, 25);
-
-        Event::assertDispatched(InventoryTransferred::class, function (InventoryTransferred $event): bool {
-            return $event->inventoryable->is($this->item);
-        });
-    });
 });

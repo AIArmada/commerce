@@ -11,14 +11,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('doc template relationships', function (): void {
-    $template = DocTemplate::factory()->create();
-    $doc = Doc::factory()->create(['doc_template_id' => $template->id]);
-
-    expect($template->docs)->toHaveCount(1)
-        ->and($template->docs->first()->id)->toBe($doc->id);
-});
-
 test('doc template set as default logic', function (): void {
     $default = DocTemplate::factory()->create([
         'doc_type' => 'invoice',
@@ -76,9 +68,12 @@ test('doc template set as default respects owner', function (): void {
     expect($global->fresh()->is_default)->toBeTrue();
 });
 
-test('doc template deleting logic', function (): void {
+test('relates documents and clears the reference when deleting the template', function (): void {
     $template = DocTemplate::factory()->create();
     $doc = Doc::factory()->create(['doc_template_id' => $template->id]);
+
+    expect($template->docs)->toHaveCount(1)
+        ->and($template->docs->first()->id)->toBe($doc->id);
 
     app(DocumentTemplates::class)->remove((string) $template->getKey());
 

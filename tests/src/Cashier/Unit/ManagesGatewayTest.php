@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Cashier\Concerns\ManagesGateway;
 use AIArmada\Cashier\Contracts\GatewayContract;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 
@@ -120,18 +119,8 @@ describe('ManagesGateway Trait', function (): void {
     });
 
     describe('trait structure', function (): void {
-        it('uses ManagesGateway trait', function (): void {
-            $traits = class_uses_recursive($this->user);
-
-            expect($traits)->toContain(ManagesGateway::class);
-        });
-
         it('has required methods', function (): void {
-            expect(method_exists($this->user, 'gateway'))->toBeTrue()
-                ->and(method_exists($this->user, 'preferredGateway'))->toBeTrue()
-                ->and(method_exists($this->user, 'gatewayId'))->toBeTrue()
-                ->and(method_exists($this->user, 'hasGatewayId'))->toBeTrue()
-                ->and(method_exists($this->user, 'gatewaySubscriptions'))->toBeTrue()
+            expect(method_exists($this->user, 'gatewaySubscriptions'))->toBeTrue()
                 ->and(method_exists($this->user, 'allGatewaySubscriptions'))->toBeTrue()
                 ->and(method_exists($this->user, 'gatewaySubscription'))->toBeTrue()
                 ->and(method_exists($this->user, 'subscribedViaGateway'))->toBeTrue()

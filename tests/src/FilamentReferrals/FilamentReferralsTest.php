@@ -83,10 +83,6 @@ it('creates a program with enabled reward specifications when another driver is 
     config(['referrals.fulfillment.drivers.affiliate_cash.enabled' => false]);
 
     Livewire::actingAs($owner)
-        ->test(ListReferralPrograms::class)
-        ->assertOk();
-
-    Livewire::actingAs($owner)
         ->test(CreateReferralProgramPage::class)
         ->fillForm([
             'name' => 'Member referrals',
@@ -240,35 +236,25 @@ it('rejects a disabled reward driver during program edit without changing its sp
     expect(CanonicalJson::normalize($program->fresh()->referrer_reward))->toBe(CanonicalJson::normalize($originalReward));
 });
 
-it('hides invites that belong to another owner from the invite list', function (): void {
+it('isolates pending and qualified invites and rewards by owner across both list pages', function (): void {
     $owner = User::factory()->create();
     $otherOwner = User::factory()->create();
     $ownProgram = $this->newProgram($owner);
     $otherProgram = $this->newProgram($otherOwner);
 
-    $ownInvite = $this->newInvite($owner, $ownProgram, $owner, 'own-invite@example.com')->invite;
-    $otherInvite = $this->newInvite($otherOwner, $otherProgram, $otherOwner, 'other-invite@example.com')->invite;
-
-    $this->setCurrentOwner($owner);
-
-    Livewire::actingAs($owner)
-        ->test(ListReferralInvites::class)
-        ->assertCanSeeTableRecords([$ownInvite])
-        ->assertCanNotSeeTableRecords([$otherInvite]);
-});
-
-it('hides rewards that belong to another owner from the reward list', function (): void {
-    $owner = User::factory()->create();
-    $otherOwner = User::factory()->create();
-    $ownProgram = $this->newProgram($owner);
-    $otherProgram = $this->newProgram($otherOwner);
-
+    $ownPending = $this->newInvite($owner, $ownProgram, $owner, 'own-invite@example.com')->invite;
+    $otherPending = $this->newInvite($otherOwner, $otherProgram, $otherOwner, 'other-invite@example.com')->invite;
     $ownInvite = filamentReferralsQualifyInvite($owner, $ownProgram, $owner, User::factory()->create(), 'own-qualified@example.com');
     $otherInvite = filamentReferralsQualifyInvite($otherOwner, $otherProgram, $otherOwner, User::factory()->create(), 'other-qualified@example.com');
     $ownReward = $ownInvite->rewards()->firstOrFail();
     $otherReward = $otherInvite->rewards()->firstOrFail();
 
     $this->setCurrentOwner($owner);
+
+    Livewire::actingAs($owner)
+        ->test(ListReferralInvites::class)
+        ->assertCanSeeTableRecords([$ownPending, $ownInvite])
+        ->assertCanNotSeeTableRecords([$otherPending, $otherInvite]);
 
     Livewire::actingAs($owner)
         ->test(ListReferralRewards::class)
@@ -470,6 +456,8 @@ function filamentReferralsQualifyInvite(
     if ($created->token === null) {
         throw new LogicException('The new referral invite did not return its one-time token.');
     }
+
+    $invitee->forceFill(['email' => $contact, 'email_verified_at' => now()])->save();
 
     return OwnerContext::withOwner($owner, function () use ($created, $invitee, $contact): ReferralInvite {
         $acceptedInvite = AcceptReferralInvite::run($created->token, $invitee, $contact);

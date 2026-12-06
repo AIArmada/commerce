@@ -78,17 +78,8 @@ it('matches prefixes and suffixes on PostgreSQL', function (): void {
         ->and($suffixed)->toBe(['100% cotton', '1000 thread cotton']);
 });
 
-it('emits a single-backslash escape literal on PostgreSQL', function (): void {
+it('emits ILIKE with a single-backslash escape literal on PostgreSQL', function (): void {
     $sql = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', LikeSearch::contains('100%'))->toSql();
-
-    expect($sql)->toContain("ESCAPE '\\'")
-        ->and($sql)->not->toContain("ESCAPE '\\\\'");
-});
-
-it('emits ilike with a single-backslash escape literal on pgsql', function (): void {
-    $builder = new QueryBuilder(new PostgresConnection(DB::connection()->getPdo(), '', '', ['driver' => 'pgsql']));
-
-    $sql = LikeSearch::whereLike($builder->from('like_search_probe'), 'name', LikeSearch::contains('100%'))->toSql();
 
     expect($sql)->toContain('ILIKE')
         ->and($sql)->toContain("ESCAPE '\\'")

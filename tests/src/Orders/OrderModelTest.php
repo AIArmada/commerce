@@ -63,20 +63,10 @@ describe('Order Model', function (): void {
                 'grand_total' => 10650,
             ]);
 
-            expect($order->getFormattedSubtotal())->toContain('100.50');
+            expect($order->getFormattedSubtotal())->toContain('100.50')
+                ->and($order->getFormattedGrandTotal())->toContain('106.50');
         });
 
-        it('can format grand total', function (): void {
-            $order = Order::create([
-                'order_number' => 'ORD-FMT2-' . uniqid(),
-                'status' => Created::class,
-                'currency' => 'MYR',
-                'subtotal' => 10000,
-                'grand_total' => 10600,
-            ]);
-
-            expect($order->getFormattedGrandTotal())->toContain('106.00');
-        });
     });
 
     describe('Order Relationships', function (): void {
@@ -107,7 +97,8 @@ describe('Order Model', function (): void {
 
             $order->refresh();
 
-            expect($order->items)->toHaveCount(2);
+            expect($order->items)->toHaveCount(2)
+                ->and($order->getItemCount())->toBe(3);
         });
     });
 
@@ -140,30 +131,9 @@ describe('Order Model', function (): void {
             $order->paid_total = 10000;
             $order->save();
 
-            expect($order->getTotalPaid())->toBe(10000);
-        });
-
-        it('can check if order is fully paid', function (): void {
-            $order = Order::create([
-                'order_number' => 'ORD-PAY2-' . uniqid(),
-                'status' => Created::class,
-                'currency' => 'MYR',
-                'subtotal' => 5000,
-                'grand_total' => 5000,
-            ]);
-
-            OrderPayment::create([
-                'order_id' => $order->id,
-                'gateway' => 'manual',
-                'amount' => 5000,
-                'currency' => 'MYR',
-                'status' => 'completed',
-            ]);
-
-            $order->paid_total = 5000;
-            $order->save();
-
-            expect($order->isFullyPaid())->toBeTrue();
+            expect($order->getTotalPaid())->toBe(10000)
+                ->and($order->isFullyPaid())->toBeTrue()
+                ->and($order->getBalanceDue())->toBe(0);
         });
 
         it('can calculate balance due', function (): void {

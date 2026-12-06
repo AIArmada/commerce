@@ -71,7 +71,7 @@ it('creates a fresh invitation when the previous one expired', function (): void
     Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });
 
-it('self-heals a past-due invitation on read instead of relying on a sweep', function (): void {
+it('detects past-due invitations before a sweep and expires them idempotently', function (): void {
     $due = $this->withMembershipOwner(fn (): MembershipInvitation => $this->createInvitation([
         'subject_type' => $this->subject->getMorphClass(),
         'subject_id' => $this->subject->getKey(),
@@ -89,7 +89,9 @@ it('self-heals a past-due invitation on read instead of relying on a sweep', fun
         'expires_at' => now()->addMinute(),
     ]));
 
-    expect($due->isExpired())->toBeTrue()
+    expect($due->fresh()->status)->toBe(InvitationStatus::Pending)
+        ->and($due->fresh()->isValid())->toBeFalse()
+        ->and($due->isExpired())->toBeTrue()
         ->and($upcoming->isExpired())->toBeFalse();
 
     expect(ExpireMembershipInvitationAction::run($due))->toBeTrue()
@@ -100,22 +102,9 @@ it('self-heals a past-due invitation on read instead of relying on a sweep', fun
     expect(ExpireMembershipInvitationAction::run($due->fresh()))->toBeFalse();
 });
 
-it('refuses a past-due invitation at the accept gate without any sweep', function (): void {
-    $invitation = $this->withMembershipOwner(fn (): MembershipInvitation => $this->createInvitation([
-        'subject_type' => $this->subject->getMorphClass(),
-        'subject_id' => $this->subject->getKey(),
-        'recipient' => 'expired-accept@example.com',
-        'role' => MemberRole::Viewer->spatieRoleName(),
-        'invited_by' => $this->inviter->getKey(),
-        'expires_at' => now()->subMinute(),
-    ]));
-
-    expect($invitation->fresh()->status)->toBe(InvitationStatus::Pending)
-        ->and($invitation->fresh()->isValid())->toBeFalse();
-});
-
 it('verifies the invitation token when one is provided', function (): void {
     $acceptor = User::query()->create(['name' => 'Token Acceptor', 'email' => 'token-acceptor@app.com', 'password' => 'secret']);
+    $acceptor->forceFill(['email_verified_at' => now()])->save();
     $invitation = $this->withMembershipOwner(fn (): MembershipInvitation => $this->createInvitation([
         'subject_type' => $this->subject->getMorphClass(),
         'subject_id' => $this->subject->getKey(),

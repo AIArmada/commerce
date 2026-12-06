@@ -10,12 +10,14 @@ use AIArmada\Events\Features\Catalog\Models\EventAttribute;
 use AIArmada\Events\Features\Venues\Actions\SeedFacilityTypesAction;
 use AIArmada\Events\Features\Venues\Actions\SyncVenueFacilitiesAction;
 use AIArmada\Events\Features\Venues\Models\EventFacility;
+use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 function createVenueFacilityType(array $attributes = []): FacilityType
 {
@@ -31,8 +33,8 @@ function createVenueFacilityCatalog(): array
     return [$venue, $space, $type];
 }
 
-it('creates a venue-wide facility without a space', function (): void {
-    [$venue, , $type] = createVenueFacilityCatalog();
+it('creates venue-wide, space-bound, and standalone template facilities', function (): void {
+    [$venue, $space, $type] = createVenueFacilityCatalog();
 
     $facility = VenueFacility::factory()->create([
         'venue_id' => $venue->id,
@@ -46,10 +48,6 @@ it('creates a venue-wide facility without a space', function (): void {
         ->and($facility->venue_space_id)->toBeNull()
         ->and($facility->availability)->toBe(FacilityAvailability::Available)
         ->and($venue->facilities()->whereKey($facility)->exists())->toBeTrue();
-});
-
-it('creates a space-bound facility when the venue matches the space', function (): void {
-    [$venue, $space, $type] = createVenueFacilityCatalog();
 
     $facility = VenueFacility::factory()->create([
         'venue_id' => $venue->id,
@@ -61,11 +59,8 @@ it('creates a space-bound facility when the venue matches the space', function (
         ->and($facility->venue_space_id)->toBe($space->id)
         ->and($space->facilities()->whereKey($facility)->exists())->toBeTrue()
         ->and($venue->facilities()->whereKey($facility)->exists())->toBeTrue();
-});
 
-it('creates a standalone template facility without a venue', function (): void {
     $template = VenueSpace::factory()->create(['venue_id' => null]);
-    $type = createVenueFacilityType();
 
     $facility = VenueFacility::factory()->create([
         'venue_id' => null,
@@ -243,7 +238,7 @@ it('casts availability to a typed enum with an available default', function (): 
     ]))->toThrow(ValueError::class);
 });
 
-it('seeds the default facility catalog idempotently', function (): void {
+it('seeds the default facility catalog idempotently and preserves customizations', function (): void {
     $first = app(SeedFacilityTypesAction::class)->execute();
 
     expect($first['created'])->toBe(5)
@@ -255,10 +250,6 @@ it('seeds the default facility catalog idempotently', function (): void {
 
     expect($second['created'])->toBe(0)
         ->and(FacilityType::query()->count())->toBe(5);
-});
-
-it('keeps app customization and unrelated rows when reseeding', function (): void {
-    app(SeedFacilityTypesAction::class)->execute();
 
     FacilityType::query()->where('code', 'parking')->update(['name' => 'App Parking Name']);
 
@@ -852,7 +843,9 @@ it('updates reads and deletes every facility shape while retaining the rest', fu
     $wide->delete();
     $templated->delete();
 
-    expect(VenueFacility::query()->whereKey($other)->exists())->toBeTrue()
+    expect(VenueFacility::query()->whereKey($wide)->exists())->toBeFalse()
+        ->and(VenueFacility::query()->whereKey($templated)->exists())->toBeFalse()
+        ->and(VenueFacility::query()->whereKey($other)->exists())->toBeTrue()
         ->and(Venue::query()->whereKey($venueA)->exists())->toBeTrue()
         ->and(Venue::query()->whereKey($venueB)->exists())->toBeTrue()
         ->and(VenueSpace::query()->whereKey($template)->exists())->toBeTrue()
@@ -1064,4 +1057,50 @@ it('rejects idless models and malformed UUIDs in facility filters', function ():
     expect(VenueFacility::query()->forVenue($missing)->count())->toBe(0)
         ->and(VenueFacility::query()->forSpace($missing)->count())->toBe(0)
         ->and(VenueFacility::query()->forFacilityType($missing)->count())->toBe(0);
+});
+
+it('replaces values on an existing venue facility without changing its identity', function (): void {
+    [$venue, , $type] = createVenueFacilityCatalog();
+    $sync = app(SyncVenueFacilitiesAction::class);
+    $sync->handle($venue, [['code' => $type->code, 'availability' => FacilityAvailability::Available]]);
+    $row = VenueFacility::query()->where('venue_id', $venue->id)->sole();
+    $sync->handle($venue, [['code' => $type->code, 'availability' => FacilityAvailability::Unavailable, 'visibility' => 'private']]);
+
+    expect($row->fresh())
+        ->availability->toBe(FacilityAvailability::Unavailable)
+        ->visibility->toBe('private')
+        ->and(VenueFacility::query()->where('venue_id', $venue->id)->count())->toBe(1);
+});
+
+it('rejects space deletion before cascading facilities when an event location references it', function (): void {
+    [$venue, $space, $type] = createVenueFacilityCatalog();
+    $facility = VenueFacility::factory()->create([
+        'venue_id' => $venue->id,
+        'venue_space_id' => $space->id,
+        'facility_type_id' => $type->id,
+    ]);
+    $ownerA = User::factory()->create();
+    $ownerB = User::factory()->create();
+
+    $location = OwnerContext::withOwner($ownerA, function () use ($venue, $space): EventLocation {
+        $event = Event::factory()->create();
+
+        return EventLocation::factory()->create([
+            'event_id' => $event->id,
+            'venue_id' => $venue->id,
+            'venue_space_id' => $space->id,
+        ]);
+    });
+
+    expect(fn (): mixed => OwnerContext::withOwner($ownerB, fn (): mixed => $space->delete()))
+        ->toThrow(ValidationException::class);
+
+    expect(VenueSpace::query()->whereKey($space)->exists())->toBeTrue()
+        ->and(VenueFacility::query()->whereKey($facility)->exists())->toBeTrue()
+        ->and(OwnerContext::withOwner($ownerA, fn (): bool => EventLocation::query()->whereKey($location)->exists()))->toBeTrue();
+
+    OwnerContext::withOwner($ownerA, fn (): mixed => $location->delete());
+
+    expect($space->delete())->toBeTrue()
+        ->and(VenueFacility::query()->whereKey($facility)->exists())->toBeFalse();
 });

@@ -24,9 +24,9 @@ use Stripe\Customer as StripeApiCustomer;
 
 use function Pest\Laravel\mock;
 
-test('keeps the three owning reads below the one percent null/degraded rate threshold', function (): void {
+test('returns the exact contact identity from all three owning reads', function (): void {
     /** @var User $owner */
-    $owner = User::query()->firstOrFail();
+    $owner = defaultTestOwner();
 
     $owningReadOutputs = OwnerContext::withOwner($owner, function (): array {
         $customer = Customer::query()->create([
@@ -119,14 +119,9 @@ test('keeps the three owning reads below the one percent null/degraded rate thre
         ];
     });
 
-    $denominator = count($owningReadOutputs);
-    $degradedReads = array_filter(
-        $owningReadOutputs,
-        static fn (mixed $output): bool => ! is_string($output) || mb_trim($output) === '',
-    );
-    $nullOrDegradedRate = count($degradedReads) / $denominator;
-    $onePercentNullOrDegradedRateThreshold = 0.01;
-
-    expect($denominator)->toBe(3)
-        ->and($nullOrDegradedRate)->toBeLessThan($onePercentNullOrDegradedRateThreshold);
+    expect($owningReadOutputs)->toBe([
+        'checkout.process_payment.customer_email' => 'null-rate-checkout@example.com',
+        'cashier.stripe_customer.email' => 'null-rate-stripe@example.com',
+        'events.fulfillment.participant_email' => 'null-rate-event@example.com',
+    ]);
 });

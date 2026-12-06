@@ -23,25 +23,20 @@ it('uses the state machine as the canonical shipment status registry', function 
         ]);
 });
 
-it('keeps status behavior on canonical state instances', function (): void {
+it('keeps behavior and normalization on canonical shipment state instances', function (): void {
     $shipment = new Shipment;
     $pending = new Pending($shipment);
     $delivered = new Delivered($shipment);
+    $inTransit = new InTransit($shipment);
+    $cancelled = new Cancelled($shipment);
 
     expect($pending->isPending())->toBeTrue()
         ->and($pending->isCancellable())->toBeTrue()
         ->and($pending->toTrackingStatus())->toBe(TrackingStatus::AwaitingPickup)
         ->and($delivered->isDelivered())->toBeTrue()
         ->and($delivered->isTerminal())->toBeTrue()
-        ->and($delivered->transitionableStates())->toBeEmpty();
-});
-
-it('normalizes state instances and terminal statuses without a parallel enum', function (): void {
-    $shipment = new Shipment;
-    $inTransit = new InTransit($shipment);
-    $cancelled = new Cancelled($shipment);
-
-    expect(ShipmentStatus::normalize($inTransit))->toBe('in_transit')
+        ->and($delivered->transitionableStates())->toBeEmpty()
+        ->and(ShipmentStatus::normalize($inTransit))->toBe('in_transit')
         ->and($cancelled->isTerminal())->toBeTrue()
         ->and($cancelled->transitionableStates())->toBeEmpty();
 });

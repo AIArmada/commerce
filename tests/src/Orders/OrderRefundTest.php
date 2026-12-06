@@ -11,7 +11,7 @@ use AIArmada\Orders\States\Completed;
 
 describe('OrderRefund Model', function (): void {
     describe('OrderRefund Creation', function (): void {
-        it('can create a refund', function (): void {
+        it('persists refund fields and resolves the order without a payment', function (): void {
             $order = Order::create([
                 'order_number' => 'ORD-REF1-' . uniqid(),
                 'status' => Completed::class,
@@ -29,32 +29,14 @@ describe('OrderRefund Model', function (): void {
                 'status' => RefundStatus::Pending,
             ]);
 
+            $refund->refresh();
+
             expect($refund)->toBeInstanceOf(OrderRefund::class)
                 ->and($refund->gateway)->toBe('stripe')
                 ->and($refund->amount)->toBe(5000)
                 ->and($refund->reason)->toBe('Customer request')
-                ->and($refund->status)->toBe(RefundStatus::Pending);
-        });
-
-        it('belongs to an order', function (): void {
-            $order = Order::create([
-                'order_number' => 'ORD-REF2-' . uniqid(),
-                'status' => Completed::class,
-                'currency' => 'MYR',
-                'subtotal' => 10000,
-                'grand_total' => 10000,
-            ]);
-
-            $refund = OrderRefund::create([
-                'order_id' => $order->id,
-                'gateway' => 'manual',
-                'amount' => 2000,
-                'currency' => 'MYR',
-                'reason' => 'Partial refund',
-                'status' => RefundStatus::Completed,
-            ]);
-
-            expect($refund->order->id)->toBe($order->id);
+                ->and($refund->status)->toBe(RefundStatus::Pending)
+                ->and($refund->order->id)->toBe($order->id);
         });
 
         it('can belong to a payment', function (): void {

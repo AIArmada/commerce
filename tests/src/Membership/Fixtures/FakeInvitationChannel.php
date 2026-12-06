@@ -7,6 +7,7 @@ namespace AIArmada\Membership\Tests\Fixtures;
 use AIArmada\Membership\Contracts\InvitationChannel;
 use AIArmada\Membership\Data\InvitationDeliveryData;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class FakeInvitationChannel implements InvitationChannel
 {
@@ -16,6 +17,8 @@ final class FakeInvitationChannel implements InvitationChannel
      * @var list<InvitationDeliveryData>
      */
     public array $deliveries = [];
+
+    public bool $failDelivery = false;
 
     public function channel(): string
     {
@@ -41,5 +44,9 @@ final class FakeInvitationChannel implements InvitationChannel
     public function deliver(InvitationDeliveryData $delivery): void
     {
         $this->deliveries[] = $delivery;
+
+        if ($this->failDelivery) {
+            throw new RuntimeException('Invitation delivery failed.');
+        }
     }
 }

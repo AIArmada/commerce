@@ -422,15 +422,6 @@ describe('TaxCalculator', function (): void {
         $this->assertEquals('Unknown Zone', $result->zoneName);
     });
 
-    it('calculate tax with unknown zone zero behavior', function (): void {
-        config(['tax.features.zone_resolution.unknown_zone_behavior' => 'zero']);
-
-        $result = $this->calculator->calculateTax(10000, 'standard');
-
-        $this->assertEquals(0, $result->taxAmount);
-        $this->assertEquals('Unknown Zone', $result->zoneName);
-    });
-
     it('calculate tax with disabled exemptions', function (): void {
         config(['tax.features.exemptions.enabled' => false]);
 

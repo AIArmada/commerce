@@ -33,20 +33,15 @@ describe('ReceiveInventory', function (): void {
         Event::assertDispatched(InventoryReceived::class);
     });
 
-    it('creates inventory level if not exists', function (): void {
+    it('creates the inventory level and updates the same level on subsequent receipt', function (): void {
         $this->action->handle($this->item, $this->location->id, 5);
 
         $level = $this->item->inventoryLevels()->where('location_id', $this->location->id)->first();
         expect($level)->not->toBeNull();
         expect($level->quantity_on_hand)->toBe(5);
-    });
-
-    it('updates existing inventory level', function (): void {
-        $this->action->handle($this->item, $this->location->id, 5);
-
         $this->action->handle($this->item, $this->location->id, 3);
 
-        $level = $this->item->inventoryLevels()->where('location_id', $this->location->id)->first();
-        expect($level->quantity_on_hand)->toBe(8);
+        expect($level->fresh()->quantity_on_hand)->toBe(8)
+            ->and($this->item->inventoryLevels()->where('location_id', $this->location->id)->count())->toBe(1);
     });
 });

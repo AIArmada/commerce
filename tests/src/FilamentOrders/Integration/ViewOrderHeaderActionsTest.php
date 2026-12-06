@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Commerce\Tests\FilamentOrders\Fixtures\TestOwner;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
     Schema::dropIfExists('test_owners');
@@ -122,7 +122,7 @@ it('evaluates ViewOrder header action authorization + visibility closures', func
     expect($confirmPayment->record($order)->isVisible())->toBeTrue();
 });
 
-it('hides invoice downloads when the feature is disabled', function (): void {
+it('shows shipping for processing orders and respects the invoice download feature flag', function (): void {
     $owner = TestOwner::query()->create(['name' => 'Owner A']);
 
     makeAuthedUser($owner);
@@ -145,8 +145,16 @@ it('hides invoice downloads when the feature is disabled', function (): void {
         }
     };
 
+    $actions = collect($page->headerActions());
+
+    /** @var Action $shipOrder */
+    $shipOrder = $actions->firstWhere(fn ($action) => $action->getName() === 'ship_order');
+
+    expect($shipOrder)->not->toBeNull();
+    expect($shipOrder->record($order)->isVisible())->toBeTrue();
+
     /** @var Action $downloadInvoice */
-    $downloadInvoice = collect($page->headerActions())->firstWhere(fn ($action) => $action->getName() === 'download_invoice');
+    $downloadInvoice = $actions->firstWhere(fn ($action) => $action->getName() === 'download_invoice');
 
     expect($downloadInvoice)->not->toBeNull();
 
@@ -155,35 +163,4 @@ it('hides invoice downloads when the feature is disabled', function (): void {
 
     config()->set('filament-orders.features.enable_invoice_download', false);
     expect($downloadInvoice->record($order)->isVisible())->toBeFalse();
-});
-
-it('evaluates status-dependent header actions for processing orders', function (): void {
-    $owner = TestOwner::query()->create(['name' => 'Owner A']);
-
-    makeAuthedUser($owner);
-
-    $order = Order::query()->make([
-        'status' => Processing::class,
-        'currency' => 'MYR',
-        'subtotal' => 10000,
-        'grand_total' => 10000,
-    ]);
-    $order->assignOwner($owner);
-    $order->save();
-
-    $page = new class extends ViewOrder
-    {
-        public function headerActions(): array
-        {
-            return $this->getHeaderActions();
-        }
-    };
-
-    $actions = $page->headerActions();
-
-    /** @var Action $shipOrder */
-    $shipOrder = collect($actions)->firstWhere(fn ($action) => $action->getName() === 'ship_order');
-
-    expect($shipOrder)->not->toBeNull();
-    expect($shipOrder->record($order)->isVisible())->toBeTrue();
 });

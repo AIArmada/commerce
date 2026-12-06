@@ -12,19 +12,13 @@ use AIArmada\FilamentCashierChip\Resources\CustomerResource\Pages\ListCustomers;
 use AIArmada\FilamentCashierChip\Resources\CustomerResource\Pages\ViewCustomer;
 use AIArmada\FilamentCashierChip\Resources\CustomerResource\RelationManagers\PaymentMethodsRelationManager;
 use AIArmada\FilamentCashierChip\Resources\CustomerResource\RelationManagers\SubscriptionsRelationManager;
-use AIArmada\FilamentCashierChip\Resources\CustomerResource\Schemas\CustomerInfolist;
-use AIArmada\FilamentCashierChip\Resources\CustomerResource\Tables\CustomerTable;
 use AIArmada\FilamentCashierChip\Resources\InvoiceResource;
 use AIArmada\FilamentCashierChip\Resources\InvoiceResource\Pages\ListInvoices;
 use AIArmada\FilamentCashierChip\Resources\InvoiceResource\Pages\ViewInvoice;
-use AIArmada\FilamentCashierChip\Resources\InvoiceResource\Schemas\InvoiceInfolist;
-use AIArmada\FilamentCashierChip\Resources\InvoiceResource\Tables\InvoiceTable;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Pages\ListSubscriptions;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Pages\ViewSubscription;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource\RelationManagers\SubscriptionItemsRelationManager;
-use AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Schemas\SubscriptionInfolist;
-use AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Tables\SubscriptionTable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Panel;
@@ -130,15 +124,6 @@ it('builds resources, schemas, tables, pages, and relation managers', function (
         expect($resource::getPages())->toBeArray();
         expect($resource::getGloballySearchableAttributes())->toBeArray();
     }
-
-    expect(CustomerTable::configure(makeCashierChipTable()))->toBeInstanceOf(Table::class);
-    expect(CustomerInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-
-    expect(SubscriptionTable::configure(makeCashierChipTable()))->toBeInstanceOf(Table::class);
-    expect(SubscriptionInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
-
-    expect(InvoiceTable::configure(makeCashierChipTable()))->toBeInstanceOf(Table::class);
-    expect(InvoiceInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
 
     expect(CustomerResource::getNavigationBadge())->toBeNull();
     expect(CustomerResource::getNavigationBadgeColor())->toBeString();

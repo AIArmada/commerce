@@ -12,7 +12,7 @@ describe('CartDestroyed Event Dispatch', function (): void {
         Cart::clear();
     });
 
-    it('dispatches CartDestroyed event when destroying the cart', function (): void {
+    it('dispatches CartDestroyed with complete payload when destroying the cart', function (): void {
         Cart::add('item-1', 'Item 1', 100.00, 1);
         Cart::add('item-2', 'Item 2', 50.00, 2);
 
@@ -22,10 +22,17 @@ describe('CartDestroyed Event Dispatch', function (): void {
         Cart::destroy();
 
         Event::assertDispatched(CartDestroyed::class, function (CartDestroyed $event) use ($identifier, $instance) {
+            $data = $event->toArray();
+
             return $event->identifier === $identifier
                 && $event->instance === $instance
                 && $event->owner_type === null
-                && $event->owner_id === null;
+                && $event->owner_id === null
+                && $data['identifier'] === $identifier
+                && $data['instance_name'] === $instance
+                && array_key_exists('owner_type', $data)
+                && array_key_exists('owner_id', $data)
+                && isset($data['timestamp']);
         });
     });
 
@@ -41,25 +48,6 @@ describe('CartDestroyed Event Dispatch', function (): void {
 
         Event::assertDispatched(CartDestroyed::class, function (CartDestroyed $event) use ($identifier, $instance) {
             return $event->identifier === $identifier && $event->instance === $instance;
-        });
-    });
-
-    it('includes correct data in CartDestroyed event', function (): void {
-        Cart::add('item-1', 'Item 1', 100.00, 1);
-
-        $identifier = Cart::getIdentifier();
-        $instance = Cart::instance();
-
-        Cart::destroy();
-
-        Event::assertDispatched(CartDestroyed::class, function (CartDestroyed $event) use ($identifier, $instance) {
-            $data = $event->toArray();
-
-            return $data['identifier'] === $identifier &&
-                   $data['instance_name'] === $instance &&
-                     array_key_exists('owner_type', $data) &&
-                     array_key_exists('owner_id', $data) &&
-                   isset($data['timestamp']);
         });
     });
 

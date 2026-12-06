@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\FilamentProducts\Resources\ProductResource\RelationManagers\OptionsRelationManager;
 use AIArmada\FilamentProducts\Resources\ProductResource\RelationManagers\PricesRelationManager;
@@ -19,7 +19,7 @@ use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema as SchemaFacade;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 afterEach(function (): void {
     Mockery::close();

@@ -13,7 +13,6 @@ use AIArmada\Cart\Events\ItemAdded;
 use AIArmada\Cart\Events\ItemRemoved;
 use AIArmada\Cart\Events\ItemUpdated;
 use AIArmada\Cart\Events\MetadataAdded;
-use AIArmada\Cart\Events\MetadataCleared;
 use AIArmada\Cart\Events\MetadataRemoved;
 use Tests\Support\Cart\InMemoryStorage;
 
@@ -247,20 +246,5 @@ describe('MetadataRemoved Event', function (): void {
         expect($array)->toBeArray()
             ->and($array)->toHaveKeys(['key', 'cart', 'timestamp'])
             ->and($array['key'])->toBe('coupon_code');
-    });
-});
-
-describe('MetadataCleared Event', function (): void {
-    beforeEach(function (): void {
-        $storage = new InMemoryStorage;
-        $this->cart = new Cart($storage, 'meta-clear-user');
-        $this->event = new MetadataCleared($this->cart);
-    });
-
-    it('converts to array', function (): void {
-        $array = $this->event->toArray();
-
-        expect($array)->toBeArray()
-            ->and($array)->toHaveKeys(['cart', 'timestamp']);
     });
 });

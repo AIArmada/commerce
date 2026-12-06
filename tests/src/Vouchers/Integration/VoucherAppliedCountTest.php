@@ -40,31 +40,6 @@ beforeEach(function (): void {
     ]);
 });
 
-test('applied_count is incremented when voucher is applied to cart', function (): void {
-    $voucher = VoucherModel::create([
-        'name' => 'Test Count Voucher',
-        'code' => 'COUNT10',
-        'type' => VoucherType::Percentage,
-        'value' => 10,
-        'currency' => 'MYR',
-        'description' => '10% off',
-        'status' => 'active',
-        'starts_at' => now()->subDay(),
-        'expires_at' => now()->addMonth(),
-    ]);
-
-    $voucher = $voucher->fresh();
-
-    expect($voucher->applied_count)->toBe(0);
-
-    Cart::add('sku-test-count', 'Test Product', 100);
-    Cart::applyVoucher('COUNT10');
-
-    $voucher->refresh();
-
-    expect($voucher->applied_count)->toBe(1);
-});
-
 test('applied_count increments multiple times for different sessions', function (): void {
     $voucher = VoucherModel::create([
         'name' => 'Multi Apply Voucher',

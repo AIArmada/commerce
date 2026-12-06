@@ -61,16 +61,6 @@ it('stores the same share token that is embedded in the share url', function ():
     expect($query['share'] ?? null)->toBe($share->share_token);
 });
 
-it('respects an explicit share token in storage and url', function (): void {
-    $share = app(ManageInteractionsAction::class)->share($this->actor, $this->subject, ['token' => 'explicit-token-1']);
-
-    expect($share->share_token)->toBe('explicit-token-1');
-
-    parse_str((string) parse_url((string) $share->share_url, PHP_URL_QUERY), $query);
-
-    expect($query['share'] ?? null)->toBe('explicit-token-1');
-});
-
 it('reconciles counters per owner without an ambient owner', function (): void {
     $ownerA = User::query()->create(['name' => 'Reconcile A', 'email' => 'reconcile-a-' . uniqid() . '@example.com', 'password' => 'secret']);
     $ownerB = User::query()->create(['name' => 'Reconcile B', 'email' => 'reconcile-b-' . uniqid() . '@example.com', 'password' => 'secret']);
@@ -498,7 +488,7 @@ it('rejects overlong free-form inputs at manager boundaries', function (): void 
         ->toThrow(InvalidArgumentException::class);
 });
 
-it('url-encodes the share token in generated urls', function (): void {
+it('preserves and url-encodes an explicit share token in generated urls', function (): void {
     $share = app(ManageInteractionsAction::class)->share($this->actor, $this->subject, ['token' => 'a+b/c=d?&']);
 
     expect($share->share_token)->toBe('a+b/c=d?&')

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\WebhookClient\Models\WebhookCall;
+
+uses(FreshPostgresSchema::class);
 
 it('only registers filament views when filament is available', function (): void {
     $provider = new SupportServiceProvider(app());
@@ -67,7 +70,8 @@ it('allows the null owner resolver when commerce owner mode is disabled', functi
         $this->refreshApplication();
 
         expect(config('commerce-support.owner.enabled'))->toBeFalse()
-            ->and(app(OwnerResolverInterface::class))->toBeInstanceOf(NullOwnerResolver::class);
+            ->and(app(OwnerResolverInterface::class))->toBeInstanceOf(NullOwnerResolver::class)
+            ->and(app(OwnerResolverInterface::class)->resolve())->toBeNull();
     } finally {
         putenv('COMMERCE_OWNER_ENABLED');
         putenv('COMMERCE_OWNER_RESOLVER');

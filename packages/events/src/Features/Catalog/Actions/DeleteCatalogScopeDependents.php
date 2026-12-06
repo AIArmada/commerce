@@ -23,11 +23,14 @@ use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventRevision;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use AIArmada\Events\Features\Catalog\Support\EventDeletionScope;
+use AIArmada\Events\Features\Registrations\Api\RegistrationDeletionPreflight;
+use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ExtensionRegistry;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class DeleteCatalogScopeDependents
 {
@@ -73,10 +76,31 @@ final class DeleteCatalogScopeDependents
             default => throw new InvalidArgumentException(sprintf('Unknown event scope type [%s].', $scopeType)),
         };
 
-        DB::transaction(function () use ($scopeType, $scopeId, $column, $morphClass): void {
+        $class = ModelResolver::resolve($scopeType);
+        $connection = (new $class)->getConnection();
+
+        $connection->transaction(function () use ($scopeType, $scopeId, $column, $morphClass, $class, $connection): void {
+            $scope = $class::query()->whereKey($scopeId)->firstOrFail();
+            $eventId = $scopeType === 'event' ? $scopeId : (string) $scope->getAttribute('event_id');
+            $event = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+
+            if ($event->getConnection() !== $connection) {
+                throw new RuntimeException('Event scope deletion requires a shared database connection.');
+            }
+
+            $locked = $class::query()->whereKey($scopeId)->lockForUpdate()->firstOrFail();
+
+            if ($scopeType !== 'event' && (string) $locked->getAttribute('event_id') !== $eventId) {
+                throw new RuntimeException('Event scope changed before deletion.');
+            }
+
+            app(RegistrationDeletionPreflight::class)->assertEventCanBeDeleted($eventId);
+
             if ($scopeType === 'event') {
-                $this->deleteThroughModels(ModelResolver::occurrenceClass(), 'event_id', $scopeId);
-                $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_id', $scopeId);
+                app(EventDeletionScope::class)->whileDeleting($scopeId, function () use ($scopeId): void {
+                    $this->deleteThroughModels(ModelResolver::occurrenceClass(), 'event_id', $scopeId);
+                    $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_id', $scopeId);
+                });
             }
 
             if ($scopeType === 'occurrence') {
@@ -106,7 +130,9 @@ final class DeleteCatalogScopeDependents
             ->where($column, $scopeId)
             ->chunkById(200, function (iterable $children): void {
                 foreach ($children as $child) {
-                    $child->delete();
+                    if (! $child->delete()) {
+                        throw new RuntimeException('Event dependent deletion was vetoed.');
+                    }
                 }
             });
     }
@@ -122,7 +148,9 @@ final class DeleteCatalogScopeDependents
             ->where('seriesable_id', $scopeId)
             ->chunkById(200, function (iterable $children): void {
                 foreach ($children as $child) {
-                    $child->delete();
+                    if (! $child->delete()) {
+                        throw new RuntimeException('Event dependent deletion was vetoed.');
+                    }
                 }
             });
     }

@@ -46,8 +46,9 @@ it('scopes tracked properties to the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $query = TrackedPropertyResource::getEloquentQuery();
+    expect(TrackedPropertyResource::getEloquentQuery()->pluck('id')->all())->toBe([$propertyA->id]);
 
-    expect($query->count())->toBe(1)
-        ->and($query->first()?->id)->toBe($propertyA->id);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
+
+    expect(TrackedPropertyResource::getEloquentQuery()->pluck('id')->all())->toBe([$propertyB->id]);
 });

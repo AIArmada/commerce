@@ -12,23 +12,24 @@ beforeEach(function (): void {
     $this->subject = engagementSubject();
 });
 
-it('creates a response', function (): void {
+it('creates and updates the same active response', function (): void {
     $response = $this->manager->respond($this->actor, $this->subject, 'interested');
 
-    expect($response->response_type)->toBe('interested');
-});
+    expect($response->fresh()->response_type)->toBe('interested');
 
-it('changes response', function (): void {
-    $this->manager->respond($this->actor, $this->subject, 'interested');
-    $this->manager->respond($this->actor, $this->subject, 'going');
+    $updated = $this->manager->respond($this->actor, $this->subject, 'going');
 
-    $response = Response::query()->where('status', 'active')->first();
-    expect($response->response_type)->toBe('going');
+    expect($updated->getKey())->toBe($response->getKey())
+        ->and($updated->fresh()->response_type)->toBe('going')
+        ->and($updated->fresh()->status)->toBe(ResponseStatus::Active)
+        ->and(Response::query()->count())->toBe(1);
 });
 
 it('restores a cancelled response without creating a duplicate', function (): void {
     $this->manager->respond($this->actor, $this->subject, 'interested');
-    $this->manager->cancelResponse($this->actor, $this->subject);
+    expect($this->manager->cancelResponse($this->actor, $this->subject, responseType: 'going'))->toBeNull();
+    expect($this->manager->cancelResponse($this->actor, $this->subject)?->wasActive)->toBeTrue()
+        ->and($this->manager->cancelResponse($this->actor, $this->subject))->toBeNull();
     $restored = $this->manager->respond($this->actor, $this->subject, 'going');
 
     expect($restored->status)->toBe(ResponseStatus::Active)

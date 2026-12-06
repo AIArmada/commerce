@@ -127,33 +127,15 @@ class TestEventMinimal
 
 describe('HasInventoryEventData', function (): void {
     describe('initializeEventData', function (): void {
-        it('generates unique event id', function (): void {
+        it('generates unique event ids and records the inventory identity and occurrence time', function (): void {
             $event = new TestEventWithTrait($this->item);
 
             expect($event->getEventId())->not->toBeEmpty();
             expect(mb_strlen($event->getEventId()))->toBe(36);
-        });
-
-        it('sets occurred at to current time', function (): void {
-            $event = new TestEventWithTrait($this->item);
-
+            expect((new TestEventWithTrait($this->item))->getEventId())->not->toBe($event->getEventId());
             expect($event->getOccurredAt())->toBeInstanceOf(DateTimeImmutable::class);
             expect($event->getOccurredAt()->getTimestamp())->toBeGreaterThan(time() - 5);
-        });
-    });
-
-    describe('getInventoryableType', function (): void {
-        it('returns morph class from inventoryable', function (): void {
-            $event = new TestEventWithTrait($this->item);
-
             expect($event->getInventoryableType())->toBe($this->item->getMorphClass());
-        });
-    });
-
-    describe('getInventoryableId', function (): void {
-        it('returns key from inventoryable', function (): void {
-            $event = new TestEventWithTrait($this->item);
-
             expect($event->getInventoryableId())->toBe($this->item->getKey());
         });
     });
@@ -213,26 +195,14 @@ describe('HasInventoryEventData', function (): void {
     });
 
     describe('persistence', function (): void {
-        it('defaults to persist true', function (): void {
-            $event = new TestEventWithTrait($this->item);
-
-            expect($event->shouldPersist())->toBeTrue();
-        });
-
-        it('can set persistence via withPersistence', function (): void {
+        it('disables persistence on a copy without mutating the original event', function (): void {
             $event = new TestEventWithTrait($this->item);
             $modified = $event->withPersistence(false);
 
             expect($modified)->not->toBe($event);
             expect($modified->shouldPersist())->toBeFalse();
             expect($event->shouldPersist())->toBeTrue();
-        });
-
-        it('can disable persistence via withoutPersistence', function (): void {
-            $event = new TestEventWithTrait($this->item);
-            $modified = $event->withoutPersistence();
-
-            expect($modified->shouldPersist())->toBeFalse();
+            expect($event->withoutPersistence()->shouldPersist())->toBeFalse();
         });
     });
 
@@ -256,5 +226,4 @@ describe('HasInventoryEventData', function (): void {
             expect($payload['cart_id'])->toBe('cart-789');
         });
     });
-
 });

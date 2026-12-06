@@ -61,16 +61,12 @@ describe('reconcile command', function (): void {
             ->assertSuccessful();
     });
 
-    test('mismatches report without failing by default', function (): void {
+    test('mismatches report by default and fail in strict mode', function (): void {
         reconcileFixtures('recon-dirty.example', false);
 
         $this->artisan('affiliate-network:reconcile')
             ->expectsOutputToContain('mismatch')
             ->assertSuccessful();
-    });
-
-    test('mismatches fail with the flag for scheduling', function (): void {
-        reconcileFixtures('recon-flag.example', false);
 
         $this->artisan('affiliate-network:reconcile', ['--fail-on-mismatch' => true])
             ->assertFailed();

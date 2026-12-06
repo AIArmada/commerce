@@ -94,33 +94,6 @@ it('infers the occurrence for a global attendee in explicit global context', fun
     expect($attendance->occurrenceId)->toBe($occurrence->id);
 });
 
-it('infers the occurrence from the participant registration', function (): void {
-    $event = Event::factory()->create();
-    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
-    $registration = EventRegistration::factory()->create([
-        'event_id' => $event->id,
-        'event_occurrence_id' => $occurrence->id,
-    ]);
-    $participant = $registration->participants()->create([
-        'event_id' => $event->id,
-        'event_occurrence_id' => $occurrence->id,
-        'name' => 'Participant One',
-        'email' => 'participant-one@example.com',
-    ]);
-
-    $attendance = app(EventCheckInService::class)->checkIn([
-        'event_id' => $event->id,
-        'event_registration_participant_id' => $participant->id,
-        'attendance_type' => 'registered',
-        'check_in_source' => 'kiosk',
-    ]);
-
-    expect($attendance->occurrenceId)->toBe($occurrence->id)
-        ->and($attendance->registrationId)->toBe($registration->id)
-        ->and($attendance->participantId)->toBe($participant->id)
-        ->and(EventAttendance::query()->findOrFail($attendance->id)->logs()->count())->toBe(1);
-});
-
 it('deduplicates attendee-only admissions and keeps unrelated attendees separate', function (): void {
     $event = Event::factory()->create();
     $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
@@ -163,6 +136,7 @@ it('reuses an active participant check-in', function (): void {
         'event_id' => $event->id,
         'event_occurrence_id' => $occurrence->id,
         'name' => 'Participant One',
+        'email' => 'participant-one@example.com',
     ]);
     $service = app(EventCheckInService::class);
     $payload = [
@@ -176,6 +150,9 @@ it('reuses an active participant check-in', function (): void {
     $second = $service->checkInWithResult($payload);
 
     expect($first->created)->toBeTrue()
+        ->and($first->attendance->occurrenceId)->toBe($occurrence->id)
+        ->and($first->attendance->registrationId)->toBe($registration->id)
+        ->and($first->attendance->participantId)->toBe($participant->id)
         ->and($second->created)->toBeFalse()
         ->and($second->attendance->id)->toBe($first->attendance->id)
         ->and(EventAttendance::query()->findOrFail($first->attendance->id)->logs()->count())->toBe(1);

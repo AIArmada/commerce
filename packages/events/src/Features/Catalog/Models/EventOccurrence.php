@@ -6,12 +6,14 @@ namespace AIArmada\Events\Features\Catalog\Models;
 
 use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
 use AIArmada\CommerceSupport\Contracts\InheritsOwnerScope;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Database\Factories\EventOccurrenceFactory;
 use AIArmada\Events\Features\Catalog\Actions\DeleteCatalogScopeDependents;
+use AIArmada\Events\Features\Catalog\Actions\GuardEventOccurrenceDeletionAction;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\RegistersEventMedia;
@@ -95,6 +97,7 @@ use Spatie\ModelStates\HasStates;
  */
 class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
 {
+    use DeletesAtomically;
     use HasContactMethods;
     use HasFactory;
     use HasSocialProfiles;
@@ -146,6 +149,7 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
     protected static function booted(): void
     {
         static::deleting(function (EventOccurrence $occurrence): void {
+            app(GuardEventOccurrenceDeletionAction::class)->handle($occurrence);
             app(DeleteCatalogScopeDependents::class)->deleteForScope('occurrence', (string) $occurrence->getKey(), $occurrence->getMorphClass());
         });
     }

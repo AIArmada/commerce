@@ -59,7 +59,7 @@ beforeEach(function (): void {
     Config::set('communications.webhooks.providers.sendgrid.secret', 'test-secret');
 });
 
-test('route returns 202 for valid webhook request', function (): void {
+test('accepts a signed webhook and dispatches its validated job', function (): void {
     Queue::fake();
 
     $response = postSignedCommunicationsWebhook($this, [
@@ -69,15 +69,6 @@ test('route returns 202 for valid webhook request', function (): void {
 
     $response->assertStatus(202);
     $response->assertJson(['status' => 'accepted']);
-});
-
-test('job is dispatched on valid webhook request', function (): void {
-    Queue::fake();
-
-    postSignedCommunicationsWebhook($this, [
-        'event' => 'delivery.delivered',
-        'delivery_id' => 'test-delivery-id',
-    ]);
 
     Queue::assertPushed(ProcessWebhookEventJob::class, function (ProcessWebhookEventJob $job): bool {
         return $job->provider === 'sendgrid'
@@ -190,6 +181,8 @@ test('signature middleware aborts on missing signature when secret is set', func
 test('recordWebhookReplay does not throw on NullCommunicationAuditRecorder', function (): void {
     $recorder = new NullCommunicationAuditRecorder;
 
+    expect($recorder)->toBeInstanceOf(CommunicationAuditRecorder::class);
+
     expect(fn () => $recorder->recordWebhookReplay(
         communicationId: 'test-comm-id',
         actorType: null,
@@ -197,14 +190,6 @@ test('recordWebhookReplay does not throw on NullCommunicationAuditRecorder', fun
         reason: 'test replay',
         metadata: ['test' => true],
     ))->not->toThrow(Exception::class);
-});
-
-test('NullCommunicationAuditRecorder implements CommunicationAuditRecorder', function (): void {
-    $recorder = new NullCommunicationAuditRecorder;
-
-    expect($recorder)->toBeInstanceOf(
-        CommunicationAuditRecorder::class,
-    );
 });
 
 test('signature middleware accepts valid signature', function (): void {

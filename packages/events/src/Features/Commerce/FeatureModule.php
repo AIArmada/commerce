@@ -14,6 +14,8 @@ use AIArmada\Events\Events\EventRegistrationCancelled;
 use AIArmada\Events\Events\EventRegistrationRefunded;
 use AIArmada\Events\Events\RegistrationCheckedIn;
 use AIArmada\Events\Features\Commerce\Actions\IssueEventRegistrationPassesAction;
+use AIArmada\Events\Features\Commerce\Actions\ManageOfflineAdmissionAction;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionService;
 use AIArmada\Events\Features\Commerce\EntryPoints\Checkout\EventsStepContributor;
 use AIArmada\Events\Features\Commerce\EntryPoints\Listeners\AllocateEventSeatsOnPassIssued;
 use AIArmada\Events\Features\Commerce\EntryPoints\Listeners\CompletePendingRefundOnPaymentRefunded;
@@ -50,6 +52,10 @@ final class FeatureModule implements FeatureModuleContract
         $this->bindOrderItemFulfillmentResolver($app);
 
         $app->bind(EventPassIssuanceService::class, IssueEventRegistrationPassesAction::class);
+
+        if (CommerceIntegration::aiArmadaOrderFulfillmentAvailable()) {
+            $app->bind(OfflineAdmissionService::class, ManageOfflineAdmissionAction::class);
+        }
     }
 
     public function boot(Application $app): void

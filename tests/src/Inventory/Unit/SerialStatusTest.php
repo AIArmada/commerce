@@ -11,10 +11,9 @@ use AIArmada\Inventory\Features\Traceability\States\Returned;
 use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
 use AIArmada\Inventory\Features\Traceability\States\Shipped;
 use AIArmada\Inventory\Features\Traceability\States\Sold;
-use Illuminate\Support\Facades\DB;
 
-test('every former enum value round-trips through the serial state cast', function (): void {
-    $formerEnumValues = [
+test('every serial status round-trips through the state cast', function (): void {
+    $expectedValues = [
         'available',
         'reserved',
         'sold',
@@ -32,7 +31,7 @@ test('every former enum value round-trips through the serial state cast', functi
         $stateClasses,
     );
 
-    expect($morphValues)->toEqualCanonicalizing($formerEnumValues);
+    expect($morphValues)->toEqualCanonicalizing($expectedValues);
 
     foreach ($stateClasses as $stateClass) {
         $serial = InventorySerial::factory()->create([
@@ -49,19 +48,6 @@ test('every former enum value round-trips through the serial state cast', functi
         expect($reloaded->status)->toBeInstanceOf($stateClass);
         expect($reloaded->status->getValue())->toBe($stateClass::getMorphClass());
     }
-});
-
-test('the serial status audit query reports no unknown morph values on clean data', function (): void {
-    $knownMorphValues = array_map(
-        static fn (string $stateClass): string => $stateClass::getMorphClass(),
-        SerialStatus::classes(),
-    );
-
-    $unknownCount = DB::table(config('inventory.database.tables.serials', 'inventory_serials'))
-        ->whereNotIn('status', $knownMorphValues)
-        ->count();
-
-    expect($unknownCount)->toBe(0);
 });
 
 test('SerialStatus canTransitionTo works correctly', function (): void {

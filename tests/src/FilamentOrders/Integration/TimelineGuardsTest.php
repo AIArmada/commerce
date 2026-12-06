@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentOrders\Pages\OrderTimelinePage;
 use AIArmada\FilamentOrders\Widgets\OrderTimelineWidget;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 afterEach(function (): void {
     Mockery::close();

@@ -2,28 +2,17 @@
 
 declare(strict_types=1);
 
-it('has no soft deletes in event migrations', function (): void {
-    $dir = __DIR__ . '/../../../packages/events/database/migrations/';
-    $files = glob($dir . '*.php');
+it('uses UUID primary keys without soft deletes or forbidden foreign keys in event and ticketing migrations', function (): void {
+    $files = glob(__DIR__ . '/../../../packages/{events,ticketing}/database/migrations/*.php', GLOB_BRACE);
     expect($files)->not->toBeEmpty();
 
     foreach ($files as $file) {
         $content = file_get_contents($file);
 
         expect($content)->not->toContain('softDeletes')
-            ->and($content)->not->toContain('softDeletesTz')
-            ->and($content)->not->toContain("foreign('")
-            ->and($content)->not->toContain('constrained(');
-    }
-});
+            ->and($content)->not->toMatch('/->\s*(?:foreign|constrained|cascadeOnDelete|restrictOnDelete|nullOnDelete|noActionOnDelete|onDelete|onUpdate)\s*\(/i')
+            ->and($content)->not->toMatch('/\bFOREIGN\s+KEY\b/i');
 
-it('has uuid primary keys in all create table migrations', function (): void {
-    $dir = __DIR__ . '/../../../packages/events/database/migrations/';
-    $files = glob($dir . '*.php');
-    expect($files)->not->toBeEmpty();
-
-    foreach ($files as $file) {
-        $content = file_get_contents($file);
         if (str_contains($content, 'Schema::create(')) {
             expect($content)->toContain("uuid('id')->primary()");
         }

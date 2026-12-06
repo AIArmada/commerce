@@ -80,9 +80,18 @@ it('treats delivery-like tracking events as delivered even when the raw code is 
         'scan_time' => now(),
     ]);
 
+    $inTransitEvent = JntTrackingEvent::query()->create([
+        'order_id' => $order->id,
+        'tracking_number' => 'TRK-FILTER-4',
+        'scan_type_code' => '20',
+        'scan_type_name' => 'In Transit',
+        'scan_time' => now(),
+    ]);
+
     $query = JntTrackingEventTable::applyNormalizedStatusFilter(JntTrackingEvent::query(), TrackingStatus::Delivered->value);
 
     expect($query->pluck('id')->all())->toContain($deliveredEvent->id)
+        ->not->toContain($inTransitEvent->id)
         ->and($deliveredEvent->getNormalizedStatus())->toBe(TrackingStatus::Delivered)
         ->and($order->getNormalizedStatus())->toBe(TrackingStatus::Delivered);
 });

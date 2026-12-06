@@ -14,5 +14,4 @@ describe('authz impersonation helpers', function (): void {
             ->and($canBeImpersonated->getNumberOfParameters())->toBe(2)
             ->and($canBeImpersonated->getParameters()[1]->isOptional())->toBeTrue();
     });
-
 });

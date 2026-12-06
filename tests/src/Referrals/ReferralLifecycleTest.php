@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Data\AffiliateAwardProposal;
 use AIArmada\Affiliates\Data\AwardRecipient;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -18,6 +19,7 @@ use AIArmada\Referrals\Actions\CreateReferralProgram;
 use AIArmada\Referrals\Actions\ExpireReferralInvites;
 use AIArmada\Referrals\Actions\FulfillReferralReward;
 use AIArmada\Referrals\Actions\QualifyReferral;
+use AIArmada\Referrals\Actions\ResolveReferralInviteLandingAction;
 use AIArmada\Referrals\Actions\Results\ReferralInviteCreationResult;
 use AIArmada\Referrals\Actions\ReverseReferralReward;
 use AIArmada\Referrals\Actions\RevokeReferralInvite;
@@ -28,6 +30,7 @@ use AIArmada\Referrals\Contracts\ReferralRewardFulfillment;
 use AIArmada\Referrals\Data\ReferralFulfillmentResult;
 use AIArmada\Referrals\Data\ReferralRewardContext;
 use AIArmada\Referrals\Drivers\VouchersReferralFulfillment;
+use AIArmada\Referrals\Enums\ReferralInviteLandingOutcome;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralProgramStatus;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
@@ -162,7 +165,7 @@ it('rejects a self-invite when the host supplies the referrer contact', function
         ->toThrow(LogicException::class, 'cannot invite their own contact');
 });
 
-it('rejects acceptance with a different contact and leaves the invite pending', function (): void {
+it('rejects acceptance with a different contact or by the referrer and leaves the invite pending', function (): void {
     $owner = $this->newOwner();
     $referrer = User::factory()->create();
     $invitee = User::factory()->create();
@@ -173,15 +176,8 @@ it('rejects acceptance with a different contact and leaves the invite pending', 
         ->toThrow(ReferralInviteNotFoundException::class);
 
     expect($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
-});
 
-it('rejects acceptance by the referrer morph and leaves the invite pending', function (): void {
-    $owner = $this->newOwner();
-    $referrer = User::factory()->create();
-    $program = $this->newProgram($owner);
-    $created = $this->newInvite($owner, $program, $referrer, 'other.contact@example.com');
-
-    expect(fn () => $this->acceptInvite($owner, (string) $created->token, $referrer, 'other.contact@example.com'))
+    expect(fn () => $this->acceptInvite($owner, (string) $created->token, $referrer, 'addressed@example.com'))
         ->toThrow(ReferralInviteNotFoundException::class);
 
     expect($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
@@ -952,11 +948,10 @@ it('authorizes affiliates policies only for the exact pending referral reward', 
         new AffiliateAwardProposal($key, 1300, 'MYR', ReferralRewardStatus::class, 'registration:affiliate-policy', (string) $reward->invite_id),
     ));
 
-    $canonicalRecipient = $recipient;
     $forgedRecipient = new AwardRecipient(
-        $canonicalRecipient->id,
-        $canonicalRecipient->morphType,
-        $canonicalRecipient->connectionName,
+        $recipient->id,
+        $recipient->morphType,
+        $recipient->connectionName,
         $owner->getMorphClass(),
         (string) $owner->getKey(),
     );
@@ -1009,26 +1004,6 @@ it('delegates fulfilment and reversal to the bound rail only once', function ():
         ->and($rail->reverseCalls)->toBe(1)
         ->and($fulfilledReplay->external_reference)->toBe('fake-rail-reference')
         ->and($reversedReplay->status)->toBe(ReferralRewardStatus::Reversed);
-});
-
-it('expires due invites and leaves future invites pending', function (): void {
-    $start = CarbonImmutable::parse('2026-03-01 12:00:00 UTC');
-    CarbonImmutable::setTestNow($start);
-    $owner = $this->newOwner();
-    $referrer = User::factory()->create();
-    $dueProgram = $this->newProgram($owner, ['invite_expiry_days' => 1]);
-    $futureProgram = $this->newProgram($owner, ['invite_expiry_days' => 30]);
-    $dueInvitee = User::factory()->create(['email' => 'due@example.com']);
-    $futureInvitee = User::factory()->create(['email' => 'future@example.com']);
-    $due = $this->newInvite($owner, $dueProgram, $referrer, $dueInvitee->email);
-    CarbonImmutable::setTestNow($start->addDays(1));
-    $future = $this->newInvite($owner, $futureProgram, $referrer, $futureInvitee->email);
-    CarbonImmutable::setTestNow($start->addDays(2));
-
-    Artisan::call('referrals:expire-invites');
-
-    expect($due->invite->fresh()->status)->toBe(ReferralInviteStatus::Expired)
-        ->and($future->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
 });
 
 it('expires due invites across tenants when referral owner scoping is disabled', function (): void {
@@ -1736,4 +1711,73 @@ it('rejects cancelled referral program writes without returning unpersisted stat
         ReferralProgram::flushEventListeners();
         ReferralProgram::clearBootedModels();
     }
+});
+
+it('requires a current verified contact for both direct and landing acceptance', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create(['email' => 'verified-referral@example.test']);
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+    $token = (string) $created->token;
+    $stale = $invitee->fresh();
+    $invitee->forceFill(['email_verified_at' => null])->save();
+
+    OwnerContext::withOwner($owner, function () use ($stale, $token): void {
+        expect(fn () => AcceptReferralInvite::run($token, $stale, $stale->email))
+            ->toThrow(ReferralInviteNotFoundException::class)
+            ->and(app(ResolveReferralInviteLandingAction::class)->handle($token, $stale)->outcome)
+            ->toBe(ReferralInviteLandingOutcome::NoVerifiedContact);
+    });
+
+    $invitee->forceFill(['email' => 'changed-referral@example.test', 'email_verified_at' => now()])->save();
+
+    expect(fn () => $this->acceptInvite($owner, $token, $stale, $stale->email))
+        ->toThrow(ReferralInviteNotFoundException::class)
+        ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+
+    $invitee->forceFill(['email' => $stale->email])->save();
+
+    expect(OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $invitee)->outcome))
+        ->toBe(ReferralInviteLandingOutcome::Accepted);
+});
+
+it('rejects acceptance after the program becomes inactive', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create();
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+    $token = (string) $created->token;
+    OwnerContext::withOwner($owner, fn () => $program->update(['status' => 'archived']));
+
+    expect(fn () => $this->acceptInvite($owner, $token, $invitee, $invitee->email))
+        ->toThrow(ReferralInviteNotFoundException::class)
+        ->and(OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $invitee)->outcome))
+        ->toBe(ReferralInviteLandingOutcome::ProgramInactive)
+        ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+});
+
+it('serializes verified contact revocation and referral acceptance in both orders', function (): void {
+    ExtractionRaceDatabase::run('referrals', function (ExtractionRaceDatabase $race): void {
+        $owner = $this->newOwner();
+        $referrer = User::factory()->create();
+        $invitee = User::factory()->create(['email' => 'race-referral@example.test']);
+        $program = $this->newProgram($owner);
+        $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+        $token = (string) $created->token;
+        $target = fn (): User => User::query()->findOrFail($invitee->getKey());
+        $accept = fn () => OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $target()));
+        $unverify = fn () => $target()->forceFill(['email_verified_at' => null])->save();
+
+        $race->blocked($unverify, $accept);
+        expect($race->onSecond($accept)->outcome)->toBe(ReferralInviteLandingOutcome::NoVerifiedContact);
+        $target()->forceFill(['email_verified_at' => now()])->save();
+
+        $race->blocked($accept, $unverify);
+        $race->onSecond($unverify);
+
+        expect($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Accepted)
+            ->and($race->onSecond($accept)->outcome)->toBe(ReferralInviteLandingOutcome::AlreadyClaimed);
+    });
 });

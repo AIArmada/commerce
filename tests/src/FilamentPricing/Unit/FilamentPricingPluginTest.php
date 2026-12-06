@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 use AIArmada\FilamentPricing\FilamentPricingPlugin;
 use AIArmada\FilamentPricing\Pages\ManagePricingSettings;
@@ -13,19 +13,6 @@ use AIArmada\FilamentPricing\Resources\PriceListResource;
 use AIArmada\FilamentPricing\Widgets\PricingStatsWidget;
 use Filament\FilamentManager;
 use Filament\Panel;
-
-it('exposes a stable plugin id', function (): void {
-    $plugin = app(FilamentPricingPlugin::class);
-
-    expect($plugin->getId())->toBe('filament-pricing');
-});
-
-it('can be resolved via make()', function (): void {
-    $plugin = FilamentPricingPlugin::make();
-
-    expect($plugin)->toBeInstanceOf(FilamentPricingPlugin::class);
-    expect($plugin->getId())->toBe('filament-pricing');
-});
 
 it('resolves via filament() helper in get()', function (): void {
     $expectedPlugin = app(FilamentPricingPlugin::class);
@@ -72,6 +59,10 @@ it('registers resources and widgets on the panel', function (): void {
         PricingStatsWidget::class,
     ])->andReturnSelf();
 
-    $plugin = app(FilamentPricingPlugin::class);
+    $plugin = FilamentPricingPlugin::make();
+
+    expect($plugin)->toBeInstanceOf(FilamentPricingPlugin::class)
+        ->and($plugin->getId())->toBe('filament-pricing');
+
     $plugin->register($panel);
 });

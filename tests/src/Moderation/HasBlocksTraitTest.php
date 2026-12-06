@@ -116,7 +116,8 @@ describe('activeBlocks relationship', function (): void {
             'metadata' => '{}',
         ]));
 
-        expect($this->blockedEntity->activeBlocks)->toHaveCount(1);
+        expect($this->blockedEntity->activeBlocks()->get())->toHaveCount(1);
+        expect($this->blockedEntity->blocks()->count())->toBe(2);
     });
 });
 
@@ -124,15 +125,7 @@ describe('scopeWhereNotBlocked', function (): void {
     it('excludes blocked records', function (): void {
         $results = BlockableTestModel::whereNotBlocked()->get();
 
-        expect($results->pluck('id'))->toContain($this->entity->id);
-        expect($results->pluck('id'))->not->toContain($this->blockedEntity->id);
-    });
-
-    it('includes non-blocked records', function (): void {
-        $results = BlockableTestModel::whereNotBlocked()->get();
-
-        expect($results)->toHaveCount(1);
-        expect($results->first()->id)->toBe($this->entity->id);
+        expect($results->pluck('id')->all())->toBe([$this->entity->id]);
     });
 });
 

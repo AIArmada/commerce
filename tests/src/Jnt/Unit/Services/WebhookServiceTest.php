@@ -144,19 +144,8 @@ describe('WebhookService', function (): void {
                 ->toHaveKey('msg', 'success')
                 ->toHaveKey('data', 'SUCCESS')
                 ->toHaveKey('requestId');
-        });
-
-        it('generates unique request IDs', function (): void {
-            $response1 = $this->service->successResponse();
-            $response2 = $this->service->successResponse();
-
-            expect($response1['requestId'])->not->toBe($response2['requestId']);
-        });
-
-        it('returns valid UUID for requestId', function (): void {
-            $response = $this->service->successResponse();
-
             expect($response['requestId'])->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i');
+            expect($this->service->successResponse()['requestId'])->not->toBe($response['requestId']);
         });
     });
 
@@ -169,6 +158,8 @@ describe('WebhookService', function (): void {
                 ->toHaveKey('msg', 'fail')
                 ->toHaveKey('data', null)
                 ->toHaveKey('requestId');
+            expect($response['requestId'])->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i');
+            expect($this->service->failureResponse()['requestId'])->not->toBe($response['requestId']);
         });
 
         it('returns correct failure response structure with custom message', function (): void {
@@ -179,19 +170,6 @@ describe('WebhookService', function (): void {
                 ->toHaveKey('msg', 'Invalid signature')
                 ->toHaveKey('data', null)
                 ->toHaveKey('requestId');
-        });
-
-        it('generates unique request IDs', function (): void {
-            $response1 = $this->service->failureResponse();
-            $response2 = $this->service->failureResponse();
-
-            expect($response1['requestId'])->not->toBe($response2['requestId']);
-        });
-
-        it('returns valid UUID for requestId', function (): void {
-            $response = $this->service->failureResponse();
-
-            expect($response['requestId'])->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i');
         });
     });
 

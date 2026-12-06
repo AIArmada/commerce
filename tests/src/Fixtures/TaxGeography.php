@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Fixtures;
 
+use AIArmada\Addressing\Data\AddressAreaData;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
@@ -21,7 +22,10 @@ final class TaxGeography
 
     public static function seed(): void
     {
-        $countries = json_decode((string) file_get_contents(__DIR__ . '/../../../packages/addressing/resources/data/countries.json'), true, flags: JSON_THROW_ON_ERROR);
+        static $countries = null;
+        static $malaysiaAreas = null;
+
+        $countries ??= json_decode((string) file_get_contents(__DIR__ . '/../../../packages/addressing/resources/data/countries.json'), true, flags: JSON_THROW_ON_ERROR);
         $existing = AddressCountry::query()->pluck('iso2')->all();
         $rows = [];
 
@@ -81,11 +85,11 @@ final class TaxGeography
         ];
         $country = self::country('MY');
 
-        foreach ((new MalaysiaGeographyProvider)->addressAreaSource()->areas() as $area) {
-            if (! in_array($area->sourceId, $sourceIds, true)) {
-                continue;
-            }
+        $malaysiaAreas ??= (new MalaysiaGeographyProvider)->addressAreaSource()->areas()
+            ->filter(static fn (AddressAreaData $area): bool => in_array($area->sourceId, $sourceIds, true))
+            ->all();
 
+        foreach ($malaysiaAreas as $area) {
             $record = AddressArea::query()->firstOrCreate(['source' => $area->source, 'source_id' => $area->sourceId], [
                 'country_id' => $country->id,
                 'country_code' => $country->iso2,

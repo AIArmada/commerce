@@ -45,26 +45,11 @@ describe('Segment Model', function (): void {
             ]);
 
             expect($segment)->toBeInstanceOf(Segment::class)
-                ->and($segment->id)->not->toBeEmpty();
-        });
-
-        it('defaults to active', function (): void {
-            $segment = Segment::create([
-                'name' => 'Active Default ' . uniqid(),
-                'slug' => 'active-' . uniqid(),
-            ]);
-
-            expect($segment->deactivated_at)->toBeNull()
-                ->and($segment->isActive())->toBeTrue();
-        });
-
-        it('defaults to automatic', function (): void {
-            $segment = Segment::create([
-                'name' => 'Auto Default ' . uniqid(),
-                'slug' => 'auto-' . uniqid(),
-            ]);
-
-            expect($segment->is_automatic)->toBeTrue();
+                ->and($segment->id)->not->toBeEmpty()
+                ->and($segment->deactivated_at)->toBeNull()
+                ->and($segment->isActive())->toBeTrue()
+                ->and($segment->is_automatic)->toBeTrue()
+                ->and($segment->customers())->toBeInstanceOf(BelongsToMany::class);
         });
 
         it('can have a type', function (): void {
@@ -72,36 +57,20 @@ describe('Segment Model', function (): void {
                 'name' => 'Loyalty ' . uniqid(),
                 'slug' => 'loyalty-' . uniqid(),
                 'type' => SegmentType::Loyalty,
-            ]);
-
-            expect($segment->type)->toBe(SegmentType::Loyalty);
-        });
-
-        it('can have conditions', function (): void {
-            $segment = Segment::create([
-                'name' => 'Conditonal ' . uniqid(),
-                'slug' => 'conditional-' . uniqid(),
                 'conditions' => [
                     ['field' => 'accepts_marketing', 'value' => true],
                 ],
             ]);
 
-            expect($segment->conditions)->toBeArray()
-                ->and($segment->conditions[0]['field'])->toBe('accepts_marketing');
+            expect($segment->refresh()->type)->toBe(SegmentType::Loyalty)
+                ->and($segment->conditions[0]['field'])->toBe('accepts_marketing')
+                ->and($segment->conditions[0]['value'])->toBeTrue();
         });
     });
 
     describe('Relationships', function (): void {
-        it('has customers relationship', function (): void {
-            $segment = Segment::create([
-                'name' => 'Customers Rel ' . uniqid(),
-                'slug' => 'customers-rel-' . uniqid(),
-            ]);
 
-            expect($segment->customers())->toBeInstanceOf(BelongsToMany::class);
-        });
-
-        it('can add customers', function (): void {
+        it('can add and remove customers', function (): void {
             $segment = Segment::create([
                 'name' => 'With Customers ' . uniqid(),
                 'slug' => 'with-customers-' . uniqid(),
@@ -118,26 +87,11 @@ describe('Segment Model', function (): void {
 
             expect($segment->customers)->toHaveCount(1)
                 ->and($segment->customers->first()->id)->toBe($customer->id);
-        });
 
-        it('can remove customers', function (): void {
-            $segment = Segment::create([
-                'name' => 'Remove Customer ' . uniqid(),
-                'slug' => 'remove-customer-' . uniqid(),
-            ]);
-
-            $customer = Customer::create([
-                'first_name' => 'To',
-                'last_name' => 'Remove',
-                'email' => 'to-remove-' . uniqid() . '@example.com',
-                'status' => CustomerStatus::Active,
-            ]);
-
-            app(AssignCustomerToSegment::class)->execute($customer, $segment);
             app(RemoveCustomerFromSegment::class)->execute($customer, $segment);
-
-            expect($segment->fresh()->customers)->toHaveCount(0);
+            expect($segment->fresh()->customers)->toBeEmpty();
         });
+
     });
 
     describe('Helpers', function (): void {
@@ -155,17 +109,8 @@ describe('Segment Model', function (): void {
             ]);
 
             expect($auto->isAutomatic())->toBeTrue()
-                ->and($manual->isAutomatic())->toBeFalse();
-        });
-
-        it('checks if manual', function (): void {
-            $manual = Segment::create([
-                'name' => 'Manual Check ' . uniqid(),
-                'slug' => 'manual-check-' . uniqid(),
-                'is_automatic' => false,
-            ]);
-
-            expect($manual->isManual())->toBeTrue();
+                ->and($manual->isAutomatic())->toBeFalse()
+                ->and($manual->isManual())->toBeTrue();
         });
     });
 

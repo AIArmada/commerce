@@ -36,7 +36,8 @@ describe('recordDemand', function (): void {
     });
 
     it('updates existing record for same period', function (): void {
-        $this->service->recordDemand($this->product, 50, 50);
+        $first = $this->service->recordDemand($this->product, 50, 50);
+        expect($first->quantity_lost)->toBe(0);
         $record = $this->service->recordDemand($this->product, 30, 25);
 
         expect($record->quantity_demanded)->toBe(80);
@@ -67,12 +68,6 @@ describe('recordDemand', function (): void {
         );
 
         expect($record->period_type)->toBe(DemandPeriodType::Weekly);
-    });
-
-    it('handles zero lost quantity correctly', function (): void {
-        $record = $this->service->recordDemand($this->product, 50, 50);
-
-        expect($record->quantity_lost)->toBe(0);
     });
 });
 
@@ -259,6 +254,7 @@ describe('calculateDemandVariability', function (): void {
         $variability = $this->service->calculateDemandVariability($this->product, 30);
 
         expect($variability)->toBe(0.0);
+        expect($this->service->calculateTrend($this->product, 30))->toBe(0.0);
     });
 
     it('returns zero for constant demand', function (): void {
@@ -275,6 +271,7 @@ describe('calculateDemandVariability', function (): void {
         $variability = $this->service->calculateDemandVariability($this->product, 30);
 
         expect($variability)->toBe(0.0);
+        expect($this->service->calculateTrend($this->product, 30))->toBe(0.0);
     });
 });
 
@@ -338,36 +335,6 @@ describe('calculateTrend', function (): void {
         $trend = $this->service->calculateTrend($this->product, 30);
 
         expect($trend)->toBeLessThan(0);
-    });
-
-    it('returns zero for flat demand', function (): void {
-        for ($i = 0; $i < 5; $i++) {
-            InventoryDemandHistory::factory()->create([
-                'inventoryable_type' => $this->product->getMorphClass(),
-                'inventoryable_id' => $this->product->id,
-                'period_type' => DemandPeriodType::Daily,
-                'period_date' => now()->subDays($i),
-                'quantity_demanded' => 100,
-            ]);
-        }
-
-        $trend = $this->service->calculateTrend($this->product, 30);
-
-        expect($trend)->toBe(0.0);
-    });
-
-    it('returns zero for insufficient data', function (): void {
-        InventoryDemandHistory::factory()->create([
-            'inventoryable_type' => $this->product->getMorphClass(),
-            'inventoryable_id' => $this->product->id,
-            'period_type' => DemandPeriodType::Daily,
-            'period_date' => now(),
-            'quantity_demanded' => 100,
-        ]);
-
-        $trend = $this->service->calculateTrend($this->product, 30);
-
-        expect($trend)->toBe(0.0);
     });
 });
 

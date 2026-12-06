@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
 use AIArmada\Orders\Events\OrderRefunded;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateNetworkSignalRecorder;
@@ -12,77 +12,11 @@ use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-uses(SignalsTestCase::class);
-
-beforeEach(function (): void {
-    Schema::dropIfExists('orders');
-    Schema::create('orders', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('order_number')->unique();
-        $table->string('status', 50)->default('created')->index();
-        $table->nullableUuidMorphs('customer');
-        $table->nullableUuidMorphs('owner');
-        $table->string('owner_scope', 64)->default('global');
-        $table->unsignedBigInteger('subtotal')->default(0);
-        $table->unsignedBigInteger('discount_total')->default(0);
-        $table->unsignedBigInteger('shipping_total')->default(0);
-        $table->unsignedBigInteger('tax_total')->default(0);
-        $table->unsignedBigInteger('grand_total')->default(0);
-        $table->unsignedBigInteger('paid_total')->default(0);
-        $table->unsignedBigInteger('refunded_total')->default(0);
-        $table->unsignedBigInteger('pending_refunded_total')->default(0);
-        $table->string('currency', 3)->default('MYR');
-        $table->text('notes')->nullable();
-        $table->text('internal_notes')->nullable();
-        $table->jsonb('metadata')->nullable();
-        $table->timestamp('paid_at')->nullable()->index();
-        $table->timestamp('shipped_at')->nullable();
-        $table->timestamp('delivered_at')->nullable();
-        $table->timestamp('canceled_at')->nullable();
-        $table->string('cancellation_reason')->nullable();
-        $table->timestamps();
-    });
-
-    Schema::dropIfExists('checkout_sessions');
-    Schema::create('checkout_sessions', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('cart_id')->index();
-        $table->foreignUuid('customer_id')->nullable()->index();
-        $table->foreignUuid('order_id')->nullable()->index();
-        $table->string('payment_id')->nullable()->index();
-        $table->nullableUuidMorphs('owner');
-        $table->string('status')->default('pending')->index();
-        $table->string('current_step')->nullable();
-        $table->string('error_message')->nullable();
-        $table->jsonb('cart_snapshot')->nullable();
-        $table->jsonb('step_states')->nullable();
-        $table->jsonb('shipping_data')->nullable();
-        $table->jsonb('billing_data')->nullable();
-        $table->jsonb('pricing_data')->nullable();
-        $table->jsonb('discount_data')->nullable();
-        $table->jsonb('tax_data')->nullable();
-        $table->jsonb('payment_data')->nullable();
-        $table->string('payment_redirect_url', 2048)->nullable();
-        $table->unsignedSmallInteger('payment_attempts')->default(0);
-        $table->string('selected_shipping_method')->nullable();
-        $table->string('selected_payment_gateway')->nullable();
-        $table->unsignedBigInteger('subtotal')->default(0);
-        $table->unsignedBigInteger('discount_total')->default(0);
-        $table->unsignedBigInteger('shipping_total')->default(0);
-        $table->unsignedBigInteger('tax_total')->default(0);
-        $table->unsignedBigInteger('grand_total')->default(0);
-        $table->string('currency', 3)->default('MYR');
-        $table->timestamp('expires_at')->nullable()->index();
-        $table->timestamp('completed_at')->nullable();
-        $table->timestamps();
-    });
-});
+uses(SignalsCommerceTestCase::class);
 
 function lifecycleTestProperty(): TrackedProperty
 {
@@ -132,34 +66,26 @@ function lifecycleTestOrder(User $owner): Order
     return $order;
 }
 
-it('deduplicates checkout started retries while keeping completed distinct', function (): void {
+it('deduplicates both checkout lifecycle events without collapsing started and completed', function (): void {
     $owner = User::query()->firstOrFail();
     lifecycleTestProperty();
     $session = lifecycleTestSession($owner);
-
     $recorder = app(CheckoutSignalRecorder::class);
+
     $first = $recorder->recordStarted($session);
     $second = $recorder->recordStarted($session);
-    $completed = $recorder->recordCompleted($session);
 
     expect($first)->not->toBeNull()
         ->and($second->id)->toBe($first->id)
-        ->and($completed->id)->not->toBe($first->id)
+        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
+
+    $completed = $recorder->recordCompleted($session);
+    $completedRetry = $recorder->recordCompleted($session);
+
+    expect($completed->id)->not->toBe($first->id)
+        ->and($completedRetry->id)->toBe($completed->id)
         ->and($completed->event_name)->toBe('checkout.completed')
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(2);
-});
-
-it('deduplicates checkout completed retries', function (): void {
-    $owner = User::query()->firstOrFail();
-    lifecycleTestProperty();
-    $session = lifecycleTestSession($owner);
-
-    $recorder = app(CheckoutSignalRecorder::class);
-    $first = $recorder->recordCompleted($session);
-    $second = $recorder->recordCompleted($session);
-
-    expect($second->id)->toBe($first->id)
-        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 });
 
 it('deduplicates order paid retries per gateway transaction without collapsing distinct payments', function (): void {

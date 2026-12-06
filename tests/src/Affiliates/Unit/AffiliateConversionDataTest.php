@@ -10,7 +10,7 @@ use AIArmada\Affiliates\States\Active;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 
-test('AffiliateConversionData constructor sets properties', function (): void {
+test('AffiliateConversionData constructs and serializes its immutable snapshot', function (): void {
     $occurredAt = Carbon::now();
     $data = new AffiliateConversionData(
         id: '1',
@@ -50,6 +50,35 @@ test('AffiliateConversionData constructor sets properties', function (): void {
     expect($data->commissionCurrency)->toBe('USD');
     expect($data->status)->toBe('approved');
     expect($data->occurredAt)->toEqual($occurredAt->toImmutable());
+    $array = $data->toArray();
+
+    expect($array['status'])->toBe('approved');
+
+    unset($array['status']);
+
+    expect($array)->toBe([
+        'id' => '1',
+        'affiliate_id' => 'aff1',
+        'affiliate_code' => 'AFF1',
+        'subject_type' => 'event',
+        'subject_key' => 'event:1',
+        'subject_instance' => 'share',
+        'subject_title_snapshot' => 'Ramadan Night',
+        'voucher_code' => 'VOUCHER',
+        'affiliate_program_id' => null,
+        'upline_levels' => null,
+        'external_reference' => 'OUTCOME123',
+        'conversion_type' => 'registration',
+        'subtotal_minor' => 1000,
+        'value_minor' => 1200,
+        'commission_minor' => 120,
+        'commission_currency' => 'USD',
+        'occurred_at' => $occurredAt->format('c'),
+        'owner_type' => 'users',
+        'owner_id' => '11111111-1111-4111-8111-000000000016',
+        'metadata' => ['key' => 'value'],
+    ]);
+
     $occurredAt->addDay();
     expect($data->occurredAt)->not->toEqual($occurredAt);
     expect($data->ownerType)->toBe('users');
@@ -111,60 +140,6 @@ test('AffiliateConversionData projects the conversion model', function (): void 
     expect($data->ownerType)->toBe('users');
     expect($data->ownerId)->toBe('11111111-1111-4111-8111-000000000016');
     expect($data->metadata)->toBe(['key' => 'value']);
-});
-
-test('AffiliateConversionData toArray returns array representation', function (): void {
-    $occurredAt = Carbon::now();
-    $data = new AffiliateConversionData(
-        id: '1',
-        affiliateId: 'aff1',
-        affiliateCode: 'AFF1',
-        subjectType: 'event',
-        subjectKey: 'event:1',
-        subjectInstance: 'share',
-        subjectTitleSnapshot: 'Ramadan Night',
-        voucherCode: 'VOUCHER',
-        externalReference: 'OUTCOME123',
-        subtotalMinor: 1000,
-        valueMinor: 1200,
-        commissionMinor: 120,
-        commissionCurrency: 'USD',
-        conversionType: 'registration',
-        status: 'approved',
-        occurredAt: $occurredAt,
-        ownerType: 'users',
-        ownerId: '11111111-1111-4111-8111-000000000016',
-        metadata: ['key' => 'value'],
-    );
-
-    $array = $data->toArray();
-
-    expect($array['status'])->toBe('approved');
-
-    unset($array['status']);
-
-    expect($array)->toBe([
-        'id' => '1',
-        'affiliate_id' => 'aff1',
-        'affiliate_code' => 'AFF1',
-        'subject_type' => 'event',
-        'subject_key' => 'event:1',
-        'subject_instance' => 'share',
-        'subject_title_snapshot' => 'Ramadan Night',
-        'voucher_code' => 'VOUCHER',
-        'affiliate_program_id' => null,
-        'upline_levels' => null,
-        'external_reference' => 'OUTCOME123',
-        'conversion_type' => 'registration',
-        'subtotal_minor' => 1000,
-        'value_minor' => 1200,
-        'commission_minor' => 120,
-        'commission_currency' => 'USD',
-        'occurred_at' => $occurredAt->format('c'),
-        'owner_type' => 'users',
-        'owner_id' => '11111111-1111-4111-8111-000000000016',
-        'metadata' => ['key' => 'value'],
-    ]);
 });
 
 test('AffiliateConversionData toArray handles null occurredAt', function (): void {

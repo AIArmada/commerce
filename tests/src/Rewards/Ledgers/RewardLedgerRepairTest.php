@@ -488,7 +488,7 @@ it('R5 overturn acquires claims and caps and refuses incompatible or exhausted r
         ->toThrow(InvalidArgumentException::class, 'appeal-merit-override');
 });
 
-it('R5 keeps held approvals single-claim and single-cap', function (): void {
+it('R5 does not duplicate claims when approving held awards', function (): void {
     [$program, , , $memberId] = RewardLedgerFixtures::seedActiveEnrolled('repair-r5e');
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-r5e-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
@@ -512,11 +512,7 @@ it('R5 keeps held approvals single-claim and single-cap', function (): void {
 });
 
 it('R6 refuses unpublished unknown and unqualified milestones and binds published terms', function (): void {
-    [$program, $memberId] = (function (): array {
-        [$p, , , $m] = RewardLedgerFixtures::seedActiveEnrolled('repair-r6a');
-
-        return [$p, $m];
-    })();
+    [$program, , , $memberId] = RewardLedgerFixtures::seedActiveEnrolled('repair-r6a');
 
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-r6-1', $memberId, '2026-06-10T00:00:00Z'));

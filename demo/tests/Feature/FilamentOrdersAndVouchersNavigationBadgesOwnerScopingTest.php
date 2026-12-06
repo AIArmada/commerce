@@ -3,14 +3,12 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\FilamentShipping\Pages\FulfillmentQueue;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Resources\VoucherWalletResource;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\PendingPayment;
 use AIArmada\Orders\States\Processing;
-use AIArmada\Vouchers\Features\Lifecycle\States\Active;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
@@ -18,7 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('orders + vouchers filament navigation badges work for the single tenant', function (): void {
+test('fulfillment and voucher navigation badges work for the single tenant', function (): void {
     config()->set('orders.owner.enabled', true);
     config()->set('orders.owner.include_global', false);
 
@@ -88,7 +86,6 @@ test('orders + vouchers filament navigation badges work for the single tenant', 
     });
 
     OwnerContext::withOwner($owner, function (): void {
-        expect(OrderResource::getNavigationBadge())->toBe('3');
         expect(FulfillmentQueue::getNavigationBadge())->toBe('2');
 
         expect(VoucherResource::getNavigationBadge())->toBe('2');

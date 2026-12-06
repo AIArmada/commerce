@@ -9,8 +9,6 @@ use AIArmada\Customers\Models\Customer;
 use AIArmada\Customers\Policies\CustomerPolicy;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 require_once __DIR__ . '/Fixtures/CustomersTestOwner.php';
 
@@ -62,13 +60,7 @@ function createCustomerPolicyIsolationCustomer(array $attributes, ?Model $owner 
 }
 
 beforeEach(function (): void {
-    Schema::dropIfExists('test_owners');
-
-    Schema::create('test_owners', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('name');
-        $table->timestamps();
-    });
+    $this->resetUuidTestOwners();
 });
 
 it('does not allow viewing a customer outside owner scope even if user_id matches', function (): void {

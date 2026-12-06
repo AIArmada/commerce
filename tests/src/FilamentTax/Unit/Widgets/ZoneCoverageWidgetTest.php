@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentTax\Widgets\ZoneCoverageWidget;
 use AIArmada\Tax\Actions\DeleteTaxZonesAction;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('formats active zones with their rates for display', function (): void {
     TaxGeography::seed();

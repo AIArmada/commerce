@@ -201,7 +201,7 @@ describe('CompositeMatcher', function (): void {
             expect($matcher->matches($item))->toBeFalse();
         });
 
-        it('returns false when matchers list is empty', function (): void {
+        it('matches when the OR matcher list is empty', function (): void {
             $matcher = CompositeMatcher::any([]);
 
             $item = makeCompositeTestCartItem('1', 'Product', 1000);
@@ -216,16 +216,10 @@ describe('CompositeMatcher', function (): void {
 
             expect($matcher->getMatchers())->toBeEmpty();
 
-            $matcher->addMatcher(new SkuMatcher(['SKU001']));
-
-            expect($matcher->getMatchers())->toHaveCount(1);
-        });
-
-        it('returns self for chaining', function (): void {
-            $matcher = CompositeMatcher::all([]);
             $result = $matcher->addMatcher(new SkuMatcher(['SKU001']));
 
             expect($result)->toBe($matcher);
+            expect($matcher->getMatchers())->toHaveCount(1);
         });
 
         it('can chain multiple add calls', function (): void {

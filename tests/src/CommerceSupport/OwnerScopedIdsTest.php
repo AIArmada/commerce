@@ -76,6 +76,14 @@ it('filters ids to the current owner and optionally includes global rows', funct
 
     expect($ownerOnlyIds)->toEqual([(string) $ownerARecord->getKey()])
         ->and($ownerAndGlobalIds)->toEqual($expectedOwnerAndGlobalIds);
+
+    OwnerContext::withOwner($ownerA, function () use ($ownerBRecord): void {
+        expect(fn (): array => OwnerScopedIds::ensureAllowed(
+            'fixtures',
+            OwnerScopedIdsFixture::class,
+            [(string) $ownerBRecord->getKey()],
+        ))->toThrow(ValidationException::class);
+    });
 });
 
 it('requires an owner context or explicit global context for id validation', function (): void {
@@ -104,32 +112,6 @@ it('requires an owner context or explicit global context for id validation', fun
     ));
 
     expect($allowed)->toEqual([(string) $globalRecord->getKey()]);
-});
-
-it('throws a validation exception when submitted ids fall outside the current owner scope', function (): void {
-    $ownerA = User::query()->create([
-        'name' => 'Owner A',
-        'email' => 'owner-scoped-ids-throw-a@example.com',
-        'password' => 'secret',
-    ]);
-
-    $ownerB = User::query()->create([
-        'name' => 'Owner B',
-        'email' => 'owner-scoped-ids-throw-b@example.com',
-        'password' => 'secret',
-    ]);
-
-    $foreignRecord = OwnerContext::withOwner($ownerB, fn (): Model => OwnerScopedIdsFixture::query()->create([
-        'label' => 'foreign',
-    ]));
-
-    OwnerContext::withOwner($ownerA, function () use ($foreignRecord): void {
-        expect(fn (): array => OwnerScopedIds::ensureAllowed(
-            'fixtures',
-            OwnerScopedIdsFixture::class,
-            [(string) $foreignRecord->getKey()],
-        ))->toThrow(ValidationException::class);
-    });
 });
 
 final class OwnerScopedIdsFixture extends Model

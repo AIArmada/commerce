@@ -21,7 +21,7 @@ describe('ShipInventory', function (): void {
         ]);
     });
 
-    it('ships inventory and creates movement', function (): void {
+    it('ships inventory, decrements stock and dispatches its movement event', function (): void {
         Event::fake();
 
         InventoryLevel::factory()->create([
@@ -49,22 +49,11 @@ describe('ShipInventory', function (): void {
         expect($movement->note)->toBe('Shipped to customer');
         expect($movement->user_id)->toBe('018f0000-0000-7000-8000-000000000351');
 
-        Event::assertDispatched(InventoryShipped::class);
-    });
+        expect($this->item->inventoryLevels()->where('location_id', $this->location->id)->sole()->quantity_on_hand)->toBe(15);
 
-    it('decrements quantity on hand', function (): void {
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'quantity_on_hand' => 30,
-            'quantity_reserved' => 0,
-        ]);
-
-        $this->action->handle($this->item, $this->location->id, 10);
-
-        $level = $this->item->inventoryLevels()->where('location_id', $this->location->id)->first();
-        expect($level->quantity_on_hand)->toBe(20);
+        Event::assertDispatched(InventoryShipped::class, function (InventoryShipped $event): bool {
+            return $event->inventoryable->is($this->item);
+        });
     });
 
     it('throws exception when insufficient inventory', function (): void {
@@ -94,22 +83,4 @@ describe('ShipInventory', function (): void {
 
         $this->action->handle($this->item, $this->location->id, 10);
     })->throws(InsufficientInventoryException::class);
-
-    it('dispatches inventory shipped event', function (): void {
-        Event::fake();
-
-        InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'quantity_on_hand' => 50,
-            'quantity_reserved' => 0,
-        ]);
-
-        $this->action->handle($this->item, $this->location->id, 10);
-
-        Event::assertDispatched(InventoryShipped::class, function (InventoryShipped $event): bool {
-            return $event->inventoryable->is($this->item);
-        });
-    });
 });

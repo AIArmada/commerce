@@ -347,27 +347,12 @@ describe('HasSerialNumbers trait', function (): void {
             ]);
 
             expect($this->item->findSerial('UNIQUE-SN-123')->id)->toBe($serial->id);
+            expect($this->item->hasSerial('UNIQUE-SN-123'))->toBeTrue();
         });
 
         it('returns null when not found', function (): void {
             expect($this->item->findSerial('NONEXISTENT'))->toBeNull();
-        });
-    });
-
-    describe('hasSerial', function (): void {
-        it('returns true when serial exists', function (): void {
-            InventorySerial::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'serial_number' => 'CHECK-SN-999',
-            ]);
-
-            expect($this->item->hasSerial('CHECK-SN-999'))->toBeTrue();
-        });
-
-        it('returns false when serial does not exist', function (): void {
-            expect($this->item->hasSerial('MISSING'))->toBeFalse();
+            expect($this->item->hasSerial('NONEXISTENT'))->toBeFalse();
         });
     });
 

@@ -10,6 +10,7 @@ use AIArmada\Membership\Actions\RejectMembershipApplicationAction;
 use AIArmada\Membership\Contracts\MembershipApplicationNotifier;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Events\MembershipApplicationSubmitted;
+use AIArmada\Membership\Exceptions\PendingApplicationExistsException;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
@@ -32,16 +33,22 @@ beforeEach(function (): void {
 });
 
 it('creates a pending application', function (): void {
+    $meta = ['evidence_url' => 'https://example.com/proof.pdf'];
     $application = ApplyForMembershipAction::make()->handle(
         subject: $this->subject,
         user: $this->user,
         justification: 'I want to manage this entity.',
+        meta: $meta,
     );
 
     expect($application)
         ->status->toBe(ApplicationStatus::Pending)
         ->justification->toBe('I want to manage this entity.')
-        ->applicant_id->toBe($this->user->getKey());
+        ->applicant_id->toBe($this->user->getKey())
+        ->subject_type->toBe($this->subject->getMorphClass())
+        ->subject_id->toBe($this->subject->getKey());
+    expect($application->meta)->toBe($meta);
+    Event::assertDispatched(MembershipApplicationSubmitted::class);
 });
 
 it('rejects applications without justification', function (): void {
@@ -52,41 +59,6 @@ it('rejects applications without justification', function (): void {
         user: $this->user,
         justification: '',
     );
-});
-
-it('dispatches MembershipApplicationSubmitted event', function (): void {
-    ApplyForMembershipAction::make()->handle(
-        subject: $this->subject,
-        user: $this->user,
-        justification: 'Claiming this entity.',
-    );
-
-    Event::assertDispatched(MembershipApplicationSubmitted::class);
-});
-
-it('stores meta data with the application', function (): void {
-    $meta = ['evidence_url' => 'https://example.com/proof.pdf'];
-
-    $application = ApplyForMembershipAction::make()->handle(
-        subject: $this->subject,
-        user: $this->user,
-        justification: 'With evidence.',
-        meta: $meta,
-    );
-
-    expect($application->meta)->toBe($meta);
-});
-
-it('associates application with the correct subject', function (): void {
-    $application = ApplyForMembershipAction::make()->handle(
-        subject: $this->subject,
-        user: $this->user,
-        justification: 'Claiming this subject.',
-    );
-
-    expect($application)
-        ->subject_type->toBe($this->subject->getMorphClass())
-        ->subject_id->toBe($this->subject->getKey());
 });
 
 it('allows multiple applications on the same subject', function (): void {
@@ -112,24 +84,23 @@ it('allows multiple applications on the same subject', function (): void {
     expect(MembershipApplication::query()->where('subject_id', $this->subject->getKey())->count())->toBe(2);
 });
 
-it('reuses a pending application for the same subject and applicant', function (): void {
-    $first = ApplyForMembershipAction::make()->handle(
+it('rejects a pending application for the same subject and applicant', function (): void {
+    ApplyForMembershipAction::make()->handle(
         subject: $this->subject,
         user: $this->user,
         justification: 'First application.',
     );
-    $second = ApplyForMembershipAction::make()->handle(
+    expect(fn () => ApplyForMembershipAction::make()->handle(
         subject: $this->subject,
         user: $this->user,
         justification: 'Duplicate application.',
-    );
+    ))->toThrow(PendingApplicationExistsException::class);
 
-    expect($second->is($first))->toBeTrue()
-        ->and(MembershipApplication::query()
-            ->where('subject_id', $this->subject->getKey())
-            ->where('applicant_id', $this->user->getKey())
-            ->where('status', ApplicationStatus::Pending)
-            ->count())->toBe(1);
+    expect(MembershipApplication::query()
+        ->where('subject_id', $this->subject->getKey())
+        ->where('applicant_id', $this->user->getKey())
+        ->where('status', ApplicationStatus::Pending)
+        ->count())->toBe(1);
 
     Event::assertDispatchedTimes(MembershipApplicationSubmitted::class, 1);
 });
@@ -165,11 +136,11 @@ it('preserves repeated terminal applications while deduplicating pending applica
         expect($application->fresh()->status)->toBe($status);
     }
 
-    $pending = ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Another application.');
-    $duplicate = ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Repeated application.');
+    ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Another application.');
+    expect(fn () => ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Repeated application.'))
+        ->toThrow(PendingApplicationExistsException::class);
 
-    expect($duplicate->is($pending))->toBeTrue()
-        ->and(MembershipApplication::query()->where('status', ApplicationStatus::Rejected)->count())->toBe(2)
+    expect(MembershipApplication::query()->where('status', ApplicationStatus::Rejected)->count())->toBe(2)
         ->and(MembershipApplication::query()->where('status', ApplicationStatus::Cancelled)->count())->toBe(2)
         ->and(MembershipApplication::query()->where('status', ApplicationStatus::Pending)->count())->toBe(1);
 });
@@ -208,3 +179,20 @@ it('does not announce an application whose persistence is vetoed', function (): 
 
     Event::assertNotDispatched(MembershipApplicationSubmitted::class);
 });
+
+it('uses the configured application model for lifecycle writes and subject relations', function (): void {
+    config()->set('membership.models.application', ConfiguredMembershipApplication::class);
+    $savedStatuses = [];
+    ConfiguredMembershipApplication::saved(static function (ConfiguredMembershipApplication $application) use (&$savedStatuses): void {
+        $savedStatuses[] = $application->status;
+    });
+
+    $application = ApplyForMembershipAction::make()->handle($this->subject, $this->user, 'Configured application.');
+    RejectMembershipApplicationAction::make()->handle($application, $this->user);
+
+    expect($application)->toBeInstanceOf(ConfiguredMembershipApplication::class)
+        ->and($this->subject->applications()->first())->toBeInstanceOf(ConfiguredMembershipApplication::class)
+        ->and($savedStatuses)->toBe([ApplicationStatus::Pending, ApplicationStatus::Rejected]);
+});
+
+final class ConfiguredMembershipApplication extends MembershipApplication {}

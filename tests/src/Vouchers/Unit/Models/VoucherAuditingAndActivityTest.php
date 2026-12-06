@@ -9,26 +9,11 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use OwenIt\Auditing\Contracts\Auditable;
 
-it('voucher model is auditable and activity loggable', function (): void {
-    $traits = class_uses_recursive(Voucher::class);
+it('registers auditing and activity logging on voucher models', function (): void {
+    foreach ([Voucher::class, VoucherWallet::class, VoucherUsage::class] as $model) {
+        $traits = class_uses_recursive($model);
 
-    expect($traits)->toContain(HasCommerceAudit::class)
-        ->and($traits)->toContain(LogsCommerceActivity::class)
-        ->and(in_array(Auditable::class, class_implements(Voucher::class), true))->toBeTrue();
-});
-
-it('voucher wallet model is auditable and activity loggable', function (): void {
-    $traits = class_uses_recursive(VoucherWallet::class);
-
-    expect($traits)->toContain(HasCommerceAudit::class)
-        ->and($traits)->toContain(LogsCommerceActivity::class)
-        ->and(in_array(Auditable::class, class_implements(VoucherWallet::class), true))->toBeTrue();
-});
-
-it('voucher usage model is auditable and activity loggable', function (): void {
-    $traits = class_uses_recursive(VoucherUsage::class);
-
-    expect($traits)->toContain(HasCommerceAudit::class)
-        ->and($traits)->toContain(LogsCommerceActivity::class)
-        ->and(in_array(Auditable::class, class_implements(VoucherUsage::class), true))->toBeTrue();
+        expect($traits)->toContain(HasCommerceAudit::class, LogsCommerceActivity::class)
+            ->and(is_subclass_of($model, Auditable::class))->toBeTrue();
+    }
 });

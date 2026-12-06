@@ -4,15 +4,19 @@
   "owns": {
     "table:seat_maps": [
       "AIArmada\\Seating\\Features\\Maps\\Actions\\SaveSeatMap",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap"
+      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap",
+      "AIArmada\\Seating\\Features\\Maps\\Actions\\ManageSeatMapAttachment",
+      "AIArmada\\Seating\\Features\\Maps\\Actions\\CreateAdmissionSeatMap"
     ],
     "table:seat_sections": [
       "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMapDependents"
+      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMapDependents",
+      "AIArmada\\Seating\\Features\\Maps\\Actions\\CreateAdmissionSeatMap"
     ],
     "table:seats": [
       "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatSectionDependents"
+      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatSectionDependents",
+      "AIArmada\\Seating\\Features\\Maps\\Actions\\CreateAdmissionSeatMap"
     ],
     "store:seating.layout": [
       "AIArmada\\Seating\\Features\\Maps\\Persistence\\SeatMapLayoutCache"

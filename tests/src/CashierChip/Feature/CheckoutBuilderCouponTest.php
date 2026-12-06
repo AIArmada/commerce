@@ -66,7 +66,8 @@ it('distributes a checkout coupon across product lines and does not mutate the b
     $firstProducts = $purchases[$first->id()]['purchase']['products'];
     $secondProducts = $purchases[$second->id()]['purchase']['products'];
 
-    expect($purchases[$first->id()]['purchase']['total'])->toBe(500)
+    expect($first->id())->not->toBe($second->id())
+        ->and($purchases[$first->id()]['purchase']['total'])->toBe(500)
         ->and($purchases[$second->id()]['purchase']['total'])->toBe(500)
         ->and($firstProducts[0]['discount'])->toBe(500)
         ->and($firstProducts[1]['discount'])->toBe(1000)

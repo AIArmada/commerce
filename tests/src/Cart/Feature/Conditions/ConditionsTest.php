@@ -67,7 +67,7 @@ describe('Cart-Level Conditions', function (): void {
         expect(Cart::total()->getAmount())->toBe(11500);
     });
 
-    it('can remove specific conditions', function (): void {
+    it('removes a specific condition before clearing all remaining conditions', function (): void {
         Cart::add('item', 'Item', 100.00, 1);
         Cart::addTax('VAT', '10%');
         Cart::addFee('Shipping', '5.00');
@@ -76,12 +76,8 @@ describe('Cart-Level Conditions', function (): void {
 
         expect(Cart::getConditions())->toHaveCount(1);
         expect(Cart::total()->getAmount())->toBe(10500);
-    });
 
-    it('can clear all conditions', function (): void {
-        Cart::add('item', 'Item', 100.00, 1);
         Cart::addTax('VAT', '10%');
-        Cart::addFee('Shipping', '5.00');
 
         Cart::clearConditions();
 

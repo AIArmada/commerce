@@ -344,7 +344,7 @@ describe('power feature: marketplace discovery and metrics', function (): void {
 });
 
 describe('power feature: restrictions and promotions enforcement', function (): void {
-    test('country restriction blocks posting a conversion', function (): void {
+    test('does not reject conversion posting solely for an unspecified country', function (): void {
         $offer = powerOffer(['restrictions' => ['blocked_countries' => ['US']]]);
 
         expect(fn () => app(PostConversionLeg::class)->execute(

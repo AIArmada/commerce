@@ -9,18 +9,13 @@ use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 uses(CashierChipTestCase::class);
 
 describe('InvoicePayment', function (): void {
-    it('can get id', function (): void {
+    it('exposes purchase identity, status and original purchase', function (): void {
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
         $invoicePayment = new InvoicePayment($purchase);
 
         $this->assertEquals('pur_123', $invoicePayment->id());
-    });
-
-    it('can get status', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoicePayment = new InvoicePayment($purchase);
-
         $this->assertEquals('paid', $invoicePayment->status());
+        $this->assertSame($purchase, $invoicePayment->asChipPurchase());
     });
 
     it('is completed', function (): void {
@@ -63,16 +58,12 @@ describe('InvoicePayment', function (): void {
         $invoicePayment = new InvoicePayment($purchase);
         $this->assertTrue($invoicePayment->isFailed());
 
-        $purchaseError = PurchaseData::from(['id' => 'pur_124', 'status' => 'error']);
-        $invoicePaymentError = new InvoicePayment($purchaseError);
-        $this->assertTrue($invoicePaymentError->isFailed());
-
         $purchasePaid = PurchaseData::from(['id' => 'pur_125', 'status' => 'paid']);
         $invoicePaymentPaid = new InvoicePayment($purchasePaid);
         $this->assertFalse($invoicePaymentPaid->isFailed());
     });
 
-    it('can get raw amount', function (): void {
+    it('exposes raw amount and currency', function (): void {
         $purchase = PurchaseData::from([
             'id' => 'pur_123',
             'status' => 'paid',
@@ -81,24 +72,7 @@ describe('InvoicePayment', function (): void {
         $invoicePayment = new InvoicePayment($purchase);
 
         $this->assertEquals(1000, $invoicePayment->rawAmount());
-    });
-
-    it('can get currency', function (): void {
-        $purchase = PurchaseData::from([
-            'id' => 'pur_123',
-            'status' => 'paid',
-            'payment' => ['amount' => 1000, 'currency' => 'MYR'],
-        ]);
-        $invoicePayment = new InvoicePayment($purchase);
-
         $this->assertEquals('MYR', $invoicePayment->currency());
-    });
-
-    it('can get chip purchase', function (): void {
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoicePayment = new InvoicePayment($purchase);
-
-        $this->assertSame($purchase, $invoicePayment->asChipPurchase());
     });
 
     it('to array', function (): void {

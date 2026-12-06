@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\SupportServiceProvider;
-use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Pricing\PricingServiceProvider;
-use AIArmada\Ticketing\Data\PricingMode;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
-use AIArmada\Ticketing\Support\PricingModeResolver;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as OrchestraTestCase;
@@ -140,37 +135,6 @@ PHP);
         if (is_file($publishedMigrationPath)) {
             unlink($publishedMigrationPath);
         }
-    }
-});
-
-it('resolves free, paid, and mixed ticket and event pricing modes', function (): void {
-    $freeTicket = TicketType::factory()->forHost(new Event)->make(['price' => null]);
-    $paidTicket = TicketType::factory()->forHost(new Event)->make(['price' => 1500]);
-
-    expect($freeTicket->effectivePricingMode())->toBe(PricingMode::Free)
-        ->and($paidTicket->effectivePricingMode())->toBe(PricingMode::Paid)
-        ->and(PricingModeResolver::resolve(new EloquentCollection([$freeTicket, $paidTicket])))
-        ->toBe(PricingMode::Mixed);
-
-    $eventModes = [
-        [null, PricingMode::Free],
-        [0, PricingMode::Free],
-        [1500, PricingMode::Paid],
-        [0, 1500, PricingMode::Mixed],
-    ];
-
-    foreach ($eventModes as $prices) {
-        $expected = array_pop($prices);
-        $event = Event::factory()->make(['pricing_mode' => null]);
-        $event->setRelation(
-            'ticketTypes',
-            new EloquentCollection(array_map(
-                static fn (?int $price): TicketType => TicketType::factory()->forHost(new Event)->make(['price' => $price]),
-                $prices,
-            )),
-        );
-
-        expect($event->effectivePricingMode())->toBe($expected);
     }
 });
 

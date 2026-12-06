@@ -8,8 +8,8 @@ use AIArmada\Cart\Data\CartSnapshotData;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Cart\Testing\InMemoryStorage;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentVouchers\Widgets\VoucherSuggestionsWidget;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherType;
@@ -19,7 +19,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Queries\VoucherSnapshot;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
     $user = User::factory()->create();
@@ -81,7 +81,7 @@ it('applies suggestions by record key, resolving the code server-side', function
         ->and(Voucher::query()->whereKey($voucher->getKey())->exists())->toBeTrue();
 });
 
-it('resolves the cart once no matter how many candidates exist', function (): void {
+it('builds suggestion snapshots from the loaded voucher set without a second query', function (): void {
     $cart = suggestionCart();
     suggestionVoucher();
     suggestionVoucher();
@@ -93,22 +93,6 @@ it('resolves the cart once no matter how many candidates exist', function (): vo
         ->with(Mockery::on(static fn (CartSnapshotData $snapshot): bool => $snapshot->instance === $cart->instance
             && $snapshot->identifier === $cart->identifier))
         ->andReturn($live);
-    app()->instance(CartInstanceManager::class, $manager);
-
-    $widget = app(VoucherSuggestionsWidget::class);
-    $widget->record = $cart;
-
-    expect($widget->getEligibleVouchers())->not->toBeEmpty();
-});
-
-it('builds suggestion snapshots from the loaded voucher set without a second query', function (): void {
-    $cart = suggestionCart();
-    suggestionVoucher();
-    suggestionVoucher();
-
-    $live = new LiveCart(new InMemoryStorage, $cart->identifier);
-    $manager = Mockery::mock(CartInstanceManager::class);
-    $manager->shouldReceive('resolveForSnapshot')->once()->andReturn($live);
     app()->instance(CartInstanceManager::class, $manager);
 
     $widget = app(VoucherSuggestionsWidget::class);

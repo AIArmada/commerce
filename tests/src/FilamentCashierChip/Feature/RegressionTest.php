@@ -239,7 +239,7 @@ it('customer resource query does not crash when owner scoping is enabled', funct
     $owner = User::query()->create(['name' => 'A', 'email' => 'repair-r1-2@example.com']);
     regression_bindOwner($owner);
 
-    expect(CustomerResource::getEloquentQuery()->count())->toBeGreaterThanOrEqual(1);
+    expect(CustomerResource::getEloquentQuery()->whereKey($owner->getKey())->exists())->toBeTrue();
 });
 
 it('missing owner key defaults to unscoped like the domain', function (): void {
@@ -378,7 +378,7 @@ it('does not multiply tier item quantities by the subscription quantity', functi
     expect($grossMethod->invoke($revenue, $subscription->refresh()))->toBe(2000);
 });
 
-it('does not double count trialing subscriptions as active subscribers', function (): void {
+it('counts active and trialing subscriptions and groups distribution in one query', function (): void {
     $owner = User::query()->create(['name' => 'A', 'email' => 'repair-r1-5-trial@example.com']);
     regression_createSubscription($owner);
     regression_createSubscription($owner, [
@@ -392,6 +392,19 @@ it('does not double count trialing subscriptions as active subscribers', functio
 
     expect($active->invoke($widget))->toBe(1)
         ->and($trialing->invoke($widget))->toBe(1);
+
+    $widget = app(SubscriptionDistributionWidget::class);
+    $method = new ReflectionMethod(SubscriptionDistributionWidget::class, 'getDistributionData');
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $data = $method->invoke($widget);
+    $queries = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    expect($queries)->toBe(1);
+    expect($data['labels'])->toContain('Active', 'Trialing');
+    expect(array_sum($data['counts']))->toBe(2);
 });
 
 it('consolidates revenue chart monthly work into one dataset query per series', function (): void {
@@ -410,24 +423,6 @@ it('consolidates revenue chart monthly work into one dataset query per series', 
         ->and($data['labels'])->toHaveCount(12)
         ->and(array_sum($data['new_revenue']))->toBe(24)
         ->and(end($data['mrr']))->toBe(24);
-});
-
-it('distribution widget uses a single grouped query', function (): void {
-    $owner = User::query()->create(['name' => 'A', 'email' => 'repair-r1-5-dist@example.com']);
-    regression_createSubscription($owner);
-    regression_createSubscription($owner, ['chip_status' => SubscriptionStatus::Trialing]);
-
-    $widget = app(SubscriptionDistributionWidget::class);
-    $method = new ReflectionMethod(SubscriptionDistributionWidget::class, 'getDistributionData');
-
-    DB::enableQueryLog();
-    $data = $method->invoke($widget);
-    $queries = count(DB::getQueryLog());
-    DB::disableQueryLog();
-
-    expect($queries)->toBe(1);
-    expect($data['labels'])->toContain('Active', 'Trialing');
-    expect(array_sum($data['counts']))->toBe(2);
 });
 
 it('sync action dispatches the queued job instead of syncing inline', function (): void {
@@ -541,8 +536,7 @@ it('monthly normalization guards zero interval counts', function (): void {
 });
 
 it('previous churn uses the same active base as current churn', function (): void {
-    User::query()->create(['name' => 'A', 'email' => 'repair-r1-9@example.com']);
-    $owner = User::query()->where('email', 'repair-r1-9@example.com')->firstOrFail();
+    $owner = User::query()->create(['name' => 'A', 'email' => 'repair-r1-9@example.com']);
 
     regression_createSubscription($owner, [
         'chip_status' => SubscriptionStatus::Canceled,
@@ -703,15 +697,6 @@ it('subscription infolist tolerates a missing customer', function (): void {
 
     expect($entry)->not->toBeNull();
 
-    $thrown = null;
-
-    try {
-        $entry->model($subscription)->getState();
-    } catch (Throwable $e) {
-        $thrown = $e;
-    }
-
-    expect($thrown)->toBeNull();
     expect($entry->model($subscription)->getState())->toBeNull();
 });
 

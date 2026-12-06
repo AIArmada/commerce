@@ -31,22 +31,18 @@ beforeEach(function (): void {
 });
 
 test('creates a communication with minimal attributes', function (): void {
-    expect($this->communication->id)->toBeUuid();
-    expect($this->communication->direction)->toBeInstanceOf(CommunicationDirection::class);
-    expect($this->communication->direction->value)->toBe('outbound');
-    expect($this->communication->category->value)->toBe('transactional');
-    expect($this->communication->priority->value)->toBe('normal');
-    expect($this->communication->purpose)->toBe('test-purpose');
-    expect($this->communication->status->value)->toBe('draft');
-});
-
-test('casts enum attributes correctly', function (): void {
     $comm = Communication::find($this->communication->id);
 
+    expect($comm->id)->toBeUuid();
     expect($comm->direction)->toBeInstanceOf(CommunicationDirection::class);
     expect($comm->category)->toBeInstanceOf(CommunicationCategory::class);
     expect($comm->priority)->toBeInstanceOf(CommunicationPriority::class);
     expect($comm->status)->toBeInstanceOf(CommunicationStatus::class);
+    expect($comm->direction->value)->toBe('outbound');
+    expect($comm->category->value)->toBe('transactional');
+    expect($comm->priority->value)->toBe('normal');
+    expect($comm->purpose)->toBe('test-purpose');
+    expect($comm->status->value)->toBe('draft');
 });
 
 test('casts lifecycle timestamps as CarbonImmutable', function (): void {
@@ -123,7 +119,7 @@ test('has polymorphic subject relationship', function (): void {
     expect($comm->subject->id)->toBe($this->communication->id);
 });
 
-test('has many deliveries', function (): void {
+test('has many recipients and deliveries', function (): void {
     $recipient = CommunicationRecipient::create([
         'communication_id' => $this->communication->id,
         'role' => 'to',
@@ -142,14 +138,6 @@ test('has many deliveries', function (): void {
 
     expect($this->communication->deliveries)->toHaveCount(1);
     expect($this->communication->deliveries->first()->id)->toBe($delivery->id);
-});
-
-test('has many recipients', function (): void {
-    $recipient = CommunicationRecipient::create([
-        'communication_id' => $this->communication->id,
-        'role' => 'to',
-    ]);
-
     expect($this->communication->recipients)->toHaveCount(1);
     expect($this->communication->recipients->first()->id)->toBe($recipient->id);
 });

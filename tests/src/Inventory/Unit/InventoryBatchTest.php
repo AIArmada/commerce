@@ -22,28 +22,13 @@ describe('InventoryBatch', function (): void {
         ]);
     });
 
-    it('inventoryable relationship', function (): void {
+    it('exposes the inventoryable, location, movement and allocation relationships', function (): void {
         $batch = new InventoryBatch;
-        $relation = $batch->inventoryable();
-        expect($relation)->toBeInstanceOf(MorphTo::class);
-    });
 
-    it('location relationship', function (): void {
-        $batch = new InventoryBatch;
-        $relation = $batch->location();
-        expect($relation)->toBeInstanceOf(BelongsTo::class);
-    });
-
-    it('movements relationship', function (): void {
-        $batch = new InventoryBatch;
-        $relation = $batch->movements();
-        expect($relation)->toBeInstanceOf(HasMany::class);
-    });
-
-    it('allocations relationship', function (): void {
-        $batch = new InventoryBatch;
-        $relation = $batch->allocations();
-        expect($relation)->toBeInstanceOf(HasMany::class);
+        expect($batch->inventoryable())->toBeInstanceOf(MorphTo::class);
+        expect($batch->location())->toBeInstanceOf(BelongsTo::class);
+        expect($batch->movements())->toBeInstanceOf(HasMany::class);
+        expect($batch->allocations())->toBeInstanceOf(HasMany::class);
     });
 
     it('get available attribute', function (): void {
@@ -58,7 +43,7 @@ describe('InventoryBatch', function (): void {
         expect($batch->available)->toBe(80);
     });
 
-    it('get is expired attribute', function (): void {
+    it('reports expired and valid batches through both APIs', function (): void {
         $expiredBatch = InventoryBatch::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -75,9 +60,11 @@ describe('InventoryBatch', function (): void {
 
         expect($expiredBatch->is_expired)->toBeTrue();
         expect($validBatch->is_expired)->toBeFalse();
+        expect($expiredBatch->isExpired())->toBeTrue();
+        expect($validBatch->isExpired())->toBeFalse();
     });
 
-    it('get days until expiry attribute', function (): void {
+    it('reports days until expiry through both APIs', function (): void {
         $batch = InventoryBatch::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -86,28 +73,7 @@ describe('InventoryBatch', function (): void {
         ]);
 
         expect($batch->days_until_expiry)->toBe(4);
-    });
-
-    it('is expired method', function (): void {
-        $batch = InventoryBatch::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'expires_at' => now()->subDay(),
-        ]);
-
-        expect($batch->isExpired())->toBeTrue();
-    });
-
-    it('days until expiry method', function (): void {
-        $batch = InventoryBatch::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'expires_at' => now()->addDays(10),
-        ]);
-
-        expect($batch->daysUntilExpiry())->toBe(9);
+        expect($batch->daysUntilExpiry())->toBe(4);
     });
 
     it('get status enum', function (): void {
@@ -316,7 +282,7 @@ describe('InventoryBatch', function (): void {
         expect($batch->fresh()->quantity_reserved)->toBe(15);
     });
 
-    it('is expired with null expires at', function (): void {
+    it('treats a batch without expiry as non-perishable', function (): void {
         $batch = InventoryBatch::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -325,27 +291,7 @@ describe('InventoryBatch', function (): void {
         ]);
 
         expect($batch->is_expired)->toBeFalse();
-    });
-
-    it('days until expiry with null expires at', function (): void {
-        $batch = InventoryBatch::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'expires_at' => null,
-        ]);
-
         expect($batch->days_until_expiry)->toBeNull();
-    });
-
-    it('is expiring soon with null expires at', function (): void {
-        $batch = InventoryBatch::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'expires_at' => null,
-        ]);
-
         expect($batch->isExpiringSoon())->toBeFalse();
     });
 

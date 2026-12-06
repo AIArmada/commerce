@@ -6,6 +6,12 @@ namespace AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Exceptions\AlreadyMemberException;
+use AIArmada\Membership\Exceptions\InvalidInvitationException;
+use AIArmada\Membership\Exceptions\PendingApplicationConflictException;
+use AIArmada\Membership\Exceptions\PendingApplicationExistsException;
+use AIArmada\Membership\Exceptions\PendingInvitationConflictException;
+use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -108,14 +114,14 @@ abstract class MembershipRelationManager extends RelationManager
     {
         $key = $subject->getKey();
         $recordKey = $record->getKey();
-        $subjectId = $record->getAttribute('subject_id');
+        $subjectId = $record->getRawOriginal('subject_id');
 
         abort_unless(
             $subject->exists && $record->exists
             && $key !== null && (string) $key !== ''
             && $recordKey !== null && (string) $recordKey !== ''
             && $subjectId !== null && (string) $subjectId !== ''
-            && $record->getAttribute('subject_type') === $subject->getMorphClass()
+            && $record->getRawOriginal('subject_type') === $subject->getMorphClass()
             && (string) $subjectId === (string) $key,
             404,
         );
@@ -127,7 +133,17 @@ abstract class MembershipRelationManager extends RelationManager
         try {
             $mutation();
         } catch (LogicException | RuntimeException $exception) {
-            if (! in_array($exception::class, [InvalidArgumentException::class, LogicException::class, RuntimeException::class], true)) {
+            if (! in_array($exception::class, [
+                InvalidArgumentException::class,
+                LogicException::class,
+                RuntimeException::class,
+                AlreadyMemberException::class,
+                InvalidInvitationException::class,
+                PendingApplicationConflictException::class,
+                PendingApplicationExistsException::class,
+                PendingInvitationConflictException::class,
+                PendingInvitationExistsException::class,
+            ], true)) {
                 throw $exception;
             }
 

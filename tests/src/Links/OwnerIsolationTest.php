@@ -27,19 +27,22 @@ test('link reads are isolated between owners', function (): void {
     $ownerA = User::create(['name' => 'Owner A', 'email' => 'owner-a-' . uniqid() . '@example.com', 'password' => 'secret']);
     $ownerB = User::create(['name' => 'Owner B', 'email' => 'owner-b-' . uniqid() . '@example.com', 'password' => 'secret']);
 
-    OwnerContext::withOwner($ownerA, fn () => CreateLink::run([
+    $link = OwnerContext::withOwner($ownerA, fn () => CreateLink::run([
         'name' => 'Owner A link',
         'slug' => 'owner-a-link',
         'destination_url' => 'https://merchant.example/a',
     ]));
+
+    $click = OwnerContext::withOwner($ownerA, fn () => RecordLinkClick::run($link));
 
     OwnerContext::withOwner($ownerB, function (): void {
         expect(Link::query()->count())->toBe(0);
         expect(LinkClick::query()->count())->toBe(0);
     });
 
-    OwnerContext::withOwner($ownerA, function (): void {
-        expect(Link::query()->count())->toBe(1);
+    OwnerContext::withOwner($ownerA, function () use ($link, $click): void {
+        expect(Link::query()->pluck('id')->all())->toBe([$link->id])
+            ->and(LinkClick::query()->pluck('id')->all())->toBe([$click->id]);
     });
 });
 
@@ -174,6 +177,8 @@ test('subject cascade deletion never widens to global links when include-global 
     OwnerContext::withOwner(null, function () use ($delete, $link, $subjectId): void {
         expect($delete->handle((string) $link->getKey(), 'offer-link', $subjectId))->toBeTrue();
     });
+
+    expect(Link::query()->withoutOwnerScope()->whereKey($link->getKey())->exists())->toBeFalse();
 });
 
 test('tenant owners cannot detach global links even when include-global is enabled', function (): void {

@@ -110,23 +110,6 @@ it('keeps reads functional when every owner mode is disabled', function (): void
     expect($names)->toBe(['single-tenant-a', 'single-tenant-b']);
 });
 
-it('inherits enabled global owner mode for a plain HasOwner model', function (): void {
-    createOwnerScopeTables();
-
-    config()->set('commerce-support.owner.enabled', true);
-
-    $owner = Tenant::query()->create(['name' => 'Plain owner']);
-
-    OwnerContext::withOwner($owner, fn () => PlainOwnerScopedRecord::query()->create(['name' => 'owned']));
-    OwnerContext::withOwner(null, fn () => PlainOwnerScopedRecord::query()->create(['name' => 'global']));
-
-    $owned = OwnerContext::withOwner($owner, fn () => OwnerScopedQuery::apply(PlainOwnerScopedRecord::query())->pluck('name')->all());
-    $global = OwnerContext::withOwner(null, fn () => OwnerScopedQuery::apply(PlainOwnerScopedRecord::query())->pluck('name')->all());
-
-    expect($owned)->toBe(['owned'])
-        ->and($global)->toBe(['global']);
-});
-
 it('preserves custom owner tuple columns', function (): void {
     createOwnerScopeTables();
 
@@ -481,17 +464,17 @@ it('applies both native and billable ownership when both scopes are enforced', f
     CashierChip::useSubscriptionModel(ChipSubscription::class);
 
     try {
-        $matching = OwnerContext::withOwner($owner, fn () => OwnerScopedQuery::apply(ChipSubscription::query())->count());
+        $matching = OwnerContext::withOwner($owner, fn () => OwnerScopedQuery::apply(ChipSubscription::query())->pluck('id')->all());
         $mismatched = OwnerContext::withOwner($other, fn () => OwnerScopedQuery::apply(ChipSubscription::query())->count());
 
-        expect($matching)->toBe(1)
+        expect($matching)->toBe([$subscriptionId])
             ->and($mismatched)->toBe(0);
     } finally {
         CashierChip::useSubscriptionModel($originalSubscriptionModel);
     }
 });
 
-it('preserves the default global exclusion and honors explicit include-global', function (): void {
+it('inherits global owner mode, excludes global rows by default and honors explicit include-global', function (): void {
     createOwnerScopeTables();
 
     config()->set('commerce-support.owner.enabled', true);
@@ -504,6 +487,9 @@ it('preserves the default global exclusion and honors explicit include-global', 
     $default = OwnerContext::withOwner($owner, fn () => OwnerScopedQuery::apply(PlainOwnerScopedRecord::query())->pluck('name')->all());
     $withGlobal = OwnerContext::withOwner($owner, fn () => OwnerScopedQuery::apply(PlainOwnerScopedRecord::query(), null, true)->orderBy('name')->pluck('name')->all());
 
+    $global = OwnerContext::withOwner(null, fn () => OwnerScopedQuery::apply(PlainOwnerScopedRecord::query())->pluck('name')->all());
+
     expect($default)->toBe(['owned'])
-        ->and($withGlobal)->toBe(['global', 'owned']);
+        ->and($withGlobal)->toBe(['global', 'owned'])
+        ->and($global)->toBe(['global']);
 });

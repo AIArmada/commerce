@@ -32,6 +32,7 @@ describe('ChipHealthCheckCommand', function (): void {
             ->expectsOutput('🔍 CHIP API Health Check')
             ->expectsOutputToContain('Checking CHIP Collect API')
             ->expectsOutputToContain('Checking CHIP Send API')
+            ->expectsOutput('✅ All systems operational')
             ->assertExitCode(0);
     });
 
@@ -132,17 +133,6 @@ describe('ChipHealthCheckCommand', function (): void {
         $this->artisan(ChipHealthCheckCommand::class, ['--send' => true])
             ->expectsOutputToContain('✅ Service configured')
             ->expectsOutputToContain('⚠️  API connectivity issue')
-            ->assertExitCode(0);
-    });
-
-    it('shows all systems operational when all checks pass', function (): void {
-        Http::fake([
-            '*/payment_methods*' => Http::response([], 200),
-            '*/accounts' => Http::response([], 200),
-        ]);
-
-        $this->artisan(ChipHealthCheckCommand::class)
-            ->expectsOutput('✅ All systems operational')
             ->assertExitCode(0);
     });
 });

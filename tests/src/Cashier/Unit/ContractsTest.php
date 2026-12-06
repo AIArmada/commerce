@@ -20,12 +20,9 @@ uses(CashierTestCase::class);
 
 describe('Contracts', function (): void {
     describe('GatewayContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(GatewayContract::class))->toBeTrue();
-        });
-
-        it('defines required methods', function (): void {
+        it('is an interface and defines required methods', function (): void {
             $reflection = new ReflectionClass(GatewayContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('name')
@@ -39,12 +36,9 @@ describe('Contracts', function (): void {
     });
 
     describe('BillableContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(BillableContract::class))->toBeTrue();
-        });
-
-        it('defines required methods', function (): void {
+        it('is an interface and defines required methods', function (): void {
             $reflection = new ReflectionClass(BillableContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('gateway')
@@ -71,12 +65,9 @@ describe('Contracts', function (): void {
     });
 
     describe('SubscriptionContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(SubscriptionContract::class))->toBeTrue();
-        });
-
-        it('defines required methods', function (): void {
+        it('is an interface and defines required methods', function (): void {
             $reflection = new ReflectionClass(SubscriptionContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('id')
@@ -97,12 +88,9 @@ describe('Contracts', function (): void {
     });
 
     describe('SubscriptionBuilderContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(SubscriptionBuilderContract::class))->toBeTrue();
-        });
-
-        it('defines fluent builder methods', function (): void {
+        it('is an interface and defines fluent builder methods', function (): void {
             $reflection = new ReflectionClass(SubscriptionBuilderContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('price')
@@ -115,12 +103,9 @@ describe('Contracts', function (): void {
     });
 
     describe('SubscriptionItemContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(SubscriptionItemContract::class))->toBeTrue();
-        });
-
-        it('defines required methods', function (): void {
+        it('is an interface and defines required methods', function (): void {
             $reflection = new ReflectionClass(SubscriptionItemContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('id')
@@ -136,12 +121,9 @@ describe('Contracts', function (): void {
     });
 
     describe('PaymentContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(PaymentContract::class))->toBeTrue();
-        });
-
-        it('defines required methods', function (): void {
+        it('is an interface and defines required methods', function (): void {
             $reflection = new ReflectionClass(PaymentContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('id')
@@ -155,12 +137,9 @@ describe('Contracts', function (): void {
     });
 
     describe('PaymentMethodContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(PaymentMethodContract::class))->toBeTrue();
-        });
-
-        it('defines required methods', function (): void {
+        it('is an interface and defines required methods', function (): void {
             $reflection = new ReflectionClass(PaymentMethodContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('id')
@@ -177,12 +156,9 @@ describe('Contracts', function (): void {
                 ->and(method_exists(InvoiceContract::class, 'view'))->toBeFalse();
         });
 
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(InvoiceContract::class))->toBeTrue();
-        });
-
-        it('defines required methods', function (): void {
+        it('is an interface and defines required methods', function (): void {
             $reflection = new ReflectionClass(InvoiceContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('id')
@@ -197,12 +173,9 @@ describe('Contracts', function (): void {
     });
 
     describe('InvoiceLineItemContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(InvoiceLineItemContract::class))->toBeTrue();
-        });
-
-        it('defines required methods', function (): void {
+        it('is an interface and defines required methods', function (): void {
             $reflection = new ReflectionClass(InvoiceLineItemContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('id')
@@ -214,12 +187,9 @@ describe('Contracts', function (): void {
     });
 
     describe('CheckoutContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(CheckoutContract::class))->toBeTrue();
-        });
-
-        it('defines required methods', function (): void {
+        it('is an interface and defines required methods', function (): void {
             $reflection = new ReflectionClass(CheckoutContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('id')
@@ -232,12 +202,9 @@ describe('Contracts', function (): void {
     });
 
     describe('CheckoutBuilderContract', function (): void {
-        it('exists and is an interface', function (): void {
-            expect(interface_exists(CheckoutBuilderContract::class))->toBeTrue();
-        });
-
-        it('defines fluent builder methods', function (): void {
+        it('is an interface and defines fluent builder methods', function (): void {
             $reflection = new ReflectionClass(CheckoutBuilderContract::class);
+            expect($reflection->isInterface())->toBeTrue();
             $methods = array_map(fn ($m) => $m->getName(), $reflection->getMethods());
 
             expect($methods)->toContain('prices')

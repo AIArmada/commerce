@@ -4,20 +4,34 @@ declare(strict_types=1);
 
 namespace AIArmada\Seating\Features\Maps\Actions;
 
-use AIArmada\Seating\Features\Maps\Models\Seat;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use LogicException;
 
 final readonly class DeleteSeatMapDependents
 {
     public function handle(SeatMap $seatMap): void
     {
-        $seatMap->getConnection()->transaction(function () use ($seatMap): void {
+        if (! OwnerUiScope::canMutateRecord($seatMap)) {
+            throw new AuthorizationException('The seat map is not writable in the current owner scope.');
+        }
+
+        $connection = $seatMap->getConnection();
+        if ((new SeatMap)->getConnection() !== $connection || (new SeatSection)->getConnection() !== $connection) {
+            throw new LogicException('Seat-map deletion requires a shared database connection.');
+        }
+
+        $connection->transaction(function () use ($seatMap): void {
+            $seatMap = OwnerUiScope::apply(SeatMap::query(), includeGlobal: false)->whereKey($seatMap->getKey())->lockForUpdate()->firstOrFail();
+
             if (SeatMap::ownerScopeConfig()->enabled) {
                 $this->assertSameOwner($seatMap);
             }
+
+            app(SeatMapReservationGuard::class)->handle($seatMap, includeHistory: true);
 
             $sectionIds = SeatSection::query()
                 ->where('seat_map_id', $seatMap->getKey())
@@ -29,15 +43,6 @@ final readonly class DeleteSeatMapDependents
                 return;
             }
 
-            Seat::query()
-                ->whereIn('seat_section_id', $sectionIds)
-                ->orderBy('seat_section_id')
-                ->orderBy('row_number')
-                ->orderBy('column_number')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get(['id']);
-
             foreach (array_chunk($sectionIds, 500) as $chunk) {
                 $sections = SeatSection::query()
                     ->whereKey($chunk)
@@ -45,7 +50,9 @@ final readonly class DeleteSeatMapDependents
                     ->get();
 
                 foreach ($sections as $section) {
-                    $section->delete();
+                    if ($section->delete() !== true) {
+                        throw new LogicException('Seat-section deletion was cancelled.');
+                    }
                 }
             }
         });

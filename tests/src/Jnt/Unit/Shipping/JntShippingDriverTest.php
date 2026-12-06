@@ -33,66 +33,21 @@ afterEach(function (): void {
     Mockery::close();
 });
 
-describe('interface implementation', function (): void {
-    it('implements ShippingDriverInterface', function (): void {
-        expect($this->driver)->toBeInstanceOf(ShippingDriverInterface::class);
-    });
-});
-
-describe('carrier identification', function (): void {
-    it('returns correct carrier code', function (): void {
-        expect($this->driver->getCarrierCode())->toBe('jnt');
-    });
-
-    it('returns correct carrier name', function (): void {
-        expect($this->driver->getCarrierName())->toBe('J&T Express');
-    });
-});
-
-describe('capability support', function (): void {
-    it('supports rate quotes', function (): void {
-        expect($this->driver->supports(DriverCapability::RateQuotes))->toBeTrue();
-    });
-
-    it('supports label generation', function (): void {
-        expect($this->driver->supports(DriverCapability::LabelGeneration))->toBeTrue();
-    });
-
-    it('supports tracking', function (): void {
-        expect($this->driver->supports(DriverCapability::Tracking))->toBeTrue();
-    });
-
-    it('supports webhooks', function (): void {
-        expect($this->driver->supports(DriverCapability::Webhooks))->toBeTrue();
-    });
-
-    it('supports cash on delivery', function (): void {
-        expect($this->driver->supports(DriverCapability::CashOnDelivery))->toBeTrue();
-    });
-
-    it('supports batch operations', function (): void {
-        expect($this->driver->supports(DriverCapability::BatchOperations))->toBeTrue();
-    });
-
-    it('supports pickup scheduling', function (): void {
-        expect($this->driver->supports(DriverCapability::PickupScheduling))->toBeTrue();
-    });
-
-    it('does not support returns', function (): void {
-        expect($this->driver->supports(DriverCapability::Returns))->toBeFalse();
-    });
-
-    it('does not support address validation', function (): void {
-        expect($this->driver->supports(DriverCapability::AddressValidation))->toBeFalse();
-    });
-
-    it('does not support multi package', function (): void {
-        expect($this->driver->supports(DriverCapability::MultiPackage))->toBeFalse();
-    });
-
-    it('does not support international shipping', function (): void {
-        expect($this->driver->supports(DriverCapability::InternationalShipping))->toBeFalse();
-    });
+it('implements the shipping contract and advertises the expected carrier capabilities', function (): void {
+    expect($this->driver)->toBeInstanceOf(ShippingDriverInterface::class);
+    expect($this->driver->getCarrierCode())->toBe('jnt');
+    expect($this->driver->getCarrierName())->toBe('J&T Express');
+    expect($this->driver->supports(DriverCapability::RateQuotes))->toBeTrue();
+    expect($this->driver->supports(DriverCapability::LabelGeneration))->toBeTrue();
+    expect($this->driver->supports(DriverCapability::Tracking))->toBeTrue();
+    expect($this->driver->supports(DriverCapability::Webhooks))->toBeTrue();
+    expect($this->driver->supports(DriverCapability::CashOnDelivery))->toBeTrue();
+    expect($this->driver->supports(DriverCapability::BatchOperations))->toBeTrue();
+    expect($this->driver->supports(DriverCapability::PickupScheduling))->toBeTrue();
+    expect($this->driver->supports(DriverCapability::Returns))->toBeFalse();
+    expect($this->driver->supports(DriverCapability::AddressValidation))->toBeFalse();
+    expect($this->driver->supports(DriverCapability::MultiPackage))->toBeFalse();
+    expect($this->driver->supports(DriverCapability::InternationalShipping))->toBeFalse();
 });
 
 describe('available methods', function (): void {
@@ -102,15 +57,12 @@ describe('available methods', function (): void {
         expect($methods)->toHaveCount(2);
         expect($methods[0]->code)->toBe('EZ');
         expect($methods[array_key_last($methods)]->code)->toBe('EXPRESS');
-    });
-
-    it('methods have tracking available', function (): void {
-        $methods = $this->driver->getAvailableMethods();
 
         foreach ($methods as $method) {
             expect($method->trackingAvailable)->toBeTrue();
         }
     });
+
 });
 
 describe('getRates', function (): void {

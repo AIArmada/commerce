@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -34,7 +35,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 
-uses(SignalsTestCase::class);
+uses(SignalsTestCase::class, FreshPostgresSchema::class);
 
 beforeEach(function (): void {
     (new FeatureModule)->register(app());
@@ -148,7 +149,14 @@ function reportedFailures(): array
     return app(ExceptionHandler::class)->reported;
 }
 
-it('reports a malformed automatic recording and continues dispatch', function (): void {
+it('reports a malformed automatic recording, restores owner context, and continues dispatch', function (): void {
+    $before = OwnerContext::resolve();
+    $ran = false;
+
+    Event::listen(AffiliateConversionRecorded::class, function () use (&$ran): void {
+        $ran = true;
+    });
+
     Event::dispatch(new AffiliateConversionRecorded(malformedConversionData()));
 
     $failures = reportedFailures();
@@ -161,20 +169,10 @@ it('reports a malformed automatic recording and continues dispatch', function ()
             'phase' => 'recording',
         ])
         ->and($failures[0]->getPrevious())->toBeInstanceOf(InvalidArgumentException::class)
-        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
-});
-
-it('executes later listeners after a recording failure', function (): void {
-    $ran = false;
-
-    Event::listen(AffiliateConversionRecorded::class, function () use (&$ran): void {
-        $ran = true;
-    });
-
-    Event::dispatch(new AffiliateConversionRecorded(malformedConversionData()));
-
-    expect($ran)->toBeTrue()
-        ->and(reportedFailures())->toHaveCount(1);
+        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0)
+        ->and($ran)->toBeTrue()
+        ->and(OwnerContext::resolve()?->getKey())->toBe($before?->getKey())
+        ->and(OwnerContext::hasOverride())->toBeFalse();
 });
 
 it('keeps direct recorder calls strict on the same invalid source', function (): void {
@@ -226,17 +224,6 @@ it('records a later valid event after a failure', function (): void {
 
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->event_name)->toBe('affiliate.conversion.recorded')
         ->and(reportedFailures())->toHaveCount(1);
-});
-
-it('restores owner context after a failure', function (): void {
-    $before = OwnerContext::resolve();
-
-    Event::dispatch(new AffiliateConversionRecorded(malformedConversionData()));
-
-    $after = OwnerContext::resolve();
-
-    expect($after?->getKey())->toBe($before?->getKey())
-        ->and(OwnerContext::hasOverride())->toBeFalse();
 });
 
 it('rolls back only the recording attempt inside an outer transaction', function (): void {
@@ -436,8 +423,6 @@ it('dispatches normally when the exception reporter itself throws', function ():
 });
 
 it('preserves host writes in an outer transaction around a recording failure', function (): void {
-    $owner = User::query()->firstOrFail();
-
     DB::transaction(function (): void {
         Affiliate::query()->create([
             'code' => 'HOST-WRITE-ALI',

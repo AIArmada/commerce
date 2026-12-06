@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\Paid;
@@ -15,34 +15,24 @@ use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\StatusHistories
 use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\VersionsRelationManager;
 use Filament\Support\Icons\Heroicon;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
-test('doc resource has correct model and labels', function (): void {
+test('doc resource exposes its model, labels, pages and relation managers', function (): void {
     expect(DocResource::getModel())->toBe(Doc::class);
     expect(DocResource::getNavigationIcon())->toBe(Heroicon::OutlinedDocumentText);
     expect(DocResource::getRecordTitleAttribute())->toBe('doc_number');
     expect(DocResource::getNavigationLabel())->toBe('Documents');
     expect(DocResource::getModelLabel())->toBe('Document');
     expect(DocResource::getPluralModelLabel())->toBe('Documents');
-});
 
-test('doc resource has correct pages', function (): void {
-    $pages = DocResource::getPages();
-
-    expect($pages)->toHaveKey('index');
-    expect($pages)->toHaveKey('create');
-    expect($pages)->toHaveKey('view');
-    expect($pages)->toHaveKey('edit');
-});
-
-test('doc resource has correct relations', function (): void {
-    $relations = DocResource::getRelations();
-
-    expect($relations)->toContain(StatusHistoriesRelationManager::class);
-    expect($relations)->toContain(PaymentsRelationManager::class);
-    expect($relations)->toContain(EmailsRelationManager::class);
-    expect($relations)->toContain(VersionsRelationManager::class);
-    expect($relations)->toContain(ApprovalsRelationManager::class);
+    expect(DocResource::getPages())->toHaveKeys(['index', 'create', 'view', 'edit']);
+    expect(DocResource::getRelations())->toContain(
+        StatusHistoriesRelationManager::class,
+        PaymentsRelationManager::class,
+        EmailsRelationManager::class,
+        VersionsRelationManager::class,
+        ApprovalsRelationManager::class,
+    );
 });
 
 test('doc resource navigation badges count pending and overdue documents', function (): void {

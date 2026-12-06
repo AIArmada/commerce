@@ -11,23 +11,13 @@ beforeEach(function (): void {
     Relation::morphMap(['workshop' => User::class]);
 });
 
-it('casts seating_mode to SeatingMode enum', function (): void {
-    $ticketType = TicketType::factory()->forHost(ticketingHost())->create([
-        'seating_mode' => 'assigned',
-        'price' => 0,
-    ]);
-
-    expect($ticketType->seating_mode)->toBeInstanceOf(SeatingMode::class);
-    expect($ticketType->seating_mode)->toBe(SeatingMode::Assigned);
-});
-
 it('allows null seating_mode', function (): void {
     $ticketType = TicketType::factory()->forHost(ticketingHost())->create([
         'seating_mode' => null,
         'price' => 0,
     ]);
 
-    expect($ticketType->seating_mode)->toBeNull();
+    expect($ticketType->fresh()->seating_mode)->toBeNull();
 });
 
 it('allows each SeatingMode value', function (): void {
@@ -39,6 +29,6 @@ it('allows each SeatingMode value', function (): void {
             'code' => 'seat-cast-' . $i,
         ]);
 
-        expect($tt->seating_mode)->toBe($mode);
+        expect($tt->fresh()->seating_mode)->toBe($mode);
     }
 });

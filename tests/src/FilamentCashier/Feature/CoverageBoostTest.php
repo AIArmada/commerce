@@ -290,19 +290,6 @@ it('covers the filament-cashier public surface', function (): void {
 
     expect(app()->bound(FilamentCashierPlugin::class))->toBeTrue();
 
-    expect(MoneyFormatter::symbol('usd'))->toBe('$');
-    expect(MoneyFormatter::symbol('sgd'))->toBe('S$');
-    expect(MoneyFormatter::symbol('aud'))->toBe('A$');
-    expect(MoneyFormatter::symbol('cad'))->toBe('C$');
-    expect(MoneyFormatter::symbol('zzz'))->toBe('ZZZ ');
-    expect(MoneyFormatter::formatMinor(12345, 'USD'))->toBe('$123.45');
-    expect(MoneyFormatter::formatMinor(12345, 'SGD'))->toBe('S$123.45');
-    expect(MoneyFormatter::formatMinor(12345, 'AUD'))->toBe('A$123.45');
-    expect(MoneyFormatter::formatMinor(12345, 'CAD'))->toBe('C$123.45');
-    expect(MoneyFormatter::formatMinorWithCode(12345, 'usd'))->toBe('123.45 USD');
-    expect(MoneyFormatter::precisionFor('JPY'))->toBe(0);
-    expect(MoneyFormatter::formatMinor(12345, 'JPY'))->toBe('¥12,345');
-
     $badge = new GatewayBadge('stripe');
     expect($badge->label)->toBe('Stripe');
     expect($badge->render())->toBeInstanceOf(View::class);

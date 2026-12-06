@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas\VoucherInfolist;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Tables\VouchersTable;
 use AIArmada\Promotions\Models\Promotion;
@@ -20,7 +20,7 @@ use Filament\Tables\Table;
 use Illuminate\Support\Str;
 use Livewire\Component as LivewireComponent;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 if (! function_exists('filamentVouchers_makeSchemaLivewire')) {
     function filamentVouchers_makeSchemaLivewire(): LivewireComponent & HasSchemas

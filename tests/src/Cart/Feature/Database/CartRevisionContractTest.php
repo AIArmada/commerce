@@ -36,20 +36,14 @@ describe('cart revision write contract', function (): void {
         ];
     });
 
-    it('commits a creation and returns the committed revision', function (): void {
-        $revision = $this->storage->putItems('rev-create', 'default', [
-            'a' => ($this->item)('a'),
-        ], CartRevision::none());
-
-        expect($revision->cartId)->toBe($this->storage->getId('rev-create', 'default'))
-            ->and($revision->version)->toBe(1)
-            ->and($this->storage->getVersion('rev-create', 'default'))->toBe(1);
-    });
-
-    it('commits a matching expected revision and bumps the version', function (): void {
+    it('commits a creation and increments a matching expected revision', function (): void {
         $created = $this->storage->putItems('rev-bump', 'default', [
             'a' => ($this->item)('a'),
         ], CartRevision::none());
+
+        expect($created->cartId)->toBe($this->storage->getId('rev-bump', 'default'))
+            ->and($created->version)->toBe(1)
+            ->and($this->storage->getVersion('rev-bump', 'default'))->toBe(1);
 
         $updated = $this->storage->putItems('rev-bump', 'default', [
             'a' => ($this->item)('a'),

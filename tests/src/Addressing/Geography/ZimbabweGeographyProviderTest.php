@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Zimbabwe\ZimbabweGeographyProvider;
 
-it('ships 10 ISO-coded provinces with 64 districts', function (): void {
+it('ships 10 provinces and 64 districts with verified parent links', function (): void {
     $areas = app(ZimbabweGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('type', 'district');
@@ -17,11 +17,6 @@ it('ships 10 ISO-coded provinces with 64 districts', function (): void {
         ->and($byId->get('zw:province:mashonaland-east')->code)->toBe('ME')
         ->and($byId->get('zw:province:matabeleland-north')->code)->toBe('MN')
         ->and($byId->get('zw:province:midlands')->code)->toBe('MI');
-});
-
-it('pins the verified ZW tree of 1/3/7/8/9/7/7/7/7/8 districts', function (): void {
-    $areas = app(ZimbabweGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('parentSourceId', 'zw:province:bulawayo'))->toHaveCount(1)
         ->and($areas->where('parentSourceId', 'zw:province:harare'))->toHaveCount(3)

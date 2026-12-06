@@ -24,6 +24,7 @@ it('imports valid hierarchy', function (): void {
             countryCode: 'MY',
             type: 'state',
             name: 'Selangor',
+            sourcePayload: ['external_id' => 'SGR-001'],
         ),
     ]);
 
@@ -36,6 +37,8 @@ it('imports valid hierarchy', function (): void {
     expect($area)->not->toBeNull();
     expect($area->name)->toBe('Selangor');
     expect($area->slug)->toBe('selangor');
+    expect($area->source_payload)->toBe(['external_id' => 'SGR-001']);
+    expect($area->synced_at)->not->toBeNull();
 });
 
 it('dry-run creates nothing', function (): void {
@@ -76,7 +79,7 @@ it('fails missing country', function (): void {
     expect($result->failures[0]->reason)->toContain('Country not found');
 });
 
-it('fails missing parent', function (): void {
+it('fails missing parents in real imports and dry runs', function (bool $dryRun): void {
     $source = new ArrayAddressAreaSource('test', [
         new AddressAreaData(
             source: 'test',
@@ -88,46 +91,14 @@ it('fails missing parent', function (): void {
         ),
     ]);
 
-    $result = $this->action->execute($source);
+    $result = $this->action->execute($source, dryRun: $dryRun);
 
     expect($result->created)->toBe(0);
     expect($result->hasFailures())->toBeTrue();
     expect($result->failures[0]->reason)->toContain('Parent not found');
-});
+})->with([false, true]);
 
-it('upserts by source and source_id', function (): void {
-    $source = new ArrayAddressAreaSource('test', [
-        new AddressAreaData(
-            source: 'test',
-            sourceId: '1',
-            countryCode: 'MY',
-            type: 'state',
-            name: 'Selangor',
-        ),
-    ]);
-
-    $this->action->execute($source);
-
-    $source2 = new ArrayAddressAreaSource('test', [
-        new AddressAreaData(
-            source: 'test',
-            sourceId: '1',
-            countryCode: 'MY',
-            type: 'state',
-            name: 'Selangor Updated',
-        ),
-    ]);
-
-    $result = $this->action->execute($source2);
-
-    expect($result->created)->toBe(0);
-    expect($result->updated)->toBe(1);
-
-    $area = AddressArea::where('source', 'test')->where('source_id', '1')->first();
-    expect($area->name)->toBe('Selangor Updated');
-});
-
-it('keeps the area id stable when an update lands', function (): void {
+it('upserts by source and source_id while retaining the area identity', function (): void {
     $this->action->execute(new ArrayAddressAreaSource('test', [
         new AddressAreaData(
             source: 'test',
@@ -152,28 +123,11 @@ it('keeps the area id stable when an update lands', function (): void {
 
     $after = AddressArea::where('source', 'test')->where('source_id', '1')->firstOrFail();
 
-    expect($result->updated)->toBe(1)
+    expect($result->created)->toBe(0)
+        ->and($result->updated)->toBe(1)
+        ->and($after->name)->toBe('Selangor Updated')
         ->and($after->getKey())->toBe($before->getKey())
         ->and(AddressArea::where('source', 'test')->where('source_id', '1')->count())->toBe(1);
-});
-
-it('records source_payload and synced_at', function (): void {
-    $source = new ArrayAddressAreaSource('test', [
-        new AddressAreaData(
-            source: 'test',
-            sourceId: '1',
-            countryCode: 'MY',
-            type: 'state',
-            name: 'Selangor',
-            sourcePayload: ['external_id' => 'SGR-001'],
-        ),
-    ]);
-
-    $this->action->execute($source);
-
-    $area = AddressArea::where('source', 'test')->where('source_id', '1')->first();
-    expect($area->source_payload)->toBe(['external_id' => 'SGR-001']);
-    expect($area->synced_at)->not->toBeNull();
 });
 
 it('fails when updating an area would create a hierarchy cycle', function (): void {
@@ -441,25 +395,6 @@ it('preloads matching areas once for a multi-row import', function (): void {
     }
 
     expect($areaSelects)->toBe(1);
-});
-
-it('reports missing parents during dry-run', function (): void {
-    $source = new ArrayAddressAreaSource('test', [
-        new AddressAreaData(
-            source: 'test',
-            sourceId: '2',
-            countryCode: 'MY',
-            type: 'district',
-            name: 'Petaling',
-            parentSourceId: 'nonexistent',
-        ),
-    ]);
-
-    $result = $this->action->execute($source, dryRun: true);
-
-    expect($result->created)->toBe(0);
-    expect($result->hasFailures())->toBeTrue();
-    expect($result->failures[0]->reason)->toContain('Parent not found');
 });
 
 it('fails rows that exceed address_areas column limits instead of throwing', function (): void {

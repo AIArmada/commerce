@@ -2,33 +2,22 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
-
-uses(TestCase::class);
-
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentPricing\Resources\PriceListResource;
+use AIArmada\FilamentPricing\Resources\PriceListResource\RelationManagers\PricesRelationManager;
+use AIArmada\FilamentPricing\Resources\PriceListResource\RelationManagers\TiersRelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
-it('builds price list resource form schema', function (): void {
+uses(FilamentTestCase::class);
+
+it('exposes the price list administration surface', function (): void {
     $schema = PriceListResource::form(Schema::make());
+    $table = PriceListResource::table(Table::make(Mockery::mock(HasTable::class)));
 
-    expect($schema->getComponents())->not()->toBeEmpty();
-});
-
-it('builds price list resource table definition', function (): void {
-    $livewire = Mockery::mock(HasTable::class);
-
-    $table = PriceListResource::table(Table::make($livewire));
-
-    expect($table->getColumns())->not()->toBeEmpty();
-});
-
-it('defines relations and pages for price lists', function (): void {
-    expect(PriceListResource::getRelations())->not()->toBeEmpty();
-
-    $pages = PriceListResource::getPages();
-
-    expect($pages)->toHaveKeys(['index', 'create', 'view', 'edit']);
+    expect($schema->getComponents())->not->toBeEmpty()
+        ->and(array_keys($table->getColumns()))->toContain('name', 'currency', 'prices_count', 'priority', 'is_default', 'deactivated_at', 'starts_at', 'ends_at')
+        ->and(PriceListResource::getPages())->toHaveKeys(['index', 'create', 'view', 'edit'])
+        ->and(PriceListResource::getRelations())->toContain(PricesRelationManager::class, TiersRelationManager::class);
 });

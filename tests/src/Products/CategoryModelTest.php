@@ -11,25 +11,13 @@ describe('Category Model', function (): void {
     describe('Category Creation', function (): void {
         it('can create a category', function (): void {
             $category = Category::create([
-                'name' => 'Electronics',
-            ]);
-
-            expect($category)->toBeInstanceOf(Category::class)
-                ->and($category->name)->toBe('Electronics');
-        });
-
-        it('generates a slug automatically', function (): void {
-            $category = Category::create([
                 'name' => 'Home & Garden',
             ]);
 
-            expect($category->slug)->toBe('home-garden');
-        });
-
-        it('has correct default attributes', function (): void {
-            $category = Category::create(['name' => 'Default Category']);
-
-            expect($category->position)->toBe(0)
+            expect($category->refresh())->toBeInstanceOf(Category::class)
+                ->and($category->name)->toBe('Home & Garden')
+                ->and($category->slug)->toBe('home-garden')
+                ->and($category->position)->toBe(0)
                 ->and($category->visibility)->toBe('catalog')
                 ->and($category->is_featured)->toBeFalse();
         });
@@ -216,15 +204,6 @@ describe('Category Model', function (): void {
     });
 
     describe('Category Ordering', function (): void {
-        it('can order categories by position', function (): void {
-            Category::create(['name' => 'Third', 'position' => 3]);
-            Category::create(['name' => 'First', 'position' => 1]);
-            Category::create(['name' => 'Second', 'position' => 2]);
-
-            $ordered = Category::orderBy('position')->get();
-
-            expect($ordered->first()->name)->toBe('First');
-        });
 
         it('can use ordered scope', function (): void {
             Category::create(['name' => 'Z Order', 'position' => 10]);

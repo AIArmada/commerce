@@ -36,7 +36,7 @@ it('ships 32 first-level areas and 161 second-level areas with the 4 B15 cities'
         ->and($byId->get('rs:city:uzice')->parentSourceId)->toBe('rs:district:zlatibor');
 });
 
-it('links 1411 postcodes with the B15 district-to-city moves and primary flips', function (): void {
+it('links 1411 postcodes with verified delivery codes and primary attributions', function (): void {
     $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
     $source = new CsvPostalCodeSource('RS', $dir . '/serbia-postal-codes.csv', $dir . '/serbia-postal-code-areas.csv', 'aiarmada.addressing.serbia');
 
@@ -93,15 +93,6 @@ it('links 1411 postcodes with the B15 district-to-city moves and primary flips',
         ->and($primary('11189'))->toBe('rs:city_municipality:novi-beograd')
         ->and($primary('11281'))->toBe('rs:city_municipality:zemun')
         ->and($primary('11161'))->toBe('rs:city:belgrade');
-});
-
-it('fills 7 operator-confirmed delivery codes and keeps the verified attributions', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('RS', $dir . '/serbia-postal-codes.csv', $dir . '/serbia-postal-code-areas.csv', 'aiarmada.addressing.serbia');
-
-    $byCode = $source->postalCodes()->collect()->groupBy->code;
-
-    $primary = fn (string $code): string => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
     expect($primary('18101'))->toBe('rs:city:nis')
         ->and($primary('18103'))->toBe('rs:city:nis')

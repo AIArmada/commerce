@@ -34,13 +34,11 @@ use AIArmada\Rewards\RewardsServiceProvider;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
 
-test('service provider registers', function (): void {
+test('service provider registers and publishes the default config', function (): void {
     $providers = app()->getLoadedProviders();
 
     expect(isset($providers[RewardsServiceProvider::class]))->toBeTrue();
-});
 
-test('config publishes and reads correctly', function (): void {
     expect(config('rewards.database.tables.programs'))->toBe('reward_programs');
     expect(config('rewards.database.tables.payout_requests'))->toBe('reward_payout_requests');
     expect(config('rewards.owner.enabled'))->toBeTrue();
@@ -49,7 +47,7 @@ test('config publishes and reads correctly', function (): void {
     expect(config('rewards.payouts.methods'))->toBe(['manual']);
 });
 
-test('all thirty-three tables exist after migration', function (): void {
+test('migrates all thirty-three tables with UUID ownership and generic payout references', function (): void {
     $tables = config('rewards.database.tables');
 
     expect($tables)->toHaveCount(33);
@@ -57,18 +55,14 @@ test('all thirty-three tables exist after migration', function (): void {
     foreach ($tables as $key => $table) {
         expect(Schema::hasTable($table))->toBeTrue("Expected {$table} ({$key}) to exist");
     }
-});
 
-test('program table carries the uuid owner morph', function (): void {
     expect(Schema::hasColumns('reward_programs', ['owner_type', 'owner_id']))->toBeTrue();
 
     $column = collect(Schema::getColumns('reward_programs'))->firstWhere('name', 'owner_id');
 
     expect($column)->not->toBeNull()
         ->and($column['type_name'])->toBe('uuid');
-});
 
-test('payout requests use generic external refs, not affiliate columns', function (): void {
     expect(Schema::hasColumns('reward_payout_requests', [
         'external_payout_id', 'external_reference_id', 'external_provider',
     ]))->toBeTrue()

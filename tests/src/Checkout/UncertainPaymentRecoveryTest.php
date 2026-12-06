@@ -798,14 +798,18 @@ describe('uncertain attempt outcomes', function (): void {
 });
 
 describe('built-in processor exception paths', function (): void {
-    it('recovers a real CHIP processor timeout with the frozen attempt identity', function (): void {
+    it('recovers real CHIP and CashierChip processor timeouts with the frozen attempt identity', function (bool $cashierChip): void {
         config()->set('checkout.payment.retry_limit', 3);
         config()->set('chip.collect.brand_id', 'brand-chk08');
         config()->set('chip.collect.api_key', 'api-key-chk08');
         Event::fake([CheckoutFailed::class, CheckoutStepFailed::class]);
 
+        $gateway = $cashierChip ? 'cashier-chip' : 'chip';
+        $purchaseId = $cashierChip ? 'purchase_chk08_cashier_chip' : 'purchase_chk08_1';
+        $checkoutUrl = 'https://gate.chip-in.asia/checkout/' . $purchaseId;
+
         $purchase = PurchaseData::from([
-            'id' => 'purchase_chk08_1',
+            'id' => $purchaseId,
             'type' => 'purchase',
             'status' => 'created',
             'created_on' => time(),
@@ -816,7 +820,7 @@ describe('built-in processor exception paths', function (): void {
                 'currency' => 'MYR',
                 'products' => [],
             ],
-            'checkout_url' => 'https://gate.chip-in.asia/checkout/purchase_chk08_1',
+            'checkout_url' => $checkoutUrl,
         ]);
 
         $calls = 0;
@@ -836,16 +840,14 @@ describe('built-in processor exception paths', function (): void {
             });
 
         $statusMapper = new ChipPaymentStatusMapper;
-        $processor = new ChipProcessor(
-            new ChipPurchasePayloadBuilder,
-            $statusMapper,
-            new ChipRefundGateway($statusMapper),
-        );
+        $processor = $cashierChip
+            ? new CashierChipProcessor(new ChipPurchasePayloadBuilder, $statusMapper, new ChipRefundGateway($statusMapper))
+            : new ChipProcessor(new ChipPurchasePayloadBuilder, $statusMapper, new ChipRefundGateway($statusMapper));
 
         $tracker = chk08Tracker();
-        $service = chk08Service(chk08Resolver($processor), $tracker);
+        $service = chk08Service(chk08Resolver($processor, $gateway), $tracker);
 
-        $session = chk08Session('chk08-real-chip-timeout');
+        $session = chk08Session('chk08-real-' . $gateway . '-timeout', $gateway);
         $expectedKey = $session->getKey() . ':attempt:1';
 
         $first = $service->processCheckout($session);
@@ -867,7 +869,7 @@ describe('built-in processor exception paths', function (): void {
         $recovered = $service->retryPayment(chk08KeepPrepStepsValid($session->fresh()));
 
         expect($recovered->requiresRedirect())->toBeTrue()
-            ->and($recovered->redirectUrl)->toBe('https://gate.chip-in.asia/checkout/purchase_chk08_1')
+            ->and($recovered->redirectUrl)->toBe($checkoutUrl)
             ->and($calls)->toBe(2)
             ->and($keys)->toBe([$expectedKey, $expectedKey]);
 
@@ -875,9 +877,9 @@ describe('built-in processor exception paths', function (): void {
 
         expect($final->status)->toBeInstanceOf(AwaitingPayment::class)
             ->and($final->payment_attempts)->toBe(1)
-            ->and($final->payment_id)->toBe('purchase_chk08_1')
+            ->and($final->payment_id)->toBe($purchaseId)
             ->and(data_get($final->payment_data, 'payment_attempt.idempotency_key'))->toBe($expectedKey);
-    });
+    })->with(['CHIP' => [false], 'CashierChip' => [true]]);
 
     it('recovers a real Cashier processor exception through the frozen provider', function (): void {
         config()->set('checkout.payment.retry_limit', 3);
@@ -939,86 +941,5 @@ describe('built-in processor exception paths', function (): void {
         expect($final->status)->toBeInstanceOf(AwaitingPayment::class)
             ->and($final->payment_attempts)->toBe(1)
             ->and($final->payment_id)->toBe('pay_chk08_cashier');
-    });
-
-    it('recovers a real CashierChip processor exception with the frozen key', function (): void {
-        config()->set('checkout.payment.retry_limit', 3);
-        config()->set('chip.collect.brand_id', 'brand-chk08');
-        config()->set('chip.collect.api_key', 'api-key-chk08');
-        Event::fake([CheckoutFailed::class, CheckoutStepFailed::class]);
-
-        $purchase = PurchaseData::from([
-            'id' => 'purchase_chk08_cashier_chip',
-            'type' => 'purchase',
-            'status' => 'created',
-            'created_on' => time(),
-            'updated_on' => time(),
-            'client' => ['email' => 'checkout@example.com'],
-            'purchase' => [
-                'total' => 1000,
-                'currency' => 'MYR',
-                'products' => [],
-            ],
-            'checkout_url' => 'https://gate.chip-in.asia/checkout/purchase_chk08_cashier_chip',
-        ]);
-
-        $calls = 0;
-        $keys = [];
-
-        Chip::shouldReceive('createPurchase')
-            ->twice()
-            ->andReturnUsing(function (array $payload, ?string $key) use (&$calls, &$keys, $purchase): PurchaseData {
-                $calls++;
-                $keys[] = $key;
-
-                if ($calls === 1) {
-                    throw new ConnectionException('cURL error 28: Operation timed out');
-                }
-
-                return $purchase;
-            });
-
-        $statusMapper = new ChipPaymentStatusMapper;
-        $processor = new CashierChipProcessor(
-            new ChipPurchasePayloadBuilder,
-            $statusMapper,
-            new ChipRefundGateway($statusMapper),
-        );
-
-        $tracker = chk08Tracker();
-        $service = chk08Service(chk08Resolver($processor, 'cashier-chip'), $tracker);
-
-        $session = chk08Session('chk08-real-cashier-chip-timeout', 'cashier-chip');
-        $expectedKey = $session->getKey() . ':attempt:1';
-
-        $first = $service->processCheckout($session);
-
-        expect($first->success)->toBeFalse()
-            ->and($first->metadata['reconciliation'] ?? null)->toBeTrue();
-
-        $pending = $session->fresh();
-
-        expect($pending->status)->toBeInstanceOf(PaymentProcessing::class)
-            ->and($pending->payment_attempts)->toBe(1)
-            ->and(data_get($pending->payment_data, 'payment_attempt_outcome.uncertain'))->toBeTrue()
-            ->and($pending->getCompensationLog())->toBe([])
-            ->and($calls)->toBe(1);
-
-        Event::assertNotDispatched(CheckoutFailed::class);
-        Event::assertNotDispatched(CheckoutStepFailed::class);
-
-        $recovered = $service->retryPayment(chk08KeepPrepStepsValid($session->fresh()));
-
-        expect($recovered->requiresRedirect())->toBeTrue()
-            ->and($recovered->redirectUrl)->toBe('https://gate.chip-in.asia/checkout/purchase_chk08_cashier_chip')
-            ->and($calls)->toBe(2)
-            ->and($keys)->toBe([$expectedKey, $expectedKey]);
-
-        $final = $session->fresh();
-
-        expect($final->status)->toBeInstanceOf(AwaitingPayment::class)
-            ->and($final->payment_attempts)->toBe(1)
-            ->and($final->payment_id)->toBe('purchase_chk08_cashier_chip')
-            ->and(data_get($final->payment_data, 'payment_attempt.idempotency_key'))->toBe($expectedKey);
     });
 });

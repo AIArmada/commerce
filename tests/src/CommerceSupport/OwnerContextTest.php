@@ -53,19 +53,6 @@ it('resolves the current owner from the resolver and supports overrides', functi
         ->and(OwnerContext::resolve()?->getKey())->toBe($ownerA->getKey());
 });
 
-it('builds owner instances from type and id', function (): void {
-    $owner = User::query()->create([
-        'name' => 'Owner C',
-        'email' => 'owner-c@example.com',
-        'password' => 'secret',
-    ]);
-
-    $resolved = OwnerContext::fromTypeAndId($owner->getMorphClass(), $owner->getKey());
-
-    expect($resolved)->toBeInstanceOf(User::class)
-        ->and($resolved?->getKey())->toBe($owner->getKey());
-});
-
 it('returns null for null owner payloads', function (): void {
     expect(OwnerContext::fromTypeAndId(null, null))->toBeNull();
     expect(fn () => OwnerContext::fromTypeAndId(User::class, null))->toThrow(InvalidArgumentException::class);
@@ -92,10 +79,13 @@ it('resolves persisted owners from type and id or fails', function (): void {
     ]);
 
     $resolved = OwnerContext::fromTypeAndIdOrFail($owner->getMorphClass(), $owner->getKey());
+    $optional = OwnerContext::fromTypeAndId($owner->getMorphClass(), $owner->getKey());
 
     expect($resolved)->toBeInstanceOf(User::class)
         ->and($resolved?->getKey())->toBe($owner->getKey())
         ->and($resolved?->exists)->toBeTrue()
+        ->and($optional)->toBeInstanceOf(User::class)
+        ->and($optional?->getKey())->toBe($owner->getKey())
         ->and(OwnerContext::fromTypeAndIdOrFail(null, null))->toBeNull();
 });
 

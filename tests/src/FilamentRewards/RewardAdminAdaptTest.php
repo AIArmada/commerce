@@ -239,22 +239,7 @@ function recordAdminAdaptFunding(RewardProgram $program, string $currency, int $
     );
 }
 
-it('lets staff approve a held award from the awards table', function (): void {
-    $award = adminAdaptHeldAward((string) $this->staff->getKey());
-    expect($award->status)->toBe(RewardAwardStatus::Held);
-
-    Livewire::actingAs($this->staff)
-        ->test(ListRewardAwards::class)
-        ->assertCanSeeTableRecords([$award])
-        ->callTableAction('approve', $award->getKey(), data: [
-            'reason' => 'Verified contribution; releasing the hold.',
-        ])
-        ->assertHasNoTableActionErrors();
-
-    expect($award->fresh()->status)->toBe(RewardAwardStatus::Approved);
-});
-
-it('lets staff dismiss fraud without approving, and reverse approved awards', function (): void {
+it('lets staff dismiss fraud without approving, and approve and reverse held awards', function (): void {
     $suspect = adminAdaptHeldAward((string) $this->staff->getKey(), true);
     expect($suspect->status)->toBe(RewardAwardStatus::Held);
 
@@ -277,9 +262,11 @@ it('lets staff dismiss fraud without approving, and reverse approved awards', fu
     expect($suspect->fresh()->status)->toBe(RewardAwardStatus::Held);
 
     $award = adminAdaptHeldAward((string) $this->staff->getKey());
+    expect($award->status)->toBe(RewardAwardStatus::Held);
 
     Livewire::actingAs($this->staff)
         ->test(ListRewardAwards::class)
+        ->assertCanSeeTableRecords([$award])
         ->callTableAction('approve', $award->getKey(), data: [
             'reason' => 'Approved after manual review.',
         ])

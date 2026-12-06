@@ -52,10 +52,9 @@ it('reconciles permissions additively unless pruning is requested', function ():
         ->not->toContain('membership.external');
 });
 
-it('does not register a host application pivot generator', function (): void {
-    expect(Artisan::all())->not->toHaveKey('membership:make-pivot');
-});
+it('registers the canonical role reconciliation command without a host pivot generator', function (): void {
+    $commands = Artisan::all();
 
-it('registers role reconciliation through the canonical command entry point', function (): void {
-    expect(Artisan::all()['membership:sync-roles'])->toBeInstanceOf(SyncRolesCommand::class);
+    expect($commands['membership:sync-roles'])->toBeInstanceOf(SyncRolesCommand::class)
+        ->and($commands)->not->toHaveKey('membership:make-pivot');
 });

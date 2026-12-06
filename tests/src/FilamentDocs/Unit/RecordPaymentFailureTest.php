@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
@@ -13,7 +13,7 @@ use AIArmada\FilamentDocs\Actions\RecordPaymentAction;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function filamentDocs_invokeRecordPayment(Doc $record, array $data): void
 {

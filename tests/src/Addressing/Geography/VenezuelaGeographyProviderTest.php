@@ -5,10 +5,12 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Venezuela\VenezuelaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 25 L1 areas with 335 municipalities under L1 parents', function (): void {
+it('ships 25 first-level areas and 335 municipalities with verified names', function (): void {
     $areas = app(VenezuelaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
     $l1 = $areas->where('level', 1);
+
     $l2 = $areas->where('level', 2);
 
     expect($areas)->toHaveCount(360)
@@ -22,11 +24,6 @@ it('ships 25 L1 areas with 335 municipalities under L1 parents', function (): vo
         ->and($byId->get('ve:federal_dependency:dependencias-federales')->code)->toBe('W')
         ->and($byId->has('ve:municipality:heres'))->toBeFalse()
         ->and($byId->has('ve:municipality:raul-leoni'))->toBeFalse();
-});
-
-it('pins the B18 Bolívar renames', function (): void {
-    $areas = app(VenezuelaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('ve:municipality:angostura-del-orinoco')->name)->toBe('Angostura del Orinoco')
         ->and($byId->get('ve:municipality:angostura-del-orinoco')->parentSourceId)->toBe('ve:state:bolivar')

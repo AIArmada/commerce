@@ -39,16 +39,6 @@ it('normalizes voucher validation results', function (): void {
 
     $adapter = new VouchersAdapter;
 
-    if (! interface_exists(VoucherServiceInterface::class)) {
-        $result = $adapter->validateVoucher('CODE', $session);
-
-        expect($result['valid'])->toBeFalse()
-            ->and($result['message'])->toBe('Vouchers not available')
-            ->and($result['voucher'])->toBeNull();
-
-        return;
-    }
-
     $status = VoucherStatus::Active;
 
     $voucherData = new VoucherData(
@@ -576,6 +566,8 @@ it('applies percentage limits at the grand total base with snapshot parity', fun
 });
 
 it('does not resolve the voucher service when checkout has no voucher commitments', function (): void {
+    Bus::fake([RedeemCheckoutVouchersJob::class]);
+
     app()->bind(VoucherServiceInterface::class, static function (): never {
         throw new RuntimeException('Voucher service must not be resolved');
     });
@@ -595,7 +587,7 @@ it('does not resolve the voucher service when checkout has no voucher commitment
 
     $listener->handle(new CheckoutCompleted($session));
 
-    expect($session->discount_data['commitments'])->toHaveCount(1);
+    Bus::assertNotDispatched(RedeemCheckoutVouchersJob::class);
 });
 
 it('does not redeem a voucher for an incomplete checkout even when an order exists', function (): void {

@@ -22,17 +22,9 @@ describe('Product Model', function (): void {
 
             expect($product)->toBeInstanceOf(Product::class)
                 ->and($product->name)->toBe('Test Product')
-                ->and($product->price)->toBe(1000);
-        });
-
-        it('generates a slug automatically', function (): void {
-            $product = Product::create([
-                'name' => 'My Amazing Product',
-                'price' => 2000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            expect($product->slug)->toBe('my-amazing-product');
+                ->and($product->price)->toBe(1000)
+                ->and($product->slug)->toBe('test-product')
+                ->and($product->getBasePrice())->toBe(1000);
         });
 
         it('has correct default attributes', function (): void {
@@ -50,7 +42,6 @@ describe('Product Model', function (): void {
                 ->and($product->supports_variants)->toBeFalse()
                 ->and($product->tracks_inventory)->toBeTrue();
         });
-
     });
 
     describe('Product Status', function (): void {
@@ -68,33 +59,9 @@ describe('Product Model', function (): void {
             ]);
 
             expect($active->isActive())->toBeTrue()
-                ->and($draft->isActive())->toBeFalse();
-        });
-
-        it('can check if product is draft', function (): void {
-            $draft = Product::create([
-                'name' => 'Draft Product',
-                'price' => 1000,
-                'status' => ProductStatus::Draft,
-            ]);
-
-            expect($draft->isDraft())->toBeTrue();
-        });
-
-        it('can check if product is visible', function (): void {
-            $active = Product::create([
-                'name' => 'Visible Product',
-                'price' => 1000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $draft = Product::create([
-                'name' => 'Hidden Product',
-                'price' => 1000,
-                'status' => ProductStatus::Draft,
-            ]);
-
-            expect($active->isVisible())->toBeTrue()
+                ->and($draft->isActive())->toBeFalse()
+                ->and($draft->isDraft())->toBeTrue()
+                ->and($active->isVisible())->toBeTrue()
                 ->and($draft->isVisible())->toBeFalse();
         });
 
@@ -293,6 +260,8 @@ describe('Product Model', function (): void {
             ]);
 
             expect($product->getFormattedPrice())->toContain('10.50');
+            expect($product->getPriceAsMoney())->toBeInstanceOf(Money::class)
+                ->and($product->getPriceAsMoney()->getAmount())->toBe(1050);
         });
 
         it('formats price using the product currency', function (): void {
@@ -306,27 +275,6 @@ describe('Product Model', function (): void {
             ]);
 
             expect($product->getFormattedPrice())->toContain('$');
-        });
-
-        it('can format compare price', function (): void {
-            $product = Product::create([
-                'name' => 'Compare Price Product',
-                'price' => 800,
-                'compare_price' => 1000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            expect($product->getFormattedComparePrice())->toContain('10.00');
-        });
-
-        it('returns null for formatted compare price when not set', function (): void {
-            $product = Product::create([
-                'name' => 'No Compare Price',
-                'price' => 1000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            expect($product->getFormattedComparePrice())->toBeNull();
         });
 
         it('can format cost', function (): void {
@@ -350,18 +298,6 @@ describe('Product Model', function (): void {
             expect($product->getFormattedCost())->toBeNull();
         });
 
-        it('can get price as Money object', function (): void {
-            $product = Product::create([
-                'name' => 'Money Object Product',
-                'price' => 1000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            $money = $product->getPriceAsMoney();
-
-            expect($money)->toBeInstanceOf(Money::class);
-        });
-
         it('can check if product has discount', function (): void {
             $discounted = Product::create([
                 'name' => 'Discounted Product',
@@ -377,29 +313,13 @@ describe('Product Model', function (): void {
             ]);
 
             expect($discounted->hasDiscount())->toBeTrue()
-                ->and($noDiscount->hasDiscount())->toBeFalse();
+                ->and($noDiscount->hasDiscount())->toBeFalse()
+                ->and($discounted->getDiscountPercentage())->toBe(20.0)
+                ->and($noDiscount->getDiscountPercentage())->toBeNull()
+                ->and($discounted->getFormattedComparePrice())->toContain('10.00')
+                ->and($noDiscount->getFormattedComparePrice())->toBeNull();
         });
 
-        it('can calculate discount percentage', function (): void {
-            $product = Product::create([
-                'name' => 'Sale Product',
-                'price' => 800,
-                'compare_price' => 1000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            expect($product->getDiscountPercentage())->toBe(20.0);
-        });
-
-        it('returns null for discount percentage when no discount', function (): void {
-            $product = Product::create([
-                'name' => 'No Discount Product',
-                'price' => 1000,
-                'status' => ProductStatus::Active,
-            ]);
-
-            expect($product->getDiscountPercentage())->toBeNull();
-        });
     });
 
     describe('Product Profit Margin', function (): void {
@@ -453,14 +373,14 @@ describe('Product Model', function (): void {
             Product::create(['name' => 'Draft', 'price' => 1000, 'status' => ProductStatus::Draft]);
             Product::create(['name' => 'Archived', 'price' => 1000, 'status' => ProductStatus::Archived]);
 
-            expect(Product::active()->count())->toBeGreaterThanOrEqual(1);
+            expect(Product::active()->pluck('name')->all())->toContain('Active')->not->toContain('Draft', 'Archived');
         });
 
         it('can filter featured products', function (): void {
             Product::create(['name' => 'Featured', 'price' => 1000, 'status' => ProductStatus::Active, 'is_featured' => true]);
             Product::create(['name' => 'Not Featured', 'price' => 1000, 'status' => ProductStatus::Active, 'is_featured' => false]);
 
-            expect(Product::featured()->count())->toBeGreaterThanOrEqual(1);
+            expect(Product::featured()->pluck('name')->all())->toContain('Featured')->not->toContain('Not Featured');
         });
 
         it('can filter visible products', function (): void {
@@ -477,7 +397,7 @@ describe('Product Model', function (): void {
                 'visibility' => ProductVisibility::Hidden,
             ]);
 
-            expect(Product::visible()->count())->toBeGreaterThanOrEqual(1);
+            expect(Product::visible()->pluck('name')->all())->toContain('Visible Catalog')->not->toContain('Hidden');
         });
 
         it('can filter searchable products', function (): void {
@@ -494,14 +414,14 @@ describe('Product Model', function (): void {
                 'visibility' => ProductVisibility::Individual,
             ]);
 
-            expect(Product::searchable()->count())->toBeGreaterThanOrEqual(1);
+            expect(Product::searchable()->pluck('name')->all())->toContain('Searchable')->not->toContain('Not Searchable');
         });
 
         it('can filter by type', function (): void {
             Product::create(['name' => 'Digital', 'price' => 1000, 'type' => ProductType::Digital]);
             Product::create(['name' => 'Physical', 'price' => 1000, 'type' => ProductType::Simple]);
 
-            expect(Product::ofType(ProductType::Digital)->count())->toBeGreaterThanOrEqual(1);
+            expect(Product::ofType(ProductType::Digital)->pluck('name')->all())->toContain('Digital')->not->toContain('Physical');
         });
 
         it('can filter by category', function (): void {
@@ -512,7 +432,7 @@ describe('Product Model', function (): void {
 
             Product::create(['name' => 'No Category', 'price' => 1000]);
 
-            expect(Product::inCategory($category)->count())->toBeGreaterThanOrEqual(1);
+            expect(Product::inCategory($category)->pluck('name')->all())->toContain('In Category')->not->toContain('No Category');
         });
 
         it('can filter by price range', function (): void {
@@ -520,7 +440,7 @@ describe('Product Model', function (): void {
             Product::create(['name' => 'Mid', 'price' => 1000]);
             Product::create(['name' => 'Expensive', 'price' => 5000]);
 
-            expect(Product::priceRange(400, 1500)->count())->toBeGreaterThanOrEqual(2);
+            expect(Product::priceRange(400, 1500)->pluck('name')->all())->toContain('Cheap', 'Mid')->not->toContain('Expensive');
         });
     });
 
@@ -619,11 +539,6 @@ describe('Product Model', function (): void {
     });
 
     describe('Priceable Interface', function (): void {
-        it('can get base price', function (): void {
-            $product = Product::create(['name' => 'Base Price', 'price' => 2000]);
-
-            expect($product->getBasePrice())->toBe(2000);
-        });
 
         it('can get compare price', function (): void {
             $product = Product::create(['name' => 'Compare', 'price' => 800, 'compare_price' => 1000]);
@@ -688,5 +603,4 @@ describe('Product Model', function (): void {
                 ->and($inventoryTrackedDigital->hasStock(1))->toBeFalse();
         });
     });
-
 });

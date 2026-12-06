@@ -11,9 +11,7 @@ use AIArmada\CommerceSupport\SupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Illuminate\Cache\CacheServiceProvider;
 use Illuminate\Database\DatabaseServiceProvider;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Events\EventServiceProvider;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Slim boot for addressing database tests.
@@ -56,32 +54,13 @@ abstract class AddressingDatabaseTestCase extends AddressingGeographyTestCase
         parent::defineDatabaseMigrations();
 
         $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/commerce-support');
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/users');
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/addressing');
     }
 
     protected function setUp(): void
     {
         parent::setUp();
-
-        Schema::dropIfExists('users');
-        Schema::create('users', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('password');
-            $table->timestamps();
-        });
-
-        Schema::dropIfExists('test_owners');
-        Schema::create('test_owners', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->timestamps();
-        });
-
-        Schema::dropIfExists('test_models');
-        Schema::create('test_models', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->timestamps();
-        });
 
         $owner = User::query()->create([
             'name' => 'Default Owner',

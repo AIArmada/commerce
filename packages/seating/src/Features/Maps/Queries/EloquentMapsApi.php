@@ -245,8 +245,15 @@ final readonly class EloquentMapsApi implements MapsApi
 
     public function lockSection(string $sectionId): ?SeatSectionSnapshot
     {
+        $mapId = SeatSection::query()->whereKey($sectionId)->value('seat_map_id');
+
+        if (! is_string($mapId) || $this->lockActiveMap($mapId) === null) {
+            return null;
+        }
+
         $section = SeatSection::query()
             ->whereKey($sectionId)
+            ->where('seat_map_id', $mapId)
             ->lockForUpdate()
             ->first();
 

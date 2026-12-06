@@ -8,62 +8,29 @@ use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
 use Akaunting\Money\Money;
 
 describe('CartItem LineItemInterface implementation', function (): void {
-    it('implements LineItemInterface', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
-            name: 'Test Product',
-            price: 5000,
-            quantity: 2,
-        );
-
-        expect($item)->toBeInstanceOf(LineItemInterface::class);
-    });
-
-    it('returns line item id', function (): void {
+    it('exposes identity, quantity and exact money through the line item contract', function (): void {
         $item = new CartItem(
             id: 'product-123',
-            name: 'Test Product',
-            price: 5000,
-            quantity: 1,
-        );
-
-        expect($item->getLineItemId())->toBe('product-123');
-    });
-
-    it('returns line item name', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
             name: 'Awesome Widget',
-            price: 5000,
-            quantity: 1,
-        );
-
-        expect($item->getLineItemName())->toBe('Awesome Widget');
-    });
-
-    it('returns line item price as Money', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
-            name: 'Test Product',
-            price: 5000,
-            quantity: 2,
-        );
-
-        $price = $item->getLineItemPrice();
-
-        expect($price)->toBeInstanceOf(Money::class)
-            ->and($price->getAmount())->toBe(5000);
-    });
-
-    it('returns line item quantity', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
-            name: 'Test Product',
             price: 5000,
             quantity: 3,
         );
 
-        expect($item->getLineItemQuantity())->toBe(3);
+        expect($item)->toBeInstanceOf(LineItemInterface::class)
+            ->and($item->getLineItemId())->toBe('product-123')
+            ->and($item->getLineItemName())->toBe('Awesome Widget')
+            ->and($item->getLineItemQuantity())->toBe(3)
+            ->and($item->getLineItemPrice())->toBeInstanceOf(Money::class)
+            ->and($item->getLineItemPrice()->getAmount())->toBe(5000)
+            ->and($item->getLineItemSubtotal())->toBeInstanceOf(Money::class)
+            ->and($item->getLineItemSubtotal()->getAmount())->toBe(15000)
+            ->and($item->getLineItemTotal())->toBeInstanceOf(Money::class)
+            ->and($item->getLineItemTotal()->getAmount())->toBe(15000)
+            ->and($item->getLineItemDiscount())->toBeInstanceOf(Money::class)
+            ->and($item->getLineItemDiscount()->getAmount())->toBe(0)
+            ->and($item->getLineItemTaxPercent())->toBe(0.0)
+            ->and($item->getLineItemCategory())->toBeNull()
+            ->and($item->getLineItemSku())->toBe('product-123');
     });
 
     it('returns line item discount as Money', function (): void {
@@ -86,20 +53,6 @@ describe('CartItem LineItemInterface implementation', function (): void {
 
         expect($discountAmount)->toBeInstanceOf(Money::class)
             ->and($discountAmount->getAmount())->toEqual(1000);
-    });
-
-    it('returns zero discount when no discount conditions', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
-            name: 'Test Product',
-            price: 5000,
-            quantity: 1,
-        );
-
-        $discount = $item->getLineItemDiscount();
-
-        expect($discount)->toBeInstanceOf(Money::class)
-            ->and($discount->getAmount())->toBe(0);
     });
 
     it('returns line item tax percent from condition', function (): void {
@@ -131,31 +84,6 @@ describe('CartItem LineItemInterface implementation', function (): void {
         );
 
         expect($item->getLineItemTaxPercent())->toBe(8.0);
-    });
-
-    it('returns zero tax percent when not set', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
-            name: 'Test Product',
-            price: 5000,
-            quantity: 1,
-        );
-
-        expect($item->getLineItemTaxPercent())->toBe(0.0);
-    });
-
-    it('returns line item subtotal as Money', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
-            name: 'Test Product',
-            price: 5000,
-            quantity: 3,
-        );
-
-        $subtotal = $item->getLineItemSubtotal();
-
-        expect($subtotal)->toBeInstanceOf(Money::class)
-            ->and($subtotal->getAmount())->toBe(15000);
     });
 
     it('returns line item subtotal with the specified discount application', function (string $application, int $expected): void {
@@ -194,17 +122,6 @@ describe('CartItem LineItemInterface implementation', function (): void {
         expect($item->getLineItemCategory())->toBe('electronics');
     });
 
-    it('returns null category when not set', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
-            name: 'Test Product',
-            price: 5000,
-            quantity: 1,
-        );
-
-        expect($item->getLineItemCategory())->toBeNull();
-    });
-
     it('returns line item metadata', function (): void {
         $item = new CartItem(
             id: 'product-123',
@@ -233,17 +150,6 @@ describe('CartItem LineItemInterface implementation', function (): void {
         expect($item->getLineItemSku())->toBe('SKU-12345');
     });
 
-    it('returns item id as sku when not set', function (): void {
-        $item = new CartItem(
-            id: 'product-xyz',
-            name: 'Test Product',
-            price: 5000,
-            quantity: 1,
-        );
-
-        expect($item->getLineItemSku())->toBe('product-xyz');
-    });
-
     it('returns line item description from attributes', function (): void {
         $item = new CartItem(
             id: 'product-1',
@@ -266,19 +172,5 @@ describe('CartItem LineItemInterface implementation', function (): void {
         );
 
         expect($item->getLineItemImageUrl())->toBe('https://example.com/image.jpg');
-    });
-
-    it('returns line item total as alias', function (): void {
-        $item = new CartItem(
-            id: 'product-1',
-            name: 'Test Product',
-            price: 3000,
-            quantity: 4,
-        );
-
-        $total = $item->getLineItemTotal();
-
-        expect($total)->toBeInstanceOf(Money::class)
-            ->and($total->getAmount())->toBe(12000);
     });
 });

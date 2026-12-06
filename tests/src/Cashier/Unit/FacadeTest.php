@@ -2,44 +2,23 @@
 
 declare(strict_types=1);
 
-use AIArmada\Cashier\Contracts\GatewayContract;
+use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Cashier\Facades\Cashier;
+use AIArmada\Cashier\GatewayManager;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 
 uses(CashierTestCase::class);
 
-describe('Cashier Facade', function (): void {
-    it('proxies gateway method to manager', function (): void {
-        $gateway = Cashier::gateway('stripe');
+it('delegates gateway operations through the resolved facade manager', function (): void {
+    $manager = app(GatewayManager::class);
 
-        expect($gateway)->toBeInstanceOf(GatewayContract::class)
-            ->and($gateway->name())->toBe('stripe');
-    });
-
-    it('proxies getDefaultDriver method', function (): void {
-        $default = Cashier::getDefaultDriver();
-
-        expect($default)->toBe('stripe');
-    });
-
-    it('proxies supportedGateways method', function (): void {
-        $gateways = Cashier::supportedGateways();
-
-        expect($gateways)->toContain('stripe')
-            ->and($gateways)->toContain('chip');
-    });
-
-    it('proxies supportsGateway method', function (): void {
-        expect(Cashier::supportsGateway('stripe'))->toBeTrue()
-            ->and(Cashier::supportsGateway('chip'))->toBeTrue()
-            ->and(Cashier::supportsGateway('paypal'))->toBeFalse();
-    });
-
-    it('proxies getGatewayConfig method', function (): void {
-        $config = Cashier::getGatewayConfig('stripe');
-
-        expect($config)->toBeArray()
-            ->and($config)->toHaveKey('driver')
-            ->and($config['driver'])->toBe('stripe');
-    });
+    expect(Cashier::getFacadeRoot())->toBe($manager)
+        ->and(Cashier::gateway('stripe'))->toBeInstanceOf(StripeGateway::class)
+        ->and(Cashier::gateway('stripe'))->toBe($manager->gateway('stripe'))
+        ->and(Cashier::getDefaultDriver())->toBe('stripe')
+        ->and(Cashier::supportedGateways())->toContain('stripe', 'chip')
+        ->and(Cashier::supportsGateway('stripe'))->toBeTrue()
+        ->and(Cashier::supportsGateway('chip'))->toBeTrue()
+        ->and(Cashier::supportsGateway('paypal'))->toBeFalse()
+        ->and(Cashier::getGatewayConfig('stripe')['driver'])->toBe('stripe');
 });

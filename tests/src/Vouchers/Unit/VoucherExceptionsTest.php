@@ -7,38 +7,17 @@ use AIArmada\Vouchers\Exceptions\VoucherExpiredException;
 use AIArmada\Vouchers\Exceptions\VoucherNotFoundException;
 use AIArmada\Vouchers\Exceptions\VoucherUsageLimitException;
 
-it('can create invalid voucher exceptions', function (): void {
-    $exception = InvalidVoucherException::notActive('TEST10');
-    expect($exception)->toBeInstanceOf(InvalidVoucherException::class)
-        ->and($exception->getMessage())->toBe("Voucher 'TEST10' is not active.");
-
-    $exception = InvalidVoucherException::notStarted('TEST10');
-    expect($exception)->toBeInstanceOf(InvalidVoucherException::class)
-        ->and($exception->getMessage())->toBe("Voucher 'TEST10' is not yet available.");
-
-    $exception = InvalidVoucherException::minCartValue('TEST10', '100.00');
-    expect($exception)->toBeInstanceOf(InvalidVoucherException::class)
-        ->and($exception->getMessage())->toBe("Voucher 'TEST10' requires a minimum cart value of 100.00.");
-});
-
-it('can create voucher expired exception', function (): void {
-    $exception = VoucherExpiredException::withCode('TEST10');
-    expect($exception)->toBeInstanceOf(VoucherExpiredException::class)
-        ->and($exception->getMessage())->toBe("Voucher 'TEST10' has expired.");
-});
-
-it('can create voucher not found exception', function (): void {
-    $exception = VoucherNotFoundException::withCode('TEST10');
-    expect($exception)->toBeInstanceOf(VoucherNotFoundException::class)
-        ->and($exception->getMessage())->toBe("Voucher with code 'TEST10' not found.");
-});
-
-it('can create voucher usage limit exception', function (): void {
-    $exception = VoucherUsageLimitException::globalLimit('TEST10');
-    expect($exception)->toBeInstanceOf(VoucherUsageLimitException::class)
-        ->and($exception->getMessage())->toBe("Voucher 'TEST10' has reached its usage limit.");
-
-    $exception = VoucherUsageLimitException::userLimit('TEST10');
-    expect($exception)->toBeInstanceOf(VoucherUsageLimitException::class)
-        ->and($exception->getMessage())->toBe("You have already used voucher 'TEST10' the maximum number of times.");
+it('preserves typed voucher exceptions and their public messages', function (): void {
+    foreach ([
+        [InvalidVoucherException::notActive('TEST10'), InvalidVoucherException::class, "Voucher 'TEST10' is not active."],
+        [InvalidVoucherException::notStarted('TEST10'), InvalidVoucherException::class, "Voucher 'TEST10' is not yet available."],
+        [InvalidVoucherException::minCartValue('TEST10', '100.00'), InvalidVoucherException::class, "Voucher 'TEST10' requires a minimum cart value of 100.00."],
+        [VoucherExpiredException::withCode('TEST10'), VoucherExpiredException::class, "Voucher 'TEST10' has expired."],
+        [VoucherNotFoundException::withCode('TEST10'), VoucherNotFoundException::class, "Voucher with code 'TEST10' not found."],
+        [VoucherUsageLimitException::globalLimit('TEST10'), VoucherUsageLimitException::class, "Voucher 'TEST10' has reached its usage limit."],
+        [VoucherUsageLimitException::userLimit('TEST10'), VoucherUsageLimitException::class, "You have already used voucher 'TEST10' the maximum number of times."],
+    ] as [$exception, $type, $message]) {
+        expect($exception)->toBeInstanceOf($type)
+            ->and($exception->getMessage())->toBe($message);
+    }
 });

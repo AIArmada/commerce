@@ -18,18 +18,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('uses the core owner configuration without adapter mutation', function (): void {
-    config()->set('cart.owner.enabled', true);
-    config()->set('cart.owner.include_global', true);
-
-    $provider = new FilamentCartServiceProvider(app());
-    $provider->packageBooted();
-
-    expect(config('cart.owner.enabled'))->toBeTrue();
-    expect(config('cart.owner.include_global'))->toBeTrue();
-    expect(config('filament-cart.owner.enabled'))->toBeNull();
-});
-
 it('uses core owner configuration for snapshot owner scope', function (): void {
     config()->set('cart.owner.enabled', true);
     config()->set('cart.owner.include_global', true);
@@ -40,6 +28,7 @@ it('uses core owner configuration for snapshot owner scope', function (): void {
 
     expect(config('cart.owner.enabled'))->toBeTrue();
     expect(config('cart.owner.include_global'))->toBeTrue();
+    expect(config('filament-cart.owner.enabled'))->toBeNull();
     expect(config('cart.owner.auto_assign_on_create'))->toBeFalse();
     expect(CartSnapshot::ownerScopeConfig()->enabled)->toBeTrue();
     expect(CartSnapshot::ownerScopeConfig()->includeGlobal)->toBeTrue();

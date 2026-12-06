@@ -23,31 +23,7 @@ test('creates a template', function (): void {
     expect($template->status->value)->toBe('draft');
 });
 
-test('template has versions', function (): void {
-    $template = (new CommunicationTemplate)->forceFill([
-        'key' => 'welcome-email',
-        'name' => 'Welcome Email',
-        'category' => 'mail',
-        'status' => TemplateStatus::Published,
-    ]);
-    $template->save();
-
-    $version = CommunicationTemplateVersion::create([
-        'template_id' => $template->id,
-        'version' => 1,
-        'channel' => 'mail',
-        'locale' => 'en',
-        'subject' => 'Welcome!',
-        'content_text' => 'Hello {{name}}!',
-        'checksum' => hash('sha256', 'Hello {{name}}!'),
-    ]);
-
-    expect($template->versions)->toHaveCount(1);
-    expect($template->versions->first()->id)->toBe($version->id);
-    expect($version->version)->toBe(1);
-});
-
-test('template versions track full content', function (): void {
+test('template relates to versions with full content', function (): void {
     $template = (new CommunicationTemplate)->forceFill([
         'key' => 'welcome-email',
         'name' => 'Welcome Email',
@@ -67,6 +43,9 @@ test('template versions track full content', function (): void {
         'payload' => ['author' => 'admin'],
     ]);
 
+    expect($template->versions)->toHaveCount(1);
+    expect($template->versions->first()->id)->toBe($version->id);
+    expect($version->version)->toBe(1);
     expect($version->subject)->toBe('Welcome!');
     expect($version->content_text)->toBe('Hello {{name}}!');
     expect($version->channel)->toBe('mail');

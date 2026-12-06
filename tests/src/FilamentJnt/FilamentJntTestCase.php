@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\FilamentJnt;
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 
-abstract class FilamentJntTestCase extends TestCase
+abstract class FilamentJntTestCase extends FilamentTestCase
 {
     protected function defineEnvironment($app): void
     {

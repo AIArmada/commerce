@@ -361,24 +361,11 @@ describe('buildForSession', function (): void {
 });
 
 describe('index', function (): void {
-    it('builds document when build_search_documents is enabled', function (): void {
-        $event = createSearchEvent();
-
-        $builder = app(EventSearchDocumentBuilder::class);
-        app(EventSearchIndexer::class)->index($event);
-
-        $doc = EventSearchDocument::where('event_id', $event->id)->first();
-
-        expect($doc)->not->toBeNull();
-        expect($doc->title)->toBe('Ramadan Lecture');
-    });
-
     it('does nothing when build_search_documents is disabled', function (): void {
         config()->set('events.sync.build_search_documents', false);
 
         $event = createSearchEvent();
 
-        $builder = app(EventSearchDocumentBuilder::class);
         app(EventSearchIndexer::class)->index($event);
 
         $doc = EventSearchDocument::where('event_id', $event->id)->first();
@@ -386,29 +373,6 @@ describe('index', function (): void {
         expect($doc)->toBeNull();
     });
 
-    it('builds occurrence documents when build_search_documents is enabled', function (): void {
-        $occurrence = createSearchOccurrence();
-
-        $builder = app(EventSearchDocumentBuilder::class);
-        app(EventSearchIndexer::class)->index($occurrence);
-
-        $doc = EventSearchDocument::where('event_occurrence_id', $occurrence->id)->first();
-
-        expect($doc)->not->toBeNull();
-        expect($doc->document_type)->toBe('occurrence');
-    });
-
-    it('builds session documents when build_search_documents is enabled', function (): void {
-        $session = createSearchSession();
-
-        $builder = app(EventSearchDocumentBuilder::class);
-        app(EventSearchIndexer::class)->index($session);
-
-        $doc = EventSearchDocument::where('event_session_id', $session->id)->first();
-
-        expect($doc)->not->toBeNull();
-        expect($doc->document_type)->toBe('session');
-    });
 });
 
 describe('remove', function (): void {

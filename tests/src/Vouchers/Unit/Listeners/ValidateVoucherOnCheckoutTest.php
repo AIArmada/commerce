@@ -36,10 +36,7 @@ function createCartForListenerTest(array $metadata = []): Cart
  */
 function createCheckoutEvent(Cart $cart): object
 {
-    return new class($cart)
-    {
-        public function __construct(public readonly Cart $cart) {}
-    };
+    return (object) ['cart' => $cart];
 }
 
 /**
@@ -47,10 +44,7 @@ function createCheckoutEvent(Cart $cart): object
  */
 function createEventWithoutCart(): object
 {
-    return new class
-    {
-        public string $type = 'checkout.started';
-    };
+    return (object) ['type' => 'checkout.started'];
 }
 
 /**
@@ -58,10 +52,7 @@ function createEventWithoutCart(): object
  */
 function createEventWithInvalidCart(): object
 {
-    return new class
-    {
-        public string $cart = 'not-a-cart';
-    };
+    return (object) ['cart' => 'not-a-cart'];
 }
 
 /**
@@ -81,58 +72,31 @@ afterEach(function (): void {
 });
 
 describe('ValidateVoucherOnCheckout Handle', function (): void {
-    it('does nothing when event has no cart', function (): void {
-        $event = createEventWithoutCart();
+    it('does not validate events without a usable cart', function (object $event): void {
+        $manager = Mockery::mock(CartManagerInterface::class);
+        $manager->shouldReceive('getById')->never();
+        app()->instance(CartManagerInterface::class, $manager);
+
+        mockValidateVoucherCode()->shouldReceive('validate')->never();
 
         app(ValidateVoucherOnCheckout::class)->handle($event);
+    })->with([
+        'missing cart' => [createEventWithoutCart()],
+        'invalid cart' => [createEventWithInvalidCart()],
+    ]);
 
-        expect(true)->toBeTrue();
-    });
+    it('preserves cart metadata when no vouchers need validation', function (array $metadata, ?array $expected): void {
+        $cart = createCartForListenerTest($metadata);
 
-    it('does nothing when cart property is not Cart instance', function (): void {
-        $event = createEventWithInvalidCart();
+        mockValidateVoucherCode()->shouldReceive('validate')->never();
 
-        app(ValidateVoucherOnCheckout::class)->handle($event);
+        app(ValidateVoucherOnCheckout::class)->handle(createCheckoutEvent($cart));
 
-        expect(true)->toBeTrue();
-    });
-
-    it('does nothing when no voucher codes in cart', function (): void {
-        $cart = createCartForListenerTest();
-        $event = createCheckoutEvent($cart);
-
-        app(ValidateVoucherOnCheckout::class)->handle($event);
-
-        expect($cart->getMetadata('voucher_codes'))->toBeNull();
-    });
-
-    it('does nothing when voucher codes array is empty', function (): void {
-        $cart = createCartForListenerTest(['voucher_codes' => []]);
-        $event = createCheckoutEvent($cart);
-
-        app(ValidateVoucherOnCheckout::class)->handle($event);
-
-        expect($cart->getMetadata('voucher_codes'))->toBe([]);
-    });
-
-    it('keeps valid voucher codes', function (): void {
-        $cart = createCartForListenerTest(['voucher_codes' => ['VALID1', 'VALID2']]);
-        $event = createCheckoutEvent($cart);
-
-        $mock = mockValidateVoucherCode();
-        $mock->shouldReceive('validate')
-            ->with('VALID1', $cart)
-            ->once()
-            ->andReturn(VoucherValidationResult::valid());
-        $mock->shouldReceive('validate')
-            ->with('VALID2', $cart)
-            ->once()
-            ->andReturn(VoucherValidationResult::valid());
-
-        app(ValidateVoucherOnCheckout::class)->handle($event);
-
-        expect($cart->getMetadata('voucher_codes'))->toBe(['VALID1', 'VALID2']);
-    });
+        expect($cart->getMetadata('voucher_codes'))->toBe($expected);
+    })->with([
+        'absent codes' => [[], null],
+        'empty codes' => [['voucher_codes' => []], []],
+    ]);
 
     it('removes invalid voucher codes', function (): void {
         $cart = createCartForListenerTest(['voucher_codes' => ['VALID', 'EXPIRED', 'INVALID']]);
@@ -236,7 +200,7 @@ describe('ValidateVoucherOnCheckout Block Mode', function (): void {
             ->andReturn(VoucherValidationResult::invalid('Voucher has expired'));
 
         expect(fn () => app(ValidateVoucherOnCheckout::class)->handle($event))
-            ->toThrow(VoucherValidationException::class);
+            ->toThrow(VoucherValidationException::class, 'EXPIRED');
     });
 
     it('does not throw when all vouchers valid in block mode', function (): void {
@@ -276,7 +240,11 @@ describe('ValidateVoucherOnCheckout Block Mode', function (): void {
             app(ValidateVoucherOnCheckout::class)->handle($event);
             $this->fail('Expected VoucherValidationException');
         } catch (VoucherValidationException $e) {
-            expect($e)->toBeInstanceOf(VoucherValidationException::class);
+            expect($e->getInvalidVouchers())->toBe([
+                'EXPIRED1' => 'First expired',
+                'EXPIRED2' => 'Second expired',
+            ])
+                ->and($cart->getMetadata('voucher_codes'))->toBe(['VALID']);
         }
     });
 });
@@ -307,21 +275,6 @@ describe('ValidateVoucherOnCheckout Non-Block Mode', function (): void {
 });
 
 describe('ValidateVoucherOnCheckout Edge Cases', function (): void {
-    it('handles single voucher code', function (): void {
-        $cart = createCartForListenerTest(['voucher_codes' => ['SINGLE']]);
-        $event = createCheckoutEvent($cart);
-
-        $mock = mockValidateVoucherCode();
-        $mock->shouldReceive('validate')
-            ->with('SINGLE', $cart)
-            ->once()
-            ->andReturn(VoucherValidationResult::valid());
-
-        app(ValidateVoucherOnCheckout::class)->handle($event);
-
-        expect($cart->getMetadata('voucher_codes'))->toBe(['SINGLE']);
-    });
-
     it('handles many voucher codes', function (): void {
         $codes = ['CODE1', 'CODE2', 'CODE3', 'CODE4', 'CODE5'];
         $cart = createCartForListenerTest(['voucher_codes' => $codes]);

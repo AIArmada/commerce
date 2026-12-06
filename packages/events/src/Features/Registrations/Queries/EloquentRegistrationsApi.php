@@ -48,6 +48,28 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         return $registration instanceof EventRegistration ? $this->summary($registration) : null;
     }
 
+    public function offlineAdmissionForOrder(string $eventId, string $orderId, string $orderType): ?RegistrationSummary
+    {
+        $registrationClass = ModelResolver::registrationClass();
+        $rows = $registrationClass::query()
+            ->where('event_id', $eventId)
+            ->where('external_order_id', $orderId)
+            ->where('external_order_type', $orderType)
+            ->where('source', 'offline_admission')
+            ->whereNull('parent_registration_id')
+            ->orderBy('id')
+            ->limit(2)
+            ->get();
+
+        if ($rows->count() !== 1) {
+            return null;
+        }
+
+        $registration = $rows->first();
+
+        return $registration instanceof EventRegistration ? $this->summary($registration) : null;
+    }
+
     public function forOrder(string $orderId, string $orderType, ?array $registrationIds = null): array
     {
         $registrationClass = ModelResolver::registrationClass();

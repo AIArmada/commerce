@@ -103,21 +103,15 @@ describe('InventoryDemandHistory', function (): void {
             expect($forItem)->toHaveCount(3);
         });
 
-        it('filters daily records', function (): void {
+        it('filters the three period types independently', function (): void {
             $daily = InventoryDemandHistory::daily()->get();
 
             expect($daily)->toHaveCount(1);
             expect($daily->first()->period_type)->toBe(DemandPeriodType::Daily);
-        });
-
-        it('filters weekly records', function (): void {
             $weekly = InventoryDemandHistory::weekly()->get();
 
             expect($weekly)->toHaveCount(1);
             expect($weekly->first()->period_type)->toBe(DemandPeriodType::Weekly);
-        });
-
-        it('filters monthly records', function (): void {
             $monthly = InventoryDemandHistory::monthly()->get();
 
             expect($monthly)->toHaveCount(1);

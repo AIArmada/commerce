@@ -2,15 +2,19 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
-
-uses(TestCase::class);
-
+use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentTax\Resources\TaxExemptionResource;
 use AIArmada\FilamentTax\Widgets\ExpiringExemptionsWidget;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
+use Illuminate\Support\Facades\DB;
 
-it('queries only exemptions expiring within 30 days', function (): void {
+uses(FilamentTestCase::class);
+
+it('uses the same expiring exemption scope for the widget and cached navigation badge', function (): void {
+    config()->set('tax.owner.enabled', false);
     config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
 
     TaxExemption::query()->delete();
@@ -65,9 +69,27 @@ it('queries only exemptions expiring within 30 days', function (): void {
 
     $query = $method->invoke($widget);
 
+    expect($query->getEagerLoads())->toHaveKey('exemptable');
+
     $results = $query->get();
 
     expect($results)
         ->toHaveCount(1)
         ->and($results->first()?->id)->toBe($expiringSoon->id);
+
+    OwnerCache::forget(OwnerContext::resolve(), 'filament-tax.nav-badge.expiring-exemptions');
+
+    try {
+        expect(TaxExemptionResource::getNavigationBadge())->toBe('1')
+            ->and(TaxExemptionResource::getNavigationBadgeColor())->toBe('warning');
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        expect(TaxExemptionResource::getNavigationBadge())->toBe('1')
+            ->and(DB::getQueryLog())->toBeEmpty();
+    } finally {
+        DB::disableQueryLog();
+        OwnerCache::forget(OwnerContext::resolve(), 'filament-tax.nav-badge.expiring-exemptions');
+    }
 });

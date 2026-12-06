@@ -13,7 +13,7 @@ describe('HandleUserLoginAttempt Coverage Tests', function (): void {
         session()->forget(HandleUserLoginAttempt::PRE_LOGIN_SESSION_KEY);
     });
 
-    it('stashes the pre-login session id in the guest session', function (): void {
+    it('stashes the pre-login session id only in the guest session', function (): void {
         expect(Auth::check())->toBeFalse();
 
         $credentials = ['email' => 'test@example.com', 'password' => 'password'];
@@ -21,7 +21,8 @@ describe('HandleUserLoginAttempt Coverage Tests', function (): void {
 
         $this->listener->handle($event);
 
-        expect(session(HandleUserLoginAttempt::PRE_LOGIN_SESSION_KEY))->toBe(session()->getId());
+        expect(session(HandleUserLoginAttempt::PRE_LOGIN_SESSION_KEY))->toBe(session()->getId())
+            ->and(Cache::getStore()->get('cart.migration.' . hash('sha256', 'test@example.com')))->toBeNull();
     });
 
     it('stashes regardless of credential shape', function (): void {
@@ -43,15 +44,5 @@ describe('HandleUserLoginAttempt Coverage Tests', function (): void {
         $this->listener->handle($event);
 
         expect(session(HandleUserLoginAttempt::PRE_LOGIN_SESSION_KEY))->toBeNull();
-    });
-
-    it('does not leak the session id into shared cache', function (): void {
-        expect(Auth::check())->toBeFalse();
-
-        $event = new Attempting('web', ['email' => 'test@example.com', 'password' => 'password'], false);
-
-        $this->listener->handle($event);
-
-        expect(Cache::getStore()->get('cart.migration.' . hash('sha256', 'test@example.com')))->toBeNull();
     });
 });

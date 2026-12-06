@@ -8,7 +8,9 @@ use AIArmada\Events\Contracts\EventAdministrativeCheckIn;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Features\Attendance\Actions\DefaultEventAdministrativeCheckIn;
 use AIArmada\Events\Features\Attendance\Actions\DefaultEventCheckInService;
+use AIArmada\Events\Features\Attendance\Actions\DeleteAttendanceScopeDependents;
 use AIArmada\Events\Features\Attendance\Api\AttendanceApi;
+use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceDeletion;
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Attendance\Models\EventHeadcountLog;
 use AIArmada\Events\Features\Attendance\Models\EventWalkIn;
@@ -27,6 +29,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(EventCheckInService::class, DefaultEventCheckInService::class);
         $app->bind(EventAdministrativeCheckIn::class, DefaultEventAdministrativeCheckIn::class);
 
+        $app->bind(ParticipantAttendanceDeletion::class, DeleteAttendanceScopeDependents::class);
         $app->bind(AttendanceApi::class, EloquentAttendanceApi::class);
     }
 

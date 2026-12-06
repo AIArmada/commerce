@@ -25,38 +25,20 @@ beforeEach(function (): void {
 
 describe('InventorySerialHistory', function (): void {
     describe('relationships', function (): void {
-        it('belongs to serial', function (): void {
-            $history = InventorySerialHistory::create([
-                'serial_id' => $this->serial->id,
-                'event_type' => SerialEventType::Received->value,
-                'occurred_at' => CarbonImmutable::now(),
-            ]);
-
-            expect($history->serial)->toBeInstanceOf(InventorySerial::class);
-            expect($history->serial->id)->toBe($this->serial->id);
-        });
-
-        it('belongs to from location', function (): void {
-            $history = InventorySerialHistory::create([
-                'serial_id' => $this->serial->id,
-                'event_type' => SerialEventType::Transferred->value,
-                'from_location_id' => $this->location->id,
-                'occurred_at' => CarbonImmutable::now(),
-            ]);
-
-            expect($history->fromLocation)->toBeInstanceOf(InventoryLocation::class);
-            expect($history->fromLocation->id)->toBe($this->location->id);
-        });
-
-        it('belongs to to location', function (): void {
+        it('resolves the serial and both transfer locations', function (): void {
             $toLocation = InventoryLocation::factory()->create();
             $history = InventorySerialHistory::create([
                 'serial_id' => $this->serial->id,
                 'event_type' => SerialEventType::Transferred->value,
+                'from_location_id' => $this->location->id,
                 'to_location_id' => $toLocation->id,
                 'occurred_at' => CarbonImmutable::now(),
-            ]);
+            ])->refresh();
 
+            expect($history->serial)->toBeInstanceOf(InventorySerial::class);
+            expect($history->serial->id)->toBe($this->serial->id);
+            expect($history->fromLocation)->toBeInstanceOf(InventoryLocation::class);
+            expect($history->fromLocation->id)->toBe($this->location->id);
             expect($history->toLocation)->toBeInstanceOf(InventoryLocation::class);
             expect($history->toLocation->id)->toBe($toLocation->id);
         });

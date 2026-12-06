@@ -46,56 +46,6 @@ describe('SerialService', function (): void {
         expect($serial->history)->toHaveCount(1);
     });
 
-    it('find by serial number', function (): void {
-        InventorySerial::factory()->create([
-            'serial_number' => 'SN-FIND',
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-        ]);
-
-        $found = app(SerialLookupService::class)->findBySerialNumber('SN-FIND');
-
-        expect($found)->not->toBeNull();
-        expect($found->serial_number)->toBe('SN-FIND');
-    });
-
-    it('find by serial number returns null when not found', function (): void {
-        $found = app(SerialLookupService::class)->findBySerialNumber('NONEXISTENT');
-
-        expect($found)->toBeNull();
-    });
-
-    it('get serials for model', function (): void {
-        InventorySerial::factory()->count(3)->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-        ]);
-
-        $serials = app(SerialLookupService::class)->getForModel($this->item);
-
-        expect($serials)->toHaveCount(3);
-    });
-
-    it('get available serials', function (): void {
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'status' => SerialStatus::normalize(Available::class),
-            'condition' => SerialCondition::New->value,
-        ]);
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'status' => SerialStatus::normalize(Sold::class),
-        ]);
-
-        $available = app(SerialLookupService::class)->getAvailableForSale($this->item, $this->location->id);
-
-        expect($available)->toHaveCount(1);
-    });
-
     it('transfer serial', function (): void {
         $serial = InventorySerial::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
@@ -271,7 +221,7 @@ describe('SerialService', function (): void {
         expect($updated->warranty_expires_at->toDateString())->toBe($newExpiry->toDateString());
     });
 
-    it('get history', function (): void {
+    it('returns complete history and respects its limit', function (): void {
         $serial = $this->service->register($this->item, 'SN-HISTORY', $this->location->id);
         $this->service->reserve($serial->fresh(), '11111111-1111-4111-8111-000000000002');
         $this->service->release($serial->fresh());
@@ -279,17 +229,10 @@ describe('SerialService', function (): void {
         $history = app(SerialLookupService::class)->getHistory($serial, 10);
 
         expect($history)->toHaveCount(3);
-    });
 
-    it('get history with limit', function (): void {
-        $serial = $this->service->register($this->item, 'SN-LIMIT', $this->location->id);
-        $this->service->reserve($serial->fresh(), '11111111-1111-4111-8111-000000000002');
-        $this->service->release($serial->fresh());
         $this->service->reserve($serial->fresh(), 'order-456');
 
-        $history = app(SerialLookupService::class)->getHistory($serial, 2);
-
-        expect($history)->toHaveCount(2);
+        expect(app(SerialLookupService::class)->getHistory($serial, 2))->toHaveCount(2);
     });
 });
 

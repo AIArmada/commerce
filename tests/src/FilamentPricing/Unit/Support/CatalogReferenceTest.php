@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentPricing\Support\CatalogReference;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Illuminate\Validation\ValidationException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('accepts catalog references that are visible in the current owner scope', function (): void {
     config()->set('products.owner.enabled', true);
@@ -29,7 +29,9 @@ it('accepts catalog references that are visible in the current owner scope', fun
     ]);
 
     expect($checked[0]['priceable_type'])->toBe(Product::class)
-        ->and($checked[1]['tierable_type'])->toBe(Variant::class);
+        ->and($checked[0]['priceable_id'])->toBe((string) $product->getKey())
+        ->and($checked[1]['tierable_type'])->toBe(Variant::class)
+        ->and($checked[1]['tierable_id'])->toBe((string) $variant->getKey());
 });
 
 it('rejects non-catalog morph types', function (): void {

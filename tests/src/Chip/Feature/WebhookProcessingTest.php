@@ -39,13 +39,13 @@ describe('ProcessChipWebhook', function (): void {
         }
     });
 
-    it('dispatches PurchaseCreated event', function (): void {
+    it('dispatches the expected purchase event', function (string $eventType, string $status, string $eventClass): void {
         $payload = [
-            'event_type' => 'purchase.created',
+            'event_type' => $eventType,
             'type' => 'purchase',
             'id' => '11111111-1111-4111-8111-000000000001',
             'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'created',
+            'status' => $status,
             'is_test' => true,
             'purchase' => ['total' => 10000, 'currency' => 'MYR'],
             'client' => ['email' => 'test@example.com'],
@@ -60,8 +60,19 @@ describe('ProcessChipWebhook', function (): void {
         $processor = new ProcessChipWebhook($webhookCall);
         $processor->handle();
 
-        Event::assertDispatched(PurchaseCreated::class);
-    });
+        Event::assertDispatched($eventClass);
+    })->with([
+        ['purchase.created', 'created', PurchaseCreated::class],
+        ['purchase.paid', 'paid', PurchasePaid::class],
+        ['purchase.cancelled', 'cancelled', PurchaseCancelled::class],
+        ['purchase.payment_failure', 'error', PurchasePaymentFailure::class],
+        ['purchase.hold', 'hold', PurchaseHold::class],
+        ['purchase.captured', 'paid', PurchaseCaptured::class],
+        ['purchase.released', 'released', PurchaseReleased::class],
+        ['purchase.preauthorized', 'preauthorized', PurchasePreauthorized::class],
+        ['purchase.pending_execute', 'pending_execute', PurchasePendingExecute::class],
+        ['purchase.recurring_token_deleted', 'paid', PurchaseRecurringTokenDeleted::class],
+    ]);
 
     it('processes an identical webhook delivery only once', function (): void {
         $payload = [
@@ -112,78 +123,6 @@ describe('ProcessChipWebhook', function (): void {
         Event::assertDispatchedTimes(PurchasePaid::class, 2);
     });
 
-    it('dispatches PurchasePaid event', function (): void {
-        $payload = [
-            'event_type' => 'purchase.paid',
-            'type' => 'purchase',
-            'id' => '11111111-1111-4111-8111-000000000001',
-            'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'paid',
-            'is_test' => true,
-            'purchase' => ['total' => 10000, 'currency' => 'MYR'],
-            'client' => ['email' => 'test@example.com'],
-        ];
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PurchasePaid::class);
-    });
-
-    it('dispatches PurchaseCancelled event', function (): void {
-        $payload = [
-            'event_type' => 'purchase.cancelled',
-            'type' => 'purchase',
-            'id' => '11111111-1111-4111-8111-000000000001',
-            'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'cancelled',
-            'is_test' => true,
-            'purchase' => ['total' => 10000, 'currency' => 'MYR'],
-            'client' => ['email' => 'test@example.com'],
-        ];
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PurchaseCancelled::class);
-    });
-
-    it('dispatches PurchasePaymentFailure event', function (): void {
-        $payload = [
-            'event_type' => 'purchase.payment_failure',
-            'type' => 'purchase',
-            'id' => '11111111-1111-4111-8111-000000000001',
-            'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'error',
-            'is_test' => true,
-            'purchase' => ['total' => 10000, 'currency' => 'MYR'],
-            'client' => ['email' => 'test@example.com'],
-        ];
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PurchasePaymentFailure::class);
-    });
-
     it('does not dispatch for unknown event types', function (): void {
         $payload = [
             'event_type' => 'unknown.event',
@@ -204,8 +143,8 @@ describe('ProcessChipWebhook', function (): void {
         Event::assertNotDispatched(PurchaseCreated::class);
     });
 
-    it('dispatches PayoutSuccess event', function (): void {
-        $payload = WebhookFactory::payoutSuccess(['id' => '11111111-1111-4111-8111-000000000012']);
+    it('dispatches the matching payout event', function (string $factory, string $id, string $eventClass): void {
+        $payload = WebhookFactory::{$factory}(['id' => $id]);
 
         $webhookCall = WebhookCall::create([
             'name' => Webhook::WEBHOOK_NAME,
@@ -213,137 +152,14 @@ describe('ProcessChipWebhook', function (): void {
             'payload' => $payload,
         ]);
 
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
+        (new ProcessChipWebhook($webhookCall))->handle();
 
-        Event::assertDispatched(PayoutSuccess::class);
-    });
-
-    it('dispatches PayoutFailed event', function (): void {
-        $payload = WebhookFactory::payoutFailed(['id' => '11111111-1111-4111-8111-000000000013']);
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PayoutFailed::class);
-    });
-
-    it('dispatches PayoutPending event', function (): void {
-        $payload = WebhookFactory::payoutPending(['id' => '11111111-1111-4111-8111-000000000014']);
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PayoutPending::class);
-    });
-
-    it('dispatches PurchaseHold event', function (): void {
-        $payload = [
-            'event_type' => 'purchase.hold',
-            'type' => 'purchase',
-            'id' => '11111111-1111-4111-8111-000000000001',
-            'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'hold',
-            'is_test' => true,
-            'purchase' => ['total' => 10000, 'currency' => 'MYR'],
-            'client' => ['email' => 'test@example.com'],
-        ];
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PurchaseHold::class);
-    });
-
-    it('dispatches PurchaseCaptured event', function (): void {
-        $payload = [
-            'event_type' => 'purchase.captured',
-            'type' => 'purchase',
-            'id' => '11111111-1111-4111-8111-000000000001',
-            'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'paid',
-            'is_test' => true,
-            'purchase' => ['total' => 10000, 'currency' => 'MYR'],
-            'client' => ['email' => 'test@example.com'],
-        ];
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PurchaseCaptured::class);
-    });
-
-    it('dispatches PurchaseReleased event', function (): void {
-        $payload = [
-            'event_type' => 'purchase.released',
-            'type' => 'purchase',
-            'id' => '11111111-1111-4111-8111-000000000001',
-            'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'released',
-            'is_test' => true,
-            'purchase' => ['total' => 10000, 'currency' => 'MYR'],
-            'client' => ['email' => 'test@example.com'],
-        ];
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PurchaseReleased::class);
-    });
-
-    it('dispatches PurchasePreauthorized event', function (): void {
-        $payload = [
-            'event_type' => 'purchase.preauthorized',
-            'type' => 'purchase',
-            'id' => '11111111-1111-4111-8111-000000000001',
-            'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'preauthorized',
-            'is_test' => true,
-            'purchase' => ['total' => 10000, 'currency' => 'MYR'],
-            'client' => ['email' => 'test@example.com'],
-        ];
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PurchasePreauthorized::class);
-    });
+        Event::assertDispatched($eventClass);
+    })->with([
+        ['payoutSuccess', '11111111-1111-4111-8111-000000000012', PayoutSuccess::class],
+        ['payoutFailed', '11111111-1111-4111-8111-000000000013', PayoutFailed::class],
+        ['payoutPending', '11111111-1111-4111-8111-000000000014', PayoutPending::class],
+    ]);
 
     it('dispatches PaymentRefunded event', function (): void {
         $payload = [
@@ -556,54 +372,6 @@ describe('ProcessChipWebhook', function (): void {
             ->and($purchase->refund_amount_minor)->toBe(10000)
             ->and($purchase->refundable_amount)->toBe(0)
             ->and($purchase->refunded_at)->not->toBeNull();
-    });
-
-    it('dispatches PurchasePendingExecute event', function (): void {
-        $payload = [
-            'event_type' => 'purchase.pending_execute',
-            'type' => 'purchase',
-            'id' => '11111111-1111-4111-8111-000000000001',
-            'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'pending_execute',
-            'is_test' => true,
-            'purchase' => ['total' => 10000, 'currency' => 'MYR'],
-            'client' => ['email' => 'test@example.com'],
-        ];
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PurchasePendingExecute::class);
-    });
-
-    it('dispatches PurchaseRecurringTokenDeleted event', function (): void {
-        $payload = [
-            'event_type' => 'purchase.recurring_token_deleted',
-            'type' => 'purchase',
-            'id' => '11111111-1111-4111-8111-000000000001',
-            'brand_id' => '11111111-1111-4111-8111-000000000005',
-            'status' => 'paid',
-            'is_test' => true,
-            'purchase' => ['total' => 10000, 'currency' => 'MYR'],
-            'client' => ['email' => 'test@example.com'],
-        ];
-
-        $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'payload' => $payload,
-        ]);
-
-        $processor = new ProcessChipWebhook($webhookCall);
-        $processor->handle();
-
-        Event::assertDispatched(PurchaseRecurringTokenDeleted::class);
     });
 
     describe('extractPurchase', function (): void {

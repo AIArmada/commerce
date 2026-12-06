@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\RelationManagers\ItemsRelationManager;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\RelationManagers\EventsRelationManager;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\RelationManagers\ItemsRelationManager as ShipmentItemsRelationManager;
@@ -58,25 +58,12 @@ if (! function_exists('filamentShipping_makeSchemaLivewire')) {
     }
 }
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 describe('RatesRelationManager', function (): void {
-    it('can be instantiated', function (): void {
-        $manager = new RatesRelationManager;
-
-        expect($manager)->toBeInstanceOf(RatesRelationManager::class);
-    });
-
-    it('has correct relationship name', function (): void {
-        $reflection = new ReflectionProperty(RatesRelationManager::class, 'relationship');
-
-        expect($reflection->getValue(null))->toBe('rates');
-    });
-
-    it('has correct record title attribute', function (): void {
-        $reflection = new ReflectionProperty(RatesRelationManager::class, 'recordTitleAttribute');
-
-        expect($reflection->getValue(null))->toBe('name');
+    it('uses the rates relationship and name record title', function (): void {
+        expect((new ReflectionProperty(RatesRelationManager::class, 'relationship'))->getValue(null))->toBe('rates')
+            ->and((new ReflectionProperty(RatesRelationManager::class, 'recordTitleAttribute'))->getValue(null))->toBe('name');
     });
 
     it('builds rates relation manager form schema', function (): void {
@@ -99,22 +86,9 @@ describe('RatesRelationManager', function (): void {
 });
 
 describe('ReturnAuthorizationItemsRelationManager', function (): void {
-    it('can be instantiated', function (): void {
-        $manager = new ItemsRelationManager;
-
-        expect($manager)->toBeInstanceOf(ItemsRelationManager::class);
-    });
-
-    it('has correct relationship name', function (): void {
-        $reflection = new ReflectionProperty(ItemsRelationManager::class, 'relationship');
-
-        expect($reflection->getValue(null))->toBe('items');
-    });
-
-    it('has correct record title attribute', function (): void {
-        $reflection = new ReflectionProperty(ItemsRelationManager::class, 'recordTitleAttribute');
-
-        expect($reflection->getValue(null))->toBe('name');
+    it('uses the items relationship and name record title', function (): void {
+        expect((new ReflectionProperty(ItemsRelationManager::class, 'relationship'))->getValue(null))->toBe('items')
+            ->and((new ReflectionProperty(ItemsRelationManager::class, 'recordTitleAttribute'))->getValue(null))->toBe('name');
     });
 
     it('builds items relation manager table definition', function (): void {

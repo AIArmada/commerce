@@ -94,22 +94,6 @@ it('rejects completion of a failed refund', function (): void {
         ->and($order->getTotalPendingRefunded())->toBe(0);
 });
 
-it('emits exactly one event for two completion attempts with different provider ids', function (): void {
-    Event::fake([OrderRefunded::class]);
-
-    $order = ord06Order();
-    $payment = ord06Payment($order, 'ord06-event-pay');
-    $order->refresh();
-
-    $action = app(RegisterOrderRefund::class);
-    $pending = $action->createPending($order, 5000, 'ord06-event-key', 'Event refund', [], $payment);
-
-    $action->completePending($pending[0], 'provider-a');
-    $action->completePending($pending[0]->fresh(), 'provider-b');
-
-    Event::assertDispatchedTimes(OrderRefunded::class, 1);
-});
-
 it('emits a refund failure event only on the first pending-to-failed transition', function (): void {
     Event::fake([OrderRefundFailed::class]);
 

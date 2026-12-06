@@ -50,42 +50,22 @@ describe('StockLevelReport', function (): void {
 
             $result = $this->report->getStockByLocation();
 
-            expect($result)->toHaveCount(2);
+            expect($result)->toHaveCount(2)
+                ->and($result->pluck('total_quantity', 'location_id')->all())->toEqual([
+                    $this->location->id => 100,
+                    $location2->id => 50,
+                ])
+                ->and($result->first())->toHaveKeys([
+                    'location_id',
+                    'location_name',
+                    'sku_count',
+                    'total_quantity',
+                    'total_value',
+                    'low_stock_count',
+                    'out_of_stock_count',
+                ]);
         });
 
-        it('returns correct data structure', function (): void {
-            InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 100,
-            ]);
-
-            $result = $this->report->getStockByLocation();
-
-            expect($result->first())->toHaveKeys([
-                'location_id',
-                'location_name',
-                'sku_count',
-                'total_quantity',
-                'total_value',
-                'low_stock_count',
-                'out_of_stock_count',
-            ]);
-        });
-
-        it('calculates total quantity correctly', function (): void {
-            InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 100,
-            ]);
-
-            $result = $this->report->getStockByLocation();
-
-            expect($result->first()['total_quantity'])->toBe(100);
-        });
     });
 
     describe('getAbcAnalysis', function (): void {
@@ -160,19 +140,14 @@ describe('StockLevelReport', function (): void {
         it('returns all age ranges', function (): void {
             $result = $this->report->getBatchAgingAnalysis();
 
-            expect($result)->toHaveCount(6);
-        });
-
-        it('returns correct data structure for each range', function (): void {
-            $result = $this->report->getBatchAgingAnalysis();
-
-            expect($result->first())->toHaveKeys([
-                'age_range',
-                'batch_count',
-                'total_quantity',
-                'total_value',
-                'expiring_soon',
-            ]);
+            expect($result)->toHaveCount(6)
+                ->and($result->first())->toHaveKeys([
+                    'age_range',
+                    'batch_count',
+                    'total_quantity',
+                    'total_value',
+                    'expiring_soon',
+                ]);
         });
 
         it('groups batches by age', function (): void {
@@ -283,37 +258,18 @@ describe('StockLevelReport', function (): void {
             $result = $this->report->getStockDistribution();
 
             expect($result)->toHaveCount(1);
-            expect($result->first()['location_count'])->toBe(2);
-        });
-
-        it('returns correct data structure', function (): void {
-            $location2 = InventoryLocation::factory()->create();
-
-            InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 100,
-            ]);
-
-            InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $location2->id,
-                'quantity_on_hand' => 50,
-            ]);
-
-            $result = $this->report->getStockDistribution();
-
-            expect($result->first())->toHaveKeys([
-                'inventoryable_type',
-                'inventoryable_id',
-                'location_count',
-                'total_quantity',
-                'max_location_quantity',
-                'min_location_quantity',
-                'concentration_ratio',
-            ]);
+            expect($result->first()['location_count'])->toBe(2)
+                ->and($result->first())->toHaveKeys([
+                    'inventoryable_type',
+                    'inventoryable_id',
+                    'location_count',
+                    'total_quantity',
+                    'max_location_quantity',
+                    'min_location_quantity',
+                    'concentration_ratio',
+                ])
+                ->and($result->first()['inventoryable_id'])->toBe((string) $this->item->getKey())
+                ->and($result->first()['total_quantity'])->toBe(150);
         });
 
         it('calculates concentration ratio', function (): void {
@@ -365,7 +321,16 @@ describe('StockLevelReport', function (): void {
 
             $result = $this->report->getDeadStock();
 
-            expect($result)->toHaveCount(1);
+            expect($result)->toHaveCount(1)
+                ->and($result->first())->toHaveKeys([
+                    'inventoryable_type',
+                    'inventoryable_id',
+                    'quantity',
+                    'value',
+                    'location_id',
+                    'days_stagnant',
+                ])
+                ->and($result->first()['inventoryable_id'])->toBe((string) $this->item->getKey());
         });
 
         it('respects days threshold', function (): void {
@@ -382,46 +347,21 @@ describe('StockLevelReport', function (): void {
             expect($result)->toBeEmpty();
         });
 
-        it('returns correct data structure', function (): void {
-            InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 100,
-                'updated_at' => now()->subDays(120),
-            ]);
-
-            $result = $this->report->getDeadStock();
-
-            expect($result->first())->toHaveKeys([
-                'inventoryable_type',
-                'inventoryable_id',
-                'quantity',
-                'value',
-                'location_id',
-                'days_stagnant',
-            ]);
-        });
     });
 
     describe('getCycleCountMetrics', function (): void {
         it('returns 100% accuracy when no counts', function (): void {
             $result = $this->report->getCycleCountMetrics();
 
-            expect($result['accuracy_percentage'])->toBe(100.0);
-        });
-
-        it('returns complete metrics structure', function (): void {
-            $result = $this->report->getCycleCountMetrics();
-
-            expect($result)->toHaveKeys([
-                'total_counts',
-                'accurate_counts',
-                'accuracy_percentage',
-                'total_variance_units',
-                'total_variance_value',
-                'avg_variance_percentage',
-            ]);
+            expect($result['accuracy_percentage'])->toBe(100.0)
+                ->and($result)->toHaveKeys([
+                    'total_counts',
+                    'accurate_counts',
+                    'accuracy_percentage',
+                    'total_variance_units',
+                    'total_variance_value',
+                    'avg_variance_percentage',
+                ]);
         });
 
         it('calculates accuracy from cycle counts', function (): void {

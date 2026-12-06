@@ -13,7 +13,7 @@ final class EventWriteGuard
 {
     public const string OWNER_SCOPE = 'event_owner';
 
-    public static function findOrFail(Model | int | string $event): Model
+    public static function findOrFail(Model | int | string $event, bool $lockForUpdate = false): Model
     {
         $eventClass = ModelResolver::eventClass();
         $eventId = $event instanceof Model ? $event->getKey() : $event;
@@ -26,10 +26,10 @@ final class EventWriteGuard
         }
 
         if (self::ownerScopeDisabled($eventClass)) {
-            return $eventClass::query()->findOrFail($eventId);
+            return $eventClass::query()->when($lockForUpdate, fn ($query) => $query->lockForUpdate())->findOrFail($eventId);
         }
 
-        return OwnerWriteGuard::findOrFailForOwner($eventClass, $eventId);
+        return OwnerWriteGuard::findOrFailForOwner($eventClass, $eventId, lockForUpdate: $lockForUpdate);
     }
 
     /**

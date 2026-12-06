@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\PendingPayment;
@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function makeUnpaidFilterTable(): Table
 {
@@ -40,9 +40,7 @@ it('excludes free processing orders from the unpaid filter', function (): void {
 
     $filter = OrderResource::table(makeUnpaidFilterTable())->getFilter('unpaid');
 
-    $ids = $filter->apply(Order::query())->pluck('orders.id')->all();
+    $ids = $filter->apply(Order::query()->whereKey([$paid->getKey(), $unpaid->getKey(), $free->getKey()]))->pluck('orders.id')->all();
 
-    expect($ids)->toContain((string) $unpaid->getKey())
-        ->not->toContain((string) $paid->getKey())
-        ->not->toContain((string) $free->getKey());
+    expect($ids)->toBe([(string) $unpaid->getKey()]);
 });

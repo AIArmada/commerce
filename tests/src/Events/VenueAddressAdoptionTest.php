@@ -14,6 +14,7 @@ use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
+use Illuminate\Support\Facades\DB;
 
 it('adopts HasAddresses on every venue and facility model', function (): void {
     foreach ([
@@ -71,7 +72,9 @@ it('keeps physical and digital venue records address-optional while canonical wr
         ->and($physicalAddress?->waze_url)->toBe('https://waze.example/canonical')
         ->and($physicalAddress?->metadata['directions'] ?? null)->toBe('Enter through the north gate.')
         ->and($digitalVenue->primaryAddress())->toBeNull()
-        ->and($digitalVenue->addresses()->count())->toBe(0);
+        ->and($digitalVenue->addresses()->count())->toBe(0)
+        ->and(DB::table('addressables')->where('address_id', $address->id)->value('owner_id'))
+        ->toBe(OwnerContext::resolve()?->getKey());
 });
 
 it('keeps digital event locations address-optional and owner-safe', function (): void {

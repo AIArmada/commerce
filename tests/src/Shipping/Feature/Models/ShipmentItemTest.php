@@ -6,7 +6,7 @@ use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use AIArmada\Shipping\Features\Shipments\Models\ShipmentItem;
 
 describe('ShipmentItem Model', function (): void {
-    it('can create a shipment item with required fields', function (): void {
+    it('creates a shipment item with required fields and its shipment relation', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -30,26 +30,6 @@ describe('ShipmentItem Model', function (): void {
         expect($item->quantity)->toBe(2);
         expect($item->weight)->toBe(500);
         expect($item->declared_value)->toBe(1000);
-    });
-
-    it('belongs to a shipment', function (): void {
-        $shipment = Shipment::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'reference' => 'TEST-SHIP',
-            'carrier_code' => 'test-carrier',
-            'origin_address' => ['name' => 'Origin'],
-            'destination_address' => ['name' => 'Dest'],
-        ]);
-
-        $item = ShipmentItem::create([
-            'shipment_id' => $shipment->id,
-            'name' => 'Test Item',
-            'quantity' => 1,
-            'weight' => 100,
-            'declared_value' => 500,
-        ]);
-
         expect($item->shipment)->toBeInstanceOf(Shipment::class);
         expect($item->shipment->id)->toBe($shipment->id);
     });
@@ -119,7 +99,7 @@ describe('ShipmentItem Model', function (): void {
         expect(ShipmentItem::count())->toBe(0);
     });
 
-    it('can calculate total weight', function (): void {
+    it('calculates total weight and declared value', function (): void {
         $shipment = Shipment::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -138,27 +118,7 @@ describe('ShipmentItem Model', function (): void {
         ]);
 
         expect($item->getTotalWeight())->toBe(1500);
-    });
-
-    it('can calculate total value', function (): void {
-        $shipment = Shipment::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'reference' => 'TEST-SHIP',
-            'carrier_code' => 'test-carrier',
-            'origin_address' => ['name' => 'Origin'],
-            'destination_address' => ['name' => 'Dest'],
-        ]);
-
-        $item = ShipmentItem::create([
-            'shipment_id' => $shipment->id,
-            'name' => 'Test Item',
-            'quantity' => 2,
-            'weight' => 500,
-            'declared_value' => 750,
-        ]);
-
-        expect($item->getTotalValue())->toBe(1500);
+        expect($item->getTotalValue())->toBe(3000);
     });
 
     it('can relate to shippable item polymorphically', function (): void {

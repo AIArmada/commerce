@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentProducts\Resources\ProductResource\Pages\CreateProduct;
 use AIArmada\FilamentProducts\Resources\ProductResource\Pages\EditProduct;
 use AIArmada\FilamentProducts\Resources\ProductResource\Schemas\ProductForm;
@@ -23,7 +23,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component as LivewireComponent;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 class CompositeProductFormHost extends LivewireComponent implements HasSchemas
 {

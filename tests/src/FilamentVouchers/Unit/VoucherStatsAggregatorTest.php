@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentVouchers\Support\VoucherStatsAggregator;
 use AIArmada\Vouchers\Data\VoucherType;
@@ -10,7 +10,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Illuminate\Support\Facades\DB;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
     $active = OwnerContext::withOwner(null, static fn (): Voucher => Voucher::create([
@@ -63,10 +63,20 @@ beforeEach(function (): void {
     ]);
 });
 
-it('aggregates voucher overview metrics', function (): void {
+it('aggregates voucher overview metrics in two queries', function (): void {
     $aggregator = app(VoucherStatsAggregator::class);
 
-    $stats = OwnerContext::withOwner(null, static fn () => $aggregator->overview());
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $stats = OwnerContext::withOwner(null, static fn () => $aggregator->overview());
+    } finally {
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+    }
+
+    expect($queries)->toHaveCount(2);
 
     expect($stats['total'])->toBe(3);
     expect($stats['active'])->toBe(1);
@@ -74,20 +84,6 @@ it('aggregates voucher overview metrics', function (): void {
     expect($stats['expired'])->toBe(1);
     expect($stats['manual_redemptions'])->toBe(1);
     expect($stats['total_discount_minor'])->toBe(3000);
-});
-
-it('loads the overview with two aggregate queries', function (): void {
-    DB::enableQueryLog();
-    DB::flushQueryLog();
-
-    try {
-        OwnerContext::withOwner(null, static fn () => app(VoucherStatsAggregator::class)->overview());
-    } finally {
-        $queries = DB::getQueryLog();
-        DB::disableQueryLog();
-    }
-
-    expect($queries)->toHaveCount(2);
 });
 
 it('delegates per-voucher statistics to the domain model', function (): void {

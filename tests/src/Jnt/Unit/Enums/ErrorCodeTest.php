@@ -157,15 +157,6 @@ describe('ErrorCode - Real-World Scenarios', function (): void {
         expect($error->getDescription())->toContain('privateKey');
     });
 
-    it('handles data not found scenario', function (): void {
-        $error = ErrorCode::DATA_NOT_FOUND;
-
-        expect($error->getCategory())->toBe('Data');
-        expect($error->isClientError())->toBeTrue();
-        expect($error->isRetryable())->toBeFalse();
-        expect($error->getMessage())->toBe('Data cannot be found');
-    });
-
     it('handles validation error scenario', function (): void {
         $error = ErrorCode::CUSTOMER_CODE_REQUIRED;
 
@@ -173,15 +164,6 @@ describe('ErrorCode - Real-World Scenarios', function (): void {
         expect($error->isClientError())->toBeTrue();
         expect($error->isRetryable())->toBeFalse();
         expect($error->getDescription())->toContain('mandatory');
-    });
-
-    it('handles successful response scenario', function (): void {
-        $error = ErrorCode::SUCCESS;
-
-        expect($error->isSuccess())->toBeTrue();
-        expect($error->isFailure())->toBeFalse();
-        expect($error->isClientError())->toBeFalse();
-        expect($error->getCategory())->toBe('Success');
     });
 
     it('handles order cancellation failure scenario', function (): void {

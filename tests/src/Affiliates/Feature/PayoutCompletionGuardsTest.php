@@ -90,27 +90,19 @@ test('voiding a conversion reserved by an open payout throws', function (): void
     expect($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
 });
 
-test('rejecting a reserved conversion through the table status action throws', function (): void {
+test('rejects disallowed table status transitions for a reserved conversion', function (string $status): void {
     Gate::before(fn (?object $user): bool => true);
 
     $affiliate = createCompletionGuardAffiliate();
     $conversion = recordCompletionGuardConversion($affiliate);
-    app(CreatePayout::class)->handle([$conversion->id]);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
 
-    expect(fn (): bool => AffiliateConversionsTable::updateStatus($conversion, RejectedConversion::class))
+    expect(fn (): bool => AffiliateConversionsTable::updateStatus($conversion, $status))
         ->toThrow(InvalidArgumentException::class, 'reserved by open payout');
-});
 
-test('marking a reserved conversion paid through the table status action throws', function (): void {
-    Gate::before(fn (?object $user): bool => true);
-
-    $affiliate = createCompletionGuardAffiliate();
-    $conversion = recordCompletionGuardConversion($affiliate);
-    app(CreatePayout::class)->handle([$conversion->id]);
-
-    expect(fn (): bool => AffiliateConversionsTable::updateStatus($conversion, PaidConversion::class))
-        ->toThrow(InvalidArgumentException::class, 'reserved by open payout');
-});
+    expect($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id);
+})->with([RejectedConversion::class, PaidConversion::class]);
 
 test('caller-supplied override metadata is stripped when no override is needed', function (): void {
     $affiliate = createCompletionGuardAffiliate();

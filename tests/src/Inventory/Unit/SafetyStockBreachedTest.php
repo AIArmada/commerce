@@ -25,29 +25,14 @@ describe('SafetyStockBreached', function (): void {
         ]);
     });
 
-    it('event stores properties correctly', function (): void {
+    it('reports breached safety stock, available quantity and deficit', function (): void {
         $event = new SafetyStockBreached($this->item, $this->level, AlertStatus::LowStock);
 
         expect($event->inventoryable)->toBe($this->item);
         expect($event->level)->toBe($this->level);
         expect($event->previousStatus)->toBe(AlertStatus::LowStock);
-    });
-
-    it('get available returns correct quantity', function (): void {
-        $event = new SafetyStockBreached($this->item, $this->level, AlertStatus::LowStock);
-
         expect($event->getAvailable())->toBe(3);
-    });
-
-    it('get safety stock returns correct value', function (): void {
-        $event = new SafetyStockBreached($this->item, $this->level, AlertStatus::LowStock);
-
         expect($event->getSafetyStock())->toBe(10);
-    });
-
-    it('get deficit calculates correctly', function (): void {
-        $event = new SafetyStockBreached($this->item, $this->level, AlertStatus::LowStock);
-
         expect($event->getDeficit())->toBe(7);
     });
 

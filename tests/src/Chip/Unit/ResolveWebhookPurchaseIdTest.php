@@ -6,69 +6,29 @@ namespace AIArmada\Commerce\Tests\Chip\Unit;
 
 use AIArmada\Chip\Support\ResolveWebhookPurchaseId;
 
-describe('fromPaymentPayload', function (): void {
-    it('resolves purchase ID from payment webhook payload', function (): void {
-        $payload = [
-            'type' => 'payment',
-            'related_to' => ['type' => 'purchase', 'id' => 'purchase-123'],
-            'id' => 'payment-456',
-        ];
+it('prefers a related purchase ID over the payment ID', function (): void {
+    $payload = [
+        'type' => 'payment',
+        'related_to' => ['type' => 'purchase', 'id' => 'purchase-123'],
+        'id' => 'payment-456',
+    ];
 
-        expect(ResolveWebhookPurchaseId::fromPaymentPayload($payload))->toBe('purchase-123');
-    });
-
-    it('returns null for non-payment payloads', function (): void {
-        $payload = [
-            'type' => 'purchase',
-            'id' => 'purchase-123',
-        ];
-
-        expect(ResolveWebhookPurchaseId::fromPaymentPayload($payload))->toBeNull();
-    });
-
-    it('returns null when related_to is not a purchase', function (): void {
-        $payload = [
-            'type' => 'payment',
-            'related_to' => ['type' => 'client', 'id' => 'client-123'],
-        ];
-
-        expect(ResolveWebhookPurchaseId::fromPaymentPayload($payload))->toBeNull();
-    });
-
-    it('returns null when related_to.id is empty', function (): void {
-        $payload = [
-            'type' => 'payment',
-            'related_to' => ['type' => 'purchase', 'id' => ''],
-        ];
-
-        expect(ResolveWebhookPurchaseId::fromPaymentPayload($payload))->toBeNull();
-    });
-
-    it('returns null when payload has no type', function (): void {
-        expect(ResolveWebhookPurchaseId::fromPaymentPayload([]))->toBeNull();
-    });
+    expect(ResolveWebhookPurchaseId::fromPaymentPayload($payload))->toBe('purchase-123')
+        ->and(ResolveWebhookPurchaseId::fromAnyPayload($payload))->toBe('purchase-123');
 });
 
-describe('fromAnyPayload', function (): void {
-    it('resolves purchase ID from payment webhook via related_to', function (): void {
-        $payload = [
-            'type' => 'payment',
-            'related_to' => ['type' => 'purchase', 'id' => 'purchase-123'],
-        ];
+it('rejects missing or invalid payment purchase references', function (): void {
+    foreach ([
+        ['type' => 'purchase', 'id' => 'purchase-123'],
+        ['type' => 'payment', 'related_to' => ['type' => 'client', 'id' => 'client-123']],
+        ['type' => 'payment', 'related_to' => ['type' => 'purchase', 'id' => '']],
+        [],
+    ] as $payload) {
+        expect(ResolveWebhookPurchaseId::fromPaymentPayload($payload))->toBeNull();
+    }
+});
 
-        expect(ResolveWebhookPurchaseId::fromAnyPayload($payload))->toBe('purchase-123');
-    });
-
-    it('falls back to payload id for purchase payloads', function (): void {
-        $payload = [
-            'type' => 'purchase',
-            'id' => 'purchase-789',
-        ];
-
-        expect(ResolveWebhookPurchaseId::fromAnyPayload($payload))->toBe('purchase-789');
-    });
-
-    it('returns null for empty payload', function (): void {
-        expect(ResolveWebhookPurchaseId::fromAnyPayload([]))->toBeNull();
-    });
+it('falls back to purchase payload IDs and handles missing IDs', function (): void {
+    expect(ResolveWebhookPurchaseId::fromAnyPayload(['type' => 'purchase', 'id' => 'purchase-789']))->toBe('purchase-789')
+        ->and(ResolveWebhookPurchaseId::fromAnyPayload([]))->toBeNull();
 });

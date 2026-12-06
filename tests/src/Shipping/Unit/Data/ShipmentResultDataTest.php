@@ -22,6 +22,8 @@ describe('ShipmentResultData', function (): void {
         expect($result->errors)->toBe([]);
         expect($result->requiresManualFulfillment)->toBeFalse();
         expect($result->rawResponse)->toBe(['success' => true]);
+        expect($result->isSuccessful())->toBeTrue();
+        expect($result->getTrackingNumber())->toBe('TRACK123');
     });
 
     it('can create failed result with errors', function (): void {
@@ -37,21 +39,13 @@ describe('ShipmentResultData', function (): void {
         expect($result->errors)->toBe(['Address line 1 is required', 'City is required']);
         expect($result->requiresManualFulfillment)->toBeTrue();
         expect($result->trackingNumber)->toBeNull();
+        expect($result->isSuccessful())->toBeFalse();
+        expect($result->getTrackingNumber())->toBeNull();
     });
 
-    it('checks if result is successful', function (): void {
-        $success = new ShipmentResultData(success: true);
-        $failure = new ShipmentResultData(success: false);
-
-        expect($success->isSuccessful())->toBeTrue();
-        expect($failure->isSuccessful())->toBeFalse();
-    });
-
-    it('returns tracking number', function (): void {
-        $withTracking = new ShipmentResultData(success: true, trackingNumber: 'TRACK456');
+    it('returns no tracking number for a successful result without tracking', function (): void {
         $withoutTracking = new ShipmentResultData(success: true);
 
-        expect($withTracking->getTrackingNumber())->toBe('TRACK456');
         expect($withoutTracking->getTrackingNumber())->toBeNull();
     });
 });

@@ -6,16 +6,11 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
-test('AffiliateTouchpoint has attribution relationship', function (): void {
+test('AffiliateTouchpoint has an attribution relation but no affiliate ORM relation', function (): void {
     $touchpoint = new AffiliateTouchpoint;
 
-    expect($touchpoint->attribution())->toBeInstanceOf(BelongsTo::class);
-});
-
-test('AffiliateTouchpoint stores an affiliate identity instead of an ORM relation', function (): void {
-    $touchpoint = new AffiliateTouchpoint;
-
-    expect(method_exists($touchpoint, 'affiliate'))->toBeFalse();
+    expect($touchpoint->attribution())->toBeInstanceOf(BelongsTo::class)
+        ->and(method_exists($touchpoint, 'affiliate'))->toBeFalse();
 });
 
 test('AffiliateTouchpoint can be created with fillable attributes', function (): void {

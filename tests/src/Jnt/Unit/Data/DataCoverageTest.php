@@ -61,7 +61,8 @@ describe('PackageInfoData', function (): void {
             height: 10.0,
         );
 
-        expect($packageInfo->getVolumetricWeight())->toBe(0.2);
+        expect($packageInfo->getVolumetricWeight())->toBe(0.2)
+            ->and($packageInfo->getChargeableWeight())->toBe(1.0);
     });
 
     it('returns null volumetric weight if dimensions missing', function (): void {
@@ -72,21 +73,8 @@ describe('PackageInfoData', function (): void {
             goodsType: 'ITN8',
         );
 
-        expect($packageInfo->getVolumetricWeight())->toBeNull();
-    });
-
-    it('calculates chargeable weight using actual weight', function (): void {
-        $packageInfo = new PackageInfoData(
-            quantity: 1,
-            weight: 2.0,
-            valueMinor: 1000,
-            goodsType: 'ITN8',
-            length: 10.0,
-            width: 10.0,
-            height: 10.0,
-        );
-
-        expect($packageInfo->getChargeableWeight())->toBe(2.0);
+        expect($packageInfo->getVolumetricWeight())->toBeNull()
+            ->and($packageInfo->getChargeableWeight())->toBe(1.0);
     });
 
     it('calculates chargeable weight using volumetric weight', function (): void {
@@ -101,17 +89,6 @@ describe('PackageInfoData', function (): void {
         );
 
         expect($packageInfo->getChargeableWeight())->toBe(0.2);
-    });
-
-    it('calculates chargeable weight without dimensions returns actual weight', function (): void {
-        $packageInfo = new PackageInfoData(
-            quantity: 1,
-            weight: 5.0,
-            valueMinor: 1000,
-            goodsType: 'ITN8',
-        );
-
-        expect($packageInfo->getChargeableWeight())->toBe(5.0);
     });
 
     it('checks if document', function (): void {

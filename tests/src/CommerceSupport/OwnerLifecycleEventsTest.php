@@ -11,6 +11,29 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 
+function lifecycleTestOwner(string $key): Model
+{
+    return new class($key) extends Model
+    {
+        public $timestamps = false;
+
+        public function __construct(private string $key = '')
+        {
+            parent::__construct();
+        }
+
+        public function getMorphClass(): string
+        {
+            return 'store';
+        }
+
+        public function getKey(): mixed
+        {
+            return $this->key;
+        }
+    };
+}
+
 describe('Owner lifecycle events', function (): void {
     it('dispatches lifecycle events when using withOwner', function (): void {
         Event::fake([
@@ -20,20 +43,7 @@ describe('Owner lifecycle events', function (): void {
             ForgotCurrentOwnerEvent::class,
         ]);
 
-        $owner = new class extends Model
-        {
-            public $timestamps = false;
-
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-1';
-            }
-        };
+        $owner = lifecycleTestOwner('store-evt-1');
 
         OwnerContext::withOwner($owner, function (): void {
             expect(OwnerContext::resolve())->not->toBeNull();
@@ -49,46 +59,6 @@ describe('Owner lifecycle events', function (): void {
         Event::assertDispatched(ForgotCurrentOwnerEvent::class);
     });
 
-    it('dispatches make and forget events for request scoped owner transitions', function (): void {
-        Event::fake([
-            MakingOwnerCurrentEvent::class,
-            MadeOwnerCurrentEvent::class,
-            ForgettingCurrentOwnerEvent::class,
-            ForgotCurrentOwnerEvent::class,
-        ]);
-
-        $owner = new class extends Model
-        {
-            public $timestamps = false;
-
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-2';
-            }
-        };
-
-        $originalRequest = app('request');
-        $request = Request::create('/tenant', 'GET');
-        app()->instance('request', $request);
-
-        try {
-            OwnerContext::setForRequest($owner);
-            OwnerContext::setForRequest(null);
-        } finally {
-            app()->instance('request', $originalRequest);
-        }
-
-        Event::assertDispatched(MakingOwnerCurrentEvent::class);
-        Event::assertDispatched(MadeOwnerCurrentEvent::class);
-        Event::assertDispatched(ForgettingCurrentOwnerEvent::class);
-        Event::assertDispatched(ForgotCurrentOwnerEvent::class);
-    });
-
     it('does not dispatch duplicate make events when setForRequest receives the same owner again', function (): void {
         Event::fake([
             MakingOwnerCurrentEvent::class,
@@ -97,20 +67,7 @@ describe('Owner lifecycle events', function (): void {
             ForgotCurrentOwnerEvent::class,
         ]);
 
-        $owner = new class extends Model
-        {
-            public $timestamps = false;
-
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-same-request';
-            }
-        };
+        $owner = lifecycleTestOwner('store-evt-same-request');
 
         $originalRequest = app('request');
         $request = Request::create('/tenant', 'GET');
@@ -131,35 +88,9 @@ describe('Owner lifecycle events', function (): void {
     });
 
     it('restores previous owner state when a Made listener throws', function (): void {
-        $ownerA = new class extends Model
-        {
-            public $timestamps = false;
+        $ownerA = lifecycleTestOwner('store-evt-made-a');
 
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-made-a';
-            }
-        };
-
-        $ownerB = new class extends Model
-        {
-            public $timestamps = false;
-
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-made-b';
-            }
-        };
+        $ownerB = lifecycleTestOwner('store-evt-made-b');
 
         Event::listen(MadeOwnerCurrentEvent::class, function (MadeOwnerCurrentEvent $event): void {
             if ((string) $event->owner->getKey() === 'store-evt-made-b') {
@@ -184,35 +115,9 @@ describe('Owner lifecycle events', function (): void {
     });
 
     it('restores previous owner state when a Forgetting listener throws', function (): void {
-        $ownerA = new class extends Model
-        {
-            public $timestamps = false;
+        $ownerA = lifecycleTestOwner('store-evt-forgetting-a');
 
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-forgetting-a';
-            }
-        };
-
-        $ownerB = new class extends Model
-        {
-            public $timestamps = false;
-
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-forgetting-b';
-            }
-        };
+        $ownerB = lifecycleTestOwner('store-evt-forgetting-b');
 
         Event::listen(ForgettingCurrentOwnerEvent::class, function (ForgettingCurrentOwnerEvent $event): void {
             if ((string) $event->owner->getKey() === 'store-evt-forgetting-b') {
@@ -244,20 +149,7 @@ describe('Owner lifecycle events', function (): void {
             ForgotCurrentOwnerEvent::class,
         ]);
 
-        $owner = new class extends Model
-        {
-            public $timestamps = false;
-
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-same-nested';
-            }
-        };
+        $owner = lifecycleTestOwner('store-evt-same-nested');
 
         OwnerContext::withOwner($owner, function () use ($owner): void {
             expect((string) OwnerContext::resolve()?->getKey())->toBe((string) $owner->getKey());
@@ -276,35 +168,9 @@ describe('Owner lifecycle events', function (): void {
     });
 
     it('announces displaced and restored owners across nested different-owner scopes', function (): void {
-        $ownerA = new class extends Model
-        {
-            public $timestamps = false;
+        $ownerA = lifecycleTestOwner('store-evt-swap-a');
 
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-swap-a';
-            }
-        };
-
-        $ownerB = new class extends Model
-        {
-            public $timestamps = false;
-
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-swap-b';
-            }
-        };
+        $ownerB = lifecycleTestOwner('store-evt-swap-b');
 
         /** @var list<string> $sequence */
         $sequence = [];
@@ -349,20 +215,7 @@ describe('Owner lifecycle events', function (): void {
     });
 
     it('announces forgetting when entering explicit global from an owner scope and remaking on restore', function (): void {
-        $owner = new class extends Model
-        {
-            public $timestamps = false;
-
-            public function getMorphClass(): string
-            {
-                return 'store';
-            }
-
-            public function getKey(): mixed
-            {
-                return 'store-evt-global-swap';
-            }
-        };
+        $owner = lifecycleTestOwner('store-evt-global-swap');
 
         /** @var list<string> $sequence */
         $sequence = [];

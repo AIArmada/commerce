@@ -26,31 +26,12 @@ describe('ShipmentEvent Model', function (): void {
 
         expect($event)->toBeInstanceOf(ShipmentEvent::class);
         expect($event->shipment_id)->toBe($shipment->id);
+        expect($event->shipment)->toBeInstanceOf(Shipment::class);
+        expect($event->shipment->id)->toBe($shipment->id);
         expect($event->normalized_status)->toBeInstanceOf(TrackingStatus::class);
         expect($event->normalized_status)->toBe(TrackingStatus::PickedUp);
         expect($event->description)->toBe('Package picked up');
         expect($event->occurred_at)->not->toBeNull();
-    });
-
-    it('belongs to a shipment', function (): void {
-        $shipment = Shipment::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => 'test-owner-123',
-            'reference' => 'TEST-SHIP',
-            'carrier_code' => 'test-carrier',
-            'origin_address' => ['name' => 'Origin'],
-            'destination_address' => ['name' => 'Dest'],
-        ]);
-
-        $event = ShipmentEvent::create([
-            'shipment_id' => $shipment->id,
-            'normalized_status' => 'in_transit',
-            'description' => 'In transit',
-            'occurred_at' => now(),
-        ]);
-
-        expect($event->shipment)->toBeInstanceOf(Shipment::class);
-        expect($event->shipment->id)->toBe($shipment->id);
     });
 
     it('can create events with optional fields', function (): void {

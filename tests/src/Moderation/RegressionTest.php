@@ -179,7 +179,8 @@ test('re-blocking extends the expiry only when the new date is later', function 
     );
 
     expect($extended->is($first))->toBeTrue()
-        ->and($extended->expires_at->toDateString())->toBe(CarbonImmutable::now()->addDays(10)->toDateString());
+        ->and($extended->expires_at->toDateString())->toBe(CarbonImmutable::now()->addDays(10)->toDateString())
+        ->and(Block::query()->where('blockable_id', $this->entity->id)->count())->toBe(1);
 
     $action->execute(
         $this->entity,

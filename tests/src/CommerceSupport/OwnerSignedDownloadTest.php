@@ -17,7 +17,7 @@ beforeEach(function (): void {
     }
 });
 
-it('issues a temporary signed download url and stores scoped payload metadata', function (): void {
+it('issues a temporary signed download URL and authorizes matching scoped payload metadata', function (): void {
     $owner = User::query()->create([
         'name' => 'Owner One',
         'email' => 'support-owner-one@example.com',
@@ -48,42 +48,13 @@ it('issues a temporary signed download url and stores scoped payload metadata', 
         ->and($payload['owner_type'] ?? null)->toBe($owner->getMorphClass())
         ->and((string) ($payload['owner_id'] ?? ''))->toBe((string) $owner->getKey())
         ->and((string) ($payload['user_id'] ?? ''))->toBe('42');
-});
-
-it('authorizes payload when resource owner and user match', function (): void {
-    $owner = User::query()->create([
-        'name' => 'Owner Match',
-        'email' => 'support-owner-match@example.com',
-        'password' => 'secret',
-    ]);
-
-    $url = app(SignedDownloadApi::class)->issueUrl(
-        cachePrefix: 'support_download_auth',
-        routeName: 'support.download.test',
-        routeParameters: ['resource' => 'resource-auth'],
-        payload: [
-            'resource_id' => 'resource-auth',
-            'content' => 'payload-content',
-            'format' => 'pdf',
-        ],
-        ttl: 600,
-        owner: EloquentRecordReference::fromModel($owner),
-        userId: '7',
-    );
-
-    $payload = app(SignedDownloadApi::class)->payloadFromToken(
-        Request::create($url, 'GET')->query(SignedDownloadApi::TOKEN_QUERY_PARAM),
-        'support_download_auth',
-    );
-
-    expect($payload)->toBeArray();
 
     expect(app(SignedDownloadApi::class)->isAuthorizedPayload(
         payload: $payload,
         resourceIdKey: 'resource_id',
-        expectedResourceId: 'resource-auth',
+        expectedResourceId: 'resource-1',
         owner: EloquentRecordReference::fromModel($owner),
-        userId: '7',
+        userId: '42',
     ))->toBeTrue();
 });
 

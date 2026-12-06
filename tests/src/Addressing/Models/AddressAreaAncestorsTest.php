@@ -55,7 +55,7 @@ it('honors per-instance table overrides', function (): void {
         ->and((new AddressArea)->getTable())->toBe(AddressingTableResolver::resolve('areas'));
 });
 
-it('filters by ancestor existence queries', function (): void {
+it('filters and loads ancestors with direct and existence queries', function (): void {
     [$parent, $child] = createLinkedAreaPair();
 
     expect(AddressArea::query()->whereHas('ancestors')->pluck('name')->all())->toBe(['Child'])
@@ -64,17 +64,13 @@ it('filters by ancestor existence queries', function (): void {
         ->and(AddressArea::query()->withCount('ancestors')->orderBy('name')->pluck('ancestors_count', 'name')->all())
         ->toBe(['Child' => 1, 'Parent' => 0])
         ->and($child->getKey())->not->toBe($parent->getKey());
-});
-
-it('loads ancestors directly', function (): void {
-    [$parent, $child] = createLinkedAreaPair();
 
     expect($child->ancestors()->exists())->toBeTrue()
         ->and($child->ancestors()->first()?->getKey())->toBe($parent->getKey())
         ->and(AddressArea::query()->whereAncestorLink()->whereKey($child->getKey())->exists())->toBeTrue();
 });
 
-it('filters by related-area existence queries', function (): void {
+it('filters and loads related areas with direct and existence queries', function (): void {
     [$parent, $child] = createLinkedAreaPair();
 
     expect(AddressArea::query()->whereHas('relatedAreas')->pluck('name')->all())->toBe(['Parent'])
@@ -82,10 +78,6 @@ it('filters by related-area existence queries', function (): void {
         ->and(AddressArea::query()->doesntHave('relatedAreas')->pluck('name')->all())->toBe(['Child'])
         ->and(AddressArea::query()->withCount('relatedAreas')->orderBy('name')->pluck('related_areas_count', 'name')->all())
         ->toBe(['Child' => 0, 'Parent' => 1]);
-});
-
-it('loads related areas directly', function (): void {
-    [$parent, $child] = createLinkedAreaPair();
 
     expect($parent->relatedAreas()->exists())->toBeTrue()
         ->and($parent->relatedAreas()->first()?->getKey())->toBe($child->getKey());

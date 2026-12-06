@@ -8,7 +8,7 @@ use AIArmada\Addressing\Geography\Georgia\GeorgiaGeographyProvider;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships four self-governing cities as level-2 areas under regions', function (): void {
+it('ships self-governing cities and districts with verified types and parent links', function (): void {
     $areas = app(GeorgiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $cities = $areas->where('type', 'city');
@@ -24,9 +24,15 @@ it('ships four self-governing cities as level-2 areas under regions', function (
         ->and($byId->get('ge:city:tbilisi')->parentSourceId)->toBeNull()
         ->and($cities->where('level', 2)->count())->toBe(4)
         ->and($byId->get('ge:city:batumi')->parentSourceId)->toBe('ge:autonomous_republic:adjara');
+
+    expect($byId->has('ge:municipality:gali'))->toBeFalse()
+        ->and($byId->get('ge:district:gali')->type)->toBe('district')
+        ->and($byId->get('ge:district:gali')->parentSourceId)->toBe('ge:autonomous_republic:abkhazia')
+        ->and($areas->where('type', 'municipality')->count())->toBe(64)
+        ->and($areas->where('type', 'district')->count())->toBe(17);
 });
 
-it('seeds consistently and resolves level-2 cities through the municipality role', function (): void {
+it('seeds consistently and resolves cities and districts through the correct roles', function (): void {
     expect($this->seedProviderConsistently(GeorgiaGeographyProvider::class))->toBe([]);
 
     expect(AddressAreaRole::query()->where('role', 'municipality')->count())->toBe(85);
@@ -43,12 +49,6 @@ it('seeds consistently and resolves level-2 cities through the municipality role
         ->toContain('Gagra')
         ->and(array_column($search->execute(query: 'Keda', countryCode: 'GE', role: 'municipality'), 'name'))
         ->toContain('Keda');
-});
-
-it('keeps Tbilisi on the city role instead of the municipality role', function (): void {
-    expect($this->seedProviderConsistently(GeorgiaGeographyProvider::class))->toBe([]);
-
-    $search = app(AddressAreaSearch::class);
 
     expect(array_column($search->execute(query: 'Tbilisi', countryCode: 'GE', role: 'city'), 'name'))
         ->toContain('Tbilisi')
@@ -56,22 +56,12 @@ it('keeps Tbilisi on the city role instead of the municipality role', function (
         ->not->toContain('Tbilisi');
 });
 
-it('types Gali as a district matching its Abkhaz siblings', function (): void {
-    $areas = app(GeorgiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
-
-    expect($byId->has('ge:municipality:gali'))->toBeFalse()
-        ->and($byId->get('ge:district:gali')->type)->toBe('district')
-        ->and($byId->get('ge:district:gali')->parentSourceId)->toBe('ge:autonomous_republic:abkhazia')
-        ->and($areas->where('type', 'municipality')->count())->toBe(64)
-        ->and($areas->where('type', 'district')->count())->toBe(17);
-});
-
-it('links Sokhumi-primary 6600 across all six Abkhaz districts', function (): void {
+it('links shared regional postcodes and keeps Tbilisi and Azhara mappings correct', function (): void {
     $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
     $source = new CsvPostalCodeSource('GE', $dir . '/georgia-postal-codes.csv', $dir . '/georgia-postal-code-areas.csv', 'aiarmada.addressing.georgia');
 
-    $legs = $source->postalCodes()->collect()->where('code', '6600');
+    $postcodes = $source->postalCodes()->collect();
+    $legs = $postcodes->where('code', '6600');
 
     expect($legs)->toHaveCount(6)
         ->and($legs->where('isPrimary', true)->pluck('areaSourceId')->all())->toBe(['ge:district:sokhumi'])
@@ -82,13 +72,8 @@ it('links Sokhumi-primary 6600 across all six Abkhaz districts', function (): vo
             'ge:district:gulripshi',
             'ge:district:ochamchire',
         ]);
-});
 
-it('links Akhalgori-primary 7300 across the Tskhinvali-region units', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('GE', $dir . '/georgia-postal-codes.csv', $dir . '/georgia-postal-code-areas.csv', 'aiarmada.addressing.georgia');
-
-    $legs = $source->postalCodes()->collect()->where('code', '7300');
+    $legs = $postcodes->where('code', '7300');
 
     expect($legs)->toHaveCount(5)
         ->and($legs->where('isPrimary', true)->pluck('areaSourceId')->all())->toBe(['ge:municipality:akhalgori'])
@@ -98,13 +83,7 @@ it('links Akhalgori-primary 7300 across the Tskhinvali-region units', function (
             'ge:municipality:kurta',
             'ge:municipality:tighva',
         ]);
-});
 
-it('keeps Azhara linkless and Tbilisi codes on the L1 city', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('GE', $dir . '/georgia-postal-codes.csv', $dir . '/georgia-postal-code-areas.csv', 'aiarmada.addressing.georgia');
-
-    $postcodes = $source->postalCodes()->collect();
     $byCode = $postcodes->groupBy->code;
 
     expect($postcodes->pluck('areaSourceId')->contains('ge:municipality:azhara-upper-abkhazia'))->toBeFalse();

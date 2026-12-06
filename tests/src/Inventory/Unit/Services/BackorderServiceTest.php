@@ -89,13 +89,13 @@ describe('BackorderService', function (): void {
         expect($backorder->fresh()->quantity_cancelled)->toBe(5);
     });
 
-    it('get open backorders', function (): void {
-        InventoryBackorder::factory()->create([
+    it('filters open backorders by item and across items', function (): void {
+        $pending = InventoryBackorder::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'status' => Pending::class,
         ]);
-        InventoryBackorder::factory()->create([
+        $partial = InventoryBackorder::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'status' => PartiallyFulfilled::class,
@@ -106,22 +106,15 @@ describe('BackorderService', function (): void {
             'status' => Fulfilled::class,
         ]);
 
-        $openBackorders = $this->service->getOpenBackorders($this->item);
-
-        expect($openBackorders)->toHaveCount(2);
-    });
-
-    it('get all open backorders', function (): void {
-        InventoryBackorder::factory()->count(3)->create([
+        $other = InventoryItem::create(['name' => 'Other Item']);
+        $otherPending = InventoryBackorder::factory()->create([
+            'inventoryable_type' => $other->getMorphClass(),
+            'inventoryable_id' => $other->getKey(),
             'status' => Pending::class,
         ]);
-        InventoryBackorder::factory()->create([
-            'status' => Fulfilled::class,
-        ]);
 
-        $allOpen = $this->service->getAllOpenBackorders();
-
-        expect($allOpen)->toHaveCount(3);
+        expect($this->service->getOpenBackorders($this->item)->modelKeys())->toEqualCanonicalizing([$pending->id, $partial->id]);
+        expect($this->service->getAllOpenBackorders()->modelKeys())->toEqualCanonicalizing([$pending->id, $partial->id, $otherPending->id]);
     });
 
     it('get overdue backorders', function (): void {
@@ -155,7 +148,7 @@ describe('BackorderService', function (): void {
     });
 
     it('auto fulfill', function (): void {
-        InventoryBackorder::factory()->create([
+        $high = InventoryBackorder::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
@@ -164,7 +157,7 @@ describe('BackorderService', function (): void {
             'status' => Pending::class,
             'priority' => BackorderPriority::High,
         ]);
-        InventoryBackorder::factory()->create([
+        $normal = InventoryBackorder::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
@@ -177,7 +170,9 @@ describe('BackorderService', function (): void {
         $result = $this->service->autoFulfill($this->item, 8, $this->location->id);
 
         expect($result['fulfilled'])->toBe(8);
-        expect($result['backorders_updated'])->toBeGreaterThanOrEqual(1);
+        expect($result['backorders_updated'])->toBe(2);
+        expect($high->fresh()->quantity_fulfilled)->toBe(5);
+        expect($normal->fresh()->quantity_fulfilled)->toBe(3);
     });
 
     it('escalate overdue', function (): void {

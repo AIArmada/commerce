@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Actions\SendEmailAction;
@@ -15,7 +15,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Contracts\TranslatableContentDriver;
 use Livewire\Component as LivewireComponent;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 if (! function_exists('filamentDocs_makeTriggerSchemaLivewire')) {
     function filamentDocs_makeTriggerSchemaLivewire(): LivewireComponent & HasSchemas

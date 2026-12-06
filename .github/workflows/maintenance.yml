@@ -1,5 +1,7 @@
 name: maintenance
 on:
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       task:
@@ -7,7 +9,12 @@ on:
         required: true
         default: all
         type: choice
-        options: [all, tests, phpstan, rector, pint, dune-architecture]
+        options: [all, tests, phpstan, rector, pint, dune-architecture, shard-timings, postgres-storage-benchmark, pest-worker-benchmark]
+      pest-workers:
+        description: 'Pest processes per shard (auto uses detected CPUs)'
+        type: choice
+        options: ['auto', '2', '4', '6', '8', '12', '16']
+        default: 'auto'
 permissions:
   contents: read
 concurrency:
@@ -15,6 +22,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   dependencies:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'benchmark-pest-workers' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -29,9 +37,10 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           cache-mode: read-write
-          download-only: 'true'
+          run-scripts: 'false'
   tests:
-    if: inputs.task == 'all' || inputs.task == 'tests'
+    name: Pest - Shard ${{ matrix.shard }}/18 (${{ matrix.workers }} workers)
+    if: inputs.task == 'all' || inputs.task == 'tests' || inputs.task == 'pest-worker-benchmark' || (github.event_name == 'pull_request' && github.event.label.name == 'benchmark-pest-workers' && github.event.pull_request.head.repo.full_name == github.repository)
     needs: dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -44,9 +53,11 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: "${{ (inputs.task == 'pest-worker-benchmark' || github.event_name == 'pull_request') && '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB' || '-c max_locks_per_transaction=4096' }}"
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=4g
           --shm-size=512m
           --health-cmd "pg_isready -U postgres -d commerce_test"
           --health-interval 10s
@@ -61,8 +72,10 @@ jobs:
       DB_PASSWORD: postgres
     strategy:
       fail-fast: false
+      max-parallel: 18
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        workers: ${{ fromJSON((inputs.task == 'pest-worker-benchmark' || github.event_name == 'pull_request') && '["auto","6","8","12","16"]' || format('["{0}"]', inputs.pest-workers || 'auto')) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,9 +85,10 @@ jobs:
         with:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
-      - name: Configure PostgreSQL test locks
+      - name: Verify PostgreSQL test configuration
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_PROFILE: ${{ (inputs.task == 'pest-worker-benchmark' || github.event_name == 'pull_request') && 'fast' || 'durable' }}
         run: bash .github/scripts/configure-postgres-tests.sh
       - name: Run Pest
         env:
@@ -82,7 +96,26 @@ jobs:
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
           SHARD: ${{ matrix.shard }}
-        run: vendor/bin/pest --no-tia --colors=always --parallel --shard="$SHARD/18"
+          PEST_WORKERS: ${{ matrix.workers }}
+        run: |
+          start=$SECONDS
+          status=0
+          worker_args=()
+          if [[ "$PEST_WORKERS" != auto ]]; then
+            worker_args+=("--processes=$PEST_WORKERS")
+          fi
+          echo "Pest workers=$PEST_WORKERS; runner CPUs=$(nproc)"
+          vendor/bin/pest --no-tia --colors=always --parallel "${worker_args[@]}" --shard="$SHARD/18" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
+          printf '### Pest shard %s/18\n\n- Workers: %s\n- Elapsed: %s seconds\n- Exit code: %s\n' "$SHARD" "$PEST_WORKERS" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Upload shard timing data
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pest-timing-${{ matrix.workers }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/pest-results.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   phpstan:
     name: PHPStan (manual)
@@ -102,21 +135,22 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
       - name: Restore phpstan cache
+        id: phpstan-cache
         uses: actions/cache/restore@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-
       - name: Run phpstan
         id: run-phpstan
         run: composer test:phpstan
       - name: Save phpstan cache
-        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        if: ${{ github.ref == 'refs/heads/main' && steps.phpstan-cache.outputs.cache-hit != 'true' && steps.run-phpstan.outcome == 'success' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
 
   rector:
     name: Rector (manual)
@@ -137,21 +171,22 @@ jobs:
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
       - name: Restore rector cache
+        id: rector-cache
         uses: actions/cache/restore@v6
         with:
           path: var/cache/rector
-          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.sha }}
           restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
       - name: Run rector
         id: run-rector
         run: vendor/bin/rector --dry-run --no-progress-bar
       - name: Save rector cache
-        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        if: ${{ github.ref == 'refs/heads/main' && steps.rector-cache.outputs.cache-hit != 'true' && steps.run-rector.outcome == 'success' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: var/cache/rector
-          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.sha }}
 
   pint:
     name: Pint (manual)
@@ -193,3 +228,138 @@ jobs:
           run-scripts: 'false'
       - run: bash .github/scripts/check-dune.sh
 
+
+  shard-timings:
+    name: Refresh Pest shard timings
+    needs: dependencies
+    if: inputs.task == 'shard-timings'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096'
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Verify PostgreSQL test configuration
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Refresh full-suite timings
+        env:
+          ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
+          EVENTS_POSTGRES_CONCURRENCY: 'true'
+          ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
+        run: vendor/bin/pest --no-tia --parallel --update-shards
+      - name: Upload refreshed timings
+        uses: actions/upload-artifact@v7
+        with:
+          name: pest-shards
+          path: tests/.pest/shards.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  postgres-storage-benchmark:
+    name: PostgreSQL benchmark (${{ matrix.storage }}, ${{ matrix.workers }} workers)
+    needs: dependencies
+    if: inputs.task == 'postgres-storage-benchmark'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        storage: [disk, tmpfs]
+        workers: [2, 4]
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: "${{ matrix.storage == 'tmpfs' && '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB' || '-c max_locks_per_transaction=4096' }}"
+        ports:
+          - 5432:5432
+        options: >-
+          ${{ matrix.storage == 'tmpfs' && '--tmpfs /var/lib/postgresql:rw,size=4g' || '' }}
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Verify PostgreSQL test configuration
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_STORAGE: ${{ matrix.storage }}
+          POSTGRES_EXPECT_PROFILE: ${{ matrix.storage == 'tmpfs' && 'fast' || 'durable' }}
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Benchmark identical Pest shard
+        env:
+          ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
+          EVENTS_POSTGRES_CONCURRENCY: 'true'
+          ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
+          STORAGE: ${{ matrix.storage }}
+          PEST_WORKERS: ${{ matrix.workers }}
+        run: |
+          start=$SECONDS
+          status=0
+          vendor/bin/pest --no-tia --colors=always --parallel --processes="$PEST_WORKERS" --shard=4/18 --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
+          printf '### PostgreSQL benchmark: %s\n\n- Shard: 4/18\n- Elapsed: %s seconds\n- Exit code: %s\n' "$STORAGE" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Upload benchmark timing data
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: postgres-benchmark-${{ matrix.storage }}-${{ matrix.workers }}
+          path: ${{ runner.temp }}/pest-results.xml
+          if-no-files-found: warn
+          retention-days: 7

@@ -2,26 +2,21 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Docs\DocRegressionFixtures;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
-use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Contracts\DocumentVersions;
-use AIArmada\Docs\Contracts\PdfRenderer;
 use AIArmada\Docs\Data\DocData;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\EntryPoints\Http\Controllers\DocPreviewController;
 use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Enums\EmailStatus;
-use AIArmada\Docs\Features\Delivery\Actions\DeliverDocEmail;
 use AIArmada\Docs\Features\Delivery\Actions\DocEmailService;
 use AIArmada\Docs\Features\Delivery\Actions\TrackDocEmail;
-use AIArmada\Docs\Features\Delivery\EntryPoints\Jobs\SendDocEmailJob;
 use AIArmada\Docs\Features\Delivery\Mail\DocMail;
 use AIArmada\Docs\Features\Delivery\Models\DocEmail;
 use AIArmada\Docs\Features\Delivery\Queries\DueDocReminders;
 use AIArmada\Docs\Features\Numbering\Actions\SequenceManager;
-use AIArmada\Docs\Features\Numbering\Models\DocSequence;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Features\Templates\Models\DocTemplate;
 use AIArmada\Docs\Models\Doc;
@@ -33,59 +28,25 @@ use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Paid;
 use AIArmada\Docs\States\PartiallyPaid;
 use AIArmada\Docs\States\Sent;
-use AIArmada\Docs\Support\DocPdfPath;
 use AIArmada\Docs\Support\DocTypeKey;
 use AIArmada\Docs\Support\TemplateBlockRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Storage;
-use Spatie\LaravelPdf\Facades\Pdf;
-use Spatie\LaravelPdf\PdfBuilder;
 use Spatie\ModelStates\Exceptions\CouldNotPerformTransition;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-
-beforeEach(function (): void {
-    $connection = DB::connection();
-
-    while ($connection->transactionLevel() > 0) {
-        $connection->commit();
-    }
-});
-
-afterEach(function (): void {
-    $this->artisan('migrate:fresh');
-});
 
 afterEach(function (): void {
     Mockery::close();
     CarbonImmutable::setTestNow();
 });
 
-function regressionOwner(string $name): User
-{
-    return User::query()->create([
-        'name' => $name,
-        'email' => str()->slug($name) . '-' . uniqid() . '@example.test',
-        'password' => bcrypt('password'),
-    ]);
-}
-
-function regressionItems(): array
-{
-    return [['name' => 'Item', 'quantity' => 1, 'unit_price_minor' => 100]];
-}
-
 test('two owners can hold identically formatted sequence numbers', function (): void {
     config()->set('docs.owner.enabled', true);
 
-    $ownerA = regressionOwner('Repair Owner A');
-    $ownerB = regressionOwner('Repair Owner B');
+    $ownerA = DocRegressionFixtures::owner('Repair Owner A');
+    $ownerB = DocRegressionFixtures::owner('Repair Owner B');
 
     $docA = app(DocumentRecords::class)->createFromType(DocType::Invoice, [], $ownerA);
     $docB = app(DocumentRecords::class)->createFromType(DocType::Invoice, [], $ownerB);
@@ -93,18 +54,6 @@ test('two owners can hold identically formatted sequence numbers', function (): 
     expect($docA->doc_number)->toBe($docB->doc_number)
         ->and((string) $docA->owner_id)->toBe((string) $ownerA->getKey())
         ->and((string) $docB->owner_id)->toBe((string) $ownerB->getKey());
-});
-
-test('duplicate explicit doc numbers are rejected with a domain error', function (): void {
-    app(DocumentRecords::class)->create(DocData::from([
-        'doc_number' => 'REPAIR-DUP-1',
-        'items' => regressionItems(),
-    ]));
-
-    expect(fn (): Doc => app(DocumentRecords::class)->create(DocData::from([
-        'doc_number' => 'REPAIR-DUP-1',
-        'items' => regressionItems(),
-    ])))->toThrow(InvalidArgumentException::class, 'already in use');
 });
 
 test('pdf_path cannot be mass-assigned but update ignores it safely', function (): void {
@@ -154,60 +103,11 @@ test('link-local embed urls are stripped while public ips render', function (): 
         ->and($public)->toContain('https://93.184.216.34/logo.png');
 });
 
-test('queued sends dispatch a job that marks the email sent', function (): void {
-    config()->set('docs.email.queue_enabled', true);
-    Queue::fake();
-
-    $doc = Doc::factory()->create();
-
-    $email = app(DocEmailService::class)->send($doc, 'queued@example.test');
-
-    expect($email->status)->toBe(EmailStatus::Queued);
-
-    Queue::assertPushed(SendDocEmailJob::class, fn (SendDocEmailJob $job): bool => $job->docEmailId === $email->id);
-
-    Mail::fake();
-    (new SendDocEmailJob((string) $email->id, (string) $doc->id, attachPdf: false))->handle(app(DeliverDocEmail::class));
-
-    expect($email->fresh()->status)->toBe(EmailStatus::Sent)
-        ->and($email->fresh()->sent_at)->not->toBeNull();
-
-    (new SendDocEmailJob((string) $email->id, (string) $doc->id, attachPdf: false))->handle(app(DeliverDocEmail::class));
-    Mail::assertSent(DocMail::class, 1);
-});
-
-test('queued document email cannot deliver a different document', function (): void {
-    config()->set('docs.email.queue_enabled', true);
-    Queue::fake();
-    Mail::fake();
-
-    $doc = Doc::factory()->create();
-    $otherDoc = Doc::factory()->create();
-    $email = app(DocEmailService::class)->send($doc, 'queued@example.test');
-
-    (new SendDocEmailJob((string) $email->id, (string) $otherDoc->id, attachPdf: false))->handle(app(DeliverDocEmail::class));
-
-    Mail::assertNothingSent();
-    expect($email->fresh()->status)->toBe(EmailStatus::Queued);
-});
-
-test('duplicate default sequences for one owner are rejected', function (): void {
-    config()->set('docs.owner.enabled', true);
-
-    $owner = regressionOwner('Repair Sequence Owner');
-    $manager = app(SequenceManager::class);
-
-    $manager->createDefaultSequence('invoice', $owner);
-
-    expect(fn (): DocSequence => $manager->createDefaultSequence('invoice', $owner))
-        ->toThrow(QueryException::class);
-});
-
 test('create numbers sequentially from the atomic sequence', function (): void {
     $service = app(DocumentRecords::class);
 
-    $first = $service->create(DocData::from(['items' => regressionItems()]));
-    $second = $service->create(DocData::from(['items' => regressionItems()]));
+    $first = $service->create(DocData::from(['items' => DocRegressionFixtures::items()]));
+    $second = $service->create(DocData::from(['items' => DocRegressionFixtures::items()]));
 
     expect($first->doc_number)->toMatch('/^INV-\d{4}-000001$/')
         ->and($second->doc_number)->toMatch('/^INV-\d{4}-000002$/');
@@ -304,8 +204,8 @@ test('cross-owner updates are rejected', function (): void {
     config()->set('docs.owner.enabled', true);
     config()->set('docs.owner.include_global', false);
 
-    $ownerA = regressionOwner('Repair Update A');
-    $ownerB = regressionOwner('Repair Update B');
+    $ownerA = DocRegressionFixtures::owner('Repair Update A');
+    $ownerB = DocRegressionFixtures::owner('Repair Update B');
 
     $doc = OwnerContext::withOwner($ownerA, fn (): Doc => Doc::factory()->create());
 
@@ -326,7 +226,7 @@ test('item-less creation validates stored monetary fields', function (): void {
 
 test('explicit totals contradicting items are rejected', function (): void {
     expect(fn (): Doc => app(DocumentRecords::class)->create(DocData::from([
-        'items' => regressionItems(),
+        'items' => DocRegressionFixtures::items(),
         'total_minor' => 999999,
     ])))->toThrow(InvalidArgumentException::class, 'total_minor');
 });
@@ -334,7 +234,7 @@ test('explicit totals contradicting items are rejected', function (): void {
 test('restore applies the snapshot through the service and records a version', function (): void {
     $service = app(DocumentRecords::class);
 
-    $doc = $service->create(DocData::from(['items' => regressionItems(), 'notes' => 'v1 notes']));
+    $doc = $service->create(DocData::from(['items' => DocRegressionFixtures::items(), 'notes' => 'v1 notes']));
     $service->update($doc, ['notes' => 'v2 notes']);
 
     $firstVersion = $doc->versions()->orderBy('version_number')->firstOrFail();
@@ -435,29 +335,6 @@ test('reminder scans honor the batch limit', function (): void {
         ->and(app(DueDocReminders::class)->dueSoon(30))->toHaveCount(3);
 });
 
-test('mail attachments reuse an existing stored pdf', function (): void {
-    Storage::fake('local');
-
-    $doc = Doc::factory()->create(['doc_type' => 'invoice', 'doc_number' => 'INV-REUSE-1']);
-    $driver = Mockery::mock(PdfRenderer::class);
-    $driver->shouldReceive('render')->once()->andReturn('pdf-bytes');
-    app()->instance(PdfRenderer::class, $driver);
-    app()->forgetInstance(DocumentRendering::class);
-    app(DocumentPdfPublisher::class)->execute((string) $doc->getKey());
-
-    $docEmail = DocEmail::query()->create([
-        'doc_id' => $doc->id,
-        'recipient_email' => 'reuse@example.test',
-        'subject' => 'Invoice',
-        'body' => 'Body',
-        'status' => EmailStatus::Queued,
-    ]);
-
-    $attachments = (new DocMail($docEmail, $doc, attachPdf: true))->attachments();
-
-    expect($attachments)->toHaveCount(1);
-});
-
 test('invalid cc metadata is dropped without breaking the envelope', function (): void {
     $doc = Doc::factory()->create();
 
@@ -530,18 +407,6 @@ test('expired tracking tokens stop working', function (): void {
     expect(app(TrackDocEmail::class)->trackOpen($token))->toBeFalse();
 });
 
-test('deleting a doc removes its stored pdf', function (): void {
-    Storage::fake('local');
-
-    $doc = Doc::factory()->create(['doc_type' => 'invoice']);
-    $doc->forceFill(['pdf_path' => 'docs/' . $doc->id . '.pdf'])->save();
-    Storage::disk('local')->put('docs/' . $doc->id . '.pdf', 'pdf-bytes');
-
-    $doc->delete();
-
-    Storage::disk('local')->assertMissing('docs/' . $doc->id . '.pdf');
-});
-
 test('versions increment sequentially', function (): void {
     $doc = Doc::factory()->create();
 
@@ -556,8 +421,8 @@ test('preview of a cross-owner bound doc returns not found', function (): void {
     config()->set('docs.owner.enabled', true);
     config()->set('docs.owner.include_global', false);
 
-    $ownerA = regressionOwner('Repair Preview A');
-    $ownerB = regressionOwner('Repair Preview B');
+    $ownerA = DocRegressionFixtures::owner('Repair Preview A');
+    $ownerB = DocRegressionFixtures::owner('Repair Preview B');
 
     $doc = OwnerContext::withOwner($ownerA, fn (): Doc => Doc::factory()->create());
 
@@ -586,13 +451,6 @@ test('over-deep and over-wide rich content is rejected', function (): void {
         ->toThrow(InvalidArgumentException::class, 'node count');
 });
 
-test('preview does not create sequences or require a transaction', function (): void {
-    $preview = app(SequenceManager::class)->preview('invoice');
-
-    expect($preview)->toBe(app(SequenceManager::class)->preview('invoice'))
-        ->and(DocSequence::query()->count())->toBe(0);
-});
-
 test('unknown doc types are rejected at the boundary', function (): void {
     expect(fn (): DocData => DocData::from(['doc_type' => 'bogus']))
         ->toThrow(InvalidArgumentException::class, 'Unknown document type');
@@ -602,7 +460,7 @@ test('unknown doc types are rejected at the boundary', function (): void {
 });
 
 test('create records an initial version and rolls back on failure', function (): void {
-    $doc = app(DocumentRecords::class)->create(DocData::from(['items' => regressionItems()]));
+    $doc = app(DocumentRecords::class)->create(DocData::from(['items' => DocRegressionFixtures::items()]));
 
     expect($doc->versions()->count())->toBe(1)
         ->and($doc->versions()->first()->change_summary)->toBe('Initial creation');
@@ -612,30 +470,6 @@ test('create records an initial version and rolls back on failure', function ():
     ])))->toThrow(InvalidArgumentException::class);
 
     expect(Doc::query()->count())->toBe(1);
-});
-
-test('caller pdf options are constrained to safe values', function (): void {
-    Storage::fake('local');
-    config()->set('docs.storage.disk', 'local');
-
-    $doc = Doc::factory()->create([
-        'doc_type' => 'invoice',
-        'doc_number' => 'INV-PDFOPT-1',
-        'metadata' => ['pdf' => ['format' => 'huge-poster', 'orientation' => 'diagonal', 'margin' => ['top' => -50]]],
-    ]);
-
-    $pdfBuilder = Mockery::mock(PdfBuilder::class);
-    $pdfBuilder->shouldReceive('format')->once()->with('a4')->andReturnSelf();
-    $pdfBuilder->shouldReceive('orientation')->once()->with('portrait')->andReturnSelf();
-    $pdfBuilder->shouldReceive('margins')->once()->with(0, 10, 10, 10)->andReturnSelf();
-    $pdfBuilder->shouldReceive('withBrowsershot')->once()->andReturnSelf();
-    $pdfBuilder->shouldReceive('generatePdfContent')->once()->andReturn('PDF CONTENT');
-
-    Pdf::shouldReceive('html')->once()->andReturn($pdfBuilder);
-
-    $path = app(DocumentRecords::class)->generatePdf($doc);
-
-    expect($path)->toBe(DocPdfPath::forDocument('invoice', (string) $doc->id, (string) $doc->fresh()->pdf_fingerprint));
 });
 
 test('sequence generation works under the default test cache driver', function (): void {

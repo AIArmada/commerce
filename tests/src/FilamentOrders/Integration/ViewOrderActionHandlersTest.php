@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Commerce\Tests\FilamentOrders\Fixtures\TestOwner;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
     Schema::dropIfExists('test_owners');
@@ -140,6 +140,4 @@ it('executes ViewOrder action handlers (error paths) without crashing', function
 
     $confirmPaymentHandler($pendingOrder, ['transaction_id' => 'txn', 'gateway' => 'manual']);
     $shipOrderHandler($processingOrder, ['carrier' => 'dhl', 'tracking_number' => 'track']);
-
-    expect(true)->toBeTrue();
 });

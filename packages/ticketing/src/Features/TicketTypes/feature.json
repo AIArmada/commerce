@@ -18,7 +18,8 @@
     ],
     "table:ticket_type_seating_options": [
       "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketType",
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketTypeDependents"
+      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketTypeDependents",
+      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\AttachTicketTypeSeatSection"
     ]
   },
   "extensions": {}

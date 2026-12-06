@@ -103,69 +103,12 @@ it('scopes Filament JNT resources to the resolved owner (including global)', fun
     $trackingEvents = JntTrackingEventResource::getEloquentQuery()->pluck('id')->all();
     expect($trackingEvents)->toContain($globalEvent->id, $ownerAEvent->id)
         ->not->toContain($ownerBEvent->id);
-});
 
-it('can exclude global records from Filament JNT resources', function (): void {
-    config()->set('jnt.owner.enabled', true);
     config()->set('jnt.owner.include_global', false);
 
-    $ownerA = User::query()->create([
-        'name' => 'Owner A',
-        'email' => 'owner-a@example.com',
-        'password' => 'secret',
-    ]);
-
-    OwnerContext::withOwner(null, function () use (&$globalOrder, &$globalLog, &$globalEvent): void {
-        $globalOrder = JntOrder::query()->create([
-            'order_id' => 'ORD-GLOBAL',
-            'customer_code' => 'CUST',
-        ]);
-
-        $globalLog = JntWebhookLog::query()->create([
-            'order_id' => $globalOrder->id,
-            'tracking_number' => 'TRK-G',
-            'processing_status' => JntWebhookLog::STATUS_PENDING,
-        ]);
-
-        $globalEvent = JntTrackingEvent::query()->create([
-            'order_id' => $globalOrder->id,
-            'tracking_number' => 'TRK-G',
-            'scan_type_name' => 'Global',
-        ]);
-    });
-
-    OwnerContext::withOwner($ownerA, function () use (&$ownerAOrder, &$ownerALog, &$ownerAEvent): void {
-        $ownerAOrder = JntOrder::query()->create([
-            'order_id' => 'ORD-A',
-            'customer_code' => 'CUST',
-        ]);
-
-        $ownerALog = JntWebhookLog::query()->create([
-            'order_id' => $ownerAOrder->id,
-            'tracking_number' => 'TRK-A',
-            'processing_status' => JntWebhookLog::STATUS_PENDING,
-        ]);
-
-        $ownerAEvent = JntTrackingEvent::query()->create([
-            'order_id' => $ownerAOrder->id,
-            'tracking_number' => 'TRK-A',
-            'scan_type_name' => 'Owner A',
-        ]);
-    });
-
-    app()->bind(OwnerResolverInterface::class, fn (): OwnerResolverInterface => new FixedOwnerResolver($ownerA));
-
-    $orders = JntOrderResource::getEloquentQuery()->pluck('id')->all();
-    expect($orders)->toContain($ownerAOrder->id)
-        ->not->toContain($globalOrder->id);
-
-    $webhookLogs = JntWebhookLogResource::getEloquentQuery()->pluck('id')->all();
-    expect($webhookLogs)->toContain($ownerALog->id)
-        ->not->toContain($globalLog->id);
-
-    $trackingEvents = JntTrackingEventResource::getEloquentQuery()->pluck('id')->all();
-    expect($trackingEvents)->toContain($ownerAEvent->id)
-        ->not->toContain($globalEvent->id);
+    expect(JntOrderResource::getEloquentQuery()->pluck('id')->all())->toBe([$ownerAOrder->id])
+        ->and(JntWebhookLogResource::getEloquentQuery()->pluck('id')->all())->toBe([$ownerALog->id])
+        ->and(JntTrackingEventResource::getEloquentQuery()->pluck('id')->all())->toBe([$ownerAEvent->id]);
 });
 
 it('includes owner-scoped orphan webhook logs and tracking events', function (): void {

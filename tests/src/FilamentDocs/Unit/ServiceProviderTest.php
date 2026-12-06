@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentDocs\FilamentDocsPlugin;
 use AIArmada\FilamentDocs\FilamentDocsServiceProvider;
 use Mockery\MockInterface;
 use Spatie\LaravelPackageTools\Package;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 afterEach(function (): void {
     Mockery::close();
@@ -31,5 +31,6 @@ it('registers and provides the FilamentDocsPlugin singleton', function (): void 
 
     expect(app()->bound(FilamentDocsPlugin::class))->toBeTrue();
     expect((new FilamentDocsServiceProvider(app()))->provides())->toContain(FilamentDocsPlugin::class);
-    expect(app(FilamentDocsPlugin::class))->toBeInstanceOf(FilamentDocsPlugin::class);
+    expect(app(FilamentDocsPlugin::class))->toBeInstanceOf(FilamentDocsPlugin::class)
+        ->and(app(FilamentDocsPlugin::class))->toBe(app(FilamentDocsPlugin::class));
 });

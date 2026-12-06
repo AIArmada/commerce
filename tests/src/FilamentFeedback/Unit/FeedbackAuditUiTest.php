@@ -87,7 +87,7 @@ it('guards the builder and analytics pages with the record owner context trait',
 });
 
 it('authorizes form and response transition actions with their record abilities', function (): void {
-    $owner = User::query()->firstOrFail();
+    $owner = defaultTestOwner();
     $form = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(name: 'Authorized Form'));
     $response = FeedbackResponse::query()->create([
         'feedback_form_id' => $form->id,
@@ -166,7 +166,7 @@ it('formats exported status columns as plain string values', function (): void {
 });
 
 it('authorizes response and testimonial exports for the active owner only', function (): void {
-    $owner = User::query()->firstOrFail();
+    $owner = defaultTestOwner();
     $this->actingAs($owner);
 
     $exportAction = function (string $resource): ExportBulkAction {

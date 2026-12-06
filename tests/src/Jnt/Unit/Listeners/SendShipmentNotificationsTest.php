@@ -17,13 +17,6 @@ describe('SendShipmentNotifications listener', function (): void {
         config(['jnt.notifications.queue' => false]);
     });
 
-    it('can be instantiated', function (): void {
-        $trackingService = Mockery::mock(JntTrackingService::class);
-        $listener = new SendShipmentNotifications(new NotifyShipmentStatusChanged($trackingService));
-
-        expect($listener)->toBeInstanceOf(SendShipmentNotifications::class);
-    });
-
     it('should queue based on config', function (): void {
         $trackingService = Mockery::mock(JntTrackingService::class);
         $listener = new SendShipmentNotifications(new NotifyShipmentStatusChanged($trackingService));

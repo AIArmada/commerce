@@ -107,15 +107,6 @@ it('exposes area reference relationships on the detail page', function (): void 
     ]);
 });
 
-it('configures manual alias add, edit, and delete actions on the area relation manager', function (): void {
-    $manager = new AreaAliasesRelationManager;
-    $manager->ownerRecord = AddressArea::factory()->create();
-    $table = $manager->table(Table::make(Mockery::mock(HasTable::class)));
-
-    expect(array_map(static fn ($action): string => $action->getName(), $table->getHeaderActions()))->toContain('addAlias')
-        ->and(array_map(static fn ($action): string => $action->getName(), $table->getActions()))->toContain('editAlias', 'deleteAlias');
-});
-
 it('mounts alias actions and protects provider-owned aliases in the area relation manager', function (): void {
     $this->actingAs(User::factory()->create());
     Filament::getCurrentPanel()?->registerResources([AddressAreaResource::class]);

@@ -33,9 +33,4 @@ interface ReservationsApi
     public function seatOccupancy(array $seatIds, CarbonImmutable $now): array;
 
     public function isSeatOccupied(string $seatId, CarbonImmutable $now): bool;
-
-    public function deleteForSeat(string $seatId, ?string $ownerType, string | int | null $ownerId): int;
-
-    /** @param array<int, string> $seatIds */
-    public function deleteForSection(string $sectionId, array $seatIds, ?string $ownerType, string | int | null $ownerId): int;
 }

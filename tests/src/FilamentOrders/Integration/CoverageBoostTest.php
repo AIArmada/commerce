@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentOrders\FilamentOrdersPlugin;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\FilamentOrders\Resources\OrderResource\Pages\EditOrder;
@@ -12,13 +12,15 @@ use AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers\ItemsRelati
 use AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers\NotesRelationManager;
 use AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers\PaymentsRelationManager;
 use AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers\RefundsRelationManager;
+use AIArmada\FilamentOrders\Widgets\OrderStatsWidget;
+use AIArmada\FilamentOrders\Widgets\OrderStatusDistributionWidget;
 use AIArmada\FilamentOrders\Widgets\RecentOrdersWidget;
 use Filament\Panel;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 afterEach(function (): void {
     if (class_exists(Mockery::class)) {
@@ -95,7 +97,7 @@ it('builds resource pages header actions', function (): void {
     expect($view->headerActions())->toBeArray()->not->toBeEmpty();
 });
 
-it('registers the filament orders plugin without errors', function (): void {
+it('registers the order resource and dashboard widgets', function (): void {
     $panel = Panel::make()->id('admin');
 
     $plugin = FilamentOrdersPlugin::make();
@@ -104,6 +106,9 @@ it('registers the filament orders plugin without errors', function (): void {
 
     $plugin->register($panel);
     $plugin->boot($panel);
+
+    expect($panel->getResources())->toContain(OrderResource::class)
+        ->and($panel->getWidgets())->toContain(OrderStatsWidget::class, RecentOrdersWidget::class, OrderStatusDistributionWidget::class);
 });
 
 it('builds the recent orders widget table', function (): void {

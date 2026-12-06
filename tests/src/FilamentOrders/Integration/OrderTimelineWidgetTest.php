@@ -3,40 +3,24 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentOrders\Fixtures\TestOwner;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
-use AIArmada\CommerceSupport\Data\RecordReference;
-use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentOrders\Widgets\OrderTimelineWidget;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\Created;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
-    Schema::dropIfExists('test_owners');
-
-    Schema::create('test_owners', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('name');
-        $table->timestamps();
-    });
+    $this->resetUuidTestOwners();
 
     config()->set('orders.owner.enabled', true);
     config()->set('orders.owner.include_global', true);
     config()->set('orders.owner.auto_assign_on_create', false);
 
-    app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
-    {
-        public function resolve(): ?RecordReference
-        {
-            return null;
-        }
-    });
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
 });
 
 it('builds a timeline from payments, notes and shipment state', function (): void {
@@ -44,15 +28,7 @@ it('builds a timeline from payments, notes and shipment state', function (): voi
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
 
-    app()->instance(OwnerResolverInterface::class, new class($ownerA) implements OwnerResolverInterface
-    {
-        public function __construct(private readonly ?Model $owner) {}
-
-        public function resolve(): ?RecordReference
-        {
-            return EloquentRecordReference::fromModel($this->owner);
-        }
-    });
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
     $order = Order::query()->make([
         'status' => Created::class,

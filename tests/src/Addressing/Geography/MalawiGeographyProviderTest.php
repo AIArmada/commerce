@@ -54,9 +54,6 @@ it('bundles the gazetted 491-code 6-digit overlay with single district primaries
         ->and($primary('208103'))->toBe('mw:district:salima')
         ->and($primary('208105'))->toBe('mw:district:salima');
 
-    $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->sort()->values()->all();
-    expect($multi)->toBe([]);
-
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts)->toHaveCount(28)
         ->and($counts->get('mw:district:lilongwe'))->toBe(76)

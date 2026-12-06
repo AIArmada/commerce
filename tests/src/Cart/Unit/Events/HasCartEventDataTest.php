@@ -177,22 +177,14 @@ describe('MetadataBatchAdded', function (): void {
         expect($event->metadata)->toBe($metadata);
     });
 
-    it('provides access to cart', function (): void {
+    it('exposes cart identity and initializes event data', function (): void {
         $event = new MetadataBatchAdded(['key' => 'value'], $this->cart);
 
-        expect($event->cart)->toBe($this->cart);
-    });
-
-    it('returns cart identifier', function (): void {
-        $event = new MetadataBatchAdded(['key' => 'value'], $this->cart);
-
-        expect($event->getCartIdentifier())->toBe('user-123');
-    });
-
-    it('returns cart instance', function (): void {
-        $event = new MetadataBatchAdded(['key' => 'value'], $this->cart);
-
-        expect($event->getCartInstance())->toBe('default');
+        expect($event->cart)->toBe($this->cart)
+            ->and($event->getCartIdentifier())->toBe('user-123')
+            ->and($event->getCartInstance())->toBe('default')
+            ->and($event->getEventId())->toBeString()
+            ->and($event->getOccurredAt())->toBeInstanceOf(DateTimeImmutable::class);
     });
 
     it('serializes to array', function (): void {
@@ -206,12 +198,5 @@ describe('MetadataBatchAdded', function (): void {
             ->and($array['metadata'])->toBe($metadata)
             ->and($array['keys'])->toBe(['key1', 'key2'])
             ->and($array['cart'])->toHaveKeys(['identifier', 'instance', 'items_count', 'total']);
-    });
-
-    it('initializes event data on construction', function (): void {
-        $event = new MetadataBatchAdded(['key' => 'value'], $this->cart);
-
-        expect($event->getEventId())->toBeString()
-            ->and($event->getOccurredAt())->toBeInstanceOf(DateTimeImmutable::class);
     });
 });

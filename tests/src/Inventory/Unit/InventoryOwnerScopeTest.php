@@ -21,10 +21,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 describe('InventoryOwnerScope retention', function (): void {
-    it('InventoryOwnerScope class is retained', function (): void {
-        expect(class_exists(InventoryOwnerScope::class))->toBeTrue();
-    });
-
     it('applyToLocationQuery scopes locations by owner', function (): void {
         $scope = new ReflectionClass(InventoryOwnerScope::class);
         expect($scope->hasMethod('applyToLocationQuery'))->toBeTrue();

@@ -19,17 +19,16 @@ beforeEach(function (): void {
 });
 
 describe('InventoryKpiService', function (): void {
-    describe('calculateTurnoverRatio', function (): void {
-        it('returns zero when no inventory', function (): void {
-            $ratio = $this->service->calculateTurnoverRatio(
-                $this->item->getMorphClass(),
-                $this->item->getKey(),
-            );
-
-            expect($ratio)->toBe(0.0);
+    describe('turnover and days on hand', function (): void {
+        it('returns zero for both metrics when no inventory exists', function (): void {
+            expect($this->service->calculateTurnoverRatio($this->item->getMorphClass(), $this->item->getKey()))->toBe(0.0);
+            expect($this->service->calculateDaysOnHand($this->item->getMorphClass(), $this->item->getKey()))->toBe(0.0);
         });
 
-        it('calculates turnover ratio from shipments', function (): void {
+        it('calculates exact turnover and days on hand from shipments', function (): void {
+            $start = CarbonImmutable::parse('2026-01-01 00:00:00');
+            $end = $start->addDays(30);
+
             InventoryLevel::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
@@ -43,51 +42,21 @@ describe('InventoryKpiService', function (): void {
                 'from_location_id' => $this->location->id,
                 'type' => MovementType::Shipment,
                 'quantity' => 50,
-                'occurred_at' => now()->subDays(10),
+                'occurred_at' => $start->addDays(10),
             ]);
 
-            $ratio = $this->service->calculateTurnoverRatio(
+            expect($this->service->calculateTurnoverRatio(
                 $this->item->getMorphClass(),
                 $this->item->getKey(),
-            );
-
-            expect($ratio)->toBeFloat();
-        });
-    });
-
-    describe('calculateDaysOnHand', function (): void {
-        it('returns zero when no turnover', function (): void {
-            $days = $this->service->calculateDaysOnHand(
+                $start,
+                $end,
+            ))->toBe(0.5);
+            expect($this->service->calculateDaysOnHand(
                 $this->item->getMorphClass(),
                 $this->item->getKey(),
-            );
-
-            expect($days)->toBe(0.0);
-        });
-
-        it('calculates days on hand from turnover', function (): void {
-            InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 100,
-            ]);
-
-            InventoryMovement::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'from_location_id' => $this->location->id,
-                'type' => MovementType::Shipment,
-                'quantity' => 50,
-                'occurred_at' => now()->subDays(30),
-            ]);
-
-            $days = $this->service->calculateDaysOnHand(
-                $this->item->getMorphClass(),
-                $this->item->getKey(),
-            );
-
-            expect($days)->toBeFloat();
+                $start,
+                $end,
+            ))->toBe(60.0);
         });
     });
 
@@ -122,13 +91,15 @@ describe('InventoryKpiService', function (): void {
     });
 
     describe('calculateStockoutRate', function (): void {
-        it('returns value for stockout calculation', function (): void {
+        it('returns zero when shipments do not deplete stock', function (): void {
             InventoryMovement::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
                 'from_location_id' => $this->location->id,
                 'type' => MovementType::Shipment,
                 'quantity' => 10,
+                'quantity_before' => 20,
+                'quantity_after' => 10,
                 'occurred_at' => now()->subDays(15),
             ]);
 
@@ -137,10 +108,10 @@ describe('InventoryKpiService', function (): void {
                 $this->item->getKey(),
             );
 
-            expect($rate)->toBeFloat();
+            expect($rate)->toBe(0.0);
         });
 
-        it('returns zero when period is zero days', function (): void {
+        it('returns zero for a reversed date range', function (): void {
             $today = CarbonImmutable::now();
             $tomorrow = $today->addDay();
 
@@ -148,8 +119,8 @@ describe('InventoryKpiService', function (): void {
                 $this->item->getMorphClass(),
                 $this->item->getKey(),
                 null,
-                $today,
                 $tomorrow,
+                $today,
             );
 
             expect($rate)->toBe(0.0);
@@ -164,6 +135,8 @@ describe('InventoryKpiService', function (): void {
                 'from_location_id' => $this->location->id,
                 'type' => MovementType::Shipment,
                 'quantity' => 10,
+                'quantity_before' => 10,
+                'quantity_after' => 0,
                 'occurred_at' => now()->subDays(5),
             ]);
 
@@ -173,23 +146,32 @@ describe('InventoryKpiService', function (): void {
                 'from_location_id' => $otherLocation->id,
                 'type' => MovementType::Shipment,
                 'quantity' => 5,
+                'quantity_before' => 10,
+                'quantity_after' => 5,
                 'occurred_at' => now()->subDays(5),
             ]);
+
+            $start = CarbonImmutable::now()->subDays(9)->startOfDay();
+            $end = $start->addDays(9)->endOfDay();
 
             $rateForLocation = $this->service->calculateStockoutRate(
                 $this->item->getMorphClass(),
                 $this->item->getKey(),
                 $this->location->id,
+                $start,
+                $end,
             );
 
             $rateForOther = $this->service->calculateStockoutRate(
                 $this->item->getMorphClass(),
                 $this->item->getKey(),
                 $otherLocation->id,
+                $start,
+                $end,
             );
 
-            expect($rateForLocation)->toBeFloat();
-            expect($rateForOther)->toBeFloat();
+            expect($rateForLocation)->toBe(10.0);
+            expect($rateForOther)->toBe(0.0);
         });
     });
 
@@ -262,59 +244,18 @@ describe('InventoryKpiService', function (): void {
                 'out_of_stock_items',
             ]);
         });
-
-        it('counts SKUs correctly', function (): void {
-            InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 100,
-            ]);
-
-            $kpis = $this->service->getDashboardKpis();
-
-            expect($kpis['total_sku_count'])->toBe(1);
-        });
-
-        it('counts out of stock items', function (): void {
-            InventoryLevel::factory()->create([
-                'inventoryable_type' => $this->item->getMorphClass(),
-                'inventoryable_id' => $this->item->getKey(),
-                'location_id' => $this->location->id,
-                'quantity_on_hand' => 0,
-            ]);
-
-            $kpis = $this->service->getDashboardKpis();
-
-            expect($kpis['out_of_stock_items'])->toBe(1);
-        });
     });
 
     describe('getKpiTrends', function (): void {
-        it('returns trend data for specified months', function (): void {
+        it('returns complete trend data in chronological order', function (): void {
             $trends = $this->service->getKpiTrends(3);
 
             expect($trends)->toHaveCount(3);
-        });
-
-        it('returns correct data structure for trends', function (): void {
-            $trends = $this->service->getKpiTrends(1);
-
-            expect($trends->first())->toHaveKeys([
-                'date',
-                'turnover',
-                'fill_rate',
-                'accuracy',
-            ]);
-        });
-
-        it('returns dates in chronological order', function (): void {
-            $trends = $this->service->getKpiTrends(3);
+            expect($trends->first())->toHaveKeys(['date', 'turnover', 'fill_rate', 'accuracy']);
 
             $dates = $trends->pluck('date')->toArray();
             $sortedDates = $dates;
             sort($sortedDates);
-
             expect($dates)->toBe($sortedDates);
         });
     });

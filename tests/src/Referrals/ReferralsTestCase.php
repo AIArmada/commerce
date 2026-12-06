@@ -11,13 +11,12 @@ use AIArmada\Referrals\Actions\AcceptReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralProgram;
 use AIArmada\Referrals\Actions\Results\ReferralInviteCreationResult;
+use AIArmada\Referrals\Contracts\VerifiedReferralContactReader;
 use AIArmada\Referrals\Models\ReferralInvite;
 use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\ReferralsServiceProvider;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 $projectRoot = dirname(__DIR__, 3);
 /** @var ClassLoader $composerLoader */
@@ -91,6 +90,20 @@ abstract class ReferralsTestCase extends BaseTestCase
     {
         parent::setUp();
 
+        $this->app->bind(VerifiedReferralContactReader::class, static fn (): VerifiedReferralContactReader => new class implements VerifiedReferralContactReader
+        {
+            public function contacts(string $actorType, string $actorId): array
+            {
+                if ($actorType !== (new User)->getMorphClass()) {
+                    return [];
+                }
+
+                $user = User::query()->whereKey($actorId)->firstOrFail();
+
+                return $user->getAttribute('email_verified_at') !== null ? [$user->email] : [];
+            }
+        });
+
         request()->attributes->remove(OwnerContext::REQUEST_KEY);
         Model::clearBootedModels();
     }
@@ -108,74 +121,11 @@ abstract class ReferralsTestCase extends BaseTestCase
         ]);
     }
 
-    protected function setUpDatabase(): void
+    protected function defineDatabaseMigrations(): void
     {
-        parent::setUpDatabase();
+        parent::defineDatabaseMigrations();
 
-        if (! Schema::hasTable('referral_programs')) {
-            Schema::create('referral_programs', function (Blueprint $table): void {
-                $table->uuid('id')->primary();
-                $table->nullableMorphs('owner');
-                $table->string('name');
-                $table->string('slug');
-                $table->string('status');
-                $table->string('qualifier_outcome');
-                $table->unsignedInteger('invite_expiry_days')->nullable();
-                $table->unsignedInteger('max_invites_per_referrer')->nullable();
-                $table->unsignedInteger('max_qualified_per_referrer_per_month')->nullable();
-                $table->jsonb('referrer_reward')->nullable();
-                $table->jsonb('referee_reward')->nullable();
-                $table->string('currency', 3);
-                $table->timestampTz('starts_at')->nullable();
-                $table->timestampTz('ends_at')->nullable();
-                $table->jsonb('metadata')->nullable();
-                $table->timestampsTz();
-            });
-        }
-
-        if (! Schema::hasTable('referral_invites')) {
-            Schema::create('referral_invites', function (Blueprint $table): void {
-                $table->uuid('id')->primary();
-                $table->foreignUuid('program_id');
-                $table->nullableUuidMorphs('referrer');
-                $table->string('invitee_hash', 64);
-                $table->text('invitee_contact_encrypted')->nullable();
-                $table->string('token_hash', 64)->unique();
-                $table->string('status');
-                $table->nullableUuidMorphs('accepted_by');
-                $table->string('qualification_business_key', 191)->nullable()->unique();
-                $table->timestampTz('accepted_at')->nullable();
-                $table->timestampTz('qualified_at')->nullable();
-                $table->timestampTz('rewarded_at')->nullable();
-                $table->timestampTz('expired_at')->nullable();
-                $table->timestampTz('revoked_at')->nullable();
-                $table->jsonb('metadata')->nullable();
-                $table->timestampsTz();
-                $table->index(['program_id', 'invitee_hash', 'status']);
-            });
-        }
-
-        if (! Schema::hasTable('referral_rewards')) {
-            Schema::create('referral_rewards', function (Blueprint $table): void {
-                $table->uuid('id')->primary();
-                $table->foreignUuid('invite_id');
-                $table->foreignUuid('program_id');
-                $table->string('side');
-                $table->nullableUuidMorphs('beneficiary');
-                $table->string('driver');
-                $table->unsignedBigInteger('amount_minor')->nullable();
-                $table->unsignedInteger('points')->nullable();
-                $table->string('currency', 3)->nullable();
-                $table->jsonb('spec');
-                $table->string('status');
-                $table->string('idempotency_key', 64)->unique();
-                $table->string('external_reference')->nullable();
-                $table->timestampTz('fulfilled_at')->nullable();
-                $table->timestampTz('reversed_at')->nullable();
-                $table->jsonb('metadata')->nullable();
-                $table->timestampsTz();
-                $table->unique(['invite_id', 'side']);
-            });
-        }
+        $this->loadMigrationsFrom(__DIR__ . '/../../../packages/referrals/database/migrations');
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/referrals');
     }
 }

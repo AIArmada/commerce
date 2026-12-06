@@ -70,7 +70,7 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
             ->and($class->fresh()->name)->toBe('Reduced tax');
     });
 
-    it('get default method', function (): void {
+    it('selects only the default class from active classes', function (): void {
         TaxClass::create([
             'name' => 'Standard',
             'slug' => 'standard',
@@ -88,9 +88,10 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
         $default = TaxClass::getDefault();
 
         $this->assertEquals('Standard', $default->name);
+        $this->assertSame([$default->id], TaxClass::default()->pluck('id')->all());
     });
 
-    it('find by slug method', function (): void {
+    it('finds an existing slug and returns null for an unknown slug', function (): void {
         TaxClass::create([
             'name' => 'Standard Rate',
             'slug' => 'standard',
@@ -100,12 +101,7 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
         $found = TaxClass::findBySlug('standard');
 
         $this->assertEquals('Standard Rate', $found->name);
-    });
-
-    it('find by slug returns null for nonexistent', function (): void {
-        $found = TaxClass::findBySlug('nonexistent');
-
-        $this->assertNull($found);
+        $this->assertNull(TaxClass::findBySlug('nonexistent'));
     });
 
     it('active scope', function (): void {
@@ -125,27 +121,6 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
 
         $this->assertCount(1, $activeClasses);
         $this->assertEquals('Active Class', $activeClasses->first()->name);
-    });
-
-    it('default scope', function (): void {
-        TaxClass::create([
-            'name' => 'Default Class',
-            'slug' => 'default',
-            'is_default' => true,
-            'is_active' => true,
-        ]);
-
-        TaxClass::create([
-            'name' => 'Regular Class',
-            'slug' => 'regular',
-            'is_default' => false,
-            'is_active' => true,
-        ]);
-
-        $defaultClasses = TaxClass::default()->get();
-
-        $this->assertCount(1, $defaultClasses);
-        $this->assertEquals('Default Class', $defaultClasses->first()->name);
     });
 
     it('ordered scope', function (): void {

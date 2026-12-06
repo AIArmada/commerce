@@ -24,7 +24,8 @@ describe('PayoutMinimums settings', function (): void {
         $settings = app(AffiliatePayoutSettings::class);
 
         expect($settings->minimumAmount)->toBe(5000)
-            ->and($settings->minimumAmountsByCurrency)->toBe([]);
+            ->and($settings->minimumAmountsByCurrency)->toBe([])
+            ->and(AffiliatePayoutSettings::group())->toBe('affiliate-payouts');
     });
 
     it('falls back to config when settings cannot load', function (): void {
@@ -50,9 +51,5 @@ describe('PayoutMinimums settings', function (): void {
         expect(PayoutMinimums::forCurrency('USD'))->toBe(20000)
             ->and(PayoutMinimums::forCurrency('usd'))->toBe(20000)
             ->and(PayoutMinimums::forCurrency('MYR'))->toBe(7000);
-    });
-
-    it('uses the settings group name', function (): void {
-        expect(AffiliatePayoutSettings::group())->toBe('affiliate-payouts');
     });
 });

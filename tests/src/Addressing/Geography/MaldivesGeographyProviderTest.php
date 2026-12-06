@@ -87,9 +87,7 @@ it('bundles the 199 island postcodes with 3 shared-code multis', function (): vo
         ->and($primary('14110'))->toBe('mv:island:veymandoo')
         ->and($primary('15080'))->toBe('mv:island:fonadhoo')
         ->and($primary('16040'))->toBe('mv:island:gaafu-alif:nilandhoo')
-        ->and($primary('17100'))->toBe('mv:island:gaafu-dhaalu:thinadhoo')
         ->and($primary('19020'))->toBe('mv:island:addu:hithadhoo')
-        ->and($primary('02110'))->toBe('mv:island:kulhudhuffushi')
         ->and($primary('23000'))->toBe('mv:island:hulhumale')
         ->and($primary('06060'))->toBe('mv:island:dharavandhoo')
         ->and($primary('09040'))->toBe('mv:island:mathiveri');

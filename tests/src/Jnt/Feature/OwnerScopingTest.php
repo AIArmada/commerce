@@ -175,6 +175,4 @@ it('requires an explicit global context for inherited global children', function
     OwnerContext::withOwner(null, function (): void {
         InheritedOwnerGuard::assertMatchesContext(null, null, JntOrder::class);
     });
-
-    expect(true)->toBeTrue();
 });

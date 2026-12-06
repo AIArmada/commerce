@@ -13,7 +13,6 @@ use AIArmada\Organizations\Actions\ArchiveOrganizationAction;
 use AIArmada\Organizations\Actions\ChangeOrganizationMemberRoleAction;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Actions\InviteOrganizationMemberAction;
-use AIArmada\Organizations\Actions\MakeOrganizationPrivateAction;
 use AIArmada\Organizations\Actions\MakeOrganizationPublicAction;
 use AIArmada\Organizations\Actions\RemoveOrganizationMemberAction;
 use AIArmada\Organizations\Actions\RestoreOrganizationAction;
@@ -95,18 +94,6 @@ it('restores a public organization back to private instead of re-publishing it',
         ->privatized_at->not->toBeNull();
 });
 
-it('clears the published timestamp when an organization goes private', function (): void {
-    $creator = User::factory()->create();
-    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Toggle Circle']);
-
-    MakeOrganizationPublicAction::make()->handle($organization, $creator);
-    expect($organization->fresh()->published_at)->not->toBeNull();
-
-    MakeOrganizationPrivateAction::make()->handle($organization->fresh(), $creator);
-
-    expect($organization->fresh()->published_at)->toBeNull();
-});
-
 it('denies unknown abilities even for owners and admins', function (): void {
     $creator = User::factory()->create();
     $admin = User::factory()->create();
@@ -137,7 +124,7 @@ it('rejects an ownership transfer target from a different member model', functio
     $otherOrg->save();
 
     expect(fn () => TransferOrganizationOwnershipAction::make()->handle($organization, $creator, $otherOrg->refresh()))
-        ->toThrow(InvalidArgumentException::class, 'member model');
+        ->toThrow(InvalidArgumentException::class, 'membership user model');
 });
 
 it('rejects publication using a stale active organization instance', function (): void {

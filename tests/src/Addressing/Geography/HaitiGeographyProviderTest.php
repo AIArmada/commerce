@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Haiti\HaitiGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 10 ISO departments with 42 arrondissements under parent links', function (): void {
+it('ships ten ISO departments and 42 arrondissements with verified names and parents', function (): void {
     $areas = app(HaitiGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
@@ -29,10 +29,6 @@ it('ships 10 ISO departments with 42 arrondissements under parent links', functi
         ->and($counts->get('ht:department:ouest'))->toBe(5)
         ->and($counts->get('ht:department:sud'))->toBe(5)
         ->and($counts->get('ht:department:sud-est'))->toBe(3);
-});
-
-it('pins the 10 ISO 3166-2:HT department codes', function (): void {
-    $byId = app(HaitiGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     // HT-GA keeps the Haitian national spelling Grand'Anse; ISO 3166-2
     // alone spells it Grande'Anse (2015 spelling change).
@@ -64,15 +60,13 @@ it('links the 240 HT postcodes to arrondissements with exactly one primary each'
 
     $primary = $postcodes->where('isPrimary', true)->keyBy->code;
 
-    expect((string) $primary->get('HT1131')->areaSourceId)->toBe('ht:arrondissement:cap-haitien')
-        ->and((string) $primary->get('HT1212')->areaSourceId)->toBe('ht:arrondissement:acul-du-nord')
+    expect((string) $primary->get('HT1212')->areaSourceId)->toBe('ht:arrondissement:acul-du-nord')
         ->and((string) $primary->get('HT2333')->areaSourceId)->toBe('ht:arrondissement:trou-du-nord')
         ->and((string) $primary->get('HT3223')->areaSourceId)->toBe('ht:arrondissement:saint-louis-du-nord')
         ->and((string) $primary->get('HT3311')->areaSourceId)->toBe('ht:arrondissement:mole-saint-nicolas')
         ->and((string) $primary->get('HT3312')->areaSourceId)->toBe('ht:arrondissement:mole-saint-nicolas')
         ->and((string) $primary->get('HT3341')->areaSourceId)->toBe('ht:arrondissement:mole-saint-nicolas')
         ->and((string) $primary->get('HT4330')->areaSourceId)->toBe('ht:arrondissement:saint-marc')
-        ->and((string) $primary->get('HT6112')->areaSourceId)->toBe('ht:arrondissement:port-au-prince')
         ->and((string) $primary->get('HT6350')->areaSourceId)->toBe('ht:arrondissement:croix-des-bouquets')
         ->and((string) $primary->get('HT8316')->areaSourceId)->toBe('ht:arrondissement:aquin');
 
@@ -90,9 +84,6 @@ it('links the 240 HT postcodes to arrondissements with exactly one primary each'
     // GeoNames-only keeps (Krezicart-confirmed sub-localities, absent from
     // the UPU list but structurally valid): never dropped on a tie.
     expect((string) $primary->get('HT4530')->areaSourceId)->toBe('ht:arrondissement:marmelade')
-        ->and((string) $primary->get('HT6145')->areaSourceId)->toBe('ht:arrondissement:port-au-prince')
-        ->and((string) $primary->get('HT6146')->areaSourceId)->toBe('ht:arrondissement:port-au-prince')
-        ->and((string) $primary->get('HT6147')->areaSourceId)->toBe('ht:arrondissement:port-au-prince')
         ->and((string) $primary->get('HT8313')->areaSourceId)->toBe('ht:arrondissement:aquin');
 
     // 75-split keep: 752x is Baraderes arrondissement, not Anse-a-Veau

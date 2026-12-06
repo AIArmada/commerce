@@ -47,7 +47,8 @@ it('applies allowed overrides while ignoring unlisted keys', function (): void {
 
     $created = Event::query()->findOrFail($createdId);
 
-    expect($created->title)->toBe('Custom Title');
+    expect($created->title)->toBe('Custom Title')
+        ->and($created->status_reason)->not->toBe('ignored');
 });
 
 it('does not resolve templates across owners', function (): void {

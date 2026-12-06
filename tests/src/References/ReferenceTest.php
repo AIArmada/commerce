@@ -28,25 +28,19 @@ beforeEach(function (): void {
     ]);
 });
 
-test('creates a reference with minimal attributes', function (): void {
-    expect($this->reference->id)->toBeUuid();
-    expect($this->reference->title)->toBe('The Art of Islamic Living');
-    expect($this->reference->publisher)->toBe('Dar Al-Kutub');
-    expect($this->reference->year)->toBe(2024);
-});
+test('persists reference attributes, UUID identity and enum casts', function (): void {
+    $ref = $this->reference->refresh();
 
-test('uses UUID primary key', function (): void {
-    expect($this->reference->getKeyType())->toBe('string');
-    expect($this->reference->getIncrementing())->toBeFalse();
-});
-
-test('casts type and status enums correctly', function (): void {
-    $ref = Reference::find($this->reference->id);
-
-    expect($ref->type)->toBeInstanceOf(ReferenceType::class);
-    expect($ref->type->value)->toBe('book');
-    expect($ref->status)->toBeInstanceOf(ReferenceStatus::class);
-    expect($ref->status->value)->toBe('draft');
+    expect($ref->id)->toBeUuid()
+        ->and($ref->getKeyType())->toBe('string')
+        ->and($ref->getIncrementing())->toBeFalse()
+        ->and($ref->title)->toBe('The Art of Islamic Living')
+        ->and($ref->publisher)->toBe('Dar Al-Kutub')
+        ->and($ref->year)->toBe(2024)
+        ->and($ref->type)->toBe(ReferenceType::Book)
+        ->and($ref->type->value)->toBe('book')
+        ->and($ref->status)->toBe(ReferenceStatus::Draft)
+        ->and($ref->status->value)->toBe('draft');
 });
 
 test('casts reference_parts and metadata as array', function (): void {
@@ -56,7 +50,7 @@ test('casts reference_parts and metadata as array', function (): void {
         'title' => 'Test Article',
         'reference_parts' => [['type' => 'jilid', 'value' => '1']],
         'metadata' => ['source' => 'library'],
-    ]);
+    ])->refresh();
 
     expect($ref->reference_parts)->toBeArray();
     expect($ref->reference_parts[0]['type'])->toBe('jilid');
@@ -64,18 +58,13 @@ test('casts reference_parts and metadata as array', function (): void {
     expect($ref->metadata['source'])->toBe('library');
 });
 
-test('casts year as integer', function (): void {
-    expect($this->reference->year)->toBeInt();
-});
-
-test('generates slug on creation', function (): void {
+test('generates a slug on creation and preserves it on update', function (): void {
     expect($this->reference->slug)->toBe('the-art-of-islamic-living');
-});
 
-test('does not regenerate slug on update', function (): void {
     $this->reference->update(['title' => 'Updated Title']);
 
-    expect($this->reference->refresh()->slug)->toBe('the-art-of-islamic-living');
+    expect($this->reference->refresh()->slug)->toBe('the-art-of-islamic-living')
+        ->and($this->reference->title)->toBe('Updated Title');
 });
 
 test('scopePublished returns only published references', function (): void {

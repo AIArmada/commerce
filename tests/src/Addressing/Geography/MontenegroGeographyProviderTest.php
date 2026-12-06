@@ -21,11 +21,6 @@ it('ships the 25 ISO 3166-2 municipalities as a flat level-1 tier', function ():
         ->and($byId->get('me:municipality:tuzi')->code)->toBe('24')
         ->and($byId->get('me:municipality:zeta')->code)->toBe('25')
         ->and($areas->whereNotNull('parentSourceId'))->toBeEmpty();
-});
-
-it('pins the official Old Royal Capital name for ME-06', function (): void {
-    $areas = app(MontenegroGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('me:municipality:old-royal-capital-cetinje')->name)->toBe('Old Royal Capital Cetinje')
         ->and($byId->get('me:municipality:old-royal-capital-cetinje')->code)->toBe('06');

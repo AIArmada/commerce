@@ -46,13 +46,18 @@ it('creates, updates, and archives a question without deleting its definition', 
         'options' => ['Halal', 'Vegetarian', 'No preference'],
     ]);
 
+    $question->refresh();
+
     expect($changes)->toHaveKeys(['question', 'options'])
-        ->and($question->fresh()->question)->toBe('Meal choice');
+        ->and($question->question)->toBe('Meal choice')
+        ->and($question->options)->toBe(['Halal', 'Vegetarian', 'No preference']);
 
     app(ArchiveEventRegistrationQuestionAction::class)->handle((string) $question->getKey());
 
-    expect($question->fresh()->status)->toBe(EventRegistrationQuestionStatus::Archived)
-        ->and($question->fresh()->archived_at)->not->toBeNull();
+    $question->refresh();
+
+    expect($question->status)->toBe(EventRegistrationQuestionStatus::Archived)
+        ->and($question->archived_at)->not->toBeNull();
 
     EventFacade::assertDispatched(EventRegistrationQuestionCreated::class);
     EventFacade::assertDispatched(EventRegistrationQuestionUpdated::class);
