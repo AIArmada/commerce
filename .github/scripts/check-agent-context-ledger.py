@@ -167,6 +167,32 @@ def verified_structure_lines(path, source_lines, spans, reviews):
     return set(reviews)
 
 
+def verified_navigation_targets(claims, source_blobs, by_blob):
+    import posixpath
+
+    verified = 0
+    status = "verified frozen navigation target; scope and utility pending"
+    prefix = "Frozen local documentation target: "
+    for path, lines, claim, category, evidence, review in claims:
+        if review != status:
+            continue
+        match = re.match(r"^(?:- |\| )\[[^\]]+\]\(([^()\s]+\.md)\)", claim)
+        if category != "restates_code" or not lines.isdecimal() or not match:
+            raise ValueError(f"Invalid navigation evidence claim: {path}:{lines}")
+        link = match.group(1)
+        if ":" in link or link.startswith("/"):
+            raise ValueError(f"Invalid relative navigation target: {path}:{lines}")
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(path), link))
+        source_lines = by_blob[source_blobs[path]][4]
+        number = int(lines)
+        if number < 1 or number > len(source_lines) or source_lines[number - 1].decode("utf-8").strip() != claim:
+            raise ValueError(f"Navigation evidence does not match frozen source: {path}:{lines}")
+        if target not in source_blobs or target.startswith("../") or evidence != prefix + target:
+            raise ValueError(f"Navigation evidence target does not exist: {path}:{lines}")
+        verified += 1
+    return verified
+
+
 def baseline_range_report(root, inventory, claims, baseline, structure=()):
     by_blob = {}
     paths = {row[0]: row for row in inventory}
@@ -226,6 +252,7 @@ def baseline_range_report(root, inventory, claims, baseline, structure=()):
               ("nonblank_lines", "covered_nonblank_lines", "uncovered_nonblank_lines",
                "uncovered_formatting_lines", "uncovered_review_candidate_lines", "explicitly_reviewed_structure_lines")}
     return {"frozen_files_checked": len(paths), "unique_blobs_checked": len(by_blob),
+            "verified_frozen_navigation_targets": verified_navigation_targets(claims, source_blobs, by_blob),
             "out_of_bounds_ranges": invalid,
             "claim_line_coverage": {**totals,
                                     "files_with_uncovered_lines": sum(item["uncovered_nonblank_lines"] > 0 for item in coverage),

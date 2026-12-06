@@ -82,6 +82,21 @@ class ClaimCoverageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid structural review path"):
             ledger.reviewed_structure_by_path(inventory, [["unknown.md", "1", "# Heading", "Reviewed"]])
 
+    def test_navigation_evidence_requires_frozen_source_and_existing_relative_target(self):
+        claim = "- [Usage](../docs/usage.md)"
+        row = ["package/overview.md", "1", claim, "restates_code",
+               "Frozen local documentation target: docs/usage.md",
+               "verified frozen navigation target; scope and utility pending"]
+        source = {"package/overview.md": "source", "docs/usage.md": "target"}
+        blobs = {"source": (0, 1, {1}, set(), [claim.encode()])}
+        self.assertEqual(ledger.verified_navigation_targets([row], source, blobs), 1)
+        with self.assertRaisesRegex(ValueError, "target does not exist"):
+            ledger.verified_navigation_targets([row], {"package/overview.md": "source"}, blobs)
+        with self.assertRaisesRegex(ValueError, "does not match frozen source"):
+            ledger.verified_navigation_targets([row], source, {"source": (0, 1, {1}, set(), [b"Changed text"])})
+        with self.assertRaisesRegex(ValueError, "target does not exist"):
+            ledger.verified_navigation_targets([[*row[:4], "Frozen local documentation target: wrong.md", row[5]]], source, blobs)
+
     def test_coverage_does_not_count_out_of_bounds_lines(self):
         self.assertEqual(ledger.claim_line_coverage({1, 2}, {"1-9"})["covered_nonblank_lines"], 2)
 
