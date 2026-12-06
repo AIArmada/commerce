@@ -225,7 +225,7 @@ jobs:
   dependencies:
     name: Warm Composer dependency cache
     needs: changes
-    if: (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.affiliates_pdf == 'true' || startsWith(needs.changes.outputs.scope_mode, 'full')) && (needs.changes.outputs.composer_changed == 'true' || github.event_name != 'pull_request')
+    if: (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.composer_changed == 'true' || github.event_name != 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -245,7 +245,7 @@ jobs:
   static-analysis:
     name: Static analysis
     needs: [changes, dependencies]
-    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || startsWith(needs.changes.outputs.scope_mode, 'full'))
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -295,6 +295,10 @@ jobs:
               if [[ -f "$file" ]]; then files+=("./$file"); fi
             done < <(jq -j '.[] | . + "\u0000"' <<< "$CHANGED_PHP_FILES")
           fi
+          if [[ "$SCOPE_MODE" == affected || "$SCOPE_MODE" == none ]] && (( ${#files[@]} == 0 )); then
+            echo "No existing changed PHP files; skipping Pint."
+            exit 0
+          fi
           vendor/bin/pint --test --parallel "${files[@]}"
       - name: Run Rector
         id: run-rector
@@ -308,6 +312,10 @@ jobs:
             while IFS= read -r -d '' file; do
               if [[ -f "$file" ]]; then files+=("./$file"); fi
             done < <(jq -j '.[] | . + "\u0000"' <<< "$CHANGED_PHP_FILES")
+          fi
+          if [[ "$SCOPE_MODE" == affected || "$SCOPE_MODE" == none ]] && (( ${#files[@]} == 0 )); then
+            echo "No existing changed PHP files; skipping Rector."
+            exit 0
           fi
           vendor/bin/rector --dry-run --no-progress-bar "${files[@]}"
       - name: Run PHPStan
@@ -347,7 +355,7 @@ jobs:
   tests:
     name: Pest - Shard ${{ matrix.shard }}
     needs: [changes, dependencies]
-    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || startsWith(needs.changes.outputs.scope_mode, 'full')) && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests') || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && needs.changes.outputs.pest_shards != '[]'
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests') || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && needs.changes.outputs.pest_shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -447,7 +455,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: pest-timing-*
       - uses: actions/cache/restore@v6
@@ -466,7 +474,7 @@ jobs:
   postgres-integration:
     name: PostgreSQL spatial and concurrency integration
     needs: [changes, dependencies]
-    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || startsWith(needs.changes.outputs.scope_mode, 'full')) && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests') || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && needs.changes.outputs.postgres_needed == 'true'
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests') || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && needs.changes.outputs.postgres_needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -592,7 +600,7 @@ jobs:
 
   affiliate-pdf:
     needs: [changes, dependencies]
-    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.affiliates_pdf == 'true' || startsWith(needs.changes.outputs.scope_mode, 'full')) && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests') || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests') || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
