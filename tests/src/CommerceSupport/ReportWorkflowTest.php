@@ -252,14 +252,14 @@ it('serializes overlapping report deletion batches on PostgreSQL with persisted 
 
         $actor = User::factory()->create();
         $actor->setConnection($actor->getConnection()->getName());
-        Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor));
+        $actorId = (string) $actor->getKey();
+        Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => (string) $user->getKey() === $actorId);
         $create = app(CreateReport::class);
         $delete = app(DeleteReports::class);
         $first = $create->execute($actor, $actor, ['report_type' => 'spam']);
         $second = $create->execute($actor, $actor, ['report_type' => 'spam']);
         $third = $create->execute($actor, $actor, ['report_type' => 'spam']);
         $ids = [(string) $first->getKey(), (string) $second->getKey(), (string) $third->getKey()];
-        $actorId = (string) $actor->getKey();
 
         expect(fn () => $race->onSecond(fn () => $delete->execute([$ids[0]], $actor)))->toThrow(InvalidArgumentException::class);
 
