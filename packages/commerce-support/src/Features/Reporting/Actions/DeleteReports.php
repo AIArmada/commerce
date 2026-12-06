@@ -29,9 +29,19 @@ final readonly class DeleteReports
         sort($ids, SORT_STRING);
 
         return $model->getConnection()->transaction(function () use ($model, $ids, $actor): int {
+            $batches = array_chunk($ids, 100);
+
+            foreach ($batches as $batch) {
+                $reports = $model->newQuery()->whereKey($batch)->orderBy('id')->lockForUpdate()->get();
+
+                foreach ($reports as $report) {
+                    $this->gate->forUser($actor)->authorize('commerce-support.delete-report', $report);
+                }
+            }
+
             $deleted = 0;
 
-            foreach (array_chunk($ids, 100) as $batch) {
+            foreach ($batches as $batch) {
                 $reports = $model->newQuery()->whereKey($batch)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
                 foreach ($batch as $id) {
@@ -40,8 +50,6 @@ final readonly class DeleteReports
                     if (! $report instanceof Report) {
                         continue;
                     }
-
-                    $this->gate->forUser($actor)->authorize('commerce-support.delete-report', $report);
 
                     if ($report->delete() !== true) {
                         throw new RuntimeException('Report deletion was rejected.');
