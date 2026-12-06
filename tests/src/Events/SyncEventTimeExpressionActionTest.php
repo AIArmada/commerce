@@ -37,7 +37,7 @@ it('synchronizes exact event and occurrence expression scopes without losing pro
 it('rolls back an expression write when a model event vetoes persistence', function (): void {
     config()->set('events.owner.enabled', false);
     $event = Event::factory()->create();
-    EventFacade::listen('eloquent.saving: '.EventTimeExpression::class, static fn (): bool => false);
+    EventFacade::listen('eloquent.saving: ' . EventTimeExpression::class, static fn (): bool => false);
 
     try {
         expect(fn () => app(SyncEventTimeExpressionAction::class)->handle($event, 'custom', new EventTimeExpressionWrite('relative', null, null, null, null, null, null)))
@@ -45,6 +45,6 @@ it('rolls back an expression write when a model event vetoes persistence', funct
 
         expect(EventTimeExpression::query()->where('event_id', $event->id)->exists())->toBeFalse();
     } finally {
-        EventFacade::forget('eloquent.saving: '.EventTimeExpression::class);
+        EventFacade::forget('eloquent.saving: ' . EventTimeExpression::class);
     }
 });

@@ -22,6 +22,7 @@ use AIArmada\Engagement\Features\Interactions\Models\Reaction;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Engagement\Features\Interactions\Models\Share;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 
 final readonly class ManageInteractionsAction implements WritesInteractionRecords
 {
@@ -97,6 +98,8 @@ final readonly class ManageInteractionsAction implements WritesInteractionRecord
     /** @param array{follows: list<array<string, mixed>>, bookmarks: list<array<string, mixed>>, responses: list<array<string, mixed>>, collection_items: list<array<string, mixed>>} $snapshot */
     public function restoreActor(Model & CanInteract $actor, ActorInteractionSelection $selection, array $snapshot): void
     {
+        $this->validateActorSnapshot($snapshot);
+
         $this->manageFollows->restoreForActor($actor, $selection, $snapshot['follows']);
         $this->manageBookmarks->restoreForActor($actor, $selection, $snapshot['bookmarks']);
         $this->manageResponses->restoreForActor($actor, $selection, $snapshot['responses']);
@@ -221,5 +224,26 @@ final readonly class ManageInteractionsAction implements WritesInteractionRecord
     public function recordShare(CanInteract $actor, Shareable $subject, array $options = []): array
     {
         return $this->share($actor, $subject, $options)->toArray();
+    }
+
+    /** @param array<array-key, mixed> $snapshot */
+    private function validateActorSnapshot(array $snapshot): void
+    {
+        $keys = ['follows', 'bookmarks', 'responses', 'collection_items'];
+        if (count($snapshot) !== count($keys)) {
+            throw new InvalidArgumentException('Invalid actor interaction snapshot.');
+        }
+
+        foreach ($keys as $key) {
+            if (! isset($snapshot[$key]) || ! is_array($snapshot[$key]) || ! array_is_list($snapshot[$key])) {
+                throw new InvalidArgumentException('Invalid actor interaction snapshot.');
+            }
+
+            foreach ($snapshot[$key] as $row) {
+                if (! is_array($row)) {
+                    throw new InvalidArgumentException('Invalid actor interaction snapshot row.');
+                }
+            }
+        }
     }
 }

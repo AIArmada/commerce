@@ -47,6 +47,11 @@ final class DurableIdempotencyNotifiable
     }
 }
 
+final class DurableIdempotencyRecipient extends User
+{
+    use Notifiable;
+}
+
 final class DurableIdempotencyMailNotification extends Notification
 {
     public function via(object $notifiable): array
@@ -296,8 +301,8 @@ it('adopts only the original persisted recipient and rejects a conflicting recip
     Queue::fake();
 
     $owner = User::factory()->create();
-    $recipient = User::factory()->create();
-    $otherRecipient = User::factory()->create();
+    $recipient = DurableIdempotencyRecipient::query()->create(['name' => 'Managed recipient', 'email' => 'managed-recipient@example.com', 'password' => 'password']);
+    $otherRecipient = DurableIdempotencyRecipient::query()->create(['name' => 'Other recipient', 'email' => 'other-recipient@example.com', 'password' => 'password']);
     $notification = new class extends Notification implements CommunicationContextAware
     {
         public function via(object $notifiable): array

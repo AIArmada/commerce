@@ -19,8 +19,8 @@ final readonly class SyncEventScopeContentAction
     public function __construct(private EventScopeWriteLock $lock) {}
 
     /**
-     * @param array<string, string|null> $links
-     * @param array<string, list<string>> $audiences
+     * @param  array<string, string|null>  $links
+     * @param  array<string, list<string>>  $audiences
      */
     public function handle(
         Event | EventOccurrence | EventSession $scope,
@@ -35,6 +35,7 @@ final readonly class SyncEventScopeContentAction
 
         foreach ($links as $type => $url) {
             $this->validateText($type);
+
             if ($url !== null) {
                 $this->validateText($url);
             }

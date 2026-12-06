@@ -13,8 +13,8 @@ final readonly class AdmissionCheckoutRequest
     public ?string $idempotencyKey;
 
     /**
-     * @param array<int, array<string, mixed>> $participants
-     * @param array<string, mixed> $agreement
+     * @param  array<int, array<string, mixed>>  $participants
+     * @param  array<string, mixed>  $agreement
      */
     public function __construct(
         public int $quantity,
@@ -55,7 +55,7 @@ final readonly class AdmissionCheckoutRequest
     }
 
     /**
-     * @param array<array-key, mixed> $value
+     * @param  array<array-key, mixed>  $value
      * @return array<array-key, mixed>
      */
     private function canonicalize(array $value): array

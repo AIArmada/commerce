@@ -8,6 +8,8 @@ use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Webhooks\WebhookEnricher;
 use AIArmada\Chip\Webhooks\WebhookRouter;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetries;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -31,7 +33,7 @@ final class FakeDispatchAction extends DispatchChipWebhookAction
 describe('WebhookRetryManager', function (): void {
     beforeEach(function (): void {
         $this->dispatchAction = new FakeDispatchAction;
-        $this->manager = new WebhookRetryManager($this->dispatchAction);
+        $this->manager = new WebhookRetryManager($this->dispatchAction, app(WebhookRetries::class));
     });
 
     describe('shouldRetry', function (): void {
@@ -136,7 +138,10 @@ describe('WebhookRetryManager', function (): void {
     });
 
     describe('retry', function (): void {
-        it('processes retry successfully and marks webhook as processed', function (): void {
+        it('processes retry successfully and marks webhook as processed with an ambient owner in unscoped mode', function (): void {
+            config()->set('chip.owner.enabled', false);
+            expect(OwnerContext::resolve())->not->toBeNull();
+
             $this->dispatchAction->result = WebhookResult::handled('Success');
 
             $webhook = Webhook::forceCreate([
@@ -150,6 +155,9 @@ describe('WebhookRetryManager', function (): void {
                 'updated_on' => time(),
                 'callback' => 'http://example.com/webhook',
             ]);
+
+            expect($webhook->owner_type)->toBeNull()
+                ->and($webhook->owner_id)->toBeNull();
 
             $result = $this->manager->retry($webhook);
 

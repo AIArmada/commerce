@@ -9,8 +9,8 @@ use InvalidArgumentException;
 final readonly class CheckoutIntentData
 {
     /**
-     * @param array<string, string> $billing
-     * @param array<string, array<string, mixed>> $context
+     * @param  array<string, string>  $billing
+     * @param  array<string, array<string, mixed>>  $context
      */
     public function __construct(
         public string $actorType,

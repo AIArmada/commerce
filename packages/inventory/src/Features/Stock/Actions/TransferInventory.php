@@ -89,17 +89,9 @@ final class TransferInventory
                 throw new AuthorizationException('Cross-owner inventory movements are not allowed.');
             }
 
-            $fromLevel->suppressLedgerAudit = true;
-            $toLevel->suppressLedgerAudit = true;
-
-            try {
-                if (! $fromLevel->update(['quantity_on_hand' => $fromLevel->quantity_on_hand - $quantity])
-                    || ! $toLevel->update(['quantity_on_hand' => $toLevel->quantity_on_hand + $quantity])) {
-                    throw new RuntimeException('Inventory balance update was cancelled.');
-                }
-            } finally {
-                $fromLevel->suppressLedgerAudit = false;
-                $toLevel->suppressLedgerAudit = false;
+            if (! $this->levels->saveBalances($fromLevel, $fromLevel->quantity_on_hand - $quantity, $fromLevel->quantity_reserved)
+                || ! $this->levels->saveBalances($toLevel, $toLevel->quantity_on_hand + $quantity, $toLevel->quantity_reserved)) {
+                throw new RuntimeException('Inventory balance update was cancelled.');
             }
 
             $movement = InventoryMovement::create([

@@ -61,6 +61,7 @@ final readonly class FreezeCheckoutIntentAction
             CheckoutSessionStore::syncFromLocked($session, $locked);
         });
     }
+
     private function sameValue(mixed $left, mixed $right): bool
     {
         if ($left === $right) {
