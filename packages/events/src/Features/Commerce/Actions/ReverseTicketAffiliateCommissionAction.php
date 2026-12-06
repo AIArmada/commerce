@@ -10,7 +10,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Commerce\Api\TicketCommissionReversalResult;
-use AIArmada\Events\Features\Registrations\Models\EventRegistration;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
@@ -22,6 +22,7 @@ final readonly class ReverseTicketAffiliateCommissionAction
     public function __construct(
         private ReverseAffiliateConversion $reverseAffiliateConversion,
         private AffiliateProfileReader $affiliates,
+        private RegistrationsApi $registrations,
     ) {}
 
     public function reverse(string $registrationId, string $reason): TicketCommissionReversalResult
@@ -61,17 +62,18 @@ final readonly class ReverseTicketAffiliateCommissionAction
             }
         }
 
-        return $connection->transaction(function () use ($class, $registrationId, $reason, $expectedConversionId, $expectedOrderId, $connection): TicketCommissionReversalResult {
-            $registration = $class::query()->whereKey($registrationId)->lockForUpdate()->first();
+        return $connection->transaction(function () use ($registrationId, $reason, $expectedConversionId, $expectedOrderId, $connection): TicketCommissionReversalResult {
+            $snapshot = $this->registrations->lockOrderLinks([$registrationId], spl_object_id($connection))[0] ?? null;
+            $registration = $snapshot?->registration;
 
-            if (! $registration instanceof EventRegistration
-                || $registration->external_order_type !== Order::class
-                || ! is_string($registration->external_order_id)
-                || ($expectedOrderId !== null && $expectedOrderId !== $registration->external_order_id)) {
+            if ($registration === null
+                || $registration->externalOrderType !== Order::class
+                || $registration->externalOrderId === null
+                || ($expectedOrderId !== null && $expectedOrderId !== $registration->externalOrderId)) {
                 return new TicketCommissionReversalResult;
             }
 
-            $order = Order::query()->whereKey($registration->external_order_id)->first();
+            $order = Order::query()->whereKey($registration->externalOrderId)->first();
 
             if (! $order instanceof Order) {
                 return new TicketCommissionReversalResult;
@@ -101,10 +103,15 @@ final readonly class ReverseTicketAffiliateCommissionAction
 
             $owner = OwnerContext::fromTypeAndIdOrFail($profile->reference->ownerType, $profile->reference->ownerId);
             $orderId = (string) $order->getKey();
-            $lineIds = $registration->items()
-                ->where('external_order_item_type', OrderItem::class)
-                ->whereNotNull('external_order_item_id')
-                ->pluck('external_order_item_id')->unique()->values()->all();
+            $lineIds = [];
+
+            foreach ($snapshot->items as $item) {
+                if ($item->externalOrderItemType === OrderItem::class && $item->externalOrderItemId !== null) {
+                    $lineIds[$item->externalOrderItemId] = true;
+                }
+            }
+
+            $lineIds = array_keys($lineIds);
 
             if (count($lineIds) !== 1 || ! OrderItem::query()->where('order_id', $orderId)->whereKey($lineIds[0])->exists()) {
                 return new TicketCommissionReversalResult;

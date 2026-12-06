@@ -13,6 +13,7 @@ the legacy-name mapping.
   when constructing `EventRefundMatchData`. See [refund authorization](#refund-and-admissions-authorization).
 - Custom `RegistrationsApi` implementations return a list of child registration
   IDs from `expandComponents()`. Return an empty list when there are no children.
+- `RegistrationsApi::lockOrderLinks()` returns immutable registration and item snapshots in ID order. Call it inside the existing transaction, passing the connection object identity and, when known, the exact external order ID/type. It respects the active event owner, locks registrations before their item rows, and rejects a mismatched connection or inconsistent item event. Commerce actions use these snapshots without importing registration models or state classes.
 - Link bundle components to an event, occurrence, or session within the parent
   registration's event. Expansion rejects components outside that event scope.
 - Set `OwnerContext` before creating registrations or reading event scopes.

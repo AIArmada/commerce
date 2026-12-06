@@ -12,15 +12,18 @@ use AIArmada\Events\Features\Registrations\Actions\RegisterForFreeAction;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationOrderItemRef;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationParticipantData;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Events\Features\Registrations\Api\RegistrationOrderSnapshot;
 use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class EloquentRegistrationsApi implements RegistrationsApi
 {
@@ -152,6 +155,65 @@ final class EloquentRegistrationsApi implements RegistrationsApi
             ->get()
             ->map(fn (EventRegistrationItem $item): EventRegistrationOrderItemRef => $this->orderItemRef($item))
             ->all());
+    }
+
+    public function lockOrderLinks(
+        array $registrationIds,
+        int $connectionIdentity,
+        ?string $orderId = null,
+        ?string $orderType = null,
+    ): array {
+        if (($orderId === null) !== ($orderType === null)) {
+            throw new InvalidArgumentException('Order identity requires both an ID and a type.');
+        }
+
+        if ($registrationIds === []) {
+            return [];
+        }
+
+        $registrationClass = ModelResolver::registrationClass();
+        $connection = (new $registrationClass)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() < 1 || (new EventRegistrationItem)->getConnection() !== $connection) {
+            throw new RuntimeException('Registration order links require the caller transaction on a shared connection.');
+        }
+
+        /** @var Collection<int, EventRegistration> $registrations */
+        $registrations = $registrationClass::query()
+            ->whereIn('id', array_values(array_unique($registrationIds)))
+            ->when($orderId !== null, fn (Builder $query): Builder => $query->where('external_order_id', $orderId)->where('external_order_type', $orderType))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        if ($registrations->isEmpty()) {
+            return [];
+        }
+
+        $items = EventRegistrationItem::query()
+            ->whereIn('event_registration_id', $registrations->modelKeys())
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->groupBy('event_registration_id');
+
+        $snapshots = [];
+
+        foreach ($registrations as $registration) {
+            $refs = [];
+
+            foreach ($items->get($registration->id, collect()) as $item) {
+                if ($item->event_id !== null && $item->event_id !== $registration->event_id) {
+                    throw new RuntimeException('A registration item belongs to a different event than its registration.');
+                }
+
+                $refs[] = $this->orderItemRef($item);
+            }
+
+            $snapshots[] = new RegistrationOrderSnapshot($this->summary($registration), $refs);
+        }
+
+        return $snapshots;
     }
 
     public function findOrderItem(string $registrationItemId): ?EventRegistrationOrderItemRef

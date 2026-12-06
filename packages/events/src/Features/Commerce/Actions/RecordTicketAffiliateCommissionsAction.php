@@ -15,23 +15,20 @@ use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
-use AIArmada\Events\Features\Registrations\Models\EventRegistration;
-use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
-use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Cancelled;
-use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Expired;
-use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Refunded;
-use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Rejected;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
-use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final readonly class RecordTicketAffiliateCommissionsAction
 {
     public function __construct(
         private CartManagerInterface $cartManager,
         private CartConversionRecording $recordAffiliateConversion,
+        private RegistrationsApi $registrations,
     ) {}
 
     /**
@@ -65,22 +62,26 @@ final readonly class RecordTicketAffiliateCommissionsAction
         $ownerId = is_string($order->owner_id) ? $order->owner_id : null;
 
         $connection = $session->getConnection();
-        foreach ([Order::class, OrderItem::class, ModelResolver::registrationClass(), EventRegistrationItem::class, AffiliateAttribution::class, Affiliate::class, AffiliateProgram::class, AffiliateProgramMembership::class] as $class) {
+
+        foreach ([Order::class, OrderItem::class, AffiliateAttribution::class, Affiliate::class, AffiliateProgram::class, AffiliateProgramMembership::class] as $class) {
             if ((new $class)->getConnection() !== $connection) {
-                throw new \RuntimeException('Ticket commission recording requires a shared database connection.');
+                throw new RuntimeException('Ticket commission recording requires a shared database connection.');
             }
         }
 
         return $connection->transaction(function () use ($ownerType, $ownerId, $order, $registrationIds, $session): array {
             $order = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+
             if (! $order->isPaid() || (int) $order->grand_total <= 0 || $ownerType !== $order->owner_type || $ownerId !== $order->owner_id) {
                 return [];
             }
 
             $orderMetadata = $order->metadata ?? [];
+
             if ((string) data_get($orderMetadata, 'checkout_session_id', '') !== (string) $session->getKey()) {
                 return [];
             }
+
             $record = fn (): array => $this->recordWithinOwnerScope(
                 order: $order,
                 orderMetadata: $orderMetadata,
@@ -197,37 +198,36 @@ final readonly class RecordTicketAffiliateCommissionsAction
 
         $registrationModel = ModelResolver::registrationClass();
 
-        /** @var \Illuminate\Database\Eloquent\Collection<int, EventRegistration> $registrations */
-        $registrations = $registrationModel::query()
-            ->whereIn('id', $registrationIds)
-            ->where('external_order_id', $order->getKey())
-            ->where('external_order_type', Order::class)
-            ->with('items')
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
+        $registrations = $this->registrations->lockOrderLinks(
+            $registrationIds,
+            spl_object_id($order->getConnection()),
+            (string) $order->getKey(),
+            Order::class,
+        );
 
         $lineRegistrationIds = [];
         $ineligible = [];
 
-        foreach ($registrations as $registration) {
-            if ($registration->status instanceof Cancelled || $registration->status instanceof Rejected || $registration->status instanceof Refunded || $registration->status instanceof Expired) {
-                $ineligible[(string) $registration->getKey()] = true;
+        foreach ($registrations as $snapshot) {
+            $registration = $snapshot->registration;
+
+            if (in_array($registration->status, ['cancelled', 'rejected', 'refunded', 'expired'], true)) {
+                $ineligible[$registration->id] = true;
             }
 
-            $lineIds = $registration->items
-                ->filter(static fn (EventRegistrationItem $item): bool => $item->external_order_item_type === OrderItem::class
-                    && is_string($item->external_order_item_id)
-                )
-                ->pluck('external_order_item_id')
-                ->unique()
-                ->values();
+            $lineIds = [];
 
-            if ($lineIds->count() !== 1) {
+            foreach ($snapshot->items as $item) {
+                if ($item->externalOrderItemType === OrderItem::class && $item->externalOrderItemId !== null) {
+                    $lineIds[$item->externalOrderItemId] = true;
+                }
+            }
+
+            if (count($lineIds) !== 1) {
                 continue;
             }
 
-            $lineRegistrationIds[(string) $lineIds->first()][] = (string) $registration->getKey();
+            $lineRegistrationIds[(string) array_key_first($lineIds)][] = $registration->id;
         }
 
         if ($lineRegistrationIds === []) {

@@ -7,11 +7,11 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
-use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Commerce\Api\AdmissionCheckoutRequest;
 use AIArmada\Events\Features\Commerce\Api\PreparedAdmissionCheckout;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Events\Platform\LifecyclePolicy;
+use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Enums\TicketTypeStatus;
 use AIArmada\Ticketing\Features\TicketTypes\Actions\AddTicketTypeToCartAction;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
@@ -30,7 +30,7 @@ final readonly class PrepareAdmissionCheckoutAction
 
     /** @param list<string> $supportedCurrencies */
     public function handle(
-        Event $event,
+        string $eventId,
         TicketType $ticketType,
         Model $buyer,
         AdmissionCheckoutRequest $request,
@@ -40,18 +40,19 @@ final readonly class PrepareAdmissionCheckoutAction
         bool $paidEnabled,
         int $maxParticipants,
     ): PreparedAdmissionCheckout {
-        $connection = $event->getConnection();
+        $eventClass = ModelResolver::eventClass();
+        $connection = (new $eventClass)->getConnection();
 
         if ($connection->transactionLevel() < 1 || $buyer->getConnection() !== $connection || $ticketType->getConnection() !== $connection || (new CheckoutSession)->getConnection() !== $connection) {
             throw new RuntimeException('Admission checkout requires a shared active database transaction.');
         }
 
-        $event->newQuery()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+        $this->catalog->lockEvent($eventId);
         $buyer->newQuery()->whereKey($buyer->getKey())->lockForUpdate()->firstOrFail();
         $ticketType = TicketType::query()->whereKey($ticketType->getKey())->lockForUpdate()->firstOrFail();
         $scopeIds = EventTicketScope::ids($ticketType);
 
-        if ($scopeIds['event_id'] !== (string) $event->getKey()) {
+        if ($scopeIds['event_id'] !== $eventId) {
             throw new InvalidArgumentException('The selected ticket does not belong to this event.');
         }
 
@@ -75,7 +76,7 @@ final readonly class PrepareAdmissionCheckoutAction
             throw new InvalidArgumentException(sprintf('The ticket currency [%s] is not supported.', $currency));
         }
 
-        $fingerprint = $request->fingerprint((string) $event->getKey(), (string) $ticketType->getKey(), $currency);
+        $fingerprint = $request->fingerprint($eventId, (string) $ticketType->getKey(), $currency);
         $query = CheckoutSession::query();
 
         if (CheckoutSession::ownerScopeConfig()->enabled) {
