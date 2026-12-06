@@ -247,10 +247,11 @@ it('requires deletion authorization independently of review permission and rolls
 
 it('serializes overlapping report deletion batches on PostgreSQL with persisted actors', function (): void {
     ExtractionRaceDatabase::run('commerce-support', function (ExtractionRaceDatabase $race): void {
-        $migration = require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_reports_table.php.stub';
+        $migration = require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000006_create_reports_table.php.stub';
         $migration->up();
 
         $actor = User::factory()->create();
+        $actor->setConnection($actor->getConnection()->getName());
         Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor));
         $create = app(CreateReport::class);
         $delete = app(DeleteReports::class);
