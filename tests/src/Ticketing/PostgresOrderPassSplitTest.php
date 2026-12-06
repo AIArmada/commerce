@@ -31,8 +31,8 @@ function splitPassEnvironment(string $suffix): PostgresOrderSplitEnvironment
 {
     return PostgresOrderSplitEnvironment::boot($suffix, [
         dirname(__DIR__, 3) . '/packages/events/database/migrations',
-        dirname(__DIR__, 3) . '/packages/ticketing/database/migrations',
         dirname(__DIR__, 3) . '/packages/seating/database/migrations',
+        dirname(__DIR__, 3) . '/packages/ticketing/database/migrations',
     ]);
 }
 

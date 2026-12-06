@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Organizations\Actions;
 
 use AIArmada\Membership\Actions\AddMemberAction;
-use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Enums\OrganizationStatus;
 use AIArmada\Organizations\Enums\OrganizationVisibility;
 use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
@@ -92,7 +91,7 @@ final class CreateOrganizationAction
                         throw new RuntimeException('Organization save was cancelled.');
                     }
 
-                    $this->addMember->handle($organization, $creator, MemberRole::Owner);
+                    $this->addMember->bootstrapOwner($organization, $creator);
                     $organization->getConnection()->afterCommit(fn () => $this->lifecycleHook->created($organization, $creator));
 
                     return $organization;

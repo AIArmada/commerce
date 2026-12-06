@@ -29,8 +29,9 @@ final class ReferencePresentation
         $status = $state instanceof ReferenceStatus ? $state : (is_string($state) ? ReferenceStatus::tryFrom($state) : null);
 
         return match ($status) {
-            ReferenceStatus::Published => 'success',
-            ReferenceStatus::Archived => 'warning',
+            ReferenceStatus::Published, ReferenceStatus::Verified => 'success',
+            ReferenceStatus::Pending, ReferenceStatus::Archived => 'warning',
+            ReferenceStatus::Rejected => 'danger',
             default => 'gray',
         };
     }

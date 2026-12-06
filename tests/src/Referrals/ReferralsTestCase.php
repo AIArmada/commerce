@@ -11,6 +11,7 @@ use AIArmada\Referrals\Actions\AcceptReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralProgram;
 use AIArmada\Referrals\Actions\Results\ReferralInviteCreationResult;
+use AIArmada\Referrals\Contracts\VerifiedReferralContactReader;
 use AIArmada\Referrals\Models\ReferralInvite;
 use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\ReferralsServiceProvider;
@@ -91,6 +92,20 @@ abstract class ReferralsTestCase extends BaseTestCase
     {
         parent::setUp();
 
+        $this->app->bind(VerifiedReferralContactReader::class, static fn (): VerifiedReferralContactReader => new class implements VerifiedReferralContactReader
+        {
+            public function contacts(string $actorType, string $actorId): array
+            {
+                if ($actorType !== (new User)->getMorphClass()) {
+                    return [];
+                }
+
+                $user = User::query()->whereKey($actorId)->firstOrFail();
+
+                return $user->getAttribute('email_verified_at') !== null ? [$user->email] : [];
+            }
+        });
+
         request()->attributes->remove(OwnerContext::REQUEST_KEY);
         Model::clearBootedModels();
     }
@@ -111,6 +126,10 @@ abstract class ReferralsTestCase extends BaseTestCase
     protected function setUpDatabase(): void
     {
         parent::setUpDatabase();
+
+        Schema::table('users', function (Blueprint $table): void {
+            $table->timestampTz('email_verified_at')->nullable()->useCurrent();
+        });
 
         if (! Schema::hasTable('referral_programs')) {
             Schema::create('referral_programs', function (Blueprint $table): void {

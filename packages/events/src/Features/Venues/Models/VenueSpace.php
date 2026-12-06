@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Venues\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Events\Database\Factories\VenueSpaceFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteVenueSpaceDependents;
+use AIArmada\Events\Features\Venues\Actions\GuardVenueSpaceDeletionAction;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -47,6 +49,7 @@ use InvalidArgumentException;
  */
 class VenueSpace extends Model
 {
+    use DeletesAtomically;
     use HasAddresses;
     use HasFactory;
     use HasUuids;
@@ -72,6 +75,7 @@ class VenueSpace extends Model
         });
 
         static::deleting(function (VenueSpace $space): void {
+            app(GuardVenueSpaceDeletionAction::class)->handle($space);
             app(DeleteVenueSpaceDependents::class)->handle($space);
         });
     }

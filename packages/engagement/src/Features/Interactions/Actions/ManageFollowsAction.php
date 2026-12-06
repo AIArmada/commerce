@@ -12,6 +12,7 @@ use AIArmada\Engagement\Events\FollowCreated;
 use AIArmada\Engagement\Events\FollowMuted;
 use AIArmada\Engagement\Events\FollowRemoved;
 use AIArmada\Engagement\Events\FollowUnmuted;
+use AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
@@ -135,11 +136,11 @@ final readonly class ManageFollowsAction
     }
 
     /** @param array<string, mixed> $options */
-    public function unfollow(CanInteract $actor, Followable $subject, array $options = []): void
+    public function unfollow(CanInteract $actor, Followable $subject, array $options = []): ?RemovedInteractionData
     {
         $this->assertModels($actor, $subject, Followable::class);
 
-        (new Follow)->getConnection()->transaction(function () use ($actor, $subject): void {
+        return (new Follow)->getConnection()->transaction(function () use ($actor, $subject): ?RemovedInteractionData {
             $actorIdentity = EngagementModelGuard::identity($actor, 'actor');
             $subjectIdentity = EngagementModelGuard::identity($subject, 'subject');
             $follow = Follow::query()->forOwner()
@@ -172,7 +173,11 @@ final readonly class ManageFollowsAction
                         $follow->owner_id,
                     ));
                 }
+
+                return new RemovedInteractionData((string) $follow->getKey(), $wasActive);
             }
+
+            return null;
         });
     }
 

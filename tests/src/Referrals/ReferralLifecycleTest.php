@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Data\AffiliateAwardProposal;
 use AIArmada\Affiliates\Data\AwardRecipient;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -18,6 +19,7 @@ use AIArmada\Referrals\Actions\CreateReferralProgram;
 use AIArmada\Referrals\Actions\ExpireReferralInvites;
 use AIArmada\Referrals\Actions\FulfillReferralReward;
 use AIArmada\Referrals\Actions\QualifyReferral;
+use AIArmada\Referrals\Actions\ResolveReferralInviteLandingAction;
 use AIArmada\Referrals\Actions\Results\ReferralInviteCreationResult;
 use AIArmada\Referrals\Actions\ReverseReferralReward;
 use AIArmada\Referrals\Actions\RevokeReferralInvite;
@@ -28,6 +30,7 @@ use AIArmada\Referrals\Contracts\ReferralRewardFulfillment;
 use AIArmada\Referrals\Data\ReferralFulfillmentResult;
 use AIArmada\Referrals\Data\ReferralRewardContext;
 use AIArmada\Referrals\Drivers\VouchersReferralFulfillment;
+use AIArmada\Referrals\Enums\ReferralInviteLandingOutcome;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralProgramStatus;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
@@ -1708,4 +1711,73 @@ it('rejects cancelled referral program writes without returning unpersisted stat
         ReferralProgram::flushEventListeners();
         ReferralProgram::clearBootedModels();
     }
+});
+
+it('requires a current verified contact for both direct and landing acceptance', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create(['email' => 'verified-referral@example.test']);
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+    $token = (string) $created->token;
+    $stale = $invitee->fresh();
+    $invitee->forceFill(['email_verified_at' => null])->save();
+
+    OwnerContext::withOwner($owner, function () use ($stale, $token): void {
+        expect(fn () => AcceptReferralInvite::run($token, $stale, $stale->email))
+            ->toThrow(ReferralInviteNotFoundException::class)
+            ->and(app(ResolveReferralInviteLandingAction::class)->handle($token, $stale)->outcome)
+            ->toBe(ReferralInviteLandingOutcome::NoVerifiedContact);
+    });
+
+    $invitee->forceFill(['email' => 'changed-referral@example.test', 'email_verified_at' => now()])->save();
+
+    expect(fn () => $this->acceptInvite($owner, $token, $stale, $stale->email))
+        ->toThrow(ReferralInviteNotFoundException::class)
+        ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+
+    $invitee->forceFill(['email' => $stale->email])->save();
+
+    expect(OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $invitee)->outcome))
+        ->toBe(ReferralInviteLandingOutcome::Accepted);
+});
+
+it('rejects acceptance after the program becomes inactive', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create();
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+    $token = (string) $created->token;
+    OwnerContext::withOwner($owner, fn () => $program->update(['status' => 'archived']));
+
+    expect(fn () => $this->acceptInvite($owner, $token, $invitee, $invitee->email))
+        ->toThrow(ReferralInviteNotFoundException::class)
+        ->and(OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $invitee)->outcome))
+        ->toBe(ReferralInviteLandingOutcome::ProgramInactive)
+        ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+});
+
+it('serializes verified contact revocation and referral acceptance in both orders', function (): void {
+    ExtractionRaceDatabase::run('referrals', function (ExtractionRaceDatabase $race): void {
+        $owner = $this->newOwner();
+        $referrer = User::factory()->create();
+        $invitee = User::factory()->create(['email' => 'race-referral@example.test']);
+        $program = $this->newProgram($owner);
+        $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+        $token = (string) $created->token;
+        $target = fn (): User => User::query()->findOrFail($invitee->getKey());
+        $accept = fn () => OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle($token, $target()));
+        $unverify = fn () => $target()->forceFill(['email_verified_at' => null])->save();
+
+        $race->blocked($unverify, $accept);
+        expect($race->onSecond($accept)->outcome)->toBe(ReferralInviteLandingOutcome::NoVerifiedContact);
+        $target()->forceFill(['email_verified_at' => now()])->save();
+
+        $race->blocked($accept, $unverify);
+        $race->onSecond($unverify);
+
+        expect($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Accepted)
+            ->and($race->onSecond($accept)->outcome)->toBe(ReferralInviteLandingOutcome::AlreadyClaimed);
+    });
 });

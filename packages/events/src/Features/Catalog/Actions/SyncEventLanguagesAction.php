@@ -9,8 +9,8 @@ use AIArmada\Events\Features\Catalog\Models\EventLanguage;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Platform\EventScopeResolver;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Replace the language rows owned by one event, occurrence, or session scope.
@@ -30,11 +30,6 @@ final class SyncEventLanguagesAction
         string $usageType = 'primary',
         ?array $metadata = null,
     ): int {
-        $resolved = EventScopeResolver::resolve($scope);
-        $eventId = $resolved['event_id'];
-        $occurrenceId = $resolved['occurrence_id'];
-        $sessionId = $resolved['session_id'];
-
         if ($usageType === '') {
             throw new InvalidArgumentException('Language usage type must be a non-empty string.');
         }
@@ -51,7 +46,22 @@ final class SyncEventLanguagesAction
 
         $codes = array_values(array_unique($codes));
 
-        return DB::transaction(function () use ($eventId, $occurrenceId, $sessionId, $codes, $usageType, $metadata): int {
+        $connection = $scope->getConnection();
+        if ((new EventLanguage)->getConnection() !== $connection) {
+            throw new RuntimeException('Event languages and their scope must share a database connection.');
+        }
+
+        return $connection->transaction(function () use ($scope, $codes, $usageType, $metadata): int {
+            $resolved = EventScopeResolver::resolve($scope);
+            $locked = $scope->newQuery()->whereKey($scope->getKey())->lockForUpdate()->firstOrFail();
+            if ($resolved !== EventScopeResolver::resolve($locked)) {
+                throw new RuntimeException('The event language scope changed during synchronization.');
+            }
+
+            $eventId = $resolved['event_id'];
+            $occurrenceId = $resolved['occurrence_id'];
+            $sessionId = $resolved['session_id'];
+
             $query = EventLanguage::query()->where('event_id', $eventId);
 
             if ($occurrenceId === null) {
@@ -69,7 +79,7 @@ final class SyncEventLanguagesAction
             $query->delete();
 
             foreach ($codes as $index => $code) {
-                EventLanguage::query()->create([
+                $language = new EventLanguage([
                     'event_id' => $eventId,
                     'event_occurrence_id' => $occurrenceId,
                     'event_session_id' => $sessionId,
@@ -79,6 +89,9 @@ final class SyncEventLanguagesAction
                     'sort_order' => $index,
                     'metadata' => $metadata,
                 ]);
+                if (! $language->save()) {
+                    throw new RuntimeException('Event language persistence was cancelled.');
+                }
             }
 
             return count($codes);

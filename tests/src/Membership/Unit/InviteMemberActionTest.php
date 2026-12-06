@@ -8,15 +8,19 @@ use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
+use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Tests\Fixtures\FakeInvitationChannel;
+use AIArmada\Membership\Tests\Fixtures\RegistersFakeInvitationChannel;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
 use Illuminate\Support\Facades\Event;
 
-uses(MembershipTestCase::class);
+uses(MembershipTestCase::class, RegistersFakeInvitationChannel::class);
 
 beforeEach(function (): void {
     request()->attributes->remove(OwnerContext::REQUEST_KEY);
+    $this->registerFakeInvitationChannel();
     Event::fake([MembershipInvitationSent::class]);
 
     $this->subject = TestSubject::query()->create(['name' => 'Test Subject']);
@@ -52,9 +56,8 @@ it('dispatches MembershipInvitationSent event', function (): void {
 
     Event::assertDispatched(
         MembershipInvitationSent::class,
-        fn (MembershipInvitationSent $event): bool => $event->delivery->invitationId === (string) $invitation->getKey()
-            && $event->delivery->token !== $invitation->token
-            && $invitation->matchesToken($event->delivery->token),
+        fn (MembershipInvitationSent $event): bool => $event->invitation->invitationId === (string) $invitation->getKey()
+            && $event->invitation->recipient === $invitation->recipient,
     );
 });
 
@@ -94,31 +97,30 @@ it('normalizes the email recipient', function (): void {
     expect($invitation->recipient)->toBe('uppercase@example.com');
 });
 
-it('reuses a pending invitation for the same subject, recipient, and role', function (): void {
-    $first = InviteMemberAction::make()->handle(
+it('rejects a pending invitation regardless of requested role', function (): void {
+    InviteMemberAction::make()->handle(
         subject: $this->subject,
         recipient: 'pending@example.com',
         role: MemberRole::Viewer,
         inviter: $this->inviter,
     );
-    $second = InviteMemberAction::make()->handle(
+    expect(fn () => InviteMemberAction::make()->handle(
         subject: $this->subject,
         recipient: ' PENDING@example.com ',
-        role: MemberRole::Viewer,
+        role: MemberRole::Admin,
         inviter: $this->inviter,
-    );
+    ))->toThrow(PendingInvitationExistsException::class);
 
-    expect($second->is($first))->toBeTrue()
-        ->and(MembershipInvitation::query()
-            ->where('subject_id', $this->subject->getKey())
-            ->where('recipient', 'pending@example.com')
-            ->where('role', MemberRole::Viewer->spatieRoleName())
-            ->count())->toBe(1);
+    expect(MembershipInvitation::query()
+        ->where('subject_id', $this->subject->getKey())
+        ->where('recipient', 'pending@example.com')
+        ->where('role', MemberRole::Viewer->spatieRoleName())
+        ->count())->toBe(1);
 
     Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });
 
-it('expires stale pending invitations without replacing an existing valid invitation', function (): void {
+it('expires stale pending invitations before issuing a replacement', function (): void {
     $attributes = [
         'subject_type' => $this->subject->getMorphClass(),
         'subject_id' => $this->subject->getKey(),
@@ -128,15 +130,13 @@ it('expires stale pending invitations without replacing an existing valid invita
     ];
 
     $expired = $this->withMembershipOwner(fn () => $this->createInvitation([...$attributes, 'expires_at' => now()->subDay()]));
-    $valid = $this->withMembershipOwner(fn () => $this->createInvitation([...$attributes, 'expires_at' => now()->addDay()]));
-
     $result = InviteMemberAction::make()->handle($this->subject, 'repeat@example.com', MemberRole::Viewer, $this->inviter);
 
-    expect($result->is($valid))->toBeTrue()
+    expect($result->is($expired))->toBeFalse()
         ->and($expired->fresh()->status)->toBe(InvitationStatus::Expired)
-        ->and($valid->fresh()->status)->toBe(InvitationStatus::Pending);
+        ->and($result->fresh()->status)->toBe(InvitationStatus::Pending);
 
-    Event::assertNotDispatched(MembershipInvitationSent::class);
+    Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });
 
 it('rejects a nonpositive default invitation lifetime', function (): void {
@@ -152,12 +152,17 @@ it('rejects a nonpositive default invitation lifetime', function (): void {
 it('stores a fixed length digest independently of the delivery token length', function (): void {
     config()->set('membership.invitations.token_length', 128);
 
-    $invitation = InviteMemberAction::make()->handle($this->subject, 'long-token@example.com', MemberRole::Viewer, $this->inviter);
+    $invitation = InviteMemberAction::make()->handle($this->subject, '+60123456789', MemberRole::Viewer, $this->inviter, channel: FakeInvitationChannel::CHANNEL);
 
     expect(mb_strlen($invitation->token))->toBe(64);
 
-    Event::assertDispatched(MembershipInvitationSent::class, fn (MembershipInvitationSent $event): bool => mb_strlen($event->delivery->token) === 128
-        && $invitation->matchesToken($event->delivery->token));
+    $token = $this->fakeChannel->deliveries[0]->token;
+
+    expect(mb_strlen($token))->toBe(128)
+        ->and($invitation->matchesToken($token))->toBeTrue();
+
+    Event::assertDispatched(MembershipInvitationSent::class, fn (MembershipInvitationSent $event): bool => ! str_contains(serialize($event), $token)
+        && ! str_contains(serialize($event), $invitation->token));
 });
 
 it('refuses an invitation attributed to a non-user model', function (): void {
@@ -169,4 +174,16 @@ it('refuses an invitation attributed to a non-user model', function (): void {
     ))->toThrow(InvalidArgumentException::class, 'The actor must be a persisted instance');
 
     expect($this->subject->invitations()->count())->toBe(0);
+});
+
+it('rejects ownership invitations before persistence or delivery', function (): void {
+    expect(fn () => InviteMemberAction::make()->handle(
+        $this->subject,
+        'owner@example.com',
+        MemberRole::Owner,
+        $this->inviter,
+    ))->toThrow(InvalidArgumentException::class, 'Ownership invitations are not allowed through the standard flow.');
+
+    expect(MembershipInvitation::query()->count())->toBe(0);
+    Event::assertNotDispatched(MembershipInvitationSent::class);
 });

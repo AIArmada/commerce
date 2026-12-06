@@ -5,7 +5,6 @@ declare(strict_types=1);
 use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
-use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
 use AIArmada\Seating\Services\SeatLayoutRenderer;
 use Illuminate\Support\Facades\DB;
@@ -36,19 +35,14 @@ it('clamps the release chunk size instead of failing', function (): void {
     expect(SeatHold::query()->count())->toBe(0);
 });
 
-it('cascades map deletion through sections, seats, holds, and allocations', function (): void {
+it('cascades unused map deletion through sections and seats', function (): void {
     $map = SeatMap::factory()->create();
     $section = SeatSection::factory()->create(['seat_map_id' => $map->id]);
     $seat = Seat::factory()->available()->create(['seat_section_id' => $section->id]);
-    SeatHold::factory()->create(['seat_id' => $seat->id]);
-    SeatAllocation::factory()->create(['seat_id' => $seat->id]);
-
-    $map->delete();
-
-    expect(SeatSection::query()->count())->toBe(0)
-        ->and(Seat::query()->count())->toBe(0)
-        ->and(SeatHold::query()->count())->toBe(0)
-        ->and(SeatAllocation::query()->count())->toBe(0);
+    expect($map->delete())->toBeTrue()
+        ->and($map->fresh())->toBeNull()
+        ->and($section->fresh())->toBeNull()
+        ->and($seat->fresh())->toBeNull();
 });
 
 it('renders the authorized layout with a single query per level', function (): void {

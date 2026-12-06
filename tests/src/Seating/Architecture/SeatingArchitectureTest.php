@@ -36,7 +36,14 @@ arch('seating enums')
 
 arch('seating map actions')
     ->expect('AIArmada\Seating\Features\Maps\Actions')
-    ->toHaveMethod('handle');
+    ->toHaveMethod('handle')
+    ->ignoring('AIArmada\Seating\Features\Maps\Actions\ManageSeatMapAttachment');
+
+arch('seat map attachment commands')
+    ->expect('AIArmada\Seating\Features\Maps\Actions\ManageSeatMapAttachment')
+    ->toHaveMethod('attach')
+    ->toHaveMethod('detach')
+    ->toHaveMethod('transfer');
 
 arch('seating exceptions')
     ->expect('AIArmada\Seating\Exceptions')

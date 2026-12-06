@@ -39,6 +39,10 @@ final class AddMemberAction
 
     public function handle(Model | LockedMembershipSubject $subject, Model $user, MemberRole $role, bool $requireNew = false): void
     {
+        if ($role === MemberRole::Owner) {
+            throw new AuthorizationException('Use initial ownership assignment or ownership transfer.');
+        }
+
         LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($user, $role, $requireNew): void {
             $subject = $locked->subject();
             $this->subjectGuard->validate($subject);
@@ -65,6 +69,10 @@ final class AddMemberAction
                 return;
             }
 
+            if ($existingRole === MemberRole::Owner) {
+                throw new AuthorizationException('Transfer ownership before changing the owner role.');
+            }
+
             if (! $subject instanceof MembershipMutationGuard) {
                 throw new InvalidArgumentException('Existing members keep their current role; use an authorized role-change path.');
             }
@@ -80,6 +88,30 @@ final class AddMemberAction
             if ($existingRole !== null) {
                 $this->notifyRoleChanged($subject, $user, $existingRole->value, $role);
             }
+        });
+    }
+
+    public function bootstrapOwner(Model | LockedMembershipSubject $subject, Model $user): void
+    {
+        LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($user): void {
+            $subject = $locked->subject();
+            $this->subjectGuard->validate($subject);
+            $existingMember = $this->members->find($subject, $user);
+
+            if ($this->members->relation($subject)->wherePivot('role', MemberRole::Owner->spatieRoleName())->exists()) {
+                throw new AuthorizationException('Initial ownership assignment requires a subject without an owner.');
+            }
+
+            if ($existingMember !== null) {
+                throw new AuthorizationException('Initial ownership assignment requires a new member.');
+            }
+
+            if ($subject instanceof MembershipMutationGuard) {
+                $subject->assertMemberCanBeAdded(MembershipIdentityMapper::fromModel($user), MemberRole::Owner->value, null);
+            }
+
+            $this->persist($subject, $user, MemberRole::Owner, null);
+            $this->notifyAdded($subject, $user, MemberRole::Owner);
         });
     }
 
@@ -100,7 +132,7 @@ final class AddMemberAction
 
             $oldRole = MemberRole::fromSpatieRoleName((string) $this->members->role($member));
 
-            if ($protectOwner && ($oldRole === null || $oldRole === MemberRole::Owner || $role === MemberRole::Owner)) {
+            if ($oldRole === MemberRole::Owner || $role === MemberRole::Owner || ($protectOwner && $oldRole === null)) {
                 throw new AuthorizationException('Protected membership role.');
             }
 

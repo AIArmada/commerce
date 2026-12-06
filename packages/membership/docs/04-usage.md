@@ -124,10 +124,9 @@ use AIArmada\Membership\Actions\AcceptInvitationAction;
 AcceptInvitationAction::run($invitation, $user, $rawTokenFromRequest);
 ```
 
-Pass the raw invitation credential as the third argument whenever the host
-resolves the invitation by id or route-model binding instead of by token-hash
-lookup. Acceptance is rejected when the credential does not match the
-invitation.
+Always pass the non-empty raw invitation credential as the third argument,
+regardless of how the host resolved the invitation. Acceptance rejects invalid
+credentials and ownership invitations.
 
 Acceptance is recipient-bound on every channel. The email verifier compares
 the accepting user's email with the stored recipient. Hosts should enforce
@@ -183,21 +182,17 @@ persisted, so an invalid recipient throws `InvalidArgumentException` and no
 invitation row or event is created. An unregistered channel also throws
 instead of silently falling back to email.
 
-Pending invitations are deduplicated within the current owner scope by subject,
-channel, normalized recipient, and role. Repeating the same invitation request returns the existing
-pending invitation without sending another `MembershipInvitationSent` event. A
-new invitation can be created after the previous invitation reaches a terminal
-status. Re-inviting after the expiry deadline transitions the stale row to
+Pending invitations are unique by subject, channel and normalized recipient,
+regardless of role. Duplicate live requests raise `PendingInvitationExistsException`.
+A new invitation can be created after the previous invitation reaches a terminal status. Re-inviting after the expiry deadline transitions the stale row to
 `expired` and creates a fresh invitation with a new event.
 
-After the transaction commits, every new invitation dispatches one `MembershipInvitationSent` event carrying
-an `InvitationDeliveryData` with the channel, recipient, plaintext token, and
-expiry. The event is the single notification seam for all channels: an email
-listener sends mail, an SMS integration sends an SMS message. Channels that
-must push over an external transport also receive the delivery through
-`InvitationChannel::deliver()`. Choose one delivery path per channel. For
-external transports, enqueue delivery using the invitation ID as the
-idempotency key and let the job retry provider failures.
+After commit, `InvitationChannel::deliver()` receives the private delivery payload.
+The subsequent `MembershipInvitationSent` event carries token-free
+`InvitationSentData`. Register a channel driver for actual delivery, including
+email; the event is not a delivery mechanism. Never log or put raw bearer tokens
+in general-purpose queued events. If delivery fails, revoke and reissue the
+invitation through the authorized lifecycle.
 
 ### Adding a channel integration
 

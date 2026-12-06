@@ -457,6 +457,8 @@ function filamentReferralsQualifyInvite(
         throw new LogicException('The new referral invite did not return its one-time token.');
     }
 
+    $invitee->forceFill(['email' => $contact, 'email_verified_at' => now()])->save();
+
     return OwnerContext::withOwner($owner, function () use ($created, $invitee, $contact): ReferralInvite {
         $acceptedInvite = AcceptReferralInvite::run($created->token, $invitee, $contact);
 

@@ -17,7 +17,7 @@ final class EmailInvitationRecipientVerifier implements InvitationRecipientVerif
 
     public function verify(InvitationRecipientData $recipient, InvitationActorData $actor): bool
     {
-        if ($actor->email === null) {
+        if (! $actor->emailVerified || $actor->email === null) {
             return false;
         }
 

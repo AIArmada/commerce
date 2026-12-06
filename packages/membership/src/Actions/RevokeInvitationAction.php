@@ -6,6 +6,7 @@ namespace AIArmada\Membership\Actions;
 
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Support\MembershipInvitationModel;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Model;
@@ -24,7 +25,7 @@ final class RevokeInvitationAction
     {
         MembershipUserModel::assertPersisted($actor);
 
-        (new MembershipInvitation)->getConnection()->transaction(function () use ($actor, $invitation): void {
+        MembershipInvitationModel::make()->getConnection()->transaction(function () use ($actor, $invitation): void {
             $lockedInvitation = $this->guard->findInvitationOrFail((string) $invitation->getKey(), lockForUpdate: true);
 
             if (! $lockedInvitation->transitionStatusTo(InvitationStatus::Revoked, $actor)->save()) {

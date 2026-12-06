@@ -6,9 +6,11 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\AcceptInvitationAction;
 use AIArmada\Membership\Actions\InviteMemberAction;
+use AIArmada\Membership\Actions\RevokeInvitationAction;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
+use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Tests\Fixtures\FakeInvitationChannel;
@@ -53,7 +55,7 @@ it('invites over a custom channel and hands the delivery to the integration', fu
         ->and($invitation->matchesToken($this->fakeChannel->deliveries[0]->token))->toBeTrue();
 
     Event::assertDispatched(MembershipInvitationSent::class, function (MembershipInvitationSent $event) use ($invitation): bool {
-        return $event->delivery->invitationId === (string) $invitation->getKey();
+        return $event->invitation->invitationId === (string) $invitation->getKey();
     });
 });
 
@@ -70,8 +72,8 @@ it('defaults to the email channel and preserves email delivery', function (): vo
         ->recipient->toBe('email-invitee@example.com');
 
     Event::assertDispatched(MembershipInvitationSent::class, function (MembershipInvitationSent $event): bool {
-        return $event->delivery->channel === 'email'
-            && $event->delivery->recipient === 'email-invitee@example.com';
+        return $event->invitation->channel === 'email'
+            && $event->invitation->recipient === 'email-invitee@example.com';
     });
 });
 
@@ -108,26 +110,25 @@ it('rejects an unregistered channel instead of silently falling back', function 
 });
 
 it('keeps pending invitations unique per channel and recipient', function (): void {
-    $first = InviteMemberAction::make()->handle(
+    InviteMemberAction::make()->handle(
         subject: $this->subject,
         recipient: '+60123456789',
         role: MemberRole::Viewer,
         inviter: $this->inviter,
         channel: FakeInvitationChannel::CHANNEL,
     );
-    $second = InviteMemberAction::make()->handle(
+    expect(fn () => InviteMemberAction::make()->handle(
         subject: $this->subject,
         recipient: '+60123456789',
         role: MemberRole::Viewer,
         inviter: $this->inviter,
         channel: FakeInvitationChannel::CHANNEL,
-    );
+    ))->toThrow(PendingInvitationExistsException::class);
 
-    expect($second->is($first))->toBeTrue()
-        ->and(MembershipInvitation::query()
-            ->where('channel', FakeInvitationChannel::CHANNEL)
-            ->where('recipient', '+60123456789')
-            ->count())->toBe(1);
+    expect(MembershipInvitation::query()
+        ->where('channel', FakeInvitationChannel::CHANNEL)
+        ->where('recipient', '+60123456789')
+        ->count())->toBe(1);
 
     Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });
@@ -178,6 +179,7 @@ it('refuses a custom channel acceptance without a trusted verifier match', funct
     expect(fn () => AcceptInvitationAction::make()->handle(
         invitation: $invitation,
         user: $acceptor,
+        token: $this->fakeChannel->deliveries[0]->token,
     ))->toThrow(RuntimeException::class, 'Invitation recipient identity could not be verified.');
 
     expect($invitation->fresh())
@@ -200,11 +202,12 @@ it('refuses acceptance when a channel has no registered verifier', function (): 
         'role' => MemberRole::Viewer->spatieRoleName(),
         'invited_by' => $this->inviter->getKey(),
         'expires_at' => now()->addDay(),
-    ]));
+    ], 'known-no-verifier-token'));
 
     expect(fn () => AcceptInvitationAction::make()->handle(
         invitation: $invitation,
         user: $acceptor,
+        token: 'known-no-verifier-token',
     ))->toThrow(RuntimeException::class, 'Invitation recipient identity could not be verified.');
 });
 
@@ -238,6 +241,7 @@ it('isolates custom channel invitations by owner', function (): void {
     expect(fn () => OwnerContext::withOwner($ownerA, fn () => AcceptInvitationAction::make()->handle(
         invitation: $invitationB,
         user: $acceptor,
+        token: $this->fakeChannel->deliveries[0]->token,
     )))->toThrow(AuthorizationException::class);
 
     expect($invitationB->fresh()->status)->toBe(InvitationStatus::Pending)
@@ -310,4 +314,33 @@ it('can reissue and expire invitations for the same recipient repeatedly', funct
     expect($first->fresh()->status)->toBe(InvitationStatus::Expired)
         ->and($second->fresh()->status)->toBe(InvitationStatus::Expired)
         ->and($third->fresh()->status)->toBe(InvitationStatus::Pending);
+});
+
+it('recovers a committed invitation after a failed delivery by revoking and reissuing', function (): void {
+    $issue = fn (): MembershipInvitation => InviteMemberAction::run(
+        $this->subject,
+        '+60123456789',
+        MemberRole::Viewer,
+        $this->inviter,
+        channel: FakeInvitationChannel::CHANNEL,
+    );
+
+    $this->fakeChannel->failDelivery = true;
+    expect($issue)->toThrow(RuntimeException::class, 'Invitation delivery failed.');
+
+    $failed = MembershipInvitation::query()->sole();
+    expect($failed->status)->toBe(InvitationStatus::Pending);
+    Event::assertNotDispatched(MembershipInvitationSent::class);
+    expect($issue)->toThrow(PendingInvitationExistsException::class);
+
+    RevokeInvitationAction::run($failed, $this->inviter);
+    $this->fakeChannel->failDelivery = false;
+    $replacement = $issue();
+
+    expect($failed->fresh()->status)->toBe(InvitationStatus::Revoked)
+        ->and($replacement->getKey())->not->toBe($failed->getKey())
+        ->and($replacement->matchesToken($this->fakeChannel->deliveries[0]->token))->toBeFalse()
+        ->and($replacement->matchesToken($this->fakeChannel->deliveries[1]->token))->toBeTrue()
+        ->and(MembershipInvitation::query()->where('status', InvitationStatus::Pending)->count())->toBe(1);
+    Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });

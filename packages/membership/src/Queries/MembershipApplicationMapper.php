@@ -13,7 +13,7 @@ final readonly class MembershipApplicationMapper
     {
         return new MembershipApplicationData(
             id: (string) $application->getKey(),
-            subjectType: $application->subject_type,
+            subjectType: (string) $application->getRawOriginal('subject_type'),
             subjectId: $application->subject_id,
             applicantId: $application->applicant_id,
             status: $application->status->value,

@@ -91,7 +91,7 @@ Editing a program never rewrites a promise already made. A qualified invite keep
 
 Contacts are trimmed; email addresses are lowercased and phone numbers are normalized to digits with an optional leading `+`. The normalized contact is SHA-256 hashed for duplicate claims and encrypted at rest for delivery workflows. The plaintext invite token is returned only in `AIArmada\Referrals\Actions\Results\ReferralInviteCreationResult`; never log or persist it in your own invite table.
 
-The host should pass a referrer's verified contact to `CreateReferralInvite` to enable self-invite rejection. Invitee acceptance must use the same contact that was addressed. Tokens and IDs are re-resolved within the current owner context on every action.
+The host should pass a referrer's verified contact to `CreateReferralInvite` to enable self-invite rejection. Bind `AIArmada\Referrals\Contracts\VerifiedReferralContactReader` to your host identity reader; it must return the current verified contacts for the exact morph identity using the same database transaction. Invitee acceptance must use a contact that is both verified and addressed. `ResolveReferralInviteLandingAction::handle()` returns a typed landing outcome and uses the same acceptance path. Tokens and IDs are re-resolved within the current owner context on every action.
 
 Reissuing a live pending invite for the same referrer rotates its token and returns the replacement once; the prior token becomes invalid. An accepted invite remains claimed and is returned without a token.
 

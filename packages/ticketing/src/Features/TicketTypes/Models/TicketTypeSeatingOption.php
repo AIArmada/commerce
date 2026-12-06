@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\TicketTypes\Models;
 
+use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Ticketing\Database\Factories\TicketTypeSeatingOptionFactory;
+use AIArmada\Ticketing\Features\TicketTypes\Actions\GuardTicketSectionReferenceAction;
 use AIArmada\Ticketing\Support\TicketingOwnerGuard;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -36,12 +38,18 @@ class TicketTypeSeatingOption extends Model
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
+    use SavesAtomically;
 
     protected static string $ownerScopeConfigKey = 'ticketing.owner';
 
     protected static function newFactory(): TicketTypeSeatingOptionFactory
     {
         return TicketTypeSeatingOptionFactory::new();
+    }
+
+    protected function prepareAtomicSave(): void
+    {
+        app(GuardTicketSectionReferenceAction::class)->handle($this);
     }
 
     protected static function booted(): void

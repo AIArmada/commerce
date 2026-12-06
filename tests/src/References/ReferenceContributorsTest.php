@@ -5,12 +5,14 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\References\Actions\GuardContributorDeletionAction;
 use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Actions\ValidateContributorIdentity;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Enums\ReferenceStatus;
 use AIArmada\References\Enums\ReferenceType;
+use AIArmada\References\Exceptions\ContributorInUseException;
 use AIArmada\References\Models\Reference;
 use AIArmada\References\Models\ReferenceContributor;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -435,7 +437,7 @@ test('rejects malformed contributor reference ids before querying references', f
     ))->toBeFalse();
 });
 
-test('resolves contributor target connections like morph relations', function (): void {
+test('inherits the reference connection and rejects cross-connection attachments', function (): void {
     config()->set('database.connections.references_secondary', PostgresTestDatabase::isolatedConfiguration());
     DB::purge('references_secondary');
 
@@ -471,12 +473,12 @@ test('resolves contributor target connections like morph relations', function ()
                 [(string) $inherited->getKey()],
             );
 
-            $action->handle(
+            expect(fn () => $action->handle(
                 $work,
                 ReferenceContributorRole::Translator,
                 SecondaryConnectionContributor::class,
                 [(string) $explicit->getKey()],
-            );
+            ))->toThrow(InvalidArgumentException::class, 'same transactional connection');
         });
     } finally {
         config()->set('database.default', $originalDefault);
@@ -485,7 +487,7 @@ test('resolves contributor target connections like morph relations', function ()
     expect(OwnerContext::withOwner($owner, fn (): array => $work->contributorsForRole(ReferenceContributorRole::Editor)->pluck('contributor_id')->all()))
         ->toBe([(string) $inherited->getKey()])
         ->and(OwnerContext::withOwner($owner, fn (): array => $work->contributorsForRole(ReferenceContributorRole::Translator)->pluck('contributor_id')->all()))
-        ->toBe([(string) $explicit->getKey()]);
+        ->toBe([]);
 });
 
 test('chunks large contributor validation, inserts, and deletes', function (): void {
@@ -579,4 +581,27 @@ test('rejects forged retained contributor identities even when the supplied refe
     });
 
     expect(OwnerContext::withOwner($owner, fn (): bool => ReferenceContributor::query()->whereKey($foreign->getKey())->exists()))->toBeTrue();
+});
+
+test('contributor deletion checks every reference owner while holding the target lock', function (): void {
+    $owner = makeContributorUser('deletion-owner@example.test');
+    $other = makeContributorUser('deletion-other@example.test');
+    $author = makeContributorUser('deletion-author@example.test');
+
+    OwnerContext::withOwner($owner, function () use ($author): void {
+        $work = makeWork('Private contribution');
+        (new SyncReferenceContributors)->handle($work, ReferenceContributorRole::Author, $author->getMorphClass(), [(string) $author->getKey()]);
+    });
+
+    expect(fn () => OwnerContext::withOwner($other, fn () => $author->getConnection()->transaction(
+        fn () => (new GuardContributorDeletionAction)->handle($author),
+    )))->toThrow(ContributorInUseException::class);
+
+    $unlinked = makeContributorUser('deletion-unlinked@example.test');
+    $unlinked->getConnection()->transaction(function () use ($unlinked): void {
+        (new GuardContributorDeletionAction)->handle($unlinked);
+        $unlinked->delete();
+    });
+
+    expect(User::query()->whereKey($unlinked->getKey())->exists())->toBeFalse();
 });
