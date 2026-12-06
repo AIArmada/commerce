@@ -51,6 +51,15 @@ pest()->tia()->locally()->baselined();
 
 $pureUnitTests = [
     __DIR__ . '/src/Chip/Unit/ChipPaymentStatusMapperTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/BankAccountDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/ClientDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/ClientDetailsDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/CompanyStatementDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/CurrencyConversionDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/IssuerDetailsDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/SendLimitDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/SendWebhookDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/TransactionDataObjectTest.php',
     __DIR__ . '/src/Chip/Unit/Enums/AdditionalEnumsTest.php',
     __DIR__ . '/src/Chip/Unit/Enums/EWalletTest.php',
     __DIR__ . '/src/Chip/Unit/Enums/FpxBankTest.php',
@@ -61,12 +70,23 @@ $pureUnitTests = [
     __DIR__ . '/src/Docs/Unit/Enums/ResetFrequencyTest.php',
     __DIR__ . '/src/Moderation/EnumsTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/AddressDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/LabelDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/PackageDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/RateQuoteDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/ShipmentDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/ShipmentItemDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/ShipmentResultDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/ShippingMethodDataTest.php',
     __DIR__ . '/src/Vouchers/Unit/Compound/CompoundEnumsTest.php',
     __DIR__ . '/src/Vouchers/Unit/VoucherTypeEnumTest.php',
 ];
 
 $containerTests = [
+    __DIR__ . '/src/Chip/Unit/ExceptionsAndHealthTest.php',
+    __DIR__ . '/src/CommerceSupport/OwnerTupleParserTest.php',
     __DIR__ . '/src/Promotions/PromotionTypeEnumTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/TrackingDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/TrackingEventDataTest.php',
 ];
 
 $lightweightTests = [...$pureUnitTests, ...$containerTests];
@@ -83,7 +103,7 @@ pest()->extend(TestCase::class)->in(
     'src/Authz',
     'src/Checkout/*Test.php',
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Chip', $lightweightTests),
-    'src/CommerceSupport',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/CommerceSupport', $lightweightTests),
     'src/Contacting',
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Docs', $lightweightTests),
     'src/Events',
