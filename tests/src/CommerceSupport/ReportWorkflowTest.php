@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
 use AIArmada\CommerceSupport\Features\Reporting\Api\ReportSeverity;
 use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
@@ -167,4 +168,18 @@ it('reopens a report without erasing the original terminal timestamp', function 
         ->and($report->fresh()->dismissed_at->equalTo($terminalAt))->toBeTrue()
         ->and($report->fresh()->resolution)->toBeNull()
         ->and($report->fresh()->last_state_change_at)->not->toBeNull();
+});
+
+class HostWorkflowReport extends Report {}
+
+it('uses the host report model for creation and authorized transitions', function (): void {
+    app()->bind(Report::class, HostWorkflowReport::class);
+    $reviewer = User::factory()->create();
+    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer) && $report instanceof HostWorkflowReport);
+
+    $report = app(CreateReport::class)->execute($reviewer, $reviewer, ['report_type' => 'spam']);
+
+    expect($report)->toBeInstanceOf(HostWorkflowReport::class)
+        ->and(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Triaged, $reviewer))->toBeTrue()
+        ->and($report->fresh()->status)->toBe(ReportStatus::Triaged);
 });

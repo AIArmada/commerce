@@ -19,12 +19,14 @@ final readonly class TransitionReport
 
     public function execute(string $id, ReportStatus $status, Model & Authenticatable $reviewer, ?string $resolution = null): bool
     {
-        if (! $reviewer->exists || $reviewer->getConnection() !== (new Report)->getConnection()) {
+        $model = app(Report::class);
+
+        if (! $reviewer->exists || $reviewer->getConnection() !== $model->getConnection()) {
             throw new InvalidArgumentException('The reviewer must be persisted.');
         }
 
-        return (new Report)->getConnection()->transaction(function () use ($id, $status, $reviewer, $resolution): bool {
-            $report = Report::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+        return $model->getConnection()->transaction(function () use ($model, $id, $status, $reviewer, $resolution): bool {
+            $report = $model->newQuery()->whereKey($id)->lockForUpdate()->firstOrFail();
             $this->gate->forUser($reviewer)->authorize('commerce-support.review-report', $report);
 
             if ($report->status === $status) {

@@ -20,7 +20,7 @@ final readonly class CreateReport
             throw new InvalidArgumentException('Report identities must be persisted.');
         }
 
-        $report = new Report($content);
+        $report = app(Report::class)->newInstance($content);
         $report->severity = $severity;
         $report->reportable()->associate($reportable);
 
