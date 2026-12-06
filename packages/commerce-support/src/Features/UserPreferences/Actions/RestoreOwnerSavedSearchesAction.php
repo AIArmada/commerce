@@ -6,10 +6,10 @@ namespace AIArmada\CommerceSupport\Features\UserPreferences\Actions;
 
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
+use AIArmada\CommerceSupport\Features\UserPreferences\Support\SavedSearchContent;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
@@ -52,7 +52,7 @@ final readonly class RestoreOwnerSavedSearchesAction
             $this->quota->execute($owner, count($pending));
 
             foreach ($pending as $row) {
-                $search = new SavedSearch(Arr::only($row, (new SavedSearch)->getFillable()));
+                $search = new SavedSearch(SavedSearchContent::validate($row));
                 $search->id = $row['id'];
                 $search->user()->associate($owner);
 

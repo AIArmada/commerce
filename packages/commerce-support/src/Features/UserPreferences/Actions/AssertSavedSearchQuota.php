@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Features\UserPreferences\Actions;
 
-use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use AIArmada\CommerceSupport\Features\UserPreferences\Exceptions\SavedSearchQuotaExceeded;
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
@@ -15,12 +15,12 @@ final readonly class AssertSavedSearchQuota
     {
         $limit = config('commerce-support.saved_searches.max_per_owner');
 
-        if ($limit === null) {
-            return;
+        if ($additional < 0 || ($limit !== null && (! is_int($limit) || $limit < 0))) {
+            throw new InvalidArgumentException('Invalid saved search quota.');
         }
 
-        if (! is_int($limit) || $limit < 0 || $additional < 0) {
-            throw new InvalidArgumentException('Invalid saved search quota.');
+        if ($limit === null) {
+            return;
         }
 
         if (SavedSearch::query()->whereMorphedTo('user', $owner)->count() + $additional > $limit) {

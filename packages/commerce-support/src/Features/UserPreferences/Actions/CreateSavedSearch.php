@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Features\UserPreferences\Actions;
 
 use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
+use AIArmada\CommerceSupport\Features\UserPreferences\Support\SavedSearchContent;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -25,7 +26,7 @@ final readonly class CreateSavedSearch
             $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $this->quota->execute($user);
 
-            $search = new SavedSearch($content);
+            $search = new SavedSearch(SavedSearchContent::validate($content));
             $search->user()->associate($user);
 
             if ($searchable !== null) {
@@ -33,7 +34,7 @@ final readonly class CreateSavedSearch
             }
 
             if (! $search->saveOrFail()) {
-                throw new RuntimeException('Saved search creation failed.');
+                throw new RuntimeException('Saved search creation was cancelled.');
             }
 
             return $search;

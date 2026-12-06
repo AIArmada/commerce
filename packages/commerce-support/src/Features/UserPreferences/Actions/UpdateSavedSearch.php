@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Features\UserPreferences\Actions;
 
 use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
+use AIArmada\CommerceSupport\Features\UserPreferences\Support\SavedSearchContent;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -23,7 +25,10 @@ final readonly class UpdateSavedSearch
             $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $search = SavedSearch::query()->whereMorphedTo('user', $user)->whereKey($id)->lockForUpdate()->firstOrFail();
 
-            if (! $search->fill($content)->saveOrFail()) {
+            $attributes = Arr::only($content, $search->getFillable());
+            SavedSearchContent::validate(array_replace($search->only($search->getFillable()), $attributes));
+
+            if ($attributes !== [] && ! $search->fill($attributes)->saveOrFail()) {
                 throw new RuntimeException('Saved search update failed.');
             }
 
