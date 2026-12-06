@@ -36,7 +36,10 @@ final class RevalidateIdentitySeal
             throw SealedIdentityException::forAffiliate((string) $lockedAffiliate->getKey());
         }
 
-        if ((string) $credential->affiliate_id !== (string) $lockedAffiliate->getKey() || ! $credential->isUsableAt(CarbonImmutable::now())) {
+        if ((string) $credential->affiliate_id !== (string) $lockedAffiliate->getKey()
+            || $credential->owner_type !== $lockedAffiliate->owner_type
+            || $credential->owner_id !== $lockedAffiliate->owner_id
+            || ! $credential->isUsableAt(CarbonImmutable::now())) {
             throw new InvalidArgumentException('Activity credential is invalid for this affiliate.');
         }
     }

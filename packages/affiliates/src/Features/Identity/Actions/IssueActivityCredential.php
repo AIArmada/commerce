@@ -8,7 +8,9 @@ use AIArmada\Affiliates\Exceptions\SealedIdentityException;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
 use Carbon\CarbonImmutable;
+use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Issue a reusable activity credential for an affiliate. Reuse never
@@ -25,7 +27,12 @@ final class IssueActivityCredential
      */
     public function handle(Affiliate $affiliate, array $options = []): array
     {
-        return $affiliate->getConnection()->transaction(function () use ($affiliate, $options): array {
+        $connection = $affiliate->getConnection();
+        if ($connection !== (new AffiliateCredential)->getConnection() || $connection !== (new Affiliate)->getConnection()) {
+            throw new LogicException('Identity proof issuance requires a shared database connection.');
+        }
+
+        return $connection->transaction(function () use ($affiliate, $options): array {
             $affiliate = Affiliate::query()->whereKey($affiliate->getKey())->lockForUpdate()->firstOrFail();
             if ($affiliate->identity_sealed_at !== null) {
                 throw SealedIdentityException::forAffiliate((string) $affiliate->getKey());
@@ -34,7 +41,7 @@ final class IssueActivityCredential
             $secret = bin2hex(random_bytes(32));
             $expiresAt = $options['expires_at'] ?? CarbonImmutable::now()->addDays((int) ($options['ttl_days'] ?? 30));
 
-            $credential = AffiliateCredential::query()->create([
+            $credential = new AffiliateCredential([
                 'affiliate_id' => $affiliate->getKey(),
                 'owner_type' => $affiliate->owner_type,
                 'owner_id' => $affiliate->owner_id,
@@ -44,6 +51,10 @@ final class IssueActivityCredential
                 'issued_at' => CarbonImmutable::now(),
                 'expires_at' => $expiresAt,
             ]);
+
+            if (! $credential->save()) {
+                throw new RuntimeException('Identity proof issuance was vetoed.');
+            }
 
             return ['credential' => $credential, 'plaintext_secret' => $secret];
         });

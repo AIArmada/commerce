@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Exceptions\SealedIdentityException;
 use AIArmada\Affiliates\Features\Identity\Actions\ClaimAffiliateIdentity;
+use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueActivityCredential;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueOwnershipCapability;
 use AIArmada\Affiliates\Features\Identity\Actions\RevalidateIdentitySeal;
 use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
+use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
+use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -227,4 +231,49 @@ test('a superseded ownership capability cannot replay a successful claim', funct
     expect(app(ClaimAffiliateIdentity::class)->run($valid['plaintext_secret'], $type, $id, true)->getKey())
         ->toBe($claim->getKey())
         ->and(AffiliateClaim::query()->where('affiliate_id', $affiliate->getKey())->count())->toBe(1);
+});
+
+test('global non-commercial identity issues separate proofs atomically', function (): void {
+    $data = new GlobalAffiliateIdentityData('IDENT-GLOBAL', 'Public Identity', 'internal_activity', ['kind' => 'anonymous'], 7, 14);
+
+    $issued = OwnerContext::withOwner(null, fn () => app(CreateGlobalAffiliateIdentity::class)->handle($data));
+
+    $affiliate = Affiliate::query()->globalOnly()->findOrFail($issued->affiliateId);
+    expect($affiliate->owner_type)->toBeNull()
+        ->and($affiliate->owner_id)->toBeNull()
+        ->and($affiliate->commission_rate)->toBe(0)
+        ->and($affiliate->purpose)->toBe('internal_activity')
+        ->and($issued->activityCredential->plaintextSecret)->not->toBe($issued->ownershipCapability->plaintextSecret)
+        ->and(AffiliateCredential::query()->where('affiliate_id', $issued->affiliateId)->count())->toBe(1)
+        ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $issued->affiliateId)->count())->toBe(1);
+
+    $credential = AffiliateCredential::query()->findOrFail($issued->activityCredential->id);
+    expect(OwnerContext::withOwner(null, fn () => app(TouchActivityCredential::class)->handle($issued->affiliateId, $issued->activityCredential->plaintextSecret)))
+        ->toBeTrue()
+        ->and($credential->refresh()->last_used_at)->not->toBeNull()
+        ->and(OwnerContext::withOwner(null, fn () => app(TouchActivityCredential::class)->handle($issued->affiliateId, $issued->ownershipCapability->plaintextSecret)))
+        ->toBeFalse();
+
+    [$type, $id] = identityTestClaimant();
+    OwnerContext::withOwner(null, fn () => app(ClaimAffiliateIdentity::class)->run($issued->ownershipCapability->plaintextSecret, $type, $id, true));
+
+    expect(OwnerContext::withOwner(null, fn () => app(TouchActivityCredential::class)->handle($issued->affiliateId, $issued->activityCredential->plaintextSecret)))
+        ->toBeFalse();
+});
+
+test('global identity creation refuses ambient owner and rolls back on proof veto', function (): void {
+    $data = new GlobalAffiliateIdentityData('IDENT-GLOBAL-VETO', 'Public Identity', 'internal_activity', ['kind' => 'anonymous'], 7, 14);
+    [$type, $id] = identityTestClaimant();
+    $owner = OwnerContext::fromTypeAndIdOrFail($type, $id);
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => app(CreateGlobalAffiliateIdentity::class)->handle($data)))
+        ->toThrow(InvalidArgumentException::class);
+
+    Event::listen('eloquent.saving: ' . AffiliateOwnershipCapability::class, static fn (): bool => false);
+
+    expect(fn () => OwnerContext::withOwner(null, fn () => app(CreateGlobalAffiliateIdentity::class)->handle($data)))
+        ->toThrow(RuntimeException::class)
+        ->and(Affiliate::query()->globalOnly()->where('code', $data->code)->exists())->toBeFalse()
+        ->and(AffiliateCredential::query()->count())->toBe(0)
+        ->and(AffiliateOwnershipCapability::query()->count())->toBe(0);
 });

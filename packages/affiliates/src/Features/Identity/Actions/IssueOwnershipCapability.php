@@ -9,7 +9,9 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Issue a one-time ownership capability for an affiliate. While an active
@@ -26,7 +28,12 @@ final class IssueOwnershipCapability
      */
     public function handle(Affiliate $affiliate, array $options = []): array
     {
-        return $affiliate->getConnection()->transaction(function () use ($affiliate, $options): array {
+        $connection = $affiliate->getConnection();
+        if ($connection !== (new AffiliateOwnershipCapability)->getConnection() || $connection !== (new Affiliate)->getConnection()) {
+            throw new LogicException('Identity proof issuance requires a shared database connection.');
+        }
+
+        return $connection->transaction(function () use ($affiliate, $options): array {
             $affiliate = Affiliate::query()->whereKey($affiliate->getKey())->lockForUpdate()->firstOrFail();
             if ($affiliate->identity_sealed_at !== null) {
                 throw SealedIdentityException::forAffiliate((string) $affiliate->getKey());
@@ -49,7 +56,7 @@ final class IssueOwnershipCapability
             $secret = bin2hex(random_bytes(32));
             $expiresAt = $options['expires_at'] ?? $now->addDays((int) ($options['ttl_days'] ?? 30));
 
-            $capability = AffiliateOwnershipCapability::query()->create([
+            $capability = new AffiliateOwnershipCapability([
                 'affiliate_id' => $affiliate->getKey(),
                 'owner_type' => $affiliate->owner_type,
                 'owner_id' => $affiliate->owner_id,
@@ -59,6 +66,10 @@ final class IssueOwnershipCapability
                 'issued_at' => $now,
                 'expires_at' => $expiresAt,
             ]);
+
+            if (! $capability->save()) {
+                throw new RuntimeException('Identity proof issuance was vetoed.');
+            }
 
             return ['capability' => $capability, 'plaintext_secret' => $secret];
         });
