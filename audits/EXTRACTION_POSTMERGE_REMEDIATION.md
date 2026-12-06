@@ -1,0 +1,23 @@
+# Extraction post-merge remediation — Commerce progress ledger
+
+## Starting checkpoint (2026-12-07)
+- Base: main @ dfa0c3f3b89ebfd170e1349077e597d4e9755a81
+- Original upstream: #89, final head afe61b18600e9ed6e350a25a1e6aedc46a7c6b53, merge 5568573d17ebe448375b62770b9b34b671de7f5d; CI 47628760980 green.
+- Original downstream: https://github.com/AIArmada/ilmu360/pull/10, final head 1e8cca6dd3ed95f2a91efb522c301f8c7a0e838c, merge 939d96323254c72961541c637a7983127ede2dd2; Quality 47628797286 green.
+- Paired downstream working branch: https://github.com/AIArmada/ilmu360/tree/fix/extraction-postmerge-remediation
+- Coordination: #96/#14 paired canonical domains; #98/#17 PostgreSQL hard cut; #88 governance. Recheck current status and reconcile overlapping files before final verification. Do not duplicate those PRs.
+- Status: draft handover only. No runtime fix or new test has yet been implemented. Original CI evidence is historical, not acceptance of this branch.
+
+## Work ledger
+| ID | Work | Status | Commit / test evidence |
+| --- | --- | --- | --- |
+| C01/F03 | Shared connection enforcement in routing update paths; negative independent-connection tests | Pending | |
+| C02/F02 | Typed batch preference ensure/upsert; recipient locking, strict key validation, rollback, query budgets | Pending | |
+| C03/F04 | Bounded full inbox snapshot lifecycle, including paired consumer persistence; credential exclusion | Pending | |
+| C04/F05 | Remove Filament presentation contracts from Events domain; adapt filament-events, review consumers | Pending | |
+| C05/F06 | Targeted query budgets, race/rollback and configured-model tests for extracted hot paths | Pending | |
+| C06/F01 | Review package membership deletion/locking protocol and coordinate host restore; upstream change only if justified | Pending | |
+| C07 | PostgreSQL 19 catalog checks, migration policy, Dune boundaries, sibling impact and full exact-head CI | Pending | |
+
+## Resume protocol
+Read the PR description, repository AGENTS.md and active guidelines, current branch diff, and this ledger. Verify target and counterpart heads; inspect overlapping PRs before changing files. Record completed items with commit SHA, test commands/results, exact CI links, measured query counts and residual blockers. Work in this branch only. Keep draft until all applicable gates are green on the synchronized heads; do not merge/deploy without explicit authorization. Historical audit records are evidence, not compatibility code. No temporary scripts or diagnostic artifacts in final diff; retain this intentional handover ledger. No backwards compatibility, legacy, leftovers, aliases, backfills or unsupported database paths.
