@@ -363,6 +363,11 @@ test('metadata identity reads exclude foreign and revoked claims even with owner
     try {
         $reader = app(ReadAffiliateIdentitiesByMetadata::class);
 
+        expect(fn () => OwnerContext::withOwner($owner, fn () => $reader->activeGlobalClaimIdsForType($type, $metadata)))
+            ->toThrow(AuthorizationException::class);
+        $claimIds = OwnerContext::withOwner(null, fn () => $reader->activeGlobalClaimIdsForType($type, $metadata)->pluck('id'));
+        expect($claimIds)->toHaveCount(2);
+
         expect($reader->firstOwnedId($owner, $metadata))->toBe((string) $owned->getKey())
             ->and($reader->activeGlobalIdsForClaimant($owner, $metadata))->toBe([(string) $guest->getKey()])
             ->and($reader->activeGlobalIdsForClaimant($owner, ['selected' => false]))->toHaveCount(1)
