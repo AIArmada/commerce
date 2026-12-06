@@ -37,7 +37,7 @@
         "nunomaduro/termwind": "^2.4.0",
         "orchestra/testbench": "^11.3.0",
         "owen-it/laravel-auditing": "^14.0.7",
-        "pestphp/pest": "^5.3.5",
+        "pestphp/pest": "^5.3.7",
         "pestphp/pest-plugin-agent": "^5.0.0",
         "pestphp/pest-plugin-arch": "^5.0.0",
         "pestphp/pest-plugin-evals": "^5.1.0",
