@@ -159,6 +159,7 @@ pest()->extend(ChipContainerTestCase::class)->in(...$chipContainerTests);
 pest()->extend(ChipDatabaseTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Chip', $lightweightTests));
 
 $filamentIntegrationTests = [
+    __DIR__ . '/src/Authz/Unit/SuperAdminCommandTest.php',
     __DIR__ . '/src/CommerceSupport/CommerceHealthWidgetTest.php',
     __DIR__ . '/src/CommerceSupport/CommerceNavigationTest.php',
     __DIR__ . '/src/CommerceSupport/FilamentPermissionTest.php',
@@ -212,7 +213,7 @@ pest()->extend(TicketingTestCase::class)->in(...commerceDatabaseHarnessPaths(__D
 
 pest()->extend(SeatingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Seating', [...$lightweightTests, ...$filamentIntegrationTests]));
 
-pest()->extend(AuthzTestCase::class)->in('src/Authz');
+pest()->extend(AuthzTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Authz', $filamentIntegrationTests));
 
 pest()->extend(CheckoutTestCase::class)->in('src/Checkout/*Test.php');
 
