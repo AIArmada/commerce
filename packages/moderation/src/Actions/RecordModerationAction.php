@@ -18,7 +18,6 @@ final readonly class RecordModerationAction
 
     /**
      * @param  array<array-key, mixed>|null  $metadata
-     * @param  class-string<ModerationAction>  $modelClass
      */
     public function execute(
         Model $actionable,
