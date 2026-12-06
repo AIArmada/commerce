@@ -335,6 +335,8 @@ Webhooks are allowlisted per provider (`communications.webhooks.providers`), HMA
 
 Custom quiet-hours resolvers can construct `AIArmada\Communications\Data\QuietHoursWindow` from a recipient's `HH:MM:SS` start/end and `DateTimeZone`. `contains()` evaluates an immutable instant in the recipient timezone; `nextAllowedAt()` returns the first non-suppressed instant, accounting for overnight windows and timezone transitions. Boundaries are inclusive to second precision. It returns null outside quiet hours or when the window covers every second of the day; callers must distinguish those cases using `contains()`. Recipient lookup, missing preferences and bypass policy remain the resolver's responsibility.
 
+`AIArmada\Communications\Features\RecipientRouting\Queries\ReadRecipientPreferences` reads up to 100 typed `RecipientPreferenceKey` values for a canonical recipient morph and ID in the exact current owner partition. It returns immutable snapshots or null in input order, using one bounded query. Channel, category, scope type and scope key must all match; duplicate persisted keys are rejected. Host resolvers choose rule precedence and missing-rule behavior explicitly.
+
 ## Tracking tokens
 
 ```php

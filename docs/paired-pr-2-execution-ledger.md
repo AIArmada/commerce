@@ -8,3 +8,5 @@ Temporary tracking for the complete implementation contract in this branch's pul
 - W4-C2 remaining: typed exact-owner preference reads, precedence and bounded query tests; coordinate #99 preference-write changes; inspect delivery eligibility use of nextAllowedAt before marking complete.
 - Wave 5: inventory and all implementation/verification pending.
 - Exact-head verification and dependency synchronization: pending. Do not mark any wave complete.
+
+- W4-C2 second batch: added ReadRecipientPreferences and RecipientPreferenceSnapshot; exact owner and all four key components, max 100 requested keys, bounded one-query read, explicit missing values and duplicate detection. Added RecipientPreferenceReaderTest covering owner/global isolation, family/trigger discrimination and query count. Integration and PHP 8.5/Pest verification pending. #99 currently open at 26e223c58d0de9c2583c770824951c8077cb862d.
