@@ -3,13 +3,19 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Features\Webhooks\Actions\ProcessWebhookCallAction;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\UnlinkWebhookOrder;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetention;
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceSignatureValidator;
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Spatie\WebhookClient\WebhookConfig;
 
@@ -335,4 +341,65 @@ it('bounds provider identifiers without collapsing different long values', funct
 
     expect(SupportWebhookProcessor::$processed)->toHaveCount(2)
         ->and(WebhookCall::query()->whereNotNull('event_id')->count())->toBe(2);
+});
+
+
+it('unlinks only the selected provider and owner order reference', function (): void {
+    Schema::table('webhook_calls', function (Blueprint $table): void {
+        $table->uuid('order_id')->nullable();
+    });
+    $orderId = (string) Str::uuid();
+    $otherOrderId = (string) Str::uuid();
+    $rows = [];
+    foreach ([
+        ['carrier.status', 'tenant', 'one', $orderId],
+        ['carrier.status', 'tenant', 'two', $orderId],
+        ['other.status', 'tenant', 'one', $orderId],
+        ['carrier.status', 'tenant', 'one', $otherOrderId],
+        ['carrier.status', null, null, $orderId],
+    ] as [$name, $ownerType, $ownerId, $reference]) {
+        $rows[] = DB::table('webhook_calls')->insertGetId([
+            'name' => $name,
+            'url' => 'https://example.test/webhook',
+            'owner_type' => $ownerType,
+            'owner_id' => $ownerId,
+            'order_id' => $reference,
+        ]);
+    }
+
+    expect(app(UnlinkWebhookOrder::class)->handle('carrier.status', $orderId, 'tenant', 'one'))->toBe(1)
+        ->and(DB::table('webhook_calls')->where('id', $rows[0])->value('order_id'))->toBeNull()
+        ->and(DB::table('webhook_calls')->where('id', $rows[1])->value('order_id'))->toBe($orderId)
+        ->and(DB::table('webhook_calls')->where('id', $rows[2])->value('order_id'))->toBe($orderId)
+        ->and(DB::table('webhook_calls')->where('id', $rows[3])->value('order_id'))->toBe($otherOrderId)
+        ->and(DB::table('webhook_calls')->where('id', $rows[4])->value('order_id'))->toBe($orderId);
+});
+
+it('retains processing and unrelated provider or owner records', function (): void {
+    config(['commerce-support.owner.enabled' => true]);
+    $cutoff = CarbonImmutable::now()->subDays(30);
+    $old = $cutoff->subDay();
+    $rows = [];
+    foreach ([
+        ['provider.status', 'one', 'processed', $old],
+        ['provider.status', 'two', 'processed', $old],
+        ['other.status', 'one', 'processed', $old],
+        ['provider.status', 'one', 'processing', $old],
+        ['provider.status', 'one', 'processed', $cutoff->addDay()],
+    ] as [$name, $ownerId, $status, $createdAt]) {
+        $rows[] = DB::table('webhook_calls')->insertGetId([
+            'name' => $name,
+            'url' => 'https://example.test/webhook',
+            'owner_type' => 'tenant',
+            'owner_id' => $ownerId,
+            'status' => $status,
+            'created_at' => $createdAt,
+        ]);
+    }
+
+    $retention = app(WebhookRetention::class);
+    expect($retention->count('provider.status', 'commerce-support.owner', $cutoff, 'all', 'tenant', 'one'))->toBe(1)
+        ->and($retention->delete('provider.status', 'commerce-support.owner', $cutoff, 'all', 'tenant', 'one'))->toBe(1)
+        ->and(DB::table('webhook_calls')->where('id', $rows[0])->exists())->toBeFalse()
+        ->and(DB::table('webhook_calls')->whereIn('id', array_slice($rows, 1))->count())->toBe(4);
 });

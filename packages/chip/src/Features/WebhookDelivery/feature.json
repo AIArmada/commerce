@@ -3,7 +3,6 @@
   "name": "WebhookDelivery",
   "owns": {
     "table:webhook_calls": [
-      "AIArmada\\Chip\\Features\\WebhookDelivery\\Actions\\CleanWebhooks",
       "AIArmada\\Chip\\Features\\WebhookDelivery\\Actions\\WebhookRetryManager"
     ],
     "store:chip.webhook_public_keys": [
