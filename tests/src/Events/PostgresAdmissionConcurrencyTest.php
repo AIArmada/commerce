@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Seating\Exceptions\InsufficientSeatsException;
 use AIArmada\Seating\Features\Maps\Actions\ManageSeatMapAttachment;
@@ -13,6 +14,9 @@ use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Seating\Features\Maps\Queries\ResolveSeatMapForHostAction;
 use AIArmada\Seating\Features\Reservations\Actions\EnsureSeatHoldAction;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
+use AIArmada\Ticketing\Features\TicketTypes\Actions\AttachTicketTypeSeatSection;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketTypeSeatingOption;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
@@ -115,6 +119,59 @@ it('serializes seat holds against detachment and layout deletion in both directi
                 ->and(SeatHold::query()->count())->toBe(0);
 
             DB::setDefaultConnection('events_postgres_first');
+
+            $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $ticket = createEventTicketType($occurrence);
+            $referenceMap = SeatMap::factory()->create(['seatable_type' => $event->getMorphClass(), 'seatable_id' => $event->id]);
+            $referenceSection = SeatSection::factory()->create(['seat_map_id' => $referenceMap->id]);
+            $attach = fn () => app(AttachTicketTypeSeatSection::class)->handle(
+                EventOccurrence::query()->findOrFail($occurrence->id),
+                Event::query()->findOrFail($event->id),
+                $ticket->id,
+                $referenceMap->id,
+                $referenceSection->id,
+            );
+            $deleteSection = fn () => SeatSection::query()->findOrFail($referenceSection->id)->delete();
+            $saveOption = fn () => TicketTypeSeatingOption::query()->create([
+                'ticket_type_id' => $ticket->id,
+                'seat_section_id' => $referenceSection->id,
+            ]);
+
+            $first->transaction(function () use ($saveOption, $deleteSection): void {
+                $saveOption();
+                DB::setDefaultConnection('events_postgres_second');
+
+                try {
+                    expect($deleteSection)->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_postgres_first');
+                }
+            });
+
+            expect($deleteSection)->toThrow(ValidationException::class);
+            TicketTypeSeatingOption::query()->where('ticket_type_id', $ticket->id)->delete();
+
+            $first->transaction(function () use ($attach, $saveOption, $deleteSection): void {
+                expect($deleteSection())->toBeTrue();
+                DB::setDefaultConnection('events_postgres_second');
+
+                try {
+                    expect($attach)->toThrow(QueryException::class, '55P03')
+                        ->and($saveOption)->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_postgres_first');
+                }
+            });
+
+            DB::setDefaultConnection('events_postgres_second');
+
+            try {
+                expect($attach)->toThrow(ModelNotFoundException::class)
+                    ->and($saveOption)->toThrow(AuthorizationException::class)
+                    ->and(TicketTypeSeatingOption::query()->where('ticket_type_id', $ticket->id)->exists())->toBeFalse();
+            } finally {
+                DB::setDefaultConnection('events_postgres_first');
+            }
 
             foreach (['seat', 'section'] as $target) {
                 $deletionMap = SeatMap::factory()->create(['status' => 'active']);
