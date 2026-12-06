@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -12,7 +12,7 @@ use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('claims the exact voucher with notes through the wallet action', function (): void {
     $user = User::query()->create([

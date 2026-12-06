@@ -513,6 +513,8 @@ test('chunks large contributor validation, inserts, and deletes', function (): v
 
     $work = makeWork('Bulk Contributor Work');
     $action = new SyncReferenceContributors;
+    defaultTestOwner();
+    OwnerContext::resolve();
 
     DB::enableQueryLog();
     DB::flushQueryLog();

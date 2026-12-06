@@ -8,8 +8,8 @@ use AIArmada\Cart\Data\CartSnapshotData;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Cart\Testing\InMemoryStorage;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 afterEach(function (): void {
     Mockery::close();

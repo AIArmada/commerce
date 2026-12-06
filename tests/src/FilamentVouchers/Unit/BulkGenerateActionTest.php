@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Actions\BulkGenerateVouchersAction;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Validation\ValidationException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function bulkGenerate(array $data): void
 {

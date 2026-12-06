@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Customers\Models\Customer;
@@ -11,7 +11,7 @@ use AIArmada\FilamentPricing\Pages\PriceSimulator;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Schema;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('searches simulator customers by name and company without querying accessors', function (): void {
     $owner = User::query()->create([

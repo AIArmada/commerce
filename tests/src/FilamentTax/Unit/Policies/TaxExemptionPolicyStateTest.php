@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentTax\Policies\TaxExemptionPolicy;
 use AIArmada\Tax\Models\TaxExemption;
 use Illuminate\Support\Facades\Gate;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('enforces exemption lifecycle state in record policies', function (): void {
     config()->set('tax.owner.enabled', false);

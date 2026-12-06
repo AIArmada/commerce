@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Paid;
@@ -10,7 +10,7 @@ use AIArmada\Docs\States\PartiallyPaid;
 use AIArmada\Docs\States\Sent;
 use AIArmada\FilamentDocs\Actions\RecordPaymentAction;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('records a payment and updates document status', function (): void {
     $doc = Doc::factory()->create([

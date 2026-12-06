@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentShipping\Pages\ManifestPage;
 use AIArmada\FilamentShipping\Pages\ShippingDashboard;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
@@ -12,7 +12,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 describe('ShippingDashboard', function (): void {
     it('returns title and widgets', function (): void {

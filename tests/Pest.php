@@ -19,21 +19,46 @@ use AIArmada\Commerce\Tests\Addressing\ReferenceExportTestCase;
 use AIArmada\Commerce\Tests\AffiliateNetwork\AffiliateNetworkTestCase;
 use AIArmada\Commerce\Tests\Affiliates\AffiliatesTestCase;
 use AIArmada\Commerce\Tests\Affiliates\Engine\AffiliatesEngineTestCase;
+use AIArmada\Commerce\Tests\Authz\AuthzTestCase;
+use AIArmada\Commerce\Tests\Cart\CartTestCase;
+use AIArmada\Commerce\Tests\Checkout\CheckoutTestCase;
+use AIArmada\Commerce\Tests\Chip\ChipContainerTestCase;
+use AIArmada\Commerce\Tests\Chip\ChipDatabaseTestCase;
+use AIArmada\Commerce\Tests\Communications\CommunicationsTestCase;
 use AIArmada\Commerce\Tests\Communications\Engine\CommunicationsEngineTestCase;
 use AIArmada\Commerce\Tests\CompositeCheckout\CompositeCheckoutTestCase;
+use AIArmada\Commerce\Tests\ContainerTestCase;
+use AIArmada\Commerce\Tests\Customers\CustomersTestCase;
+use AIArmada\Commerce\Tests\Docs\DocsTestCase;
+use AIArmada\Commerce\Tests\Engagement\EngagementTestCase;
+use AIArmada\Commerce\Tests\Events\EventsTestCase;
 use AIArmada\Commerce\Tests\Feedback\FeedbackTestCase;
 use AIArmada\Commerce\Tests\FilamentAddressing\FilamentAddressingTestCase;
 use AIArmada\Commerce\Tests\FilamentAffiliateNetwork\FilamentAffiliateNetworkTestCase;
 use AIArmada\Commerce\Tests\FilamentAuthz\FilamentAuthzTestCase;
 use AIArmada\Commerce\Tests\FilamentInventory\FilamentInventoryTestCase;
 use AIArmada\Commerce\Tests\FilamentReferences\FilamentReferencesTestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Growth\GrowthTestCase;
 use AIArmada\Commerce\Tests\Inventory\InventoryTestCase;
 use AIArmada\Commerce\Tests\Jnt\JntTestCase;
+use AIArmada\Commerce\Tests\Links\LinksTestCase;
+use AIArmada\Commerce\Tests\Orders\OrdersTestCase;
 use AIArmada\Commerce\Tests\Persons\PersonsTestCase;
+use AIArmada\Commerce\Tests\Pricing\PricingTestCase;
 use AIArmada\Commerce\Tests\Products\ProductsTestCase;
+use AIArmada\Commerce\Tests\Promotions\PromotionsTestCase;
+use AIArmada\Commerce\Tests\Rewards\RewardsTestCase;
+use AIArmada\Commerce\Tests\Seating\SeatingTestCase;
+use AIArmada\Commerce\Tests\Shipping\ShippingTestCase;
+use AIArmada\Commerce\Tests\Support\LazyDefaultOwnerResolver;
+use AIArmada\Commerce\Tests\Tax\TaxContainerTestCase;
 use AIArmada\Commerce\Tests\Tax\TaxTestCase;
 use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\Ticketing\TicketingTestCase;
+use AIArmada\Commerce\Tests\Vouchers\VouchersTestCase;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -44,26 +69,131 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Filament\Notifications\NotificationMailbox;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\TestCase as PHPUnitTestCase;
 
 pest()->tia()->locally()->baselined();
 
-pest()->extend(TestCase::class)->in(
-    'src/Ticketing',
+$pureUnitTests = [
+    __DIR__ . '/src/Addressing/PostalStructure/PostalCodeCsvStructureShard1Test.php',
+    __DIR__ . '/src/Addressing/PostalStructure/PostalCodeCsvStructureShard2Test.php',
+    __DIR__ . '/src/Addressing/PostalStructure/PostalCodeCsvStructureShard3Test.php',
+    __DIR__ . '/src/Addressing/PostalStructure/PostalCodeCsvStructureShard4Test.php',
+    __DIR__ . '/src/Cart/Unit/Conditions/ConditionTargetTest.php',
+    __DIR__ . '/src/Cart/Unit/Conditions/Pipeline/ConditionPhaseResultTest.php',
+    __DIR__ . '/src/Cart/Unit/Conditions/Pipeline/ConditionPipelineResultTest.php',
+    __DIR__ . '/src/Cart/Unit/Conditions/TargetTest.php',
+    __DIR__ . '/src/Cart/Unit/Contracts/ContractsTest.php',
+    __DIR__ . '/src/Cart/Unit/Exceptions/UnknownModelExceptionTest.php',
+    __DIR__ . '/src/Chip/Arch/PackageArchTest.php',
+    __DIR__ . '/src/Chip/Feature/DuneFeatureCatalogTest.php',
+    __DIR__ . '/src/Chip/Unit/ChipPaymentStatusMapperTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/BankAccountDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/ClientDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/ClientDetailsDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/CompanyStatementDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/CurrencyConversionDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/IssuerDetailsDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/SendLimitDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/SendWebhookDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Data/TransactionDataObjectTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/AdditionalEnumsTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/EWalletTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/FpxBankTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/PurchaseStatusTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/RequestClientDetailTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/SendInstructionStateTest.php',
+    __DIR__ . '/src/Chip/Unit/Models/ChipBaseLoggingCoverageTest.php',
+    __DIR__ . '/src/Chip/Unit/ResolveWebhookPurchaseIdTest.php',
+    __DIR__ . '/src/Docs/Unit/Enums/ResetFrequencyTest.php',
+    __DIR__ . '/src/Jnt/Unit/Data/PrintWaybillDataTest.php',
+    __DIR__ . '/src/Jnt/Unit/Enums/CancellationReasonTest.php',
+    __DIR__ . '/src/Jnt/Unit/Enums/ErrorCodeTest.php',
+    __DIR__ . '/src/Jnt/Unit/Exceptions/JntApiExceptionTest.php',
+    __DIR__ . '/src/Jnt/Unit/Exceptions/JntConfigurationExceptionTest.php',
+    __DIR__ . '/src/Jnt/Unit/Exceptions/JntNetworkExceptionTest.php',
+    __DIR__ . '/src/Jnt/Unit/Exceptions/JntValidationExceptionTest.php',
+    __DIR__ . '/src/Jnt/Unit/Support/TypeTransformerTest.php',
+    __DIR__ . '/src/Moderation/EnumsTest.php',
+    __DIR__ . '/src/Products/MeasurementNormalizerTest.php',
+    __DIR__ . '/src/Seating/Unit/AllocationResultTest.php',
+    __DIR__ . '/src/Shipping/Unit/Contracts/AddressValidationResultTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/AddressDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/LabelDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/PackageDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/RateQuoteDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/ShipmentDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/ShipmentItemDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/ShipmentResultDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/ShippingMethodDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Services/GeoZoneCandidateTest.php',
+    __DIR__ . '/src/Ticketing/Unit/PassDataTest.php',
+    __DIR__ . '/src/Vouchers/Unit/Compound/CompoundEnumsTest.php',
+    __DIR__ . '/src/Vouchers/Unit/Data/VoucherValidationResultTest.php',
+    __DIR__ . '/src/Vouchers/Unit/StackingEnumsTest.php',
+    __DIR__ . '/src/Vouchers/Unit/VoucherExceptionsTest.php',
+    __DIR__ . '/src/Vouchers/Unit/VoucherTypeEnumTest.php',
+];
+
+$containerTests = [
+    __DIR__ . '/src/Chip/Unit/ChipOwnerTupleTest.php',
+    __DIR__ . '/src/Chip/Unit/Exceptions/ExceptionsTest.php',
+    __DIR__ . '/src/Chip/Unit/ExceptionsAndHealthTest.php',
+    __DIR__ . '/src/CommerceSupport/OwnerTupleParserTest.php',
+    __DIR__ . '/src/Pricing/PriceResultDTOTest.php',
+    __DIR__ . '/src/Promotions/PromotionTypeEnumTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/TrackingDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/TrackingEventDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Services/FreeShippingResultTest.php',
+    __DIR__ . '/src/Vouchers/Unit/VoucherDataMoneyTest.php',
+];
+
+$chipContainerTests = [
+    __DIR__ . '/src/Chip/Feature/CollectOperationBindingsTest.php',
+    __DIR__ . '/src/Chip/Feature/PackageBootstrapTest.php',
+    __DIR__ . '/src/Chip/Unit/Builders/PurchaseBuilderInterfaceTest.php',
+    __DIR__ . '/src/Chip/Unit/Builders/PurchaseBuilderTest.php',
+    __DIR__ . '/src/Chip/Unit/Clients/ChipCollectClientTest.php',
+    __DIR__ . '/src/Chip/Unit/Clients/ChipSendClientTest.php',
+];
+
+$taxContainerTests = [
+    __DIR__ . '/src/Tax/Unit/Data/TaxResultDataTest.php',
+    __DIR__ . '/src/Tax/Unit/Services/ExactRateApplierTest.php',
+    __DIR__ . '/src/Tax/Unit/Services/TaxCountryRegistryTest.php',
+];
+
+$lightweightTests = [...$pureUnitTests, ...$containerTests, ...$chipContainerTests, ...$taxContainerTests];
+
+pest()->extend(PHPUnitTestCase::class)->in(...$pureUnitTests);
+pest()->extend(ContainerTestCase::class)->in(...$containerTests);
+pest()->extend(ChipContainerTestCase::class)->in(...$chipContainerTests);
+pest()->extend(ChipDatabaseTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Chip', $lightweightTests));
+
+$filamentIntegrationTests = [
+    __DIR__ . '/src/Authz/Unit/SuperAdminCommandTest.php',
+    __DIR__ . '/src/CommerceSupport/CommerceHealthWidgetTest.php',
+    __DIR__ . '/src/CommerceSupport/CommerceNavigationTest.php',
+    __DIR__ . '/src/CommerceSupport/FilamentPermissionTest.php',
+    __DIR__ . '/src/CommerceSupport/SupportServiceProviderTest.php',
+    __DIR__ . '/src/CommerceSupport/OwnerScopedIdsTest.php',
+    __DIR__ . '/src/CommerceSupport/OwnerUiScopeTest.php',
+    __DIR__ . '/src/CommerceSupport/VerifiesRecordOwnerContextTest.php',
+    __DIR__ . '/src/CommerceSupport/VerifiesRelationManagerOwnerContextTest.php',
+    __DIR__ . '/src/CommerceSupport/OctaneLifecycleTest.php',
+    __DIR__ . '/src/Communications/NotificationInboxTest.php',
+    __DIR__ . '/src/Growth/ExperimentContextSupportTest.php',
+    __DIR__ . '/src/Orders/FulfillmentHandlerTest.php',
+    __DIR__ . '/src/Rewards/Ledgers/RewardAdminRecipientLabelPostgresTest.php',
+    __DIR__ . '/src/Seating/Feature/SeatMapLivewireTest.php',
+    __DIR__ . '/src/Seating/Feature/SeatMapInteractionTest.php',
+    __DIR__ . '/src/Seating/Feature/SeatOwnershipTest.php',
+];
+
+pest()->extend(FilamentTestCase::class)->in(
     'src/FilamentTicketing',
     'src/FilamentSeating',
-    'src/Seating',
-    'src/Addressing/AddressOwnerGuardTest.php',
-    'src/Authz',
-    'src/Checkout/*Test.php',
-    'src/Chip',
-    'src/CommerceSupport',
-    'src/Contacting',
-    'src/Docs',
-    'src/Events',
-    'src/Engagement',
     'src/FilamentEvents',
     'src/FilamentEngagement',
-    'src/Growth',
     'src/FilamentCart',
     'src/FilamentCashier',
     'src/FilamentChip',
@@ -72,29 +202,61 @@ pest()->extend(TestCase::class)->in(
     'src/FilamentAuthz',
     'src/FilamentAffiliates',
     'src/FilamentPromotions',
-    'src/Vouchers',
-    'src/Customers',
-    'src/Orders/*Test.php',
-    'src/Pricing',
-    'src/Promotions',
     'src/FilamentCustomers',
-    'src/Shipping',
-    'src/Support',
     'src/FilamentCommerceSupport',
-    'src/Communications/*Test.php',
     'src/FilamentCommunications',
     'src/FilamentPersons',
-    'src/Moderation',
-    'src/References',
-    'src/Links',
     'src/FilamentLinks',
-    'src/Rewards',
     'src/FilamentRewards',
+    ...$filamentIntegrationTests,
 );
+
+pest()->extend(TestCase::class)->in(
+    'src/Addressing/AddressOwnerGuardTest.php',
+    'src/Contacting',
+    'src/Support',
+    'src/References',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/CommerceSupport', [...$lightweightTests, ...$filamentIntegrationTests]),
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Moderation', $lightweightTests),
+);
+
+pest()->extend(TicketingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Ticketing', $lightweightTests));
+
+pest()->extend(SeatingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Seating', [...$lightweightTests, ...$filamentIntegrationTests]));
+
+pest()->extend(AuthzTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Authz', $filamentIntegrationTests));
+
+pest()->extend(CheckoutTestCase::class)->in('src/Checkout/*Test.php');
+
+pest()->extend(DocsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Docs', $lightweightTests));
+
+pest()->extend(EventsTestCase::class)->in('src/Events');
+
+pest()->extend(EngagementTestCase::class)->in('src/Engagement');
+
+pest()->extend(GrowthTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Growth', $filamentIntegrationTests));
+
+pest()->extend(VouchersTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Vouchers', $lightweightTests));
+
+pest()->extend(CustomersTestCase::class)->in('src/Customers');
+
+pest()->extend(OrdersTestCase::class)->in(...commerceHarnessTestFiles(__DIR__ . '/src/Orders/*Test.php', $filamentIntegrationTests));
+
+pest()->extend(PricingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Pricing', $lightweightTests));
+
+pest()->extend(PromotionsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Promotions', $lightweightTests));
+
+pest()->extend(ShippingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Shipping', $lightweightTests));
+
+pest()->extend(CommunicationsTestCase::class)->in(...commerceHarnessTestFiles(__DIR__ . '/src/Communications/*Test.php', $filamentIntegrationTests));
+
+pest()->extend(LinksTestCase::class)->in('src/Links');
+
+pest()->extend(RewardsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Rewards', $filamentIntegrationTests));
 
 pest()->extend(CompositeCheckoutTestCase::class)->in('src/CompositeCheckout');
 
-pest()->extend(TestCase::class)->in(
+pest()->extend(CartTestCase::class)->in(
     'src/Cart/Feature/CheckoutableTest.php',
     'src/Cart/Feature/SnapshotLifecycleActionTest.php',
     'src/Cart/Feature/ConditionOwnerScopingContractTest.php',
@@ -111,7 +273,7 @@ pest()->extend(TestCase::class)->in(
     'src/Cart/Feature/Migration',
     'src/Cart/Feature/Money',
     'src/Cart/Feature/PaymentIntent',
-    'src/Cart/Unit',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Cart/Unit', $lightweightTests),
 );
 
 pest()->extend(CartEngineTestCase::class)->in('src/Cart/Feature/Engine');
@@ -132,13 +294,14 @@ pest()->extend(FilamentAffiliateNetworkTestCase::class)->in('src/FilamentAffilia
 
 pest()->extend(PersonsTestCase::class)->in('src/Persons');
 
-pest()->extend(ProductsTestCase::class)->in('src/Products');
+pest()->extend(ProductsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Products', $lightweightTests));
 
-pest()->extend(JntTestCase::class)->in('src/Jnt');
+pest()->extend(JntTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Jnt', $lightweightTests));
 
 pest()->extend(InventoryTestCase::class)->in('src/Inventory');
 
-pest()->extend(TaxTestCase::class)->in('src/Tax');
+pest()->extend(TaxContainerTestCase::class)->in(...$taxContainerTests);
+pest()->extend(TaxTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Tax', $taxContainerTests));
 
 pest()->extend(FilamentInventoryTestCase::class)->in('src/FilamentInventory');
 
@@ -167,6 +330,42 @@ pest()->extend(AddressingDatabaseTestCase::class)->in(
     'src/Addressing/AddressAreaSearchTest.php',
     'src/Addressing/OwnerScopingTest.php',
 );
+
+function commerceHarnessTestFiles(string $pattern, array $excluded): array
+{
+    $files = glob($pattern, GLOB_ERR);
+
+    if ($files === false) {
+        throw new RuntimeException('Cannot enumerate test harness files: ' . $pattern);
+    }
+
+    return array_values(array_diff($files, $excluded));
+}
+
+function commerceDatabaseHarnessPaths(string $directory, array $excluded): array
+{
+    $entries = glob($directory . '/*', GLOB_ERR);
+
+    if ($entries === false) {
+        throw new RuntimeException('Cannot enumerate test harness paths: ' . $directory);
+    }
+
+    $paths = [];
+
+    foreach ($entries as $entry) {
+        if (in_array($entry, $excluded, true)) {
+            continue;
+        }
+
+        if (is_dir($entry) && array_any($excluded, static fn (string $path): bool => str_starts_with($path, $entry . DIRECTORY_SEPARATOR))) {
+            $paths = [...$paths, ...commerceDatabaseHarnessPaths($entry, $excluded)];
+        } else {
+            $paths[] = $entry;
+        }
+    }
+
+    return $paths;
+}
 
 expect()->extend('toHaveValidCartStructure', function () {
     return $this->toHaveKeys(['items', 'conditions', 'metadata']);
@@ -199,6 +398,17 @@ function createUserWithRoles(array $roles = []): User
     });
 
     return $user;
+}
+
+function defaultTestOwner(): User
+{
+    $resolver = app(OwnerResolverInterface::class);
+
+    if (! $resolver instanceof LazyDefaultOwnerResolver) {
+        throw new LogicException('The lazy default owner resolver is not bound.');
+    }
+
+    return $resolver->owner();
 }
 
 function createSampleCartData(): array

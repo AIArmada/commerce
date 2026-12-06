@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Features\Templates\Models\DocTemplate;
 use AIArmada\Docs\Support\TemplateBlockRegistry;
@@ -13,7 +13,7 @@ use AIArmada\FilamentDocs\Resources\DocTemplateResource;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('allows read access to global rows but denies mutation in tenant context when include_global is enabled', function (): void {
     config()->set('docs.owner.enabled', true);

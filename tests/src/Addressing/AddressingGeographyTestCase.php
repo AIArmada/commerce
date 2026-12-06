@@ -125,7 +125,7 @@ abstract class AddressingGeographyTestCase extends Orchestra
      *
      * @return list<class-string>
      */
-    protected function geographySeedShard(int $shard, int $total = 4): array
+    protected function geographySeedShard(int $shard, int $total): array
     {
         $providers = array_values(array_filter(
             config('addressing.geography.providers', []),

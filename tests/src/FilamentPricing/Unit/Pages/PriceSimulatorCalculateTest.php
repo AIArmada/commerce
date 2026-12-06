@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\FilamentPricing\Pages\PriceSimulator;
@@ -12,7 +12,7 @@ use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Carbon\CarbonImmutable;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('calculates pricing for a product using the bound PriceCalculator', function (): void {
     $product = Product::factory()->create(['price' => 1000]);

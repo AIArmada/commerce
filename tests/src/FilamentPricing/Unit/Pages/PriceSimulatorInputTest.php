@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentPricing\Pages\PriceSimulator;
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
 use AIArmada\Pricing\Data\PriceResultData;
 use AIArmada\Products\Models\Product;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('leaves the result empty for invalid simulation input', function (array $data): void {
     $calculator = Mockery::mock(PriceCalculatorInterface::class);

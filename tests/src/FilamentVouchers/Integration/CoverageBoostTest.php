@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentCart\Resources\CartResource\Pages\ViewCart;
 use AIArmada\FilamentVouchers\Actions\ActivateVoucherAction;
 use AIArmada\FilamentVouchers\Actions\AddToMyWalletAction;
@@ -29,7 +29,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 afterEach(function (): void {
     Mockery::close();

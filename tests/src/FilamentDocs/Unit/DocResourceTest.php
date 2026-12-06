@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\Paid;
@@ -15,7 +15,7 @@ use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\StatusHistories
 use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\VersionsRelationManager;
 use Filament\Support\Icons\Heroicon;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 test('doc resource exposes its model, labels, pages and relation managers', function (): void {
     expect(DocResource::getModel())->toBe(Doc::class);

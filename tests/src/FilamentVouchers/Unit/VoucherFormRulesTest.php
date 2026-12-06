@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas\VoucherForm;
 use AIArmada\Vouchers\Data\VoucherType;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('caps percentage values at one hundred', function (): void {
     expect(VoucherForm::maxValueForType(VoucherType::Percentage->value))->toBe(100)

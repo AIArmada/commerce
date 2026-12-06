@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Tests\Feature;
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\Chip\ChipDatabaseTestCase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Schema;
 
-abstract class FeatureTestCase extends TestCase
+abstract class FeatureTestCase extends ChipDatabaseTestCase
 {
     use WithFaker;
 

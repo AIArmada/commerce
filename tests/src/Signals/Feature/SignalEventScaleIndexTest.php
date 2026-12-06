@@ -33,28 +33,23 @@ it('uses the event category and occurred at index for a large page view read', f
         ]);
         $tableName = (new SignalEvent)->getTable();
 
-        /**
-         * Build rows through the owned model so the fixture uses the same
-         * owner assignment contract as a real SignalEvent write.
-         *
-         * @return array<string, mixed>
-         */
-        $buildSyntheticEvent = static function (int $index) use ($owner, $trackedProperty): array {
-            $event = new SignalEvent;
+        $event = new SignalEvent;
+        $event->setAttribute('tracked_property_id', $trackedProperty->id);
+        $event->setAttribute('signal_session_id', null);
+        $event->setAttribute('signal_identity_id', null);
+        $event->assignOwner($owner);
+        $event->setAttribute('revenue_minor', 0);
+        $event->setAttribute('currency', 'MYR');
+        $event->setAttribute('properties', null);
+        $event->setAttribute('property_types', null);
+        $event->setAttribute('created_at', '2026-01-01 00:00:00');
+        $event->setAttribute('updated_at', '2026-01-01 00:00:00');
+
+        $buildSyntheticEvent = static function (int $index) use ($event): array {
             $event->setAttribute('id', sprintf('00000000-0000-4000-8000-%012x', $index + 1));
-            $event->setAttribute('tracked_property_id', $trackedProperty->id);
-            $event->setAttribute('signal_session_id', null);
-            $event->setAttribute('signal_identity_id', null);
-            $event->assignOwner($owner);
             $event->setAttribute('occurred_at', gmdate('Y-m-d H:i:s', 1_767_225_600 + $index));
             $event->setAttribute('event_name', $index % 2 === 0 ? 'page_view' : 'checkout.started');
             $event->setAttribute('event_category', $index % 2 === 0 ? 'page_view' : 'conversion');
-            $event->setAttribute('revenue_minor', 0);
-            $event->setAttribute('currency', 'MYR');
-            $event->setAttribute('properties', null);
-            $event->setAttribute('property_types', null);
-            $event->setAttribute('created_at', '2026-01-01 00:00:00');
-            $event->setAttribute('updated_at', '2026-01-01 00:00:00');
 
             return $event->getAttributes();
         };

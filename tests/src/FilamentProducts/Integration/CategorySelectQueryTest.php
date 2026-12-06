@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\Products\Models\Category;
 use AIArmada\Products\Models\Product;
@@ -13,7 +13,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('limits the product categories select query to the required columns', function (): void {
     Category::query()->create([

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentPricing\Resources\PriceListResource;
 use AIArmada\FilamentPricing\Resources\PriceListResource\Pages\CreatePriceList;
 use AIArmada\FilamentPricing\Resources\PriceListResource\Pages\EditPriceList;
 use AIArmada\FilamentPricing\Resources\PriceListResource\Pages\ListPriceLists;
 use AIArmada\FilamentPricing\Resources\PriceListResource\Pages\ViewPriceList;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('wires price list pages and their header actions to the correct resource', function (): void {
     expect(CreatePriceList::getResource())->toBe(PriceListResource::class);

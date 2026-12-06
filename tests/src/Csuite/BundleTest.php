@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Csuite;
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use Filament\Contracts\Plugin;
 use Illuminate\Support\Str;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('resolves every bundled package and boots its declared providers', function (): void {
     $repoRoot = dirname(__DIR__, 3);
