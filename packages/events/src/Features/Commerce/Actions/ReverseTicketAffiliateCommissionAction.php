@@ -64,10 +64,13 @@ final readonly class ReverseTicketAffiliateCommissionAction
 
         return $connection->transaction(function () use ($registrationId, $reason, $expectedConversionId, $expectedOrderId, $connection): TicketCommissionReversalResult {
             $snapshot = $this->registrations->lockOrderLinks([$registrationId], spl_object_id($connection))[0] ?? null;
-            $registration = $snapshot?->registration;
+            if ($snapshot === null) {
+                return new TicketCommissionReversalResult;
+            }
 
-            if ($registration === null
-                || $registration->externalOrderType !== Order::class
+            $registration = $snapshot->registration;
+
+            if ($registration->externalOrderType !== Order::class
                 || $registration->externalOrderId === null
                 || ($expectedOrderId !== null && $expectedOrderId !== $registration->externalOrderId)) {
                 return new TicketCommissionReversalResult;
