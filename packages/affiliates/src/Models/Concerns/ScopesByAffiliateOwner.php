@@ -46,7 +46,28 @@ trait ScopesByAffiliateOwner
         });
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeForAffiliateOwner(Builder $query, ?Model $owner, bool $includeGlobal = false): Builder
+    {
+        return $query->withoutGlobalScope('affiliate_owner')->whereIn(
+            $query->getModel()->qualifyColumn(static::$affiliateOwnerForeignKey),
+            static::affiliateIdsForOwner($query->getModel(), $owner, $includeGlobal),
+        );
+    }
+
     protected static function visibleAffiliateIds(Model $model): QueryBuilder
+    {
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $owner = OwnerContext::resolveConfigured($config);
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+        return static::affiliateIdsForOwner($model, $owner, ! OwnerScopeOverride::suppressIncludeGlobal() && $config->includeGlobal);
+    }
+
+    private static function affiliateIdsForOwner(Model $model, ?Model $owner, bool $includeGlobal): QueryBuilder
     {
         $connection = $model->getConnection();
         $reference = app(MerchantIdentity::class)->ownerTable();
@@ -55,13 +76,10 @@ trait ScopesByAffiliateOwner
             throw new LogicException('Affiliate ownership requires a shared database connection.');
         }
         $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
-        $owner = OwnerContext::resolveConfigured($config);
-        OwnerContext::assertResolvedOrExplicitGlobal($owner);
-
         return OwnerQuery::applyToQueryBuilder(
             $connection->table($reference->table)->select($reference->keyColumn),
             $owner,
-            ! OwnerScopeOverride::suppressIncludeGlobal() && $config->includeGlobal,
+            $includeGlobal,
             $config->ownerTypeColumn,
             $config->ownerIdColumn,
         );
