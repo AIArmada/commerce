@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Exceptions\SealedIdentityException;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadAffiliateActivityMetrics;
 use AIArmada\Affiliates\Features\Identity\Actions\ClaimAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueActivityCredential;
@@ -24,6 +26,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 function identityTestAffiliate(string $code): Affiliate
 {
@@ -371,6 +374,24 @@ test('metadata identity reads exclude foreign and revoked claims even with owner
         return [$guests[0], $guests[1]];
     });
 
+    $at = CarbonImmutable::now('UTC');
+    $table = (new AffiliateTouchpoint)->getTable();
+    $ids = [(string) $owned->getKey(), (string) $foreign->getKey(), (string) $guest->getKey(), (string) $revoked->getKey()];
+
+    foreach ([[$owned, $type, $id], [$foreign, $otherType, $otherId], [$guest, null, null], [$revoked, null, null], [$owned, $otherType, $otherId]] as [$affiliate, $factType, $factOwner]) {
+        DB::table($table)->insert([
+            'id' => (string) Str::uuid(),
+            'affiliate_attribution_id' => (string) Str::uuid(),
+            'affiliate_id' => $affiliate->getKey(),
+            'affiliate_code' => $affiliate->code,
+            'touchpoint_type' => 'visit',
+            'visitor_key' => 'visitor-' . $affiliate->code,
+            'owner_type' => $factType,
+            'owner_id' => $factOwner,
+            'touched_at' => $at,
+        ]);
+    }
+
     $enabled = config('affiliates.owner.enabled');
     config(['affiliates.owner.enabled' => false]);
 
@@ -387,6 +408,16 @@ test('metadata identity reads exclude foreign and revoked claims even with owner
             ->and($reader->activeGlobalIdsForClaimant($owner, ['selected' => false]))->toHaveCount(1)
             ->and($reader->activeGlobalIdsForClaimant($other, $metadata))->toHaveCount(1)
             ->and($reader->activeGlobalIdsForClaimant($owner, $metadata))->not->toContain((string) $revoked->getKey());
+
+        $metrics = app(ReadAffiliateActivityMetrics::class);
+        $read = fn (): array => [
+            $metrics->touchpointCounts($ids, $at->subDay(), $at->addDay()),
+            $metrics->distinctVisitors($ids, $at->subDay(), $at->addDay()),
+        ];
+
+        expect(OwnerContext::withOwner($owner, $read))->toBe([['visit' => 2], 2])
+            ->and(OwnerContext::withOwner($other, $read))->toBe([['visit' => 1], 1])
+            ->and(OwnerContext::withOwner(null, $read))->toBe([['visit' => 4], 4]);
     } finally {
         config(['affiliates.owner.enabled' => $enabled]);
     }
