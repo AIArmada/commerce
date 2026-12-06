@@ -27,7 +27,9 @@ final readonly class RecipientSnapshotRowGuard
         $owner = OwnerContext::resolveConfigured($config);
         OwnerContext::assertResolvedOrExplicitGlobal($owner);
 
+        $ownerId = $row[$config->ownerIdColumn] ?? null;
+
         return ($row[$config->ownerTypeColumn] ?? null) === $owner?->getMorphClass()
-            && ($row[$config->ownerIdColumn] ?? null) === $owner?->getKey();
+            && ($owner === null ? $ownerId === null : (is_string($ownerId) || is_int($ownerId)) && (string) $ownerId === (string) $owner->getKey());
     }
 }

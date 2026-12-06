@@ -19,7 +19,7 @@ final readonly class ManageRecipientInboxLifecycle
     /** @return list<array<string, mixed>> */
     public function snapshot(Model $recipient): array
     {
-        return $this->transaction($recipient, fn (Model $locked): array => array_values($this->query($locked)->get()->map(static fn (NotificationInbox $row): array => $row->attributesToArray())->all()));
+        return $this->transaction($recipient, fn (Model $locked): array => $this->query($locked)->lazyById(100)->map(static fn (NotificationInbox $row): array => $row->attributesToArray())->values()->all());
     }
 
     public function detach(Model $recipient): void
@@ -37,18 +37,32 @@ final readonly class ManageRecipientInboxLifecycle
     public function restore(Model $recipient, array $snapshot): void
     {
         $this->transaction($recipient, function (Model $locked) use ($snapshot): void {
-            foreach ($snapshot as $row) {
-                if (! $this->rows->matches($locked, $row, NotificationInbox::ownerScopeConfig()) || NotificationInbox::forOwner()->whereKey($row['id'])->exists()) {
+            $config = NotificationInbox::ownerScopeConfig();
+
+            foreach (array_chunk($snapshot, 100) as $batch) {
+                $candidates = [];
+
+                foreach ($batch as $row) {
+                    if ($this->rows->matches($locked, $row, $config)) {
+                        $candidates[(string) $row['id']] ??= $row;
+                    }
+                }
+
+                if ($candidates === []) {
                     continue;
                 }
 
-                $inbox = new NotificationInbox;
-                $inbox->timestamps = false;
-                $inbox->fill(array_diff_key($row, array_flip(['id', 'owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'created_at', 'updated_at'])));
-                $inbox->recipient()->associate($locked);
-                $inbox->forceFill(array_intersect_key($row, array_flip(['id', 'owner_type', 'owner_id', 'created_at', 'updated_at'])));
-                if (! $inbox->save()) {
-                    throw new RuntimeException('Recipient inbox restoration was cancelled.');
+                $existing = NotificationInbox::forOwner()->whereKey(array_keys($candidates))->pluck('id')->all();
+
+                foreach (array_diff_key($candidates, array_fill_keys($existing, true)) as $row) {
+                    $inbox = new NotificationInbox;
+                    $inbox->timestamps = false;
+                    $inbox->fill(array_diff_key($row, array_flip(['id', 'owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'created_at', 'updated_at'])));
+                    $inbox->recipient()->associate($locked);
+                    $inbox->forceFill(array_intersect_key($row, array_flip(['id', 'owner_type', 'owner_id', 'created_at', 'updated_at'])));
+                    if (! $inbox->save()) {
+                        throw new RuntimeException('Recipient inbox restoration was cancelled.');
+                    }
                 }
             }
         });

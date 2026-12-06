@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
+use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Contracts\DestinationResolver;
 use AIArmada\Communications\Features\Inbox\Actions\ManageRecipientInboxLifecycle;
@@ -14,8 +15,10 @@ use AIArmada\Communications\Features\RecipientRouting\Actions\SaveRecipientPrefe
 use AIArmada\Communications\Features\RecipientRouting\Actions\SyncSystemEmailDestination;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
+use AIArmada\Communications\Platform\RecipientSnapshotRowGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 it('routes to verified destinations ahead of unverified ones and protects recipient identity', function (): void {
     $recipient = User::factory()->create();
@@ -81,6 +84,42 @@ it('preserves manually managed email destinations when synchronizing account ema
     });
 });
 
+it('normalizes integer owner keys without accepting missing or foreign owner identity', function (): void {
+    $recipient = User::factory()->create();
+    $owner = new class extends Model
+    {
+        protected $keyType = 'int';
+
+        public function getMorphClass(): string
+        {
+            return 'integer-owner';
+        }
+    };
+    $owner->setRawAttributes(['id' => 42], true);
+    $config = new OwnerScopeConfig(enabled: true);
+    $guard = app(RecipientSnapshotRowGuard::class);
+    $row = [
+        'id' => (string) Str::uuid(),
+        'recipient_type' => $recipient->getMorphClass(),
+        'recipient_id' => $recipient->getKey(),
+        'owner_type' => $owner->getMorphClass(),
+        'owner_id' => '42',
+    ];
+
+    OwnerContext::withOwner($owner, function () use ($guard, $recipient, $config, $row): void {
+        expect($guard->matches($recipient, $row, $config))->toBeTrue()
+            ->and($guard->matches($recipient, array_replace($row, ['owner_id' => 42]), $config))->toBeTrue()
+            ->and($guard->matches($recipient, array_replace($row, ['owner_id' => null]), $config))->toBeFalse()
+            ->and($guard->matches($recipient, array_replace($row, ['owner_id' => '43']), $config))->toBeFalse()
+            ->and($guard->matches($recipient, array_replace($row, ['owner_type' => 'foreign']), $config))->toBeFalse();
+    });
+
+    OwnerContext::withOwner(null, function () use ($guard, $recipient, $config, $row): void {
+        expect($guard->matches($recipient, $row, $config))->toBeFalse()
+            ->and($guard->matches($recipient, array_replace($row, ['owner_type' => null, 'owner_id' => null]), $config))->toBeTrue();
+    });
+});
+
 it('restores validated recipient snapshots under strict mass assignment without restoring routing credentials', function (): void {
     $recipient = User::factory()->create();
     $other = User::factory()->create();
@@ -127,7 +166,7 @@ it('restores validated recipient snapshots under strict mass assignment without 
                 ->and($inboxes->snapshot($other))->toBeEmpty();
 
             $routing->restore($recipient, $snapshot);
-            $inboxes->restore($recipient, $inboxSnapshot);
+            $inboxes->restore($recipient, [...$inboxSnapshot, ...$inboxSnapshot]);
             $routing->restore($recipient, $snapshot);
             $inboxes->restore($recipient, $inboxSnapshot);
 

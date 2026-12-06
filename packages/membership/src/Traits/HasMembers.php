@@ -40,8 +40,6 @@ use LogicException;
  * callers already inside a transaction keep that transaction as the unit.
  * The subject row is locked first so concurrent apply/invite traffic uses the
  * same lock order. Terminal application and invitation history is preserved.
- * Managed Authz scopes, mapped member roles, and member pivots are removed
- * in the subject deletion transaction; user records are preserved.
  */
 trait HasMembers
 {
