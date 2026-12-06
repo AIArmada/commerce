@@ -117,6 +117,45 @@ it('resolves voucher owner display labels via OwnerTypeRegistry', function (): v
     expect($voucher->owner_display_name)->toContain('Alice');
 });
 
+it('searches UUID owner keys and treats wildcard characters literally on PostgreSQL', function (): void {
+    config()->set('vouchers.owner.enabled', false);
+    config()->set('filament-vouchers.owners', [
+        ['model' => User::class, 'label' => 'Users'],
+    ]);
+
+    $literal = User::query()->create([
+        'name' => 'Owner 100%_literal',
+        'email' => 'literal-owner@example.com',
+        'password' => 'secret',
+    ]);
+    User::query()->create([
+        'name' => 'Owner 100XXliteral',
+        'email' => 'other-owner@example.com',
+        'password' => 'secret',
+    ]);
+
+    $unmatched = User::factory()->create(['name' => 'Unmatched Owner']);
+
+    $registry = new OwnerTypeRegistry;
+    expect($registry->search(User::class, (string) $literal->getKey()))->toHaveKey($literal->getKey())
+        ->and($registry->resolveLabelForKey(User::class, 'not-a-uuid'))->toBeNull();
+
+    config()->set('filament-vouchers.owners', [
+        ['model' => User::class, 'label' => 'Users', 'title_attribute' => 'name', 'search_attributes' => ['name']],
+    ]);
+    $registry = new OwnerTypeRegistry;
+    expect($registry->search(User::class, '0'))->toHaveCount(2)->not->toHaveKey($unmatched->getKey());
+
+    config()->set('filament-vouchers.owners', [
+        ['model' => User::class, 'label' => 'Users', 'title_attribute' => 'name', 'search_attributes' => ['name', 'email', 'id']],
+    ]);
+
+    $registry = new OwnerTypeRegistry;
+    expect($registry->search(User::class, '100%_'))->toBe([$literal->getKey() => $literal->name])
+        ->and($registry->search(User::class, (string) $literal->getKey()))->toHaveKey($literal->getKey())
+        ->and($registry->search(User::class, 'no-such-owner'))->toBe([]);
+});
+
 it('converts cents to display format and back', function (): void {
     expect(MoneyHelper::centsToDisplay(null))->toBeNull();
     expect(MoneyHelper::centsToDisplay(0))->toBe('0.00');

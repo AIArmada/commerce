@@ -66,8 +66,8 @@ final readonly class ReadAttributionReporting implements AttributionReportingRea
 
         $row = AffiliateAttribution::query()->forOwner()
             ->whereRaw('LOWER(voucher_code) = ?', [mb_strtolower($voucherCode)])
-            ->orderByDesc('last_seen_at')
-            ->orderByDesc('created_at')
+            ->orderByRaw('last_seen_at DESC NULLS LAST')
+            ->orderByRaw('created_at DESC NULLS LAST')
             ->orderByDesc('id')
             ->first();
 

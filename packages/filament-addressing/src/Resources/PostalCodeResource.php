@@ -8,6 +8,7 @@ use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Addressing\Rules\ValidPostalCode;
 use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\CreatePostalCode;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\EditPostalCode;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\ListPostalCodes;
@@ -154,11 +155,14 @@ final class PostalCodeResource extends Resource
                                         return [];
                                     }
 
-                                    return ModelResolver::areaClass()::query()
+                                    $query = ModelResolver::areaClass()::query()
                                         ->where('country_code', mb_strtoupper(mb_trim($countryCode)))
-                                        ->where('is_active', true)
-                                        ->where('name', 'like', '%' . str_replace(['%', '_'], ['\\%', '\\_'], mb_trim($search)) . '%')
+                                        ->where('is_active', true);
+                                    LikeSearch::whereLike($query, 'name', LikeSearch::contains(mb_trim($search)));
+
+                                    return $query
                                         ->orderBy('name')
+                                        ->orderBy('id')
                                         ->limit(50)
                                         ->pluck('name', 'id')
                                         ->all();

@@ -21,3 +21,30 @@ it('formats abandoned cart value from the snapshot subtotal column', function ()
 
     expect($method->invoke($widget, $cart))->toBe((string) Money::USD(4321));
 });
+
+it('searches only the displayed customer email from PostgreSQL JSONB metadata', function (): void {
+    config()->set('cart.owner.enabled', false);
+
+    $primary = Cart::create([
+        'identifier' => 'email-primary',
+        'instance' => 'default',
+        'metadata' => ['customer_email' => 'Alice_%@example.com', 'email' => 'other@example.com'],
+    ]);
+    $secondary = Cart::create([
+        'identifier' => 'email-secondary',
+        'instance' => 'default',
+        'metadata' => ['email' => 'alice@example.com'],
+    ]);
+    Cart::create([
+        'identifier' => 'email-unrelated',
+        'instance' => 'default',
+        'metadata' => ['customer_email' => 'bob@example.com', 'note' => 'alice_%@example.com', 'email' => 'alice@example.com'],
+    ]);
+
+    $widget = new AbandonedCartsWidget;
+    $method = new ReflectionMethod($widget, 'applyMetadataSearch');
+
+    expect($method->invoke($widget, Cart::query(), 'ALICE')->orderBy('identifier')->pluck('id')->all())
+        ->toBe([$primary->id, $secondary->id])
+        ->and($method->invoke($widget, Cart::query(), '_%')->pluck('id')->all())->toBe([$primary->id]);
+});

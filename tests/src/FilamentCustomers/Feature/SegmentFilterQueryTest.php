@@ -109,6 +109,24 @@ it('searches segment filter options with an owner-scoped bounded query', functio
         ->and($bulkResults)->toHaveCount(50);
 });
 
+it('searches segment names using literal PostgreSQL wildcard escaping', function (): void {
+    $owner = makeCustomerSegmentFilterOwner('00000000-0000-0000-0000-00000000000a');
+    bindCustomerSegmentFilterOwner($owner);
+
+    $literal = createCustomerSegment($owner, 'VIP 100%_Members', 'literal-segment');
+    createCustomerSegment($owner, 'VIP 100XAMembers', 'other-segment');
+
+    $search = customerSegmentFilter()->getSearchResultsUsingCallback();
+
+    if (! $search instanceof Closure) {
+        throw new RuntimeException('The segments filter has no search callback.');
+    }
+
+    $results = OwnerContext::withOwner($owner, static fn (): array => $search('100%_members'));
+
+    expect($results)->toEqual([$literal->id => 'VIP 100%_Members']);
+});
+
 it('resolves labels for selected owner-scoped segments only', function (): void {
     $ownerA = makeCustomerSegmentFilterOwner('00000000-0000-0000-0000-00000000000a');
     $ownerB = makeCustomerSegmentFilterOwner('00000000-0000-0000-0000-00000000000b');

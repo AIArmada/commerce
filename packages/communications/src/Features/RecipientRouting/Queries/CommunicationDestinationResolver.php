@@ -31,8 +31,8 @@ final class CommunicationDestinationResolver implements DestinationResolver
                 ->where('status', 'active')
                 ->whereNotNull('address')
                 ->orderByDesc('is_primary')
-                ->orderByRaw('CASE WHEN verified_at IS NULL THEN 1 ELSE 0 END')
-                ->orderByDesc('verified_at')
+                ->orderByRaw('verified_at DESC NULLS LAST')
+                ->orderBy('id')
                 ->first();
 
             if ($destination && $destination->address) {

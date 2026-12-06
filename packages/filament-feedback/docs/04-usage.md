@@ -18,7 +18,7 @@ From the invitations page on a form, create and send invitation links. Track sen
 
 ## Review responses
 
-View submitted responses with status badges. Review, reject, or mark responses as spam. Export responses to CSV.
+View submitted responses with status badges. Review, reject, or mark responses as spam. Export responses to CSV. The form-name search on invitation and response tables uses case-insensitive literal substring matching within the current owner scope.
 
 ## Moderate testimonials
 

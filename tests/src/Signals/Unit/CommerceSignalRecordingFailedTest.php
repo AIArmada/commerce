@@ -13,7 +13,7 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 uses(SignalsTestCase::class);
 
 it('keeps previous exception text out of the wrapper message', function (): void {
-    $previous = new RuntimeException("SQLSTATE[23000]: insert into signal_events (url) values ('https://secret.example/x?token=abc')");
+    $previous = new RuntimeException("SQLSTATE[23505]: insert into signal_events (url) values ('https://secret.example/x?token=abc')");
 
     $failure = CommerceSignalRecordingFailed::forAutomaticRecording(
         AffiliateConversionRecorded::class,

@@ -150,3 +150,46 @@ it('blocks global and foreign cart access even when voucher ownership is disable
             ->and(fn () => $bridge->removeVoucher($foreign, 'SAVE10'))->toThrow(VoucherException::class);
     });
 });
+
+it('counts only actual JSONB voucher conditions within the active owner scope', function (): void {
+    config()->set('cart.owner.enabled', true);
+    config()->set('cart.owner.include_global', false);
+    config()->set('vouchers.owner.enabled', true);
+    config()->set('vouchers.owner.include_global', false);
+
+    $owner = User::factory()->create();
+    $foreign = User::factory()->create();
+    $voucherCondition = ['type' => 'voucher', 'attributes' => ['voucher_code' => 'SAVE10']];
+    $nonVoucherCondition = ['type' => 'discount', 'name' => 'voucher promotion'];
+
+    OwnerContext::withOwner($owner, function () use ($voucherCondition, $nonVoucherCondition): void {
+        Cart::query()->create([
+            'identifier' => 'actual-voucher',
+            'instance' => 'default',
+            'conditions' => [$voucherCondition, $voucherCondition],
+        ]);
+        Cart::query()->create([
+            'identifier' => 'not-a-voucher',
+            'instance' => 'default',
+            'conditions' => [$nonVoucherCondition],
+        ]);
+        Cart::query()->create([
+            'identifier' => 'empty-voucher',
+            'instance' => 'default',
+            'conditions' => [],
+        ]);
+    });
+
+    OwnerContext::withOwner($foreign, fn () => Cart::query()->create([
+        'identifier' => 'foreign-voucher',
+        'instance' => 'default',
+        'conditions' => [$voucherCondition],
+    ]));
+
+    OwnerContext::withOwner($owner, function (): void {
+        $bridge = new FilamentCartBridge;
+
+        expect($bridge->getVoucherCartStats()['active_carts_with_vouchers'])->toBe(1)
+            ->and($bridge->countCartsWithVoucher('SAVE10'))->toBe(1);
+    });
+});
