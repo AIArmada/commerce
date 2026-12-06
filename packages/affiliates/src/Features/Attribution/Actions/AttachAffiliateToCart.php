@@ -308,7 +308,8 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         $query = AffiliateAttribution::query()
             ->whereIn('cookie_value', $cookieCandidates)
             ->active()
-            ->latest('last_cookie_seen_at');
+            ->orderByRaw('last_cookie_seen_at DESC NULLS LAST')
+            ->orderByDesc('id');
 
         $this->applyOwnerScope($query);
 
