@@ -23,7 +23,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 $bindOwner = function (?Model $owner): void {
-    app()->bind(OwnerResolverInterface::class, fn () => new class($owner) implements OwnerResolverInterface {
+    app()->bind(OwnerResolverInterface::class, fn () => new class($owner) implements OwnerResolverInterface
+    {
         public function __construct(private ?Model $owner) {}
 
         public function resolve(): ?RecordReference
