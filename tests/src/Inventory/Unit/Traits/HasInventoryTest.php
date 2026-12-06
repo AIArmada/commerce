@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
+use AIArmada\Inventory\Features\Stock\Actions\UpdateInventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
@@ -152,7 +153,7 @@ describe('HasInventory trait', function (): void {
         });
 
         it('returns true when below threshold', function (): void {
-            $this->level->update(['quantity_on_hand' => 15]);
+            app(UpdateInventoryLevel::class)->execute($this->level, ['quantity_on_hand' => 15]);
 
             expect($this->item->isLowInventory(10))->toBeTrue();
         });

@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
+use AIArmada\Inventory\Features\Stock\Actions\UpdateInventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
 use AIArmada\Products\Enums\ProductVisibility;
@@ -113,27 +114,20 @@ final class ProductTaxShowcaseSeeder extends Seeder
         $perLocationQuantity = max(1, (int) ceil($quantityOnHand / max(1, $locations->count())));
 
         foreach ($locations as $location) {
-            InventoryLevel::updateOrCreate(
-                [
-                    'inventoryable_type' => $product->getMorphClass(),
-                    'inventoryable_id' => $product->id,
-                    'location_id' => $location->id,
+            $level = app(InventoryService::class)->getOrCreateLevel($product, $location->id);
+            app(UpdateInventoryLevel::class)->execute($level, [
+                'quantity_on_hand' => $perLocationQuantity,
+                'reorder_point' => $reorderPoint,
+                'safety_stock' => max(2, (int) floor($reorderPoint / 2)),
+                'max_stock' => max($perLocationQuantity * 2, $perLocationQuantity + 10),
+                'unit_of_measure' => 'EA',
+                'unit_conversion_factor' => 1.0,
+                'lead_time_days' => 5,
+                'metadata' => [
+                    'source' => 'product-tax-showcase-seeder',
+                    'tax_story' => $product->tax_class,
                 ],
-                [
-                    'quantity_on_hand' => $perLocationQuantity,
-                    'quantity_reserved' => 0,
-                    'reorder_point' => $reorderPoint,
-                    'safety_stock' => max(2, (int) floor($reorderPoint / 2)),
-                    'max_stock' => max($perLocationQuantity * 2, $perLocationQuantity + 10),
-                    'unit_of_measure' => 'EA',
-                    'unit_conversion_factor' => 1.0,
-                    'lead_time_days' => 5,
-                    'metadata' => [
-                        'source' => 'product-tax-showcase-seeder',
-                        'tax_story' => $product->tax_class,
-                    ],
-                ],
-            );
+            ]);
         }
     }
 }

@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Data\AllocationStrategy;
 use AIArmada\Inventory\Enums\AlertStatus;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
+use AIArmada\Inventory\Features\Stock\Actions\DeleteInventoryLevel;
 use AIArmada\Inventory\Features\Stock\Actions\UpdateInventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
@@ -346,7 +347,7 @@ describe('InventoryLevel', function (): void {
             'expires_at' => now()->addHour(),
         ]);
 
-        expect($level->delete())->toBeFalse()
+        expect(fn () => app(DeleteInventoryLevel::class)->execute($level))->toThrow(RuntimeException::class, 'level deletion was cancelled')
             ->and(InventoryAllocation::find($allocation->id))->not->toBeNull();
     });
 });
@@ -361,11 +362,11 @@ it('rejects deleting a stale level after stock is received', function (): void {
     $stale = $level->fresh();
     app(UpdateInventoryLevel::class)->execute($level, ['quantity_on_hand' => 5]);
 
-    expect($stale->delete())->toBeFalse()
+    expect(fn () => app(DeleteInventoryLevel::class)->execute($stale))->toThrow(RuntimeException::class, 'level deletion was cancelled')
         ->and($level->fresh()->quantity_on_hand)->toBe(5);
 });
 
-it('rejects stale direct stock edits without creating a false movement', function (): void {
+it('rejects stale stock edits without creating a false movement', function (): void {
     $item = InventoryItem::create(['name' => 'Concurrent Stock']);
     $location = InventoryLocation::factory()->create();
     $level = InventoryLevel::factory()->create([
@@ -380,15 +381,15 @@ it('rejects stale direct stock edits without creating a false movement', functio
 
     $movements = InventoryMovement::query()->count();
 
-    expect(fn () => $stale->update(['quantity_on_hand' => 90]))
+    expect(fn () => app(UpdateInventoryLevel::class)->execute($stale, ['quantity_on_hand' => 90]))
         ->toThrow(RuntimeException::class, 'reload it')
-        ->and(fn () => $level->fresh()->update(['quantity_on_hand' => 10]))
+        ->and(fn () => app(UpdateInventoryLevel::class)->execute($level->fresh(), ['quantity_on_hand' => 10]))
         ->toThrow(InvalidArgumentException::class, 'reserved stock')
         ->and($level->fresh()->quantity_on_hand)->toBe(110)
         ->and(InventoryMovement::query()->count())->toBe($movements);
 });
 
-it('does not record a direct adjustment when the stock update is cancelled', function (): void {
+it('does not record an adjustment when the stock update is cancelled', function (): void {
     $item = InventoryItem::create(['name' => 'Cancelled Stock']);
     $location = InventoryLocation::factory()->create();
     $level = InventoryLevel::factory()->create([
@@ -401,7 +402,7 @@ it('does not record a direct adjustment when the stock update is cancelled', fun
 
     InventoryLevel::updating(static fn (InventoryLevel $record): bool => $record->getKey() !== $level->getKey());
 
-    expect($level->update(['quantity_on_hand' => 80]))->toBeFalse()
+    expect(fn () => app(UpdateInventoryLevel::class)->execute($level, ['quantity_on_hand' => 80]))->toThrow(RuntimeException::class, 'level update was cancelled')
         ->and($level->fresh()->quantity_on_hand)->toBe(100)
         ->and(InventoryMovement::query()->count())->toBe($movements);
 });
@@ -441,7 +442,7 @@ it('rejects changing a persisted stock level identity without affecting balances
         ->and(InventoryMovement::query()->count())->toBe($movements);
 });
 
-it('rolls back direct and action-based stock edits when adjustment creation is cancelled', function (): void {
+it('rolls back action-based stock edits when adjustment creation is cancelled', function (): void {
     $item = InventoryItem::create(['name' => 'Rejected Adjustment']);
     $location = InventoryLocation::factory()->create();
     $level = InventoryLevel::factory()->create([
@@ -455,7 +456,7 @@ it('rolls back direct and action-based stock edits when adjustment creation is c
 
     InventoryMovement::creating(static fn (InventoryMovement $movement): bool => $movement->inventoryable_id !== $item->getKey());
 
-    expect(fn () => $level->fresh()->update(['quantity_on_hand' => 90]))
+    expect(fn () => app(UpdateInventoryLevel::class)->execute($level->fresh(), ['quantity_on_hand' => 90]))
         ->toThrow(RuntimeException::class, 'movement creation was cancelled')
         ->and(fn () => app(UpdateInventoryLevel::class)->execute($level, ['quantity_on_hand' => 80]))
         ->toThrow(RuntimeException::class, 'movement creation was cancelled')
@@ -482,4 +483,27 @@ it('does not return an unpersisted stock level when creation is cancelled', func
     expect(fn () => app(InventoryService::class)->getOrCreateLevel($item, $location->id))
         ->toThrow(RuntimeException::class, 'level creation was cancelled')
         ->and(app(InventoryService::class)->getLevel($item, $location->id))->toBeNull();
+});
+
+
+it('rejects direct model balance mutations and deletion outside owning actions', function (): void {
+    $level = InventoryLevel::factory()->create(['quantity_on_hand' => 100, 'quantity_reserved' => 20]);
+    $movements = InventoryMovement::query()->count();
+
+    expect(fn () => $level->fresh()->update(['quantity_on_hand' => 90]))
+        ->toThrow(LogicException::class, 'owning action')
+        ->and(fn () => $level->fresh()->forceFill(['quantity_reserved' => 10])->save())
+        ->toThrow(LogicException::class, 'owning action')
+        ->and(fn () => $level->fresh()->delete())
+        ->toThrow(LogicException::class, 'owning action')
+        ->and($level->fresh()->quantity_on_hand)->toBe(100)
+        ->and($level->fresh()->quantity_reserved)->toBe(20)
+        ->and(InventoryMovement::query()->count())->toBe($movements);
+});
+
+it('deletes an empty unreferenced level through its owning action', function (): void {
+    $level = InventoryLevel::factory()->create(['quantity_on_hand' => 0, 'quantity_reserved' => 0]);
+
+    expect(app(DeleteInventoryLevel::class)->execute($level))->toBeTrue()
+        ->and($level->fresh())->toBeNull();
 });

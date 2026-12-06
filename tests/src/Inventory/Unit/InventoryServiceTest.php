@@ -91,7 +91,7 @@ describe('InventoryService', function (): void {
         $level = $this->inventoryService->getLevel($this->item, $this->locationA->id);
         expect($level)->not->toBeNull();
 
-        $level->forceFill(['quantity_reserved' => 15])->save();
+        app(ReservationStockStore::class)->reserve($level->id, 15);
 
         $this->inventoryService->ship($this->item, $this->locationA->id, 10);
     })->throws(InsufficientInventoryException::class);
