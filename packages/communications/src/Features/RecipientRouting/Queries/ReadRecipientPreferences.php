@@ -29,11 +29,15 @@ final readonly class ReadRecipientPreferences
             ->where('recipient_id', $recipientId)
             ->where(function (Builder $query) use ($keys): void {
                 foreach ($keys as $key) {
-                    $query->orWhere($key->attributes());
+                    $query->orWhere(static fn (Builder $match): Builder => $match->where($key->attributes()));
                 }
             })
             ->limit(count($keys) + 1)
             ->get();
+
+        if ($rows->count() > count($keys)) {
+            throw new UnexpectedValueException('Multiple preferences match the same exact recipient key.');
+        }
 
         $result = [];
 
