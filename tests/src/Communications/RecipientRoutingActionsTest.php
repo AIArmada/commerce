@@ -15,9 +15,13 @@ use AIArmada\Communications\Features\RecipientRouting\Actions\SaveRecipientPrefe
 use AIArmada\Communications\Features\RecipientRouting\Actions\SyncSystemEmailDestination;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
+use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceWrite;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use AIArmada\Communications\Platform\RecipientSnapshotRowGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 it('routes to verified destinations ahead of unverified ones and protects recipient identity', function (): void {
@@ -203,5 +207,76 @@ it('serializes concurrent preference upsert and ensure without duplicate rows', 
         expect($updated->getKey())->toBe($first->getKey())
             ->and($updated->locale)->toBe('en')
             ->and($updated->newQueryWithoutScopes()->count())->toBe(1);
+    });
+});
+
+it('rejects routing updates through a different PostgreSQL connection before writing', function (): void {
+    $recipient = User::factory()->create();
+    $connection = $recipient->getConnection();
+    config(['database.connections.routing_other' => $connection->getConfig()]);
+
+    try {
+        OwnerContext::withOwner(null, function () use ($recipient): void {
+            $preferences = app(SaveRecipientPreference::class);
+            $destinations = app(SaveRecipientDestination::class);
+            $preference = $preferences->create($recipient, ['locale' => 'en']);
+            $destination = $destinations->create($recipient, ['channel' => 'email', 'address' => 'original@example.test']);
+            $otherRecipient = (clone $recipient)->setConnection('routing_other');
+            $otherPreference = (clone $preference)->setConnection('routing_other');
+            $otherDestination = (clone $destination)->setConnection('routing_other');
+
+            expect(fn () => $preferences->update($recipient, $otherPreference, ['locale' => 'ms']))
+                ->toThrow(InvalidArgumentException::class)
+                ->and(fn () => $destinations->update($recipient, $otherDestination, ['address' => 'changed@example.test']))
+                ->toThrow(InvalidArgumentException::class)
+                ->and(fn () => $preferences->update($otherRecipient, $preference, ['locale' => 'ms']))
+                ->toThrow(InvalidArgumentException::class)
+                ->and(fn () => $destinations->update($otherRecipient, $destination, ['address' => 'changed@example.test']))
+                ->toThrow(InvalidArgumentException::class)
+                ->and($preference->fresh()?->locale)->toBe('en')
+                ->and($destination->fresh()?->address)->toBe('original@example.test');
+        });
+    } finally {
+        DB::purge('routing_other');
+        config(['database.connections.routing_other' => null]);
+    }
+});
+
+it('batches typed preferences with bounded reads and rolls back a vetoed write', function (): void {
+    $recipient = User::factory()->create();
+    $other = User::factory()->create();
+
+    OwnerContext::withOwner(null, function () use ($recipient, $other): void {
+        $action = app(SaveRecipientPreference::class);
+        $writes = [];
+        foreach (range(1, 20) as $index) {
+            $writes[] = new RecipientPreferenceWrite(new RecipientPreferenceKey(scopeType: 'family', scopeKey: 'rule-'.$index), new RecipientPreferenceData(locale: 'en'));
+        }
+
+        $action->upsertMany($other, $writes);
+        $connection = $recipient->getConnection();
+        $connection->flushQueryLog();
+        $connection->enableQueryLog();
+        try {
+            $created = $action->ensureMany($recipient, $writes);
+            $queries = $connection->getQueryLog();
+        } finally {
+            $connection->disableQueryLog();
+            $connection->flushQueryLog();
+        }
+
+        $reads = array_filter($queries, static fn (array $query): bool => str_starts_with(mb_strtolower(ltrim($query['query'])), 'select'));
+        expect($created)->toHaveCount(20)
+            ->and(count($reads))->toBeLessThanOrEqual(4)
+            ->and($action->ensureMany($recipient, $writes)[0]->getKey())->toBe($created[0]->getKey())
+            ->and(fn () => $action->ensureMany($recipient, [$writes[0], $writes[0]]))->toThrow(InvalidArgumentException::class);
+
+        Event::listen('eloquent.saving: '.CommunicationPreference::class, static fn (CommunicationPreference $record): ?bool => $record->scope_key === 'rule-2' ? false : null);
+
+        expect(fn () => $action->upsertMany($recipient, [
+            new RecipientPreferenceWrite($writes[0]->key, new RecipientPreferenceData(locale: 'ms')),
+            new RecipientPreferenceWrite($writes[1]->key, new RecipientPreferenceData(locale: 'ms')),
+        ]))->toThrow(RuntimeException::class, 'Recipient preference save was cancelled.')
+            ->and($created[0]->fresh()?->locale)->toBe('en');
     });
 });

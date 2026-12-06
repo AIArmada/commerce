@@ -392,3 +392,7 @@ After mass delivery changes, run `php artisan communications:reconcile` to
 resynchronize aggregates.
 
 - Managed notification dispatch (`CommunicationManager::notify()` / `Communications::notify()`) accepts `CommunicationContextData` or null and returns the persisted communication ID as a string. Pass event morph type and ID in the context instead of passing an Eloquent model or an untyped array.
+
+### Recipient preference batches
+
+Use `SaveRecipientPreference::ensureMany()` or `upsertMany()` with a list of `RecipientPreferenceWrite` values (a `RecipientPreferenceKey` and `RecipientPreferenceData` per item). Results follow input order. Duplicate keys are rejected; ensure preserves existing values; upsert changes only supplied data. A recipient is locked once and matching preference rows are loaded in bounded groups, while each changed record retains its normal model lifecycle. A veto rolls back the entire batch. Routing updates require the recipient and routing record to use the same database connection as their canonical models.

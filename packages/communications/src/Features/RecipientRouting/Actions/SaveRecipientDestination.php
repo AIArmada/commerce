@@ -43,6 +43,10 @@ final readonly class SaveRecipientDestination
     /** @param  array<string, mixed> $attributes */
     public function update(Model $recipient, CommunicationDestination $record, array $attributes, ?string $status = null): CommunicationDestination
     {
+        if ($recipient->getConnection() !== $record->getConnection() || (new CommunicationDestination)->getConnection() !== $record->getConnection()) {
+            throw new InvalidArgumentException('Recipient and routing records must share a database connection.');
+        }
+
         return $record->getConnection()->transaction(function () use ($recipient, $attributes, $record, $status): CommunicationDestination {
             $recipient = $this->recipients->resolve($recipient, lockForUpdate: true);
 

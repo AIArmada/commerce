@@ -11,8 +11,8 @@
 ## Work ledger
 | ID | Work | Status | Commit / test evidence |
 | --- | --- | --- | --- |
-| C01/F03 | Shared connection enforcement in routing update paths; negative independent-connection tests | Pending | |
-| C02/F02 | Typed batch preference ensure/upsert; recipient locking, strict key validation, rollback, query budgets | Pending | |
+| C01/F03 | Shared connection enforcement in routing update paths; negative independent-connection tests | Implemented; CI pending | Shared canonical connection guard and distinct connection regression |
+| C02/F02 | Typed batch preference ensure/upsert; recipient locking, strict key validation, rollback, query budgets | Implemented; CI pending | Typed write DTO, 100-key reads, veto and query budget tests; benchmark pending |
 | C03/F04 | Bounded full inbox snapshot lifecycle, including paired consumer persistence; credential exclusion | Pending | |
 | C04/F05 | Remove Filament presentation contracts from Events domain; adapt filament-events, review consumers | Pending | |
 | C05/F06 | Targeted query budgets, race/rollback and configured-model tests for extracted hot paths | Pending | |
@@ -21,3 +21,6 @@
 
 ## Resume protocol
 Read the PR description, repository AGENTS.md and active guidelines, current branch diff, and this ledger. Verify target and counterpart heads; inspect overlapping PRs before changing files. Record completed items with commit SHA, test commands/results, exact CI links, measured query counts and residual blockers. Work in this branch only. Keep draft until all applicable gates are green on the synchronized heads; do not merge/deploy without explicit authorization. Historical audit records are evidence, not compatibility code. No temporary scripts or diagnostic artifacts in final diff; retain this intentional handover ledger. No backwards compatibility, legacy, leftovers, aliases, backfills or unsupported database paths.
+
+## Implementation checkpoint
+Synchronized with main 9d81c4696d922adf5cedccfedf473a03a3afa57f (merged #96). C01/C02 changes committed together. No local checkout/Composer/PHPStan/Pest execution available; tests and static checks require exact-head CI. C03–C07 still pending.
