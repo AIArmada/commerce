@@ -31,7 +31,8 @@ abstract class TransactionalDeletionModel extends Model
         }
     }
 
-    protected function referenceDeletionKey(): string
+    /** @param class-string<Model> $referenceClass */
+    protected function referenceDeletionKey(string $referenceClass): string
     {
         $key = $this->getKey();
 
@@ -39,8 +40,10 @@ abstract class TransactionalDeletionModel extends Model
             throw new LogicException('Invalid geography deletion identity.');
         }
 
-        if ($this->getConnection() !== (new static)->getConnection()) {
-            throw new LogicException('Geography deletion requires the canonical connection.');
+        $canonical = new $referenceClass;
+
+        if ($this->getConnection() !== $canonical->getConnection() || $this->getTable() !== $canonical->getTable()) {
+            throw new LogicException('Geography deletion requires the canonical connection and table.');
         }
 
         return $key;

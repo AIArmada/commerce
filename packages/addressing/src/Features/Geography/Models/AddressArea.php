@@ -77,7 +77,7 @@ class AddressArea extends TransactionalDeletionModel
 
     protected function performDeleteOnModel(): void
     {
-        app(GeographyReferenceMaintenance::class)->clearArea($this->referenceDeletionKey());
+        app(GeographyReferenceMaintenance::class)->clearArea($this->referenceDeletionKey(ModelResolver::areaClass()));
 
         parent::performDeleteOnModel();
     }

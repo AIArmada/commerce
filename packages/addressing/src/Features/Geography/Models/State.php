@@ -31,7 +31,7 @@ class State extends TransactionalDeletionModel
 
     protected function performDeleteOnModel(): void
     {
-        app(GeographyReferenceMaintenance::class)->clearState($this->referenceDeletionKey());
+        app(GeographyReferenceMaintenance::class)->clearState($this->referenceDeletionKey(ModelResolver::stateClass()));
 
         parent::performDeleteOnModel();
     }

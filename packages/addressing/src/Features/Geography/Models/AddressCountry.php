@@ -41,7 +41,7 @@ class AddressCountry extends TransactionalDeletionModel
 
     protected function performDeleteOnModel(): void
     {
-        app(GeographyReferenceMaintenance::class)->clearCountry($this->referenceDeletionKey());
+        app(GeographyReferenceMaintenance::class)->clearCountry($this->referenceDeletionKey(ModelResolver::countryClass()));
 
         parent::performDeleteOnModel();
     }
