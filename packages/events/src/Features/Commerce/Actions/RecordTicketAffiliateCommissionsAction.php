@@ -17,6 +17,10 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
+use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Cancelled;
+use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Expired;
+use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Refunded;
+use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Rejected;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Events\Platform\ModelResolver;
@@ -204,7 +208,13 @@ final readonly class RecordTicketAffiliateCommissionsAction
             ->get();
 
         $lineRegistrationIds = [];
+        $ineligible = [];
+
         foreach ($registrations as $registration) {
+            if ($registration->status instanceof Cancelled || $registration->status instanceof Rejected || $registration->status instanceof Refunded || $registration->status instanceof Expired) {
+                $ineligible[(string) $registration->getKey()] = true;
+            }
+
             $lineIds = $registration->items
                 ->filter(static fn (EventRegistrationItem $item): bool => $item->external_order_item_type === OrderItem::class
                     && is_string($item->external_order_item_id)
@@ -262,7 +272,7 @@ final readonly class RecordTicketAffiliateCommissionsAction
             foreach ($lineRegistrations as $index => $registrationId) {
                 $netAmount = $baseAmount + ($index < $remainder ? 1 : 0);
 
-                if ($netAmount <= 0) {
+                if ($netAmount <= 0 || isset($ineligible[$registrationId])) {
                     continue;
                 }
 
