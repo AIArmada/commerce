@@ -36,7 +36,7 @@ final readonly class PrimaryAddressReader
             ->where('is_primary', true)
             ->validNow()
             ->whereHas('address', static fn (Builder $query) => $query->forOwner())
-            ->with(['address' => static fn (Builder $query) => $query->forOwner()->with(['country', 'state'])])
+            ->with(['address' => static fn ($query) => $query->forOwner()->with(['country', 'state'])])
             ->orderBy('id')
             ->first();
     }

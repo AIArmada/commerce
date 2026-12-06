@@ -30,6 +30,10 @@ final readonly class SaveSlugRedirectAction
                 throw new InvalidArgumentException('The redirect source path is already in use.');
             }
 
+            if (SlugRedirect::query()->where('destination_path', $sourcePath)->exists()) {
+                throw new InvalidArgumentException('A redirect source cannot be an existing redirect destination.');
+            }
+
             $redirect->fill([
                 'source_slug' => $sourceSlug,
                 'source_path' => $sourcePath,

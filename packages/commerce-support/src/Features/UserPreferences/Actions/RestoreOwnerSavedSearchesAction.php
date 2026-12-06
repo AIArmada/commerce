@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Features\UserPreferences\Actions;
 
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
-use AIArmada\CommerceSupport\Data\RecordReference;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -42,6 +42,12 @@ final readonly class RestoreOwnerSavedSearchesAction
             $owner->newQuery()->whereKey($owner->getKey())->lockForUpdate()->firstOrFail();
 
             $existing = SavedSearch::query()->whereKey(array_keys($selected))->lockForUpdate()->get()->keyBy('id');
+            foreach ($existing as $search) {
+                if ($search->user_type !== $owner->getMorphClass() || $search->user_id !== (string) $owner->getKey()) {
+                    throw new InvalidArgumentException('Saved search identity belongs to another owner.');
+                }
+            }
+
             $pending = array_diff_key($selected, $existing->all());
             $this->quota->execute($owner, count($pending));
 
@@ -66,6 +72,9 @@ final readonly class RestoreOwnerSavedSearchesAction
 
                     $search->searchable()->associate($target);
                 }
+
+                $search->created_at = $row['created_at'] ?? $search->freshTimestamp();
+                $search->updated_at = $row['updated_at'] ?? $search->created_at;
 
                 if (! $search->saveOrFail()) {
                     throw new RuntimeException('Saved search restoration failed.');
