@@ -46,7 +46,7 @@ In the monorepo, run the package checks from the repository root:
 
 ```bash
 composer --working-dir=packages/references arch:check
-./vendor/bin/phpstan analyse packages/references/src --level=6
+./vendor/bin/phpstan analyse packages/references/src
 ./vendor/bin/pest --parallel tests/src/References
 ```
 

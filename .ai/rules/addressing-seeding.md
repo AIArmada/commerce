@@ -20,9 +20,6 @@ addressing reference data.
 - The granular `address:seed-geographies` and `address:seed-postal-codes`
   commands live in their owning features' `EntryPoints/Commands` folders and
   exist for per-country partial work only.
-- City volume is config, not app code:
-  `addressing.seed.full_city_countries` filters cities outside production.
-  Production always seeds the full city dataset.
 - The geography seed rebuilds provider-sourced roles, names, and
   relationships from scratch while area rows upsert by `source_id` with
   stable IDs. Reseeding is safe and is the way dataset changes reach a
@@ -39,5 +36,4 @@ addressing reference data.
 - Streaming seed readers index raw bytes: use
   `mb_strlen($chunk, '8bit')`, never bare `mb_strlen` — Pint's
   `mb_str_functions` will otherwise corrupt multibyte parsing.
-- `CountryGeographySeeder` is final: test orchestration with a tiny
-  real provider (e.g. Saint-Barthélemy) plus config, not subclass fakes.
+- Test seeding orchestration with a tiny real provider and config, not subclass fakes.

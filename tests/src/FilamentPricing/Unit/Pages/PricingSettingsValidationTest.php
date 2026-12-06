@@ -97,3 +97,16 @@ it('rejects direct save calls without the configured ability', function (): void
 
     expect(fn () => $page->save())->toThrow(HttpException::class);
 });
+
+it('reads settings navigation from its own config keys rather than the resource group', function (): void {
+    config()->set('filament-pricing.navigation.group', 'Pricing Resources');
+    config()->set('filament-pricing.navigation.settings_group', 'Pricing Settings');
+    config()->set('filament-pricing.pages.navigation_sort.settings', 42);
+
+    expect(ManagePricingSettings::getNavigationGroup())->toBe('Pricing Settings')
+        ->and(ManagePricingSettings::getNavigationSort())->toBe(42);
+
+    config()->set('filament-pricing.pages.navigation_sort.settings', 'invalid');
+
+    expect(ManagePricingSettings::getNavigationSort())->toBeNull();
+});

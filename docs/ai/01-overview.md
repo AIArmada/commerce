@@ -51,7 +51,7 @@ The 60-second package picker at the repo root.
 
 Use it for:
 
-- one-line summaries of all 69 packages,
+- one-line summaries of every package,
 - keyword triggers per package,
 - paired-package discovery at a glance,
 - decision shortcuts for commonly confused pairs (persons vs customers, promotions vs vouchers, events vs seating vs ticketing).
@@ -114,8 +114,8 @@ These skills are designed to reduce ambiguity when an assistant needs to:
 4. [`package-index.json`](package-index.json)
 5. [`package-manifests.json`](package-manifests.json)
 6. the target package’s `../../packages/<pkg>/CONTEXT.md`
-7. the target package’s `01-overview.md`
-8. the target package’s installation, configuration, usage, and troubleshooting pages
+7. the target package’s indexed overview
+8. the target package’s applicable canonical docs
 
 ## Manifest schema summary
 

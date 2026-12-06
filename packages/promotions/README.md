@@ -72,25 +72,7 @@ $discount = $promotion->calculateDiscount(5000); // 1000 cents ($10)
 
 ## Configuration
 
-```php
-// config/promotions.php
-return [
-    'database' => [
-        'tables' => [
-            'promotions' => 'promotions',
-            'promotionables' => 'promotionables',
-        ],
-    ],
-
-    'features' => [
-        'owner' => [
-            'enabled' => true,
-            'include_global' => false,
-            'auto_assign_on_create' => true,
-        ],
-    ],
-];
-```
+See the [shipped configuration](config/promotions.php) and [configuration guide](docs/03-configuration.md) for database and owner settings.
 
 ## Promotion Types
 

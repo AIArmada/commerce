@@ -31,8 +31,6 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Runtime Baseline
 
-- Target PHP 8.5+ only.
-- Use Filament v5 APIs.
 - Assume long-lived workers. Avoid request-leaking static mutable state, prefer request-scoped or container-scoped state, and keep code safe under Laravel Octane.
 
 ## Verification Baseline
@@ -48,17 +46,11 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Package Contexts
 
-- Every `packages/<pkg>` root must have a `CONTEXT.md`.
 - Read the owning package's `CONTEXT.md` before code search or edits.
 - Use the package context to route work quickly: identify the package role, search surface, related packages, and follow-up reads.
 - `CONTEXT.md` is a routing document, not a full spec or changelog. Keep it short, stable, and easy to scan.
-- Required frontmatter: `title`, `package`, `status`, `surface`, `family`.
-- Standard section order:
-  - `## Snapshot`
-  - `## Read next`
-  - `## Guardrails`
-- `Snapshot` should name the Composer package, the package role, the best starting search paths, and the related packages.
-- `Read next` should point to the package docs in this order: `01-overview`, `03-configuration`, `04-usage`, `99-troubleshooting`, then `02-installation` when setup or publishing is involved. Add sibling `CONTEXT.md` files when cross-package changes are likely.
+- `Snapshot` should identify the package role, starting search paths, and related packages.
+- Add sibling `CONTEXT.md` links when cross-package changes are likely.
 - `Guardrails` should state the package's ownership boundary, the main surfaces it owns, what belongs in sibling packages, and any must-follow review rule such as revalidating IDs or updating docs in the same pass.
 - `filament-*` packages are adapters, not domain owners.
 - If a task crosses core and Filament boundaries, read both contexts before editing.
@@ -78,10 +70,6 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 - Core packages: Database -> Credentials/API -> Defaults -> Features/Behavior -> Integrations -> HTTP -> Webhooks -> Cache -> Logging.
 - Filament packages: Navigation -> Tables -> Features -> Resources.
-
-## JSON Columns
-
-- JSONB is mandatory for database JSON columns; do not expose a configurable JSON column type.
 
 ## Verification
 
@@ -105,7 +93,8 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 - Never add database foreign-key constraints or referential cascades. UUID reference columns use `foreignUuid()` without `constrained()`. Unique indexes, including PostgreSQL partial unique indexes, are permitted for business uniqueness.
 - Enforce cascades and integrity in application logic through models, Actions, and services.
-- No soft deletes: never use the `SoftDeletes` trait and never add `deleted_at` columns.
+- Do not implement application soft deletion (`SoftDeletes`, `softDeletes()`, `softDeletesTz()`). Preserve externally defined lifecycle fields, including CHIP Send `deleted_at`, when required by the verified provider contract. A provider timestamp is not an Eloquent soft-delete mechanism.
+- Before changing third-party integrations, compare the official versioned API contract and preserve required fields, signatures, identifiers, status semantics and payload formats. Generic installed skill examples do not override verified provider contracts or Commerce-owned database policy.
 
 ## Lifecycle Columns
 
@@ -125,13 +114,12 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## JSON Columns
 
-- Use PostgreSQL JSONB for all JSON columns in Commerce migrations and test schemas (`$table->jsonb(...)`). Do not add JSON type configuration or conditional JSON indexes.
+- Use JSONB for raw SQL, dynamic schema calls and test schemas outside migration files. Do not add JSON type configuration or conditional JSON indexes.
 
 ## Verification
 
+- Run `php .github/scripts/check-migration-policy.php` (CI also runs its fixtures).
 - Reject foreign-key declarations and referential actions: `rg -ni -- '->\s*(foreign|constrained|cascadeOnDelete|restrictOnDelete|nullOnDelete|noActionOnDelete|onDelete|onUpdate)\s*\(|\bFOREIGN\s+KEY\b' packages/*/database`
-- Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
-- Reject plain JSON columns: `rg -n -- "->json\(" packages/*/database`
 
 === .ai/development rules ===
 
@@ -160,11 +148,7 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 # Documentation Guidelines
 
-## Location and Structure
-
-- Put package docs in `packages/<pkg>/docs/`.
-- Required files: `01-overview.md`, `02-installation.md`, `03-configuration.md`, `04-usage.md`, `99-troubleshooting.md`.
-- Use Markdown with YAML frontmatter. Every file must include a `title:` entry.
+- Verify canonical documentation with `python3 .github/scripts/check-package-routing.py`.
 
 ## Writing Rules
 
@@ -183,7 +167,6 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Platform Rules
 
-- Filament v5 is the target surface. If v5 documentation is thin, the equivalent v4 examples are acceptable because the APIs are compatible.
 - Use the official Filament plugins for Tags, Settings, Media, and Fonts when those capabilities are needed.
 - Use the built-in `Import` and `Export` actions only.
 
@@ -195,20 +178,11 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ### Config Standard
 
-Every `filament-*` package MUST use a nested `navigation.group` key in its config file:
-
-```php
-// config/filament-xxx.php
-'navigation' => [
-    'group' => 'Default Group Name',
-],
-```
-
 Settings pages use `navigation.settings_group` instead of `navigation.group`.
 
 ### Resource/Page Standard
 
-Every Resource or Page MUST use `getNavigationGroup()` reading from config. Do NOT use the `$navigationGroup` static property:
+Every Resource or Page MUST use `getNavigationGroup()` reading from config:
 
 ```php
 public static function getNavigationGroup(): string | UnitEnum | null
@@ -228,14 +202,9 @@ public static function getNavigationSort(): ?int
 }
 ```
 
-### Run-time Overrides
-
-The `CommerceNavigation` engine (from `commerce-support`) supports overriding any navigation setting at runtime via `commerce-support.filament.navigation.items.{FQCN}`. Config-driven navigation is the foundation that makes this work — the engine reads a resource's config default, then merges runtime overrides on top.
-
 ## Verification
 
-- Verify no static `$navigationGroup` remains: `rg "static.*\$navigationGroup" packages/filament-*/src`
-- Verify config uses nested key: `rg "'navigation_group'" packages/filament-*/config` (should be empty)
+- Run `php .github/scripts/check-filament-navigation.php`.
 
 === .ai/general rules ===
 
@@ -297,10 +266,10 @@ Core rule: **Make the locally obvious change the globally correct change. Unsafe
 ### The Five Architectural Laws
 
 1. **Conventional path requires fewer decisions:** Inject concrete feature `Actions` directly via Laravel's container. Add `Api/` interfaces only for real cross-feature or external boundaries.
-2. **Forbidden dependencies fail mechanically:** `php tools/architecture-check.php` (AST) and Larastan `OwnedWriteRule` enforce boundaries and single-writer ownership in CI. Never bypass them with suppressions.
+2. **Forbidden dependencies fail mechanically:** Run `composer arch:check` from the affected package. CI validates the checker invocations and their configuration.
 3. **Every durable value has one obvious owner:** Each `table:*` and `store:*` belongs to exactly one feature in `app/Features/<Name>/feature.json`. Only listed `Actions/` or `Persistence/` classes in that feature may mutate it.
 4. **New product work adds isolated files, not branches in shared roots:** Place routes, views, migrations, and domain `Extensions/` inside the owning feature folder so `PlatformServiceProvider` discovers them automatically.
-5. **Exceptions are narrow, explicit, and expiry-dated:** Architecture exceptions live exclusively in `tools/architecture.json` with exact file, exact target, reason, owner, and expiry date (never wildcards).
+5. **Exceptions require justification:** Record why an exception is necessary; `composer arch:check` validates its scope and expiry.
 
 ### Five Public Nouns & Directory Boundaries
 
@@ -339,9 +308,7 @@ final readonly class CancelOrderController
 
 - **No hidden Observer/model-hook mutations:** Keep write side effects in named `Actions`; observers/listeners may only delegate to an Action.
 - **No cross-feature mutable Eloquent leaks:** Never return an Eloquent `Model`, `Builder`, or `Illuminate\*` runtime type from `Api/` or `app/Shared/Contracts/`. Use `final readonly` DTOs, IDs, or backed enums.
-- **No explicit `$table` omissions:** Every concrete feature Eloquent model MUST declare a literal `protected $table = '...';`.
-- **No imperative timing hacks:** Never call `sleep()`, `usleep()`, `time_nanosleep()`, or `Sleep::sleep()` as synchronization workarounds.
-- **No `env()` outside `config/`:** Always read via `config()`.
+- Use queued backoff or explicit state transitions and read settings via `config()`. Direct timing and environment calls are checked by `composer arch:check`.
 - **No `Model::unguard()` or mass-assignment bypasses** and **no inline `@phpstan-ignore` / `phpcs:ignore` suppressions**.
 - **No backward-compatibility shims, legacy wrappers, or leftover dead files:** Update callers directly and delete superseded classes, aliases, routes, observers, and unused config keys in the same change.
 - **No narrative comments (~99% ban):** Keep only legal headers, verified external vendor quirks, pure formatter ignores, public API contract docs, and RFC/issue links. Encode `DO NOT REMOVE` invariants as types, lints, or tests.
@@ -358,7 +325,7 @@ final readonly class CancelOrderController
 
 - This repository is the `aiarmada/commerce` Composer monorepo: packages live under `packages/<pkg>/` (shared foundation in `packages/commerce-support/`), tests under `tests/src/<Namespace>/`, and the local Laravel host app under `demo/`.
 - For `packages/<pkg>/` work, use `laravel-dune-package` and follow the monorepo contracts in `.ai/guidelines/` (`getTable()` instead of literal `$table`, UUIDs, application-level cascades in `booted()`, and owner scoping from `commerce-support`).
-- Refresh Boost guidelines and rules at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`, and verify changes with scoped `./vendor/bin/pint`, `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`, and `./vendor/bin/pest --parallel <affected-test-path>`.
+- Refresh Boost guidelines and rules at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`, and verify changes with scoped `./vendor/bin/pint`, `./vendor/bin/phpstan analyse packages/<pkg>/src`, and `./vendor/bin/pest --parallel <affected-test-path>`.
 
 === .ai/model rules ===
 
@@ -543,24 +510,13 @@ final readonly class CancelOrderController
 
 # PHPStan Guidelines
 
-## Baseline
-
-- Level 6.
-- Analyse per package, for example `packages/<pkg>/src`, not repo-wide.
-
-## Rules
-
-- Do not add new `ignoreErrors` entries unless root-cause fixes are exhausted.
+- During development, analyse the affected package; CI runs full root analysis.
 
 ## Runtime Extensions
 
 - Before removing a method that static analysis reports as undefined, verify runtime extension sources first.
 - Check `macro()` / `hasMacro()` registrations, package mixins or traits, and framework or plugin extension points.
 - If the method is runtime-provided, preserve behavior and fix analysis with a narrow, targeted change.
-
-## Verification
-
-- Example: `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`
 
 === .ai/spatie rules ===
 

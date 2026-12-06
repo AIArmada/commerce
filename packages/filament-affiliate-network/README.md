@@ -2,10 +2,6 @@
 
 Filament admin plugin for managing AIArmada affiliate network marketplace.
 
-## Overview
-
-This package provides Filament resources and pages for managing a multi-merchant affiliate network.
-
 ## Installation
 
 ```bash
@@ -40,3 +36,5 @@ public function panel(Panel $panel): Panel
 - Dashboard with site/offer performance
 - Offer management
 - Affiliate approval workflow
+
+See [installation](docs/02-installation.md), [configuration](docs/03-configuration.md), and [usage](docs/04-usage.md).

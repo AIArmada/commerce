@@ -62,6 +62,103 @@ it('applies package navigation overrides without making inaccessible items visib
         ->and(CommerceNavigation::visible(CommerceNavigationFixtureResource::class, true, 'filament-products', 'categories'))->toBeFalse();
 });
 
+it('resolves package defaults then item overrides then class overrides without losing unrelated fields', function (): void {
+    $component = 'AIArmada\\FilamentProducts\\Resources\\ProductResource';
+    config()->set('commerce-support.filament.navigation.packages', [
+        'filament-products' => [
+            'group' => 'Package',
+            'sort' => 20,
+            'label' => 'Package label',
+            'items' => [
+                'products' => [
+                    'group' => 'Item',
+                    'sort' => 30,
+                    'parent_item' => 'Parent',
+                ],
+            ],
+        ],
+    ]);
+    config()->set('commerce-support.filament.navigation.items', [
+        $component => ['group' => 'Class', 'sort' => 40],
+    ]);
+
+    $item = NavigationItem::make('Default label')
+        ->group('Default')
+        ->sort(10)
+        ->url('/products');
+
+    $configured = CommerceNavigation::configureNavigationItem($item, $component);
+
+    expect($configured->getGroup())->toBe('Class')
+        ->and($configured->getSort())->toBe(40)
+        ->and($configured->getLabel())->toBe('Package label')
+        ->and($configured->getParentItem())->toBe('Parent');
+
+    config()->set('commerce-support.filament.navigation.items', []);
+    expect(CommerceNavigation::group($component, 'Default'))->toBe('Item')
+        ->and(CommerceNavigation::sort($component, 10))->toBe(30);
+
+    config()->set('commerce-support.filament.navigation.packages', []);
+    expect(CommerceNavigation::group($component, 'Default'))->toBe('Default')
+        ->and(CommerceNavigation::sort($component, 10))->toBe(10);
+});
+
+it('preserves defaults for unsupported override values and disables overrides when configured off', function (): void {
+    $component = CommerceNavigationFixtureResource::class;
+    config()->set('commerce-support.filament.navigation.items', [
+        $component => [
+            'group' => [],
+            'label' => '',
+            'parent_item' => 123,
+            'sort' => 'invalid',
+        ],
+    ]);
+
+    $defaultItem = static fn (): NavigationItem => NavigationItem::make('Default label')
+        ->group('Default')
+        ->parentItem('Parent')
+        ->sort(10)
+        ->url('/products');
+
+    $configured = CommerceNavigation::configureNavigationItem($defaultItem(), $component);
+
+    expect($configured->getGroup())->toBe('Default')
+        ->and($configured->getLabel())->toBe('Default label')
+        ->and($configured->getParentItem())->toBe('Parent')
+        ->and($configured->getSort())->toBe(10);
+
+    config()->set('commerce-support.filament.navigation.items', [
+        $component => ['group' => 'Override', 'sort' => 30, 'hidden' => true],
+    ]);
+    config()->set('commerce-support.filament.navigation.enabled', false);
+
+    $configured = CommerceNavigation::configureNavigationItem($defaultItem(), $component);
+
+    expect($configured->getGroup())->toBe('Default')
+        ->and($configured->getSort())->toBe(10)
+        ->and($configured->isVisible())->toBeTrue();
+});
+
+it('hides an item moved into a hidden group and never grants visibility to an inaccessible item', function (): void {
+    $component = CommerceNavigationFixtureResource::class;
+    config()->set('commerce-support.filament.navigation.groups', [
+        'Hidden' => ['hidden' => true],
+    ]);
+    config()->set('commerce-support.filament.navigation.items', [
+        $component => ['group' => 'Hidden', 'visible' => true],
+    ]);
+
+    $item = NavigationItem::make('Visible by default')->group('Default')->url('/products');
+    expect(CommerceNavigation::configureNavigationItem($item, $component)->isVisible())->toBeFalse();
+
+    config()->set('commerce-support.filament.navigation.items', [
+        $component => ['group' => 'Default', 'visible' => true],
+    ]);
+
+    $inaccessible = NavigationItem::make('Inaccessible')->visible(false)->url('/products');
+    expect(CommerceNavigation::configureNavigationItem($inaccessible, $component)->isVisible())->toBeFalse();
+});
+
 it('builds configured navigation groups in configured order', function (): void {
     config()->set('commerce-support.filament.navigation.groups', [
         'Catalog' => [

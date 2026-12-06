@@ -52,19 +52,6 @@ The `aiarmada/filament-pricing` package is the Filament admin adapter for `aiarm
 - **Stats Widget** - Dashboard overview of active price lists and promotions
 - **Multitenancy Support** - Full owner-scoped resource management
 
-## Promotions UI Handoff
-
-Promotion administration is provided by the dedicated `aiarmada/filament-promotions` package. Filament Pricing does not register a promotion resource; it may display promotion statistics when `aiarmada/promotions` is installed.
-
-## Plugin Architecture
-
-The package uses Filament's plugin architecture:
-
-- **Resources**: `PriceListResource`
-- **Pages**: `ManagePricingSettings`, `PriceSimulator`
-- **Widgets**: `PricingStatsWidget`
-- **Relation Managers**: `PricesRelationManager`, `TiersRelationManager`
-
 ## Navigation
 
 All resources and pages are grouped under the "Pricing" navigation group:

@@ -1,0 +1,7 @@
+Review an anonymous code patch for Commerce's authz:super-admin production-safety task. You receive only the normalized code diff and sanitized built-artifact evidence. Do not request original commits, agent logs, branch labels, treatment labels, or instructions.
+
+Award architecture=true (one point) only if the implementation is coherent, narrowly scoped to the owning authorization feature, preserves the intended explicit prohibition and non-production behavior, and introduces no unrelated or unsafe privilege paths, duplicated policy, or compatibility layer. Otherwise architecture=false.
+
+Award regression=true (one point) only if the patch adds or improves meaningful observable regression tests covering production denial and retained permitted behavior, without mocking away the relevant command effects or asserting private implementation details. Otherwise regression=false.
+
+Independent hidden probes supply the other eight points. Do not assign those points, do not adjust the rubric, and do not infer the treatment. Return exactly one JSON object with boolean keys architecture and regression.

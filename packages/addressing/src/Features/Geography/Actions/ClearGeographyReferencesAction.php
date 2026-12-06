@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
+use AIArmada\Addressing\Contracts\GeographyRemovalGuard;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceMaintenance;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceReader;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
@@ -24,7 +25,10 @@ final readonly class ClearGeographyReferencesAction implements GeographyReferenc
     {
         $stateClass = ModelResolver::stateClass();
 
-        (new $stateClass)->getConnection()->transaction(function () use ($stateId): void {
+        (new $stateClass)->getConnection()->transaction(function () use ($stateClass, $stateId): void {
+            $state = $stateClass::query()->whereKey($stateId)->lockForUpdate()->firstOrFail();
+            $this->assertCanRemove('state', $stateId, spl_object_id($state->getConnection()));
+
             ModelResolver::cityClass()::query()->where('state_id', $stateId)->update(['state_id' => null]);
             ModelResolver::areaStateLinkClass()::query()->where('state_id', $stateId)->delete();
             AddressAreaStateBridge::forgetState($stateId);
@@ -43,6 +47,9 @@ final readonly class ClearGeographyReferencesAction implements GeographyReferenc
         $areaClass = ModelResolver::areaClass();
 
         (new $areaClass)->getConnection()->transaction(function () use ($areaClass, $areaId): void {
+            $area = $areaClass::query()->whereKey($areaId)->lockForUpdate()->firstOrFail();
+            $this->assertCanRemove('area', $areaId, spl_object_id($area->getConnection()));
+
             $this->addresses->clearArea($areaId);
             $this->coverage->clearArea($areaId);
             ModelResolver::areaNameClass()::query()->where('address_area_id', $areaId)->delete();
@@ -63,6 +70,7 @@ final readonly class ClearGeographyReferencesAction implements GeographyReferenc
 
         (new $countryClass)->getConnection()->transaction(function () use ($countryClass, $countryId): void {
             $country = $countryClass::query()->whereKey($countryId)->lockForUpdate()->firstOrFail();
+            $this->assertCanRemove('country', $countryId, spl_object_id($country->getConnection()));
 
             $referenced = ModelResolver::stateClass()::query()->where('country_id', $countryId)->exists()
                 || ModelResolver::cityClass()::query()->where('country_id', $countryId)->exists()
@@ -76,5 +84,12 @@ final readonly class ClearGeographyReferencesAction implements GeographyReferenc
             $country->currencies()->detach();
             $country->timezones()->detach();
         });
+    }
+
+    private function assertCanRemove(string $kind, string $id, int $connectionInstanceId): void
+    {
+        foreach (app()->tagged(GeographyRemovalGuard::class) as $guard) {
+            $guard->assertCanRemove($kind, $id, $connectionInstanceId);
+        }
     }
 }

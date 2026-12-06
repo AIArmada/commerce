@@ -7,10 +7,10 @@ Core rule: **Make the locally obvious change the globally correct change. Unsafe
 ### The Five Architectural Laws
 
 1. **Conventional path requires fewer decisions:** Inject concrete feature `Actions` directly via Laravel's container. Add `Api/` interfaces only for real cross-feature or external boundaries.
-2. **Forbidden dependencies fail mechanically:** `php tools/architecture-check.php` (AST) and Larastan `OwnedWriteRule` enforce boundaries and single-writer ownership in CI. Never bypass them with suppressions.
+2. **Forbidden dependencies fail mechanically:** Run `composer arch:check` from the affected package. CI validates the checker invocations and their configuration.
 3. **Every durable value has one obvious owner:** Each `table:*` and `store:*` belongs to exactly one feature in `app/Features/<Name>/feature.json`. Only listed `Actions/` or `Persistence/` classes in that feature may mutate it.
 4. **New product work adds isolated files, not branches in shared roots:** Place routes, views, migrations, and domain `Extensions/` inside the owning feature folder so `PlatformServiceProvider` discovers them automatically.
-5. **Exceptions are narrow, explicit, and expiry-dated:** Architecture exceptions live exclusively in `tools/architecture.json` with exact file, exact target, reason, owner, and expiry date (never wildcards).
+5. **Exceptions require justification:** Record why an exception is necessary; `composer arch:check` validates its scope and expiry.
 
 ### Five Public Nouns & Directory Boundaries
 
@@ -51,9 +51,7 @@ final readonly class CancelOrderController
 
 - **No hidden Observer/model-hook mutations:** Keep write side effects in named `Actions`; observers/listeners may only delegate to an Action.
 - **No cross-feature mutable Eloquent leaks:** Never return an Eloquent `Model`, `Builder`, or `Illuminate\*` runtime type from `Api/` or `app/Shared/Contracts/`. Use `final readonly` DTOs, IDs, or backed enums.
-- **No explicit `$table` omissions:** Every concrete feature Eloquent model MUST declare a literal `protected $table = '...';`.
-- **No imperative timing hacks:** Never call `sleep()`, `usleep()`, `time_nanosleep()`, or `Sleep::sleep()` as synchronization workarounds.
-- **No `env()` outside `config/`:** Always read via `config()`.
+- Use queued backoff or explicit state transitions and read settings via `config()`. Direct timing and environment calls are checked by `composer arch:check`.
 - **No `Model::unguard()` or mass-assignment bypasses** and **no inline `@phpstan-ignore` / `phpcs:ignore` suppressions**.
 - **No backward-compatibility shims, legacy wrappers, or leftover dead files:** Update callers directly and delete superseded classes, aliases, routes, observers, and unused config keys in the same change.
 - **No narrative comments (~99% ban):** Keep only legal headers, verified external vendor quirks, pure formatter ignores, public API contract docs, and RFC/issue links. Encode `DO NOT REMOVE` invariants as types, lints, or tests.
@@ -70,4 +68,4 @@ final readonly class CancelOrderController
 
 - This repository is the `aiarmada/commerce` Composer monorepo: packages live under `packages/<pkg>/` (shared foundation in `packages/commerce-support/`), tests under `tests/src/<Namespace>/`, and the local Laravel host app under `demo/`.
 - For `packages/<pkg>/` work, use `laravel-dune-package` and follow the monorepo contracts in `.ai/guidelines/` (`getTable()` instead of literal `$table`, UUIDs, application-level cascades in `booted()`, and owner scoping from `commerce-support`).
-- Refresh Boost guidelines and rules at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`, and verify changes with scoped `./vendor/bin/pint`, `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`, and `./vendor/bin/pest --parallel <affected-test-path>`.
+- Refresh Boost guidelines and rules at the monorepo root with `php artisan commerce:boost-update` and `php artisan commerce:boost-index-rules`, and verify changes with scoped `./vendor/bin/pint`, `./vendor/bin/phpstan analyse packages/<pkg>/src`, and `./vendor/bin/pest --parallel <affected-test-path>`.

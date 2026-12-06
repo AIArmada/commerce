@@ -7,7 +7,7 @@ title: Contacting Installation
 ## Requirements
 
 - PHP 8.5+
-- Laravel 10+
+- Laravel 13+
 - `aiarmada/commerce-support`
 - PostgreSQL (partial unique indexes enforce primary contact identity)
 
@@ -43,11 +43,7 @@ php artisan vendor:publish --tag=contacting-migrations
 php artisan migrate
 ```
 
-If the package discovers migrations automatically, you can skip publishing and just run:
-
-```bash
-php artisan migrate
-```
+Migrations are auto-discovered; publishing is optional when customization is needed.
 
 ## Owner Scoping (Optional)
 

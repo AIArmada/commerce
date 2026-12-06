@@ -17,7 +17,8 @@
       "filament-contacting",
       "filament-organizations",
       "membership",
-      "organizations"
+      "organizations",
+      "filament-membership"
     ],
     "communications": [
       "communications",
@@ -27,7 +28,8 @@
       "moderation"
     ],
     "knowledge-and-references": [
-      "references"
+      "references",
+      "filament-references"
     ],
     "catalog-and-identity": [
       "customers",
@@ -61,7 +63,9 @@
       "links",
       "promotions",
       "referrals",
-      "vouchers"
+      "vouchers",
+      "rewards",
+      "filament-rewards"
     ],
     "checkout-flow": [
       "cart",
@@ -107,7 +111,7 @@
       "composer": "aiarmada/commerce-support",
       "surface": "foundation",
       "family": "foundation",
-      "paired_package": null,
+      "paired_package": "filament-commerce-support",
       "summary": "Owner scoping, shared contracts, targeting, webhooks, health checks, and common commerce primitives.",
       "canonical_docs": {
         "overview": "packages/commerce-support/docs/01-overview.md",
@@ -128,14 +132,14 @@
         "money",
         "primitives"
       ],
-      "use_when": "Cross-package primitives or owner-boundary questions \u2014 read first.",
+      "use_when": "Cross-package primitives or owner-boundary questions — read first.",
       "owner_scoped": true
     },
     "filament-authz": {
       "composer": "aiarmada/filament-authz",
       "surface": "filament",
       "family": "foundation",
-      "paired_package": null,
+      "paired_package": "authz",
       "summary": "Filament authorization scopes, impersonation, and panel/page/widget authz surfaces.",
       "canonical_docs": {
         "overview": "packages/filament-authz/docs/01-overview.md",
@@ -161,7 +165,7 @@
       "surface": "domain",
       "family": "foundation",
       "paired_package": "filament-addressing",
-      "summary": "Reusable address domain with country reference data, area import contracts, polymorphic address storage, snapshots, formatting, and normalization.",
+      "summary": "Owner-scoped reusable addresses and snapshots; global geographic reference data and import pipeline.",
       "canonical_docs": {
         "overview": "packages/addressing/docs/01-overview.md",
         "installation": "packages/addressing/docs/02-installation.md",
@@ -187,15 +191,15 @@
         "snapshot",
         "formatting"
       ],
-      "use_when": "Storing, validating, formatting, or importing addresses / geographic areas.",
-      "owner_scoped": false
+      "use_when": "Storing, validating, formatting, attaching, or importing addresses / geographic areas.",
+      "owner_scoped": true
     },
     "filament-addressing": {
       "composer": "aiarmada/filament-addressing",
       "surface": "filament",
       "family": "foundation",
       "paired_package": "addressing",
-      "summary": "Filament v5 adapter for addressing \u2014 admin resources, relation managers, form schemas, table columns, and import/export surfaces.",
+      "summary": "Filament v5 adapter for addressing — admin resources, relation managers, form schemas, table columns, and import/export surfaces.",
       "canonical_docs": {
         "overview": "packages/filament-addressing/docs/01-overview.md",
         "installation": "packages/filament-addressing/docs/02-installation.md",
@@ -220,8 +224,8 @@
       "composer": "aiarmada/filament-commerce-support",
       "surface": "filament",
       "family": "foundation",
-      "paired_package": null,
-      "summary": "Filament admin UI for commerce navigation management \u2014 runtime override engine and admin settings page.",
+      "paired_package": "commerce-support",
+      "summary": "Filament admin UI for commerce navigation management — runtime override engine and admin settings page.",
       "canonical_docs": {
         "overview": "packages/filament-commerce-support/docs/01-overview.md",
         "installation": "packages/filament-commerce-support/docs/02-installation.md",
@@ -246,7 +250,7 @@
       "surface": "filament",
       "family": "foundation",
       "paired_package": "contacting",
-      "summary": "Filament v5 adapter for contacting \u2014 resources, relation managers, form schemas, table schemas, infolists, and import/export UI for contact methods and social profiles.",
+      "summary": "Filament v5 adapter for contacting — resources, relation managers, form schemas, table schemas, infolists, and import/export UI for contact methods and social profiles.",
       "canonical_docs": {
         "overview": "packages/filament-contacting/docs/01-overview.md",
         "installation": "packages/filament-contacting/docs/02-installation.md",
@@ -270,7 +274,7 @@
       "composer": "aiarmada/authz",
       "surface": "core",
       "family": "foundation",
-      "paired_package": null,
+      "paired_package": "filament-authz",
       "summary": "Framework-agnostic Spatie Permission integration with UUID permission schema, scopes, wildcard permissions, and impersonation services.",
       "canonical_docs": {
         "overview": "packages/authz/docs/01-overview.md",
@@ -300,8 +304,8 @@
       "composer": "aiarmada/membership",
       "surface": "core",
       "family": "foundation",
-      "paired_package": null,
-      "summary": "Polymorphic membership lifecycle \u2014 applications, invitations, member pivots, and Spatie role synchronization for any subject model.",
+      "paired_package": "filament-membership",
+      "summary": "Polymorphic membership lifecycle — applications, invitations, member pivots, and Spatie role synchronization for any subject model.",
       "canonical_docs": {
         "overview": "packages/membership/docs/01-overview.md",
         "installation": "packages/membership/docs/02-installation.md",
@@ -311,7 +315,9 @@
       },
       "related_packages": [
         "authz",
-        "commerce-support"
+        "commerce-support",
+        "organizations",
+        "filament-membership"
       ],
       "keywords": [
         "membership",
@@ -437,7 +443,7 @@
       "composer": "aiarmada/references",
       "surface": "domain",
       "family": "knowledge-and-references",
-      "paired_package": null,
+      "paired_package": "filament-references",
       "summary": "Reference sources, slugs, and hierarchical citation parts for Laravel models.",
       "canonical_docs": {
         "overview": "packages/references/docs/01-overview.md",
@@ -448,7 +454,8 @@
       },
       "related_packages": [
         "events",
-        "commerce-support"
+        "commerce-support",
+        "filament-references"
       ],
       "keywords": [
         "reference",
@@ -457,7 +464,7 @@
         "slug"
       ],
       "use_when": "Citations or reference hierarchies.",
-      "owner_scoped": false
+      "owner_scoped": true
     },
     "referrals": {
       "composer": "aiarmada/referrals",
@@ -818,7 +825,7 @@
       "surface": "domain",
       "family": "growth-and-incentives",
       "paired_package": "filament-engagement",
-      "summary": "Polymorphic engagement interactions \u2014 follows, bookmarks, likes, reactions, subscriptions, reminders, shares, and counters for any entity.",
+      "summary": "Polymorphic engagement interactions — follows, bookmarks, likes, reactions, subscriptions, reminders, shares, and counters for any entity.",
       "canonical_docs": {
         "overview": "packages/engagement/docs/01-overview.md",
         "installation": "packages/engagement/docs/02-installation.md",
@@ -1165,7 +1172,7 @@
         "abandonment",
         "migration"
       ],
-      "use_when": "Cart CRUD, totals/conditions, guest\u2192user migration.",
+      "use_when": "Cart CRUD, totals/conditions, guest→user migration.",
       "owner_scoped": true
     },
     "filament-cart": {
@@ -1733,7 +1740,7 @@
       "surface": "domain",
       "family": "venue",
       "paired_package": "filament-seating",
-      "summary": "Venue seat layout \u2014 maps, sections, seats, holds, allocations \u2014 with a shared seat-allocation contract and Livewire seat-map component.",
+      "summary": "Venue seat layout — maps, sections, seats, holds, allocations — with a shared seat-allocation contract and Livewire seat-map component.",
       "canonical_docs": {
         "overview": "packages/seating/docs/01-overview.md",
         "installation": "packages/seating/docs/02-installation.md",
@@ -1875,7 +1882,7 @@
       "surface": "filament",
       "family": "feedback",
       "paired_package": "feedback",
-      "summary": "Filament v5 admin adapter for feedback \u2014 survey resources, response management, analytics, and testimonial workflows.",
+      "summary": "Filament v5 admin adapter for feedback — survey resources, response management, analytics, and testimonial workflows.",
       "canonical_docs": {
         "overview": "packages/filament-feedback/docs/01-overview.md",
         "installation": "packages/filament-feedback/docs/02-installation.md",
@@ -2117,6 +2124,54 @@
         "referral-rewards"
       ],
       "use_when": "Administering owner-scoped referral programs, invites, and rewards from a Filament panel.",
+      "owner_scoped": true
+    },
+    "filament-membership": {
+      "composer": "aiarmada/filament-membership",
+      "surface": "adapter",
+      "family": "foundation",
+      "paired_package": "membership",
+      "summary": "Reusable Filament v5 relation managers for membership subjects; no panel-wide resources.",
+      "canonical_docs": {
+        "overview": "packages/filament-membership/CONTEXT.md"
+      },
+      "related_packages": [
+        "membership",
+        "filament-organizations",
+        "commerce-support"
+      ],
+      "keywords": [
+        "filament",
+        "membership-ui",
+        "invitation-ui",
+        "application-ui"
+      ],
+      "use_when": "Integrating member, invitation and application relation managers into an authorized host subject resource.",
+      "owner_scoped": true
+    },
+    "filament-references": {
+      "composer": "aiarmada/filament-references",
+      "surface": "adapter",
+      "family": "knowledge-and-references",
+      "paired_package": "references",
+      "summary": "Filament v5 reference admin: works, editions, parts, contributors and reference media.",
+      "canonical_docs": {
+        "overview": "packages/filament-references/docs/01-overview.md",
+        "installation": "packages/filament-references/docs/02-installation.md",
+        "configuration": "packages/filament-references/docs/03-configuration.md",
+        "usage": "packages/filament-references/docs/04-usage.md",
+        "troubleshooting": "packages/filament-references/docs/99-troubleshooting.md"
+      },
+      "related_packages": [
+        "references",
+        "commerce-support"
+      ],
+      "keywords": [
+        "filament",
+        "reference-ui",
+        "bibliography"
+      ],
+      "use_when": "Administering bibliographic references from a Filament panel.",
       "owner_scoped": true
     }
   }

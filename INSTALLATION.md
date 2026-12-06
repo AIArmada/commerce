@@ -35,18 +35,7 @@ php artisan commerce:setup
 php artisan migrate
 ```
 
-The `aiarmada/commerce` metapackage is a curated bundle, not the entire monorepo. It currently pulls in:
-
-- `aiarmada/commerce-support`
-- `aiarmada/cart` + `aiarmada/filament-cart`
-- `aiarmada/cashier`
-- `aiarmada/cashier-chip`
-- `aiarmada/chip` + `aiarmada/filament-chip`
-- `aiarmada/docs` + `aiarmada/filament-docs`
-- `aiarmada/inventory` + `aiarmada/filament-inventory`
-- `aiarmada/jnt` + `aiarmada/filament-jnt`
-- `aiarmada/vouchers` + `aiarmada/filament-vouchers`
-- `aiarmada/filament-authz`
+The `aiarmada/commerce` metapackage is a curated bundle, not the entire monorepo. See its [Composer manifest](packages/csuite/composer.json) for the complete dependency list.
 
 ### Install individual packages
 

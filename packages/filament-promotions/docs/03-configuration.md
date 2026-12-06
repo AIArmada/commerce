@@ -4,40 +4,7 @@ title: Configuration
 
 # Configuration
 
-`config/filament-promotions.php` only covers navigation. That is the full
-shipped file:
-
-```php
-// config/filament-promotions.php
-return [
-
-    /*
-    |--------------------------------------------------------------------------
-    | Navigation
-    |--------------------------------------------------------------------------
-    */
-
-    'navigation' => [
-        'group' => 'Marketing'
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Resources
-    |--------------------------------------------------------------------------
-    */
-
-    'resources' => [
-        'navigation_sort' => [
-            'promotions' => 10,
-        ],
-    ],
-];
-```
-
-Section order per the package convention is Navigation → Resources. There is no
-`tables` or `features` key in the shipped config, and no code in this package
-reads one.
+The [shipped config](../config/filament-promotions.php) covers navigation group and resource sort. There are no table or feature settings.
 
 ## Navigation Configuration
 

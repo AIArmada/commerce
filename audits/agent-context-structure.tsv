@@ -1,0 +1,757 @@
+path	baseline_line	source_text	reason
+AGENTS.md	1	<laravel-boost-guidelines>	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	2	=== .ai/00-overview rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	4	# AI Guidelines Overview (Monorepo Contract)	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	8	## Guideline Map	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	27	## Rule Hierarchy	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	32	## Runtime Baseline	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	38	## Verification Baseline	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	43	## Project References	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	49	## Package Contexts	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	67	=== .ai/config rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	69	# Config Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	71	## Key Discipline	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	77	## Section Order	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	82	## JSON Columns	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	86	## Verification	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	91	=== .ai/database rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	93	# Database Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	95	## Primary Keys	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	99	## Foreign Key Columns	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	104	## Integrity Rules	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	110	## Lifecycle Columns	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	119	## Migrations	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	126	## JSON Columns	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	130	## Verification	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	136	=== .ai/development rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	138	# Development Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	140	## Tooling and Scope	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	150	## Code Conventions	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	154	## Compatibility Policy	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	159	=== .ai/docs rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	161	# Documentation Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	163	## Location and Structure	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	169	## Writing Rules	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	175	## Callouts	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	180	=== .ai/filament rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	182	# Filament Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	184	## Platform Rules	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	190	## Tenancy	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	194	## Navigation	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	196	### Config Standard	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	209	### Resource/Page Standard	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	220	### Navigation Sort	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	231	### Run-time Overrides	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	235	## Verification	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	240	=== .ai/general rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	242	# General Guidelines (Monorepo-Specific)	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	246	## Interaction Discipline	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	251	## Plan Before Coding	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	257	## Choose the Right Shape of Change	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	263	## Keep the Change Surgical	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	272	## Proof	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	282	## Git Safety	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	289	=== .ai/laravel-dune rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	291	## Laravel Dune	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	297	### The Five Architectural Laws	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	305	### Five Public Nouns & Directory Boundaries	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	313	### Shortest Supported Write Path	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	338	### Banned Anti-Slop Patterns in Product Code	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	349	### Boost MCP & Skill Workflow	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	357	### Monorepo Root Usage	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	363	=== .ai/model rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	365	# Model Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	367	## Base Model Contract	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	373	## Type Safety	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	377	## Relationship Behavior	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	382	## Lifecycle	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	389	=== .ai/multitenancy rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	391	# Multitenancy Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	393	## Boundary and Trust	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	400	## Runtime Ownership	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	408	## Data Model	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	415	## Ownership Semantics	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	428	## Query And Write Enforcement	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	439	## HTTP, Filament, And Background Work	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	452	## Shared Infrastructure	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	458	## Verification	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	471	=== .ai/no-comments rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	473	# No-Comments Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	475	## Policy	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	479	## Only Five Exceptions May Exist	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	487	## Editing Rules	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	493	=== .ai/no-leftovers rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	495	# No-Leftovers Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	497	## Repository Hygiene	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	507	## Before Opening a Pull Request	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	513	=== .ai/packages rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	515	# Packages Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	517	## Package Boundaries	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	522	## Shared Foundations	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	530	## Reusable Orchestration	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	537	## Money	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	542	=== .ai/phpstan rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	544	# PHPStan Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	546	## Baseline	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	551	## Rules	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	555	## Runtime Extensions	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	561	## Verification	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	565	=== .ai/spatie rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	567	# Spatie Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	569	## Preferred Packages	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	579	=== .ai/test rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	581	# Testing Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	583	## Parallelism	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	589	## References	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	598	## Execution	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	605	## Coverage	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	612	=== foundation rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	614	# Laravel Boost Guidelines	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	616	## Foundational Context	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	624	## Conventions	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	630	## Verification Scripts	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	634	## Application Structure & Architecture	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	639	## Frontend Bundling	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	643	## Documentation Files	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	647	=== boost rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	649	# Laravel Boost	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	651	## Project Rules	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	655	## Artisan	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	661	## Tinker	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	667	=== php rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	669	# PHP	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	678	=== deployments rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	680	# Deployment	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	684	=== tests rules ===	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	686	# Test Enforcement	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+AGENTS.md	693	</laravel-boost-guidelines>	Generated wrapper, rule-section marker or heading; the adjacent body remains subject to claim review. Not a pruning decision.
+docs/ai/01-overview.md	2	title: AI Retrieval Layer	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	3	status: current	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	6	# AI Retrieval Layer	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	12	## What this layer includes	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	14	### `CONTEXT.md`	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	18	Use it for:	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	25	### `CONTEXT-MAP.md`	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	29	Use it for:	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	37	### `packages/<pkg>/CONTEXT.md`	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	41	Use it for:	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	48	### `PACKAGES.md`	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	52	Use it for:	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	59	### `llms.txt`	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	63	Use it for:	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	69	### `docs/ai/package-index.json`	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	73	Use it for:	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	80	### `docs/ai/package-manifests.json`	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	84	Use it for:	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	93	### Commerce-specific skills	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	109	## Recommended read order for assistants	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	120	## Manifest schema summary	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	122	Each manifest entry is intentionally small and retrieval-friendly.	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	124	| Field | Purpose |	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	125	| --- | --- |	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	137	## How to use the layer	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	139	### If you need to decide where a change belongs	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	148	### If you need to update admin UI	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	154	### If you need to audit multitenancy or owner safety	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	161	## Notes on legacy numbering	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+docs/ai/01-overview.md	172	## Related guides	Reviewed section label, metadata, table label or introductory connective; no independent behavioral assertion.
+PACKAGES.md	2	title: Commerce Package Picker  	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	3	status: current  	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	4	kind: package-picker  	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	5	\---	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	7	# Commerce Package Picker	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	13	## Foundation — shared, identity, tenancy	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	15	| Package                     | 1-line                                                                                                                                                         | Triggers                                                       | Pair                        |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	16	| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	29	## Communications	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	31	| Package                   | 1-line                                                                                                | Triggers                                               | Pair                      |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	32	| ------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	36	## Governance and safety	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	38	| Package      | 1-line                                                   | Triggers                       | Pair |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	39	| ------------ | -------------------------------------------------------- | ------------------------------ | ---- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	42	## Knowledge and references	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	44	| Package      | 1-line                                                                                            | Triggers                                | Pair |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	45	| ------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------- | ---- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	49	## Catalog and identity	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	51	| Package              | 1-line                                                                                                                | Triggers                                                       | Pair                 |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	52	| -------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	68	## Growth and incentives	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	70	| Package                      | 1-line                                                                                                                         | Triggers                                                                   | Pair                         |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	71	| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ---------------------------- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	91	## Checkout flow	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	93	| Package             | 1-line                                                                                                  | Triggers                                                     | Pair                |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	94	| ------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	106	## Payments and documents	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	108	| Package                 | 1-line                                                                                            | Triggers                                                          | Pair                    |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	109	| ----------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	119	## Analytics and events	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	121	| Package            | 1-line                                                                                                     | Triggers                                                   | Pair               |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	122	| ------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------ |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	128	## Feedback	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	130	| Package             | 1-line                                                                                      | Triggers                                                  | Pair                |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	131	| ------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	135	## Venue / seating	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	137	| Package            | 1-line                                                                              | Triggers                                   | Pair               |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	138	| ------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------ | ------------------ |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	142	## Bundle	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	144	| Package  | 1-line                                                                                              | Triggers                                     | Pair |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	145	| -------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---- |	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+PACKAGES.md	148	## Decision shortcuts	Reviewed package-picker frontmatter, section title or table structure; individual package rows remain classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	4	# Platform Core	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	6	## Strict One-Way Dependency	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	9	## Zero Per-Request Disk Globs in Production	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	12	## Narrow Architecture Exceptions Only	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	15	@endscoped	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	19	# Feature Modules	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	21	## Owned Capability Folder & Manifest	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	26	## Concrete Actions by Default	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	30	## Models Stay Private & Explicit	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	35	## Thin EntryPoints & Isolated Routes	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	41	@endscoped	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	45	# Public API & Shared Contracts	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	47	## Pure Immutable Boundary Shapes	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	51	## Parse Once at the Boundary	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	55	@endscoped	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	59	# Host & External Boundaries	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	61	## Keep Privileged Runtime & SDKs in the Box	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	70	@endscoped	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	74	# Verification, Hygiene & Anti-Slop Governance	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	86	## Banned Shortcuts	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	93	## Proof Before Done ("Prove It Works")	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	99	## Rule → Enforcement Table (Updated via `laravel-dune-correct`)	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	112	@endscoped	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+packages/commerce-support/resources/boost/guidelines/rules/laravel-dune.blade.php	113	@endif	Reviewed template closing delimiter or section heading; substantive rules and delivery conditions are separately classified.
+llms.txt	5	## Start here (fastest first)	Reviewed navigation section heading; body claims classified separately.
+llms.txt	15	## How to pick a package (LLM recipe)	Reviewed navigation section heading; body claims classified separately.
+llms.txt	22	## Packages by family	Reviewed navigation section heading; body claims classified separately.
+llms.txt	33	## Rules	Reviewed navigation section heading; body claims classified separately.
+CONTEXT-MAP.md	2	title: AIArmada Commerce Context Map	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	3	status: current	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	4	kind: repository-map	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	7	# AIArmada Commerce Context Map	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	13	## Fast read order	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	23	## Monorepo shape	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	35	## Non-negotiable invariants	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	37	### 1. Package docs are canonical	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	43	### 2. Core domain logic lives in core packages	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	59	### 3. Filament packages are adapters, not domain owners	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	74	### 4. Owner scoping comes from `commerce-support`	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	88	### 5. Server-side validation is mandatory	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	92	### 6. Query-builder paths need explicit owner handling	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	96	### 7. No DB-level foreign key constraints or cascades	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	100	### 8. Money is minor units plus currency	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	104	### 9. Package independence matters	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	108	## Package routing heuristics	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	112	| If the task is about... | Start in... | Then check... |	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	113	| --- | --- | --- |	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	162	## Family map	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	177	## Editing checklist	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+CONTEXT-MAP.md	189	## AI retrieval layer	Reviewed navigation heading, frontmatter or table header; the corresponding invariant and routing body already has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	1	# Spatie Laravel & PHP Guidelines (Reference)	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	3	## Table of Contents	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	5	- [Core Laravel Principle](#core-laravel-principle)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	6	- [PHP Standards](#php-standards)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	7	- [Class Structure](#class-structure)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	8	- [Type Declarations and Docblocks](#type-declarations-and-docblocks)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	9	- [Control Flow](#control-flow)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	10	- [Laravel Conventions](#laravel-conventions)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	11	- [Strings and Formatting](#strings-and-formatting)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	12	- [Enums](#enums)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	13	- [Comments](#comments)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	14	- [Whitespace](#whitespace)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	15	- [Validation](#validation)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	16	- [Blade Templates](#blade-templates)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	17	- [Authorization](#authorization)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	18	- [Translations](#translations)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	19	- [API Routing](#api-routing)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	20	- [Testing](#testing)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.agents/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	21	- [Quick Reference](#quick-reference)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	1	# Spatie Laravel & PHP Guidelines (Reference)	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	3	## Table of Contents	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	5	- [Core Laravel Principle](#core-laravel-principle)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	6	- [PHP Standards](#php-standards)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	7	- [Class Structure](#class-structure)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	8	- [Type Declarations and Docblocks](#type-declarations-and-docblocks)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	9	- [Control Flow](#control-flow)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	10	- [Laravel Conventions](#laravel-conventions)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	11	- [Strings and Formatting](#strings-and-formatting)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	12	- [Enums](#enums)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	13	- [Comments](#comments)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	14	- [Whitespace](#whitespace)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	15	- [Validation](#validation)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	16	- [Blade Templates](#blade-templates)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	17	- [Authorization](#authorization)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	18	- [Translations](#translations)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	19	- [API Routing](#api-routing)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	20	- [Testing](#testing)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.github/skills/spatie-laravel-php/references/spatie-laravel-php-guidelines.md	21	- [Quick Reference](#quick-reference)	Reviewed internal table of contents; corresponding guideline body has claim groups.
+.codex/skills/pest-testing/SKILL.md	10	# Pest Testing 4	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	22	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	26	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/pest-testing/SKILL.md	168	## Common Pitfalls	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	10	# Pest Testing 4	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	22	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	26	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/pest-testing/SKILL.md	168	## Common Pitfalls	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	10	# Pest Testing 4	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	22	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	26	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/pest-testing/SKILL.md	168	## Common Pitfalls	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	9	# Spatie Laravel & PHP Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-laravel-php/SKILL.md	98	## References	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	9	# Spatie Laravel & PHP Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-laravel-php/SKILL.md	98	## References	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	10	# Livewire Development	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	21	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	25	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.codex/skills/livewire-development/SKILL.md	122	## Best Practices	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	10	# Livewire Development	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	21	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	25	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/livewire-development/SKILL.md	122	## Best Practices	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	10	# Livewire Development	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	21	## Documentation	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	25	## Basic Usage	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.opencode/skills/livewire-development/SKILL.md	122	## Best Practices	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	10	# Commerce Package Docs Truth Sync	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	12	## When to Apply	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	14	Activate this skill when:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	22	## Read First	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	30	## Workflow	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/copilot/skills/commerce-package-docs-truth-sync/SKILL.md	48	## Expected Output	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	9	# Spatie Version Control Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-version-control/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	9	# Spatie Version Control Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-version-control/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	9	# Spatie JavaScript Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.agents/skills/spatie-javascript/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	4	license: MIT	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	5	metadata:	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	6	  author: Spatie	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	9	# Spatie JavaScript Guidelines	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	11	## Overview	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	15	## When to Activate	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+.github/skills/spatie-javascript/SKILL.md	21	## Scope	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	2	title: AIArmada Commerce AI Entry	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	3	status: current	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	4	kind: ai-entrypoint	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	7	# AIArmada Commerce AI Entry	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+CONTEXT.md	51	## Cross-package guides	Reviewed section heading or non-instruction metadata; substantive activation and body claims remain separate.
+packages/addressing/CONTEXT.md	2	title: Addressing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/addressing/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/addressing/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/addressing/CONTEXT.md	19	# Addressing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/addressing/CONTEXT.md	37	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/rewards/CONTEXT.md	2	title: Rewards Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/rewards/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/rewards/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/rewards/CONTEXT.md	20	# Rewards Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/rewards/CONTEXT.md	37	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliate-network/CONTEXT.md	2	title: Affiliate Network Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliate-network/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliate-network/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliate-network/CONTEXT.md	18	# Affiliate Network Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliate-network/CONTEXT.md	39	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/authz/CONTEXT.md	2	title: Authz Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/authz/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/authz/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/authz/CONTEXT.md	17	# Authz Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/authz/CONTEXT.md	35	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliates/CONTEXT.md	2	title: Affiliates Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliates/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliates/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliates/CONTEXT.md	17	# Affiliates Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/affiliates/CONTEXT.md	35	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/chip/CONTEXT.md	2	title: Chip Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/chip/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/chip/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/chip/CONTEXT.md	17	# Chip Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/chip/CONTEXT.md	35	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/commerce-support/CONTEXT.md	2	title: Commerce Support Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/commerce-support/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/commerce-support/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/commerce-support/CONTEXT.md	17	# Commerce Support Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/commerce-support/CONTEXT.md	35	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/communications/CONTEXT.md	2	title: Communications Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/communications/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/communications/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/communications/CONTEXT.md	17	# Communications Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/communications/CONTEXT.md	35	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/engagement/CONTEXT.md	2	title: Engagement Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/engagement/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/engagement/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/engagement/CONTEXT.md	17	# Engagement Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/engagement/CONTEXT.md	35	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/shipping/CONTEXT.md	2	title: Shipping Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/shipping/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/shipping/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/shipping/CONTEXT.md	17	# Shipping Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/shipping/CONTEXT.md	35	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/docs/04-usage.md	2	title: Usage	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-affiliate-network/docs/04-usage.md	5	# Usage	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	2	title: Filament Cashier CHIP Overview	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	5	# Filament Cashier CHIP	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	118	## Quick Links	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	120	| Guide | Description |	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	121	|-------|-------------|	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/filament-cashier-chip/docs/01-overview.md	128	## Read next	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliates/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliates/docs/01-overview.md	5	# Affiliates Package	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliates/docs/01-overview.md	150	## Read next	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/cashier-chip/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/cashier-chip/docs/01-overview.md	5	# Cashier CHIP	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/cashier-chip/docs/01-overview.md	76	## Read next	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliate-network/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliate-network/docs/01-overview.md	5	# Affiliate Network Package	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/affiliate-network/docs/01-overview.md	169	## Read next	Reviewed descriptive heading, frontmatter or navigation-table label; linked scope is classified separately.
+packages/cart/CONTEXT.md	2	title: Cart Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cart/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cart/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cart/CONTEXT.md	16	# Cart Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cart/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier-chip/CONTEXT.md	2	title: Cashier Chip Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier-chip/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier-chip/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier-chip/CONTEXT.md	16	# Cashier Chip Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier-chip/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier/CONTEXT.md	2	title: Cashier Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier/CONTEXT.md	16	# Cashier Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cashier/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/contacting/CONTEXT.md	2	title: Contacting Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/contacting/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/contacting/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/contacting/CONTEXT.md	16	# Contacting Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/contacting/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/docs/CONTEXT.md	2	title: Docs Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/docs/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/docs/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/docs/CONTEXT.md	16	# Docs Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/docs/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/events/CONTEXT.md	2	title: Events Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/events/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/events/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/events/CONTEXT.md	16	# Events Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/events/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/feedback/CONTEXT.md	2	title: Feedback Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/feedback/CONTEXT.md	4	status: active	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/feedback/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/feedback/CONTEXT.md	16	# Feedback Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/feedback/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/inventory/CONTEXT.md	2	title: Inventory Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/inventory/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/inventory/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/inventory/CONTEXT.md	16	# Inventory Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/inventory/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/links/CONTEXT.md	2	title: Links Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/links/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/links/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/links/CONTEXT.md	16	# Links Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/links/CONTEXT.md	36	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/persons/CONTEXT.md	2	title: Persons Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/persons/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/persons/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/persons/CONTEXT.md	16	# Persons Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/persons/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/referrals/CONTEXT.md	2	title: Referrals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/referrals/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/referrals/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/referrals/CONTEXT.md	16	# Referrals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/referrals/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/cart/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/cart/docs/01-overview.md	5	# Cart	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/cart/docs/01-overview.md	38	## Owner scoping and security notes	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/cart/docs/01-overview.md	53	## Optional intelligence	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/cart/docs/01-overview.md	69	## Read next	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/commerce-support/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/commerce-support/docs/01-overview.md	5	# Commerce Support	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/commerce-support/docs/01-overview.md	207	## Read next	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-filament-adapter-development/SKILL.md	10	# Commerce Filament Adapter Development	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-filament-adapter-development/SKILL.md	12	## When to Apply	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-filament-adapter-development/SKILL.md	14	Activate this skill when:	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-filament-adapter-development/SKILL.md	21	## Read First	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-filament-adapter-development/SKILL.md	29	## Rules	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-filament-adapter-development/SKILL.md	53	### Respect overlap boundaries	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-filament-adapter-development/SKILL.md	69	## Expected Output	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-filament-adapter-development/SKILL.md	79	## Common Pitfalls	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-owner-scoping-audit/SKILL.md	10	# Commerce Owner Scoping Audit	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-owner-scoping-audit/SKILL.md	12	## When to Apply	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-owner-scoping-audit/SKILL.md	14	Activate this skill when:	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-owner-scoping-audit/SKILL.md	21	## Read First	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-owner-scoping-audit/SKILL.md	28	## Audit Checklist	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-owner-scoping-audit/SKILL.md	30	### Boundary and configuration	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-owner-scoping-audit/SKILL.md	53	## Expected Output	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-owner-scoping-audit/SKILL.md	63	## Common Pitfalls	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/affiliate-network/docs/02-installation.md	2	title: Installation	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/affiliate-network/docs/02-installation.md	5	# Installation	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/affiliate-network/docs/02-installation.md	7	> **warning**	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/affiliate-network/docs/02-installation.md	184	## Next Steps	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/filament-cart/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/filament-cart/docs/01-overview.md	5	# Filament Cart	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/filament-cart/docs/01-overview.md	72	## Read next	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.ai/rules/verification-and-hygiene.md	2	paths:	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.ai/rules/verification-and-hygiene.md	9	# Verification, Hygiene & Anti-Slop Governance	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.ai/rules/verification-and-hygiene.md	13	## Comment-Sicko Policy (~99% Comment Ban)	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.ai/rules/verification-and-hygiene.md	23	## Banned Shortcuts	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.ai/rules/verification-and-hygiene.md	30	## Proof Before Done ("Prove It Works")	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.ai/rules/verification-and-hygiene.md	36	## Rule → Enforcement Table (Updated via `laravel-dune-correct`)	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.ai/rules/verification-and-hygiene.md	38	| Mistake Class | Mechanical Enforcer | Layer |	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.ai/rules/verification-and-hygiene.md	39	| --- | --- | --- |	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	10	# Commerce Ecosystem Navigation	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	12	## When to Apply	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	22	## Read First	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	29	## Workflow	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	44	## Routing Heuristics	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	61	## Expected Output	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+.github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	71	## Common Pitfalls	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/checkout/CONTEXT.md	2	title: Checkout Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/checkout/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/checkout/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/checkout/CONTEXT.md	15	# Checkout Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/checkout/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	2	title: Csuite Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	15	# Csuite Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	2	title: Filament Affiliate Network Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	15	# Filament Affiliate Network Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	2	title: Growth Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	15	# Growth Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	2	title: Jnt Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	15	# Jnt Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	2	title: Orders Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	15	# Orders Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	2	title: Organizations Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	15	# Organizations Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	37	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	2	title: Products Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	15	# Products Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	2	title: Seating Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	15	# Seating Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	2	title: Signals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	15	# Signals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	2	title: Tax Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	15	# Tax Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	37	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	2	title: Vouchers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	15	# Vouchers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/vouchers/docs/01-overview.md	5	# Vouchers Package	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/vouchers/docs/01-overview.md	47	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+.ai/rules/api-contracts.md	2	paths:	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+.ai/rules/api-contracts.md	12	# Public API & Shared Contracts	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+.ai/rules/api-contracts.md	16	## Pure Immutable Boundary Shapes	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+.ai/rules/api-contracts.md	20	## Parse Once at the Boundary	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	6	# Affiliate Network Development	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	13	## Architecture contract	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	44	## Canonical write patterns	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	77	## The nine power features	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	89	## Owner-scoping rules	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	101	## Extension slots	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	108	## Webhook / postback contracts	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	132	## Definition of done	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier-chip/docs/03-configuration.md	2	title: Configuration	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier-chip/docs/03-configuration.md	5	# Configuration	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier-chip/docs/03-configuration.md	143	## Related docs	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier/docs/01-overview.md	5	# Cashier Package	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier/docs/01-overview.md	42	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/docs/01-overview.md	5	# Customers Package	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/docs/01-overview.md	59	## Related packages	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/docs/01-overview.md	166	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/docs/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/docs/docs/01-overview.md	5	# Docs Package Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/docs/docs/01-overview.md	42	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/filament-affiliate-network/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/filament-affiliate-network/docs/01-overview.md	5	# Filament Affiliate Network Plugin	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/filament-affiliate-network/docs/01-overview.md	135	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/CONTEXT.md	2	title: Customers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/customers/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/customers/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/customers/CONTEXT.md	14	# Customers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/customers/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	2	title: Filament Addressing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	14	# Filament Addressing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-addressing/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	2	title: Filament Affiliates Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	14	# Filament Affiliates Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliates/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	2	title: Filament Authz Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	14	# Filament Authz Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-authz/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	2	title: Filament Cart Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	14	# Filament Cart Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cart/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	2	title: Filament Cashier Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	14	# Filament Cashier Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-cashier/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	2	title: Filament Commerce Support Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	14	# Filament Commerce Support Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-commerce-support/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	2	title: Filament Customers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	14	# Filament Customers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-customers/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	2	title: Filament Inventory Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	14	# Filament Inventory Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-inventory/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	2	title: Filament Jnt Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	14	# Filament Jnt Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-jnt/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-links/CONTEXT.md	2	title: Filament Links Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-links/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-links/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-links/CONTEXT.md	14	# Filament Links Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-links/CONTEXT.md	34	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-orders/CONTEXT.md	2	title: Filament Orders Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-orders/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-orders/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-orders/CONTEXT.md	14	# Filament Orders Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-orders/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-organizations/CONTEXT.md	2	title: Filament Organizations Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-organizations/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-organizations/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-organizations/CONTEXT.md	14	# Filament Organizations Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-organizations/CONTEXT.md	36	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-referrals/CONTEXT.md	2	title: Filament Referrals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-referrals/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-referrals/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-referrals/CONTEXT.md	14	# Filament Referrals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-referrals/CONTEXT.md	31	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-rewards/CONTEXT.md	2	title: Filament Rewards Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-rewards/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-rewards/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-rewards/CONTEXT.md	14	# Filament Rewards Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-rewards/CONTEXT.md	31	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-shipping/CONTEXT.md	2	title: Filament Shipping Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-shipping/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-shipping/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-shipping/CONTEXT.md	14	# Filament Shipping Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-shipping/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-signals/CONTEXT.md	2	title: Filament Signals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-signals/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-signals/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-signals/CONTEXT.md	14	# Filament Signals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-signals/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-vouchers/CONTEXT.md	2	title: Filament Vouchers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-vouchers/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-vouchers/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-vouchers/CONTEXT.md	14	# Filament Vouchers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-vouchers/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/membership/CONTEXT.md	2	title: Membership Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/membership/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/membership/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/membership/CONTEXT.md	14	# Membership Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/membership/CONTEXT.md	31	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/moderation/CONTEXT.md	2	title: Moderation Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/moderation/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/moderation/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/moderation/CONTEXT.md	14	# Moderation Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/moderation/CONTEXT.md	31	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/pricing/CONTEXT.md	2	title: Pricing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/pricing/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/pricing/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/pricing/CONTEXT.md	14	# Pricing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/pricing/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/promotions/CONTEXT.md	2	title: Promotions Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/promotions/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/promotions/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/promotions/CONTEXT.md	14	# Promotions Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/promotions/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/references/CONTEXT.md	2	title: References Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/references/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/references/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/references/CONTEXT.md	14	# References Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/references/CONTEXT.md	31	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/ticketing/CONTEXT.md	2	title: Ticketing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/ticketing/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/ticketing/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/ticketing/CONTEXT.md	14	# Ticketing Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/ticketing/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.

@@ -22,7 +22,7 @@ Represents a legal tax jurisdiction. Addressing is the sole geographic reference
 | `priority`, `is_default`, `is_active` | Matching and fallback controls |
 | `prices_include_tax`, `shipping_taxable` | Optional tax policy overrides |
 
-The `tax_zone_areas` pivot links jurisdictions to one or more canonical Addressing areas. Foreign keys restrict deletion of referenced geography. Use `SaveTaxZoneAction` with `area_ids` to validate and atomically save coverage. All linked areas must be active and in the selected country.
+The `tax_zone_areas` pivot links jurisdictions to one or more canonical Addressing areas. The application deletion lifecycle locks geography and rejects deletion of references used by any tax jurisdiction, regardless of owner. Tax zone saves and area attachments take shared locks on their geography references. Use `SaveTaxZoneAction` with `area_ids` to validate and atomically save coverage. All linked areas must be active and in the selected country. Use model deletion for countries, states and areas; bulk Eloquent deletion and truncation are rejected. Direct base-query or raw SQL writes bypass application integrity checks and are not supported for reference mutation.
 
 ```php
 use AIArmada\Addressing\Data\AddressData;
