@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\States\RegistrationStatus;
 
-use Filament\Support\Contracts\HasColor;
 use Spatie\ModelStates\State;
 use Spatie\ModelStates\StateConfig;
 
-abstract class RegistrationStatus extends State implements HasColor
+abstract class RegistrationStatus extends State
 {
     /** @var array<class-string, StateConfig> */
     private static array $configCache = [];
@@ -114,14 +113,4 @@ abstract class RegistrationStatus extends State implements HasColor
     abstract public function label(): string;
 
     abstract public static function name(): string;
-
-    public function getColor(): string
-    {
-        return match (static::name()) {
-            'pending', 'waitlisted', 'interested', 'refund_pending' => 'warning',
-            'confirmed', 'completed', 'checked_in' => 'success',
-            'cancelled', 'rejected', 'refunded', 'no_show', 'expired' => 'danger',
-            default => 'gray',
-        };
-    }
 }

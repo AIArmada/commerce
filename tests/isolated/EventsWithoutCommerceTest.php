@@ -17,8 +17,10 @@ use AIArmada\Events\Contracts\EventPassIssuanceService;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\EventsServiceProvider;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionService;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
 use AIArmada\Events\Platform\CommerceIntegration;
 use AIArmada\Events\Platform\LifecyclePolicy;
 use AIArmada\Inventory\InventoryServiceProvider;
@@ -61,6 +63,16 @@ final class EventsWithoutCommerceTest extends TestCase
         self::assertFalse($this->app->bound(OfflineAdmissionService::class));
         self::assertFalse($this->app->bound(EventCheckoutIntentResolver::class));
         self::assertFalse($this->app->bound(EventOrderItemFulfillmentResolver::class));
+    }
+
+    public function test_event_states_are_available_without_filament(): void
+    {
+        self::assertFalse(InstalledVersions::isInstalled('filament/support'));
+        self::assertFalse(interface_exists('Filament\\Support\\Contracts\\HasColor'));
+        self::assertArrayHasKey('published', OccurrenceStatus::options());
+        self::assertArrayHasKey('confirmed', RegistrationStatus::options());
+        self::assertInstanceOf(\Spatie\ModelStates\StateConfig::class, OccurrenceStatus::config());
+        self::assertInstanceOf(\Spatie\ModelStates\StateConfig::class, RegistrationStatus::config());
     }
 
     public function test_core_event_services_resolve_without_optional_commerce(): void

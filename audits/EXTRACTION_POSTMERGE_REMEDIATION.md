@@ -14,7 +14,7 @@
 | C01/F03 | Shared connection enforcement in routing update paths; negative independent-connection tests | Implemented; CI pending | Shared canonical connection guard and distinct connection regression |
 | C02/F02 | Typed batch preference ensure/upsert; recipient locking, strict key validation, rollback, query budgets | Implemented; CI pending | Typed write DTO, 100-key reads, veto and query budget tests; benchmark pending |
 | C03/F04 | Bounded full inbox snapshot lifecycle, including paired consumer persistence; credential exclusion | Pending | |
-| C04/F05 | Remove Filament presentation contracts from Events domain; adapt filament-events, review consumers | Pending | |
+| C04/F05 | Remove Filament presentation contracts from Events domain; adapt filament-events, review consumers | Implemented; CI pending | Both state families detached, adapter mappings, isolated no-Filament assertion |
 | C05/F06 | Targeted query budgets, race/rollback and configured-model tests for extracted hot paths | Pending | |
 | C06/F01 | Review package membership deletion/locking protocol and coordinate host restore; upstream change only if justified | Pending | |
 | C07 | PostgreSQL 19 catalog checks, migration policy, Dune boundaries, sibling impact and full exact-head CI | Pending | |
@@ -24,3 +24,5 @@ Read the PR description, repository AGENTS.md and active guidelines, current bra
 
 ## Implementation checkpoint
 Synchronized with main 9d81c4696d922adf5cedccfedf473a03a3afa57f (merged #96). C01/C02 changes committed together. No local checkout/Composer/PHPStan/Pest execution available; tests and static checks require exact-head CI. C03–C07 still pending.
+
+C04: found both OccurrenceStatus and RegistrationStatus implementing HasColor, not just the former. Removed direct dependency and both state color methods, moved mapping to filament-events, changed seat-map selection to canonical owner query. Isolated install and adapter tests pending CI; downstream and sibling consumer scan remains open.

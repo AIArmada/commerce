@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\States\OccurrenceStatus;
 
-use Filament\Support\Contracts\HasColor;
 use Spatie\ModelStates\State;
 use Spatie\ModelStates\StateConfig;
 
-abstract class OccurrenceStatus extends State implements HasColor
+abstract class OccurrenceStatus extends State
 {
     /** @var array<class-string, StateConfig> */
     private static array $configCache = [];
@@ -88,16 +87,4 @@ abstract class OccurrenceStatus extends State implements HasColor
     abstract public function label(): string;
 
     abstract public static function name(): string;
-
-    public function getColor(): string
-    {
-        return match (static::name()) {
-            'draft', 'archived' => 'gray',
-            'scheduled' => 'info',
-            'published', 'completed', 'live' => 'success',
-            'delayed', 'postponed', 'rescheduled' => 'warning',
-            'cancelled' => 'danger',
-            default => 'gray',
-        };
-    }
 }
