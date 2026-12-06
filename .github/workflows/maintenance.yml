@@ -10,11 +10,6 @@ on:
         default: all
         type: choice
         options: [all, tests, phpstan, rector, pint, dune-architecture, shard-timings, postgres-storage-benchmark, pest-worker-benchmark]
-      pest-workers:
-        description: 'Pest processes per shard (auto uses detected CPUs)'
-        type: choice
-        options: ['auto', '2', '4', '6', '8', '12', '16']
-        default: 'auto'
 permissions:
   contents: read
 concurrency:
@@ -72,10 +67,9 @@ jobs:
       DB_PASSWORD: postgres
     strategy:
       fail-fast: false
-      max-parallel: 18
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
-        workers: ${{ fromJSON((inputs.task == 'pest-worker-benchmark' || github.event_name == 'pull_request') && '["auto","6","8","12","16"]' || format('["{0}"]', inputs.pest-workers || 'auto')) }}
+        workers: ${{ fromJSON((inputs.task == 'pest-worker-benchmark' || github.event_name == 'pull_request') && '["auto","6","8","12","16"]' || '["auto"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -299,7 +293,6 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
         storage: [disk, tmpfs]
         workers: [2, 4]
