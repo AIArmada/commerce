@@ -5,8 +5,10 @@ declare(strict_types=1);
 use AIArmada\Engagement\Enums\FollowStatus;
 use AIArmada\Engagement\Events\FollowCreated;
 use AIArmada\Engagement\Events\FollowRemoved;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageActorEngagementLifecycleAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageFollowsAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Engagement\Features\Interactions\Data\ActorInteractionSelection;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
@@ -50,4 +52,26 @@ it('unfollows a muted follow without decrementing active follower counts twice',
     expect($follow->fresh()->status)->toBe(FollowStatus::Unfollowed);
 
     Event::assertNotDispatched(FollowRemoved::class);
+});
+
+it('preserves follow identity and historical state across account restoration', function (): void {
+    $selection = new ActorInteractionSelection([$this->subject->getMorphClass()], [], []);
+    $lifecycle = app(ManageActorEngagementLifecycleAction::class);
+    $first = $this->manager->followResult($this->actor, $this->subject);
+    $second = $this->manager->followResult($this->actor, $this->subject);
+
+    expect($first->created)->toBeTrue()
+        ->and($second->created)->toBeFalse();
+
+    $this->manager->muteFollow($this->actor, $this->subject);
+    $snapshot = $lifecycle->snapshot($this->actor, $selection);
+    $lifecycle->detach($this->actor, $selection);
+
+    expect($first->record->fresh())->toBeNull();
+
+    $lifecycle->restore($this->actor, $selection, $snapshot);
+    $lifecycle->restore($this->actor, $selection, $snapshot);
+
+    expect($first->record->fresh()->status)->toBe(FollowStatus::Muted)
+        ->and($lifecycle->snapshot($this->actor, $selection)['follows'])->toHaveCount(1);
 });

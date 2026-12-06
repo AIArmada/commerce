@@ -465,3 +465,8 @@ length-validated at the manager boundaries: 255 characters for `string` columns,
 `InvalidArgumentException` before any policy check or write.
 
 The Events engagement adapter returns detached record arrays for successful writes (including `id` and persisted attributes), or `null` from the null driver. It does not expose Eloquent models across the package boundary.
+
+
+## Actor account lifecycle
+
+`ManageActorEngagementLifecycleAction` snapshots, detaches and restores follows, bookmarks, responses and bookmark collection links through the existing owning interaction writers. Supply `ActorInteractionSelection` with the host's eligible target morph types and optional response types. The actions run under the exact owner context; restoration validates actor, target and owner identities, preserves historical record IDs and timestamps, and never overwrites a surviving interaction. `followResult()`, `bookmarkResult()`, and `responseResult()` expose the persisted record and its `created` flag; removal result methods expose `removed` and `wasActive` separately.
