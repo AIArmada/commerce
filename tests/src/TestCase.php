@@ -103,6 +103,15 @@ abstract class TestCase extends Orchestra
 
         $this->bindDefaultOwnerResolver();
 
+        $this->registerOrdersFeatures();
+
+        config()->set('chip.owner.enabled', false);
+        config()->set('chip.owner.include_global', false);
+        config()->set('chip.owner.auto_assign_on_create', true);
+    }
+
+    protected function registerOrdersFeatures(): void
+    {
         $catalog = OrdersFeatureCatalog::load(__DIR__ . '/../../packages/orders', 'AIArmada\\Orders');
         foreach (array_keys($catalog['features']) as $feature) {
             $module = $this->app->make('AIArmada\\Orders\\Features\\' . $feature . '\\FeatureModule');
@@ -114,10 +123,6 @@ abstract class TestCase extends Orchestra
 
         $this->app['view']->addNamespace('orders', __DIR__ . '/../../packages/orders/resources/views');
         $this->app->bind(OrderDocumentRenderer::class, SpatieOrderDocumentRenderer::class);
-
-        config()->set('chip.owner.enabled', false);
-        config()->set('chip.owner.include_global', false);
-        config()->set('chip.owner.auto_assign_on_create', true);
     }
 
     private function bindDefaultOwnerResolver(): void

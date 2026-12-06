@@ -19,11 +19,19 @@ use AIArmada\Commerce\Tests\Addressing\ReferenceExportTestCase;
 use AIArmada\Commerce\Tests\AffiliateNetwork\AffiliateNetworkTestCase;
 use AIArmada\Commerce\Tests\Affiliates\AffiliatesTestCase;
 use AIArmada\Commerce\Tests\Affiliates\Engine\AffiliatesEngineTestCase;
+use AIArmada\Commerce\Tests\Authz\AuthzTestCase;
+use AIArmada\Commerce\Tests\Cart\CartTestCase;
+use AIArmada\Commerce\Tests\Checkout\CheckoutTestCase;
 use AIArmada\Commerce\Tests\Chip\ChipContainerTestCase;
 use AIArmada\Commerce\Tests\Chip\ChipDatabaseTestCase;
+use AIArmada\Commerce\Tests\Communications\CommunicationsTestCase;
 use AIArmada\Commerce\Tests\Communications\Engine\CommunicationsEngineTestCase;
 use AIArmada\Commerce\Tests\CompositeCheckout\CompositeCheckoutTestCase;
 use AIArmada\Commerce\Tests\ContainerTestCase;
+use AIArmada\Commerce\Tests\Customers\CustomersTestCase;
+use AIArmada\Commerce\Tests\Docs\DocsTestCase;
+use AIArmada\Commerce\Tests\Engagement\EngagementTestCase;
+use AIArmada\Commerce\Tests\Events\EventsTestCase;
 use AIArmada\Commerce\Tests\Feedback\FeedbackTestCase;
 use AIArmada\Commerce\Tests\FilamentAddressing\FilamentAddressingTestCase;
 use AIArmada\Commerce\Tests\FilamentAffiliateNetwork\FilamentAffiliateNetworkTestCase;
@@ -32,13 +40,23 @@ use AIArmada\Commerce\Tests\FilamentInventory\FilamentInventoryTestCase;
 use AIArmada\Commerce\Tests\FilamentReferences\FilamentReferencesTestCase;
 use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Growth\GrowthTestCase;
 use AIArmada\Commerce\Tests\Inventory\InventoryTestCase;
 use AIArmada\Commerce\Tests\Jnt\JntTestCase;
+use AIArmada\Commerce\Tests\Links\LinksTestCase;
+use AIArmada\Commerce\Tests\Orders\OrdersTestCase;
 use AIArmada\Commerce\Tests\Persons\PersonsTestCase;
+use AIArmada\Commerce\Tests\Pricing\PricingTestCase;
 use AIArmada\Commerce\Tests\Products\ProductsTestCase;
+use AIArmada\Commerce\Tests\Promotions\PromotionsTestCase;
+use AIArmada\Commerce\Tests\Rewards\RewardsTestCase;
+use AIArmada\Commerce\Tests\Seating\SeatingTestCase;
+use AIArmada\Commerce\Tests\Shipping\ShippingTestCase;
 use AIArmada\Commerce\Tests\Support\LazyDefaultOwnerResolver;
 use AIArmada\Commerce\Tests\Tax\TaxTestCase;
 use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\Ticketing\TicketingTestCase;
+use AIArmada\Commerce\Tests\Vouchers\VouchersTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event;
@@ -157,34 +175,51 @@ pest()->extend(FilamentTestCase::class)->in(
 );
 
 pest()->extend(TestCase::class)->in(
-    'src/Ticketing',
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Seating', $filamentIntegrationTests),
     'src/Addressing/AddressOwnerGuardTest.php',
-    'src/Authz',
-    'src/Checkout/*Test.php',
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/CommerceSupport', [...$lightweightTests, ...$filamentIntegrationTests]),
     'src/Contacting',
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Docs', $lightweightTests),
-    'src/Events',
-    'src/Engagement',
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Growth', $filamentIntegrationTests),
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Vouchers', $lightweightTests),
-    'src/Customers',
-    ...commerceHarnessTestFiles(__DIR__ . '/src/Orders/*Test.php', $filamentIntegrationTests),
-    'src/Pricing',
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Promotions', $lightweightTests),
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Shipping', $lightweightTests),
     'src/Support',
-    ...commerceHarnessTestFiles(__DIR__ . '/src/Communications/*Test.php', $filamentIntegrationTests),
     ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Moderation', $lightweightTests),
     'src/References',
-    'src/Links',
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Rewards', $filamentIntegrationTests),
 );
+
+pest()->extend(TicketingTestCase::class)->in('src/Ticketing');
+
+pest()->extend(SeatingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Seating', $filamentIntegrationTests));
+
+pest()->extend(AuthzTestCase::class)->in('src/Authz');
+
+pest()->extend(CheckoutTestCase::class)->in('src/Checkout/*Test.php');
+
+pest()->extend(DocsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Docs', $lightweightTests));
+
+pest()->extend(EventsTestCase::class)->in('src/Events');
+
+pest()->extend(EngagementTestCase::class)->in('src/Engagement');
+
+pest()->extend(GrowthTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Growth', $filamentIntegrationTests));
+
+pest()->extend(VouchersTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Vouchers', $lightweightTests));
+
+pest()->extend(CustomersTestCase::class)->in('src/Customers');
+
+pest()->extend(OrdersTestCase::class)->in(...commerceHarnessTestFiles(__DIR__ . '/src/Orders/*Test.php', $filamentIntegrationTests));
+
+pest()->extend(PricingTestCase::class)->in('src/Pricing');
+
+pest()->extend(PromotionsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Promotions', $lightweightTests));
+
+pest()->extend(ShippingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Shipping', $lightweightTests));
+
+pest()->extend(CommunicationsTestCase::class)->in(...commerceHarnessTestFiles(__DIR__ . '/src/Communications/*Test.php', $filamentIntegrationTests));
+
+pest()->extend(LinksTestCase::class)->in('src/Links');
+
+pest()->extend(RewardsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Rewards', $filamentIntegrationTests));
 
 pest()->extend(CompositeCheckoutTestCase::class)->in('src/CompositeCheckout');
 
-pest()->extend(TestCase::class)->in(
+pest()->extend(CartTestCase::class)->in(
     'src/Cart/Feature/CheckoutableTest.php',
     'src/Cart/Feature/SnapshotLifecycleActionTest.php',
     'src/Cart/Feature/ConditionOwnerScopingContractTest.php',
