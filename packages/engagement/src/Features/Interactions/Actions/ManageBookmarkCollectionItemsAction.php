@@ -11,9 +11,14 @@ use AIArmada\Engagement\Events\BookmarkRemovedFromCollection;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollection;
 use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollectionItem;
+use AIArmada\Engagement\Features\Interactions\Support\InteractionSnapshotGuard;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class ManageBookmarkCollectionItemsAction
@@ -110,6 +115,58 @@ final readonly class ManageBookmarkCollectionItemsAction
                 ));
             }
         });
+    }
+
+    /** @param list<string> $bookmarkIds */
+    public function detachForBookmarks(array $bookmarkIds): void
+    {
+        $items = BookmarkCollectionItem::query()->forOwner()->whereIn('bookmark_id', $bookmarkIds);
+
+        if (BookmarkCollectionItem::query()->withoutOwnerScope()->whereIn('bookmark_id', $bookmarkIds)->whereNotIn('id', (clone $items)->select('id'))->exists()) {
+            throw new AuthorizationException('Bookmark collection items belong to a different owner.');
+        }
+
+        $items->delete();
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    public function restoreForActor(Model & CanInteract $actor, array $rows): void
+    {
+        $identity = EngagementModelGuard::assertWritableIdentity($actor, 'actor');
+
+        foreach ($rows as $row) {
+            InteractionSnapshotGuard::assertOwner(new BookmarkCollectionItem, $row);
+            $bookmarkId = $row['bookmark_id'] ?? null;
+            $collectionId = $row['bookmark_collection_id'] ?? null;
+
+            if (! is_string($bookmarkId) || ! Str::isUuid($bookmarkId)
+                || ! is_string($collectionId) || ! Str::isUuid($collectionId)
+                || ! is_string($row['id'] ?? null) || ! Str::isUuid($row['id'])) {
+                throw new InvalidArgumentException('Invalid bookmark collection snapshot.');
+            }
+
+            $bookmark = Bookmark::query()->forOwner()->whereKey($bookmarkId)->first();
+            $collection = BookmarkCollection::query()->forOwner()->whereKey($collectionId)->first();
+
+            if ($bookmark === null || $collection === null) {
+                continue;
+            }
+
+            $this->assertBookmarker($bookmark, $identity);
+
+            if (BookmarkCollectionItem::query()->forOwner()->where('bookmark_id', $bookmarkId)->where('bookmark_collection_id', $collectionId)->exists()) {
+                continue;
+            }
+
+            $item = new BookmarkCollectionItem(Arr::only($row, (new BookmarkCollectionItem)->getFillable()));
+            $item->setAttribute('id', $row['id']);
+            $item->setAttribute('created_at', $row['created_at'] ?? CarbonImmutable::now());
+            $item->setAttribute('updated_at', $row['updated_at'] ?? CarbonImmutable::now());
+
+            if (! $item->save()) {
+                throw new RuntimeException('Bookmark collection restoration failed.');
+            }
+        }
     }
 
     /** @param array{type: string, id: string} $identity */

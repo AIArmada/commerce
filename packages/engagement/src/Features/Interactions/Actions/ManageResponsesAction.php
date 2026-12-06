@@ -11,12 +11,17 @@ use AIArmada\Engagement\Enums\ResponseStatus;
 use AIArmada\Engagement\Events\ResponseCancelled;
 use AIArmada\Engagement\Events\ResponseChanged;
 use AIArmada\Engagement\Events\ResponseCreated;
+use AIArmada\Engagement\Features\Interactions\Data\ActorInteractionSelection;
 use AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Support\InteractionSnapshotGuard;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class ManageResponsesAction
@@ -217,6 +222,53 @@ final readonly class ManageResponsesAction
 
             return null;
         });
+    }
+
+    public function detachForActor(Model & CanInteract $actor, ActorInteractionSelection $selection): void
+    {
+        EngagementModelGuard::assertWritableIdentity($actor, 'actor');
+
+        Response::query()->forOwner()->forResponder($actor)
+            ->whereIn('respondable_type', $selection->respondableTypes)
+            ->when($selection->responseTypes !== [], static fn ($query) => $query->whereIn('response_type', $selection->responseTypes))
+            ->lockForUpdate()
+            ->eachById(static function (Response $record): void {
+                if ($record->delete() !== true) {
+                    throw new RuntimeException('Interaction deletion failed.');
+                }
+            });
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    public function restoreForActor(Model & CanInteract $actor, ActorInteractionSelection $selection, array $rows): void
+    {
+        foreach ($rows as $row) {
+            $subject = InteractionSnapshotGuard::subject($actor, new Response, $row, 'responder', 'respondable', $selection->respondableTypes, Respondable::class);
+
+            if ($selection->responseTypes !== [] && ! in_array($row['response_type'] ?? null, $selection->responseTypes, true)) {
+                throw new InvalidArgumentException('Invalid snapshot response type.');
+            }
+
+            if (! $subject instanceof Respondable) {
+                continue;
+            }
+
+            if (Response::query()->forOwner()->forResponder($actor)
+                ->where('respondable_type', $subject->getMorphClass())
+                ->where('respondable_id', $subject->getKey())
+                ->lockForUpdate()->first() !== null) {
+                continue;
+            }
+
+            $record = new Response(Arr::only($row, (new Response)->getFillable()));
+            $record->setAttribute('id', $row['id']);
+            $record->setAttribute('created_at', $row['created_at'] ?? CarbonImmutable::now());
+            $record->setAttribute('updated_at', $row['updated_at'] ?? CarbonImmutable::now());
+
+            if (! $record->save()) {
+                throw new RuntimeException('Interaction restoration failed.');
+            }
+        }
     }
 
     private function assertModels(CanInteract $actor, object $subject, string $subjectContract): void

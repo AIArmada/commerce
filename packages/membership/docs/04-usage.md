@@ -350,3 +350,13 @@ $application = OwnerContext::withOwner(
 Only one pending application is kept for a subject and applicant. Repeated or
 concurrent submissions return that application without dispatching a duplicate
 `MembershipApplicationSubmitted` event.
+
+
+## Discard an incomplete pending application
+
+Use `DiscardMembershipApplicationAction::handle($applicationId, $beforeDelete)` in the application owner's context after authorizing the operation. The action locks the application and rejects non-pending applications before invoking the optional cleanup callback. An exception aborts the database transaction. Host applications are responsible for any external media cleanup and compensation.
+
+
+## Membership reads
+
+`MembershipDirectoryQuery` reads membership identities through the subject model's canonical `members()` relation rather than assuming pivot table names. `MembershipInvitationsQuery` reads a configured invitation model by identifier, hashed bearer token, pending status, or bounded subject history in the exact owner context. The caller authorizes access to directory and invitation records before exposing them.

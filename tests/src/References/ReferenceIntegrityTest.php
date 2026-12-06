@@ -184,19 +184,19 @@ test('manages structured parts through the shared trait', function (): void {
         'type' => ReferenceType::Book, 'status' => ReferenceStatus::Draft, 'title' => 'Parts Host',
     ]);
 
-    $reference->setPart(ReferencePartType::Jilid, '3');
+    $reference->setPart(ReferencePartType::Volume, '3');
 
-    expect($reference->getPart(ReferencePartType::Jilid))->toMatchArray(['type' => 'jilid', 'value' => '3'])
-        ->and($reference->hasPart(ReferencePartType::Jilid))->toBeTrue();
+    expect($reference->getPart(ReferencePartType::Volume))->toMatchArray(['type' => 'volume', 'value' => '3'])
+        ->and($reference->hasPart(ReferencePartType::Volume))->toBeTrue();
 
     $reference->save();
     $reference->refresh();
 
-    expect($reference->getPart('jilid')['value'])->toBe('3');
+    expect($reference->getPart('volume')['value'])->toBe('3');
 
-    $reference->removePart(ReferencePartType::Jilid);
+    $reference->removePart(ReferencePartType::Volume);
 
-    expect($reference->hasPart(ReferencePartType::Jilid))->toBeFalse();
+    expect($reference->hasPart(ReferencePartType::Volume))->toBeFalse();
 });
 
 test('status transitions keep the publish timestamp in sync', function (): void {
