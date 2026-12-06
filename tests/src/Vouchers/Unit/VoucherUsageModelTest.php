@@ -6,6 +6,7 @@ use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDeletion;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -187,5 +188,38 @@ describe('Voucher deletion usage lifecycle', function (): void {
             ->toThrow(RuntimeException::class)
             ->and(Voucher::query()->whereKey($voucher->id)->exists())->toBeTrue()
             ->and(VoucherUsage::query()->whereKey($usage->id)->exists())->toBeTrue();
+    });
+
+    it('rejects direct and quiet usage creation after the voucher is deleted without a foreign key', function (bool $quiet): void {
+        $voucher = createVoucherForUsageTest('STALE-USAGE');
+
+        expect(app(VoucherDeletion::class)->handle($voucher->id))->toBeTrue();
+
+        $usage = new VoucherUsage([
+            'voucher_id' => $voucher->id,
+            'discount_amount' => 100,
+            'currency' => 'MYR',
+            'used_at' => now(),
+        ]);
+
+        expect(fn () => $quiet ? $usage->saveQuietly() : $usage->save())->toThrow(ModelNotFoundException::class)
+            ->and(VoucherUsage::query()->where('voucher_id', $voucher->id)->exists())->toBeFalse();
+    })->with([false, true]);
+
+    it('prevents reassigning an existing usage to another voucher', function (): void {
+        $voucher = createVoucherForUsageTest('ORIGINAL-USAGE');
+        $other = createVoucherForUsageTest('OTHER-USAGE');
+
+        $usage = VoucherUsage::create([
+            'voucher_id' => $voucher->id,
+            'discount_amount' => 100,
+            'currency' => 'MYR',
+            'used_at' => now(),
+        ]);
+
+        $usage->voucher_id = $other->id;
+
+        expect(fn () => $usage->save())->toThrow(InvalidArgumentException::class)
+            ->and($usage->fresh()->voucher_id)->toBe($voucher->id);
     });
 });
