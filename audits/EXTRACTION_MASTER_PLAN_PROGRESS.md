@@ -166,3 +166,5 @@ Added independent PostgreSQL schemas and backend PID assertions for competing pe
 - Communications snapshot restoration now separates validated guarded identity and timestamps from mass-assignable payload in both routing and inbox lifecycle writers. Added strict Eloquent restoration, foreign-recipient rejection, idempotency and routing credential exclusion regression coverage. Exact candidate CI remains mandatory.
 
 - Integrate main `db26f317f1f965f6c398aa796d23448fd60a9910` CI optimizations; preserve all 18 shards, new PostgreSQL configuration and timing reports, extraction concurrency suites, and isolated Events check. Fresh full CI required.
+
+- CI 47558279562 on `51b6a5ef` passed all 18 Pest shards, PHPStan, Pint, Rector, Dune, PDF, spatial and every dedicated PostgreSQL concurrency suite. Isolated Events installation succeeded but boot failed on the undeclared Filament HasColor interface used by OccurrenceStatus. Declare filament/support as an actual Events runtime dependency (not an optional Commerce integration or a fixture-only dependency); rerun isolation and full CI.
