@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -15,7 +15,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher as FilamentVoucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 it('scopes Filament Vouchers resources to the resolved owner (including global)', function (): void {
     config()->set('vouchers.owner.enabled', true);

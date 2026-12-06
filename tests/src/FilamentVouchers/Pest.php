@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 
-uses(TestCase::class)->in(__DIR__);
+uses(FilamentTestCase::class)->in(__DIR__);
