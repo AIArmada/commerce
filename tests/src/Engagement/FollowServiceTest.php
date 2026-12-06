@@ -6,9 +6,11 @@ use AIArmada\Engagement\Enums\FollowStatus;
 use AIArmada\Engagement\Events\FollowCreated;
 use AIArmada\Engagement\Events\FollowRemoved;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageActorEngagementLifecycleAction;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageBookmarkCollectionItemsAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageFollowsAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Data\ActorInteractionSelection;
+use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollectionItem;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
@@ -74,4 +76,40 @@ it('preserves follow identity and historical state across account restoration', 
 
     expect($first->record->fresh()->status)->toBe(FollowStatus::Muted)
         ->and($lifecycle->snapshot($this->actor, $selection)['follows'])->toHaveCount(1);
+});
+
+it('rejects malformed interaction snapshots before restoring rows', function (): void {
+    $selection = new ActorInteractionSelection([$this->subject->getMorphClass()], [], []);
+    $lifecycle = app(ManageActorEngagementLifecycleAction::class);
+    $follow = $this->manager->follow($this->actor, $this->subject);
+    $snapshot = $lifecycle->snapshot($this->actor, $selection);
+    $lifecycle->detach($this->actor, $selection);
+
+    $missing = $snapshot;
+    unset($missing['collection_items']);
+
+    expect(fn () => $lifecycle->restore($this->actor, $selection, $missing))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $lifecycle->restore($this->actor, $selection, [...$snapshot, 'responses' => ['invalid' => []]]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $lifecycle->restore($this->actor, $selection, [...$snapshot, 'responses' => [null]]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $lifecycle->restore($this->actor, $selection, [...$snapshot, 'unexpected' => []]))->toThrow(InvalidArgumentException::class)
+        ->and($follow->fresh())->toBeNull();
+
+    $lifecycle->restore($this->actor, $selection, $snapshot);
+
+    expect($follow->fresh())->not->toBeNull();
+});
+
+it('does not query collection items for an empty bookmark detach', function (): void {
+    $connection = (new BookmarkCollectionItem)->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        app(ManageBookmarkCollectionItemsAction::class)->detachForBookmarks([]);
+
+        expect($connection->getQueryLog())->toBeEmpty();
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
 });
