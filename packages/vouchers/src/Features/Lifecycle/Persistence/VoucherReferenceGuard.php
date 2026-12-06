@@ -8,13 +8,14 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherReferenceLock;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Str;
 use LogicException;
 
 final class VoucherReferenceGuard implements VoucherReferenceLock
 {
     public function lockExisting(string $voucherId, string $connectionName): void
     {
-        if ($this->referenceQuery($voucherId, $connectionName)->lockForUpdate()->first(['id']) === null) {
+        if (! Str::isUuid($voucherId) || $this->referenceQuery($voucherId, $connectionName)->sharedLock()->first(['id']) === null) {
             throw (new ModelNotFoundException)->setModel(Voucher::class, [$voucherId]);
         }
     }

@@ -11,9 +11,11 @@ use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Actions\DeleteTaxZonesAction;
 use AIArmada\Tax\Actions\SaveTaxZoneAction;
+use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -563,3 +565,31 @@ it('does not create an unowned tax zone inside an owner context when automatic a
     expect(fn () => $quiet ? $zone->saveQuietly() : $zone->save())->toThrow(AuthorizationException::class)
         ->and(TaxZone::query()->withoutOwnerScope()->where('code', 'UNASSIGNED-ZONE')->exists())->toBeFalse();
 })->with([false, true]);
+
+it('clears the tax zone resolver only after the outer deletion transaction commits', function (bool $commit): void {
+    config(['tax.owner.enabled' => false]);
+
+    $zone = TaxZone::factory()->create();
+    $invalidations = 0;
+    $resolver = Mockery::mock(TaxZoneResolverInterface::class, TaxZoneResolverCacheInterface::class);
+    $resolver->shouldReceive('clearCache')->times($commit ? 1 : 0)
+        ->andReturnUsing(function () use (&$invalidations): void {
+            $invalidations++;
+        });
+    app()->instance(TaxZoneResolverInterface::class, $resolver);
+
+    $connection = $zone->getConnection();
+    $connection->beginTransaction();
+
+    expect($zone->deleteQuietly())->toBeTrue()
+        ->and($invalidations)->toBe(0);
+
+    if ($commit) {
+        $connection->commit();
+    } else {
+        $connection->rollBack();
+    }
+
+    expect($invalidations)->toBe($commit ? 1 : 0)
+        ->and(TaxZone::query()->whereKey($zone->id)->exists())->toBe(! $commit);
+})->with([true, false]);

@@ -65,11 +65,18 @@ function literalSqlDefinesForeignKey(string $sql): bool
         $sql,
     );
 
-    if ($sql === null || preg_match('~^\s*(?:create\s+(?:(?:unlogged|temporary|temp)\s+)?table|alter\s+table)\b~i', $sql) !== 1) {
+    if ($sql === null) {
         return false;
     }
 
-    return preg_match('~\bforeign\s+key\s*\(|\breferences\s+[a-z_][a-z0-9_$]*~i', $sql) === 1;
+    foreach (explode(';', $sql) as $statement) {
+        if (preg_match('~^\s*(?:create\s+(?:(?:unlogged|temporary|temp)\s+)?table|alter\s+table)\b~i', $statement) === 1
+            && preg_match('~\bforeign\s+key\s*\(|\breferences\s+[a-z_][a-z0-9_$]*~i', $statement) === 1) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 function migrationPolicyViolations(string $path, string $source): array
@@ -79,7 +86,7 @@ function migrationPolicyViolations(string $path, string $source): array
         static fn (array|string $token): bool => ! is_array($token) || ! in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true),
     ));
     $package = str_starts_with($path, 'packages/');
-    $foreignMethods = ['foreign', 'constrained', 'cascadeondelete', 'cascadeonupdate', 'restrictondelete', 'restrictonupdate', 'nullondelete', 'nullonupdate', 'noactionondelete', 'noactiononupdate'];
+    $foreignMethods = ['foreign', 'constrained', 'references', 'ondelete', 'onupdate', 'cascadeondelete', 'cascadeonupdate', 'restrictondelete', 'restrictonupdate', 'nullondelete', 'nullonupdate', 'noactionondelete', 'noactiononupdate'];
     $softDeleteMethods = ['softdeletes', 'softdeletestz'];
     $columnMethods = ['timestamp', 'timestamptz', 'datetime', 'datetimetz', 'date', 'string', 'boolean', 'integer', 'biginteger', 'uuid', 'json', 'jsonb'];
     $violations = [];

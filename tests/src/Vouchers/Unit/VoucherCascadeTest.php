@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherLookupInvalidation;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use AIArmada\Vouchers\Features\Wallet\Api\DeletedVoucherWalletCleanup;
@@ -11,6 +13,7 @@ use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use AIArmada\Vouchers\Services\VoucherService;
 use Akaunting\Money\Money;
 use Illuminate\Database\Connection;
+use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -214,3 +217,61 @@ it('serializes dependent insertion behind voucher deletion and respects its outc
     'wallet commit' => ['wallet', true],
     'wallet rollback' => ['wallet', false],
 ]);
+
+it('allows independent voucher references and wallet claim lookups to share the parent lock', function (string $kind): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second) use ($kind): void {
+        $voucher = createVoucherForDeletionConcurrency();
+
+        $first->beginTransaction();
+        $reference = createVoucherDeletionReference('voucher_first', $voucher->id, $kind);
+
+        $second->beginTransaction();
+        DB::setDefaultConnection('voucher_second');
+
+        try {
+            expect(app(VoucherCatalog::class)->lockForWalletClaim($voucher->code, $voucher->id, 'user', (string) Str::uuid()))->toBe($voucher->id);
+            expect(createVoucherDeletionReference('voucher_second', $voucher->id, $kind)->exists)->toBeTrue();
+            $second->commit();
+        } finally {
+            DB::setDefaultConnection('voucher_first');
+        }
+
+        $first->commit();
+
+        expect($second->table($reference->getTable())->where('voucher_id', $voucher->id)->count())->toBe(2);
+    });
+})->with(['usage', 'wallet']);
+
+it('rejects malformed voucher reference identities before querying PostgreSQL', function (string $kind): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second) use ($kind): void {
+        expect(fn () => createVoucherDeletionReference('voucher_first', 'not-a-uuid', $kind))->toThrow(ModelNotFoundException::class);
+    });
+})->with(['usage', 'wallet']);
+
+it('invalidates deleted voucher identity only after the outer transaction commits', function (bool $commit): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second) use ($commit): void {
+        $first->setTransactionManager(new DatabaseTransactionsManager);
+        $voucher = createVoucherForDeletionConcurrency();
+        $invalidations = 0;
+        $cache = Mockery::mock(VoucherLookupInvalidation::class);
+        $cache->shouldReceive('forgetIdentity')->with($voucher->code, null, null, 'voucher_first')
+            ->times($commit ? 1 : 0)
+            ->andReturnUsing(function () use (&$invalidations): void {
+                $invalidations++;
+            });
+        app()->instance(VoucherLookupInvalidation::class, $cache);
+
+        $first->beginTransaction();
+        expect($voucher->deleteQuietly())->toBeTrue()
+            ->and($invalidations)->toBe(0);
+
+        if ($commit) {
+            $first->commit();
+        } else {
+            $first->rollBack();
+        }
+
+        expect($invalidations)->toBe($commit ? 1 : 0)
+            ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBe(! $commit);
+    });
+})->with([true, false]);

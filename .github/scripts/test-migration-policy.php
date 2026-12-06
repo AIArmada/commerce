@@ -17,7 +17,10 @@ $cases = [
     [$package, "<?php\n\$table->json('a');\n\$table->json('b');", ['migration.jsonb:2', 'migration.jsonb:3']],
     [$package, '<?php $table->foreignUuid("owner_id")->nullable();', []],
     [$package, '<?php $table->foreignUuid("owner_id")->constrained()->cascadeOnDelete();', ['migration.foreign-key:1', 'migration.foreign-key:1']],
-    [$package, '<?php $table->foreign("owner_id")->references("id")->on("owners");', ['migration.foreign-key:1']],
+    [$package, '<?php $table->foreign("owner_id")->references("id")->on("owners");', ['migration.foreign-key:1', 'migration.foreign-key:1']],
+    [$package, '<?php $table->foreignUuid("owner_id")->references("id")->on("owners");', ['migration.foreign-key:1']],
+    [$package, '<?php $table->foreignUuid("owner_id")->onDelete("cascade");', ['migration.foreign-key:1']],
+    [$package, '<?php $table->foreignUuid("owner_id")->onUpdate("restrict");', ['migration.foreign-key:1']],
     [$package, '<?php $table->foreignUuid("owner_id")->nullOnDelete();', ['migration.foreign-key:1']],
     [$package, '<?php $table->softDeletesTz();', ['migration.soft-delete:1']],
     [$package, '<?php $table->timestampTz("deleted_at")->nullable();', ['migration.soft-delete:1']],
@@ -40,6 +43,9 @@ $cases = [
     [$package, '<?php DB::statement("CREATE TABLE lines (note text DEFAULT \'FOREIGN KEY (order_id)\')");', []],
     [$package, '<?php DB::statement("CREATE TABLE lines (note text /* REFERENCES orders(id) */)");', []],
     [$package, '<?php DB::statement("SELECT * FROM references_table");', []],
+    [$package, '<?php DB::unprepared("CREATE INDEX idx ON lines (order_id); ALTER TABLE lines ADD FOREIGN KEY (order_id) REFERENCES orders(id)");', ['migration.foreign-key:1']],
+    [$package, '<?php DB::unprepared("CREATE TABLE lines (note text); SELECT * FROM references_table");', []],
+    [$package, '<?php DB::unprepared("SELECT * FROM references_table; CREATE TABLE lines (order_id uuid REFERENCES orders(id))");', ['migration.foreign-key:1']],
     [$demo, '<?php DB::statement("CREATE TABLE lines (order_id uuid REFERENCES orders(id))");', []],
 ];
 

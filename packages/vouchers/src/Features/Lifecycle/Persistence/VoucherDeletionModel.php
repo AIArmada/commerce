@@ -36,6 +36,7 @@ abstract class VoucherDeletionModel extends Model
             throw new AuthorizationException('Voucher connection differs from the owner write connection.');
         }
 
+        $transactionLevel = $connection->transactionLevel();
         $connection->beginTransaction();
 
         try {
@@ -57,19 +58,23 @@ abstract class VoucherDeletionModel extends Model
                 return $deleted;
             }
 
-            app(VoucherLookupInvalidation::class)->forgetIdentity(
-                $locked->code,
-                $locked->owner_type,
-                $locked->owner_id === null ? null : (string) $locked->owner_id,
-                $connection->getName() ?? throw new LogicException('Voucher requires a named connection.'),
-            );
+            $connectionName = $connection->getName() ?? throw new LogicException('Voucher requires a named connection.');
+            $code = $locked->code;
+            $ownerType = $locked->owner_type;
+            $ownerId = $locked->owner_id === null ? null : (string) $locked->owner_id;
+
+            $connection->afterCommit(static function () use ($code, $ownerType, $ownerId, $connectionName): void {
+                app(VoucherLookupInvalidation::class)->forgetIdentity($code, $ownerType, $ownerId, $connectionName);
+            });
 
             $connection->commit();
 
             return true;
         } catch (Throwable $exception) {
-            $connection->rollBack();
-            $this->exists = true;
+            if ($connection->transactionLevel() > $transactionLevel) {
+                $connection->rollBack();
+                $this->exists = true;
+            }
 
             throw $exception;
         }

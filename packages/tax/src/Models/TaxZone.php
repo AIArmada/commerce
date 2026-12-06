@@ -278,7 +278,7 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
 
         parent::performDeleteOnModel();
 
-        self::clearResolverCache();
+        $this->getConnection()->afterCommit(self::clearResolverCache(...));
     }
 
     private static function clearResolverCache(): void
