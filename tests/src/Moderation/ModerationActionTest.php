@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Moderation\Actions\DeleteModerationActionsForActionableAction;
 use AIArmada\Moderation\Actions\ManageModerationActorLifecycleAction;
+use AIArmada\Moderation\Actions\RecordModerationAction;
 use AIArmada\Moderation\Enums\ModerationActionType;
 use AIArmada\Moderation\Models\ModerationAction;
 
@@ -123,4 +124,12 @@ test('deletes only moderation actions for the selected target', function (): voi
     app(DeleteModerationActionsForActionableAction::class)->execute($this->actionable);
 
     expect($this->action->fresh())->toBeNull();
+});
+
+test('rejects an unrelated model in moderation writers', function (): void {
+    expect(fn () => app(RecordModerationAction::class)->execute($this->actionable, ModerationActionType::Warn, 'Invalid model', modelClass: User::class))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(DeleteModerationActionsForActionableAction::class)->execute($this->actionable, User::class))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($this->action->fresh())->not->toBeNull();
 });
