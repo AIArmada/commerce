@@ -210,6 +210,7 @@ describe('InventoryLevel', function (): void {
 
     it('decrement reserved', function (): void {
         $level = InventoryLevel::factory()->create([
+            'quantity_on_hand' => 100,
             'quantity_reserved' => 30,
         ]);
 

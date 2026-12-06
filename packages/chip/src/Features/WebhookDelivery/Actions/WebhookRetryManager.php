@@ -62,9 +62,10 @@ class WebhookRetryManager
 
     public function retry(Webhook $webhook): WebhookResult
     {
-        $retryOwner = OwnerContext::resolve();
+        $scopeEnabled = OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled;
+        $retryOwner = $scopeEnabled ? OwnerContext::resolve() : null;
 
-        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
+        if ($scopeEnabled) {
             OwnerContext::assertResolvedOrExplicitGlobal($retryOwner);
         }
 
