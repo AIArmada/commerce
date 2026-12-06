@@ -181,6 +181,7 @@ jobs:
           CHANGED_PHP_FILES: ${{ steps.changed-files.outputs.php_files_files }}
           FULL_SHARDS: '6'
         run: |
+          export CHANGED_FILES=$(jq -cn --argjson inputs "${CHANGED_FILES:-[]}" --argjson php "${CHANGED_PHP_FILES:-[]}" '$inputs + $php | unique')
           scope=$(python3 .github/scripts/resolve-affected-packages.py)
           for key in changed_packages affected_packages affected_test_paths pest_shards; do
             echo "$key=$(jq -c -r --arg key "$key" '.[$key]' <<< "$scope")" >> "$GITHUB_OUTPUT"
