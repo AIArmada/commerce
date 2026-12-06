@@ -2,9 +2,6 @@
   "schema": 1,
   "name": "WebhookDelivery",
   "owns": {
-    "table:webhook_calls": [
-      "AIArmada\\Chip\\Features\\WebhookDelivery\\Actions\\WebhookRetryManager"
-    ],
     "store:chip.webhook_public_keys": [
       "AIArmada\\Chip\\Features\\WebhookDelivery\\Persistence\\CachePublicKey"
     ]

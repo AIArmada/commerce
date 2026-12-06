@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Features\Webhooks\Actions\ProcessWebhookCallAction;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\UnlinkWebhookOrder;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetention;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetries;
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceSignatureValidator;
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile;
@@ -402,4 +403,38 @@ it('retains processing and unrelated provider or owner records', function (): vo
         ->and($retention->delete('provider.status', 'commerce-support.owner', $cutoff, 'all', 'tenant', 'one'))->toBe(1)
         ->and(DB::table('webhook_calls')->where('id', $rows[0])->exists())->toBeFalse()
         ->and(DB::table('webhook_calls')->whereIn('id', array_slice($rows, 1))->count())->toBe(4);
+});
+
+
+it('claims and finishes only an eligible retry for the selected provider and owner', function (): void {
+    config(['commerce-support.owner.enabled' => true]);
+    $id = (int) DB::table('webhook_calls')->insertGetId([
+        'name' => 'provider.status',
+        'url' => 'https://example.test/webhook',
+        'owner_type' => 'tenant',
+        'owner_id' => 'one',
+        'event_type' => 'delivery.updated',
+        'payload' => json_encode(['number' => 3], JSON_THROW_ON_ERROR),
+        'status' => 'failed',
+        'retry_count' => 0,
+    ]);
+    $retries = app(WebhookRetries::class);
+
+    expect($retries->claim('other.status', 'commerce-support.owner', $id, 'tenant', 'one', [1 => 60], 30))->toBeNull()
+        ->and($retries->claim('provider.status', 'commerce-support.owner', $id, 'tenant', 'two', [1 => 60], 30))->toBeNull();
+    $claim = $retries->claim('provider.status', 'commerce-support.owner', $id, 'tenant', 'one', [1 => 60], 30);
+
+    expect($claim)->not->toBeNull()
+        ->and($claim->payload)->toBe(['number' => 3])
+        ->and($claim->eventType)->toBe('delivery.updated')
+        ->and(fn () => $retries->finish($claim, null, null, ['owner_id' => 'two']))->toThrow(InvalidArgumentException::class)
+        ->and($retries->claim('provider.status', 'commerce-support.owner', $id, 'tenant', 'one', [1 => 60], 30))->toBeNull()
+        ->and($retries->finish($claim, null, null))->toBeTrue()
+        ->and($retries->finish($claim, 'error', 'old claim'))->toBeFalse();
+
+    $row = DB::table('webhook_calls')->where('id', $id)->first();
+    expect($row->status)->toBe('processed')
+        ->and($row->claim_token)->toBeNull()
+        ->and($row->retry_count)->toBe(1)
+        ->and($row->owner_id)->toBe('one');
 });

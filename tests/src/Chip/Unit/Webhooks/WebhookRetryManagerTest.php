@@ -7,6 +7,7 @@ use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Webhooks\WebhookEnricher;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetries;
 use AIArmada\Chip\Webhooks\WebhookRouter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ final class FakeDispatchAction extends DispatchChipWebhookAction
 describe('WebhookRetryManager', function (): void {
     beforeEach(function (): void {
         $this->dispatchAction = new FakeDispatchAction;
-        $this->manager = new WebhookRetryManager($this->dispatchAction);
+        $this->manager = new WebhookRetryManager($this->dispatchAction, app(WebhookRetries::class));
     });
 
     describe('shouldRetry', function (): void {
