@@ -7,6 +7,10 @@ use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Contracts\DestinationResolver;
+use AIArmada\Communications\Enums\NotificationFamily;
+use AIArmada\Communications\Enums\NotificationPriority;
+use AIArmada\Communications\Enums\NotificationTrigger;
+use AIArmada\Communications\Features\Inbox\Actions\ManageInboxEntries;
 use AIArmada\Communications\Features\Inbox\Actions\ManageRecipientInboxLifecycle;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Features\RecipientRouting\Actions\ManageRecipientRoutingLifecycle;
@@ -17,6 +21,7 @@ use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceDa
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceWrite;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
+use AIArmada\Communications\Models\Communication;
 use AIArmada\Communications\Platform\RecipientSnapshotRowGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
@@ -332,3 +337,51 @@ it('captures and restores inbox history through bounded batches atomically', fun
         expect(NotificationInbox::forOwner()->where('recipient_id', $recipient->getKey())->count())->toBe(205);
     });
 });
+
+
+it('serializes inbox delivery against account removal in both orders', function (bool $deliveryFirst): void {
+    ExtractionRaceDatabase::run('communications', function (ExtractionRaceDatabase $race) use ($deliveryFirst): void {
+        $user = User::create(['name' => 'Recipient', 'email' => 'inbox-race@example.test', 'password' => 'secret']);
+        $message = OwnerContext::withOwner(null, function (): Communication {
+            $record = (new Communication)->forceFill([
+                'direction' => 'internal',
+                'category' => 'internal',
+                'priority' => 'normal',
+                'purpose' => 'inbox_race',
+                'status' => 'completed',
+            ]);
+            $record->save();
+
+            return $record;
+        });
+
+        $deliver = fn () => OwnerContext::withOwner(null, fn () => app(ManageInboxEntries::class)->create(
+            (clone $user)->setConnection(DB::getDefaultConnection()),
+            (clone $message)->setConnection(DB::getDefaultConnection()),
+            NotificationFamily::SystemAnnouncement,
+            NotificationPriority::Normal,
+            NotificationTrigger::SystemAlert,
+            'Race notification',
+        ));
+        $remove = fn () => OwnerContext::withOwner(null, function () use ($user): void {
+            DB::transaction(function () use ($user): void {
+                $recipient = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+                app(ManageRecipientInboxLifecycle::class)->detach($recipient);
+                DB::table('users')->where('id', $recipient->getKey())->delete();
+            });
+        });
+
+        $race->blocked($deliveryFirst ? $deliver : $remove, $deliveryFirst ? $remove : $deliver);
+
+        $race->onSecond(function () use ($deliveryFirst, $deliver, $remove, $user): void {
+            if ($deliveryFirst) {
+                $remove();
+            } else {
+                expect($deliver)->toThrow(AuthorizationException::class);
+            }
+
+            expect(DB::table('notification_inboxes')->where('recipient_id', $user->getKey())->count())->toBe(0)
+                ->and(DB::table('users')->where('id', $user->getKey())->count())->toBe(0);
+        });
+    });
+})->with([true, false]);

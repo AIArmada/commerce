@@ -20,6 +20,7 @@ use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseTransactionsManager;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -223,3 +224,41 @@ it('enforces the actual migration partial index independently of the action', fu
     DB::setDefaultConnection('membership_second');
     expect($this->createInvitation($attributes)->status)->toBe(InvitationStatus::Pending);
 });
+
+
+it('serializes adding membership against deletion of the member account in both orders', function (bool $addFirst): void {
+    $stale = User::query()->findOrFail($this->userId);
+    $add = function () use ($stale): void {
+        $user = (clone $stale)->setConnection(DB::getDefaultConnection());
+        AddMemberAction::run(TestSubject::query()->findOrFail($this->subjectId), $user, MemberRole::Viewer);
+    };
+    $delete = function (): void {
+        DB::transaction(function (): void {
+            DB::table('users')->where('id', $this->userId)->lockForUpdate()->first();
+            DB::table('test_subject_members')->where('user_id', $this->userId)->delete();
+            DB::table('users')->where('id', $this->userId)->delete();
+        });
+    };
+
+    DB::connection('membership_first')->transaction(function () use ($add, $delete, $addFirst): void {
+        ($addFirst ? $add : $delete)();
+        DB::setDefaultConnection('membership_second');
+
+        try {
+            expect($addFirst ? $delete : $add)->toThrow(QueryException::class, '55P03');
+        } finally {
+            DB::setDefaultConnection('membership_first');
+        }
+    });
+
+    DB::setDefaultConnection('membership_second');
+
+    if ($addFirst) {
+        $delete();
+    } else {
+        expect($add)->toThrow(ModelNotFoundException::class);
+    }
+
+    expect(DB::table('test_subject_members')->where('user_id', $this->userId)->count())->toBe(0)
+        ->and(DB::table('users')->where('id', $this->userId)->count())->toBe(0);
+})->with([true, false]);
