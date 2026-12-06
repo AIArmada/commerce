@@ -13,7 +13,7 @@
 | --- | --- | --- | --- |
 | C01/F03 | Shared connection enforcement in routing update paths; negative independent-connection tests | Implemented; CI pending | Shared canonical connection guard and distinct connection regression |
 | C02/F02 | Typed batch preference ensure/upsert; recipient locking, strict key validation, rollback, query budgets | Implemented; CI pending | Typed write DTO, 100-key reads, veto and query budget tests; benchmark pending |
-| C03/F04 | Bounded full inbox snapshot lifecycle, including paired consumer persistence; credential exclusion | Pending | |
+| C03/F04 | Bounded full inbox snapshot lifecycle, including paired consumer persistence; credential exclusion | Package implementation; host pending | Streaming capture and iterable restore, row locks, delivery locks, 205-row atomicity test |
 | C04/F05 | Remove Filament presentation contracts from Events domain; adapt filament-events, review consumers | Implemented; CI pending | Both state families detached, adapter mappings, isolated no-Filament assertion |
 | C05/F06 | Targeted query budgets, race/rollback and configured-model tests for extracted hot paths | Pending | |
 | C06/F01 | Review package membership deletion/locking protocol and coordinate host restore; upstream change only if justified | Pending | |
@@ -26,3 +26,5 @@ Read the PR description, repository AGENTS.md and active guidelines, current bra
 Synchronized with main 9d81c4696d922adf5cedccfedf473a03a3afa57f (merged #96). C01/C02 changes committed together. No local checkout/Composer/PHPStan/Pest execution available; tests and static checks require exact-head CI. C03–C07 still pending.
 
 C04: found both OccurrenceStatus and RegistrationStatus implementing HasColor, not just the former. Removed direct dependency and both state color methods, moved mapping to filament-events, changed seat-map selection to canonical owner query. Isolated install and adapter tests pending CI; downstream and sibling consumer scan remains open.
+
+C03: canonical snapshot now emits at most 100 rows at a time under locks; restore accepts iterable and buffers at most 100. Canonical inbox delivery validates and locks persisted recipient groups in the same transaction. Consumer must persist bounded batches, validate completeness and own retention; no array-return compatibility adapter. Package regressions committed; CI pending.

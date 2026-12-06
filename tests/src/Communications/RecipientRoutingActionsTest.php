@@ -151,7 +151,15 @@ it('restores validated recipient snapshots under strict mass assignment without 
             $routing = app(ManageRecipientRoutingLifecycle::class);
             $inboxes = app(ManageRecipientInboxLifecycle::class);
             $snapshot = $routing->snapshot($recipient);
-            $inboxSnapshot = $inboxes->snapshot($recipient);
+            $capture = static function (Model $account) use ($inboxes): array {
+                $rows = [];
+                $inboxes->snapshot($account, static function (array $batch) use (&$rows): void {
+                    array_push($rows, ...$batch);
+                });
+
+                return $rows;
+            };
+            $inboxSnapshot = $capture($recipient);
 
             expect($snapshot->destinations)->toHaveCount(1)
                 ->and($snapshot->destinations[0])->not->toHaveKeys(['address', 'external_id'])
@@ -167,7 +175,7 @@ it('restores validated recipient snapshots under strict mass assignment without 
             $inboxes->restore($other, $inboxSnapshot);
             expect($routing->snapshot($other)->basePreference)->toBeNull()
                 ->and($routing->snapshot($other)->destinations)->toBeEmpty()
-                ->and($inboxes->snapshot($other))->toBeEmpty();
+                ->and($capture($other))->toBeEmpty();
 
             $routing->restore($recipient, $snapshot);
             $inboxes->restore($recipient, [...$inboxSnapshot, ...$inboxSnapshot]);
@@ -182,7 +190,7 @@ it('restores validated recipient snapshots under strict mass assignment without 
                 ->and($inbox->fresh()?->title)->toBe('Retained notification')
                 ->and($inbox->fresh()?->read_at)->not->toBeNull()
                 ->and($routing->snapshot($recipient)->destinations)->toHaveCount(1)
-                ->and($inboxes->snapshot($recipient))->toHaveCount(1);
+                ->and($capture($recipient))->toHaveCount(1);
         });
     } finally {
         Model::preventSilentlyDiscardingAttributes($previous);
@@ -278,5 +286,49 @@ it('batches typed preferences with bounded reads and rolls back a vetoed write',
             new RecipientPreferenceWrite($writes[1]->key, new RecipientPreferenceData(locale: 'ms')),
         ]))->toThrow(RuntimeException::class, 'Recipient preference save was cancelled.')
             ->and($created[0]->fresh()?->locale)->toBe('en');
+    });
+});
+
+it('captures and restores inbox history through bounded batches atomically', function (): void {
+    $recipient = User::factory()->create();
+
+    OwnerContext::withOwner(null, function () use ($recipient): void {
+        for ($index = 0; $index < 205; $index++) {
+            $inbox = new NotificationInbox([
+                'family' => 'system_announcement',
+                'priority' => 'normal',
+                'trigger' => 'manual_dispatch',
+                'title' => 'Notification '.$index,
+            ]);
+            $inbox->recipient()->associate($recipient);
+            expect($inbox->save())->toBeTrue();
+        }
+
+        $action = app(ManageRecipientInboxLifecycle::class);
+        $chunks = [];
+        $action->snapshot($recipient, static function (array $batch) use (&$chunks): void {
+            $chunks[] = $batch;
+        });
+        expect(array_map(count(...), $chunks))->toBe([100, 100, 5]);
+
+        $action->detach($recipient);
+        $broken = static function () use ($chunks): Generator {
+            yield from $chunks[0];
+
+            throw new RuntimeException('Snapshot read failed.');
+        };
+
+        expect(fn () => $action->restore($recipient, $broken()))->toThrow(RuntimeException::class, 'Snapshot read failed.')
+            ->and(NotificationInbox::forOwner()->where('recipient_id', $recipient->getKey())->count())->toBe(0);
+
+        $stream = static function () use ($chunks): Generator {
+            foreach ($chunks as $chunk) {
+                yield from $chunk;
+            }
+        };
+        $action->restore($recipient, $stream());
+        $action->restore($recipient, $stream());
+
+        expect(NotificationInbox::forOwner()->where('recipient_id', $recipient->getKey())->count())->toBe(205);
     });
 });

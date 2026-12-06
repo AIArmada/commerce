@@ -396,3 +396,7 @@ resynchronize aggregates.
 ### Recipient preference batches
 
 Use `SaveRecipientPreference::ensureMany()` or `upsertMany()` with a list of `RecipientPreferenceWrite` values (a `RecipientPreferenceKey` and `RecipientPreferenceData` per item). Results follow input order. Duplicate keys are rejected; ensure preserves existing values; upsert changes only supplied data. A recipient is locked once and matching preference rows are loaded in bounded groups, while each changed record retains its normal model lifecycle. A veto rolls back the entire batch. Routing updates require the recipient and routing record to use the same database connection as their canonical models.
+
+### Bounded inbox account lifecycle
+
+`ManageRecipientInboxLifecycle::snapshot($recipient, $consume)` calls a consumer closure with at most 100 rows under the recipient transaction and row locks. Persist each batch to bounded durable storage if retaining it for a deleted account; do not concatenate batches in memory. `restore($recipient, $rows)` accepts an iterable of rows and validates and restores in groups of 100 in one transaction. Incomplete or failing streams must throw so all writes roll back. Account lifecycle callers are responsible for retaining and expiring their durable snapshot references. Canonical inbox delivery locks persisted recipients before inserting, preventing delivery to a concurrently deleted account.
