@@ -19,6 +19,7 @@ use AIArmada\Commerce\Tests\Addressing\ReferenceExportTestCase;
 use AIArmada\Commerce\Tests\AffiliateNetwork\AffiliateNetworkTestCase;
 use AIArmada\Commerce\Tests\Affiliates\AffiliatesTestCase;
 use AIArmada\Commerce\Tests\Affiliates\Engine\AffiliatesEngineTestCase;
+use AIArmada\Commerce\Tests\Chip\ChipContainerTestCase;
 use AIArmada\Commerce\Tests\Communications\Engine\CommunicationsEngineTestCase;
 use AIArmada\Commerce\Tests\CompositeCheckout\CompositeCheckoutTestCase;
 use AIArmada\Commerce\Tests\ContainerTestCase;
@@ -89,10 +90,20 @@ $containerTests = [
     __DIR__ . '/src/Shipping/Unit/Data/TrackingEventDataTest.php',
 ];
 
-$lightweightTests = [...$pureUnitTests, ...$containerTests];
+$chipContainerTests = [
+    __DIR__ . '/src/Chip/Feature/CollectOperationBindingsTest.php',
+    __DIR__ . '/src/Chip/Feature/PackageBootstrapTest.php',
+    __DIR__ . '/src/Chip/Unit/Builders/PurchaseBuilderInterfaceTest.php',
+    __DIR__ . '/src/Chip/Unit/Builders/PurchaseBuilderTest.php',
+    __DIR__ . '/src/Chip/Unit/Clients/ChipCollectClientTest.php',
+    __DIR__ . '/src/Chip/Unit/Clients/ChipSendClientTest.php',
+];
+
+$lightweightTests = [...$pureUnitTests, ...$containerTests, ...$chipContainerTests];
 
 pest()->extend(PHPUnitTestCase::class)->in(...$pureUnitTests);
 pest()->extend(ContainerTestCase::class)->in(...$containerTests);
+pest()->extend(ChipContainerTestCase::class)->in(...$chipContainerTests);
 
 pest()->extend(TestCase::class)->in(
     'src/Ticketing',
