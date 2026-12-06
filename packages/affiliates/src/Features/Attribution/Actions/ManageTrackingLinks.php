@@ -49,15 +49,16 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         }, attempts: 3);
     }
 
-    public function deleteForAffiliate(string $affiliateId, bool $preservePublicLinks = false): void
+    /** @param list<string> $retainedLinkIds */
+    public function deleteForAffiliate(string $affiliateId, bool $preservePublicLinks = false, array $retainedLinkIds = []): void
     {
         $model = new AffiliateLink;
         $this->assertSharedConnection($model);
 
-        $model->getConnection()->transaction(function () use ($affiliateId, $preservePublicLinks): void {
+        $model->getConnection()->transaction(function () use ($affiliateId, $preservePublicLinks, $retainedLinkIds): void {
             app(AffiliateAccessGuard::class)->lockForWrite($affiliateId, spl_object_id((new AffiliateLink)->getConnection()));
 
-            AffiliateLink::query()->where('affiliate_id', $affiliateId)->lockForUpdate()->chunkById(100, function ($links) use ($preservePublicLinks): void {
+            AffiliateLink::query()->where('affiliate_id', $affiliateId)->whereNotIn('id', $retainedLinkIds)->lockForUpdate()->chunkById(100, function ($links) use ($preservePublicLinks): void {
                 foreach ($links as $link) {
                     $this->remove($link, $preservePublicLinks);
                 }
