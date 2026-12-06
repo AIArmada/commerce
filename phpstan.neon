@@ -13,9 +13,6 @@ parameters:
 
     treatPhpDocTypesAsCertain: false
 
-    parallel:
-        maximumNumberOfProcesses: 8
-
     tmpDir: var/cache/phpstan
 
     stubFiles:
