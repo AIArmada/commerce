@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Moderation\Actions\DeleteModerationActionsForActionableAction;
+use AIArmada\Moderation\Actions\ManageModerationActorLifecycleAction;
 use AIArmada\Moderation\Enums\ModerationActionType;
 use AIArmada\Moderation\Models\ModerationAction;
 
@@ -90,4 +92,35 @@ test('filters moderation history by actionable identity', function (): void {
         ->toBe([$this->action->id])
         ->and(ModerationAction::query()->forActionable($this->moderator->getMorphClass(), (string) $this->moderator->getKey())->exists())
         ->toBeFalse();
+});
+
+test('preserves moderation history when the actor is detached and restored', function (): void {
+    $lifecycle = app(ManageModerationActorLifecycleAction::class);
+    $ids = $lifecycle->snapshotForActor($this->moderator);
+
+    expect($ids)->toBe([$this->action->id]);
+
+    $lifecycle->detachActor($this->moderator);
+
+    expect($this->action->fresh()->actioned_by_id)->toBeNull()
+        ->and($this->action->fresh()->reason)->toBe('Inappropriate behavior');
+
+    $lifecycle->restoreActor($this->moderator, $ids);
+    $lifecycle->restoreActor($this->moderator, $ids);
+
+    expect($this->action->fresh()->actioned_by_id)->toBe($this->moderator->id);
+
+    $lifecycle->restoreActor($this->actionable, $ids);
+
+    expect($this->action->fresh()->actioned_by_id)->toBe($this->moderator->id);
+});
+
+test('deletes only moderation actions for the selected target', function (): void {
+    app(DeleteModerationActionsForActionableAction::class)->execute($this->moderator);
+
+    expect($this->action->fresh())->not->toBeNull();
+
+    app(DeleteModerationActionsForActionableAction::class)->execute($this->actionable);
+
+    expect($this->action->fresh())->toBeNull();
 });

@@ -54,7 +54,9 @@ final readonly class ManageVenueSpaceAction
             ])->validate();
 
             $space->fill($attributes);
-            $space->save();
+            if (! $space->save()) {
+                throw new LogicException('Venue space save was rejected.');
+            }
 
             return $space;
         });

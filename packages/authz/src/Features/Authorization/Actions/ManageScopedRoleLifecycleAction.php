@@ -84,7 +84,7 @@ final readonly class ManageScopedRoleLifecycleAction
         $scopeIds = array_values(array_unique(array_column([...$roles, ...$permissions], $teamKey)));
 
         $connection->transaction(function () use ($actor, $roles, $permissions, $scopeIds, $teamKey): void {
-            $scopes = AuthzScope::query()->whereKey($scopeIds)->orderBy('id')->lockForUpdate()->pluck('id')->all();
+            $scopes = AuthzScope::query()->whereKey($scopeIds)->orderBy('id')->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
 
             $this->lockActor($actor);
 
@@ -176,8 +176,8 @@ final readonly class ManageScopedRoleLifecycleAction
     }
 
     /**
-     * @param list<array<string, string>> $rows
-     * @param list<string> $scopes
+     * @param  list<array<string, string>>  $rows
+     * @param  list<string>  $scopes
      */
     private function restoreAssignments(Model $actor, Model $definition, string $table, string $definitionKey, array $rows, array $scopes, string $teamKey): void
     {

@@ -1262,3 +1262,8 @@ $coveringAreas = AddressArea::query()->coveringPoint(48.0, -126.0)->get();
 `withinRadius()` takes meters. `inGeohash()` matches a lowercase prefix of 1 to 12 characters, and `inH3Cell()` finds records in the resolution-9 cell containing the given coordinates. All three scopes also work on `AddressArea`. Geohash and H3 matches represent grid cells. Use `withinRadius()` for a distance cutoff.
 
 `coveringPoint()` includes points on the edge. The boundary action accepts two-dimensional Polygon or MultiPolygon WKT in longitude, latitude order. Pass `null` to clear a boundary. Split shapes that cross the antimeridian before storing them as a multipolygon. The action writes shared reference data and should be called from an authorized administrative or import path.
+
+
+## Primary address reads
+
+`PrimaryAddressReader::attachment($subjectType, $subjectId, $type)` returns the current primary attachment and its address with country and state relationships loaded. `address()` returns the address directly. Both use the current exact owner context and require a canonical, existing addressable identity.

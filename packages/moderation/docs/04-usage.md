@@ -130,3 +130,8 @@ $block->transitionTo(BlockStatus::Lifted, at: CarbonImmutable::now(), liftedBy: 
 ```
 
 Pass the lifting actor to record the `lifted_by` audit columns. Re-activating a lifted block clears the lift attribution. Deleting a blockable expires its active blocks from every owner scope in one transaction using a mass update, so `Block` model events do not fire for that cleanup.
+
+
+## Account lifecycle
+
+Use `ManageModerationActorLifecycleAction` to snapshot action identifiers, detach the actor, and restore still-unassigned actor links under the exact owner context. Detachment preserves the action, target, and audit history. `DeleteModerationActionsForActionableAction` deletes history only for the validated target in that owner context; an optional configured model subclass preserves host model events.
