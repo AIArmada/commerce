@@ -21,6 +21,7 @@ use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Database\Factories\TaxZoneFactory;
 use AIArmada\Tax\Persistence\TaxZoneBuilder;
 use AIArmada\Tax\Persistence\TaxZoneDeletionModel;
+use AIArmada\Tax\Queries\TaxGeographyReferenceLock;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -238,11 +239,6 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
                 }
             }
 
-            if ($zone->state_id !== null && ($zone->country_id === null
-                || ! ModelResolver::stateClass()::query()->whereKey($zone->state_id)->where('country_id', $zone->country_id)->exists())) {
-                throw ValidationException::withMessages(['state_id' => 'The state must belong to the selected addressing country.']);
-            }
-
             if ($zone->exists && $zone->isDirty('country_id') && $zone->areas()->exists()) {
                 throw ValidationException::withMessages(['country_id' => 'Remove area associations before changing the jurisdiction country.']);
             }
@@ -265,6 +261,11 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
         static::saved(static function (): void {
             self::clearResolverCache();
         });
+    }
+
+    protected function lockTaxReferences(): void
+    {
+        TaxGeographyReferenceLock::lockCountryAndState($this->country_id, $this->state_id, $this->getConnectionName());
     }
 
     protected function performDeleteOnModel(): void

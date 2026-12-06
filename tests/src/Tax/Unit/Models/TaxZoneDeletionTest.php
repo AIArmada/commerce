@@ -451,3 +451,26 @@ it('protects tax geography from normal and quiet addressing deletion without dat
     expect($zone->fresh())->not->toBeNull()
         ->and($zone->areas()->whereKey($area->id)->exists())->toBeTrue();
 })->with([false, true]);
+
+it('rejects missing country and state references on normal and quiet tax zone saves without foreign keys', function (bool $quiet): void {
+    config(['tax.owner.enabled' => false]);
+
+    Schema::table((new TaxZone)->getTable(), function (Blueprint $table): void {
+        $table->dropForeign(['country_id']);
+        $table->dropForeign(['state_id']);
+    });
+
+    $zone = new TaxZone([
+        'name' => 'Invalid country',
+        'code' => 'INVALID-GEOGRAPHY',
+        'country_id' => (string) Str::uuid(),
+    ]);
+
+    expect(fn () => $quiet ? $zone->saveQuietly() : $zone->save())->toThrow(ValidationException::class);
+
+    $zone->country_id = TaxGeography::country('MY')->id;
+    $zone->state_id = (string) Str::uuid();
+
+    expect(fn () => $quiet ? $zone->saveQuietly() : $zone->save())->toThrow(ValidationException::class)
+        ->and(TaxZone::query()->where('code', 'INVALID-GEOGRAPHY')->exists())->toBeFalse();
+})->with([false, true]);

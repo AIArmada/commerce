@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -496,6 +498,41 @@ it('rejects rate attachment after a concurrent zone deletion commits', function 
             ->and(TaxZone::query()->whereKey($zone->id)->exists())->toBeFalse()
             ->and(TaxRate::query()->whereKey($rate->id)->exists())->toBeFalse()
             ->and(TaxRate::query()->where('zone_id', $zone->id)->exists())->toBeFalse();
+    } finally {
+        taxPostgresTeardown($context);
+    }
+});
+
+it('holds shared locks on tax geography references until the zone transaction ends', function (): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first, $second] = $context;
+        $country = AddressCountry::factory()->create(['iso2' => 'MY']);
+        $state = State::factory()->create(['country_id' => $country->id, 'country_code' => 'MY']);
+
+        Schema::table((new TaxZone)->getTable(), function (Blueprint $table): void {
+            $table->dropForeign(['country_id']);
+            $table->dropForeign(['state_id']);
+        });
+
+        $first->beginTransaction();
+        $zone = TaxZone::factory()->make(['country_id' => $country->id, 'state_id' => $state->id]);
+        expect($zone->saveQuietly())->toBeTrue();
+
+        DB::setDefaultConnection('tax_pg_second');
+        $second->statement("SET lock_timeout = '500ms'");
+
+        expect(fn () => AddressCountry::query()->whereKey($country->id)->lockForUpdate()->first())
+            ->toThrow(QueryException::class, '55P03')
+            ->and(fn () => State::query()->whereKey($state->id)->lockForUpdate()->first())
+            ->toThrow(QueryException::class, '55P03');
+
+        $first->commit();
+
+        expect(AddressCountry::query()->whereKey($country->id)->lockForUpdate()->first()?->getKey())->toBe($country->id)
+            ->and(State::query()->whereKey($state->id)->lockForUpdate()->first()?->getKey())->toBe($state->id)
+            ->and(TaxZone::query()->whereKey($zone->id)->exists())->toBeTrue();
     } finally {
         taxPostgresTeardown($context);
     }

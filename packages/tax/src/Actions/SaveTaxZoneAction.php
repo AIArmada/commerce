@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Actions;
 
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\TaxGeographyReferenceLock;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Support\Arr;
@@ -62,9 +62,7 @@ final readonly class SaveTaxZoneAction
 
                 $ids = array_values(array_unique($ids));
 
-                if ($ids !== [] && ($record->country_id === null || ModelResolver::areaClass()::query()->whereIn('id', $ids)->where('country_id', $record->country_id)->where('is_active', true)->count() !== count($ids))) {
-                    throw ValidationException::withMessages(['area_ids' => 'Every coverage area must be active and belong to the selected country.']);
-                }
+                TaxGeographyReferenceLock::lockAreas($ids, $record->country_id, $record->getConnectionName());
 
                 if ($record->exists && $record->isDirty('country_id')) {
                     $record->areas()->detach();

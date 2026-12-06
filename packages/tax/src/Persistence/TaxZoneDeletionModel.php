@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Persistence;
 
-use Illuminate\Database\Eloquent\Model;
-
-abstract class TaxZoneDeletionModel extends Model
+abstract class TaxZoneDeletionModel extends TaxModel
 {
     protected function performDeleteOnModel(): void
     {
