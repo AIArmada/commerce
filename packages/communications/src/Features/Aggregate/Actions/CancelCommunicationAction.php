@@ -8,14 +8,20 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Events\CommunicationCancelled;
+use AIArmada\Communications\Features\Aggregate\Api\CommunicationCancellation;
 use AIArmada\Communications\Features\Delivery\Api\ScheduledDeliveryLifecycle;
 use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 
-final class CancelCommunicationAction
+final class CancelCommunicationAction implements CommunicationCancellation
 {
     public function __construct(private readonly ScheduledDeliveryLifecycle $deliveries) {}
+
+    public function cancel(string $communicationId, ?string $reason = null): void
+    {
+        $this->handle($communicationId, $reason);
+    }
 
     public function handle(string $communicationId, ?string $reason = null): Communication
     {

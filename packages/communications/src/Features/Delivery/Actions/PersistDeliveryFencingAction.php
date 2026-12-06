@@ -11,6 +11,7 @@ use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 /**
  * Persists fenced delivery transitions inside the caller's existing row locks
@@ -26,14 +27,18 @@ final readonly class PersistDeliveryFencingAction
         $metadata = is_array($attempt->metadata) ? $attempt->metadata : [];
         $metadata[self::metadataKey()] = $frozen;
         $attempt->metadata = $metadata;
-        $attempt->save();
+        if (! $attempt->save()) {
+            throw new RuntimeException('Attempt persistence was cancelled.');
+        }
     }
 
     /** @param array<string, mixed> $metadata */
     public function recordAttemptMetadata(CommunicationAttempt $attempt, array $metadata): void
     {
         $attempt->metadata = $metadata;
-        $attempt->save();
+        if (! $attempt->save()) {
+            throw new RuntimeException('Attempt persistence was cancelled.');
+        }
     }
 
     public function recordFailure(CommunicationAttempt $attempt, string $message, ?string $code): void
@@ -41,7 +46,9 @@ final readonly class PersistDeliveryFencingAction
         $attempt->failed_at = CarbonImmutable::now();
         $attempt->failure_code = $code;
         $attempt->failure_message = mb_substr($message, 0, 2000);
-        $attempt->save();
+        if (! $attempt->save()) {
+            throw new RuntimeException('Attempt persistence was cancelled.');
+        }
     }
 
     /** @param array<string, mixed> $result */
