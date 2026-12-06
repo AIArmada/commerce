@@ -28,3 +28,5 @@ Temporary tracking for the complete implementation contract in this branch's pul
 - W5-C3: moved ticket commission recording to optional Events commerce action; preserves frozen commercial attribution and deterministic minor-unit allocation, adds exact order type, shared connection and locked paid order/registration/line checks. Host adapter retains its API. Verification pending.
 
 - W5-C3: package reversal returns explicit reversed/deferred/missing outcome; validates canonical order type and ticket origin as well as existing registration/order snapshot checks. Ilmu360 retains effect receipt persistence. Verification pending.
+
+- W5-C4: reused RegistrationMode/PricingMode enums; platform policy rejects non-free walk-in and invalid configured pricing mode without fallback. Host catalog/presentation gating remains distinct. Added mode policy tests. Verification pending.
