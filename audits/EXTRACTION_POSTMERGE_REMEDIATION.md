@@ -36,3 +36,7 @@ C05/C06: added bidirectional independent PostgreSQL connection regressions for m
 ### Follow-up CI remediation
 - Corrected collection generics and dynamic Eloquent class inference in inbox delivery, validating every supplied reference before deduplication.
 - Inbox restore now rejects an occupied ID belonging to a different recipient; added regression coverage. Exact-head rerun required.
+
+### Exact-head static remediation (2026-12-07)
+- Run [47684439143](https://github.com/AIArmada/commerce/actions/runs/47684439143) at `4f408ffe72ad25b2b4046e2b99a8dbd3b8ab8a55`: Rector passed; PHPStan failed on dynamic `forOwner()` and cloned builder inference in ManageInboxEntries (lines 283/299); Pint reported two style issues. Replaced dynamic scope dispatch with the typed canonical OwnerQuery helper and explicit configured owner columns, following ResolveOwnedModelOrFailAction; retained exact-owner and lock checks. Fixed StateConfig import and anonymous-class formatting. New exact-head verification required; no acceptance gates closed.
+- #98 and downstream #17 remain open; #88 remains open. Their unmerged changes are not credited as fresh-schema evidence. No duplicate migration scanner introduced.

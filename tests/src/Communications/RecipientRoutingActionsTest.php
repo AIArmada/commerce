@@ -95,8 +95,7 @@ it('preserves manually managed email destinations when synchronizing account ema
 
 it('normalizes integer owner keys without accepting missing or foreign owner identity', function (): void {
     $recipient = User::factory()->create();
-    $owner = new class extends Model
-    {
+    $owner = new class extends Model {
         protected $keyType = 'int';
 
         public function getMorphClass(): string

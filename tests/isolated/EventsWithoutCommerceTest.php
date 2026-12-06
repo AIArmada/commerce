@@ -30,6 +30,7 @@ use Composer\InstalledVersions;
 use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\TestCase;
 use RuntimeException;
+use Spatie\ModelStates\StateConfig;
 
 final class EventsWithoutCommerceTest extends TestCase
 {
@@ -71,8 +72,8 @@ final class EventsWithoutCommerceTest extends TestCase
         self::assertFalse(interface_exists('Filament\\Support\\Contracts\\HasColor'));
         self::assertArrayHasKey('published', OccurrenceStatus::options());
         self::assertArrayHasKey('confirmed', RegistrationStatus::options());
-        self::assertInstanceOf(\Spatie\ModelStates\StateConfig::class, OccurrenceStatus::config());
-        self::assertInstanceOf(\Spatie\ModelStates\StateConfig::class, RegistrationStatus::config());
+        self::assertInstanceOf(StateConfig::class, OccurrenceStatus::config());
+        self::assertInstanceOf(StateConfig::class, RegistrationStatus::config());
     }
 
     public function test_core_event_services_resolve_without_optional_commerce(): void

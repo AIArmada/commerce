@@ -6,6 +6,8 @@ namespace AIArmada\Communications\Features\Inbox\Actions;
 
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Communications\Contracts\PayloadRedactor;
 use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Enums\NotificationPriority;
@@ -280,7 +282,13 @@ final class ManageInboxEntries
                             sprintf('%s requires an owner context or explicit global context.', $modelClass),
                         );
 
-                        $query = $query->forOwner($owner, includeGlobal: false);
+                        $query = OwnerQuery::applyToEloquentBuilder(
+                            $query->withoutGlobalScope(OwnerScope::class),
+                            $owner,
+                            false,
+                            $config->ownerTypeColumn,
+                            $config->ownerIdColumn,
+                        );
                     } elseif (! $lock) {
                         return;
                     }
