@@ -110,11 +110,11 @@ it('catalog preview renders the program snapshot subjects', function (): void {
         ->and($html)->toContain('0 subject(s)');
 });
 
-it('batch page exposes a settlement export action', function (): void {
+it('batch page exposes settlement export and scheduled sweep actions', function (): void {
     $actions = adapterPageHeaderActions(PayoutBatchPage::class);
     $names = array_map(fn ($action): string => $action->getName(), $actions);
 
-    expect($names)->toContain('export_settlement');
+    expect($names)->toContain('export_settlement', 'scheduled_sweep');
 });
 
 it('tax document infolist shows the document currency', function (): void {
@@ -125,34 +125,20 @@ it('tax document infolist shows the document currency', function (): void {
     expect($schema->getComponent('currency'))->not->toBeNull();
 });
 
-it('program form exposes the program currency', function (): void {
-    $schema = AffiliateProgramResource::form(
+it('exposes program currency in the form, table, and infolist', function (): void {
+    $form = AffiliateProgramResource::form(
+        Schema::make(new AdapterOperationsHostComponent)->model(AffiliateProgram::class)->statePath('data')
+    );
+    $table = AffiliateProgramResource::table(Table::make(new AdapterOperationsTableHost));
+    $infolist = AffiliateProgramInfolist::configure(
         Schema::make(new AdapterOperationsHostComponent)->model(AffiliateProgram::class)->statePath('data')
     );
 
-    expect($schema->getComponent('currency'))->not->toBeNull();
-});
-
-it('program table shows the program currency', function (): void {
-    $table = AffiliateProgramResource::table(Table::make(new AdapterOperationsTableHost));
     $names = array_map(fn ($column): string => $column->getName(), $table->getColumns());
 
-    expect($names)->toContain('currency');
-});
-
-it('program infolist shows the program currency', function (): void {
-    $schema = AffiliateProgramInfolist::configure(
-        Schema::make(new AdapterOperationsHostComponent)->model(AffiliateProgram::class)->statePath('data')
-    );
-
-    expect($schema->getComponent('currency'))->not->toBeNull();
-});
-
-it('batch page exposes a scheduled sweep action', function (): void {
-    $actions = adapterPageHeaderActions(PayoutBatchPage::class);
-    $names = array_map(fn ($action): string => $action->getName(), $actions);
-
-    expect($names)->toContain('scheduled_sweep');
+    expect($form->getComponent('currency'))->not->toBeNull()
+        ->and($names)->toContain('currency')
+        ->and($infolist->getComponent('currency'))->not->toBeNull();
 });
 
 function adapterSweepAffiliate(): Affiliate
@@ -223,36 +209,24 @@ it('sweep respects the affiliate filter and minimum floor', function (): void {
         ->and($floored['skipped'])->toBe(0);
 });
 
-it('payout settings page exposes minimum form components', function (): void {
+it('payout settings page exposes minimum form components and save action', function (): void {
     $page = new ManageAffiliatePayoutSettings('payout-settings-form-test');
     $schema = $page->form(Schema::make(new AdapterOperationsHostComponent)->statePath('data'));
 
     expect($schema->getComponent('minimum_amount'))->not->toBeNull()
-        ->and($schema->getComponent('minimum_amounts_by_currency'))->not->toBeNull();
+        ->and($schema->getComponent('minimum_amounts_by_currency'))->not->toBeNull()
+        ->and(array_map(fn ($action): string => $action->getName(), adapterPageHeaderActions(ManageAffiliatePayoutSettings::class)))->toContain('save');
 });
 
-it('payout settings page exposes a save header action', function (): void {
-    $actions = adapterPageHeaderActions(ManageAffiliatePayoutSettings::class);
-    $names = array_map(fn ($action): string => $action->getName(), $actions);
-
-    expect($names)->toContain('save');
-});
-
-it('bonus settings page exposes all four bonus sections', function (): void {
+it('bonus settings page exposes all four bonus sections and save action', function (): void {
     $page = new ManageAffiliateBonusSettings('bonus-settings-form-test');
     $schema = $page->form(Schema::make(new AdapterOperationsHostComponent)->statePath('data'));
 
     expect($schema->getComponent('top_performer_positions'))->not->toBeNull()
         ->and($schema->getComponent('recruitment_bonus_per_recruit'))->not->toBeNull()
         ->and($schema->getComponent('consistency_min_weeks'))->not->toBeNull()
-        ->and($schema->getComponent('growth_min_growth_percent'))->not->toBeNull();
-});
-
-it('bonus settings page exposes a save header action', function (): void {
-    $actions = adapterPageHeaderActions(ManageAffiliateBonusSettings::class);
-    $names = array_map(fn ($action): string => $action->getName(), $actions);
-
-    expect($names)->toContain('save');
+        ->and($schema->getComponent('growth_min_growth_percent'))->not->toBeNull()
+        ->and(array_map(fn ($action): string => $action->getName(), adapterPageHeaderActions(ManageAffiliateBonusSettings::class)))->toContain('save');
 });
 
 it('bonuses page exposes month preview and award actions', function (): void {

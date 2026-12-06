@@ -108,29 +108,6 @@ it('generates a slug when the slug input is blank', function (): void {
     expect($session->slug)->toBe('workshop-c');
 });
 
-it('uniquifies duplicate session slugs within the event', function (): void {
-    $first = app(CreateEventSessionAction::class)->handle(
-        $this->occurrence,
-        [
-            'title' => 'Keynote',
-            'starts_at' => '2026-07-01 09:00:00',
-            'ends_at' => '2026-07-01 10:00:00',
-        ],
-    );
-
-    $second = app(CreateEventSessionAction::class)->handle(
-        $this->occurrence,
-        [
-            'title' => 'Keynote',
-            'starts_at' => '2026-07-01 11:00:00',
-            'ends_at' => '2026-07-01 12:00:00',
-        ],
-    );
-
-    expect($first->slug)->toBe('keynote')
-        ->and($second->slug)->toBe('keynote-2');
-});
-
 it('increments suffixes across repeated session title collisions', function (): void {
     $action = app(CreateEventSessionAction::class);
 

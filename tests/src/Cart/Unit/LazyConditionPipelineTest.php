@@ -17,29 +17,7 @@ use AIArmada\Cart\Services\CartConditionResolver;
 use AIArmada\Cart\Services\CartFactory;
 use Tests\Support\Cart\InMemoryStorage;
 
-it('returns correct subtotal with lazy evaluation', function (): void {
-    $storage = new InMemoryStorage;
-    $cart = new Cart($storage, 'test-lazy-pipeline', events: null);
-    $cart->add('item1', 'Product 1', 1000, 2);
-
-    $context = ConditionPipelineContext::fromCart($cart);
-    $pipeline = new LazyConditionPipeline($context);
-
-    expect($pipeline->getSubtotal())->toBe(2000);
-});
-
-it('returns correct total with lazy evaluation', function (): void {
-    $storage = new InMemoryStorage;
-    $cart = new Cart($storage, 'test-lazy-pipeline', events: null);
-    $cart->add('item1', 'Product 1', 1000, 2);
-
-    $context = ConditionPipelineContext::fromCart($cart);
-    $pipeline = new LazyConditionPipeline($context);
-
-    expect($pipeline->getTotal())->toBe(2000);
-});
-
-it('memoizes subtotal results', function (): void {
+it('memoizes subtotal and computes the correct total', function (): void {
     $storage = new InMemoryStorage;
     $cart = new Cart($storage, 'test-lazy-pipeline', events: null);
     $cart->add('item1', 'Product 1', 1000, 2);
@@ -54,6 +32,7 @@ it('memoizes subtotal results', function (): void {
     expect($subtotal1)->toBe(2000);
     expect($subtotal2)->toBe(2000);
     expect($pipeline->isCached())->toBeTrue();
+    expect($pipeline->getTotal())->toBe(2000);
 });
 
 it('invalidates cache when called', function (): void {

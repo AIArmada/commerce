@@ -34,7 +34,7 @@ it('renders the storefront Signals tracker for the active demo owner', function 
         ->assertNotFound();
 });
 
-it('returns 404 when viewing a single-product checkout for another owner', function (): void {
+it('returns 404 when viewing or posting a single-product checkout for another owner', function (): void {
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
 
@@ -51,21 +51,6 @@ it('returns 404 when viewing a single-product checkout for another owner', funct
     $this->withSession(['demo_owner_id' => $ownerB->id])
         ->get('/checkout/single/' . $productA->slug)
         ->assertNotFound();
-});
-
-it('returns 404 when posting checkout for a product_id belonging to another owner', function (): void {
-    $ownerA = User::factory()->create();
-    $ownerB = User::factory()->create();
-
-    $productA = OwnerContext::withOwner($ownerA, function (): Product {
-        return Product::create([
-            'name' => 'Nike Air Jordan 1',
-            'sku' => 'AJ1-001',
-            'price' => 45900,
-            'currency' => 'MYR',
-            'status' => ProductStatus::Active,
-        ]);
-    });
 
     $this->withSession(['demo_owner_id' => $ownerB->id])
         ->post('/checkout/single', [

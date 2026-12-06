@@ -36,8 +36,8 @@ it('resolves free-text geography to canonical country state and city ids', funct
         'city' => ' new york city ',
     ]);
 
-    expect($address->countryId)->not->toBeNull()
-        ->and($address->stateId)->not->toBeNull()
+    expect($address->countryId)->toBe($this->city->country_id)
+        ->and($address->stateId)->toBe($this->city->state_id)
         ->and($address->cityId)->toBe($this->city->getKey())
         ->and($address->country)->toBe('United States')
         ->and($address->state)->toBe('New York')
@@ -52,7 +52,7 @@ it('resolves a country name before resolving its free-text geography', function 
         'city' => 'New York City',
     ]);
 
-    expect($address->countryId)->not->toBeNull()
+    expect($address->countryId)->toBe($this->city->country_id)
         ->and($address->cityId)->toBe($this->city->getKey())
         ->and($address->countryCode)->toBe('US');
 });

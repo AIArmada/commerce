@@ -3,21 +3,17 @@
 declare(strict_types=1);
 
 use AIArmada\FilamentPromotions\FilamentPromotionsPlugin;
+use AIArmada\FilamentPromotions\Resources\PromotionResource;
+use AIArmada\FilamentPromotions\Widgets\PromotionStatsWidget;
+use Filament\Panel;
 
-describe('FilamentPromotionsPlugin', function (): void {
-    describe('make', function (): void {
-        it('creates plugin instance', function (): void {
-            $plugin = FilamentPromotionsPlugin::make();
+it('registers the promotions resource and statistics widget', function (): void {
+    $plugin = FilamentPromotionsPlugin::make();
 
-            expect($plugin)->toBeInstanceOf(FilamentPromotionsPlugin::class);
-        });
-    });
+    $panel = Panel::make()->id('promotions-test');
+    $plugin->register($panel);
 
-    describe('getId', function (): void {
-        it('returns correct id', function (): void {
-            $plugin = FilamentPromotionsPlugin::make();
-
-            expect($plugin->getId())->toBe('filament-promotions');
-        });
-    });
+    expect($plugin->getId())->toBe('filament-promotions')
+        ->and($panel->getResources())->toContain(PromotionResource::class)
+        ->and($panel->getWidgets())->toContain(PromotionStatsWidget::class);
 });

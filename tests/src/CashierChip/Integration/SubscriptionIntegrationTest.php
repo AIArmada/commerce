@@ -16,21 +16,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 uses(CashierChipTestCase::class);
 
 describe('SubscriptionIntegration', function (): void {
-    it('can swap single price', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_swap_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create([
-            'chip_price' => 'price_old',
-            'chip_status' => SubscriptionStatus::Active,
-        ]);
-        SubscriptionItem::factory()->for($subscription)->create([
-            'chip_price' => 'price_old',
-        ]);
-
-        $subscription->swap('price_new');
-
-        $this->assertEquals('price_new', $subscription->fresh()->chip_price);
-    });
-
     it('can swap multiple prices', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_swap_multi_123']);
         $subscription = Subscription::factory()->for($user, 'owner')->create([
@@ -65,7 +50,7 @@ describe('SubscriptionIntegration', function (): void {
         $subscription->swap([]);
     })->throws(InvalidArgumentException::class);
 
-    it('swap clears ends at', function (): void {
+    it('swaps a single price and clears ends at', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_swap_ends_123']);
         $subscription = Subscription::factory()->for($user, 'owner')->create([
             'chip_price' => 'price_old',
@@ -78,6 +63,7 @@ describe('SubscriptionIntegration', function (): void {
 
         $subscription->swap('price_new');
 
+        $this->assertEquals('price_new', $subscription->fresh()->chip_price);
         $this->assertNull($subscription->fresh()->ends_at);
     });
 
@@ -242,15 +228,6 @@ describe('SubscriptionIntegration', function (): void {
         $this->assertTrue($subscription->hasDiscount());
     });
 
-    it('no discount', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_no_discount_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create([
-            'coupon_id' => null,
-        ]);
-
-        $this->assertFalse($subscription->hasDiscount());
-    });
-
     it('has product', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_prod_123']);
         $subscription = Subscription::factory()->for($user, 'owner')->create();
@@ -311,13 +288,15 @@ describe('SubscriptionIntegration', function (): void {
         $this->assertInstanceOf(Discount::class, $discount);
     });
 
-    it('discount returns null without coupon', function (): void {
+    it('reports no discount or discount entries without a coupon', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_discount_null_123']);
         $subscription = Subscription::factory()->for($user, 'owner')->create([
             'coupon_id' => null,
         ]);
 
+        $this->assertFalse($subscription->hasDiscount());
         $this->assertNull($subscription->discount());
+        $this->assertCount(0, $subscription->discounts());
     });
 
     it('discounts returns collection', function (): void {
@@ -330,15 +309,6 @@ describe('SubscriptionIntegration', function (): void {
         $discounts = $subscription->discounts();
 
         $this->assertCount(1, $discounts);
-    });
-
-    it('discounts returns empty without coupon', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_discounts_empty_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create([
-            'coupon_id' => null,
-        ]);
-
-        $this->assertCount(0, $subscription->discounts());
     });
 
     it('remove discount', function (): void {
@@ -397,11 +367,13 @@ describe('SubscriptionIntegration', function (): void {
         $this->assertEquals(1, Subscription::query()->paused()->count());
     });
 
-    it('invoices returns empty collection', function (): void {
+    it('returns empty invoice and payment history', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_invoices_123']);
         $subscription = Subscription::factory()->for($user, 'owner')->create();
 
         $this->assertCount(0, $subscription->invoices());
+        $this->assertNull($subscription->latestInvoice());
+        $this->assertNull($subscription->latestPayment());
     });
 
     it('upcoming invoice returns null when canceled', function (): void {
@@ -411,20 +383,6 @@ describe('SubscriptionIntegration', function (): void {
         ]);
 
         $this->assertNull($subscription->upcomingInvoice());
-    });
-
-    it('latest invoice returns null', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_latest_invoice_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create();
-
-        $this->assertNull($subscription->latestInvoice());
-    });
-
-    it('latest payment returns null', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_latest_payment_123']);
-        $subscription = Subscription::factory()->for($user, 'owner')->create();
-
-        $this->assertNull($subscription->latestPayment());
     });
 
     it('builds payment and invoice history from completed renewal attempts', function (): void {

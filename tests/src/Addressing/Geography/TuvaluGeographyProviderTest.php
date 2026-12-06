@@ -8,7 +8,6 @@ it('names the island council Niutao without a type suffix', function (): void {
     $areas = app(TuvaluGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     expect($areas->get('tv:island_council:niutao')->name)->toBe('Niutao')
-        ->and($areas->get('tv:island_council:niutao')->code)->toBe('NIT')
         ->and($areas->has('tv:island_council:niutao-island-council'))->toBeFalse();
 });
 

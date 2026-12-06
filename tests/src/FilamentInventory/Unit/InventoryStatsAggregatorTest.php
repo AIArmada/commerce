@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwner;
-use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwnerResolver;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentInventory\Queries\InventoryStatsAggregator;
 use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
@@ -111,6 +111,20 @@ it('returns overview stats including active locations and allocations', function
     expect($stats['total_on_hand'])->toBe(23);
     expect($stats['total_reserved'])->toBe(6);
     expect($stats['active_allocations'])->toBe(1);
+
+    $widgetStats = $aggregator->getOverviewStats();
+
+    expect($widgetStats)->toMatchArray([
+        'active_locations' => 1,
+        'total_skus' => 2,
+        'total_on_hand' => 23,
+        'total_reserved' => 6,
+        'total_available' => 17,
+        'low_stock_count' => 1,
+    ]);
+
+    expect($aggregator->lowInventoryCount())->toBe(1);
+    expect($aggregator->outOfStockCount())->toBe(0);
 });
 
 it('summarizes movement stats over a period', function (): void {
@@ -123,26 +137,6 @@ it('summarizes movement stats over a period', function (): void {
     expect($stats['transfers'])->toBe(2);
     expect($stats['adjustments'])->toBe(1);
     expect($stats['total'])->toBe(4);
-});
-
-it('counts low and out-of-stock items using thresholds', function (): void {
-    $aggregator = app(InventoryStatsAggregator::class);
-
-    expect($aggregator->lowInventoryCount())->toBe(1);
-    expect($aggregator->outOfStockCount())->toBe(0);
-});
-
-it('builds cached overview widget stats', function (): void {
-    $aggregator = app(InventoryStatsAggregator::class);
-
-    $stats = $aggregator->getOverviewStats();
-
-    expect($stats['active_locations'])->toBe(1);
-    expect($stats['total_skus'])->toBe(2);
-    expect($stats['total_on_hand'])->toBe(23);
-    expect($stats['total_reserved'])->toBe(6);
-    expect($stats['total_available'])->toBe(17);
-    expect($stats['low_stock_count'])->toBe(1);
 });
 
 it('counts distinct skus under owner-scoped location relations without SQL alias errors', function (): void {
@@ -192,10 +186,11 @@ it('counts distinct skus under owner-scoped location relations without SQL alias
         ]);
     });
 
-    app()->bind(OwnerResolverInterface::class, fn () => new TestOwnerResolver($ownerA));
+    app()->bind(OwnerResolverInterface::class, fn () => new FixedOwnerResolver($ownerA));
 
     $stats = app(InventoryStatsAggregator::class)->getOverviewStats();
 
-    expect($stats['active_locations'])->toBeGreaterThanOrEqual(1)
-        ->and($stats['total_skus'])->toBe(1);
+    expect($stats['active_locations'])->toBe(1)
+        ->and($stats['total_skus'])->toBe(1)
+        ->and($stats['total_on_hand'])->toBe(11);
 });

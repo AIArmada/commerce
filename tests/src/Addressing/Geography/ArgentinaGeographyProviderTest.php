@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Argentina\ArgentinaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 24 provinces/CABA with 529 departments under L1 parents', function (): void {
+it('ships 24 provinces/CABA and 529 departments with canonical names and retired slugs', function (): void {
     $areas = app(ArgentinaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
@@ -20,11 +20,6 @@ it('ships 24 provinces/CABA with 529 departments under L1 parents', function ():
         ->and($byId->get('ar:province:buenos-aires')->code)->toBe('B')
         ->and($byId->get('ar:city:autonomous-city-of-buenos-aires')->code)->toBe('C')
         ->and($byId->get('ar:province:corrientes')->code)->toBe('W');
-});
-
-it('pins the B19 renames with old slugs retired', function (): void {
-    $areas = app(ArgentinaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('ar:department:juan-martin-de-pueyrredon')->name)->toBe('Juan Martín de Pueyrredón')
         ->and($byId->has('ar:department:la-capital-san-luis'))->toBeFalse()

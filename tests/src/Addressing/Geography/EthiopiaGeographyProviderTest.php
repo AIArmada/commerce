@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Ethiopia\EthiopiaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 14 regions with 124 zones on the current scheme', function (): void {
+it('ships 14 regions and 124 zones with verified names, counts and exclusions', function (): void {
     $areas = app(EthiopiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -26,11 +26,6 @@ it('ships 14 regions with 124 zones on the current scheme', function (): void {
         ->and($l2->where('parentSourceId', 'et:region:south-ethiopia'))->toHaveCount(12)
         ->and($l2->where('parentSourceId', 'et:region:southwest-ethiopia'))->toHaveCount(6)
         ->and($l2->where('parentSourceId', 'et:region:tigray'))->toHaveCount(7);
-});
-
-it('pins the B14 renames and drops against WP zone list plus region articles', function (): void {
-    $areas = app(EthiopiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('et:zone:borana')->name)->toBe('Borena')
         ->and($byId->get('et:zone:west-haraghe')->name)->toBe('West Hararghe')

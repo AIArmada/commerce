@@ -13,7 +13,7 @@ use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrderFromCart;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use Tests\Support\Cart\InMemoryStorage;
 
-it('folds line tax and cart tax into the order aggregate without grand total drift', function (): void {
+it('preserves aggregate tax through order creation, payment, invoice and receipt', function (): void {
     $cart = new Cart(new InMemoryStorage, 'tax-aggregate-cart');
     $cart->add('11111111-1111-4111-8111-000000000001', 'Taxed Item', 100.00, 1);
     $cart->addItemCondition('11111111-1111-4111-8111-000000000001', new CartCondition(
@@ -32,20 +32,6 @@ it('folds line tax and cart tax into the order aggregate without grand total dri
         ->and($order->items()->firstOrFail()->unit_price)->toBe(10000)
         ->and($order->items()->firstOrFail()->tax_amount)->toBe(600)
         ->and($order->subtotal - $order->discount_total + $order->tax_total + $order->shipping_total)->toBe($order->grand_total);
-});
-
-it('issues a paid invoice and receipt with the taxed line intact', function (): void {
-    $cart = new Cart(new InMemoryStorage, 'tax-document-cart');
-    $cart->add('11111111-1111-4111-8111-000000000001', 'Taxed Item', 100.00, 1);
-    $cart->addItemCondition('11111111-1111-4111-8111-000000000001', new CartCondition(
-        name: 'Line Tax',
-        type: 'tax',
-        target: 'cart@cart_subtotal/aggregate',
-        value: '+6%',
-    ));
-    $cart->addTax('Cart Tax', '+6%');
-
-    $order = (new CreateOrderFromCart(new CreateOrder))->execute($cart, User::factory()->create());
 
     app(RegisterOrderPayment::class)->execute($order, 'txn-tax-aggregate', 'chip', $order->grand_total);
 

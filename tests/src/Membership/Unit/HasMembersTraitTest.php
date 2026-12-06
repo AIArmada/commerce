@@ -30,15 +30,9 @@ beforeEach(function (): void {
     ]);
 });
 
-it('provides members relationship', function (): void {
+it('provides the three membership relationships', function (): void {
     expect($this->subject->members())->toBeInstanceOf(BelongsToMany::class);
-});
-
-it('provides applications relationship', function (): void {
     expect($this->subject->applications())->toBeInstanceOf(MorphMany::class);
-});
-
-it('provides invitations relationship', function (): void {
     expect($this->subject->invitations())->toBeInstanceOf(MorphMany::class);
 });
 

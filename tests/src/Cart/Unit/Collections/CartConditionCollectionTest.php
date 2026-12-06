@@ -6,7 +6,7 @@ use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionTarget;
 
-it('can add conditions to collection', function (): void {
+it('adds, retrieves and removes a condition', function (): void {
     $collection = new CartConditionCollection;
 
     $condition = new CartCondition(
@@ -21,6 +21,10 @@ it('can add conditions to collection', function (): void {
     expect($collection->count())->toBe(1);
     expect($collection->hasCondition('Test Condition'))->toBeTrue();
     expect($collection->getCondition('Test Condition'))->toBe($condition);
+
+    $collection = $collection->removeCondition('Test Condition');
+
+    expect($collection->hasCondition('Test Condition'))->toBeFalse();
 });
 
 it('can filter conditions by type', function (): void {
@@ -53,32 +57,25 @@ it('can filter conditions by target', function (): void {
     expect($subtotalConditions->first())->toBe($subtotalCondition);
 });
 
-it('can get only discount conditions', function (): void {
+it('filters discounts and charges and detects their presence', function (): void {
     $collection = new CartConditionCollection;
+    expect($collection->hasDiscounts())->toBeFalse();
+    expect($collection->hasCharges())->toBeFalse();
 
     $discount = new CartCondition('Discount', 'discount', 'cart@cart_subtotal/aggregate', '-10%');
     $charge = new CartCondition('Charge', 'fee', 'cart@cart_subtotal/aggregate', '+5');
 
     $collection->addCondition($discount);
+    expect($collection->hasDiscounts())->toBeTrue();
+    expect($collection->hasCharges())->toBeFalse();
     $collection->addCondition($charge);
 
     $discounts = $collection->discounts();
     expect($discounts->count())->toBe(1);
     expect($discounts->first())->toBe($discount);
-});
-
-it('can get only charge conditions', function (): void {
-    $collection = new CartConditionCollection;
-
-    $discount = new CartCondition('Discount', 'discount', 'cart@cart_subtotal/aggregate', '-10%');
-    $charge = new CartCondition('Charge', 'fee', 'cart@cart_subtotal/aggregate', '+5');
-
-    $collection->addCondition($discount);
-    $collection->addCondition($charge);
-
-    $charges = $collection->charges();
-    expect($charges->count())->toBe(1);
-    expect($charges->first())->toBe($charge);
+    expect($collection->hasCharges())->toBeTrue();
+    expect($collection->charges()->count())->toBe(1);
+    expect($collection->charges()->first())->toBe($charge);
 });
 
 it('can apply all conditions to a value', function (): void {
@@ -100,7 +97,6 @@ it('can create collection from array', function (): void {
             'name' => 'Discount',
             'type' => 'discount',
             'target' => 'cart@cart_subtotal/aggregate',
-            'target_definition' => conditionTargetDefinition('cart@cart_subtotal/aggregate'),
             'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
             'value' => '-10%',
         ],
@@ -108,7 +104,6 @@ it('can create collection from array', function (): void {
             'name' => 'Tax',
             'type' => 'tax',
             'target' => 'cart@cart_subtotal/aggregate',
-            'target_definition' => conditionTargetDefinition('cart@cart_subtotal/aggregate'),
             'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
             'value' => '8%',
         ],
@@ -160,19 +155,6 @@ it('can group conditions by type', function (): void {
     expect($grouped->has('tax'))->toBeTrue();
     expect($grouped->get('discount')->count())->toBe(2);
     expect($grouped->get('tax')->count())->toBe(1);
-});
-
-it('can remove conditions', function (): void {
-    $collection = new CartConditionCollection;
-
-    $condition = new CartCondition('Test', 'discount', 'cart@cart_subtotal/aggregate', '-10%');
-    $collection->addCondition($condition);
-
-    expect($collection->hasCondition('Test'))->toBeTrue();
-
-    $collection = $collection->removeCondition('Test');
-
-    expect($collection->hasCondition('Test'))->toBeFalse();
 });
 
 it('can filter conditions by value', function (): void {
@@ -283,28 +265,6 @@ it('can group conditions by target', function (): void {
     expect($grouped->has('cart@grand_total/aggregate'))->toBeTrue();
     expect($grouped->get('cart@cart_subtotal/aggregate')->count())->toBe(2);
     expect($grouped->get('cart@grand_total/aggregate')->count())->toBe(1);
-});
-
-it('can check if collection has discounts', function (): void {
-    $collection = new CartConditionCollection;
-
-    expect($collection->hasDiscounts())->toBeFalse();
-
-    $discount = new CartCondition('Discount', 'discount', 'cart@cart_subtotal/aggregate', '-10%');
-    $collection->addCondition($discount);
-
-    expect($collection->hasDiscounts())->toBeTrue();
-});
-
-it('can check if collection has charges', function (): void {
-    $collection = new CartConditionCollection;
-
-    expect($collection->hasCharges())->toBeFalse();
-
-    $charge = new CartCondition('Charge', 'fee', 'cart@cart_subtotal/aggregate', '+10');
-    $collection->addCondition($charge);
-
-    expect($collection->hasCharges())->toBeTrue();
 });
 
 it('can filter conditions with specific attribute', function (): void {

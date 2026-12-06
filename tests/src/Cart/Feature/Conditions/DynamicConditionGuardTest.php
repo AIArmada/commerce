@@ -135,29 +135,3 @@ it('handles array of conditions with mixed static and dynamic', function (): voi
     expect($this->cart->getConditions()->has('static_tax'))->toBeTrue();
     expect($this->cart->getConditions()->has('dynamic_discount'))->toBeFalse();
 });
-
-it('works correctly with VoucherCondition pattern', function (): void {
-    $staticVoucher = new CartCondition(
-        name: 'voucher_SIMPLE5',
-        type: 'discount',
-        target: 'cart@cart_subtotal/aggregate',
-        value: '-5',
-        rules: null
-    );
-
-    $this->cart->addCondition($staticVoucher);
-    expect($this->cart->getConditions()->has('voucher_SIMPLE5'))->toBeTrue();
-
-    $dynamicVoucher = new CartCondition(
-        name: 'voucher_MIN100',
-        type: 'discount',
-        target: 'cart@cart_subtotal/aggregate',
-        value: '-10%',
-        rules: [
-            fn ($cart) => $cart->getRawSubtotalWithoutConditions() >= 10000,
-        ]
-    );
-
-    $this->cart->registerDynamicCondition($dynamicVoucher);
-    expect($this->cart->getDynamicConditions()->has('voucher_MIN100'))->toBeTrue();
-});

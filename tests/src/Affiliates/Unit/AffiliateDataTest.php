@@ -19,11 +19,11 @@ test('AffiliateData toArray returns array representation', function (): void {
 
     $array = $data->toArray();
 
-    expect($array['status'])->toBe('active');
     expect($array)->toMatchArray([
         'id' => '1',
         'code' => 'AFF1',
         'name' => 'Test Affiliate',
+        'status' => 'active',
         'commission_type' => 'percentage',
         'commission_rate' => 500,
         'currency' => 'USD',

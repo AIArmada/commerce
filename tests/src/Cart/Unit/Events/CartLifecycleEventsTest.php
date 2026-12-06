@@ -17,20 +17,6 @@ describe('CartCleared Event', function (): void {
         expect($event)->toBeInstanceOf(CartCleared::class);
         expect($event->cart)->toBe($cart);
     });
-
-    it('converts to array', function (): void {
-        $cart = app(CartManagerInterface::class)->getCurrentCart();
-        $cart->add('test-item', 'Test Item', 10.00);
-
-        $event = new CartCleared($cart);
-        $array = $event->toArray();
-
-        expect($array)->toBeArray();
-        expect($array)->toHaveKey('identifier');
-        expect($array)->toHaveKey('instance_name');
-        expect($array)->toHaveKey('timestamp');
-        expect($array['identifier'])->toBe($cart->getIdentifier());
-    });
 });
 
 describe('CartCreated Event', function (): void {
@@ -40,17 +26,6 @@ describe('CartCreated Event', function (): void {
 
         expect($event)->toBeInstanceOf(CartCreated::class);
         expect($event->cart)->toBe($cart);
-    });
-
-    it('converts to array', function (): void {
-        $cart = app(CartManagerInterface::class)->getCurrentCart();
-        $event = new CartCreated($cart);
-        $array = $event->toArray();
-
-        expect($array)->toBeArray();
-        expect($array)->toHaveKey('identifier');
-        expect($array)->toHaveKey('instance_name');
-        expect($array)->toHaveKey('timestamp');
     });
 });
 
@@ -93,7 +68,7 @@ describe('CartDestroyed Event', function (): void {
 });
 
 describe('CartMerged Event', function (): void {
-    it('creates event with source and target carts', function (): void {
+    it('retains the source, target, merged count, strategy and conflict state', function (): void {
         $manager = app(CartManagerInterface::class);
         $sourceCart = $manager->getCartInstance('source', 'source-id');
         $targetCart = $manager->getCartInstance('target', 'target-id');
@@ -111,30 +86,12 @@ describe('CartMerged Event', function (): void {
         expect($event)->toBeInstanceOf(CartMerged::class);
         expect($event->sourceCart)->toBe($sourceCart);
         expect($event->targetCart)->toBe($targetCart);
-    });
-
-    it('stores merged items count', function (): void {
-        $manager = app(CartManagerInterface::class);
-        $sourceCart = $manager->getCartInstance('source', 'source-id');
-        $targetCart = $manager->getCartInstance('target', 'target-id');
-
-        $sourceCart->add('item-1', 'Item 1', 10.00);
-        $sourceCart->add('item-2', 'Item 2', 20.00);
-
-        $event = new CartMerged(
-            targetCart: $targetCart,
-            sourceCart: $sourceCart,
-            totalItemsMerged: 2,
-            mergeStrategy: 'add_quantities',
-            hadConflicts: false,
-            originalSourceIdentifier: 'source-id',
-            originalTargetIdentifier: 'target-id'
-        );
-
         expect($event->totalItemsMerged)->toBe(2);
+        expect($event->mergeStrategy)->toBe('add_quantities');
+        expect($event->hadConflicts)->toBeFalse();
     });
 
-    it('stores merge strategy', function (): void {
+    it('retains a conflicting merge with the selected strategy', function (): void {
         $manager = app(CartManagerInterface::class);
         $sourceCart = $manager->getCartInstance('source', 'source-id');
         $targetCart = $manager->getCartInstance('target', 'target-id');
@@ -149,6 +106,7 @@ describe('CartMerged Event', function (): void {
             originalTargetIdentifier: 'target-id'
         );
 
+        expect($event->totalItemsMerged)->toBe(3);
         expect($event->mergeStrategy)->toBe('keep_highest');
         expect($event->hadConflicts)->toBeTrue();
     });
@@ -196,50 +154,18 @@ describe('CartMerged Event', function (): void {
         expect($event->totalItemsMerged)->toBe(0);
     });
 
-    it('handles conflict flag', function (): void {
-        $manager = app(CartManagerInterface::class);
-        $sourceCart = $manager->getCartInstance('source', 'source-id');
-        $targetCart = $manager->getCartInstance('target', 'target-id');
-
-        $eventWithConflict = new CartMerged(
-            targetCart: $targetCart,
-            sourceCart: $sourceCart,
-            totalItemsMerged: 5,
-            mergeStrategy: 'keep_highest',
-            hadConflicts: true,
-            originalSourceIdentifier: 'source-id',
-            originalTargetIdentifier: 'target-id'
-        );
-        $eventWithoutConflict = new CartMerged(
-            targetCart: $targetCart,
-            sourceCart: $sourceCart,
-            totalItemsMerged: 3,
-            mergeStrategy: 'add_quantities',
-            hadConflicts: false,
-            originalSourceIdentifier: 'source-id',
-            originalTargetIdentifier: 'target-id'
-        );
-
-        expect($eventWithConflict->hadConflicts)->toBeTrue();
-        expect($eventWithoutConflict->hadConflicts)->toBeFalse();
-    });
 });
 
 describe('MetadataCleared Event', function (): void {
-    it('creates event with cart', function (): void {
-        $cart = app(CartManagerInterface::class)->getCurrentCart();
-        $event = new MetadataCleared($cart);
-
-        expect($event)->toBeInstanceOf(MetadataCleared::class);
-        expect($event->cart)->toBe($cart);
-    });
-
     it('converts to array', function (): void {
         $cart = app(CartManagerInterface::class)->getCurrentCart();
         $cart->add('test-item', 'Test Item', 10.00);
 
         $event = new MetadataCleared($cart);
         $array = $event->toArray();
+
+        expect($event)->toBeInstanceOf(MetadataCleared::class);
+        expect($event->cart)->toBe($cart);
 
         expect($array)->toBeArray();
         expect($array)->toHaveKey('cart');

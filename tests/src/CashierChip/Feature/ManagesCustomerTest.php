@@ -22,20 +22,15 @@ describe('ManagesCustomer', function (): void {
         $this->assertNotNull($this->user->chip_id);
     });
 
-    it('update chip customer', function (): void {
+    it('retrieves and updates the chip customer without changing identity', function (): void {
         $this->user->createAsChipCustomer();
         $originalId = $this->user->chip_id;
+
+        $this->assertEquals($originalId, $this->user->asChipCustomer()->id);
 
         $customer = $this->user->updateChipCustomer(['full_name' => 'Updated Name']);
 
         $this->assertEquals('Updated Name', $customer->full_name);
         $this->assertEquals($originalId, $this->user->chip_id);
-    });
-
-    it('as chip customer', function (): void {
-        $this->user->createAsChipCustomer();
-        $customer = $this->user->asChipCustomer();
-
-        $this->assertEquals($this->user->chip_id, $customer->id);
     });
 });

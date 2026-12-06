@@ -9,34 +9,20 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 uses(CashierChipTestCase::class);
 
 describe('ManagesPaymentMethods', function (): void {
-    it('payment methods returns empty without chip id', function (): void {
+    it('returns no payment methods and allows deleting a missing method without a chip id', function (): void {
         $user = $this->createUser(['email' => 'test@example.com']);
 
-        $methods = $user->paymentMethods();
+        $user->deletePaymentMethod('pm_123');
 
-        $this->assertCount(0, $methods);
-    });
-
-    it('find payment method returns null without chip id', function (): void {
-        $user = $this->createUser(['email' => 'test@example.com']);
-
-        $method = $user->findPaymentMethod('pm_123');
-
-        $this->assertNull($method);
+        expect($user->hasChipId())->toBeFalse()
+            ->and($user->paymentMethods())->toHaveCount(0)
+            ->and($user->findPaymentMethod('pm_123'))->toBeNull();
     });
 
     it('default payment method returns null without default', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
 
         $this->assertNull($user->defaultPaymentMethod());
-    });
-
-    it('delete payment method returns early without chip id', function (): void {
-        $user = $this->createUser(['email' => 'test@example.com']);
-
-        $user->deletePaymentMethod('pm_123');
-
-        $this->assertTrue(true);
     });
 
     it('delete payment methods', function (): void {

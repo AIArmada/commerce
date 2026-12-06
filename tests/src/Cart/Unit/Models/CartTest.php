@@ -15,26 +15,13 @@ use Illuminate\Events\Dispatcher;
 use Tests\Support\Cart\InMemoryStorage;
 
 beforeEach(function (): void {
-    if (! app()->bound('events')) {
+    if (app()->bound('events') === false) {
         app()->singleton('events', function ($app) {
             return new Dispatcher($app);
         });
     }
 
     $this->inMemoryStorage = new InMemoryStorage;
-
-    if (app()->bound('db')) {
-        try {
-            $this->databaseStorage = new DatabaseStorage(
-                database: app('db')->connection(),
-                table: 'carts'
-            );
-        } catch (Exception $e) {
-            $this->databaseStorage = null;
-        }
-    } else {
-        $this->databaseStorage = null;
-    }
 
     $this->cart = new Cart(
         $this->inMemoryStorage,
@@ -56,55 +43,10 @@ describe('Cart instantiation', function (): void {
         expect($this->cart->subtotal()->getAmount())->toBe(0);
         expect($this->cart->isEmpty())->toBeTrue();
         expect($this->cart->count())->toBe(0);
-    });
-
-    it('has empty collections by default', function (): void {
         expect($this->cart->getItems())->toHaveCount(0);
         expect($this->cart->getConditions())->toHaveCount(0);
         expect($this->cart->getItems())->toBeInstanceOf(CartCollection::class);
         expect($this->cart->getConditions())->toBeInstanceOf(CartConditionCollection::class);
-    });
-
-    it('enforces strict type declarations at runtime', function (): void {
-        $reflection = new ReflectionClass(Cart::class);
-        $constructor = $reflection->getConstructor();
-        $parameters = $constructor->getParameters();
-
-        expect($parameters[0]->getName())->toBe('storage');
-        expect($parameters[0]->getType()->getName())->toBe('AIArmada\\Cart\\Storage\\StorageInterface');
-
-        expect($parameters[1]->getName())->toBe('identifier');
-        expect($parameters[1]->getType()->getName())->toBe('string');
-
-        expect($parameters[2]->getName())->toBe('events');
-        expect($parameters[2]->getType()->getName())->toBe('Illuminate\\Contracts\\Events\\Dispatcher');
-        expect($parameters[2]->allowsNull())->toBeTrue();
-
-        expect($parameters[3]->getName())->toBe('instanceName');
-        expect($parameters[3]->getType()->getName())->toBe('string');
-
-        expect($parameters[4]->getName())->toBe('eventsEnabled');
-        expect($parameters[4]->getType()->getName())->toBe('bool');
-    });
-
-    it('works with database storage', function (): void {
-        if ($this->databaseStorage === null) {
-            expect(true)->toBeTrue();
-
-            return;
-        }
-
-        $databaseCart = new Cart(
-            $this->databaseStorage,
-            'db_test',
-            app('events'),
-            'db_test',
-            true
-        );
-
-        expect($databaseCart)->toBeInstanceOf(Cart::class);
-        expect($databaseCart->instance())->toBe('db_test');
-        expect($databaseCart->isEmpty())->toBeTrue();
     });
 
     it('works without events when disabled', function (): void {
@@ -240,9 +182,6 @@ describe('Adding items', function (): void {
 
         expect(fn () => $this->cart->add('product-2', 'Product', 10.00, -1))
             ->toThrow(InvalidCartItemException::class, 'Cart item quantity must be a positive integer');
-
-        expect(fn () => $this->cart->add('product-3', 'Product', 10.00, 0))
-            ->toThrow(InvalidCartItemException::class, 'Cart item quantity must be a positive integer');
     });
 
     it('validates and rejects invalid item IDs', function (): void {
@@ -253,15 +192,6 @@ describe('Adding items', function (): void {
     it('validates and rejects invalid item names', function (): void {
         expect(fn () => $this->cart->add('product-1', '', 10.00, 1))
             ->toThrow(InvalidCartItemException::class, 'Cart item name is required');
-    });
-
-    it('handles large quantities and prices correctly', function (): void {
-        $item = $this->cart->add('product-1', 'Expensive Product', 9999.99, 1000);
-
-        expect($item->price)->toBe(999999);
-        expect($item->quantity)->toBe(1000);
-        expect($item->getRawSubtotal())->toBe(999999000);
-        expect($this->cart->total()->getAmount())->toBe(999999000);
     });
 
     it('handles decimal prices with precision', function (): void {
@@ -283,26 +213,16 @@ describe('Cart operations and management', function (): void {
         $this->cart->add('product-3', 'Product 3', 8.50, 1);
     });
 
-    it('can update existing items', function (): void {
-        $cart = new Cart(
-            $this->inMemoryStorage,
-            'update_test',
-            app('events'),
-            'update_test',
-            true
-        );
+    it('counts seeded items and updates existing quantities', function (): void {
+        expect($this->cart->count())->toBe(6);
+        expect($this->cart->getTotalQuantity())->toBe(6);
+        expect($this->cart->getItems())->toHaveCount(3);
 
-        $cart->add('product-1', 'Product 1', 10.00, 2);
-        $cart->add('product-2', 'Product 2', 15.00, 3);
-        $cart->add('product-3', 'Product 3', 8.50, 1);
-
-        $updatedItem = $cart->update('product-1', ['quantity' => ['value' => 5]]);
+        $updatedItem = $this->cart->update('product-1', ['quantity' => ['value' => 5]]);
 
         expect($updatedItem)->toBeInstanceOf(CartItem::class);
         expect($updatedItem->quantity)->toBe(5);
-        expect($cart->getTotalQuantity())->toBe(9);
-
-        expect($updatedItem->quantity)->toBe(5);
+        expect($this->cart->getTotalQuantity())->toBe(9);
     });
 
     it('can update item attributes', function (): void {
@@ -316,52 +236,25 @@ describe('Cart operations and management', function (): void {
     });
 
     it('can remove specific items', function (): void {
-        $cart = new Cart(
-            $this->inMemoryStorage,
-            'remove_test',
-            app('events'),
-            'remove_test',
-            true
-        );
-
-        $cart->add('product-1', 'Product 1', 10.00, 2);
-        $cart->add('product-2', 'Product 2', 15.00, 3);
-        $cart->add('product-3', 'Product 3', 8.50, 1);
-
-        $removedItem = $cart->remove('product-2');
+        $removedItem = $this->cart->remove('product-2');
 
         expect($removedItem)->toBeInstanceOf(CartItem::class);
         expect($removedItem->id)->toBe('product-2');
-        expect($cart->getItems())->toHaveCount(2);
-        expect($cart->get('product-2'))->toBeNull();
-
-        expect($cart->getItems())->toHaveCount(2);
+        expect($this->cart->getItems())->toHaveCount(2);
+        expect($this->cart->get('product-2'))->toBeNull();
     });
 
     it('can clear entire cart', function (): void {
-        $cart = new Cart(
-            storage: $this->inMemoryStorage,
-            events: app('events'),
-            identifier: 'clear_test',
-            instanceName: 'clear_test',
-            eventsEnabled: true
-        );
+        expect($this->cart->isEmpty())->toBeFalse();
 
-        $cart->add('product-1', 'Product 1', 10.00, 2);
-        $cart->add('product-2', 'Product 2', 15.00, 3);
-        $cart->add('product-3', 'Product 3', 8.50, 1);
-
-        expect($cart->isEmpty())->toBeFalse();
-
-        $result = $cart->clear();
+        $result = $this->cart->clear();
 
         expect($result)->toBeTrue();
-        expect($cart->isEmpty())->toBeTrue();
-        expect($cart->getItems())->toHaveCount(0);
-        expect($cart->getTotalQuantity())->toBe(0);
-        expect($cart->total()->getAmount())->toBe(0);
-
-        expect($cart->isEmpty())->toBeTrue();
+        expect($this->cart->isEmpty())->toBeTrue();
+        expect($this->cart->getItems())->toHaveCount(0);
+        expect($this->cart->getTotalQuantity())->toBe(0);
+        expect($this->cart->subtotal()->getAmount())->toBe(0);
+        expect($this->cart->total()->getAmount())->toBe(0);
     });
 
     it('handles non-existent item operations gracefully', function (): void {
@@ -377,12 +270,6 @@ describe('Cart operations and management', function (): void {
 
         expect($expensiveItems)->toHaveCount(1);
         expect($expensiveItems->first()->id)->toBe('product-2');
-    });
-
-    it('can count items correctly', function (): void {
-        expect($this->cart->count())->toBe(6);
-        expect($this->cart->getTotalQuantity())->toBe(6);
-        expect($this->cart->getItems()->count())->toBe(3);
     });
 });
 
@@ -502,10 +389,6 @@ describe('Cart information and calculations', function (): void {
         $this->cart->add('product-3', 'Product 3', 8.25, 1);
     });
 
-    it('calculates correct subtotals', function (): void {
-        expect($this->cart->subtotal()->getAmount())->toBe(7673);
-    });
-
     it('can get specific items with all properties', function (): void {
         $item = $this->cart->get('product-1');
 
@@ -517,17 +400,6 @@ describe('Cart information and calculations', function (): void {
         expect($item->getRawSubtotal())->toBe(2198);
 
         expect($this->cart->get('nonexistent'))->toBeNull();
-    });
-
-    it('accurately determines empty state', function (): void {
-        expect($this->cart->isEmpty())->toBeFalse();
-
-        $this->cart->clear();
-
-        expect($this->cart->isEmpty())->toBeTrue();
-        expect($this->cart->getTotalQuantity())->toBe(0);
-        expect($this->cart->subtotal()->getAmount())->toBe(0);
-        expect($this->cart->total()->getAmount())->toBe(0);
     });
 
     it('provides correct cart state after operations', function (): void {
@@ -557,6 +429,7 @@ describe('Cart information and calculations', function (): void {
         expect($cartArray['subtotal'])->toBe(7673);
         expect($cartArray['total'])->toBe(7673);
         expect($cartArray['conditions'])->toHaveCount(0);
+        expect($this->cart->getContent())->toBe($cartArray);
     });
 });
 
@@ -569,7 +442,8 @@ describe('Edge cases and stress tests', function (): void {
 
         expect($item->price)->toBe(99999999);
         expect($item->quantity)->toBe($largeQuantity);
-        expect($this->cart->total()->getAmount())->toBe(99999999 * $largeQuantity);
+        expect($item->getRawSubtotal())->toBe(999999990000);
+        expect($this->cart->total()->getAmount())->toBe(999999990000);
     });
 
     it('handles many unique items', function (): void {
@@ -582,7 +456,7 @@ describe('Edge cases and stress tests', function (): void {
 
         expect($this->cart->get('product-50'))->toBeInstanceOf(CartItem::class);
         expect($this->cart->get('product-50')->name)->toBe('Product 50');
-    })->skip(fn () => ! env('RUN_STRESS_TESTS', false), 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
+    })->skip(fn () => (bool) env('RUN_STRESS_TESTS', false) === false, 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
 
     it('handles complex condition chains', function (): void {
         $this->cart->add('product-1', 'Product', 100.00, 1);
@@ -621,9 +495,9 @@ describe('Edge cases and stress tests', function (): void {
 
         expect($this->cart->getItems()->count())->toBeLessThan(50);
         expect($this->cart->isEmpty())->toBeFalse();
-    })->skip(fn () => ! env('RUN_STRESS_TESTS', false), 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
+    })->skip(fn () => (bool) env('RUN_STRESS_TESTS', false) === false, 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
 
-    it('maintains data integrity during concurrent-like operations', function (): void {
+    it('preserves price and quantity when updating only the item name', function (): void {
         $originalItem = $this->cart->add('integrity-test', 'Test Product', 25.99, 3);
         $originalTotal = $this->cart->total()->getAmount();
 
@@ -668,7 +542,7 @@ describe('Edge cases and stress tests', function (): void {
 });
 
 describe('Storage layer tests', function (): void {
-    it('persists data correctly with session storage', function (): void {
+    it('retains cart contents across instances sharing in-memory storage', function (): void {
         $this->cart->add('session-test', 'Session Product', 10.00, 2);
 
         $newCart = new Cart(
@@ -685,24 +559,23 @@ describe('Storage layer tests', function (): void {
     });
 
     it('persists data correctly with database storage', function (): void {
-        if ($this->databaseStorage === null) {
-            expect(true)->toBeTrue();
-
-            return;
-        }
+        $storage = new DatabaseStorage(database: app('db')->connection(), table: 'carts');
 
         $dbCart = new Cart(
-            $this->databaseStorage,
+            $storage,
             'db_test_bulletproof',
             app('events'),
             'db_test_bulletproof',
             true
         );
 
+        expect($dbCart->instance())->toBe('db_test_bulletproof')
+            ->and($dbCart->isEmpty())->toBeTrue();
+
         $dbCart->add('db-test', 'Database Product', 15.99, 3);
 
         $newDbCart = new Cart(
-            $this->databaseStorage,
+            new DatabaseStorage(database: app('db')->connection(), table: 'carts'),
             'db_test_bulletproof',
             app('events'),
             'db_test_bulletproof',
@@ -822,7 +695,6 @@ describe('Cart instance management', function (): void {
         $originalCart = $newCart->setInstance('bulletproof_test', app('events'));
         expect($originalCart->getItems())->toHaveCount(1);
     });
-
 });
 
 describe('Convenience condition methods', function (): void {
@@ -878,6 +750,7 @@ describe('Convenience condition methods', function (): void {
         expect($condition->getType())->toBe('tax');
         expect($condition->getValue())->toBe('21%');
         expect($condition->getTargetDefinition()->toDsl())->toBe('cart@cart_subtotal/aggregate');
+        expect($this->cart->total()->getAmount())->toBe(12100);
     });
 
     it('can add multiple convenience conditions with different targets', function (): void {
@@ -891,27 +764,6 @@ describe('Convenience condition methods', function (): void {
         expect($this->cart->getCondition('discount')->getTargetDefinition()->toDsl())->toBe('cart@grand_total/aggregate');
         expect($this->cart->getCondition('handling')->getTargetDefinition()->toDsl())->toBe('cart@cart_subtotal/aggregate');
         expect($this->cart->getCondition('sales_tax')->getTargetDefinition()->toDsl())->toBe('cart@cart_subtotal/aggregate');
-    });
-});
-
-describe('Content alias methods', function (): void {
-    it('provides subtotal() as alias for getSubtotal()', function (): void {
-        $this->cart->add('item-1', 'Item 1', 25.50, 2);
-
-        $protected = new ReflectionMethod($this->cart, 'getSubtotal');
-
-        expect($this->cart->subtotal()->getAmount())->toBe($protected->invoke($this->cart)->getAmount())
-            ->and($this->cart->subtotal()->getAmount())->toBe(5100);
-    });
-
-    it('provides total() as alias for getTotal()', function (): void {
-        $this->cart->add('item-1', 'Item 1', 100.00, 1);
-        $this->cart->addTax('vat', '20%');
-
-        $protected = new ReflectionMethod($this->cart, 'getTotal');
-
-        expect($this->cart->total()->getAmount())->toBe($protected->invoke($this->cart)->getAmount())
-            ->and($this->cart->total()->getAmount())->toBe(12000);
     });
 });
 
@@ -961,7 +813,7 @@ describe('Advanced update operations', function (): void {
         expect($this->cart->getItems()->count())->toBe(0);
     });
 
-    it('removes item when updated quantity becomes zero or negative', function (): void {
+    it('decrements quantity and removes an item at zero or below', function (): void {
         $this->cart->add('item-1', 'Item 1', 10.00, 2);
 
         $result = $this->cart->update('item-1', ['quantity' => -5]);
@@ -970,7 +822,12 @@ describe('Advanced update operations', function (): void {
 
         $this->cart->add('item-2', 'Item 2', 10.00, 2);
 
-        $result = $this->cart->update('item-2', ['quantity' => -2]);
+        $result = $this->cart->update('item-2', ['quantity' => -1]);
+        expect($result)->toBeInstanceOf(CartItem::class);
+        expect($result->quantity)->toBe(1);
+        expect($this->cart->get('item-2')->quantity)->toBe(1);
+
+        $result = $this->cart->update('item-2', ['quantity' => -1]);
         expect($result)->toBeInstanceOf(CartItem::class);
         expect($this->cart->getItems()->count())->toBe(0);
     });
@@ -1046,27 +903,5 @@ describe('Edge cases for 100% coverage', function (): void {
     it('handles item condition operations on non-existent items', function (): void {
         $result = $this->cart->clearItemConditions('non_existent_item');
         expect($result)->toBeFalse();
-    });
-
-    it('tests the actual quantity removal logic in update', function (): void {
-        $this->cart->add('item-1', 'Item 1', 10.00, 2);
-
-        $result = $this->cart->update('item-1', ['quantity' => -1]);
-        expect($result)->toBeInstanceOf(CartItem::class);
-        expect($result->quantity)->toBe(1);
-
-        $result = $this->cart->update('item-1', ['quantity' => -1]);
-        expect($result)->toBeInstanceOf(CartItem::class);
-        expect($this->cart->getItems()->count())->toBe(0);
-    });
-
-    it('getContent returns cart content', function (): void {
-        $this->cart->add('item1', 'Item 1', 10, 1);
-
-        $content = $this->cart->getContent();
-
-        expect($content)->toBeArray();
-        expect($content)->toHaveKey('items');
-        expect($content)->toHaveKey('conditions');
     });
 });

@@ -109,9 +109,8 @@ it('does not require items for hidden line item blocks', function (): void {
         ],
     ]);
 
-    app(DocumentRendering::class)->validateDocPayload($template, null, []);
-
-    expect(true)->toBeTrue();
+    expect(fn () => app(DocumentRendering::class)->validateDocPayload($template, null, []))
+        ->not->toThrow(Throwable::class);
 });
 
 it('creates revocable action-limited share links', function (): void {

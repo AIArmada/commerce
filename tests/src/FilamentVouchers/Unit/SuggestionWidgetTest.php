@@ -81,7 +81,7 @@ it('applies suggestions by record key, resolving the code server-side', function
         ->and(Voucher::query()->whereKey($voucher->getKey())->exists())->toBeTrue();
 });
 
-it('resolves the cart once no matter how many candidates exist', function (): void {
+it('builds suggestion snapshots from the loaded voucher set without a second query', function (): void {
     $cart = suggestionCart();
     suggestionVoucher();
     suggestionVoucher();
@@ -93,22 +93,6 @@ it('resolves the cart once no matter how many candidates exist', function (): vo
         ->with(Mockery::on(static fn (CartSnapshotData $snapshot): bool => $snapshot->instance === $cart->instance
             && $snapshot->identifier === $cart->identifier))
         ->andReturn($live);
-    app()->instance(CartInstanceManager::class, $manager);
-
-    $widget = app(VoucherSuggestionsWidget::class);
-    $widget->record = $cart;
-
-    expect($widget->getEligibleVouchers())->not->toBeEmpty();
-});
-
-it('builds suggestion snapshots from the loaded voucher set without a second query', function (): void {
-    $cart = suggestionCart();
-    suggestionVoucher();
-    suggestionVoucher();
-
-    $live = new LiveCart(new InMemoryStorage, $cart->identifier);
-    $manager = Mockery::mock(CartInstanceManager::class);
-    $manager->shouldReceive('resolveForSnapshot')->once()->andReturn($live);
     app()->instance(CartInstanceManager::class, $manager);
 
     $widget = app(VoucherSuggestionsWidget::class);

@@ -73,18 +73,21 @@ describe('FifoCostService', function (): void {
     });
 
     it('consume from single layer', function (): void {
-        $this->service->addLayer($this->item, 100, 500, $this->location->id);
+        $layer = $this->service->addLayer($this->item, 100, 500, $this->location->id);
 
         $result = $this->service->consume($this->item, 30, $this->location->id);
 
         expect($result['consumed'])->toBe(30);
         expect($result['cost'])->toBe(15000);
         expect($result['layers'])->toHaveCount(1);
+        expect($layer->fresh()->remaining_quantity)->toBe(70);
     });
 
     it('consume across multiple layers fifo', function (): void {
         $this->service->addLayer($this->item, 50, 400, $this->location->id, null, null, CarbonImmutable::now()->subDays(2));
         $this->service->addLayer($this->item, 50, 600, $this->location->id, null, null, CarbonImmutable::now()->subDay());
+
+        expect($this->service->estimateCogs($this->item, 70, $this->location->id))->toBe(32000);
 
         $result = $this->service->consume($this->item, 70, $this->location->id);
 
@@ -138,15 +141,6 @@ describe('FifoCostService', function (): void {
         expect($valuation['layers'])->toBe(2);
     });
 
-    it('estimate cogs', function (): void {
-        $this->service->addLayer($this->item, 50, 400, $this->location->id, null, null, CarbonImmutable::now()->subDays(2));
-        $this->service->addLayer($this->item, 50, 600, $this->location->id, null, null, CarbonImmutable::now()->subDay());
-
-        $cogs = $this->service->estimateCogs($this->item, 70, $this->location->id);
-
-        expect($cogs)->toBe(32000);
-    });
-
     it('get active layers', function (): void {
         $this->service->addLayer($this->item, 100, 500, $this->location->id);
         $this->service->addLayer($this->item, 50, 600, $this->location->id);
@@ -180,14 +174,6 @@ describe('FifoCostService', function (): void {
         $hasQuantity = $this->service->hasAvailableQuantity($this->item, 100, $this->location->id);
 
         expect($hasQuantity)->toBeFalse();
-    });
-
-    it('consume updates remaining quantity', function (): void {
-        $layer = $this->service->addLayer($this->item, 100, 500, $this->location->id);
-
-        $this->service->consume($this->item, 30, $this->location->id);
-
-        expect($layer->fresh()->remaining_quantity)->toBe(70);
     });
 
     it('rolls back earlier FIFO consumption if a later layer write is cancelled', function (): void {

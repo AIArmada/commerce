@@ -62,17 +62,11 @@ describe('ChipCollectClient Authentication', function (): void {
         $this->client->post('/test', ['key' => 'value']);
 
         Http::assertSent(function ($request) {
-            return $request->header('Content-Type')[0] === 'application/json';
+            return $request->header('Content-Type')[0] === 'application/json'
+                && ! $request->hasHeader('Idempotency-Key');
         });
     });
 
-    it('does not add an undocumented idempotency header to mutations', function (): void {
-        Http::fake(['*' => Http::response(['data' => []], 200)]);
-
-        $this->client->post('/test', ['key' => 'value']);
-
-        Http::assertSent(fn ($request): bool => ! $request->hasHeader('Idempotency-Key'));
-    });
 });
 
 describe('ChipCollectClient Request Methods', function (): void {

@@ -13,8 +13,6 @@ use AIArmada\Customers\Features\Segmentation\Services\SegmentationService;
 use AIArmada\Customers\Models\Customer;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 require_once __DIR__ . '/Fixtures/CustomersTestOwner.php';
 
@@ -45,13 +43,7 @@ function createIsolationCustomer(array $attributes, ?Model $owner = null): Custo
 }
 
 beforeEach(function (): void {
-    Schema::dropIfExists('test_owners');
-
-    Schema::create('test_owners', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('name');
-        $table->timestamps();
-    });
+    $this->resetUuidTestOwners();
 });
 
 it('does not match customers across tenant boundary', function (): void {

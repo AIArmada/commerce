@@ -5,13 +5,6 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Uzbekistan\UzbekistanGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('spells the Xorazm tuman Tuproqqal\'a', function (): void {
-    $areas = app(UzbekistanGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('uz:tuman:xorazm:tuproqqala')->name)->toBe('Tuproqqal\'a')
-        ->and($areas->has('uz:tuman:xorazm:toproqqala'))->toBeFalse();
-});
-
 it('pins the verified Uzbekistan tree of 14 regions, 175 tumans and 31 cities', function (): void {
     $areas = app(UzbekistanGeographyProvider::class)->addressAreaSource()->areas()->collect();
 
@@ -38,6 +31,9 @@ it('pins the verified Uzbekistan tree of 14 regions, 175 tumans and 31 cities', 
         ->and($byId->get('uz:city:tashkent-city')->code)->toBe('TK')
         ->and($byId->get('uz:region:tashkent-region')->code)->toBe('TO')
         ->and($byId->get('uz:region:xorazm')->code)->toBe('XO');
+
+    expect($byId->get('uz:tuman:xorazm:tuproqqala')->name)->toBe('Tuproqqal\'a')
+        ->and($byId->has('uz:tuman:xorazm:toproqqala'))->toBeFalse();
 
     $counts = $areas->where('level', 2)->countBy('parentSourceId');
 

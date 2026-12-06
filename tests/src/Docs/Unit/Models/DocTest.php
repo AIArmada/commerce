@@ -151,32 +151,16 @@ test('doc can be paid returns false for non-payable statuses', function (): void
         ->and($cancelledDoc->canBePaid())->toBeFalse();
 });
 
-test('mark as paid updates status and paid_at', function (): void {
-    CarbonImmutable::setTestNow('2024-06-15 10:30:00');
-
-    $doc = Doc::factory()->create(['status' => Sent::class]);
-    app(DocumentLifecycle::class)->markPaid((string) $doc->getKey());
-
-    expect($doc->fresh()->status->equals(Paid::class))->toBeTrue()
-        ->and($doc->fresh()->paid_at)->not->toBeNull();
-
-    CarbonImmutable::setTestNow();
-});
-
 test('mark as paid creates status history', function (): void {
     $doc = Doc::factory()->create(['status' => Sent::class]);
     app(DocumentLifecycle::class)->markPaid((string) $doc->getKey(), 'Payment received via bank transfer');
 
+    expect($doc->fresh()->status->equals(Paid::class))->toBeTrue()
+        ->and($doc->fresh()->paid_at)->not->toBeNull();
+
     expect($doc->statusHistories)->toHaveCount(1)
         ->and($doc->statusHistories->first()->status->equals(Paid::class))->toBeTrue()
         ->and($doc->statusHistories->first()->notes)->toBe('Payment received via bank transfer');
-});
-
-test('mark as sent updates status from draft', function (): void {
-    $doc = Doc::factory()->create(['status' => Draft::class]);
-    app(DocumentLifecycle::class)->markSent([(string) $doc->getKey()]);
-
-    expect($doc->fresh()->status->equals(Sent::class))->toBeTrue();
 });
 
 test('mark as sent updates status from pending', function (): void {
@@ -200,16 +184,11 @@ test('mark as sent creates status history', function (): void {
     $doc = Doc::factory()->create(['status' => Draft::class]);
     app(DocumentLifecycle::class)->markSent([(string) $doc->getKey()], 'Sent to customer');
 
+    expect($doc->fresh()->status->equals(Sent::class))->toBeTrue();
+
     expect($doc->statusHistories)->toHaveCount(1)
         ->and($doc->statusHistories->first()->status->equals(Sent::class))->toBeTrue()
         ->and($doc->statusHistories->first()->notes)->toBe('Sent to customer');
-});
-
-test('cancel updates status to cancelled', function (): void {
-    $doc = Doc::factory()->create(['status' => Sent::class]);
-    app(DocumentLifecycle::class)->cancel((string) $doc->getKey());
-
-    expect($doc->fresh()->status->equals(Cancelled::class))->toBeTrue();
 });
 
 test('cancel does not work on paid docs', function (): void {
@@ -223,20 +202,11 @@ test('cancel creates status history', function (): void {
     $doc = Doc::factory()->create(['status' => Sent::class]);
     app(DocumentLifecycle::class)->cancel((string) $doc->getKey(), 'Customer requested cancellation');
 
+    expect($doc->fresh()->status->equals(Cancelled::class))->toBeTrue();
+
     expect($doc->statusHistories)->toHaveCount(1)
         ->and($doc->statusHistories->first()->status->equals(Cancelled::class))->toBeTrue()
         ->and($doc->statusHistories->first()->notes)->toBe('Customer requested cancellation');
-});
-
-test('update status marks overdue docs as overdue', function (): void {
-    $doc = Doc::factory()->create([
-        'status' => Sent::class,
-        'due_date' => CarbonImmutable::now()->subDays(5),
-    ]);
-
-    app(DocumentLifecycle::class)->detectOverdue((string) $doc->getKey());
-
-    expect($doc->fresh()->status->equals(Overdue::class))->toBeTrue();
 });
 
 test('update status does not change non-overdue docs', function (): void {
@@ -257,6 +227,8 @@ test('update status creates history when marking as overdue', function (): void 
     ]);
 
     app(DocumentLifecycle::class)->detectOverdue((string) $doc->getKey());
+
+    expect($doc->fresh()->status->equals(Overdue::class))->toBeTrue();
 
     expect($doc->statusHistories)->toHaveCount(1)
         ->and($doc->statusHistories->first()->status->equals(Overdue::class))->toBeTrue();

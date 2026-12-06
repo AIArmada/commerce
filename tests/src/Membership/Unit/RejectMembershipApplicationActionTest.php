@@ -52,31 +52,17 @@ it('rejects a pending application', function (): void {
         ->reviewer_note->toBe('Not eligible.');
 });
 
-it('dispatches MembershipApplicationRejected event', function (): void {
+it('rejects without note, records reviewer and dispatches event', function (): void {
     RejectMembershipApplicationAction::make()->handle(
         application: $this->application,
         reviewer: $this->reviewer,
     );
+
+    expect($this->application->fresh())
+        ->status->toBe(ApplicationStatus::Rejected)
+        ->reviewer_id->toBe($this->reviewer->getKey());
 
     Event::assertDispatched(MembershipApplicationRejected::class);
-});
-
-it('sets reviewer on rejection', function (): void {
-    RejectMembershipApplicationAction::make()->handle(
-        application: $this->application,
-        reviewer: $this->reviewer,
-    );
-
-    expect($this->application->fresh()->reviewer_id)->toBe($this->reviewer->getKey());
-});
-
-it('rejects without note', function (): void {
-    RejectMembershipApplicationAction::make()->handle(
-        application: $this->application,
-        reviewer: $this->reviewer,
-    );
-
-    expect($this->application->fresh()->status)->toBe(ApplicationStatus::Rejected);
 });
 
 it('does not dispatch lifecycle side effects for a rolled back host transaction', function (): void {

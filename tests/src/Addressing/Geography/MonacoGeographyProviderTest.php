@@ -18,16 +18,12 @@ it('lists only the general-delivery postcode with no quarter links', function ()
         ->and($rows->first()->areaSourceId)->toBeNull();
 });
 
-it('keeps the 17 ISO quarters rather than the 2013 ordinance wards', function (): void {
-    $areas = app(MonacoGeographyProvider::class)->addressAreaSource()->areas();
-
-    expect($areas)->toHaveCount(17)
-        ->and($areas->firstWhere('sourceId', 'mc:quarter:la-colle')->code)->toBe('CL');
-});
-
-it('pins the verified Monaco ISO quarter codes', function (): void {
+it('keeps the 17 ISO quarters and their verified codes', function (): void {
     $areas = app(MonacoGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
+    expect($areas)->toHaveCount(17)
+        ->and($byId->get('mc:quarter:la-colle')->code)->toBe('CL');
 
     expect($byId->get('mc:quarter:fontvieille')->code)->toBe('FO')
         ->and($byId->get('mc:quarter:monaco-ville')->code)->toBe('MO')

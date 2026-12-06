@@ -112,8 +112,6 @@ it('falls back to the canonical cart metadata key when it is blank', function ()
     $registrar = app(CartIntegrationRegistrar::class);
     $method = new ReflectionMethod($registrar, 'handlePaymentSuccess');
     $method->invoke($registrar, new PaymentSucceeded($payment, 'stripe'));
-
-    expect(true)->toBeTrue();
 });
 
 it('commits inventory and retains a persisted cart when clear_on_success is disabled', function (): void {

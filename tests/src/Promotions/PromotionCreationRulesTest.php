@@ -23,8 +23,7 @@ function validPromotionPayload(array $overrides = []): array
 it('creates a promotion through the action when input is valid', function (): void {
     $promotion = app(CreatePromotion::class)->handle(validPromotionPayload(['code' => 'CREATE-OK-1']));
 
-    expect($promotion->exists)->toBeTrue()
-        ->and($promotion->code)->toBe('CREATE-OK-1');
+    expect($promotion->fresh()?->code)->toBe('CREATE-OK-1');
 });
 
 it('rejects invalid promotion input', function (array $overrides): void {
@@ -97,6 +96,7 @@ it('requires an owner context or explicit global context when owner mode is on',
 it('validates edits without changing ownership or usage counters', function (): void {
     $promotion = app(CreatePromotion::class)->handle(validPromotionPayload(['code' => 'EDIT-RULES-1']));
     $action = app(UpdatePromotion::class);
+    $original = $promotion->getAttributes();
 
     expect(fn () => $action->handle($promotion, ['name' => 'Invalid edit', 'discount_value' => 101]))
         ->toThrow(InvalidArgumentException::class);
@@ -110,10 +110,12 @@ it('validates edits without changing ownership or usage counters', function (): 
         'owner_type' => 'forged',
     ]);
 
+    $updated->refresh();
+
     expect($updated->name)->toBe('Valid edit')
-        ->and($updated->usage_count)->toBe($promotion->usage_count)
-        ->and($updated->owner_id)->toBe($promotion->owner_id)
-        ->and($updated->owner_type)->toBe($promotion->owner_type);
+        ->and($updated->usage_count)->toBe((int) $original['usage_count'])
+        ->and($updated->owner_id)->toBe($original['owner_id'] ?? null)
+        ->and($updated->owner_type)->toBe($original['owner_type'] ?? null);
 });
 
 it('rejects cancelled promotion creation and updates', function (): void {

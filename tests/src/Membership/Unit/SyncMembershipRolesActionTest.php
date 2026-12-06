@@ -45,13 +45,7 @@ it('ensures a role exists', function (): void {
 
     expect($role)->toBeInstanceOf(RoleRecord::class)
         ->name->toBe(MemberRole::Admin->spatieRoleName());
-});
-
-it('is idempotent when ensuring role exists', function (): void {
-    $role1 = $this->service->ensureExists(MemberRole::Admin);
-    $role2 = $this->service->ensureExists(MemberRole::Admin);
-
-    expect($role1->id)->toBe($role2->id);
+    expect($this->service->ensureExists(MemberRole::Admin)->id)->toBe($role->id);
 });
 
 it('assigns role scoped to subject', function (): void {

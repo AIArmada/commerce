@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Cashier\Contracts\GatewayContract;
+use AIArmada\Cashier\Cashier;
 use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
@@ -13,13 +13,11 @@ describe('GatewayManager', function (): void {
     it('can get the default gateway', function (): void {
         $gateway = $this->gatewayManager->gateway();
 
-        expect($gateway)->toBeInstanceOf(GatewayContract::class);
-    });
-
-    it('can get stripe gateway by name', function (): void {
-        $gateway = $this->gatewayManager->gateway('stripe');
-
         expect($gateway)->toBeInstanceOf(StripeGateway::class)
+            ->and(Cashier::gateway())->toBe($gateway)
+            ->and($this->gatewayManager->name())->toBe('stripe')
+            ->and($this->gatewayManager->getDefaultDriver())->toBe('stripe')
+            ->and($this->gatewayManager->gateway('stripe'))->toBe($gateway)
             ->and($gateway->name())->toBe('stripe');
     });
 
@@ -27,13 +25,8 @@ describe('GatewayManager', function (): void {
         $gateway = $this->gatewayManager->gateway('chip');
 
         expect($gateway)->toBeInstanceOf(ChipGateway::class)
-            ->and($gateway->name())->toBe('chip');
-    });
-
-    it('returns the default driver name', function (): void {
-        $driver = $this->gatewayManager->getDefaultDriver();
-
-        expect($driver)->toBe('stripe');
+            ->and($gateway->name())->toBe('chip')
+            ->and(Cashier::gateway('chip'))->toBe($gateway);
     });
 
     it('can list supported gateways', function (): void {
@@ -54,8 +47,10 @@ describe('GatewayManager', function (): void {
         $config = $this->gatewayManager->getGatewayConfig('stripe');
 
         expect($config)->toBeArray()
+            ->and($config)->toHaveKey('driver')
             ->and($config)->toHaveKey('secret')
-            ->and($config)->toHaveKey('webhook_secret');
+            ->and($config)->toHaveKey('webhook_secret')
+            ->and($this->gatewayManager->getGatewayConfig('nonexistent'))->toBe([]);
     });
 
     it('throws exception for unknown gateway', function (): void {
@@ -78,10 +73,15 @@ describe('GatewayManager', function (): void {
         expect($gateway->name())->toBe('custom');
     });
 
-    it('caches gateway instances', function (): void {
-        $gateway1 = $this->gatewayManager->gateway('stripe');
-        $gateway2 = $this->gatewayManager->gateway('stripe');
+    it('caches gateway instances until the manager resets its drivers', function (): void {
+        $gateway = $this->gatewayManager->gateway('stripe');
 
-        expect($gateway1)->toBe($gateway2);
+        expect($this->gatewayManager->gateway('stripe'))->toBe($gateway)
+            ->and($this->gatewayManager->getDrivers())->toHaveKey('stripe');
+
+        $this->gatewayManager->forgetDrivers();
+
+        expect($this->gatewayManager->getDrivers())->toBeEmpty()
+            ->and($this->gatewayManager->gateway('stripe'))->not->toBe($gateway);
     });
 });

@@ -26,12 +26,12 @@ it('exposes session-scoped relations for inherited event features', function ():
         'event_occurrence_id' => $occurrence->id,
     ]);
 
-    EventAccessPolicy::factory()->create([
+    $policy = EventAccessPolicy::factory()->create([
         'event_id' => $event->id,
         'event_occurrence_id' => $occurrence->id,
         'event_session_id' => $session->id,
     ]);
-    EventAudienceProfile::factory()->create([
+    $audience = EventAudienceProfile::factory()->create([
         'event_id' => $event->id,
         'event_occurrence_id' => $occurrence->id,
         'event_session_id' => $session->id,
@@ -40,22 +40,22 @@ it('exposes session-scoped relations for inherited event features', function ():
     $term = EventTerm::factory()->create([
         'event_taxonomy_id' => $taxonomy->id,
     ]);
-    EventClassification::factory()->create([
+    $classification = EventClassification::factory()->create([
         'event_id' => $event->id,
         'event_occurrence_id' => $occurrence->id,
         'event_session_id' => $session->id,
         'event_taxonomy_id' => $taxonomy->id,
         'event_term_id' => $term->id,
     ]);
-    EventTimeExpression::factory()->create([
+    $expression = EventTimeExpression::factory()->create([
         'event_id' => $event->id,
         'event_occurrence_id' => $occurrence->id,
         'event_session_id' => $session->id,
     ]);
-    expect($session->accessPolicies)->toHaveCount(1)
-        ->and($session->audienceProfiles)->toHaveCount(1)
-        ->and($session->classifications)->toHaveCount(1)
-        ->and($session->timeExpressions)->toHaveCount(1);
+    expect($session->accessPolicies->modelKeys())->toBe([$policy->getKey()])
+        ->and($session->audienceProfiles->modelKeys())->toBe([$audience->getKey()])
+        ->and($session->classifications->modelKeys())->toBe([$classification->getKey()])
+        ->and($session->timeExpressions->modelKeys())->toBe([$expression->getKey()]);
 });
 
 it('keeps primary classifications exclusive within each event scope', function (): void {
@@ -79,5 +79,6 @@ it('keeps primary classifications exclusive within each event scope', function (
     ]);
 
     expect(EventClassification::query()->where('event_id', $event->id)->where('is_primary', true)->pluck('id')->all())
-        ->toBe([$second->getKey()]);
+        ->toBe([$second->getKey()])
+        ->and($first->fresh()->is_primary)->toBeFalse();
 });

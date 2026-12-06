@@ -258,7 +258,6 @@ it('mounts postcode create and edit with manual coverage while retaining provide
 });
 
 it('rejects a postcode code that does not match its selected country', function (): void {
-    $this->actingAs(User::factory()->create());
     Gate::define('create', fn (): bool => true);
     Gate::define('viewAny', fn (): bool => true);
     Filament::getCurrentPanel()?->registerResources([PostalCodeResource::class]);
@@ -278,7 +277,6 @@ it('rejects a postcode code that does not match its selected country', function 
 });
 
 it('edits postcode metadata as typed JSON and preserves or clears it intentionally', function (): void {
-    $this->actingAs(User::factory()->create());
     Gate::define('update', fn (): bool => true);
     Gate::policy(PostalCode::class, PostalCodeAdminCapabilitiesTestPolicy::class);
     Filament::getCurrentPanel()?->registerResources([PostalCodeResource::class]);
@@ -328,7 +326,6 @@ it('edits postcode metadata as typed JSON and preserves or clears it intentional
 });
 
 it('hides mutation actions and rejects direct imports when postcode management is read only', function (): void {
-    $this->actingAs(User::factory()->create());
     Gate::define('create', fn (): bool => true);
     Gate::define('update', fn (): bool => true);
     Filament::getCurrentPanel()?->registerResources([PostalCodeResource::class]);
@@ -373,7 +370,6 @@ it('hides mutation actions and rejects direct imports when postcode management i
 });
 
 it('authorizes an imported postcode against its persisted attributes before applying CSV changes', function (): void {
-    $this->actingAs(User::factory()->create());
     Gate::define('update', fn (User $user, PostalCode $record): bool => ($record->metadata['allowed'] ?? false) === true);
     Filament::getCurrentPanel()?->registerResources([PostalCodeResource::class]);
 
@@ -400,7 +396,6 @@ it('authorizes an imported postcode against its persisted attributes before appl
 });
 
 it('renders coverage without linking to a disabled area resource', function (): void {
-    $this->actingAs(User::factory()->create());
     Filament::getCurrentPanel()?->registerResources([PostalCodeResource::class]);
     Gate::define('viewAny', fn (): bool => true);
     Gate::define('view', fn (): bool => true);
@@ -428,7 +423,6 @@ it('renders coverage without linking to a disabled area resource', function (): 
 });
 
 it('uses the configured postcode model for mounted create and update writes', function (): void {
-    $this->actingAs(User::factory()->create());
     Gate::define('create', fn (): bool => true);
     Gate::define('update', fn (): bool => true);
     Filament::getCurrentPanel()?->registerResources([PostalCodeResource::class]);

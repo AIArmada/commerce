@@ -88,20 +88,14 @@ function createBogoVoucherDataFor(
 
 describe('BOGOVoucherCondition', function (): void {
     describe('basic functionality', function (): void {
-        it('creates condition from voucher data', function (): void {
+        it('creates a named BOGO condition', function (): void {
             $voucher = createBogoVoucherDataFor();
             $condition = new BOGOVoucherCondition($voucher, $voucher->valueConfig);
 
             expect($condition)->toBeInstanceOf(BOGOVoucherCondition::class);
-        });
-
-        it('has correct name format', function (): void {
-            $voucher = createBogoVoucherDataFor();
-            $condition = new BOGOVoucherCondition($voucher, $voucher->valueConfig);
 
             expect($condition->getName())->toBe('voucher_BOGO');
         });
-
     });
 
     describe('discount description', function (): void {
@@ -146,23 +140,13 @@ describe('BOGOVoucherCondition', function (): void {
     });
 
     describe('voucher accessors', function (): void {
-        it('returns voucher data', function (): void {
+        it('exposes the voucher identity and configuration', function (): void {
             $voucher = createBogoVoucherDataFor();
             $condition = new BOGOVoucherCondition($voucher, $voucher->valueConfig);
 
             expect($condition->getVoucher())->toBe($voucher);
-        });
-
-        it('returns voucher code', function (): void {
-            $voucher = createBogoVoucherDataFor();
-            $condition = new BOGOVoucherCondition($voucher, $voucher->valueConfig);
 
             expect($condition->getVoucherCode())->toBe('BOGO');
-        });
-
-        it('returns value config', function (): void {
-            $voucher = createBogoVoucherDataFor();
-            $condition = new BOGOVoucherCondition($voucher, $voucher->valueConfig);
 
             $config = $condition->getValueConfig();
             expect($config)->toBeArray();
@@ -255,7 +239,7 @@ describe('BOGOVoucherCondition', function (): void {
             expect($discount)->toBe(1000);
         });
 
-        it('returns zero discount when requirements are not met', function (): void {
+        it('returns zero discount and no applications for insufficient items', function (): void {
             $voucher = createBogoVoucherDataFor();
             $condition = new BOGOVoucherCondition($voucher, $voucher->valueConfig);
 
@@ -264,11 +248,6 @@ describe('BOGOVoucherCondition', function (): void {
             ]);
 
             expect($condition->calculateDiscount($cart))->toBe(0);
-        });
-
-        it('returns no applications when requirements are not met', function (): void {
-            $voucher = createBogoVoucherDataFor();
-            $condition = new BOGOVoucherCondition($voucher, $voucher->valueConfig);
 
             $cart = createBogoTestCart([
                 ['sku' => 'SHIRT-001', 'price' => 2000, 'quantity' => 1],

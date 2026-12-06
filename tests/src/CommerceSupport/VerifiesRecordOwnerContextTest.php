@@ -66,39 +66,30 @@ function guardRecord(User $owner, string $label = 'guarded'): OwnerGuardRecordFi
     );
 }
 
-it('stamps a visible owned record at mount and keeps it on hydrate', function (): void {
+it('stamps a visible owned record deterministically and keeps it on hydrate', function (): void {
     $owner = guardOwner('Stamp Owner');
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
 
     $component = app(OwnerGuardStubComponent::class);
-    $component->record = guardRecord($owner);
+    $record = guardRecord($owner);
+    $component->record = $record;
 
     $component->mountVerifiesRecordOwnerContext();
 
     expect($component->record)->not->toBeNull()
         ->and($component->recordOwnerStamp)->toBeString();
 
-    $component->hydrateVerifiesRecordOwnerContext();
-
-    expect($component->record)->not->toBeNull()
-        ->and($component->recordOwnerStamp)->toBeString();
-});
-
-it('produces deterministic stamps for identical context and record', function (): void {
-    $owner = guardOwner('Deterministic Owner');
-    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
-
-    $record = guardRecord($owner);
-
-    $first = app(OwnerGuardStubComponent::class);
-    $first->record = $record;
-    $first->mountVerifiesRecordOwnerContext();
-
+    $stamp = $component->recordOwnerStamp;
     $second = app(OwnerGuardStubComponent::class);
     $second->record = $record;
     $second->mountVerifiesRecordOwnerContext();
 
-    expect($second->recordOwnerStamp)->toBe($first->recordOwnerStamp);
+    expect($second->recordOwnerStamp)->toBe($stamp);
+
+    $component->hydrateVerifiesRecordOwnerContext();
+
+    expect($component->record)->not->toBeNull()
+        ->and($component->recordOwnerStamp)->toBe($stamp);
 });
 
 it('normalizes stamp scalars so int and string keys compare equal', function (): void {

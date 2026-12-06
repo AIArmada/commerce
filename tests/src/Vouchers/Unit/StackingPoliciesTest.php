@@ -17,24 +17,20 @@ describe('StackingDecision', function (): void {
         expect($decision->conflictsWith)->toBeNull();
     });
 
-    it('can create a denied decision', function (): void {
+    it('denies stacking and serializes the reason', function (): void {
         $decision = StackingDecision::deny('Maximum vouchers exceeded');
 
-        expect($decision->allowed)->toBeFalse();
-        expect($decision->isAllowed())->toBeFalse();
-        expect($decision->isDenied())->toBeTrue();
-        expect($decision->reason)->toBe('Maximum vouchers exceeded');
-        expect($decision->getReason())->toBe('Maximum vouchers exceeded');
-    });
+        expect($decision->allowed)->toBeFalse()
+            ->and($decision->isAllowed())->toBeFalse()
+            ->and($decision->isDenied())->toBeTrue()
+            ->and($decision->reason)->toBe('Maximum vouchers exceeded')
+            ->and($decision->getReason())->toBe('Maximum vouchers exceeded');
 
-    it('converts to array', function (): void {
-        $decision = StackingDecision::deny('Test reason');
         $array = $decision->toArray();
 
-        expect($array)->toBeArray();
-        expect($array['allowed'])->toBeFalse();
-        expect($array['reason'])->toBe('Test reason');
-        expect($array['conflicts_with'])->toBeNull();
-        expect($array['suggested_replacement'])->toBeNull();
+        expect($array['allowed'])->toBeFalse()
+            ->and($array['reason'])->toBe('Maximum vouchers exceeded')
+            ->and($array['conflicts_with'])->toBeNull()
+            ->and($array['suggested_replacement'])->toBeNull();
     });
 });

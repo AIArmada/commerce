@@ -44,7 +44,7 @@ describe('voucher issue count guard', function (): void {
 
 describe('promotion select options', function (): void {
     it('caps options instead of hydrating the whole table', function (): void {
-        Promotion::factory()->count(205)->create([
+        Promotion::factory()->count(201)->create([
             'code' => null,
         ]);
 
@@ -129,6 +129,7 @@ describe('promo code uniqueness scope', function (): void {
 describe('navigation badge cache', function (): void {
     it('serves repeated renders without extra queries', function (): void {
         Promotion::factory()->active()->count(3)->create();
+        Promotion::factory()->inactive()->create();
 
         DB::enableQueryLog();
         DB::flushQueryLog();

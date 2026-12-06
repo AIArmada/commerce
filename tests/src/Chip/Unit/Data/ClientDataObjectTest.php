@@ -64,7 +64,7 @@ describe('Client data object', function (): void {
         expect($client->getCreatedAt()->toDateString())->toBe('2024-01-01');
         expect($client->getUpdatedAt()->toDateString())->toBe('2024-01-02');
         expect($client->isCompany())->toBeTrue();
-        expect(isset($client->legalName))->toBeTrue();
+        expect($client->legalName)->toBe('ACME Sdn Bhd');
         expect($client->toArray())->toMatchArray([
             'id' => 'client_company',
             'legal_name' => 'ACME Sdn Bhd',

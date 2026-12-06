@@ -5,34 +5,15 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Features\Stock\Events\OutOfInventory;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 
-describe('OutOfInventory', function (): void {
-    beforeEach(function (): void {
-        $this->item = InventoryItem::create(['name' => 'Test Item']);
-        $this->location = InventoryLocation::factory()->create([
-            'name' => 'Test Location',
-            'code' => 'TEST',
-        ]);
-        $this->level = InventoryLevel::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-            'quantity_on_hand' => 0,
-            'quantity_reserved' => 0,
-        ]);
-    });
+it('exposes the stockout event payload and location identity', function (): void {
+    $item = new InventoryItem;
+    $locationId = '00000000-0000-0000-0000-000000000001';
+    $level = (new InventoryLevel)->forceFill(['location_id' => $locationId]);
 
-    it('event stores properties correctly', function (): void {
-        $event = new OutOfInventory($this->item, $this->level);
+    $event = new OutOfInventory($item, $level);
 
-        expect($event->inventoryable)->toBe($this->item);
-        expect($event->level)->toBe($this->level);
-    });
-
-    it('get location id returns correct value', function (): void {
-        $event = new OutOfInventory($this->item, $this->level);
-
-        expect($event->getLocationId())->toBe($this->location->id);
-    });
+    expect($event->inventoryable)->toBe($item)
+        ->and($event->level)->toBe($level)
+        ->and($event->getLocationId())->toBe($locationId);
 });

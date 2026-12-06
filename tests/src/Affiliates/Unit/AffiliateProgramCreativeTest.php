@@ -56,12 +56,8 @@ test('AffiliateProgramCreative can be created with required fields', function ()
 
     expect($creative)->toBeInstanceOf(AffiliateProgramCreative::class);
     expect($creative->name)->toBe('Test Banner');
-});
-
-test('AffiliateProgramCreative has program relationship', function (): void {
-    $creative = new AffiliateProgramCreative;
-
     expect($creative->program())->toBeInstanceOf(BelongsTo::class);
+    expect($creative->program->id)->toBe($program->id);
 });
 
 test('AffiliateProgramCreative getTrackingUrl appends affiliate code', function (): void {

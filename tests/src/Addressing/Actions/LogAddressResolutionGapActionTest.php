@@ -30,10 +30,14 @@ it('logs a new gap with hits at one', function (): void {
 });
 
 it('dedupes repeats by bumping hits without duplicating rows', function (): void {
-    $first = ResolutionGap::query()->findOrFail($this->log->report('google-picker', 'my', 'postal_locality', '  Kuala   Lumpur '));
-    $second = ResolutionGap::query()->findOrFail($this->log->report('google-picker', 'MY', 'postal_locality', 'kuala lumpur', context: ['place_id' => 'xyz']));
+    $firstId = $this->log->report('google-picker', 'my', 'postal_locality', '  Kuala   Lumpur ');
+    $first = ResolutionGap::query()->findOrFail($firstId);
+    $secondId = $this->log->report('google-picker', 'MY', 'postal_locality', 'KUALA LUMPUR', context: ['place_id' => 'xyz']);
+    $second = ResolutionGap::query()->findOrFail($secondId);
 
-    expect(ResolutionGap::query()->count())->toBe(1)
+    expect($firstId)->toBeString()->not->toBeEmpty()
+        ->and($secondId)->toBe($firstId)
+        ->and(ResolutionGap::query()->count())->toBe(1)
         ->and($second->getKey())->toBe($first->getKey())
         ->and((int) $second->fresh()?->hits)->toBe(2)
         ->and($second->fresh()?->context)->toBe(['place_id' => 'xyz'])
@@ -128,13 +132,4 @@ it('ignores open and matched gaps idempotently', function (): void {
     $again = $open->refresh();
     expect($again->status)->toBe('ignored')
         ->and(ResolutionGap::query()->where('status', 'ignored')->count())->toBe(2);
-});
-
-it('returns the same persisted identifier for repeated reports', function (): void {
-    $first = $this->log->report('google-picker', 'MY', 'postal_locality', 'Kuala Lumpur');
-    $second = $this->log->report('google-picker', 'MY', 'postal_locality', '  KUALA   LUMPUR  ');
-
-    expect($first)->toBeString()->not->toBeEmpty()
-        ->and($second)->toBe($first)
-        ->and((int) ResolutionGap::query()->findOrFail($first)->hits)->toBe(2);
 });

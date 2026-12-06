@@ -89,7 +89,7 @@ function growthProjectionAssignment(User $owner, Experiment $experiment, Variant
     ]));
 }
 
-it('projects a single experiment context into checkout properties', function (): void {
+it('projects a single experiment context into checkout properties without dropping null values', function (): void {
     $owner = growthProjectionOwner();
     $trackedProperty = growthProjectionTrackedProperty($owner);
     [$experiment, $variant] = growthProjectionExperiment($owner, $trackedProperty, 'sales_page_test', 'a');
@@ -105,8 +105,11 @@ it('projects a single experiment context into checkout properties', function ():
 
     $properties = OwnerContext::withOwner($owner, fn (): array => app(ProjectExperimentContextIntoSignalProperties::class)->handle($checkoutSession, $trackedProperty, [
         'checkout_session_id' => $checkoutSession->getKey(),
+        'coupon_code' => null,
     ]));
 
+    expect($properties)->toHaveKey('coupon_code')
+        ->and($properties['coupon_code'])->toBeNull();
     expect($properties['experiment_id'])->toBe((string) $experiment->getKey())
         ->and($properties['variant_id'])->toBe((string) $variant->getKey())
         ->and($properties['assignment_id'])->toBe((string) $assignment->getKey())
@@ -254,33 +257,6 @@ it('does not enrich properties when the growth signals integration is disabled',
     ]);
 
     config()->set('growth.integrations.signals.enabled', true);
-});
-
-it('preserves existing null-valued properties while enriching experiment context', function (): void {
-    $owner = growthProjectionOwner();
-    $trackedProperty = growthProjectionTrackedProperty($owner);
-    [$experiment, $variant] = growthProjectionExperiment($owner, $trackedProperty, 'sales_page_test', 'null-preservation');
-    $identity = growthProjectionIdentity($owner, $trackedProperty, '018f0000-0000-7000-8000-000000000410', '018f0000-0000-7000-8000-000000000411');
-
-    growthProjectionAssignment($owner, $experiment, $variant, $identity, '018f0000-0000-7000-8000-000000000411');
-
-    $checkoutSession = OwnerContext::withOwner($owner, fn (): CheckoutSession => CheckoutSession::query()->create([
-        'cart_id' => '018f0000-0000-7000-8000-000000000411',
-        'customer_id' => '018f0000-0000-7000-8000-000000000410',
-        'grand_total' => 39900,
-        'currency' => 'MYR',
-    ]));
-
-    $properties = OwnerContext::withOwner($owner, fn (): array => app(ProjectExperimentContextIntoSignalProperties::class)->handle($checkoutSession, $trackedProperty, [
-        'checkout_session_id' => $checkoutSession->getKey(),
-        'coupon_code' => null,
-    ]));
-
-    expect($properties)->toHaveKey('coupon_code')
-        ->and($properties['coupon_code'])->toBeNull()
-        ->and($properties['experiment_id'])->toBe((string) $experiment->getKey())
-        ->and($properties['variant_id'])->toBe((string) $variant->getKey())
-        ->and($properties['experiment_contexts'])->toHaveCount(1);
 });
 
 it('rejects enrichment when the tracked property is outside the current owner scope', function (): void {

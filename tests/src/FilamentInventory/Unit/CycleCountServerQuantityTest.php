@@ -13,60 +13,35 @@ beforeEach(function (): void {
     config()->set('inventory.owner.enabled', false);
 });
 
-it('recomputes the system quantity server side without a submitted value', function (): void {
+it('records a cycle count using server-side quantity and preserves exact movement values', function (int $initial, int $counted, array $submitted): void {
     $item = InventoryItem::create(['name' => 'Widget']);
     $location = InventoryLocation::factory()->create();
 
-    app(InventoryService::class)->receive(model: $item, locationId: $location->id, quantity: 10);
+    app(InventoryService::class)->receive(model: $item, locationId: $location->id, quantity: $initial);
 
-    $callback = CycleCountAction::make()->getActionFunction();
-    expect($callback)->not()->toBeNull();
-
-    $callback($item, [
+    (CycleCountAction::make()->getActionFunction())($item, [
         'location_id' => $location->id,
-        'counted_quantity' => 12,
+        'counted_quantity' => $counted,
+        ...$submitted,
     ]);
 
     $level = InventoryLevel::query()
         ->where('inventoryable_type', $item->getMorphClass())
         ->where('inventoryable_id', $item->getKey())
         ->where('location_id', $location->id)
-        ->first();
-
-    expect((int) $level?->quantity_on_hand)->toBe(12);
+        ->firstOrFail();
 
     $movement = InventoryMovement::query()->where('reason', 'cycle_count')->sole();
 
-    expect($movement->quantity)->toBe(2)
-        ->and($movement->quantity_before)->toBe(10)
-        ->and($movement->quantity_after)->toBe(12);
-});
-
-it('verifies the count without adjustment when quantities match', function (): void {
-    $item = InventoryItem::create(['name' => 'Widget']);
-    $location = InventoryLocation::factory()->create();
-
-    app(InventoryService::class)->receive(model: $item, locationId: $location->id, quantity: 7);
-
-    $callback = CycleCountAction::make()->getActionFunction();
-
-    $callback($item, [
-        'location_id' => $location->id,
-        'counted_quantity' => 7,
-    ]);
-
-    $level = InventoryLevel::query()
-        ->where('inventoryable_type', $item->getMorphClass())
-        ->where('inventoryable_id', $item->getKey())
-        ->where('location_id', $location->id)
-        ->first();
-
-    expect((int) $level?->quantity_on_hand)->toBe(7);
-
-    $movement = InventoryMovement::query()->where('reason', 'cycle_count')->sole();
-
-    expect($movement->quantity)->toBe(0)
-        ->and($movement->quantity_before)->toBe(7)
-        ->and($movement->quantity_after)->toBe(7)
-        ->and($movement->to_location_id)->toBe($location->id);
-});
+    expect((int) $level->quantity_on_hand)->toBe($counted)
+        ->and($movement->quantity)->toBe(abs($counted - $initial))
+        ->and($movement->quantity_before)->toBe($initial)
+        ->and($movement->quantity_after)->toBe($counted)
+        ->and($movement->from_location_id)->toBe($counted < $initial ? $location->id : null)
+        ->and($movement->to_location_id)->toBe($counted >= $initial ? $location->id : null);
+})->with([
+    'increase without submitted quantity' => [10, 12, []],
+    'zero variance without submitted quantity' => [7, 7, []],
+    'zero variance with submitted quantity' => [10, 10, ['system_quantity' => 10, 'counter' => 'Alice']],
+    'decrease with forged quantity' => [10, 8, ['system_quantity' => 999, 'counter' => 'Bob']],
+]);

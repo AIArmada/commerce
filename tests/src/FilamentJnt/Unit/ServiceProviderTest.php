@@ -29,5 +29,6 @@ it('registers the FilamentJntPlugin singleton', function (): void {
     app()->register(FilamentJntServiceProvider::class);
 
     expect(app()->bound(FilamentJntPlugin::class))->toBeTrue();
-    expect(app(FilamentJntPlugin::class))->toBeInstanceOf(FilamentJntPlugin::class);
+    expect(app(FilamentJntPlugin::class))->toBeInstanceOf(FilamentJntPlugin::class)
+        ->and(app(FilamentJntPlugin::class))->toBe(app(FilamentJntPlugin::class));
 });

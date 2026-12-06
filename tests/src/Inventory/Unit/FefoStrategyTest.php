@@ -19,22 +19,10 @@ describe('FefoStrategy', function (): void {
         ]);
     });
 
-    it('allocate returns empty array when no batches', function (): void {
-        $allocations = $this->strategy->allocate($this->item, 10);
-
-        expect($allocations)->toBeEmpty();
-    });
-
-    it('can fulfill returns false when no batches', function (): void {
-        $canFulfill = $this->strategy->canFulfill($this->item, 10);
-
-        expect($canFulfill)->toBeFalse();
-    });
-
-    it('get recommended order returns empty collection when no batches', function (): void {
-        $order = $this->strategy->getRecommendedOrder($this->item);
-
-        expect($order)->toBeEmpty();
+    it('handles missing batches consistently', function (): void {
+        expect($this->strategy->allocate($this->item, 10))->toBeEmpty()
+            ->and($this->strategy->canFulfill($this->item, 10))->toBeFalse()
+            ->and($this->strategy->getRecommendedOrder($this->item))->toBeEmpty();
     });
 
     it('get recommended order returns fefo ordered batches', function (): void {
@@ -61,7 +49,7 @@ describe('FefoStrategy', function (): void {
         $order = $this->strategy->getRecommendedOrder($this->item);
 
         expect($order)->toHaveCount(2);
-        expect($order->first()->id)->toBe($batch2->id);
+        expect($order->modelKeys())->toBe([$batch2->id, $batch1->id]);
     });
 
     it('uses the same expiry and available quantity constraints for allocation and fulfillment', function (): void {
@@ -93,6 +81,7 @@ describe('FefoStrategy', function (): void {
             ->and($this->strategy->allocate($this->item, 7, $context)[0]['quantity'])->toBe(7)
             ->and($this->strategy->getRecommendedOrder($this->item, $context)->modelKeys())->toBe([$eligible->id]);
     });
+
     it('excludes inactive locations and limits distinct allocation locations', function (): void {
         $other = InventoryLocation::factory()->create();
         $inactive = InventoryLocation::factory()->inactive()->create();

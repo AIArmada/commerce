@@ -84,14 +84,11 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            expect($condition)->toBeInstanceOf(TieredVoucherCondition::class);
-        });
-
-        it('has correct name format', function (): void {
-            $voucher = createTieredVoucherDataFor();
-            $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getName())->toBe('voucher_TIERED');
+            expect($condition->getName())->toBe('voucher_TIERED')
+                ->and($condition->getVoucher())->toBe($voucher)
+                ->and($condition->getVoucherCode())->toBe('TIERED')
+                ->and($condition->getValueConfig())->toHaveKey('tiers')
+                ->and($condition->getValueConfig()['tiers'])->toHaveCount(3);
         });
 
     });
@@ -342,31 +339,6 @@ describe('TieredVoucherCondition', function (): void {
             $cart = createTieredTestCart(5000);
 
             expect($condition->getDiscountDescription($cart))->toBe('Spend RM100+ to unlock discounts');
-        });
-    });
-
-    describe('voucher accessors', function (): void {
-        it('returns voucher data', function (): void {
-            $voucher = createTieredVoucherDataFor();
-            $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getVoucher())->toBe($voucher);
-        });
-
-        it('returns voucher code', function (): void {
-            $voucher = createTieredVoucherDataFor();
-            $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
-
-            expect($condition->getVoucherCode())->toBe('TIERED');
-        });
-
-        it('returns value config', function (): void {
-            $voucher = createTieredVoucherDataFor();
-            $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
-
-            $config = $condition->getValueConfig();
-            expect($config)->toHaveKey('tiers');
-            expect($config['tiers'])->toHaveCount(3);
         });
     });
 });

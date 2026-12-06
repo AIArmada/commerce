@@ -203,33 +203,19 @@ it('keeps event classification rows when syncing the session scope', function ()
     });
 });
 
-it('rejects an explicit empty managed role filter without deleting anything', function (): void {
-    OwnerContext::withOwner($this->owner, function (): void {
-        seedScopeInvolvement($this->event, null, null, 'speaker');
-
-        try {
-            app(SyncEventInvolvementsAction::class)->handle($this->event, [], []);
-            expect(false)->toBeTrue('Expected an InvalidArgumentException for an empty role filter.');
-        } catch (InvalidArgumentException $exception) {
-            expect($exception->getMessage())->toContain('must not be empty');
-        }
-
-        expect(EventInvolvement::query()->count())->toBe(1);
-    });
-});
-
-it('rejects involvement rows outside the explicit managed roles', function (): void {
+it('rejects invalid managed role filters without deleting existing rows', function (): void {
     OwnerContext::withOwner($this->owner, function (): void {
         $existing = seedScopeInvolvement($this->event, null, null, 'speaker');
 
-        try {
-            app(SyncEventInvolvementsAction::class)->handle($this->event, [
-                ['role_code' => 'moderator', 'display_name' => 'Out Of Filter'],
-            ], ['speaker']);
-            expect(false)->toBeTrue('Expected an InvalidArgumentException for rows outside the filter.');
-        } catch (InvalidArgumentException $exception) {
-            expect($exception->getMessage())->toContain('outside the managed roles');
-        }
+        expect(fn () => app(SyncEventInvolvementsAction::class)->handle($this->event, [], []))
+            ->toThrow(InvalidArgumentException::class, 'must not be empty');
+
+        expect(EventInvolvement::query()->whereKey($existing->id)->exists())->toBeTrue()
+            ->and(EventInvolvement::query()->count())->toBe(1);
+
+        expect(fn () => app(SyncEventInvolvementsAction::class)->handle($this->event, [
+            ['role_code' => 'moderator', 'display_name' => 'Out Of Filter'],
+        ], ['speaker']))->toThrow(InvalidArgumentException::class, 'outside the managed roles');
 
         expect(EventInvolvement::query()->whereKey($existing->id)->exists())->toBeTrue()
             ->and(EventInvolvement::query()->count())->toBe(1);

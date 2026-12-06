@@ -4,17 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\NorthKorea\NorthKoreaGeographyProvider;
 
-it('types Nampo and Kaesong as special cities', function (): void {
-    $areas = app(NorthKoreaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('kp:special_city:nampo')->name)->toBe('Nampo')
-        ->and($areas->get('kp:special_city:nampo')->code)->toBe('14')
-        ->and($areas->get('kp:special_city:kaesong')->code)->toBe('15')
-        ->and($areas->has('kp:metropolitan_city:nampho'))->toBeFalse()
-        ->and($areas->has('kp:metropolitan_city:kaesong'))->toBeFalse();
-});
-
-it('ships 13 first-level units with ISO 3166-2:KP codes', function (): void {
+it('ships 13 first-level units and 179 districts with verified codes and parents', function (): void {
     $areas = app(NorthKoreaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -26,11 +16,11 @@ it('ships 13 first-level units with ISO 3166-2:KP codes', function (): void {
         ->and($byId->get('kp:special_city:kaesong')->code)->toBe('15')
         ->and($areas->where('level', 2)->where('parentSourceId', 'kp:special_city:kaesong'))->toHaveCount(0)
         ->and($areas->where('level', 2)->where('parentSourceId', 'kp:special_city:rason'))->toHaveCount(0);
-});
 
-it('ships 179 COD-AB districts under provinces with parent links', function (): void {
-    $areas = app(NorthKoreaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
+    expect($byId->get('kp:special_city:nampo')->name)->toBe('Nampo')
+        ->and($byId->has('kp:metropolitan_city:nampho'))->toBeFalse()
+        ->and($byId->has('kp:metropolitan_city:kaesong'))->toBeFalse();
+
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(179)

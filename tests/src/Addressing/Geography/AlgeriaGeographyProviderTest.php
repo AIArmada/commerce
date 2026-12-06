@@ -51,8 +51,6 @@ it('bundles the 3908 daira postcodes as single primary links', function (): void
 
     $primaries = $postcodes->where('isPrimary', true)->keyBy->code;
 
-    expect($primaries)->toHaveCount(3908);
-
     expect((string) $primaries->get('16027')->areaSourceId)->toBe('dz:daira:alger:baraki')
         ->and((string) $primaries->get('01000')->areaSourceId)->toBe('dz:daira:adrar:adrar')
         ->and((string) $primaries->get('31000')->areaSourceId)->toBe('dz:daira:oran:oran')

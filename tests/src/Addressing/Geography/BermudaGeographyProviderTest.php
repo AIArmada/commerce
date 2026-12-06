@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Bermuda\BermudaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 9 parishes plus the two municipalities under their parishes', function (): void {
+it('ships 9 parishes and two municipalities with canonical names and codes', function (): void {
     $areas = app(BermudaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -13,11 +13,6 @@ it('ships 9 parishes plus the two municipalities under their parishes', function
         ->and($areas->where('type', 'municipality'))->toHaveCount(2)
         ->and($byId->get('bm:municipality:hamilton')->parentSourceId)->toBe('bm:parish:pembroke')
         ->and($byId->get('bm:municipality:saint-georges')->parentSourceId)->toBe('bm:parish:saint-georges');
-});
-
-it('pins the BPO-verified municipality display name', function (): void {
-    $areas = app(BermudaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('bm:municipality:saint-georges')->name)->toBe('Town of St. George')
         ->and($byId->get('bm:parish:hamilton')->code)->toBe('HA');

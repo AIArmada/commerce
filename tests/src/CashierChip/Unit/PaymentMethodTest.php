@@ -62,6 +62,5 @@ describe('PaymentMethod', function (): void {
         $owner->shouldReceive('deletePaymentMethod')->with('tok_123')->once();
 
         $paymentMethod->delete();
-        $this->assertTrue(true);
     });
 });

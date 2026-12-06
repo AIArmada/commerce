@@ -30,27 +30,23 @@ describe('AffiliateLink Model', function (): void {
         ]);
     });
 
-    it('can be created with required fields', function (): void {
+    it('persists required fields, resolves affiliate identity, and is enabled by default', function (): void {
         $link = AffiliateLink::create([
             'affiliate_id' => $this->affiliate->id,
             'destination_url' => 'https://example.com/product',
             'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
         ]);
+
+        $link->refresh();
 
         expect($link)->toBeInstanceOf(AffiliateLink::class)
+            ->and($link->getTable())->toBe('affiliate_links')
             ->and($link->destination_url)->toBe('https://example.com/product')
-            ->and($link->tracking_url)->toBe('https://track.example.com/go/' . $this->affiliate->code);
-    });
-
-    it('references the affiliate through its identity directory', function (): void {
-        $link = AffiliateLink::create([
-            'affiliate_id' => $this->affiliate->id,
-            'destination_url' => 'https://example.com/product',
-            'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
-        ]);
-
-        expect(app(AffiliateDirectory::class)->findById($link->affiliate_id)?->id)->toBe($this->affiliate->id)
-            ->and(method_exists($link, 'affiliate'))->toBeFalse();
+            ->and($link->tracking_url)->toBe('https://track.example.com/go/' . $this->affiliate->code)
+            ->and(app(AffiliateDirectory::class)->findById($link->affiliate_id)?->id)->toBe($this->affiliate->id)
+            ->and(method_exists($link, 'affiliate'))->toBeFalse()
+            ->and($link->isEnabled())->toBeTrue()
+            ->and($link->getDisplayUrl())->toBe($link->tracking_url);
     });
 
     it('belongs to program', function (): void {
@@ -112,12 +108,13 @@ describe('AffiliateLink Model', function (): void {
         expect(AffiliateLink::query()->find($link->id))->not->toBeNull();
     });
 
-    it('increments clicks', function (): void {
+    it('increments clicks and conversions independently', function (): void {
         $link = AffiliateLink::create([
             'affiliate_id' => $this->affiliate->id,
             'destination_url' => 'https://example.com/product',
             'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
             'clicks' => 0,
+            'conversions' => 0,
         ]);
 
         app(TrackingLinkAdministration::class)->recordClick((string) $link->getKey());
@@ -128,26 +125,17 @@ describe('AffiliateLink Model', function (): void {
         app(TrackingLinkAdministration::class)->recordClick((string) $link->getKey());
         $link->refresh();
 
-        expect($link->clicks)->toBe(2);
-    });
-
-    it('increments conversions', function (): void {
-        $link = AffiliateLink::create([
-            'affiliate_id' => $this->affiliate->id,
-            'destination_url' => 'https://example.com/product',
-            'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
-            'conversions' => 0,
-        ]);
+        expect($link->clicks)->toBe(2)
+            ->and($link->conversions)->toBe(0);
 
         app(TrackingLinkAdministration::class)->recordConversion((string) $link->getKey());
         $link->refresh();
-
         expect($link->conversions)->toBe(1);
 
         app(TrackingLinkAdministration::class)->recordConversion((string) $link->getKey());
         $link->refresh();
-
-        expect($link->conversions)->toBe(2);
+        expect($link->conversions)->toBe(2)
+            ->and($link->clicks)->toBe(2);
     });
 
     it('calculates conversion rate correctly', function (): void {
@@ -185,49 +173,21 @@ describe('AffiliateLink Model', function (): void {
         expect($link->getDisplayUrl())->toBe('https://short.link/abc');
     });
 
-    it('returns tracking url as display url when no short url', function (): void {
-        $link = AffiliateLink::create([
-            'affiliate_id' => $this->affiliate->id,
-            'destination_url' => 'https://example.com/product',
-            'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
-        ]);
-
-        expect($link->getDisplayUrl())->toBe('https://track.example.com/go/' . $this->affiliate->code);
-    });
-
-    it('supports custom slug', function (): void {
+    it('persists custom slug, campaign, and tracking sub IDs', function (): void {
         $link = AffiliateLink::create([
             'affiliate_id' => $this->affiliate->id,
             'destination_url' => 'https://example.com/product',
             'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
             'custom_slug' => 'my-custom-link',
-        ]);
-
-        expect($link->custom_slug)->toBe('my-custom-link');
-    });
-
-    it('supports campaign tracking', function (): void {
-        $link = AffiliateLink::create([
-            'affiliate_id' => $this->affiliate->id,
-            'destination_url' => 'https://example.com/product',
-            'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
             'campaign' => 'summer_sale',
-        ]);
-
-        expect($link->campaign)->toBe('summer_sale');
-    });
-
-    it('supports sub IDs for tracking', function (): void {
-        $link = AffiliateLink::create([
-            'affiliate_id' => $this->affiliate->id,
-            'destination_url' => 'https://example.com/product',
-            'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
             'sub_id' => 'facebook',
             'sub_id_2' => 'sidebar_ad',
             'sub_id_3' => 'variant_a',
-        ]);
+        ])->refresh();
 
-        expect($link->sub_id)->toBe('facebook')
+        expect($link->custom_slug)->toBe('my-custom-link')
+            ->and($link->campaign)->toBe('summer_sale')
+            ->and($link->sub_id)->toBe('facebook')
             ->and($link->sub_id_2)->toBe('sidebar_ad')
             ->and($link->sub_id_3)->toBe('variant_a');
     });
@@ -256,16 +216,6 @@ describe('AffiliateLink Model', function (): void {
             ->and(data_get($link->subject_metadata, 'subject_id'))->toBeNull();
     });
 
-    it('has isEnabled true by default when deactivated_at is null', function (): void {
-        $link = AffiliateLink::create([
-            'affiliate_id' => $this->affiliate->id,
-            'destination_url' => 'https://example.com/product',
-            'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
-        ]);
-
-        expect($link->isEnabled())->toBeTrue();
-    });
-
     it('casts clicks and conversions as integers', function (): void {
         $link = AffiliateLink::create([
             'affiliate_id' => $this->affiliate->id,
@@ -277,11 +227,5 @@ describe('AffiliateLink Model', function (): void {
 
         expect($link->clicks)->toBeInt()
             ->and($link->conversions)->toBeInt();
-    });
-
-    it('uses correct table name from config', function (): void {
-        $link = new AffiliateLink;
-
-        expect($link->getTable())->toBe('affiliate_links');
     });
 });

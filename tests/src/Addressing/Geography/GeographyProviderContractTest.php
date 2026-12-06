@@ -94,7 +94,18 @@ it('exposes a valid hierarchy shape for every configured provider', function ():
     expect($failures)->toBe([]);
 });
 
-it('parses every provider area source without orphaned rows', function (): void {
+it('parses valid provider area rows within storage limits without markup or orphans', function (): void {
+    $limits = [
+        'source' => 255,
+        'sourceId' => 255,
+        'countryCode' => 2,
+        'type' => 255,
+        'name' => 255,
+        'nativeName' => 255,
+        'code' => 255,
+        'parentSourceId' => 255,
+    ];
+
     $failures = [];
 
     foreach (geographyProviderClasses() as $providerClass) {
@@ -131,42 +142,7 @@ it('parses every provider area source without orphaned rows', function (): void 
             }
 
             $known[$area->sourceId] = true;
-        }
 
-        foreach ($areas as $area) {
-            if ($area->parentSourceId !== null && ! isset($known[$area->parentSourceId])) {
-                $failures[] = "{$code}: area [{$area->sourceId}] references an unknown parent [{$area->parentSourceId}].";
-            }
-        }
-    }
-
-    expect($failures)->toBe([]);
-});
-
-it('keeps every provider area row within address_areas column limits without markup', function (): void {
-    $limits = [
-        'source' => 255,
-        'sourceId' => 255,
-        'countryCode' => 2,
-        'type' => 255,
-        'name' => 255,
-        'nativeName' => 255,
-        'code' => 255,
-        'parentSourceId' => 255,
-    ];
-
-    $failures = [];
-
-    foreach (geographyProviderClasses() as $providerClass) {
-        $provider = app($providerClass);
-
-        if (! $provider instanceof CountryHierarchyProvider) {
-            continue;
-        }
-
-        $code = $provider instanceof CountryGeographyProvider ? $provider->countryCode() : $providerClass;
-
-        foreach ($provider->addressAreaSource()->areas()->all() as $area) {
             foreach ($limits as $field => $limit) {
                 $value = $area->{$field};
 
@@ -182,6 +158,12 @@ it('keeps every provider area row within address_areas column limits without mar
                 if ($value !== '' && preg_match('/<[^>]+>|\\{\\{|\\}\\}|\\[\\[|\\]\\]/', $value)) {
                     $failures[] = "{$code}: area [{$area->sourceId}] field [{$field}] carries markup: [{$value}].";
                 }
+            }
+        }
+
+        foreach ($areas as $area) {
+            if ($area->parentSourceId !== null && ! isset($known[$area->parentSourceId])) {
+                $failures[] = "{$code}: area [{$area->sourceId}] references an unknown parent [{$area->parentSourceId}].";
             }
         }
     }

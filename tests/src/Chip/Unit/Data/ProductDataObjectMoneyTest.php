@@ -6,7 +6,7 @@ use AIArmada\Chip\Data\ProductData;
 use Akaunting\Money\Money;
 
 describe('Product data object with Money', function (): void {
-    it('creates product from array with Money objects', function (): void {
+    it('creates product from array and calculates total in Money', function (): void {
         $product = ProductData::from([
             'name' => 'Premium Plan',
             'quantity' => 2,
@@ -20,6 +20,11 @@ describe('Product data object with Money', function (): void {
             ->and($product->discount)->toBeInstanceOf(Money::class)
             ->and($product->getPriceInCents())->toBe(19900)
             ->and($product->getDiscountInCents())->toBe(990);
+
+        $totalPrice = $product->getTotalPrice();
+
+        expect($totalPrice)->toBeInstanceOf(Money::class)
+            ->and($totalPrice->getAmount())->toBe(41139);
     });
 
     it('creates product using make() factory with Money', function (): void {
@@ -40,22 +45,6 @@ describe('Product data object with Money', function (): void {
             ->and($product->getCurrency())->toBe('MYR')
             ->and($product->getPriceInCents())->toBe(5000)
             ->and($product->getDiscountInCents())->toBe(500);
-    });
-
-    it('calculates total price as Money', function (): void {
-        $product = ProductData::from([
-            'name' => 'Premium Plan',
-            'quantity' => 2,
-            'price' => 19900,
-            'discount' => 990,
-            'tax_percent' => 6.0,
-            'category' => 'subscription',
-        ]);
-
-        $totalPrice = $product->getTotalPrice();
-
-        expect($totalPrice)->toBeInstanceOf(Money::class)
-            ->and($totalPrice->getAmount())->toBe(41139);
     });
 
     it('honors the total price override in local totals', function (): void {

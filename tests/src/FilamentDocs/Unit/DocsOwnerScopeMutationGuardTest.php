@@ -64,9 +64,8 @@ it('allows mutation for rows owned by current tenant', function (): void {
     ]));
 
     OwnerContext::withOwner($owner, function () use ($ownedTemplate): void {
-        DocsOwnerScope::assertCanMutateRecord($ownedTemplate, 'Template not found.');
-
-        expect(true)->toBeTrue();
+        expect(fn () => DocsOwnerScope::assertCanMutateRecord($ownedTemplate, 'Template not found.'))
+            ->not->toThrow(Throwable::class);
     });
 });
 

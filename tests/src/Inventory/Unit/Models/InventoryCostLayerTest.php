@@ -96,8 +96,8 @@ describe('InventoryCostLayer', function (): void {
         expect($layer->batch->id)->toBe($batch->id);
     });
 
-    it('scope with remaining quantity', function (): void {
-        InventoryCostLayer::create([
+    it('filters remaining layers and reports their consumption status', function (): void {
+        $withRemaining = InventoryCostLayer::create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'quantity' => 100,
@@ -108,7 +108,7 @@ describe('InventoryCostLayer', function (): void {
             'costing_method' => CostingMethod::Fifo,
             'layer_date' => now(),
         ]);
-        InventoryCostLayer::create([
+        $withoutRemaining = InventoryCostLayer::create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'quantity' => 100,
@@ -122,7 +122,11 @@ describe('InventoryCostLayer', function (): void {
 
         $layers = InventoryCostLayer::withRemainingQuantity()->get();
 
-        expect($layers)->toHaveCount(1);
+        expect($layers->pluck('id')->all())->toBe([$withRemaining->id]);
+        expect($withRemaining->hasRemainingQuantity())->toBeTrue();
+        expect($withoutRemaining->hasRemainingQuantity())->toBeFalse();
+        expect($withRemaining->isFullyConsumed())->toBeFalse();
+        expect($withoutRemaining->isFullyConsumed())->toBeTrue();
     });
 
     it('scope for model', function (): void {
@@ -245,63 +249,7 @@ describe('InventoryCostLayer', function (): void {
         expect($lifoLayers)->toHaveCount(1);
     });
 
-    it('has remaining quantity', function (): void {
-        $withRemaining = InventoryCostLayer::create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'quantity' => 100,
-            'remaining_quantity' => 50,
-            'unit_cost_minor' => 1000,
-            'total_cost_minor' => 100000,
-            'currency' => 'USD',
-            'costing_method' => CostingMethod::Fifo,
-            'layer_date' => now(),
-        ]);
-        $withoutRemaining = InventoryCostLayer::create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'quantity' => 100,
-            'remaining_quantity' => 0,
-            'unit_cost_minor' => 1000,
-            'total_cost_minor' => 100000,
-            'currency' => 'USD',
-            'costing_method' => CostingMethod::Fifo,
-            'layer_date' => now(),
-        ]);
-
-        expect($withRemaining->hasRemainingQuantity())->toBeTrue();
-        expect($withoutRemaining->hasRemainingQuantity())->toBeFalse();
-    });
-
-    it('is fully consumed', function (): void {
-        $consumed = InventoryCostLayer::create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'quantity' => 100,
-            'remaining_quantity' => 0,
-            'unit_cost_minor' => 1000,
-            'total_cost_minor' => 100000,
-            'currency' => 'USD',
-            'costing_method' => CostingMethod::Fifo,
-            'layer_date' => now(),
-        ]);
-        $partial = InventoryCostLayer::create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'quantity' => 100,
-            'remaining_quantity' => 30,
-            'unit_cost_minor' => 1000,
-            'total_cost_minor' => 100000,
-            'currency' => 'USD',
-            'costing_method' => CostingMethod::Fifo,
-            'layer_date' => now(),
-        ]);
-
-        expect($consumed->isFullyConsumed())->toBeTrue();
-        expect($partial->isFullyConsumed())->toBeFalse();
-    });
-
-    it('consumed quantity', function (): void {
+    it('calculates consumed quantity and both monetary values', function (): void {
         $layer = InventoryCostLayer::create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -315,37 +263,7 @@ describe('InventoryCostLayer', function (): void {
         ]);
 
         expect($layer->consumedQuantity())->toBe(70);
-    });
-
-    it('remaining value', function (): void {
-        $layer = InventoryCostLayer::create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'quantity' => 100,
-            'remaining_quantity' => 30,
-            'unit_cost_minor' => 1000,
-            'total_cost_minor' => 100000,
-            'currency' => 'USD',
-            'costing_method' => CostingMethod::Fifo,
-            'layer_date' => now(),
-        ]);
-
         expect($layer->remainingValue())->toBe(30000);
-    });
-
-    it('consumed value', function (): void {
-        $layer = InventoryCostLayer::create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'quantity' => 100,
-            'remaining_quantity' => 30,
-            'unit_cost_minor' => 1000,
-            'total_cost_minor' => 100000,
-            'currency' => 'USD',
-            'costing_method' => CostingMethod::Fifo,
-            'layer_date' => now(),
-        ]);
-
         expect($layer->consumedValue())->toBe(70000);
     });
 

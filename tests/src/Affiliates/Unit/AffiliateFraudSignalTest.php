@@ -186,10 +186,11 @@ describe('AffiliateFraudSignal Model', function (): void {
             'detected_at' => now(),
         ]);
 
-        expect($signal->evidence)->toBeArray();
-        expect($signal->evidence['ip_address'])->toBe('192.168.1.100');
-        expect($signal->evidence['clicks_per_minute'])->toBe(150);
-        expect($signal->evidence['patterns'])->toContain('rapid');
+        $persisted = $signal->fresh()->evidence;
+        ksort($evidence);
+        ksort($persisted);
+
+        expect($persisted)->toBe($evidence);
     });
 
     test('casts status correctly', function (): void {

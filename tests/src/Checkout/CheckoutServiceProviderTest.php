@@ -220,18 +220,17 @@ describe('CheckoutServiceProvider', function (): void {
 
         $provider = new CheckoutServiceProvider(app());
 
-        expect(static function () use ($provider): void {
-            invokeStepConfigurationValidator($provider);
-        })
-            ->toThrow(RuntimeException::class);
-
         try {
             invokeStepConfigurationValidator($provider);
         } catch (RuntimeException $exception) {
             expect($exception->getMessage())
                 ->toContain('persist_customer')
                 ->and($exception->getMessage())->toContain('create_order');
+
+            return;
         }
+
+        $this->fail('Expected configuration validation to fail.');
     });
 
     it('allows disabling persist_customer when create_order is disabled', function (): void {
@@ -254,18 +253,17 @@ describe('CheckoutServiceProvider', function (): void {
 
         $provider = new CheckoutServiceProvider(app());
 
-        expect(static function () use ($provider): void {
-            invokeProviderBootingPackage($provider);
-        })
-            ->toThrow(RuntimeException::class);
-
         try {
             invokeProviderBootingPackage($provider);
         } catch (RuntimeException $exception) {
             expect($exception->getMessage())
                 ->toContain('persist_customer')
                 ->and($exception->getMessage())->toContain('create_order');
+
+            return;
         }
+
+        $this->fail('Expected configuration validation to fail.');
     });
 
     it('boot produces same ordered steps when called twice', function (): void {
@@ -301,18 +299,17 @@ describe('CheckoutServiceProvider', function (): void {
 
         $provider = new CheckoutServiceProvider(app());
 
-        expect(static function () use ($provider): void {
-            invokeProviderBootingPackage($provider);
-        })
-            ->toThrow(RuntimeException::class);
-
         try {
             invokeProviderBootingPackage($provider);
         } catch (RuntimeException $exception) {
             expect($exception->getMessage())
                 ->toContain('Checkout owner is enabled')
                 ->and($exception->getMessage())->toContain('resolver');
+
+            return;
         }
+
+        $this->fail('Expected configuration validation to fail.');
     });
 });
 

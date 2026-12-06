@@ -129,7 +129,7 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Verification
 
-- Ensure no constraints or cascades slipped in: `rg -n -- "constrained\(|cascadeOnDelete\(" packages/*/database`
+- Reject foreign-key declarations and referential actions: `rg -ni -- '->\s*(foreign|constrained|cascadeOnDelete|restrictOnDelete|nullOnDelete|noActionOnDelete|onDelete|onUpdate)\s*\(|\bFOREIGN\s+KEY\b' packages/*/database`
 - Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
 - Reject plain JSON columns: `rg -n -- "->json\(" packages/*/database`
 

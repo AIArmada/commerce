@@ -305,19 +305,6 @@ describe('PayoutReconciliationQueries', function (): void {
     });
 
     describe('generateReport', function (): void {
-        test('returns report structure', function (): void {
-            $result = $this->service->generateReport();
-
-            expect($result)->toHaveKeys(['period', 'summary', 'by_status', 'discrepancies']);
-            expect($result['summary'])->toHaveKeys([
-                'total_payouts',
-                'total_amount_minor',
-                'completed_amount_minor',
-                'failed_amount_minor',
-                'pending_amount_minor',
-            ]);
-        });
-
         test('groups by status', function (): void {
             AffiliatePayout::create([
                 'reference' => 'PAY-1',
@@ -358,6 +345,14 @@ describe('PayoutReconciliationQueries', function (): void {
         test('handles empty payout result set', function (): void {
             $result = $this->service->generateReport();
 
+            expect($result)->toHaveKeys(['period', 'summary', 'by_status', 'discrepancies']);
+            expect($result['summary'])->toHaveKeys([
+                'total_payouts',
+                'total_amount_minor',
+                'completed_amount_minor',
+                'failed_amount_minor',
+                'pending_amount_minor',
+            ]);
             expect($result['summary']['total_payouts'])->toBe(0);
             expect($result['summary']['total_amount_minor'])->toBe(0);
             expect($result['discrepancies'])->toBeEmpty();
@@ -569,31 +564,6 @@ describe('PayoutReconciliationQueries', function (): void {
                 ->and($audit['has_discrepancy'])->toBeFalse();
         });
 
-        test('returns audit structure', function (): void {
-            AffiliateBalance::create([
-                'affiliate_id' => $this->affiliate->id,
-                'available_minor' => 5000,
-                'pending_minor' => 0,
-                'minimum_payout_minor' => 5000,
-                'currency' => 'USD',
-            ]);
-
-            $result = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
-
-            expect($result)->toHaveKeys([
-                'affiliate_id',
-                'expected_available_minor',
-                'actual_available_minor',
-                'discrepancy_minor',
-                'has_discrepancy',
-                'approved_commissions_minor',
-                'completed_payout_conversions_minor',
-                'direct_paid_clawbacks_minor',
-                'paid_out_minor',
-                'pending_payouts_minor',
-            ]);
-        });
-
         test('detects balance discrepancy', function (): void {
             $conversion = AffiliateConversion::create([
                 'affiliate_id' => $this->affiliate->id,
@@ -613,6 +583,18 @@ describe('PayoutReconciliationQueries', function (): void {
 
             $result = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
 
+            expect($result)->toHaveKeys([
+                'affiliate_id',
+                'expected_available_minor',
+                'actual_available_minor',
+                'discrepancy_minor',
+                'has_discrepancy',
+                'approved_commissions_minor',
+                'completed_payout_conversions_minor',
+                'direct_paid_clawbacks_minor',
+                'paid_out_minor',
+                'pending_payouts_minor',
+            ]);
             expect($result['expected_available_minor'])->toBe(10000);
             expect($result['actual_available_minor'])->toBe(5000);
             expect($result['discrepancy_minor'])->toBe(5000);

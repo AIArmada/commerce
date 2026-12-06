@@ -26,13 +26,14 @@ beforeEach(function (): void {
     };
 });
 
-it('returns the base slug when nothing collides', function (): void {
-    expect(UniqueSlug::build($this->probe::class, 'my-event'))->toBe('my-event');
-});
-
-it('appends a numeric suffix on collisions', function (): void {
+it('returns the base slug and appends a numeric suffix on collisions', function (): void {
     $class = $this->probe::class;
+
+    expect(UniqueSlug::build($class, 'my-event'))->toBe('my-event');
+
     $class::query()->create(['slug' => 'my-event']);
+    expect(UniqueSlug::build($class, 'my-event'))->toBe('my-event-2');
+
     $class::query()->create(['slug' => 'my-event-2']);
 
     expect(UniqueSlug::build($class, 'my-event'))->toBe('my-event-3');

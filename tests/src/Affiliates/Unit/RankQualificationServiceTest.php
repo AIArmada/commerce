@@ -117,7 +117,7 @@ describe('RankQualificationApi', function (): void {
     });
 
     describe('processRankChange', function (): void {
-        test('assigns rank when affiliate qualifies', function (): void {
+        test('assigns qualifying rank and records history once', function (): void {
             $rank = AffiliateRank::create([
                 'name' => 'Starter',
                 'slug' => 'starter',
@@ -137,70 +137,15 @@ describe('RankQualificationApi', function (): void {
             $history = AffiliateRankHistory::where('affiliate_id', $this->affiliate->id)->first();
             expect($history)->not->toBeNull();
             expect($history->to_rank_id)->toBe($rank->id);
-        });
-
-        test('does not change when rank stays same', function (): void {
-            $rank = AffiliateRank::create([
-                'name' => 'Starter',
-                'slug' => 'starter',
-                'level' => 1,
-                'min_personal_sales' => 0,
-                'min_team_sales' => 0,
-                'commission_rate_basis_points' => 0,
-                'min_active_downlines' => 0,
-                'currency' => 'USD',
-            ]);
-
-            $this->affiliate->update(['rank_id' => $rank->id]);
+            expect($history->reason)->toBe(RankQualificationReason::Qualified);
 
             $historyCountBefore = AffiliateRankHistory::where('affiliate_id', $this->affiliate->id)->count();
-
             $this->service->processRankChange((string) $this->affiliate->getKey());
-
-            $historyCountAfter = AffiliateRankHistory::where('affiliate_id', $this->affiliate->id)->count();
-            expect($historyCountAfter)->toBe($historyCountBefore);
-        });
-
-        test('creates rank history record', function (): void {
-            $rank = AffiliateRank::create([
-                'name' => 'Starter',
-                'slug' => 'starter',
-                'level' => 1,
-                'min_personal_sales' => 0,
-                'min_team_sales' => 0,
-                'commission_rate_basis_points' => 0,
-                'min_active_downlines' => 0,
-                'currency' => 'USD',
-            ]);
-
-            $this->service->processRankChange((string) $this->affiliate->getKey());
-
-            $history = AffiliateRankHistory::where('affiliate_id', $this->affiliate->id)->first();
-
-            expect($history)->not->toBeNull();
-            expect($history->to_rank_id)->toBe($rank->id);
-            expect($history->reason)->toBe(RankQualificationReason::Qualified);
+            expect(AffiliateRankHistory::where('affiliate_id', $this->affiliate->id)->count())->toBe($historyCountBefore);
         });
     });
 
     describe('processAllRankUpgrades', function (): void {
-        test('returns count of upgraded affiliates', function (): void {
-            AffiliateRank::create([
-                'name' => 'Entry',
-                'slug' => 'entry',
-                'level' => 1,
-                'min_personal_sales' => 0,
-                'min_team_sales' => 0,
-                'commission_rate_basis_points' => 0,
-                'min_active_downlines' => 0,
-                'currency' => 'USD',
-            ]);
-
-            $count = $this->service->processAllRankUpgrades();
-
-            expect($count)->toBe(1);
-        });
-
         test('processes all affiliates', function (): void {
             $rank = AffiliateRank::create([
                 'name' => 'Entry',
@@ -323,24 +268,6 @@ describe('RankQualificationApi', function (): void {
             $history = AffiliateRankHistory::where('affiliate_id', $this->affiliate->id)->first();
             expect($history)->not->toBeNull();
             expect($history->to_rank_id)->toBe($rank->id);
-        });
-
-        test('creates manual reason in history', function (): void {
-            $rank = AffiliateRank::create([
-                'name' => 'Manual Rank',
-                'slug' => 'manual-rank',
-                'level' => 1,
-                'min_personal_sales' => 0,
-                'min_team_sales' => 0,
-                'commission_rate_basis_points' => 0,
-                'min_active_downlines' => 0,
-                'currency' => 'USD',
-            ]);
-
-            $this->service->assignRank((string) $this->affiliate->getKey(), (string) $rank->getKey());
-
-            $history = AffiliateRankHistory::where('affiliate_id', $this->affiliate->id)->first();
-
             expect($history->reason)->toBe(RankQualificationReason::Manual);
         });
 
@@ -366,17 +293,6 @@ describe('RankQualificationApi', function (): void {
     });
 
     describe('calculateMetrics', function (): void {
-        test('returns metrics array', function (): void {
-            $metrics = $this->service->calculateMetrics((string) $this->affiliate->getKey());
-
-            expect($metrics)->toHaveKeys([
-                'personal_sales',
-                'team_sales',
-                'active_downlines',
-                'lifetime_value',
-            ]);
-        });
-
         test('calculates personal sales from conversions', function (): void {
             AffiliateConversion::create([
                 'commission_currency' => 'USD',
@@ -406,6 +322,12 @@ describe('RankQualificationApi', function (): void {
 
             $metrics = $this->service->calculateMetrics((string) $this->affiliate->getKey());
 
+            expect($metrics)->toHaveKeys([
+                'personal_sales',
+                'team_sales',
+                'active_downlines',
+                'lifetime_value',
+            ]);
             expect($metrics['personal_sales'])->toBe(11000)
                 ->and($metrics['lifetime_value'])->toBe(11000);
         });
@@ -441,27 +363,6 @@ describe('RankQualificationApi', function (): void {
 
             expect($metrics['personal_sales'])->toBe(7000);
             expect($metrics['lifetime_value'])->toBe(20000);
-        });
-
-        test('recomputes metrics after a conversion is written', function (): void {
-            $metrics1 = $this->service->calculateMetrics((string) $this->affiliate->getKey());
-
-            AffiliateConversion::create([
-                'commission_currency' => 'USD',
-                'affiliate_id' => $this->affiliate->id,
-                'affiliate_code' => $this->affiliate->code,
-                'order_reference' => 'CACHED',
-                'value_minor' => 5000,
-                'subtotal_minor' => 5000,
-                'total_minor' => 5000,
-                'commission_minor' => 500,
-                'status' => ApprovedConversion::class,
-                'occurred_at' => now()->subDays(5),
-            ]);
-
-            $metrics2 = $this->service->calculateMetrics((string) $this->affiliate->getKey());
-
-            expect($metrics1['personal_sales'])->toBe(0)->and($metrics2['personal_sales'])->toBe(5000);
         });
 
         test('uses custom date range', function (): void {

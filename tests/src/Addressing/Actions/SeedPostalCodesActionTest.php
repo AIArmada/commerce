@@ -12,7 +12,7 @@ beforeEach(function (): void {
     config(['addressing.geography.providers' => [SaintBarthelemyGeographyProvider::class]]);
 });
 
-it('seeds postcodes and links for one country', function (): void {
+it('seeds postcodes and primary links for one country idempotently', function (): void {
     $this->seedCountry('BL');
     app(CountryGeographySeeder::class)->execute('BL');
 
@@ -23,18 +23,13 @@ it('seeds postcodes and links for one country', function (): void {
         ->and(PostalCode::query()->where('country_code', 'BL')->count())->toBe(1)
         ->and(AddressAreaPostalCode::query()->where('source', 'bl_postal_v1')->count())->toBe(1)
         ->and(AddressAreaPostalCode::query()->where('source', 'bl_postal_v1')->value('is_primary'))->toBeTrue();
-});
 
-it('is idempotent on re-run', function (): void {
-    $this->seedCountry('BL');
-    app(CountryGeographySeeder::class)->execute('BL');
-
-    app(PostalCodeSeeder::class)->execute('BL');
     $second = app(PostalCodeSeeder::class)->execute('BL');
 
     expect($second['codes']['BL'])->toBe(['created' => 0, 'updated' => 0, 'skipped' => 1, 'links' => 0])
         ->and(PostalCode::query()->where('country_code', 'BL')->count())->toBe(1)
-        ->and(AddressAreaPostalCode::query()->where('source', 'bl_postal_v1')->count())->toBe(1);
+        ->and(AddressAreaPostalCode::query()->where('source', 'bl_postal_v1')->count())->toBe(1)
+        ->and(AddressAreaPostalCode::query()->where('source', 'bl_postal_v1')->value('is_primary'))->toBeTrue();
 });
 
 it('skips unknown country codes', function (): void {

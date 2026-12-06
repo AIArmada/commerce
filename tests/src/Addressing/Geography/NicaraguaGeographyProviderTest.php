@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Nicaragua\NicaraguaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 17 first-level areas with ISO 3166-2:NI codes', function (): void {
+it('ships 17 first-level areas and 153 municipalities with verified codes and names', function (): void {
     $areas = app(NicaraguaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
@@ -16,11 +16,7 @@ it('ships 17 first-level areas with ISO 3166-2:NI codes', function (): void {
         ->and($l1->map->code->sort()->values()->all())->toBe(['AN', 'AS', 'BO', 'CA', 'CI', 'CO', 'ES', 'GR', 'JI', 'LE', 'MD', 'MN', 'MS', 'MT', 'NS', 'RI', 'SJ'])
         ->and($byId->get('ni:department:managua')->code)->toBe('MN')
         ->and($byId->get('ni:autonomous_region:costa-caribe-norte')->code)->toBe('AN');
-});
 
-it('ships 153 municipalities with the B15 renames and keeps', function (): void {
-    $areas = app(NicaraguaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(153)

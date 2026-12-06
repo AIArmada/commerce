@@ -44,14 +44,16 @@ it('discovers all filament plugin configs for publishing', function (): void {
             '--no-interaction' => true,
         ]);
 
-        expect($result)->toBe(0, "Tag {$tag} should be discoverable and publishable");
+        expect($result)->toBe(0, "Tag {$tag} should be discoverable and publishable")
+            ->and(File::exists(config_path(str_replace('-config', '', $tag) . '.php')))
+            ->toBeTrue("Config file for {$tag} should exist after package discovery");
     }
 })->group('package', 'discovery', 'filament');
 
 it('discovers and runs all package migrations', function (): void {
     $expectedTables = [
         'cart' => ['carts', 'cart_snapshots'],
-        'inventory' => ['stock_transactions'],
+        'inventory' => ['inventory_movements', 'inventory_reservations'],
         'vouchers' => ['vouchers', 'voucher_usage'],
         'chip' => ['chip_purchases', 'chip_payments'],
         'jnt' => ['jnt_orders'],

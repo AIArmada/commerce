@@ -96,12 +96,7 @@ describe('BatchService', function (): void {
 
         expect($found)->not->toBeNull();
         expect($found->batch_number)->toBe('BATCH-FIND');
-    });
-
-    it('find by batch number returns null when not found', function (): void {
-        $found = app(BatchLookupService::class)->findByBatchNumber('NONEXISTENT');
-
-        expect($found)->toBeNull();
+        expect(app(BatchLookupService::class)->findByBatchNumber('NONEXISTENT'))->toBeNull();
     });
 
     it('get batches for model', function (): void {

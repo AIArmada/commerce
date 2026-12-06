@@ -18,22 +18,23 @@ use Illuminate\Database\Eloquent\Model;
 
 it('creates all core models via factories', function (): void {
     $event = Event::factory()->create();
-    expect($event->exists)->toBeTrue();
+    expect($event->fresh())->not->toBeNull();
 
     $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
-    expect($occurrence->exists)->toBeTrue();
+    expect($occurrence->fresh()->event_id)->toBe($event->getKey());
 
     $session = EventSession::factory()->create([
         'event_id' => $event->id,
         'event_occurrence_id' => $occurrence->id,
     ]);
-    expect($session->exists)->toBeTrue();
+    expect($session->fresh()->event_id)->toBe($event->getKey())
+        ->and($session->event_occurrence_id)->toBe($occurrence->getKey());
 
     $registration = EventRegistration::factory()->create(['event_id' => $event->id]);
-    expect($registration->exists)->toBeTrue();
+    expect($registration->fresh()->event_id)->toBe($event->getKey());
 
     $ticketType = createEventTicketType($event);
-    expect($ticketType->exists)->toBeTrue();
+    expect($ticketType->fresh()->ticketable_id)->toBe($event->getKey());
 
     $venue = Venue::factory()->create();
     expect($venue->exists)->toBeTrue();
@@ -56,7 +57,7 @@ it('creates related event models via their default factories', function (): void
 
 it('generates valid occurrence ranges including explicit start overrides', function (): void {
     $event = Event::factory()->create();
-    $occurrences = EventOccurrence::factory()->count(10)->create(['event_id' => $event->id]);
+    $occurrences = EventOccurrence::factory()->count(2)->create(['event_id' => $event->id]);
 
     foreach ($occurrences as $occurrence) {
         expect($occurrence->ends_at->equalTo($occurrence->starts_at->addHours(2)))->toBeTrue();

@@ -69,7 +69,7 @@ beforeEach(function (): void {
 });
 
 it('searches locations lazily instead of preloading whole-table options', function (): void {
-    InventoryLocation::factory()->create(['name' => 'Alpha Warehouse']);
+    $alpha = InventoryLocation::factory()->create(['name' => 'Alpha Warehouse']);
     InventoryLocation::factory()->create(['name' => 'Beta Warehouse']);
 
     $selects = [
@@ -84,12 +84,9 @@ it('searches locations lazily instead of preloading whole-table options', functi
     foreach ($selects as $select) {
         expect($select)->toBeInstanceOf(Select::class)
             ->and($select->isPreloaded())->toBeFalse();
+
+        expect($select->getSearchResults('Alpha'))->toBe([(string) $alpha->id => 'Alpha Warehouse']);
     }
-
-    $results = $selects[0]->getSearchResults('Alpha');
-
-    expect($results)->toHaveCount(1)
-        ->and(array_values($results)[0])->toBe('Alpha Warehouse');
 });
 
 it('does not query UUID columns for malformed transfer location labels', function (): void {

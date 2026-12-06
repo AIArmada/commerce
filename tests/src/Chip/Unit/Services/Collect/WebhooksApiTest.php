@@ -31,7 +31,7 @@ describe('Collect Webhooks API', function (): void {
         expect($this->api->find('wh_123'))
             ->toBe($response + ['callback' => $payload['callback']]);
 
-        $updatePayload = $payload + ['events' => ['purchase.created']];
+        $updatePayload = [...$payload, 'events' => ['purchase.created']];
 
         $this->client->shouldReceive('put')
             ->once()

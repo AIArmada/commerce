@@ -192,7 +192,6 @@ it('hashes oversized anonymous identifiers into deterministic assignment subject
 
     expect($firstAssignment->subject_key)->toBe($expectedSubjectKey)
         ->and(mb_strlen($firstAssignment->subject_key))->toBeLessThanOrEqual(255)
-        ->and(str_starts_with($firstAssignment->subject_key, 'anonymous:sha256:'))->toBeTrue()
         ->and($secondAssignment->getKey())->toBe($firstAssignment->getKey());
 });
 
@@ -247,24 +246,7 @@ it('reuses a session assignment when the identity becomes known later', function
         ->and($identityAssignment->signal_identity_id)->toBe((string) $identity->getKey());
 });
 
-it('prefers anonymous visitor subject keys over session subject keys when both are available', function (): void {
-    $owner = growthCreateOwner();
-    $experiment = growthCreateExperiment($owner);
-    $trackedProperty = $experiment->trackedProperty;
-    $session = growthCreateSession($trackedProperty, $owner);
-    $action = app(ResolveExperimentAssignment::class);
-
-    $assignment = OwnerContext::withOwner($owner, fn (): Assignment => $action->handle(
-        $experiment,
-        session: $session,
-        anonymousId: 'visitor-preferred-subject',
-    ));
-
-    expect($assignment->subject_key)->toBe('anonymous:visitor-preferred-subject')
-        ->and($assignment->signal_session_id)->toBe((string) $session->getKey());
-});
-
-it('reuses the same assignment across browser sessions when the visitor id stays stable', function (): void {
+it('prefers visitor subject keys and reuses assignments across browser sessions', function (): void {
     $owner = growthCreateOwner();
     $experiment = growthCreateExperiment($owner);
     $trackedProperty = $experiment->trackedProperty;
@@ -277,6 +259,9 @@ it('reuses the same assignment across browser sessions when the visitor id stays
         session: $firstSession,
         anonymousId: 'stable-visitor-id',
     ));
+
+    expect($firstAssignment->subject_key)->toBe('anonymous:stable-visitor-id')
+        ->and($firstAssignment->signal_session_id)->toBe((string) $firstSession->getKey());
 
     $secondAssignment = OwnerContext::withOwner($owner, fn (): Assignment => $action->handle(
         $experiment,
@@ -378,7 +363,8 @@ it('stores the bucket used to choose the assigned variant even if weights change
 
     $assignment = OwnerContext::withOwner($owner, fn (): Assignment => $action->handle($experiment, anonymousId: $anonymousId));
 
-    expect($assignment->bucket)->toBe($expectedBucket)
+    expect($mutated)->toBeTrue()
+        ->and($assignment->bucket)->toBe($expectedBucket)
         ->and($assignment->variant_id)->toBe((string) $expectedVariant->getKey());
 });
 

@@ -33,20 +33,13 @@ describe('AffiliateOfferApplication Model', function (): void {
                 ->forAffiliateId((string) $this->affiliate->getKey())
                 ->create();
 
-            expect($application->id)->not->toBeEmpty();
+            expect($application->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
+            $application->refresh();
+            expect($application->offer)->toBeInstanceOf(AffiliateOffer::class);
+            expect($application->offer->id)->toBe($this->offer->id);
             expect($application->offer_id)->toBe($this->offer->id);
             expect($application->affiliate_id)->toBe($this->affiliate->id);
         });
-
-        test('uses uuid primary key', function (): void {
-            $application = AffiliateOfferApplication::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->create();
-
-            expect($application->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-        });
-
     });
 
     describe('status helpers', function (): void {
@@ -60,16 +53,6 @@ describe('AffiliateOfferApplication Model', function (): void {
             expect($application->isPending())->toBeTrue();
         });
 
-        test('isPending returns false for approved status', function (): void {
-            $application = AffiliateOfferApplication::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->approved()
-                ->create();
-
-            expect($application->isPending())->toBeFalse();
-        });
-
         test('isApproved returns true for approved status', function (): void {
             $application = AffiliateOfferApplication::factory()
                 ->forOffer($this->offer)
@@ -78,6 +61,8 @@ describe('AffiliateOfferApplication Model', function (): void {
                 ->create();
 
             expect($application->isApproved())->toBeTrue();
+            expect($application->isPending())->toBeFalse();
+            expect($application->refresh()->reviewed_at)->toBeInstanceOf(CarbonImmutable::class);
         });
 
         test('isApproved returns false for rejected status', function (): void {
@@ -92,15 +77,6 @@ describe('AffiliateOfferApplication Model', function (): void {
     });
 
     describe('relationships', function (): void {
-        test('belongs to offer', function (): void {
-            $application = AffiliateOfferApplication::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->create();
-
-            expect($application->offer)->toBeInstanceOf(AffiliateOffer::class);
-            expect($application->offer->id)->toBe($this->offer->id);
-        });
 
         test('resolves affiliate through the identity contract', function (): void {
             $application = AffiliateOfferApplication::factory()
@@ -117,15 +93,6 @@ describe('AffiliateOfferApplication Model', function (): void {
     });
 
     describe('casts', function (): void {
-        test('reviewed_at is immutable datetime', function (): void {
-            $application = AffiliateOfferApplication::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->approved()
-                ->create();
-
-            expect($application->reviewed_at)->toBeInstanceOf(CarbonImmutable::class);
-        });
 
         test('metadata is array', function (): void {
             $application = AffiliateOfferApplication::factory()

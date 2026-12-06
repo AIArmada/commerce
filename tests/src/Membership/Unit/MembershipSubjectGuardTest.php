@@ -10,15 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 uses(MembershipTestCase::class);
 
 it('does not invoke the owner guard for an explicitly unscoped subject', function (): void {
-    $thrown = null;
-
-    try {
-        (new MembershipSubjectGuard)->validate(new MembershipSubjectGuardUnscopedSubject);
-    } catch (Throwable $e) {
-        $thrown = $e;
-    }
-
-    expect($thrown)->toBeNull();
+    expect(fn () => (new MembershipSubjectGuard)->validate(new MembershipSubjectGuardUnscopedSubject))->not->toThrow(Throwable::class);
 });
 
 final class MembershipSubjectGuardUnscopedSubject extends Model

@@ -13,9 +13,9 @@ it('resolves to mixed when collection has both paid and free types', function ()
         TicketType::factory()->forHost(ticketingHost())->make(['price' => null]),
     ]);
 
-    $mode = PricingModeResolver::resolve($types);
-
-    expect($mode)->toBe(PricingMode::Mixed);
+    expect($types->first()->effectivePricingMode())->toBe(PricingMode::Paid)
+        ->and($types->last()->effectivePricingMode())->toBe(PricingMode::Free)
+        ->and(PricingModeResolver::resolve($types))->toBe(PricingMode::Mixed);
 });
 
 it('resolves to paid when all types have a positive price', function (): void {

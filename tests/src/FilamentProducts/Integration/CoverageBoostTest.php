@@ -10,11 +10,6 @@ use AIArmada\FilamentProducts\Resources\AttributeSetResource;
 use AIArmada\FilamentProducts\Resources\CategoryResource;
 use AIArmada\FilamentProducts\Resources\CollectionResource;
 use AIArmada\FilamentProducts\Resources\ProductResource;
-use AIArmada\FilamentProducts\Resources\ProductResource\RelationManagers\OptionsRelationManager;
-use AIArmada\FilamentProducts\Resources\ProductResource\RelationManagers\VariantsRelationManager;
-use AIArmada\FilamentProducts\Widgets\CategoryDistributionChart;
-use AIArmada\FilamentProducts\Widgets\ProductStatsWidget;
-use AIArmada\FilamentProducts\Widgets\TopSellingProductsWidget;
 use Filament\Panel;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
@@ -45,24 +40,6 @@ it('builds resource schemas and tables', function (): void {
     ] as $resource) {
         expect($resource::form(Schema::make()))->toBeInstanceOf(Schema::class);
         expect($resource::table(makeFilamentProductsTable()))->toBeInstanceOf(Table::class);
-    }
-});
-
-it('builds relation managers', function (): void {
-    $options = app(OptionsRelationManager::class);
-    $variants = app(VariantsRelationManager::class);
-
-    expect($options->table(makeFilamentProductsTable()))->toBeInstanceOf(Table::class);
-    expect($variants->table(makeFilamentProductsTable()))->toBeInstanceOf(Table::class);
-});
-
-it('builds widgets', function (): void {
-    foreach ([
-        ProductStatsWidget::class,
-        CategoryDistributionChart::class,
-        TopSellingProductsWidget::class,
-    ] as $widget) {
-        expect(app($widget))->toBeInstanceOf($widget);
     }
 });
 

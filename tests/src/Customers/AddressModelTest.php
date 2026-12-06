@@ -10,7 +10,6 @@ use AIArmada\Customers\Features\Identity\Actions\MergeCustomers;
 use AIArmada\Customers\Features\Identity\Actions\SetDefaultCustomerAddress;
 use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
 use AIArmada\Customers\Models\Customer;
-use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 describe('Customer canonical addresses', function (): void {
     beforeEach(function (): void {
@@ -19,13 +18,6 @@ describe('Customer canonical addresses', function (): void {
             'last_name' => 'Test',
             'status' => CustomerStatus::Active,
         ]);
-    });
-
-    it('resolves the shared addressing table and relation', function (): void {
-        $address = new Address;
-
-        expect($address->getTable())->toBeString()
-            ->and($this->customer->addresses())->toBeInstanceOf(MorphToMany::class);
     });
 
     it('attaches addresses with a typed primary pivot', function (): void {

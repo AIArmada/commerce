@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\SolomonIslands\SolomonIslandsGeographyProvider;
 
-it('ships 183 wards under provinces with parent links', function (): void {
+it('ships 10 first-level areas and 183 wards with verified parent links', function (): void {
     $areas = app(SolomonIslandsGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
     $l2 = $areas->where('type', 'ward');
 
     expect($l2)->toHaveCount(183)
@@ -14,11 +15,7 @@ it('ships 183 wards under provinces with parent links', function (): void {
         ->and($byId->get('sb:ward:nggosi')->code)->toBe('SB1010431001')
         ->and($byId->get('sb:ward:rove-lengakiki')->name)->toBe('Rove - Lengakiki')
         ->and($byId->get('sb:ward:vonunu')->name)->toBe('Vonunu');
-});
 
-it('ships 10 ISO-coded first-level areas with B16 per-province ward counts', function (): void {
-    $areas = app(SolomonIslandsGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l1 = $areas->where('level', 1);
 
     expect($areas)->toHaveCount(193)

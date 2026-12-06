@@ -186,7 +186,7 @@ describe('CheckoutReservationService', function (): void {
             ->and(InventoryAllocation::query()->where('cart_id', 'ref-shared-sku')->sum('quantity'))->toBe(5);
     });
 
-    it('commit transitions group and deducts stock', function (): void {
+    it('commits stock once, replays the same order and rejects a conflicting order', function (): void {
         $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 4)];
         $this->reservationService->reserve('ref-commit', $lines, 900);
 
@@ -194,10 +194,21 @@ describe('CheckoutReservationService', function (): void {
 
         expect($outcome->state)->toBe('committed');
         expect($outcome->orderId)->toBe('01920000-0000-7000-8000-000000003101');
+        $found = $this->reservationService->find('ref-commit');
+        expect($found->state)->toBe('committed');
+        expect($found->orderId)->toBe('01920000-0000-7000-8000-000000003101');
 
         $level = $this->inventoryService->getLevel($this->item, $this->location->id)?->fresh();
         expect($level?->quantity_reserved)->toBe(0);
         expect($level?->quantity_on_hand)->toBe(6);
+
+        $retry = $this->reservationService->commit('ref-commit', '01920000-0000-7000-8000-000000003101');
+        expect($retry->state)->toBe('committed')
+            ->and($retry->orderId)->toBe($outcome->orderId);
+        expect(fn () => $this->reservationService->commit('ref-commit', '01920000-0000-7000-8000-000000003108'))
+            ->toThrow(ReservationReferenceConflict::class);
+        expect($level?->fresh()?->quantity_on_hand)->toBe(6)
+            ->and($level?->fresh()?->quantity_reserved)->toBe(0);
     });
 
     it('release frees allocations', function (): void {
@@ -240,25 +251,7 @@ describe('CheckoutReservationService', function (): void {
         expect($group?->ttl_seconds)->toBe(1800);
     });
 
-    it('find returns correct state', function (): void {
-        $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 1)];
-        $this->reservationService->reserve('ref-find', $lines, 900);
-        $this->reservationService->commit('ref-find', '01920000-0000-7000-8000-000000003102');
-
-        $outcome = $this->reservationService->find('ref-find');
-        expect($outcome->state)->toBe('committed');
-        expect($outcome->orderId)->toBe('01920000-0000-7000-8000-000000003102');
-    });
-
-    it('throws on duplicate active reserve', function (): void {
-        $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 2)];
-        $this->reservationService->reserve('ref-dup', $lines, 900);
-
-        expect(fn () => $this->reservationService->reserve('ref-dup', [new ReservationLine(productId: $this->item->getKey(), quantity: 3)], 900))
-            ->toThrow(ReservationReferenceConflict::class);
-    });
-
-    it('exact active reserve retry returns the existing outcome', function (): void {
+    it('returns the existing outcome on exact reserve retry and rejects conflicting demand', function (): void {
         $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 2)];
         $first = $this->reservationService->reserve('ref-retry', $lines, 900);
         $retry = $this->reservationService->reserve('ref-retry', $lines, 900);
@@ -266,6 +259,10 @@ describe('CheckoutReservationService', function (): void {
         expect($retry->reference)->toBe($first->reference)
             ->and($retry->lines)->toBe($first->lines)
             ->and(InventoryAllocation::query()->where('cart_id', 'ref-retry')->sum('quantity'))->toBe(2);
+
+        expect(fn () => $this->reservationService->reserve('ref-retry', [new ReservationLine(productId: $this->item->getKey(), quantity: 3)], 900))
+            ->toThrow(ReservationReferenceConflict::class);
+        expect(InventoryAllocation::query()->where('cart_id', 'ref-retry')->sum('quantity'))->toBe(2);
     });
 
     it('commit does not mutate unrelated allocations with the same reference', function (): void {
@@ -382,27 +379,6 @@ describe('CheckoutReservationService', function (): void {
         }
     });
 
-    it('commit is idempotent', function (): void {
-        $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 2)];
-        $this->reservationService->reserve('ref-idem-commit', $lines, 900);
-
-        $first = $this->reservationService->commit('ref-idem-commit', '01920000-0000-7000-8000-000000003107');
-        $second = $this->reservationService->commit('ref-idem-commit', '01920000-0000-7000-8000-000000003107');
-
-        expect($first->state)->toBe('committed');
-        expect($second->state)->toBe('committed');
-        expect($second->orderId)->toBe('01920000-0000-7000-8000-000000003107');
-    });
-
-    it('commit with different order id throws', function (): void {
-        $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 2)];
-        $this->reservationService->reserve('ref-diff-order', $lines, 900);
-        $this->reservationService->commit('ref-diff-order', '01920000-0000-7000-8000-000000003107');
-
-        expect(fn () => $this->reservationService->commit('ref-diff-order', '01920000-0000-7000-8000-000000003108'))
-            ->toThrow(ReservationReferenceConflict::class);
-    });
-
     it('release is idempotent', function (): void {
         $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 2)];
         $this->reservationService->reserve('ref-idem-release', $lines, 900);
@@ -414,7 +390,7 @@ describe('CheckoutReservationService', function (): void {
         expect($second->state)->toBe('released');
     });
 
-    it('maintains stock invariants under concurrent reserve and release', function (): void {
+    it('maintains stock invariants when reserving again after release', function (): void {
         $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 3)];
 
         $reserved = $this->reservationService->reserve('ref-concurrent-a', $lines, 900);

@@ -13,18 +13,9 @@ beforeEach(function (): void {
     $this->driver = new FlatRateShippingDriver;
 });
 
-it('supports rate quotes capability', function (): void {
-    expect($this->driver->supports(DriverCapability::RateQuotes))->toBeTrue();
-});
-
-it('does not support tracking capability', function (): void {
-    expect($this->driver->supports(DriverCapability::Tracking))->toBeFalse();
-});
-
-it('returns empty methods when not configured', function (): void {
-    $methods = $this->driver->getAvailableMethods();
-
-    expect($methods)->toBeEmpty();
+it('supports rate quotes but not tracking', function (): void {
+    expect($this->driver->supports(DriverCapability::RateQuotes))->toBeTrue()
+        ->and($this->driver->supports(DriverCapability::Tracking))->toBeFalse();
 });
 
 it('returns empty rates when not configured', function (): void {
@@ -46,7 +37,8 @@ it('returns empty rates when not configured', function (): void {
 
     $rates = $this->driver->getRates($origin, $destination, $lightPackage);
 
-    expect($rates)->toBeEmpty();
+    expect($rates)->toBeEmpty()
+        ->and($this->driver->getAvailableMethods())->toBeEmpty();
 });
 
 it('applies custom flat rate from configuration', function (): void {

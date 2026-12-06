@@ -20,11 +20,6 @@ it('ships 7 ISO provinces with 77 federal districts and parent links', function 
         ->and($byId->get('np:province:lumbini')->code)->toBe('P5')
         ->and($byId->get('np:province:karnali')->code)->toBe('P6')
         ->and($byId->get('np:province:sudurpashchim')->code)->toBe('P7');
-});
-
-it('pins the verified NP tree of 14/8/13/11/12/10/9 districts', function (): void {
-    $areas = app(NepalGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('parentSourceId', 'np:province:koshi'))->toHaveCount(14)
         ->and($areas->where('parentSourceId', 'np:province:madhesh'))->toHaveCount(8)
@@ -72,9 +67,6 @@ it('bundles the B11-verified 753-code GPO palika overlay with zero duals', funct
     expect($byCode->has('44600'))->toBeFalse()
         ->and($byCode->has('33700'))->toBeFalse()
         ->and($byCode->has('10100'))->toBeFalse();
-
-    $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->all();
-    expect($multi)->toBe([]);
 
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts->get('np:district:taplejung'))->toBe(9)

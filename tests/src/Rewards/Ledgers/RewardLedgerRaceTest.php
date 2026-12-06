@@ -267,9 +267,7 @@ it('freezes the first award when concurrent evaluations race a version switch', 
 
         assertLedgerWorkersExited($a, $b);
 
-        expect($a['exit'] ?? null)->toBe(0)
-            ->and($b['exit'] ?? null)->toBe(0)
-            ->and($a['duplicate'] ?? false)->toBeTrue()
+        expect($a['duplicate'] ?? false)->toBeTrue()
             ->and($b['duplicate'] ?? false)->toBeTrue()
             ->and(RewardAward::query()->count())->toBe(1)
             ->and(RewardAward::query()->firstOrFail()->policy_snapshot['policy_version'])->toBe(1);
@@ -359,9 +357,7 @@ it('stacks compatible families concurrently without losing either award', functi
         Assert::assertSame('awarded', $a['outcome'] ?? null, 'Compat worker A failed: ' . ($a['error'] ?? json_encode($a)));
         Assert::assertSame('awarded', $b['outcome'] ?? null, 'Compat worker B failed: ' . ($b['error'] ?? json_encode($b)));
 
-        expect($a['exit'] ?? null)->toBe(0)
-            ->and($b['exit'] ?? null)->toBe(0)
-            ->and(RewardAward::query()->count())->toBe(2)
+        expect(RewardAward::query()->count())->toBe(2)
             ->and(RewardSourceComponentClaim::query()->count())->toBe(2);
     } finally {
         RewardLedgerWorkerDb::tearDown($database, $previous);
@@ -549,9 +545,6 @@ it('achieves a milestone exactly once under concurrent contributions', function 
         [$a, $b] = runLedgerRacePair($database, 'milestone', $payload, 'milerace');
 
         assertLedgerWorkersExited($a, $b);
-
-        expect($a['exit'] ?? null)->toBe(0)
-            ->and($b['exit'] ?? null)->toBe(0);
 
         Assert::assertTrue($a['ok'] ?? false, 'Milestone worker A failed: ' . ($a['error'] ?? json_encode($a)));
         Assert::assertTrue($b['ok'] ?? false, 'Milestone worker B failed: ' . ($b['error'] ?? json_encode($b)));

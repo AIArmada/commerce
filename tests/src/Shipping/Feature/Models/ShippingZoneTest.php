@@ -221,6 +221,19 @@ describe('ShippingZone Model', function (): void {
         expect($zone->matchesAddress($caAddress))->toBeTrue();
         expect($zone->matchesAddress($nyAddress))->toBeFalse();
         expect($zone->matchesAddress($caCanadaAddress))->toBeFalse();
+
+        $noStateAddress = new AddressData(
+            name: 'John Doe',
+            phone: '123-456-7890',
+            line1: '123 Main St',
+            postcode: '90210',
+            country: 'US',
+            city: 'Los Angeles',
+            state: null
+        );
+
+        expect($zone->matchesAddress($noStateAddress))->toBeFalse();
+
     });
 
     it('matches postcode addresses correctly', function (): void {
@@ -258,6 +271,19 @@ describe('ShippingZone Model', function (): void {
 
         expect($zone->matchesAddress($manhattanAddress))->toBeTrue();
         expect($zone->matchesAddress($brooklynAddress))->toBeFalse();
+
+        $noPostcodeAddress = new AddressData(
+            name: 'John Doe',
+            phone: '123-456-7890',
+            line1: '123 Main St',
+            postcode: '',
+            country: 'US',
+            city: 'New York',
+            state: 'NY'
+        );
+
+        expect($zone->matchesAddress($noPostcodeAddress))->toBeFalse();
+
     });
 
     it('matches radius addresses correctly', function (): void {
@@ -298,6 +324,21 @@ describe('ShippingZone Model', function (): void {
 
         expect($zone->matchesAddress($nearbyAddress))->toBeTrue();
         expect($zone->matchesAddress($farAddress))->toBeFalse();
+
+        $noCoordinatesAddress = new AddressData(
+            name: 'John Doe',
+            phone: '123-456-7890',
+            line1: '123 Main St',
+            postcode: '10001',
+            country: 'US',
+            city: 'New York',
+            state: 'NY',
+            latitude: null,
+            longitude: null
+        );
+
+        expect($zone->matchesAddress($noCoordinatesAddress))->toBeFalse();
+
     });
 
     it('matches entire country when state zone has no states specified', function (): void {
@@ -322,82 +363,6 @@ describe('ShippingZone Model', function (): void {
         );
 
         expect($zone->matchesAddress($anyUsAddress))->toBeTrue();
-    });
-
-    it('matches state zone with null state in address', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '01920000-0000-7000-8000-000000004201',
-            'name' => 'California Zone',
-            'code' => 'CA',
-            'type' => 'state',
-            'countries' => ['US'],
-            'states' => ['CA'],
-        ]);
-
-        $noStateAddress = new AddressData(
-            name: 'John Doe',
-            phone: '123-456-7890',
-            line1: '123 Main St',
-            postcode: '90210',
-            country: 'US',
-            city: 'Los Angeles',
-            state: null
-        );
-
-        expect($zone->matchesAddress($noStateAddress))->toBeFalse();
-    });
-
-    it('does not match postcode zone with empty postcode', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '01920000-0000-7000-8000-000000004201',
-            'name' => 'Manhattan Zone',
-            'code' => 'MANHATTAN',
-            'type' => 'postcode',
-            'postcode_ranges' => [
-                ['from' => '10001', 'to' => '10040'],
-            ],
-        ]);
-
-        $noPostcodeAddress = new AddressData(
-            name: 'John Doe',
-            phone: '123-456-7890',
-            line1: '123 Main St',
-            postcode: '',
-            country: 'US',
-            city: 'New York',
-            state: 'NY'
-        );
-
-        expect($zone->matchesAddress($noPostcodeAddress))->toBeFalse();
-    });
-
-    it('does not match radius zone without address coordinates', function (): void {
-        $zone = ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '01920000-0000-7000-8000-000000004201',
-            'name' => 'Downtown Zone',
-            'code' => 'DOWNTOWN',
-            'type' => 'radius',
-            'center_lat' => 40.7128,
-            'center_lng' => -74.0060,
-            'radius_km' => 10,
-        ]);
-
-        $noCoordinatesAddress = new AddressData(
-            name: 'John Doe',
-            phone: '123-456-7890',
-            line1: '123 Main St',
-            postcode: '10001',
-            country: 'US',
-            city: 'New York',
-            state: 'NY',
-            latitude: null,
-            longitude: null
-        );
-
-        expect($zone->matchesAddress($noCoordinatesAddress))->toBeFalse();
     });
 
     it('does not match radius zone with incomplete center coordinates', function (): void {

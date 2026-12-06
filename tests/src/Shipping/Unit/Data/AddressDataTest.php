@@ -17,6 +17,9 @@ it('creates address data with required fields', function (): void {
     expect($address->line1)->toBe('123 Test Street');
     expect($address->postcode)->toBe('50000');
     expect($address->country)->toBe('MY');
+    expect($address->isResidential)->toBeTrue();
+    expect($address->getFullAddress())->toBe('123 Test Street, 50000, MY');
+    expect($address->getFormattedName())->toBe('John Doe');
 });
 
 it('creates address data with all fields', function (): void {
@@ -38,23 +41,10 @@ it('creates address data with all fields', function (): void {
     expect($address->state)->toBe('Kuala Lumpur');
     expect($address->city)->toBe('KL');
     expect($address->company)->toBe('Test Company');
+    expect($address->getFormattedName())->toBe('John Doe (Test Company)');
     expect($address->email)->toBe('john@test.com');
     expect($address->latitude)->toBe(3.1390);
     expect($address->longitude)->toBe(101.6869);
-});
-
-it('validates required fields are present', function (): void {
-    $address = new AddressData(
-        name: 'John Doe',
-        phone: '+60123456789',
-        line1: '123 Test Street',
-        postcode: '50000',
-    );
-
-    expect($address->name)->not->toBeEmpty();
-    expect($address->phone)->not->toBeEmpty();
-    expect($address->line1)->not->toBeEmpty();
-    expect($address->postcode)->not->toBeEmpty();
 });
 
 it('formats full address with all parts', function (): void {
@@ -79,43 +69,6 @@ it('formats full address with all parts', function (): void {
     expect($fullAddress)->toContain('MY');
 });
 
-it('formats full address without optional parts', function (): void {
-    $address = new AddressData(
-        name: 'John Doe',
-        phone: '+60123456789',
-        line1: '123 Test Street',
-        postcode: '50000',
-        country: 'MY',
-    );
-
-    $fullAddress = $address->getFullAddress();
-
-    expect($fullAddress)->toBe('123 Test Street, 50000, MY');
-});
-
-it('formats name with company when company exists', function (): void {
-    $address = new AddressData(
-        name: 'John Doe',
-        phone: '+60123456789',
-        line1: '123 Test Street',
-        postcode: '50000',
-        company: 'ACME Corp',
-    );
-
-    expect($address->getFormattedName())->toBe('John Doe (ACME Corp)');
-});
-
-it('formats name without company when company is null', function (): void {
-    $address = new AddressData(
-        name: 'John Doe',
-        phone: '+60123456789',
-        line1: '123 Test Street',
-        postcode: '50000',
-    );
-
-    expect($address->getFormattedName())->toBe('John Doe');
-});
-
 it('sets residential flag correctly', function (): void {
     $residentialAddress = new AddressData(
         name: 'John Doe',
@@ -135,15 +88,4 @@ it('sets residential flag correctly', function (): void {
 
     expect($residentialAddress->isResidential)->toBeTrue();
     expect($commercialAddress->isResidential)->toBeFalse();
-});
-
-it('defaults to residential address', function (): void {
-    $address = new AddressData(
-        name: 'John Doe',
-        phone: '+60123456789',
-        line1: '123 Test Street',
-        postcode: '50000',
-    );
-
-    expect($address->isResidential)->toBeTrue();
 });

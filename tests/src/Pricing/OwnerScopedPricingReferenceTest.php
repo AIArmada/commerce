@@ -24,33 +24,19 @@ beforeEach(function (): void {
     config()->set('pricing.owner.enabled', true);
 });
 
-it('rejects references to classes that are not Eloquent models', function (): void {
+it('rejects references to non-model and abstract classes', function (string $type): void {
     expect(fn () => OwnerScopedPricingReference::assertAccessible(
-        stdClass::class,
+        $type,
         'reference-id',
         null,
         null,
         'Priceable entity',
     ))->toThrow(AuthorizationException::class);
-
-    expect(fn () => OwnerScopedPricingReference::assertAccessible(
-        'string-value',
-        'reference-id',
-        null,
-        null,
-        'Priceable entity',
-    ))->toThrow(AuthorizationException::class);
-});
-
-it('rejects references to abstract models', function (): void {
-    expect(fn () => OwnerScopedPricingReference::assertAccessible(
-        AbstractPricingReferenceModel::class,
-        'reference-id',
-        null,
-        null,
-        'Priceable entity',
-    ))->toThrow(AuthorizationException::class);
-});
+})->with([
+    stdClass::class,
+    'string-value',
+    AbstractPricingReferenceModel::class,
+]);
 
 it('rejects unresolved morph aliases', function (): void {
     $previous = Relation::morphMap();

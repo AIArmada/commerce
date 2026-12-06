@@ -31,6 +31,8 @@ it('can format amount in USD correctly', function (): void {
     $formatted = $subscription->formattedAmount();
 
     expect($formatted)->toBe('$29.99');
+    expect($subscription->gatewayConfig())->toBeArray()->toHaveKeys(['label', 'color', 'icon']);
+    expect($subscription->needsAttention())->toBeFalse();
 });
 
 it('can format amount in MYR correctly', function (): void {
@@ -57,32 +59,6 @@ it('can format amount in MYR correctly', function (): void {
     $formatted = $subscription->formattedAmount();
 
     expect($formatted)->toBe('RM50.00');
-});
-
-it('returns gateway config', function (): void {
-    $model = Mockery::mock(Model::class);
-
-    $subscription = new UnifiedSubscription(
-        id: 'sub_123',
-        gateway: 'stripe',
-        userId: 'user_456',
-        type: 'default',
-        planId: 'price_789',
-        amount: 2999,
-        currency: 'USD',
-        quantity: 1,
-        status: SubscriptionStatus::Active,
-        trialEndsAt: null,
-        endsAt: null,
-        nextBillingDate: null,
-        createdAt: CarbonImmutable::now(),
-        original: $model
-    );
-
-    $config = $subscription->gatewayConfig();
-
-    expect($config)->toBeArray()
-        ->and($config)->toHaveKeys(['label', 'color', 'icon']);
 });
 
 it('returns billing cycle as monthly by default', function (): void {
@@ -156,29 +132,6 @@ it('detects subscription needs attention when past due', function (): void {
     );
 
     expect($subscription->needsAttention())->toBeTrue();
-});
-
-it('detects subscription does not need attention when active', function (): void {
-    $model = Mockery::mock(Model::class);
-
-    $subscription = new UnifiedSubscription(
-        id: 'sub_123',
-        gateway: 'stripe',
-        userId: 'user_456',
-        type: 'default',
-        planId: 'price_789',
-        amount: 2999,
-        currency: 'USD',
-        quantity: 1,
-        status: SubscriptionStatus::Active,
-        trialEndsAt: null,
-        endsAt: null,
-        nextBillingDate: null,
-        createdAt: CarbonImmutable::now(),
-        original: $model
-    );
-
-    expect($subscription->needsAttention())->toBeFalse();
 });
 
 it('calculates stripe amount from loaded items without calling items()', function (): void {

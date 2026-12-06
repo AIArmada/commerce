@@ -129,20 +129,7 @@ describe('BuiltInRulesFactory', function (): void {
         expect($rule($cart))->toBeTrue();
     });
 
-    it('limits item quantity using item-level scope when provided', function (): void {
-        $factory = new BuiltInRulesFactory;
-        $cart = makeRulesFactoryCart('quantity');
-
-        $cart->add('sku-qty', 'Limited Item', 12, 3);
-        $item = $cart->get('sku-qty');
-        expect($item)->not->toBeNull();
-
-        $rule = $factory->createRules('item-quantity-at-most', ['context' => ['quantity' => 3]])[0];
-
-        expect($rule($cart, $item))->toBeTrue();
-    });
-
-    it('always-true rule always returns true', function (): void {
+    it('evaluates both unconditional rule values', function (): void {
         $factory = new BuiltInRulesFactory;
         $cart = makeRulesFactoryCart('always-true');
 
@@ -151,17 +138,10 @@ describe('BuiltInRulesFactory', function (): void {
         $rule = $rules[0];
 
         expect($rule($cart))->toBeTrue();
-    });
-
-    it('always-false rule always returns false', function (): void {
-        $factory = new BuiltInRulesFactory;
-        $cart = makeRulesFactoryCart('always-false');
 
         $rules = $factory->createRules('always-false', []);
         expect($rules)->toHaveCount(1);
-        $rule = $rules[0];
-
-        expect($rule($cart))->toBeFalse();
+        expect($rules[0]($cart))->toBeFalse();
     });
 
     it('has-any-item rule checks if cart has items', function (): void {
@@ -178,47 +158,43 @@ describe('BuiltInRulesFactory', function (): void {
         expect($rule($cart))->toBeTrue();
     });
 
-    it('subtotal-at-least rule checks subtotal threshold', function (): void {
+    it('evaluates complementary subtotal thresholds', function (): void {
         $factory = new BuiltInRulesFactory;
         $cart = makeRulesFactoryCart('subtotal-at-least');
 
         $rules = $factory->createRules('subtotal-at-least', ['context' => ['amount' => 50]]);
         expect($rules)->toHaveCount(1);
         $rule = $rules[0];
+        $belowRules = $factory->createRules('subtotal-below', ['context' => ['amount' => 50]]);
+        expect($belowRules)->toHaveCount(1);
+        $belowRule = $belowRules[0];
 
         $cart->add('item1', 'Item 1', 30, 1);
         expect($rule($cart))->toBeFalse();
+        expect($belowRule($cart))->toBeTrue();
 
         $cart->add('item2', 'Item 2', 25, 1);
         expect($rule($cart))->toBeTrue();
+        expect($belowRule($cart))->toBeFalse();
     });
 
-    it('has-item rule checks for specific item', function (): void {
+    it('evaluates presence and absence of a specific item', function (): void {
         $factory = new BuiltInRulesFactory;
         $cart = makeRulesFactoryCart('has-item');
 
         $rules = $factory->createRules('has-item', ['context' => ['id' => 'item1']]);
         expect($rules)->toHaveCount(1);
         $rule = $rules[0];
+        $missingRules = $factory->createRules('missing-item', ['context' => ['id' => 'item1']]);
+        expect($missingRules)->toHaveCount(1);
+        $missingRule = $missingRules[0];
 
         expect($rule($cart))->toBeFalse();
+        expect($missingRule($cart))->toBeTrue();
 
         $cart->add('item1', 'Item 1', 10, 1);
         expect($rule($cart))->toBeTrue();
-    });
-
-    it('missing-item rule checks for absence of specific item', function (): void {
-        $factory = new BuiltInRulesFactory;
-        $cart = makeRulesFactoryCart('missing-item');
-
-        $rules = $factory->createRules('missing-item', ['context' => ['id' => 'item1']]);
-        expect($rules)->toHaveCount(1);
-        $rule = $rules[0];
-
-        expect($rule($cart))->toBeTrue();
-
-        $cart->add('item1', 'Item 1', 10, 1);
-        expect($rule($cart))->toBeFalse();
+        expect($missingRule($cart))->toBeFalse();
     });
 
     it('max-items rule checks maximum item count', function (): void {
@@ -237,49 +213,24 @@ describe('BuiltInRulesFactory', function (): void {
         expect($rule($cart))->toBeFalse();
     });
 
-    it('min-quantity rule checks minimum total quantity', function (): void {
+    it('evaluates complementary total quantity limits', function (): void {
         $factory = new BuiltInRulesFactory;
         $cart = makeRulesFactoryCart('min-quantity');
 
         $rules = $factory->createRules('min-quantity', ['context' => ['min' => 5]]);
         expect($rules)->toHaveCount(1);
         $rule = $rules[0];
+        $maxRules = $factory->createRules('max-quantity', ['context' => ['max' => 5]]);
+        expect($maxRules)->toHaveCount(1);
+        $maxRule = $maxRules[0];
 
         $cart->add('item1', 'Item 1', 10, 3);
         expect($rule($cart))->toBeFalse();
+        expect($maxRule($cart))->toBeTrue();
 
         $cart->add('item2', 'Item 2', 10, 3);
         expect($rule($cart))->toBeTrue();
-    });
-
-    it('max-quantity rule checks maximum total quantity', function (): void {
-        $factory = new BuiltInRulesFactory;
-        $cart = makeRulesFactoryCart('max-quantity');
-
-        $rules = $factory->createRules('max-quantity', ['context' => ['max' => 5]]);
-        expect($rules)->toHaveCount(1);
-        $rule = $rules[0];
-
-        $cart->add('item1', 'Item 1', 10, 3);
-        expect($rule($cart))->toBeTrue();
-
-        $cart->add('item2', 'Item 2', 10, 3);
-        expect($rule($cart))->toBeFalse();
-    });
-
-    it('subtotal-below rule checks subtotal threshold', function (): void {
-        $factory = new BuiltInRulesFactory;
-        $cart = makeRulesFactoryCart('subtotal-below');
-
-        $rules = $factory->createRules('subtotal-below', ['context' => ['amount' => 50]]);
-        expect($rules)->toHaveCount(1);
-        $rule = $rules[0];
-
-        $cart->add('item1', 'Item 1', 30, 1);
-        expect($rule($cart))->toBeTrue();
-
-        $cart->add('item2', 'Item 2', 25, 1);
-        expect($rule($cart))->toBeFalse();
+        expect($maxRule($cart))->toBeFalse();
     });
 
     it('total-at-least rule checks total threshold', function (): void {

@@ -19,10 +19,16 @@ beforeEach(function (): void {
     config(['addressing.geography.providers' => [SaintBarthelemyGeographyProvider::class]]);
 });
 
-it('seeds every tier for the configured providers', function (): void {
+it('seeds every configured tier and reports ordered terminal phases', function (): void {
     config(['addressing.seed.full_city_countries' => ['MY']]);
 
-    $result = app(AddressingDatasetSeeder::class)->execute();
+    $events = [];
+
+    $result = app(AddressingDatasetSeeder::class)->execute(
+        function (string $phase, int $done, int $total, ?string $label = null) use (&$events): void {
+            $events[] = [$phase, $done, $total, $label];
+        },
+    );
 
     $country = AddressCountry::query()->where('iso2', 'BL')->firstOrFail();
 
@@ -36,18 +42,6 @@ it('seeds every tier for the configured providers', function (): void {
         ->and(State::query()->where('country_id', $country->getKey())->count())->toBe(1)
         ->and(AddressArea::query()->where('country_id', $country->getKey())->where('is_active', true)->count())->toBeGreaterThan(0)
         ->and(PostalCode::query()->where('country_code', 'BL')->count())->toBe(1);
-});
-
-it('reports every step phase in order with terminals', function (): void {
-    config(['addressing.seed.full_city_countries' => ['MY']]);
-
-    $events = [];
-
-    app(AddressingDatasetSeeder::class)->execute(
-        function (string $phase, int $done, int $total, ?string $label = null) use (&$events): void {
-            $events[] = [$phase, $done, $total, $label];
-        },
-    );
 
     $order = [];
 

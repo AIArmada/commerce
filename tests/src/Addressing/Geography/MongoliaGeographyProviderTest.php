@@ -19,11 +19,6 @@ it('ships 22 L1 areas with 339 sums/duuregs under L1 parents', function (): void
     expect($byId->get('mn:province:bulgan')->name)->toBe('Bulgan')
         ->and($byId->get('mn:province:khentii')->name)->toBe('Khentii')
         ->and($byId->get('mn:province:khovd')->name)->toBe('Khovd');
-});
-
-it('pins the B18 display-label renames with old slugs retired', function (): void {
-    $areas = app(MongoliaGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('mn:sum:batshireet')->name)->toBe('Batshireet')
         ->and($byId->get('mn:sum:batshireet')->parentSourceId)->toBe('mn:province:khentii')

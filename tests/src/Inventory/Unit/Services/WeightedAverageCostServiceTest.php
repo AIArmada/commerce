@@ -67,12 +67,14 @@ describe('WeightedAverageCostService', function (): void {
         expect($result['layer']->quantity)->toBe(100);
     });
 
-    it('record purchase calculates weighted average', function (): void {
-        $this->service->recordPurchase($this->item, 100, 500, $this->location->id);
+    it('records and persists the weighted average across purchases', function (): void {
+        $first = $this->service->recordPurchase($this->item, 100, 500, $this->location->id);
 
         $result = $this->service->recordPurchase($this->item, 100, 600, $this->location->id);
 
         expect($result['new_average_cost'])->toBe(550);
+        expect($this->service->getCurrentAverageCost($this->item, $this->location->id))->toBe(550);
+        expect(InventoryCostLayer::find($first['layer']->id)->unit_cost_minor)->toBe(550);
     });
 
     it('consume', function (): void {
@@ -101,15 +103,6 @@ describe('WeightedAverageCostService', function (): void {
         expect($valuation['quantity'])->toBe(100);
         expect($valuation['value'])->toBe(50000);
         expect($valuation['average_cost'])->toBe(500);
-    });
-
-    it('get current average cost', function (): void {
-        $this->service->recordPurchase($this->item, 100, 500, $this->location->id);
-        $this->service->recordPurchase($this->item, 100, 600, $this->location->id);
-
-        $avgCost = $this->service->getCurrentAverageCost($this->item, $this->location->id);
-
-        expect($avgCost)->toBe(550);
     });
 
     it('recalculate', function (): void {
@@ -151,15 +144,5 @@ describe('WeightedAverageCostService', function (): void {
         $hasQuantity = $this->service->hasAvailableQuantity($this->item, 100, $this->location->id);
 
         expect($hasQuantity)->toBeFalse();
-    });
-
-    it('updates existing layers on purchase', function (): void {
-        $result1 = $this->service->recordPurchase($this->item, 100, 500, $this->location->id);
-        $layer1Id = $result1['layer']->id;
-
-        $result2 = $this->service->recordPurchase($this->item, 100, 600, $this->location->id);
-
-        $layer1 = InventoryCostLayer::find($layer1Id);
-        expect($layer1->unit_cost_minor)->toBe($result2['new_average_cost']);
     });
 });

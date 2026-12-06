@@ -4,21 +4,17 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\TrinidadAndTobago\TrinidadAndTobagoGeographyProvider;
 
-it('types Diego Martin and Siparia as boroughs and San Fernando as a city', function (): void {
-    $areas = app(TrinidadAndTobagoGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas)->toHaveCount(15)
-        ->and($areas->get('tt:borough:diego-martin')->code)->toBe('DMN')
-        ->and($areas->get('tt:borough:siparia')->code)->toBe('SIP')
-        ->and($areas->get('tt:city:san-fernando')->code)->toBe('SFO')
-        ->and($areas->has('tt:region:diego-martin'))->toBeFalse()
-        ->and($areas->has('tt:region:san-fernando'))->toBeFalse()
-        ->and($areas->has('tt:region:siparia'))->toBeFalse();
-});
-
-it('pins the verified Trinidad and Tobago ISO corporation codes', function (): void {
+it('ships 15 corporations with verified types and ISO codes', function (): void {
     $areas = app(TrinidadAndTobagoGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
+
+    expect($areas)->toHaveCount(15)
+        ->and($byId->get('tt:borough:diego-martin')->code)->toBe('DMN')
+        ->and($byId->get('tt:borough:siparia')->code)->toBe('SIP')
+        ->and($byId->get('tt:city:san-fernando')->code)->toBe('SFO')
+        ->and($byId->has('tt:region:diego-martin'))->toBeFalse()
+        ->and($byId->has('tt:region:san-fernando'))->toBeFalse()
+        ->and($byId->has('tt:region:siparia'))->toBeFalse();
 
     // ISO 3166-2:TT codes, exact set (B5 re-verified). TT runs a
     // 6-digit postcode system but no public district directory

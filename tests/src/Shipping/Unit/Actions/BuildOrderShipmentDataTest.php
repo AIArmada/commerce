@@ -55,6 +55,21 @@ describe('BuildShipmentFromOrder', function (): void {
         expect($shipmentData->serviceCode)->toBe('EZ');
         expect($shipmentData->declaredValue)->toBe(13000);
         expect($shipmentData->instructions)->toBe('Handle with care');
+        expect($shipmentData->destination)->toBeInstanceOf(AddressData::class);
+        expect($shipmentData->destination->name)->toBe('John Doe');
+        expect($shipmentData->destination->phone)->toBe('+60123456789');
+        expect($shipmentData->destination->line1)->toBe('123 Main Street');
+        expect($shipmentData->destination->city)->toBe('Kuala Lumpur');
+        expect($shipmentData->destination->state)->toBe('WP Kuala Lumpur');
+        expect($shipmentData->destination->postcode)->toBe('50000');
+        expect($shipmentData->destination->country)->toBe('MY');
+        expect($shipmentData->items)->toHaveCount(2);
+        expect($shipmentData->items[0])->toBeInstanceOf(ShipmentItemData::class);
+        expect($shipmentData->items[0]->name)->toBe('Product A');
+        expect($shipmentData->items[0]->sku)->toBe('SKU-001');
+        expect($shipmentData->items[0]->quantity)->toBe(2);
+        expect($shipmentData->items[0]->weight)->toBe(500);
+        expect($shipmentData->items[0]->declaredValue)->toBe(5000);
     });
 
     it('uses order id as reference when reference not provided', function (): void {
@@ -74,68 +89,6 @@ describe('BuildShipmentFromOrder', function (): void {
         $shipmentData = $this->builder->build($orderData);
 
         expect($shipmentData->reference)->toBe('order-123');
-    });
-
-    it('creates correct destination address', function (): void {
-        $orderData = [
-            'id' => 'order-123',
-            'carrier_code' => 'jnt',
-            'service_code' => 'EZ',
-            'shipping_address' => [
-                'name' => 'Jane Doe',
-                'phone' => '+60198765432',
-                'line1' => '456 Second Street',
-                'city' => 'Petaling Jaya',
-                'state' => 'Selangor',
-                'postcode' => '47810',
-                'country' => 'MY',
-            ],
-            'items' => [],
-        ];
-
-        $shipmentData = $this->builder->build($orderData);
-
-        expect($shipmentData->destination)->toBeInstanceOf(AddressData::class);
-        expect($shipmentData->destination->name)->toBe('Jane Doe');
-        expect($shipmentData->destination->phone)->toBe('+60198765432');
-        expect($shipmentData->destination->line1)->toBe('456 Second Street');
-        expect($shipmentData->destination->city)->toBe('Petaling Jaya');
-        expect($shipmentData->destination->state)->toBe('Selangor');
-        expect($shipmentData->destination->postcode)->toBe('47810');
-        expect($shipmentData->destination->country)->toBe('MY');
-    });
-
-    it('creates correct shipment items', function (): void {
-        $orderData = [
-            'id' => 'order-123',
-            'carrier_code' => 'jnt',
-            'service_code' => 'EZ',
-            'shipping_address' => [
-                'name' => 'John Doe',
-                'phone' => '+60123456789',
-                'line1' => '123 Main Street',
-                'postcode' => '50000',
-            ],
-            'items' => [
-                [
-                    'name' => 'Product A',
-                    'sku' => 'SKU-001',
-                    'quantity' => 2,
-                    'weight' => 500,
-                    'declared_value' => 5000,
-                ],
-            ],
-        ];
-
-        $shipmentData = $this->builder->build($orderData);
-
-        expect($shipmentData->items)->toHaveCount(1);
-        expect($shipmentData->items[0])->toBeInstanceOf(ShipmentItemData::class);
-        expect($shipmentData->items[0]->name)->toBe('Product A');
-        expect($shipmentData->items[0]->sku)->toBe('SKU-001');
-        expect($shipmentData->items[0]->quantity)->toBe(2);
-        expect($shipmentData->items[0]->weight)->toBe(500);
-        expect($shipmentData->items[0]->declaredValue)->toBe(5000);
     });
 
     it('calculates declared value from items when not provided', function (): void {

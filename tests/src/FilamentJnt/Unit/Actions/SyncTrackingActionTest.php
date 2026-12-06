@@ -40,6 +40,10 @@ it('is only visible when the order has a tracking number', function (): void {
 });
 
 it('shows an authentication required notification when unauthenticated', function (): void {
+    $service = Mockery::mock(SyncStoredTracking::class);
+    $service->shouldNotReceive('execute');
+    app()->instance(SyncStoredTracking::class, $service);
+
     $order = JntOrder::query()->create([
         'order_id' => 'ORD-11',
         'customer_code' => 'CUST',
@@ -66,32 +70,20 @@ it('syncs tracking and shows a success notification when authenticated', functio
     $this->actingAs($user);
     Gate::define('update', static fn (): bool => true);
 
-    $called = false;
-
-    app()->bind(SyncStoredTracking::class, function () use (&$called) {
-        return new class($called) implements SyncStoredTracking
-        {
-            public function __construct(private bool &$called) {}
-
-            public function execute(string $orderId): void
-            {
-                $this->called = true;
-            }
-        };
-    });
-
     $order = JntOrder::query()->create([
         'order_id' => 'ORD-12',
         'customer_code' => 'CUST',
         'tracking_number' => 'TRK-12',
     ]);
 
+    $service = Mockery::mock(SyncStoredTracking::class);
+    $service->shouldReceive('execute')->once()->with((string) $order->getKey());
+    app()->instance(SyncStoredTracking::class, $service);
+
     $action = SyncTrackingAction::make()->record($order);
     $handler = $action->getActionFunction();
 
     $handler($order);
-
-    expect($called)->toBeTrue();
 
     $notifications = sent_filament_notifications();
     expect(collect($notifications)->last()['title'])->toBe('Tracking Synced');

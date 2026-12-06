@@ -22,34 +22,6 @@ describe('ShippingZoneResolver', function (): void {
         $this->resolver = app(ShippingZoneResolver::class);
     });
 
-    it('can resolve zone for matching address', function (): void {
-        ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '11111111-1111-4111-8111-000000000001',
-            'name' => 'US Zone',
-            'code' => 'US',
-            'type' => 'country',
-            'countries' => ['US'],
-            'priority' => 10,
-            'active' => true,
-        ]);
-
-        $address = new AddressData(
-            name: 'John Doe',
-            phone: '123-456-7890',
-            line1: '123 Main St',
-            postcode: '10001',
-            country: 'US',
-            city: 'New York',
-            state: 'NY'
-        );
-
-        $zone = $this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
-
-        expect($zone)->toBeInstanceOf(ShippingZone::class);
-        expect($zone->name)->toBe('US Zone');
-    });
-
     it('falls back to default zone when no match', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
@@ -94,7 +66,7 @@ describe('ShippingZoneResolver', function (): void {
         expect($zone)->toBeNull();
     });
 
-    it('caches resolution results', function (): void {
+    it('resolves and caches the matching zone until cache is cleared', function (): void {
         ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => '11111111-1111-4111-8111-000000000001',
@@ -117,36 +89,9 @@ describe('ShippingZoneResolver', function (): void {
         );
 
         $zone1 = $this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
-        $zone2 = $this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
-
-        expect($zone1)->toBe($zone2);
-        expect($zone1->name)->toBe('US Zone');
-    });
-
-    it('can clear cache', function (): void {
-        ShippingZone::create([
-            'owner_type' => 'TestOwner',
-            'owner_id' => '11111111-1111-4111-8111-000000000001',
-            'name' => 'US Zone',
-            'code' => 'US',
-            'type' => 'country',
-            'countries' => ['US'],
-            'priority' => 10,
-            'active' => true,
-        ]);
-
-        $address = new AddressData(
-            name: 'John Doe',
-            phone: '123-456-7890',
-            line1: '123 Main St',
-            postcode: '10001',
-            country: 'US',
-            city: 'New York',
-            state: 'NY'
-        );
-
-        $zone1 = $this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner');
+        expect($zone1)->toBeInstanceOf(ShippingZone::class);
         expect($zone1?->name)->toBe('US Zone');
+        expect($this->resolver->resolve($address, '11111111-1111-4111-8111-000000000001', 'TestOwner'))->toBe($zone1);
 
         $this->resolver->clearCache();
 

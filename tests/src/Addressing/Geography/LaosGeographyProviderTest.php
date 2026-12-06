@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Laos\LaosGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships 18 first-level areas with ISO codes and the VT/VI split', function (): void {
+it('ships 18 first-level areas and 148 districts with verified names and codes', function (): void {
     $areas = app(LaosGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -19,11 +19,7 @@ it('ships 18 first-level areas with ISO codes and the VT/VI split', function ():
         ->and($byId->get('la:province:sainyabuli')->code)->toBe('XA')
         ->and($byId->get('la:province:xaisomboun')->code)->toBe('XS')
         ->and($byId->get('la:province:champasak')->code)->toBe('CH');
-});
 
-it('ships 148 districts with the B15 identity and code fixes', function (): void {
-    $areas = app(LaosGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(148)

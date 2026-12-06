@@ -14,19 +14,11 @@ use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Category;
 use AIArmada\Products\Models\Product;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 uses(TestCase::class);
 
 beforeEach(function (): void {
-    Schema::dropIfExists('test_owners');
-
-    Schema::create('test_owners', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('name');
-        $table->timestamps();
-    });
+    $this->resetUuidTestOwners();
 
     config()->set('products.owner.enabled', true);
     config()->set('products.owner.include_global', true);

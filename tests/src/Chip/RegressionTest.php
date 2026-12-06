@@ -617,11 +617,7 @@ describe('public key fetch uses the shared pipeline', function (): void {
         try {
             expect($client->get('public_key/'))->toBe('test-pem-key');
 
-            $client->get('public_key/');
-
-            $this->fail('Second public key fetch was not rate-limited.');
-        } catch (ChipRateLimitException) {
-            expect(true)->toBeTrue();
+            expect(fn () => $client->get('public_key/'))->toThrow(ChipRateLimitException::class);
         } finally {
             RateLimiter::clear('chip_api:' . ChipCollectClient::class);
             config()->set('chip.http.rate_limit.max_attempts', 60);

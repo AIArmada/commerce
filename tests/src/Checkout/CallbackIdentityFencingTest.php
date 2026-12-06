@@ -320,48 +320,8 @@ describe('callback identity fencing', function (): void {
         Event::assertNotDispatched(CheckoutFailed::class);
     });
 
-    it('rejects a superseded generation-1 failure callback while generation 2 is current', function (): void {
-        $session = chk07Session('chk07-superseded-failure');
-        chk07TwoGenerations($session);
-
-        $tracker = new class
-        {
-            public int $callbackCalls = 0;
-
-            public int $statusCalls = 0;
-
-            public array $voided = [];
-
-            public array $refunded = [];
-        };
-
-        $processor = chk07Processor(tracker: $tracker);
-
-        Event::fake([CheckoutPaymentCompleted::class, CheckoutCompleted::class, CheckoutFailed::class]);
-
-        $service = chk07Service($processor, (string) Str::uuid());
-
-        $result = $service->handlePaymentCallback($session, 'failure', [
-            'payment_id' => 'pay_gen1',
-            'status' => 'failed',
-        ]);
-
-        $fresh = $session->fresh();
-
-        expect($result->success)->toBeFalse()
-            ->and($result->message)->toBe('Payment identity mismatch')
-            ->and($fresh->status)->toBeInstanceOf(AwaitingPayment::class)
-            ->and($fresh->payment_id)->toBe('pay_gen2')
-            ->and($fresh->error_message)->toBeNull()
-            ->and($fresh->order_id)->toBeNull()
-            ->and($tracker->voided)->toBe([])
-            ->and($tracker->refunded)->toBe([]);
-
-        Event::assertNotDispatched(CheckoutFailed::class);
-    });
-
-    it('rejects a superseded generation-1 cancel callback while generation 2 is current', function (): void {
-        $session = chk07Session('chk07-superseded-cancel');
+    it('rejects superseded generation-1 failure and cancellation callbacks while generation 2 is current', function (string $callbackType, array $payload): void {
+        $session = chk07Session('chk07-superseded-' . $callbackType);
         chk07TwoGenerations($session);
 
         $tracker = new class
@@ -381,9 +341,7 @@ describe('callback identity fencing', function (): void {
 
         $service = chk07Service($processor, (string) Str::uuid());
 
-        $result = $service->handlePaymentCallback($session, 'cancel', [
-            'payment_id' => 'pay_gen1',
-        ]);
+        $result = $service->handlePaymentCallback($session, $callbackType, $payload);
 
         $fresh = $session->fresh();
 
@@ -391,11 +349,17 @@ describe('callback identity fencing', function (): void {
             ->and($result->message)->toBe('Payment identity mismatch')
             ->and($fresh->status)->toBeInstanceOf(AwaitingPayment::class)
             ->and($fresh->payment_id)->toBe('pay_gen2')
+            ->and($fresh->error_message)->toBeNull()
+            ->and($fresh->order_id)->toBeNull()
             ->and($tracker->voided)->toBe([])
             ->and($tracker->refunded)->toBe([]);
 
+        Event::assertNotDispatched(CheckoutFailed::class);
         Event::assertNotDispatched(CheckoutCancelled::class);
-    });
+    })->with([
+        'failure' => ['failure', ['payment_id' => 'pay_gen1', 'status' => 'failed']],
+        'cancel' => ['cancel', ['payment_id' => 'pay_gen1']],
+    ]);
 
     it('rejects a stale status-poll payment that is not the current payment', function (): void {
         $session = chk07Session('chk07-stale-status-poll');
@@ -826,8 +790,8 @@ describe('callback generation binding', function (): void {
         Event::assertNotDispatched(CheckoutFailed::class);
     });
 
-    it('rejects a generation-1 failure while attempt 2 is before its create response', function (): void {
-        $session = chk07Session('chk07b-stale-failure-pre-response');
+    it('rejects generation-1 failure and cancellation while attempt 2 is before its create response', function (string $callbackType, array $payload): void {
+        $session = chk07Session('chk07b-stale-' . $callbackType . '-pre-response');
         chk07bSecondAttemptBeforeResponse($session, retainedPaymentId: 'pay_old');
 
         $tracker = new class
@@ -850,13 +814,13 @@ describe('callback generation binding', function (): void {
         $service = chk07Service($processor, (string) Str::uuid(), $tracker);
         $before = $session->fresh();
 
-        $result = $service->handlePaymentCallback($before, 'failure', [
+        $result = $service->handlePaymentCallback($before, $callbackType, [
             'payment_id' => 'pay_old',
-            'status' => 'failed',
             'metadata' => [
                 'checkout_attempt' => 1,
                 'checkout_gateway' => 'chip',
             ],
+            ...$payload,
         ]);
 
         $fresh = $session->fresh();
@@ -874,52 +838,10 @@ describe('callback generation binding', function (): void {
 
         Event::assertNotDispatched(CheckoutFailed::class);
         Event::assertNotDispatched(CheckoutCancelled::class);
-    });
-
-    it('rejects a generation-1 cancel while attempt 2 is before its create response', function (): void {
-        $session = chk07Session('chk07b-stale-cancel-pre-response');
-        chk07bSecondAttemptBeforeResponse($session, retainedPaymentId: 'pay_old');
-
-        $tracker = new class
-        {
-            public int $callbackCalls = 0;
-
-            public int $statusCalls = 0;
-
-            public int $orders = 0;
-
-            public array $voided = [];
-
-            public array $refunded = [];
-        };
-
-        $processor = chk07Processor(tracker: $tracker);
-
-        Event::fake([CheckoutCancelled::class, CheckoutFailed::class]);
-
-        $service = chk07Service($processor, (string) Str::uuid(), $tracker);
-
-        $result = $service->handlePaymentCallback($session->fresh(), 'cancel', [
-            'payment_id' => 'pay_old',
-            'metadata' => [
-                'checkout_attempt' => 1,
-                'checkout_gateway' => 'chip',
-            ],
-        ]);
-
-        $fresh = $session->fresh();
-
-        expect($result->success)->toBeFalse()
-            ->and($result->message)->toBe('Payment belongs to a superseded payment attempt')
-            ->and($fresh->status)->toBeInstanceOf(PaymentProcessing::class)
-            ->and($fresh->payment_id)->toBe('pay_old')
-            ->and($tracker->orders)->toBe(0)
-            ->and($tracker->voided)->toBe([])
-            ->and($tracker->refunded)->toBe([]);
-
-        Event::assertNotDispatched(CheckoutCancelled::class);
-        Event::assertNotDispatched(CheckoutFailed::class);
-    });
+    })->with([
+        'failure' => ['failure', ['status' => 'failed']],
+        'cancel' => ['cancel', []],
+    ]);
 
     it('accepts a current-generation success before its create response using attempt metadata', function (): void {
         $session = chk07Session('chk07b-current-success-pre-response');

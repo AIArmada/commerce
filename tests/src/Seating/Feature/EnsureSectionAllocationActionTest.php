@@ -24,9 +24,9 @@ it('creates allocation when under capacity', function (): void {
         allocToId: (string) Str::orderedUuid(),
     );
 
-    expect($allocation)->toBeInstanceOf(SeatAllocation::class);
-    expect($allocation->seat_section_id)->toBe($this->section->id);
-    expect($allocation->seat_id)->toBeNull();
+    expect($allocation->fresh()->seat_section_id)->toBe($this->section->id)
+        ->and($allocation->fresh()->seat_id)->toBeNull()
+        ->and(SeatAllocation::query()->count())->toBe(1);
 });
 
 it('throws when section is at capacity', function (): void {
@@ -57,5 +57,7 @@ it('ignores released allocations when counting capacity', function (): void {
         allocToId: (string) Str::orderedUuid(),
     );
 
-    expect($allocation)->toBeInstanceOf(SeatAllocation::class);
+    expect($allocation->fresh()->seat_section_id)->toBe($this->section->id)
+        ->and(SeatAllocation::query()->where('status', 'active')->count())->toBe(1)
+        ->and(SeatAllocation::query()->where('status', 'released')->count())->toBe(1);
 });

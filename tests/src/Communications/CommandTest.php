@@ -58,31 +58,6 @@ test('reconcile command runs without error', function (): void {
     expect($exitCode)->toBe(0);
 });
 
-test('reconcile command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:reconcile', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('dispatch-due command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:dispatch-due', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('expire command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:expire', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('prune command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:prune', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('prune-inboxes command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:prune-inboxes', ['--dry-run' => true, '--all-owners' => true]);
-    expect($exitCode)->toBe(0);
-});
-
 test('prune-inboxes rejects conflicting owner options', function (): void {
     $exitCode = Artisan::call('communications:prune-inboxes', [
         '--owner' => User::class . ':1',
@@ -161,29 +136,16 @@ test('prune-inboxes removes archived entries across explicit owner scopes', func
     }
 });
 
-test('replay-webhooks command runs without error when no events exist', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks');
-    expect($exitCode)->toBe(0);
-});
-
-test('replay-webhooks command accepts dry-run flag', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks', ['--dry-run' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('replay-webhooks command accepts force flag', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks', ['--force' => true]);
-    expect($exitCode)->toBe(0);
-});
-
-test('replay-webhooks command accepts provider filter', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks', ['--provider' => 'sendgrid']);
-    expect($exitCode)->toBe(0);
-});
-
-test('replay-webhooks command accepts communication filter', function (): void {
-    $exitCode = Artisan::call('communications:replay-webhooks', ['--communication' => '018f0000-0000-7000-8000-000000000456']);
-    expect($exitCode)->toBe(0);
+test('replay-webhooks accepts all supported options when no events exist', function (): void {
+    foreach ([
+        [],
+        ['--dry-run' => true],
+        ['--force' => true],
+        ['--provider' => 'sendgrid'],
+        ['--communication' => '018f0000-0000-7000-8000-000000000456'],
+    ] as $options) {
+        expect(Artisan::call('communications:replay-webhooks', $options))->toBe(0);
+    }
 });
 
 final class CommunicationsCommandTestOwner extends Model

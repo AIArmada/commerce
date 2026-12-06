@@ -5,16 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\Iran\IranGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('exposes the corrected West Azerbaijan province slug and name', function (): void {
-    $areas = app(IranGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
-
-    expect($areas->get('ir:province:west-azerbaijan')->name)->toBe('West Azerbaijan')
-        ->and($areas->get('ir:province:west-azerbaijan')->code)->toBe('04')
-        ->and($areas->get('ir:province:west-azerbaijan')->type)->toBe('province')
-        ->and($areas->has('ir:province:west-azarbaijan'))->toBeFalse();
-});
-
-it('ships 429 May-2019 counties under provinces with parent links', function (): void {
+it('ships 429 counties with verified province codes, names and parent distribution', function (): void {
     $areas = app(IranGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
@@ -56,10 +47,11 @@ it('ships 429 May-2019 counties under provinces with parent links', function ():
         ->and($counts->get('ir:province:north-khorasan'))->toBe(8)
         ->and($counts->get('ir:province:south-khorasan'))->toBe(11)
         ->and($counts->get('ir:province:alborz'))->toBe(6);
-});
 
-it('pins the 31 ISO 3166-2:IR province codes', function (): void {
-    $byId = app(IranGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
+    expect($byId->get('ir:province:west-azerbaijan')->name)->toBe('West Azerbaijan')
+        ->and($byId->get('ir:province:west-azerbaijan')->code)->toBe('04')
+        ->and($byId->get('ir:province:west-azerbaijan')->type)->toBe('province')
+        ->and($byId->has('ir:province:west-azarbaijan'))->toBeFalse();
 
     expect($byId->get('ir:province:markazi')->code)->toBe('00')
         ->and($byId->get('ir:province:gilan')->code)->toBe('01')

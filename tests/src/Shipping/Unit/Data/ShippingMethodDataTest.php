@@ -19,6 +19,7 @@ describe('ShippingMethodData', function (): void {
         expect($method->trackingAvailable)->toBeTrue();
         expect($method->signatureAvailable)->toBeFalse();
         expect($method->insuranceAvailable)->toBeFalse();
+        expect($method->getDeliveryEstimate())->toBeNull();
     });
 
     it('can create shipping method data with all fields', function (): void {
@@ -41,6 +42,7 @@ describe('ShippingMethodData', function (): void {
         expect($method->trackingAvailable)->toBeTrue();
         expect($method->signatureAvailable)->toBeTrue();
         expect($method->insuranceAvailable)->toBeTrue();
+        expect($method->getDeliveryEstimate())->toBe('1-2 days');
     });
 
     it('returns delivery estimate for single day', function (): void {
@@ -54,17 +56,6 @@ describe('ShippingMethodData', function (): void {
         expect($method->getDeliveryEstimate())->toBe('1 day');
     });
 
-    it('returns delivery estimate for multiple days', function (): void {
-        $method = new ShippingMethodData(
-            code: 'standard',
-            name: 'Standard',
-            minDays: 3,
-            maxDays: 7
-        );
-
-        expect($method->getDeliveryEstimate())->toBe('3-7 days');
-    });
-
     it('returns delivery estimate for same min and max days', function (): void {
         $method = new ShippingMethodData(
             code: 'two_day',
@@ -74,14 +65,5 @@ describe('ShippingMethodData', function (): void {
         );
 
         expect($method->getDeliveryEstimate())->toBe('2 days');
-    });
-
-    it('returns null when no delivery estimate available', function (): void {
-        $method = new ShippingMethodData(
-            code: 'pickup',
-            name: 'Store Pickup'
-        );
-
-        expect($method->getDeliveryEstimate())->toBeNull();
     });
 });

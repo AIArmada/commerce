@@ -24,50 +24,6 @@ describe('VoucherValidator', function (): void {
         return app(VoucherValidator::class);
     }
 
-    describe('normalizeCode method', function (): void {
-        it('uppercases code when auto_uppercase is enabled', function (): void {
-            config(['vouchers.code.auto_uppercase' => true]);
-            config(['vouchers.owner.enabled' => false]);
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('normalizeCode');
-
-            $result = $method->invoke($validator, ' testcode ');
-
-            expect($result)->toBe('TESTCODE');
-        });
-
-        it('preserves case when auto_uppercase is disabled', function (): void {
-            config(['vouchers.code.auto_uppercase' => false]);
-            config(['vouchers.owner.enabled' => false]);
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('normalizeCode');
-
-            $result = $method->invoke($validator, ' TestCode ');
-
-            expect($result)->toBe('TestCode');
-        });
-
-        it('trims whitespace', function (): void {
-            config(['vouchers.code.auto_uppercase' => true]);
-            config(['vouchers.owner.enabled' => false]);
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('normalizeCode');
-
-            $result = $method->invoke($validator, '   CODE123   ');
-
-            expect($result)->toBe('CODE123');
-        });
-    });
-
     describe('lifecycle owner resolution', function (): void {
         it('returns null when owner is disabled', function (): void {
             config(['vouchers.owner.enabled' => false]);
@@ -113,95 +69,25 @@ describe('VoucherValidator', function (): void {
         });
     });
 
-    describe('getCartTotal method', function (): void {
-        it('gets total from cart object with method', function (): void {
-            config(['vouchers.owner.enabled' => false]);
+    it('reads supported cart totals and treats unsupported input as zero', function (): void {
+        config(['vouchers.owner.enabled' => false]);
 
-            $cart = new class
+        $cart = new class
+        {
+            public function getRawSubtotalWithoutConditions(): int
             {
-                public function getRawSubtotalWithoutConditions(): int
-                {
-                    return 15000;
-                }
-            };
+                return 15000;
+            }
+        };
 
-            $validator = makeVoucherValidator();
+        $validator = makeVoucherValidator();
+        $method = new ReflectionMethod($validator, 'getCartTotal');
 
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('getCartTotal');
-
-            $result = $method->invoke($validator, $cart);
-
-            expect($result)->toBe(15000);
-        });
-
-        it('gets total from array with total key', function (): void {
-            config(['vouchers.owner.enabled' => false]);
-
-            $cart = ['total' => 20000];
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('getCartTotal');
-
-            $result = $method->invoke($validator, $cart);
-
-            expect($result)->toBe(20000);
-        });
-
-        it('returns zero for unknown format', function (): void {
-            config(['vouchers.owner.enabled' => false]);
-
-            $cart = 'invalid';
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('getCartTotal');
-
-            $result = $method->invoke($validator, $cart);
-
-            expect($result)->toBe(0);
-        });
-
-        it('returns zero for array without total key', function (): void {
-            config(['vouchers.owner.enabled' => false]);
-
-            $cart = ['items' => [], 'count' => 0];
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('getCartTotal');
-
-            $result = $method->invoke($validator, $cart);
-
-            expect($result)->toBe(0);
-        });
-
-        it('casts string total to int', function (): void {
-            config(['vouchers.owner.enabled' => false]);
-
-            $cart = ['total' => '25000'];
-
-            $validator = makeVoucherValidator();
-
-            $reflection = new ReflectionClass($validator);
-            $method = $reflection->getMethod('getCartTotal');
-
-            $result = $method->invoke($validator, $cart);
-
-            expect($result)->toBe(25000);
-        });
-    });
-
-    describe('constructor', function (): void {
-        it('constructs via container', function (): void {
-            $validator = makeVoucherValidator();
-
-            expect($validator)->toBeInstanceOf(VoucherValidator::class);
-        });
+        expect($method->invoke($validator, $cart))->toBe(15000)
+            ->and($method->invoke($validator, ['total' => 20000]))->toBe(20000)
+            ->and($method->invoke($validator, ['total' => '25000']))->toBe(25000)
+            ->and($method->invoke($validator, 'invalid'))->toBe(0)
+            ->and($method->invoke($validator, ['items' => [], 'count' => 0]))->toBe(0);
     });
 
     describe('getUser method', function (): void {

@@ -189,7 +189,6 @@ describe('NormalizedCartSynchronizer', function (): void {
 
     it('deletes only the targeted owner snapshot when identifiers collide across owners', function (): void {
         config()->set('cart.owner.enabled', true);
-        config()->set('cart.owner.enabled', true);
 
         $ownerA = User::query()->create([
             'name' => 'Owner A',
@@ -343,7 +342,6 @@ describe('NormalizedCartSynchronizer', function (): void {
     });
 
     it('does not overwrite another owners cart snapshot when owner mode is enabled', function (): void {
-        config()->set('cart.owner.enabled', true);
         config()->set('cart.owner.enabled', true);
 
         $ownerA = User::query()->create([
@@ -588,7 +586,7 @@ describe('NormalizedCartSynchronizer', function (): void {
         Event::assertDispatchedTimes(CartSnapshotSynced::class, 1);
     });
 
-    it('emits snapshot and high-value events only when material fields change', function (): void {
+    it('emits snapshot and high-value events after material changes', function (): void {
         Event::fake([CartSnapshotSynced::class, HighValueCartDetected::class]);
 
         config()->set('cart.snapshots.analytics.high_value_threshold_minor', 1000);

@@ -189,25 +189,6 @@ describe('WebhookRetryManager', function (): void {
             expect($webhook->status)->toBe('failed');
         });
 
-        it('handles exception during retry', function (): void {
-            $this->dispatchAction->result = WebhookResult::failed('Enrichment failed');
-
-            $webhook = Webhook::forceCreate([
-                'title' => 'Test Webhook',
-                'event_type' => 'purchase.paid',
-                'events' => ['purchase.paid'],
-                'payload' => ['id' => 'purchase-123', 'type' => 'purchase'],
-                'status' => 'failed',
-                'retry_count' => 0,
-                'created_on' => time(),
-                'updated_on' => time(),
-                'callback' => 'http://example.com/webhook',
-            ]);
-
-            $result = $this->manager->retry($webhook);
-
-            expect($result->isFailed())->toBeTrue();
-        });
     });
 
     it('does not dispatch the same failed delivery twice before the backoff elapses', function (): void {

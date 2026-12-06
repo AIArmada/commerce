@@ -40,9 +40,7 @@ it('excludes free processing orders from the unpaid filter', function (): void {
 
     $filter = OrderResource::table(makeUnpaidFilterTable())->getFilter('unpaid');
 
-    $ids = $filter->apply(Order::query())->pluck('orders.id')->all();
+    $ids = $filter->apply(Order::query()->whereKey([$paid->getKey(), $unpaid->getKey(), $free->getKey()]))->pluck('orders.id')->all();
 
-    expect($ids)->toContain((string) $unpaid->getKey())
-        ->not->toContain((string) $paid->getKey())
-        ->not->toContain((string) $free->getKey());
+    expect($ids)->toBe([(string) $unpaid->getKey()]);
 });

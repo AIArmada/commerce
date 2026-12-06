@@ -12,7 +12,7 @@ beforeEach(function (): void {
     $this->action = app(CityDatasetSeeder::class);
 });
 
-it('does not collapse same-name cities across different states', function (): void {
+it('links same-name cities to their exact states without collapsing them', function (): void {
     app(StateDatasetSeeder::class)->execute([
         ['name' => 'Alpha', 'state_code' => 'AA', 'country_code' => 'US'],
         ['name' => 'Beta', 'state_code' => 'BB', 'country_code' => 'US'],
@@ -24,24 +24,10 @@ it('does not collapse same-name cities across different states', function (): vo
     ]);
 
     $cities = City::where('name', 'Springfield')->get();
+    $stateIds = State::query()->whereIn('code', ['AA', 'BB'])->pluck('id')->sort()->values()->all();
 
     expect($cities)->toHaveCount(2)
-        ->and($cities->pluck('state_id')->unique())->toHaveCount(2);
-});
-
-it('links cities to the correct state', function (): void {
-    app(StateDatasetSeeder::class)->execute([
-        ['name' => 'Alpha', 'state_code' => 'AA', 'country_code' => 'US'],
-    ]);
-
-    $this->action->execute([
-        ['name' => 'City X', 'country_code' => 'US', 'state_code' => 'AA'],
-    ]);
-
-    $state = State::where('code', 'AA')->firstOrFail();
-    $city = City::where('name', 'City X')->firstOrFail();
-
-    expect($city->state_id)->toBe($state->id);
+        ->and($cities->pluck('state_id')->sort()->values()->all())->toBe($stateIds);
 });
 
 it('stores city with null state when state_code is absent', function (): void {
@@ -64,6 +50,9 @@ it('is idempotent', function (): void {
     ];
 
     $first = $this->action->execute($rows);
+
+    expect($first['created'])->toBe(1);
+
     $second = $this->action->execute($rows);
 
     expect($second['created'])->toBe(0)

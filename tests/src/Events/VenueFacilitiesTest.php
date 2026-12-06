@@ -33,8 +33,8 @@ function createVenueFacilityCatalog(): array
     return [$venue, $space, $type];
 }
 
-it('creates a venue-wide facility without a space', function (): void {
-    [$venue, , $type] = createVenueFacilityCatalog();
+it('creates venue-wide, space-bound, and standalone template facilities', function (): void {
+    [$venue, $space, $type] = createVenueFacilityCatalog();
 
     $facility = VenueFacility::factory()->create([
         'venue_id' => $venue->id,
@@ -48,10 +48,6 @@ it('creates a venue-wide facility without a space', function (): void {
         ->and($facility->venue_space_id)->toBeNull()
         ->and($facility->availability)->toBe(FacilityAvailability::Available)
         ->and($venue->facilities()->whereKey($facility)->exists())->toBeTrue();
-});
-
-it('creates a space-bound facility when the venue matches the space', function (): void {
-    [$venue, $space, $type] = createVenueFacilityCatalog();
 
     $facility = VenueFacility::factory()->create([
         'venue_id' => $venue->id,
@@ -63,11 +59,8 @@ it('creates a space-bound facility when the venue matches the space', function (
         ->and($facility->venue_space_id)->toBe($space->id)
         ->and($space->facilities()->whereKey($facility)->exists())->toBeTrue()
         ->and($venue->facilities()->whereKey($facility)->exists())->toBeTrue();
-});
 
-it('creates a standalone template facility without a venue', function (): void {
     $template = VenueSpace::factory()->create(['venue_id' => null]);
-    $type = createVenueFacilityType();
 
     $facility = VenueFacility::factory()->create([
         'venue_id' => null,
@@ -245,7 +238,7 @@ it('casts availability to a typed enum with an available default', function (): 
     ]))->toThrow(ValueError::class);
 });
 
-it('seeds the default facility catalog idempotently', function (): void {
+it('seeds the default facility catalog idempotently and preserves customizations', function (): void {
     $first = app(SeedFacilityTypesAction::class)->execute();
 
     expect($first['created'])->toBe(5)
@@ -257,10 +250,6 @@ it('seeds the default facility catalog idempotently', function (): void {
 
     expect($second['created'])->toBe(0)
         ->and(FacilityType::query()->count())->toBe(5);
-});
-
-it('keeps app customization and unrelated rows when reseeding', function (): void {
-    app(SeedFacilityTypesAction::class)->execute();
 
     FacilityType::query()->where('code', 'parking')->update(['name' => 'App Parking Name']);
 
@@ -854,7 +843,9 @@ it('updates reads and deletes every facility shape while retaining the rest', fu
     $wide->delete();
     $templated->delete();
 
-    expect(VenueFacility::query()->whereKey($other)->exists())->toBeTrue()
+    expect(VenueFacility::query()->whereKey($wide)->exists())->toBeFalse()
+        ->and(VenueFacility::query()->whereKey($templated)->exists())->toBeFalse()
+        ->and(VenueFacility::query()->whereKey($other)->exists())->toBeTrue()
         ->and(Venue::query()->whereKey($venueA)->exists())->toBeTrue()
         ->and(Venue::query()->whereKey($venueB)->exists())->toBeTrue()
         ->and(VenueSpace::query()->whereKey($template)->exists())->toBeTrue()

@@ -121,10 +121,10 @@ describe('person identity models', function (): void {
             ->and($person->fresh()->searchable_name)->not->toContain('updated alias');
     });
 
-    it('keeps only one primary name per person and name scope', function (): void {
+    it('replaces the primary name only within its name type and language scope', function (): void {
         $person = Person::factory()->create();
 
-        $first = app(SavePersonName::class)->create($person, [
+        app(SavePersonName::class)->create($person, [
             'name_type' => PersonNameType::Display,
             'full_name' => 'First Name',
             'language_code' => 'en',
@@ -140,17 +140,6 @@ describe('person identity models', function (): void {
 
         expect($person->fresh()->names()->where('is_primary', true)->pluck('id')->all())
             ->toBe([$second->getKey()]);
-    });
-
-    it('allows one primary name for each name type and language scope', function (): void {
-        $person = Person::factory()->create();
-
-        $display = app(SavePersonName::class)->create($person, [
-            'name_type' => PersonNameType::Display,
-            'full_name' => 'Display Name',
-            'language_code' => 'en',
-            'is_primary' => true,
-        ]);
 
         $nickname = app(SavePersonName::class)->create($person, [
             'name_type' => PersonNameType::Nickname,
@@ -160,7 +149,7 @@ describe('person identity models', function (): void {
         ]);
 
         expect($person->fresh()->names()->where('is_primary', true)->pluck('id')->all())
-            ->toEqualCanonicalizing([$display->getKey(), $nickname->getKey()]);
+            ->toEqualCanonicalizing([$second->getKey(), $nickname->getKey()]);
     });
 
     it('keeps only one primary affiliation per affiliatable model', function (): void {
@@ -198,6 +187,7 @@ describe('person identity models', function (): void {
         expect($category->titles)->toHaveCount(1);
         expect($title->category->code)->toBe('test_category');
         expect($title->usage_position)->toBe(TitleUsagePosition::BeforeName);
+        expect($title->usage_position->value)->toBe('before_name');
     });
 
     it('shifts titles when a title is moved within its usage and category scope', function (): void {
@@ -439,19 +429,6 @@ describe('person identity models', function (): void {
         }
 
         expect($person->formatted_name)->toBe('Ustaz Dr. Ahmad Rahman, PhD, Ir.');
-    });
-
-    it('enforces enum casts on model properties', function (): void {
-        $category = TitleCategory::create(['code' => 'religious', 'name' => 'Religious']);
-        $title = Title::create([
-            'category_id' => $category->id,
-            'name' => 'Ustaz',
-            'usage_position' => TitleUsagePosition::BeforeName,
-            'sort_order' => 10,
-        ]);
-
-        expect($title->usage_position)->toBe(TitleUsagePosition::BeforeName);
-        expect($title->usage_position->value)->toBe('before_name');
     });
 
     it('centralizes the published timestamp in person status transitions', function (): void {

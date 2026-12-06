@@ -45,15 +45,15 @@ it('rejects custom conditions with non-scalar values', function (): void {
     ]))->toThrow(Exception::class, 'must be a string, integer, or float');
 });
 
-it('rejects custom conditions with a non-integer order', function (): void {
+it('rejects custom conditions with a non-integer order', function (string $order): void {
     expect(fn (): mixed => $this->action->applyCustom((string) $this->snapshot->getKey(), [
         'name' => 'Bad Order',
         'type' => 'discount',
         'target' => 'cart@cart_subtotal/aggregate',
         'value' => '-10%',
-        'order' => 'first',
+        'order' => $order,
     ]))->toThrow(Exception::class, 'order must be an integer');
-});
+})->with(['first', '1.5']);
 
 it('rejects reserved custom condition identity attributes', function (string $attribute): void {
     expect(fn (): mixed => $this->action->applyCustom((string) $this->snapshot->getKey(), [
@@ -64,13 +64,3 @@ it('rejects reserved custom condition identity attributes', function (string $at
         'attributes' => [$attribute => 'forged'],
     ]))->toThrow(Exception::class, 'is reserved');
 })->with(['condition_id', 'condition_name', 'is_global', 'definition_hash', '__provider']);
-
-it('rejects fractional custom condition order strings', function (): void {
-    expect(fn (): mixed => $this->action->applyCustom((string) $this->snapshot->getKey(), [
-        'name' => 'Fractional Order',
-        'type' => 'discount',
-        'target' => 'cart@cart_subtotal/aggregate',
-        'value' => '-10%',
-        'order' => '1.5',
-    ]))->toThrow(Exception::class, 'order must be an integer');
-});

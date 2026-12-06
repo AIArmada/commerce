@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwner;
-use AIArmada\Commerce\Tests\FilamentInventory\Fixtures\TestOwnerResolver;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Database\Schema\Blueprint;
@@ -41,7 +41,7 @@ it('does not scope queries when owner scoping is disabled', function (): void {
     expect($count)->toBe(1);
 });
 
-it('scopes to global-only when enabled but no resolver is bound', function (): void {
+it('scopes to global-only in explicit global context', function (): void {
     config()->set('inventory.owner.enabled', true);
 
     $global = OwnerContext::withOwner(null, fn (): InventoryLocation => InventoryLocation::factory()->create());
@@ -52,10 +52,10 @@ it('scopes to global-only when enabled but no resolver is bound', function (): v
     OwnerContext::withOwner(null, function () use ($global, $owned): void {
         expect(InventoryOwnerScope::resolveOwner())->toBeNull();
 
-        $query = InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query());
+        $ids = InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query())->pluck('id')->all();
 
-        expect($query->whereKey($global->id)->exists())->toBeTrue();
-        expect($query->whereKey($owned->id)->exists())->toBeFalse();
+        expect($ids)->toContain($global->id)
+            ->not->toContain($owned->id);
 
         expect(InventoryOwnerScope::cacheKeySuffix())
             ->toBe('owner=null|includeGlobal=1');
@@ -73,13 +73,11 @@ it('scopes to the resolved owner and optionally includes global rows', function 
     $locationA = OwnerContext::withOwner($ownerA, fn (): InventoryLocation => InventoryLocation::factory()->create());
     $locationB = OwnerContext::withOwner($ownerB, fn (): InventoryLocation => InventoryLocation::factory()->create());
 
-    app()->bind(OwnerResolverInterface::class, fn () => new TestOwnerResolver($ownerA));
+    app()->bind(OwnerResolverInterface::class, fn () => new FixedOwnerResolver($ownerA));
 
-    $ownerOnlyQuery = InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query());
+    $ownerOnlyIds = InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query())->pluck('id')->all();
 
-    expect($ownerOnlyQuery->whereKey($locationA->id)->exists())->toBeTrue();
-    expect($ownerOnlyQuery->whereKey($global->id)->exists())->toBeFalse();
-    expect($ownerOnlyQuery->whereKey($locationB->id)->exists())->toBeFalse();
+    expect($ownerOnlyIds)->toBe([$locationA->id]);
 
     expect(InventoryOwnerScope::cacheKeySuffix())
         ->toBe('owner=' . $ownerA->getMorphClass() . ':' . $ownerA->getKey() . '|includeGlobal=0');

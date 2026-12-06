@@ -27,18 +27,16 @@ it('transfers multiple passes', function (): void {
 it('throws exception when exceeding max size', function (): void {
     config()->set('ticketing.transfers.bulk_max_size', 2);
 
-    $passes = Pass::factory()->forHost(ticketingHost())->count(3)->create();
-
     expect(fn () => app(BulkTransferPassesAction::class)->handle(
-        $passes->pluck('id')->all(),
-        PassHolder::factory()->make(),
+        ['first', 'second', 'third'],
+        null,
     ))->toThrow(BulkTransferSizeExceededException::class);
 });
 
 it('requires at least one pass id', function (): void {
     expect(fn () => app(BulkTransferPassesAction::class)->handle(
         [],
-        PassHolder::factory()->make(),
+        null,
     ))->toThrow(InvalidArgumentException::class);
 });
 

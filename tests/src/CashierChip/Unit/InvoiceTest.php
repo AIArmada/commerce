@@ -10,12 +10,23 @@ use Illuminate\Support\Collection;
 uses(CashierChipTestCase::class);
 
 describe('Invoice', function (): void {
-    it('can get id', function (): void {
+    it('exposes paid purchase identity and status', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
         $invoice = new Invoice($user, $purchase);
 
         $this->assertEquals('pur_123', $invoice->id());
+
+        $this->assertEquals('pur_123', $invoice->number());
+
+        $this->assertSame($purchase, $invoice->asChipPurchase());
+
+        $this->assertEquals('paid', $invoice->status());
+
+        $this->assertTrue($invoice->isPaid());
+        $this->assertTrue($invoice->paid());
+
+        $this->assertFalse($invoice->isOpen());
     });
 
     it('can get number', function (): void {
@@ -24,14 +35,6 @@ describe('Invoice', function (): void {
         $invoice = new Invoice($user, $purchase);
 
         $this->assertEquals('INV-001', $invoice->number());
-    });
-
-    it('number falls back to id', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
-
-        $this->assertEquals('pur_123', $invoice->number());
     });
 
     it('currency', function (): void {
@@ -46,63 +49,28 @@ describe('Invoice', function (): void {
         $this->assertEquals('MYR', $invoice->currency());
     });
 
-    it('raw total', function (): void {
+    it('exposes paid invoice monetary totals and defaults', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from([
-            'id' => 'pur_123',
-            'status' => 'paid',
-        ]);
+        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
         $invoice = new Invoice($user, $purchase);
 
         $this->assertIsInt($invoice->rawTotal());
-    });
-
-    it('total', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
 
         $this->assertIsString($invoice->total());
-    });
-
-    it('subtotal', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
 
         $this->assertIsString($invoice->subtotal());
-    });
-
-    it('has tax', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
 
         $this->assertFalse($invoice->hasTax());
-    });
-
-    it('tax', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
 
         $this->assertIsString($invoice->tax());
-    });
-
-    it('has discount', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
 
         $this->assertFalse($invoice->hasDiscount());
-    });
-
-    it('discount', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
 
         $this->assertIsString($invoice->discount());
+
+        $this->assertEquals(0, $invoice->rawAmountDue());
+
+        $this->assertIsString($invoice->amountPaid());
     });
 
     it('invoice items', function (): void {
@@ -123,78 +91,32 @@ describe('Invoice', function (): void {
         $this->assertInstanceOf(Collection::class, $items);
     });
 
-    it('to array', function (): void {
+    it('serializes the paid invoice consistently', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
         $invoice = new Invoice($user, $purchase);
 
         $this->assertIsArray($invoice->toArray());
-    });
-
-    it('to json', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
 
         $this->assertJson($invoice->toJson());
+
+        $this->assertSame($invoice->toArray(), $invoice->jsonSerialize());
+        $this->assertSame($invoice->toArray(), json_decode($invoice->toJson(), true, 512, JSON_THROW_ON_ERROR));
     });
 
-    it('json serialize', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
-
-        $this->assertIsArray($invoice->jsonSerialize());
-    });
-
-    it('as chip purchase', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
-
-        $this->assertSame($purchase, $invoice->asChipPurchase());
-    });
-
-    it('status', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
-
-        $this->assertEquals('paid', $invoice->status());
-    });
-
-    it('is paid when paid', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
-
-        $this->assertTrue($invoice->isPaid());
-        $this->assertTrue($invoice->paid());
-    });
-
-    it('is paid when not paid', function (): void {
+    it('exposes pending invoice status and amounts', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'pending_execute']);
         $invoice = new Invoice($user, $purchase);
 
         $this->assertFalse($invoice->isPaid());
-    });
-
-    it('is open', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'pending_execute']);
-        $invoice = new Invoice($user, $purchase);
 
         $this->assertTrue($invoice->isOpen());
         $this->assertTrue($invoice->open());
-    });
 
-    it('is not open when paid', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
+        $this->assertIsString($invoice->amountDue());
 
-        $this->assertFalse($invoice->isOpen());
+        $this->assertEquals(0, $invoice->rawAmountPaid());
     });
 
     it('is draft', function (): void {
@@ -228,38 +150,6 @@ describe('Invoice', function (): void {
         $invoice = new Invoice($user, $purchase);
 
         $this->assertTrue($invoice->isUncollectible());
-    });
-
-    it('amount due', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'pending_execute']);
-        $invoice = new Invoice($user, $purchase);
-
-        $this->assertIsString($invoice->amountDue());
-    });
-
-    it('raw amount due zero when paid', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
-
-        $this->assertEquals(0, $invoice->rawAmountDue());
-    });
-
-    it('amount paid', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
-        $invoice = new Invoice($user, $purchase);
-
-        $this->assertIsString($invoice->amountPaid());
-    });
-
-    it('raw amount paid zero when not paid', function (): void {
-        $user = $this->createUser(['chip_id' => 'cli_123']);
-        $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'pending_execute']);
-        $invoice = new Invoice($user, $purchase);
-
-        $this->assertEquals(0, $invoice->rawAmountPaid());
     });
 
     it('checkout url', function (): void {

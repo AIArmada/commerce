@@ -5,11 +5,6 @@ declare(strict_types=1);
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 
-test('traits are usable', function (): void {
-    expect(trait_exists(HasContactMethods::class))->toBeTrue();
-    expect(trait_exists(HasSocialProfiles::class))->toBeTrue();
-});
-
 test('HasContactMethods trait defines expected methods', function (): void {
     $methods = get_class_methods(new class
     {

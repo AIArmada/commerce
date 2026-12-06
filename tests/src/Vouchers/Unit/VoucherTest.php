@@ -6,60 +6,12 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletStatistics;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-test('voucher has relations', function (): void {
-    $voucher = Voucher::create([
-        'code' => 'TEST',
-        'name' => 'Test Voucher',
-        'type' => 'percentage',
-        'value' => 10,
-        'currency' => 'MYR',
-        'status' => 'active',
-    ]);
-
-    expect($voucher->usages())->toBeInstanceOf(HasMany::class)
-        ->and($voucher->owner())->toBeInstanceOf(MorphTo::class);
-});
-
-test('voucher scope for owner', function (): void {
-    Config::set('vouchers.owner.enabled', false);
-    $query = Voucher::forOwner(null);
-    expect($query)->toBeInstanceOf(Builder::class);
-
-    Config::set('vouchers.owner.enabled', true);
-
-    $query = Voucher::forOwner(null, true);
-    expect($query)->toBeInstanceOf(Builder::class);
-
-    $query = Voucher::forOwner(null, false);
-    expect($query)->toBeInstanceOf(Builder::class);
-
-    $user = new class extends Model
-    {
-        protected $table = 'users';
-
-        public function getMorphClass()
-        {
-            return 'User';
-        }
-
-        public function getKey()
-        {
-            return 1;
-        }
-    };
-
-    $query = Voucher::forOwner($user, true);
-    expect($query)->toBeInstanceOf(Builder::class);
-});
-
-test('voucher has uses left', function (): void {
+test('voucher exposes relationships and enforces its usage limit', function (): void {
     $voucher = Voucher::create([
         'code' => 'LIMITED',
         'name' => 'Limited Voucher',
@@ -70,7 +22,9 @@ test('voucher has uses left', function (): void {
         'usage_limit' => 5,
     ]);
 
-    expect($voucher->hasUsageLimitRemaining())->toBeTrue();
+    expect($voucher->usages())->toBeInstanceOf(HasMany::class)
+        ->and($voucher->owner())->toBeInstanceOf(MorphTo::class)
+        ->and($voucher->hasUsageLimitRemaining())->toBeTrue();
 
     for ($i = 0; $i < 5; $i++) {
         VoucherUsage::create([

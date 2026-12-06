@@ -194,6 +194,7 @@ describe('Affiliate Model - Status Methods', function (): void {
             'currency' => 'USD',
         ]);
         expect($affiliate->isActive())->toBeFalse();
+        expect($affiliate->status->equals(Paused::class))->toBeTrue();
     });
 
     test('isActive returns false for disabled status', function (): void {
@@ -206,11 +207,12 @@ describe('Affiliate Model - Status Methods', function (): void {
             'currency' => 'USD',
         ]);
         expect($affiliate->isActive())->toBeFalse();
+        expect($affiliate->status->equals(Disabled::class))->toBeTrue();
     });
 });
 
 describe('Affiliate Model - Relationships', function (): void {
-    test('reads attribution counts from the owning feature', function (): void {
+    test('reads empty attribution, conversion and payout data through the owning features', function (): void {
         $affiliate = Affiliate::create([
             'code' => 'AFF1',
             'name' => 'Test Affiliate',
@@ -219,29 +221,12 @@ describe('Affiliate Model - Relationships', function (): void {
             'commission_rate' => 500,
             'currency' => 'USD',
         ]);
-        expect(app(AttributionReportingReader::class)->count((string) $affiliate->getKey()))->toBe(0);
-    });
-
-    test('reads conversion counts through the owning feature', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'AFF1',
-            'name' => 'Test Affiliate',
-            'status' => Active::class,
-            'commission_type' => 'percentage',
-            'commission_rate' => 500,
-            'currency' => 'USD',
-        ]);
-        expect(app(ConversionStatisticsReader::class)->count([(string) $affiliate->getKey()], spl_object_id($affiliate->getConnection())))->toBe(0);
-    });
-
-    test('has parent relationship', function (): void {
-        $affiliate = new Affiliate;
-        expect($affiliate->parent())->toBeInstanceOf(BelongsTo::class);
-    });
-
-    test('has children relationship', function (): void {
-        $affiliate = new Affiliate;
-        expect($affiliate->children())->toBeInstanceOf(HasMany::class);
+        expect(app(AttributionReportingReader::class)->count((string) $affiliate->getKey()))->toBe(0)
+            ->and(app(ConversionStatisticsReader::class)->count([(string) $affiliate->getKey()], spl_object_id($affiliate->getConnection())))->toBe(0);
+        expect(app(PayoutAccountingReader::class)->hasAffiliateHistory($affiliate->id, spl_object_id($affiliate->getConnection())))->toBeFalse();
+        expect(app(BalanceReader::class)->forAffiliate((string) $affiliate->getKey()))->toBe([]);
+        expect(app(PayoutMethodReader::class)->hasRecords($affiliate->id))->toBeFalse();
+        expect(app(PayoutHoldReader::class)->count($affiliate->id))->toBe(0);
     });
 
     test('checks tracking link records through Attribution', function (): void {
@@ -263,18 +248,6 @@ describe('Affiliate Model - Relationships', function (): void {
         expect($reader->hasRecords((string) $affiliate->getKey()))->toBeTrue()
             ->and($reader->belongsTo((string) $link->getKey(), (string) $affiliate->getKey()))->toBeTrue()
             ->and($reader->belongsTo('invalid-id', (string) $affiliate->getKey()))->toBeFalse();
-    });
-
-    test('reads payout history through the owning feature', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'PAY-001',
-            'name' => 'Payout Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-        expect(app(PayoutAccountingReader::class)->hasAffiliateHistory($affiliate->id, spl_object_id($affiliate->getConnection())))->toBeFalse();
     });
 
     test('deleting an affiliate clears fraud signals through the owning feature', function (): void {
@@ -299,42 +272,6 @@ describe('Affiliate Model - Relationships', function (): void {
         app(AffiliateRemoval::class)->delete((string) $affiliate->getKey());
 
         expect(AffiliateFraudSignal::query()->whereKey($signal->getKey())->exists())->toBeFalse();
-    });
-
-    test('reads balance records through the conversions feature', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'BAL-001',
-            'name' => 'Balance Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-        expect(app(BalanceReader::class)->forAffiliate((string) $affiliate->getKey()))->toBe([]);
-    });
-
-    test('has many payout methods', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'PM-001',
-            'name' => 'Payout Method Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-        expect(app(PayoutMethodReader::class)->hasRecords($affiliate->id))->toBeFalse();
-    });
-
-    test('has many payout holds', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'HOLD-001',
-            'name' => 'Hold Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-        expect(app(PayoutHoldReader::class)->count($affiliate->id))->toBe(0);
     });
 
     test('resolves assigned rank through the Upline directory', function (): void {
@@ -369,14 +306,16 @@ describe('Affiliate Model - Relationships', function (): void {
             'parent_affiliate_id' => $parent->id,
         ]);
 
-        expect($child->parent->id)->toBe($parent->id);
+        expect($child->parent())->toBeInstanceOf(BelongsTo::class)
+            ->and($parent->children())->toBeInstanceOf(HasMany::class)
+            ->and($child->parent->id)->toBe($parent->id);
         expect($parent->children)->toHaveCount(1);
         expect($parent->children->first()->id)->toBe($child->id);
     });
 });
 
 describe('Affiliate Model - Payout Hold Methods', function (): void {
-    test('hasActivePayoutHold returns true with unreleased hold', function (): void {
+    test('hasActivePayoutHold distinguishes no hold from an unreleased hold', function (): void {
         $affiliate = Affiliate::create([
             'code' => 'HOLDCHECK-001',
             'name' => 'Hold Check Test',
@@ -385,6 +324,8 @@ describe('Affiliate Model - Payout Hold Methods', function (): void {
             'commission_rate' => 1000,
             'currency' => 'USD',
         ]);
+
+        expect(app(PayoutHoldReader::class)->hasActive($affiliate->id))->toBeFalse();
 
         AffiliatePayoutHold::create([
             'affiliate_id' => $affiliate->id,
@@ -433,18 +374,6 @@ describe('Affiliate Model - Payout Hold Methods', function (): void {
         expect(app(PayoutHoldReader::class)->hasActive($affiliate->id))->toBeFalse();
     });
 
-    test('hasActivePayoutHold returns false with no holds', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'NOHOLD-001',
-            'name' => 'No Hold Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        expect(app(PayoutHoldReader::class)->hasActive($affiliate->id))->toBeFalse();
-    });
 });
 
 describe('Affiliate Model - Payout Request Methods', function (): void {
@@ -455,6 +384,15 @@ describe('Affiliate Model - Payout Request Methods', function (): void {
             'status' => Paused::class,
             'commission_type' => CommissionType::Percentage,
             'commission_rate' => 1000,
+            'currency' => 'USD',
+        ]);
+
+        AffiliateBalance::create([
+            'affiliate_id' => $affiliate->id,
+            'available_minor' => 10000,
+            'holding_minor' => 0,
+            'lifetime_earnings_minor' => 10000,
+            'minimum_payout_minor' => 1000,
             'currency' => 'USD',
         ]);
 
@@ -488,6 +426,17 @@ describe('Affiliate Model - Payout Request Methods', function (): void {
             'currency' => 'USD',
         ]);
 
+        AffiliateBalance::create([
+            'affiliate_id' => $affiliate->id,
+            'available_minor' => 10000,
+            'holding_minor' => 0,
+            'lifetime_earnings_minor' => 10000,
+            'minimum_payout_minor' => 1000,
+            'currency' => 'USD',
+        ]);
+
+        expect($affiliate->canRequestPayout())->toBeTrue();
+
         AffiliatePayoutHold::create([
             'affiliate_id' => $affiliate->id,
             'reason' => 'Hold active',
@@ -496,20 +445,7 @@ describe('Affiliate Model - Payout Request Methods', function (): void {
         expect($affiliate->canRequestPayout())->toBeFalse();
     });
 
-    test('canRequestPayout returns false without balance', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'PAYOUT-NOBAL',
-            'name' => 'Payout No Balance Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        expect($affiliate->canRequestPayout())->toBeFalse();
-    });
-
-    test('canRequestPayout returns false with zero available balance', function (): void {
+    test('canRequestPayout returns false without balance or with zero available balance', function (): void {
         $affiliate = Affiliate::create([
             'code' => 'PAYOUT-ZEROBAL',
             'name' => 'Zero Balance Test',
@@ -518,6 +454,8 @@ describe('Affiliate Model - Payout Request Methods', function (): void {
             'commission_rate' => 1000,
             'currency' => 'USD',
         ]);
+
+        expect($affiliate->canRequestPayout())->toBeFalse();
 
         AffiliateBalance::create([
             'affiliate_id' => $affiliate->id,
@@ -531,27 +469,6 @@ describe('Affiliate Model - Payout Request Methods', function (): void {
         expect($affiliate->canRequestPayout())->toBeFalse();
     });
 
-    test('canRequestPayout returns true when all conditions met', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'PAYOUT-OK',
-            'name' => 'Payout OK Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        AffiliateBalance::create([
-            'affiliate_id' => $affiliate->id,
-            'available_minor' => 10000,
-            'holding_minor' => 0,
-            'lifetime_earnings_minor' => 10000,
-            'minimum_payout_minor' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        expect($affiliate->canRequestPayout())->toBeTrue();
-    });
 });
 
 describe('Affiliate Model - Accessors', function (): void {
@@ -599,7 +516,7 @@ describe('Affiliate Model - Accessors', function (): void {
 });
 
 describe('Affiliate Model - Casts', function (): void {
-    test('casts status as enum', function (): void {
+    test('persists required fields and casts affiliate attributes', function (): void {
         $affiliate = Affiliate::create([
             'code' => 'CAST-001',
             'name' => 'Cast Test',
@@ -607,71 +524,23 @@ describe('Affiliate Model - Casts', function (): void {
             'commission_type' => CommissionType::Percentage,
             'commission_rate' => 1000,
             'currency' => 'USD',
-        ]);
-
-        expect($affiliate->status)->toBeInstanceOf(AffiliateStatus::class);
-    });
-
-    test('casts commission_type as enum', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'TYPE-001',
-            'name' => 'Type Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        expect($affiliate->commission_type)->toBeInstanceOf(CommissionType::class);
-    });
-
-    test('casts metadata as array', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'META-001',
-            'name' => 'Metadata Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
             'metadata' => ['key' => 'value'],
-        ]);
-
-        expect($affiliate->metadata)->toBeArray()
-            ->and($affiliate->metadata['key'])->toBe('value');
-    });
-
-    test('casts activated_at as datetime', function (): void {
-        $affiliate = Affiliate::create([
-            'code' => 'ACTIVATED-001',
-            'name' => 'Activated Test',
-            'status' => Active::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
             'activated_at' => now(),
-        ]);
+        ])->refresh();
 
-        expect($affiliate->activated_at)->toBeInstanceOf(CarbonInterface::class);
+        expect($affiliate->code)->toBe('CAST-001')
+            ->and($affiliate->name)->toBe('Cast Test')
+            ->and($affiliate->status)->toBeInstanceOf(AffiliateStatus::class)
+            ->and($affiliate->isActive())->toBeTrue()
+            ->and($affiliate->commission_type)->toBe(CommissionType::Percentage)
+            ->and($affiliate->metadata)->toBe(['key' => 'value'])
+            ->and($affiliate->activated_at)->toBeInstanceOf(CarbonInterface::class);
     });
+
 });
 
 describe('Affiliate Model - Events', function (): void {
-    test('dispatches AffiliateCreated event on creation', function (): void {
-        Event::fake([AffiliateCreated::class]);
-
-        $affiliate = Affiliate::create([
-            'code' => 'EVENT-001',
-            'name' => 'Event Test Affiliate',
-            'status' => Draft::class,
-            'commission_type' => CommissionType::Percentage,
-            'commission_rate' => 1000,
-            'currency' => 'USD',
-        ]);
-
-        Event::assertDispatched(AffiliateCreated::class, fn (AffiliateCreated $event): bool => $event->affiliate->id === $affiliate->id);
-    });
-
-    test('dispatches AffiliateActivated event when status changes to Active', function (): void {
+    test('dispatches creation and activation events with the affiliate identity', function (): void {
         Event::fake([AffiliateActivated::class, AffiliateCreated::class]);
 
         $affiliate = Affiliate::create([
@@ -682,6 +551,8 @@ describe('Affiliate Model - Events', function (): void {
             'commission_rate' => 1000,
             'currency' => 'USD',
         ]);
+
+        Event::assertDispatched(AffiliateCreated::class, fn (AffiliateCreated $event): bool => $event->affiliate->id === $affiliate->id);
 
         $affiliate->update(['status' => Active::class]);
 

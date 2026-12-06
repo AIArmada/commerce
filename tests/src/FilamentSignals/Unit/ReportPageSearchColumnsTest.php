@@ -13,48 +13,30 @@ use Filament\Tables\Table;
 
 uses(FilamentSignalsTestCase::class);
 
-it('searches acquisition campaign through the attributed campaign expression', function (): void {
+it('uses configured labels and searchable report columns', function (): void {
     config()->set('filament-signals.resources.labels.outcomes', 'Registrations');
     config()->set('filament-signals.resources.labels.monetary_value', 'Donations');
 
-    $page = app(AcquisitionReport::class);
-    $table = $page->table(Table::make($page));
-    $column = $table->getColumn('acquisition_campaign');
-    $outcomesColumn = $table->getColumn('conversions');
-    $monetaryValueColumn = $table->getColumn('revenue_minor');
+    $acquisition = app(AcquisitionReport::class);
+    $acquisitionTable = $acquisition->table(Table::make($acquisition));
 
-    expect($column)->not()->toBeNull()
-        ->and($column?->isSearchable())->toBeTrue()
-        ->and($outcomesColumn?->getLabel())->toBe('Registrations')
-        ->and($monetaryValueColumn?->getLabel())->toBe('Donations');
-});
+    expect($acquisitionTable->getColumn('acquisition_campaign')?->isSearchable())->toBeTrue();
 
-it('searches content path by the underlying path column', function (): void {
-    config()->set('filament-signals.resources.labels.outcomes', 'Registrations');
-    config()->set('filament-signals.resources.labels.monetary_value', 'Donations');
+    $content = app(ContentPerformanceReport::class);
+    $contentTable = $content->table(Table::make($content));
 
-    $page = app(ContentPerformanceReport::class);
-    $table = $page->table(Table::make($page));
-    $column = $table->getColumn('content_path');
-    $outcomesColumn = $table->getColumn('conversions');
-    $monetaryValueColumn = $table->getColumn('revenue_minor');
+    expect($contentTable->getColumn('content_path')?->getSearchColumns(new SignalEvent))->toBe(['path']);
 
-    expect($column)->not()->toBeNull()
-        ->and($column?->getSearchColumns(new SignalEvent))->toBe(['path'])
-        ->and($outcomesColumn?->getLabel())->toBe('Registrations')
-        ->and($monetaryValueColumn?->getLabel())->toBe('Donations');
-});
+    foreach ([$acquisitionTable, $contentTable] as $table) {
+        expect($table->getColumn('conversions')?->getLabel())->toBe('Registrations')
+            ->and($table->getColumn('revenue_minor')?->getLabel())->toBe('Donations');
+    }
 
-it('uses the configured monetary value label on live activity tables', function (): void {
-    config()->set('filament-signals.resources.labels.monetary_value', 'Donations');
+    $live = app(LiveActivityReport::class);
+    $liveTable = $live->table(Table::make($live));
 
-    $page = app(LiveActivityReport::class);
-    $table = $page->table(Table::make($page));
-    $column = $table->getColumn('revenue_minor');
-
-    expect($column)->not()->toBeNull()
-        ->and($column?->getLabel())->toBe('Donations')
-        ->and($table->getColumn('session.country_code'))->not()->toBeNull();
+    expect($liveTable->getColumn('revenue_minor')?->getLabel())->toBe('Donations')
+        ->and($liveTable->getColumn('session.country_code'))->not->toBeNull();
 });
 
 it('searches journey breakdowns by the underlying session columns', function (): void {

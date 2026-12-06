@@ -23,5 +23,6 @@ it('preloads location statistics with the view query', function (): void {
 
     expect($record->getAttribute('inventory_levels_count'))->toBe(1)
         ->and((int) $record->getAttribute('inventory_levels_sum_quantity_on_hand'))->toBe(10)
-        ->and($record->getAttribute('inventory_levels_sum_quantity_reserved'))->not->toBeNull();
+        ->and($record->getAttribute('inventory_levels_sum_quantity_reserved'))->not->toBeNull()
+        ->and((int) $record->getAttribute('inventory_levels_sum_quantity_reserved'))->toBe(0);
 });

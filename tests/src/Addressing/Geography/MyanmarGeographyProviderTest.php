@@ -16,10 +16,6 @@ it('ships 126 post-2022 districts and zones under regions with parent links', fu
         ->and($l2->where('parentSourceId', 'mm:region:sagaing'))->toHaveCount(14)
         ->and($byId->get('mm:district:kengtung')->code)->toBe('MMR016001')
         ->and($byId->get('mm:district:oke-ta-ra')->parentSourceId)->toBe('mm:union_territory:naypyidaw');
-});
-
-it('pins the post-2022 per-parent district counts', function (): void {
-    $areas = app(MyanmarGeographyProvider::class)->addressAreaSource()->areas()->collect();
 
     $kids = [
         'mm:region:ayeyarwady' => 8,

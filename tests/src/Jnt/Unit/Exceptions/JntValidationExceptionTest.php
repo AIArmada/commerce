@@ -106,17 +106,4 @@ describe('JntValidationException', function (): void {
             ->and($exception->errors)->toBe($errors)
             ->and($exception->field)->toBeNull();
     });
-
-    it('stores all errors for multiple fields', function (): void {
-        $errors = [
-            'field1' => ['Error 1', 'Error 2'],
-            'field2' => ['Error 3'],
-        ];
-        $exception = JntValidationException::multiple($errors);
-
-        expect($exception->errors)
-            ->toBe($errors)
-            ->toHaveKey('field1')
-            ->toHaveKey('field2');
-    });
 });

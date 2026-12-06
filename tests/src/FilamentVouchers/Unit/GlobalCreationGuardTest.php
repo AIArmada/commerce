@@ -20,16 +20,11 @@ function creationDefaults(array $data): array
     return $method->invoke(app(CreateVoucher::class), $data);
 }
 
-it('refuses silent global voucher creation without explicit global context', function (): void {
+it('requires explicit global context for global voucher creation', function (): void {
     config()->set('vouchers.owner.enabled', true);
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
     expect(fn () => creationDefaults(['code' => 'NCTX-1']))->toThrow(NoCurrentOwnerException::class);
-});
-
-it('allows explicit global voucher creation', function (): void {
-    config()->set('vouchers.owner.enabled', true);
-    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
     $data = OwnerContext::withOwner(null, fn (): array => creationDefaults(['code' => 'GLOB-1']));
 

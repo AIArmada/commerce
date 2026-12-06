@@ -16,6 +16,8 @@ describe('InventoryReleased', function (): void {
         expect($event->inventoryable)->toBe($this->item);
         expect($event->quantity)->toBe(5);
         expect($event->cartId)->toBe('cart-123');
+        expect($event->getEventType())->toBe('inventory.released')
+            ->and($event->getQuantity())->toBe(5)
+            ->and($event->getCartId())->toBe('cart-123');
     });
-
 });

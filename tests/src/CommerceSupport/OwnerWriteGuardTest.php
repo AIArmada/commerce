@@ -49,9 +49,12 @@ it('resolves only records accessible to the owner context', function (): void {
 
     $resolved = OwnerWriteGuard::findOrFailForOwner(OwnerWriteGuardFixture::class, (string) $ownerRecord->getKey(), $ownerA);
 
-    expect($resolved->label)->toBe('owner-a');
+    expect($resolved->getKey())->toBe($ownerRecord->getKey())
+        ->and($resolved->label)->toBe('owner-a');
 
-    OwnerWriteGuard::findOrFailForOwner(OwnerWriteGuardFixture::class, (string) $globalRecord->getKey(), $ownerB, true);
+    $resolvedGlobal = OwnerWriteGuard::findOrFailForOwner(OwnerWriteGuardFixture::class, (string) $globalRecord->getKey(), $ownerB, true);
+
+    expect($resolvedGlobal->getKey())->toBe($globalRecord->getKey());
 
     expect(fn () => OwnerWriteGuard::findOrFailForOwner(OwnerWriteGuardFixture::class, (string) $ownerRecord->getKey(), $ownerB))
         ->toThrow(AuthorizationException::class);

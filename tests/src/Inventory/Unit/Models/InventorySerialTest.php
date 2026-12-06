@@ -20,38 +20,24 @@ describe('InventorySerial', function (): void {
         $this->location = InventoryLocation::factory()->create();
     });
 
-    it('can create serial', function (): void {
+    it('persists serial identity, relationships, status and condition', function (): void {
         $serial = InventorySerial::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
             'serial_number' => 'SN-12345',
+            'location_id' => $this->location->id,
             'status' => SerialStatus::normalize(Available::class),
             'condition' => SerialCondition::New->value,
         ]);
 
         expect($serial)->toBeInstanceOf(InventorySerial::class);
         expect($serial->serial_number)->toBe('SN-12345');
-    });
-
-    it('inventoryable relationship', function (): void {
-        $serial = InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-        ]);
-
         expect($serial->inventoryable)->not->toBeNull();
         expect($serial->inventoryable->id)->toBe($this->item->id);
-    });
-
-    it('location relationship', function (): void {
-        $serial = InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'location_id' => $this->location->id,
-        ]);
-
         expect($serial->location)->not->toBeNull();
         expect($serial->location->id)->toBe($this->location->id);
+        expect($serial->getStatusEnum())->toBeInstanceOf(Available::class);
+        expect($serial->getConditionEnum())->toBe(SerialCondition::New);
     });
 
     it('batch relationship', function (): void {
@@ -70,26 +56,6 @@ describe('InventorySerial', function (): void {
         expect($serial->batch->id)->toBe($batch->id);
     });
 
-    it('get status enum', function (): void {
-        $serial = InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'status' => SerialStatus::normalize(Available::class),
-        ]);
-
-        expect($serial->getStatusEnum())->toBeInstanceOf(Available::class);
-    });
-
-    it('get condition enum', function (): void {
-        $serial = InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'condition' => SerialCondition::New->value,
-        ]);
-
-        expect($serial->getConditionEnum())->toBe(SerialCondition::New);
-    });
-
     it('is warranty active returns true when future', function (): void {
         $serial = InventorySerial::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
@@ -98,6 +64,7 @@ describe('InventorySerial', function (): void {
         ]);
 
         expect($serial->is_warranty_active)->toBeTrue();
+        expect($serial->isUnderWarranty())->toBeTrue();
     });
 
     it('is warranty active returns false when past', function (): void {
@@ -118,6 +85,7 @@ describe('InventorySerial', function (): void {
         ]);
 
         expect($serial->is_warranty_active)->toBeFalse();
+        expect($serial->days_until_warranty_expires)->toBeNull();
     });
 
     it('days until warranty expires', function (): void {
@@ -129,16 +97,6 @@ describe('InventorySerial', function (): void {
 
         expect($serial->days_until_warranty_expires)->toBeGreaterThanOrEqual(29);
         expect($serial->days_until_warranty_expires)->toBeLessThanOrEqual(30);
-    });
-
-    it('is under warranty method', function (): void {
-        $serial = InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'warranty_expires_at' => now()->addYear(),
-        ]);
-
-        expect($serial->isUnderWarranty())->toBeTrue();
     });
 
     it('warranty days remaining method', function (): void {
@@ -171,40 +129,6 @@ describe('InventorySerial', function (): void {
         expect($sold->isAvailable())->toBeFalse();
     });
 
-    it('scope with status', function (): void {
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'status' => SerialStatus::normalize(Available::class),
-        ]);
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'status' => SerialStatus::normalize(Sold::class),
-        ]);
-
-        $available = InventorySerial::withStatus(Available::class)->get();
-
-        expect($available)->toHaveCount(1);
-    });
-
-    it('scope available', function (): void {
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'status' => SerialStatus::normalize(Available::class),
-        ]);
-        InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'status' => SerialStatus::normalize(Sold::class),
-        ]);
-
-        $available = InventorySerial::available()->get();
-
-        expect($available)->toHaveCount(1);
-    });
-
     it('scope in stock', function (): void {
         InventorySerial::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
@@ -225,6 +149,8 @@ describe('InventorySerial', function (): void {
         $inStock = InventorySerial::inStock()->get();
 
         expect($inStock)->toHaveCount(2);
+        expect(InventorySerial::withStatus(Available::class)->get())->toHaveCount(1);
+        expect(InventorySerial::available()->get())->toHaveCount(1);
     });
 
     it('scope at location', function (): void {
@@ -348,7 +274,7 @@ describe('InventorySerial', function (): void {
         expect($serial->metadata)->toBeArray();
     });
 
-    it('can transition to', function (): void {
+    it('transition to changes status', function (): void {
         $serial = InventorySerial::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -356,14 +282,6 @@ describe('InventorySerial', function (): void {
         ]);
 
         expect($serial->canTransitionTo(Reserved::class))->toBeTrue();
-    });
-
-    it('transition to changes status', function (): void {
-        $serial = InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'status' => SerialStatus::normalize(Available::class),
-        ]);
 
         $result = $serial->transitionStatusTo(Reserved::class);
 
@@ -382,13 +300,4 @@ describe('InventorySerial', function (): void {
             ->toThrow(InvalidArgumentException::class);
     });
 
-    it('days until warranty expires with null', function (): void {
-        $serial = InventorySerial::factory()->create([
-            'inventoryable_type' => $this->item->getMorphClass(),
-            'inventoryable_id' => $this->item->getKey(),
-            'warranty_expires_at' => null,
-        ]);
-
-        expect($serial->days_until_warranty_expires)->toBeNull();
-    });
 });

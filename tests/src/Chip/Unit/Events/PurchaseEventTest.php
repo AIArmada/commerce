@@ -57,48 +57,13 @@ describe('PurchaseEvent base class', function (): void {
             ->and($event->eventType())->toBe(WebhookEventType::PurchasePaid);
     });
 
-    it('provides correct getReference', function (): void {
-        $payload = createPurchasePayload(['reference' => 'MY-REF-456']);
-        $purchaseData = PurchaseData::from($payload);
-        $event = new PurchasePaid($purchaseData, $payload);
-
-        expect($event->getReference())->toBe('MY-REF-456');
-    });
-
-    it('provides correct getPurchaseId', function (): void {
-        $payload = createPurchasePayload(['id' => 'purch_abc123']);
-        $purchaseData = PurchaseData::from($payload);
-        $event = new PurchasePaid($purchaseData, $payload);
-
-        expect($event->getPurchaseId())->toBe('purch_abc123');
-    });
-
-    it('provides correct getClientId', function (): void {
-        $payload = createPurchasePayload(['client_id' => 'client_xyz']);
-        $purchaseData = PurchaseData::from($payload);
-        $event = new PurchasePaid($purchaseData, $payload);
-
-        expect($event->getClientId())->toBe('client_xyz');
-    });
-
-    it('provides correct getAmount from purchase total', function (): void {
+    it('exposes purchase identifiers, amount, and currency from the payload', function (): void {
         $payload = createPurchasePayload([
+            'id' => 'purch_abc123',
+            'reference' => 'MY-REF-456',
+            'client_id' => 'client_xyz',
             'purchase' => [
                 'total' => 15000,
-                'currency' => 'MYR',
-                'products' => [],
-            ],
-        ]);
-        $purchaseData = PurchaseData::from($payload);
-        $event = new PurchasePaid($purchaseData, $payload);
-
-        expect($event->getAmount())->toBe(15000);
-    });
-
-    it('provides correct getCurrency', function (): void {
-        $payload = createPurchasePayload([
-            'purchase' => [
-                'total' => 5000,
                 'currency' => 'USD',
                 'products' => [],
             ],
@@ -106,7 +71,11 @@ describe('PurchaseEvent base class', function (): void {
         $purchaseData = PurchaseData::from($payload);
         $event = new PurchasePaid($purchaseData, $payload);
 
-        expect($event->getCurrency())->toBe('USD');
+        expect($event->getReference())->toBe('MY-REF-456')
+            ->and($event->getPurchaseId())->toBe('purch_abc123')
+            ->and($event->getClientId())->toBe('client_xyz')
+            ->and($event->getAmount())->toBe(15000)
+            ->and($event->getCurrency())->toBe('USD');
     });
 
     it('provides correct getStatus', function (): void {
@@ -117,40 +86,24 @@ describe('PurchaseEvent base class', function (): void {
         expect($event->getStatus())->toBe('hold');
     });
 
-    it('provides correct getCustomerEmail from client', function (): void {
+    it('exposes customer email and name from the client payload', function (): void {
         $payload = createPurchasePayload([
-            'client' => ['email' => 'customer@example.com', 'full_name' => 'John'],
+            'client' => ['email' => 'customer@example.com', 'full_name' => 'Jane Doe'],
         ]);
         $purchaseData = PurchaseData::from($payload);
         $event = new PurchasePaid($purchaseData, $payload);
 
-        expect($event->getCustomerEmail())->toBe('customer@example.com');
+        expect($event->getCustomerEmail())->toBe('customer@example.com')
+            ->and($event->getCustomerName())->toBe('Jane Doe');
     });
 
-    it('provides correct getCustomerName from client', function (): void {
-        $payload = createPurchasePayload([
-            'client' => ['email' => 'test@test.com', 'full_name' => 'Jane Doe'],
-        ]);
-        $purchaseData = PurchaseData::from($payload);
-        $event = new PurchasePaid($purchaseData, $payload);
-
-        expect($event->getCustomerName())->toBe('Jane Doe');
-    });
-
-    it('provides correct getRecurringToken', function (): void {
+    it('exposes the recurring token and detects its absence', function (): void {
         $payload = createPurchasePayload(['recurring_token' => 'rt_xyz123']);
         $purchaseData = PurchaseData::from($payload);
         $event = new PurchasePaid($purchaseData, $payload);
 
-        expect($event->getRecurringToken())->toBe('rt_xyz123');
-    });
-
-    it('correctly checks hasRecurringToken', function (): void {
-        $payload = createPurchasePayload(['recurring_token' => 'rt_xyz123']);
-        $purchaseData = PurchaseData::from($payload);
-        $event = new PurchasePaid($purchaseData, $payload);
-
-        expect($event->hasRecurringToken())->toBeTrue();
+        expect($event->hasRecurringToken())->toBeTrue()
+            ->and($event->getRecurringToken())->toBe('rt_xyz123');
 
         $payloadNoToken = createPurchasePayload(['recurring_token' => null]);
         $purchaseDataNoToken = PurchaseData::from($payloadNoToken);
@@ -183,7 +136,7 @@ describe('PurchaseEvent base class', function (): void {
         expect($event->getPaymentMethod())->toBe('ewallet');
     });
 
-    it('provides correct getMetadata', function (): void {
+    it('exposes metadata and returns the default for a missing key', function (): void {
         $payload = createPurchasePayload([
             'purchase' => [
                 'total' => 10000,
@@ -199,23 +152,10 @@ describe('PurchaseEvent base class', function (): void {
         expect($metadata)->toBeArray()
             ->and($metadata['order_id'])->toBe('ord-456')
             ->and($metadata['cart_id'])->toBe('cart-789');
-    });
-
-    it('provides correct getMetadataValue', function (): void {
-        $payload = createPurchasePayload([
-            'purchase' => [
-                'total' => 10000,
-                'currency' => 'MYR',
-                'products' => [],
-                'metadata' => ['order_id' => 'ord-456'],
-            ],
-        ]);
-        $purchaseData = PurchaseData::from($payload);
-        $event = new PurchasePaid($purchaseData, $payload);
-
         expect($event->getMetadataValue('order_id'))->toBe('ord-456');
         expect($event->getMetadataValue('non_existent', 'default'))->toBe('default');
     });
+
 });
 
 describe('PurchasePaid specific methods', function (): void {
@@ -267,7 +207,7 @@ describe('PurchasePaid specific methods', function (): void {
 });
 
 describe('PurchaseEvent edge cases', function (): void {
-    it('handles empty client gracefully', function (): void {
+    it('handles omitted client, transaction data, and metadata gracefully', function (): void {
         $payload = [
             'id' => 'purch_test',
             'status' => 'paid',
@@ -284,44 +224,8 @@ describe('PurchaseEvent edge cases', function (): void {
 
         $event = PurchasePaid::fromPayload($payload);
         expect($event->getCustomerEmail())->toBeNull()
-            ->and($event->getCustomerName())->toBeNull();
-    });
-
-    it('handles empty transaction_data gracefully', function (): void {
-        $payload = [
-            'id' => 'purch_test',
-            'status' => 'paid',
-            'type' => 'purchase',
-            'created_on' => time(),
-            'updated_on' => time(),
-            'purchase' => [
-                'total' => 10000,
-                'currency' => 'MYR',
-                'products' => [['name' => 'Test', 'price' => 10000, 'quantity' => 1]],
-            ],
-            'is_test' => true,
-        ];
-
-        $event = PurchasePaid::fromPayload($payload);
-        expect($event->getPaymentMethod())->toBe('');
-    });
-
-    it('handles null metadata gracefully', function (): void {
-        $payload = [
-            'id' => 'purch_test',
-            'status' => 'paid',
-            'type' => 'purchase',
-            'created_on' => time(),
-            'updated_on' => time(),
-            'purchase' => [
-                'total' => 10000,
-                'currency' => 'MYR',
-                'products' => [['name' => 'Test', 'price' => 10000, 'quantity' => 1]],
-            ],
-            'is_test' => true,
-        ];
-
-        $event = PurchasePaid::fromPayload($payload);
-        expect($event->getMetadata())->toBeNull();
+            ->and($event->getCustomerName())->toBeNull()
+            ->and($event->getPaymentMethod())->toBe('')
+            ->and($event->getMetadata())->toBeNull();
     });
 });

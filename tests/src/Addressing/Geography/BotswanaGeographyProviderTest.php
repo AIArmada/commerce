@@ -4,19 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Geography\Botswana\BotswanaGeographyProvider;
 
-it('ships Orapa as the fifth town', function (): void {
-    $areas = app(BotswanaGeographyProvider::class)->addressAreaSource()->areas();
-
-    expect($areas->where('level', 1))->toHaveCount(17);
-
-    $orapa = $areas->firstWhere('sourceId', 'bw:town:orapa');
-
-    expect($orapa->name)->toBe('Orapa')
-        ->and($orapa->type)->toBe('town')
-        ->and($orapa->code)->toBe('OR');
-});
-
-it('pins the verified Botswana tree with the Selebi Phikwe spelling', function (): void {
+it('pins the Botswana tree with Orapa and Selebi Phikwe', function (): void {
     $areas = app(BotswanaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
@@ -27,4 +15,10 @@ it('pins the verified Botswana tree with the Selebi Phikwe spelling', function (
         ->and($areas->where('parentSourceId', 'bw:district:central'))->toHaveCount(7)
         ->and($areas->where('parentSourceId', 'bw:district:chobe'))->toHaveCount(0)
         ->and($areas->where('parentSourceId', 'bw:district:north-east'))->toHaveCount(0);
+
+    $orapa = $byId->get('bw:town:orapa');
+
+    expect($orapa->name)->toBe('Orapa')
+        ->and($orapa->type)->toBe('town')
+        ->and($orapa->code)->toBe('OR');
 });

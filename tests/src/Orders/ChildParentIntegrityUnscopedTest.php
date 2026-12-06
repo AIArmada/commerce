@@ -157,7 +157,8 @@ it('still applies supported child updates without owner scoping', function (): v
     $payment->paid_at = now();
     $payment->save();
 
-    expect($order->refresh()->paid_total)->toBe(1000);
+    expect($payment->refresh()->status)->toBe(PaymentStatus::Completed)
+        ->and($order->refresh()->paid_total)->toBe(1000);
 
     $item = cpiuItem($order);
     $item->quantity = 3;
@@ -183,16 +184,4 @@ it('keeps the refund payment association immutable without owner scoping', funct
         ->toThrow(InvalidArgumentException::class, 'immutable after creation');
 
     expect($refund->refresh()->payment_id)->toBe($firstPayment->id);
-});
-
-it('preserves payment status transitions without owner scoping', function (): void {
-    $order = cpiuOrder();
-    $payment = cpiuPayment($order, 1000);
-
-    $payment->status = PaymentStatus::Completed;
-    $payment->paid_at = now();
-    $payment->save();
-
-    expect($payment->refresh()->status)->toBe(PaymentStatus::Completed)
-        ->and($order->refresh()->paid_total)->toBe(1000);
 });

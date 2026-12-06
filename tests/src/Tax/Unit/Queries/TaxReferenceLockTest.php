@@ -49,7 +49,6 @@ it('rejects a non-reserved class slug with no accessible row', function (): void
 });
 
 it('accepts reserved built-in slugs without a class row', function (): void {
-    TaxReferenceLock::lockClasses(['standard', 'reduced', 'zero', 'exempt']);
-
-    expect(true)->toBeTrue();
+    expect(fn () => TaxReferenceLock::lockClasses(['standard', 'reduced', 'zero', 'exempt']))
+        ->not->toThrow(Throwable::class);
 });

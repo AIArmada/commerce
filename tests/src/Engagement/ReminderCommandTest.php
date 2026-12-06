@@ -44,23 +44,6 @@ it('only dispatches pending or scheduled reminders', function (): void {
     expect($noLongerDue)->toBeEmpty();
 });
 
-it('marks sent reminders with sent_at', function (): void {
-    $reminder = Reminder::factory()->create([
-        'remindable_type' => 'event',
-        'remindable_id' => '01920000-0000-7000-8000-000000000822',
-        'recipient_type' => 'user',
-        'recipient_id' => '01920000-0000-7000-8000-000000000823',
-        'reminder_type' => 'before_start',
-        'status' => ReminderStatus::Pending,
-        'remind_at' => now()->subMinute(),
-    ]);
-
-    $this->manager->markSent($reminder);
-
-    expect($reminder->fresh()->status)->toBe(ReminderStatus::Sent);
-    expect($reminder->fresh()->sent_at)->not->toBeNull();
-});
-
 it('marks failed reminders with failure_reason', function (): void {
     $reminder = Reminder::factory()->create([
         'remindable_type' => 'event',

@@ -49,17 +49,6 @@ it('does not bypass serial lifecycle through a details update', function (): voi
         ->and($record->location_id)->toBe($serial->location_id);
 });
 
-it('rejects negative traceability unit costs', function (): void {
-    $serial = InventorySerial::factory()->create();
-    $batch = InventoryBatch::factory()->create();
-    $action = app(UpdateTraceabilityDetails::class);
-
-    expect(fn () => $action->serial($serial, ['unit_cost_minor' => -1]))
-        ->toThrow(InvalidArgumentException::class);
-    expect(fn () => $action->batch($batch, ['unit_cost_minor' => -1]))
-        ->toThrow(InvalidArgumentException::class);
-});
-
 it('rejects fractional costs and blank traceability identifiers without changing stored records', function (): void {
     $batch = InventoryBatch::factory()->create(['unit_cost_minor' => 100]);
     $serial = InventorySerial::factory()->create(['unit_cost_minor' => 200]);

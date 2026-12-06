@@ -127,9 +127,7 @@ describe('ChipCollectService Public Key', function (): void {
 
         $publicKey = $this->service->getPublicKey();
 
-        expect($publicKey)->toBeString();
-        expect($publicKey)->toContain('BEGIN PUBLIC KEY');
-        expect($publicKey)->toContain('END PUBLIC KEY');
+        expect($publicKey)->toBe($pemString);
     });
 });
 
@@ -486,7 +484,6 @@ describe('ChipCollectService Purchase Management', function (): void {
         $result = $this->service->getPaymentMethods(['brand_id' => 'test_brand', 'currency' => 'MYR']);
 
         expect($result)->toBe($paymentMethods);
-        expect($result['available_payment_methods'])->toContain('fpx');
     });
 
     it('automatically uses configured brand_id and currency for payment methods', function (): void {
@@ -506,7 +503,6 @@ describe('ChipCollectService Purchase Management', function (): void {
         $result = $this->service->getPaymentMethods();
 
         expect($result)->toBe($paymentMethods);
-        expect($result['available_payment_methods'])->toContain('fpx');
     });
 
     it('allows overriding brand_id and currency for payment methods', function (): void {
@@ -564,7 +560,7 @@ describe('ChipCollectService Purchase Management', function (): void {
 });
 
 describe('ChipCollectService Client Management', function (): void {
-    it('can create a client', function (): void {
+    it('creates and retrieves a client with the expected transport contract', function (): void {
         $clientData = [
             'id' => 'client_123',
             'email' => 'john@example.com',
@@ -592,19 +588,6 @@ describe('ChipCollectService Client Management', function (): void {
         expect($client->id)->toBe('client_123');
         expect($client->email)->toBe('john@example.com');
         expect($client->full_name)->toBe('John Doe');
-    });
-
-    it('can retrieve a client', function (): void {
-        $clientData = [
-            'id' => 'client_123',
-            'email' => 'john@example.com',
-            'phone' => '+60123456789',
-            'full_name' => 'John Doe',
-            'personal_code' => null,
-            'brand_id' => '018f0000-0000-7000-8000-000000000380',
-            'created_on' => '2024-01-01T12:00:00Z',
-            'updated_on' => '2024-01-01T12:00:00Z',
-        ];
 
         $this->client->shouldReceive('get')
             ->with('clients/client_123/')
@@ -638,7 +621,6 @@ describe('ChipCollectService Client Management', function (): void {
         $clients = $this->service->listClients();
 
         expect($clients)->toBe($clientsData);
-        expect($clients)->toHaveCount(2);
     });
 });
 
@@ -748,16 +730,14 @@ describe('ChipCollectService Purchase Actions', function (): void {
 });
 
 describe('ChipCollectService Account & Reporting', function (): void {
-    it('retrieves account balance', function (): void {
+    it('retrieves account balance with and without filters', function (): void {
         $this->client->shouldReceive('get')
             ->once()
             ->with('account/json/balance/')
             ->andReturn(['balance' => 10000]);
 
         expect($this->service->getAccountBalance())->toBe(['balance' => 10000]);
-    });
 
-    it('retrieves account balance with filters', function (): void {
         $this->client->shouldReceive('get')
             ->once()
             ->with('account/json/balance/?currency=MYR')
@@ -925,8 +905,6 @@ describe('ChipCollectService Webhooks', function (): void {
             ->andReturn([]);
 
         $this->service->deleteWebhook('wh_123');
-
-        expect(true)->toBeTrue();
     });
 
     it('lists webhooks with filters', function (): void {
@@ -968,8 +946,6 @@ describe('ChipCollectService Client Tokens', function (): void {
             ->andReturn([]);
 
         $this->service->deleteClientRecurringToken('client_123', 'token_456');
-
-        expect(true)->toBeTrue();
     });
 });
 

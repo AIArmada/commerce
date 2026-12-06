@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Geography\ElSalvador\ElSalvadorGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
-it('ships the post-reform 44 municipalities under 14 departments', function (): void {
+it('ships 14 departments and 44 municipalities with verified distribution and parents', function (): void {
     $areas = app(ElSalvadorGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('type', 'municipality');
@@ -14,11 +14,6 @@ it('ships the post-reform 44 municipalities under 14 departments', function (): 
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue()
         ->and($byId->get('sv:municipality:central-san-salvador')->name)->toBe('Central San Salvador')
         ->and($byId->get('sv:municipality:acajutla-acajutla-western-sonsonate')->parentSourceId)->toBe('sv:department:sonsonate');
-});
-
-it('pins the verified SV tree of 14 departments and 44 municipalities', function (): void {
-    $areas = app(ElSalvadorGeographyProvider::class)->addressAreaSource()->areas()->collect();
-    $byId = $areas->keyBy->sourceId;
 
     expect($areas->where('type', 'department'))->toHaveCount(14)
         ->and($areas->where('parentSourceId', 'sv:department:ahuachapan'))->toHaveCount(3)

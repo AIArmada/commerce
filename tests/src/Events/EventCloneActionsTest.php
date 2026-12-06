@@ -229,9 +229,16 @@ it('clones an occurrence without sessions when clone_sessions is false', functio
     expect($clonedSessions)->toHaveCount(0);
 });
 
-it('clones an event with event-level children', function (): void {
+it('clones event-level children without occurrences by default', function (): void {
     $event = Event::factory()->create([
         'title' => 'Tech Conference 2026',
+    ]);
+    EventOccurrence::factory()->create([
+        'event_id' => $event->id,
+        'starts_at' => CarbonImmutable::parse('2026-07-01 09:00:00'),
+        'ends_at' => CarbonImmutable::parse('2026-07-01 17:00:00'),
+        'timezone' => 'UTC',
+        'delivery_mode' => 'in_person',
     ]);
 
     EventInvolvement::factory()->create([
@@ -252,6 +259,7 @@ it('clones an event with event-level children', function (): void {
         ->whereNull('event_occurrence_id')
         ->get();
     expect($clonedInvolvements)->toHaveCount(1);
+    expect(EventOccurrence::where('event_id', $clone->id)->count())->toBe(0);
 });
 
 it('clones an event with occurrences when clone_occurrences is true', function (): void {
@@ -280,30 +288,6 @@ it('clones an event with occurrences when clone_occurrences is true', function (
     expect($clonedOccurrences->first()->title)->toBe('Day 1 (Copy)');
 });
 
-it('does not clone runtime data (registrations, attendances)', function (): void {
-    $event = Event::factory()->create();
-    $occurrence = EventOccurrence::factory()->create([
-        'event_id' => $event->id,
-        'starts_at' => CarbonImmutable::parse('2026-07-01 09:00:00'),
-        'ends_at' => CarbonImmutable::parse('2026-07-01 17:00:00'),
-        'timezone' => 'UTC',
-        'delivery_mode' => 'in_person',
-    ]);
-
-    EventInvolvement::factory()->create([
-        'event_id' => $event->id,
-        'role_code' => 'speaker',
-    ]);
-
-    $clone = app(CloneEventAction::class)->handle($event);
-
-    $clonedInvolvements = EventInvolvement::where('event_id', $clone->id)->count();
-    expect($clonedInvolvements)->toBe(1);
-
-    $clonedOccurrences = EventOccurrence::where('event_id', $clone->id)->count();
-    expect($clonedOccurrences)->toBe(0);
-});
-
 it('resets lifecycle timestamps on cloned objects', function (): void {
     $event = Event::factory()->create([
         'published_at' => CarbonImmutable::parse('2026-06-01'),
@@ -315,22 +299,6 @@ it('resets lifecycle timestamps on cloned objects', function (): void {
     expect($clone->published_at)->toBeNull();
     expect($clone->cancelled_at)->toBeNull();
     expect($clone->completed_at)->toBeNull();
-});
-
-it('clones via EventCloneService', function (): void {
-    $event = Event::factory()->create();
-    EventLocation::factory()->create([
-        'event_id' => $event->id,
-        'label' => 'Hall',
-    ]);
-
-    $cloneId = app(EventCloneService::class)->cloneEvent((string) $event->getKey());
-    $clone = Event::query()->findOrFail($cloneId);
-
-    expect($clone->exists)->toBeTrue();
-
-    $locations = EventLocation::where('event_id', $clone->id)->count();
-    expect($locations)->toBe(1);
 });
 
 it('clones occurrence via EventCloneService', function (): void {
@@ -638,9 +606,11 @@ it('clones only event-level locations into an event-level clone', function (): v
     ]);
 
     $cloneId = app(EventCloneService::class)->cloneEvent($event->id);
+    $clone = Event::query()->findOrFail($cloneId);
     $locations = EventLocation::query()->where('event_id', $cloneId)->get();
 
-    expect($locations)->toHaveCount(1)
+    expect($clone->id)->not->toBe($event->id)
+        ->and($locations)->toHaveCount(1)
         ->and($locations->first()->label)->toBe('Event hall')
         ->and($locations->first()->event_occurrence_id)->toBeNull();
 });

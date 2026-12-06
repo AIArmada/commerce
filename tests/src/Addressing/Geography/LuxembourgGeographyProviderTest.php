@@ -17,29 +17,7 @@ it('ships 12 cantons and 100 post-fusion communes with parent links', function (
         ->and($areas->pluck('name'))->not->toContain('Bous', 'Septfontaines', 'Boevange-sur-Attert');
 });
 
-it('drops the 15 phantom and retired codes', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('LU', $dir . '/luxembourg-postal-codes.csv', $dir . '/luxembourg-postal-code-areas.csv', 'aiarmada.addressing.luxembourg');
-
-    $codes = $source->postalCodes()->collect()->pluck('code')->all();
-
-    foreach (['L-3208', 'L-3556', 'L-4006', 'L-4007', 'L-4009', 'L-4100', 'L-7202', 'L-8007', 'L-8302', 'L-9203', 'L-3613', 'L-3923', 'L-4008', 'L-4262', 'L-6721'] as $dropped) {
-        expect($codes)->not->toContain($dropped);
-    }
-});
-
-it('files the airport code L-1110 dual with a Sandweiler primary', function (): void {
-    $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
-    $source = new CsvPostalCodeSource('LU', $dir . '/luxembourg-postal-codes.csv', $dir . '/luxembourg-postal-code-areas.csv', 'aiarmada.addressing.luxembourg');
-
-    $legs = $source->postalCodes()->collect()->where('code', 'L-1110');
-
-    expect($legs)->toHaveCount(2)
-        ->and($legs->firstWhere('isPrimary', true)->areaSourceId)->toBe('lu:commune:sandweiler')
-        ->and($legs->firstWhere('isPrimary', false)->areaSourceId)->toBe('lu:commune:niederanven');
-});
-
-it('pins the new-quarter fills and secondaries', function (): void {
+it('links Luxembourg postal codes with verified fills, duals and exclusions', function (): void {
     $dir = __DIR__ . '/../../../../packages/addressing/resources/geography';
     $source = new CsvPostalCodeSource('LU', $dir . '/luxembourg-postal-codes.csv', $dir . '/luxembourg-postal-code-areas.csv', 'aiarmada.addressing.luxembourg');
 
@@ -60,4 +38,16 @@ it('pins the new-quarter fills and secondaries', function (): void {
     expect($byCode->get('L-7533')->sole()->areaSourceId)->toBe('lu:commune:mersch')
         ->and($secondary('L-1634'))->toBe(['lu:commune:hesperange'])
         ->and($secondary('L-2632'))->toBe(['lu:commune:luxembourg-city']);
+
+    $codes = $postcodes->pluck('code')->all();
+
+    foreach (['L-3208', 'L-3556', 'L-4006', 'L-4007', 'L-4009', 'L-4100', 'L-7202', 'L-8007', 'L-8302', 'L-9203', 'L-3613', 'L-3923', 'L-4008', 'L-4262', 'L-6721'] as $dropped) {
+        expect($codes)->not->toContain($dropped);
+    }
+
+    $legs = $byCode->get('L-1110');
+
+    expect($legs)->toHaveCount(2)
+        ->and($legs->firstWhere('isPrimary', true)->areaSourceId)->toBe('lu:commune:sandweiler')
+        ->and($legs->firstWhere('isPrimary', false)->areaSourceId)->toBe('lu:commune:niederanven');
 });

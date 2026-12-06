@@ -28,94 +28,35 @@ describe('ChipPaymentIntent', function (): void {
         ];
     });
 
-    it('implements PaymentIntentInterface', function (): void {
+    it('maps the purchase into the public payment intent contract', function (): void {
         $purchase = PurchaseData::from($this->purchaseData);
         $intent = new ChipPaymentIntent($purchase);
-
-        expect($intent)->toBeInstanceOf(PaymentIntentInterface::class);
-    });
-
-    it('returns payment id', function (): void {
-        $purchase = PurchaseData::from($this->purchaseData);
-        $intent = new ChipPaymentIntent($purchase);
-
-        expect($intent->getPaymentId())->toBe('purchase-123');
-    });
-
-    it('returns reference', function (): void {
-        $purchase = PurchaseData::from($this->purchaseData);
-        $intent = new ChipPaymentIntent($purchase);
-
-        expect($intent->getReference())->toBe('ORDER-001');
-    });
-
-    it('returns amount as Money', function (): void {
-        $purchase = PurchaseData::from($this->purchaseData);
-        $intent = new ChipPaymentIntent($purchase);
-
         $amount = $intent->getAmount();
-
-        expect($amount)->toBeInstanceOf(Money::class)
-            ->and($amount->getAmount())->toBe(10000);
-    });
-
-    it('returns checkout url', function (): void {
-        $purchase = PurchaseData::from($this->purchaseData);
-        $intent = new ChipPaymentIntent($purchase);
-
-        expect($intent->getCheckoutUrl())->toBe('https://gate.chip-in.asia/checkout/purchase-123');
-    });
-
-    it('returns success and failure urls', function (): void {
-        $purchase = PurchaseData::from($this->purchaseData);
-        $intent = new ChipPaymentIntent($purchase);
-
-        expect($intent->getSuccessUrl())->toBe('https://example.com/success')
-            ->and($intent->getFailureUrl())->toBe('https://example.com/failed');
-    });
-
-    it('returns test mode status', function (): void {
-        $purchase = PurchaseData::from($this->purchaseData);
-        $intent = new ChipPaymentIntent($purchase);
-
-        expect($intent->isTest())->toBeTrue();
-    });
-
-    it('returns raw response as array', function (): void {
-        $purchase = PurchaseData::from($this->purchaseData);
-        $intent = new ChipPaymentIntent($purchase);
-
         $rawResponse = $intent->getRawResponse();
 
-        expect($rawResponse)->toBeArray()
-            ->and($rawResponse['id'])->toBe('purchase-123');
+        expect($intent)->toBeInstanceOf(PaymentIntentInterface::class)
+            ->and($intent->getPaymentId())->toBe('purchase-123')
+            ->and($intent->getReference())->toBe('ORDER-001')
+            ->and($amount)->toBeInstanceOf(Money::class)
+            ->and($amount->getAmount())->toBe(10000)
+            ->and($intent->getCheckoutUrl())->toBe('https://gate.chip-in.asia/checkout/purchase-123')
+            ->and($intent->getSuccessUrl())->toBe('https://example.com/success')
+            ->and($intent->getFailureUrl())->toBe('https://example.com/failed')
+            ->and($intent->isTest())->toBeTrue()
+            ->and($rawResponse)->toBeArray()
+            ->and($rawResponse['id'])->toBe('purchase-123')
+            ->and($intent->getPurchase())->toBe($purchase);
     });
 
-    it('provides access to underlying purchase', function (): void {
-        $purchase = PurchaseData::from($this->purchaseData);
+    it('maps distinct creation and update timestamps', function (): void {
+        $data = array_merge($this->purchaseData, ['created_on' => 1704067200, 'updated_on' => 1704070800]);
+        $purchase = PurchaseData::from($data);
         $intent = new ChipPaymentIntent($purchase);
 
-        expect($intent->getPurchase())->toBe($purchase);
-    });
-
-    describe('timestamps', function (): void {
-        it('returns created at timestamp', function (): void {
-            $now = time();
-            $data = array_merge($this->purchaseData, ['created_on' => $now]);
-            $purchase = PurchaseData::from($data);
-            $intent = new ChipPaymentIntent($purchase);
-
-            expect($intent->getCreatedAt())->toBeInstanceOf(DateTimeInterface::class);
-        });
-
-        it('returns updated at timestamp', function (): void {
-            $now = time();
-            $data = array_merge($this->purchaseData, ['updated_on' => $now]);
-            $purchase = PurchaseData::from($data);
-            $intent = new ChipPaymentIntent($purchase);
-
-            expect($intent->getUpdatedAt())->toBeInstanceOf(DateTimeInterface::class);
-        });
+        expect($intent->getCreatedAt())->toBeInstanceOf(DateTimeInterface::class)
+            ->and($intent->getCreatedAt()->getTimestamp())->toBe(1704067200)
+            ->and($intent->getUpdatedAt())->toBeInstanceOf(DateTimeInterface::class)
+            ->and($intent->getUpdatedAt()->getTimestamp())->toBe(1704070800);
     });
 
     describe('refundable amount', function (): void {

@@ -51,25 +51,22 @@ describe('AffiliateUpline Model', function (): void {
         ]);
 
         expect($network)->toBeInstanceOf(AffiliateUpline::class)
+            ->and($network->getTable())->toBe('affiliate_upline')
             ->and($network->ancestor_id)->toBe($this->rootAffiliate->id)
             ->and($network->descendant_id)->toBe($this->rootAffiliate->id)
             ->and($network->depth)->toBe(0);
     });
 
-    it('uses a uuid primary key', function (): void {
+    it('uses a non-incrementing id and no timestamps', function (): void {
         $network = new AffiliateUpline;
 
         expect($network->incrementing)->toBeFalse()
             ->and($network->getKeyName())->toBe('id');
-    });
-
-    it('does not use timestamps', function (): void {
-        $network = new AffiliateUpline;
 
         expect($network->timestamps)->toBeFalse();
     });
 
-    it('resolves the ancestor through the upline API', function (): void {
+    it('resolves both ends of a path through the upline API', function (): void {
         $network = AffiliateUpline::create([
             'ancestor_id' => $this->rootAffiliate->id,
             'descendant_id' => $this->childAffiliate->id,
@@ -77,14 +74,6 @@ describe('AffiliateUpline Model', function (): void {
         ]);
 
         expect(app(UplineApi::class)->ancestors($network->descendant_id)[0]->id)->toBe($this->rootAffiliate->id);
-    });
-
-    it('resolves the descendant through the upline API', function (): void {
-        $network = AffiliateUpline::create([
-            'ancestor_id' => $this->rootAffiliate->id,
-            'descendant_id' => $this->childAffiliate->id,
-            'depth' => 1,
-        ]);
 
         expect(app(UplineApi::class)->descendants($network->ancestor_id)[0]->id)->toBe($this->childAffiliate->id);
     });
@@ -153,7 +142,7 @@ describe('AffiliateUpline Model', function (): void {
             ->and($pathFromRoot->depth)->toBe(1);
     });
 
-    it('can get ancestors of affiliate', function (): void {
+    it('queries ancestors, descendants, depth and descendant count for a three-level network', function (): void {
         app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
@@ -163,24 +152,12 @@ describe('AffiliateUpline Model', function (): void {
         expect($ancestors)->toHaveCount(2)
             ->and(array_column($ancestors, 'id'))->toContain($this->rootAffiliate->id)
             ->and(array_column($ancestors, 'id'))->toContain($this->childAffiliate->id);
-    });
-
-    it('can get descendants of affiliate', function (): void {
-        app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
-        app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
-        app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
 
         $descendants = app(UplineApi::class)->descendants((string) $this->rootAffiliate->getKey());
 
         expect($descendants)->toHaveCount(2)
             ->and(array_column($descendants, 'id'))->toContain($this->childAffiliate->id)
             ->and(array_column($descendants, 'id'))->toContain($this->grandchildAffiliate->id);
-    });
-
-    it('can get affiliates at specific depth', function (): void {
-        app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
-        app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
-        app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
 
         $atDepth1 = app(UplineApi::class)->descendants((string) $this->rootAffiliate->getKey(), 1);
         $atDepth2 = app(UplineApi::class)->descendants((string) $this->rootAffiliate->getKey(), 2);
@@ -189,23 +166,6 @@ describe('AffiliateUpline Model', function (): void {
             ->and($atDepth1[0]->id)->toBe($this->childAffiliate->id)
             ->and($atDepth2)->toHaveCount(1)
             ->and($atDepth2[0]->id)->toBe($this->grandchildAffiliate->id);
-    });
-
-    it('can get direct children', function (): void {
-        app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
-        app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
-        app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
-
-        $directChildren = app(UplineApi::class)->descendants((string) $this->rootAffiliate->getKey(), 1);
-
-        expect($directChildren)->toHaveCount(1)
-            ->and($directChildren[0]->id)->toBe($this->childAffiliate->id);
-    });
-
-    it('can get descendant count', function (): void {
-        app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
-        app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
-        app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
 
         $count = app(UplineApi::class)->descendantCount((string) $this->rootAffiliate->getKey());
 
@@ -229,11 +189,5 @@ describe('AffiliateUpline Model', function (): void {
 
         expect($childPaths)->toBe(0)
             ->and($grandchildPaths)->toBe(0);
-    });
-
-    it('uses correct table name from config', function (): void {
-        $network = new AffiliateUpline;
-
-        expect($network->getTable())->toBe('affiliate_upline');
     });
 });

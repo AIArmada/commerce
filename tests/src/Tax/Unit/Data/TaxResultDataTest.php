@@ -27,49 +27,6 @@ describe('TaxResultData', function (): void {
         $this->assertNull($result->exemptionReason);
     });
 
-    it('is exempt with exemption reason', function (): void {
-        $exemptResult = new TaxResultData(
-            taxAmount: 0,
-            rateId: 'exempt',
-            rateName: 'Exempt',
-            ratePercentage: 0,
-            zoneId: 'zone-123',
-            zoneName: 'Zone',
-            includedInPrice: false,
-            exemptionReason: 'Non-profit organization',
-        );
-
-        $this->assertTrue($exemptResult->isExempt());
-    });
-
-    it('is exempt with zero rate', function (): void {
-        $zeroResult = new TaxResultData(
-            taxAmount: 0,
-            rateId: 'zero',
-            rateName: 'Zero Rate',
-            ratePercentage: 0,
-            zoneId: 'zone-123',
-            zoneName: 'Zone',
-            includedInPrice: false,
-        );
-
-        $this->assertFalse($zeroResult->isExempt());
-    });
-
-    it('is exempt with normal tax', function (): void {
-        $normalResult = new TaxResultData(
-            taxAmount: 600,
-            rateId: 'rate-123',
-            rateName: 'Normal Rate',
-            ratePercentage: 600,
-            zoneId: 'zone-123',
-            zoneName: 'Zone',
-            includedInPrice: false,
-        );
-
-        $this->assertFalse($normalResult->isExempt());
-    });
-
     it('get formatted amount', function (): void {
         $result = new TaxResultData(
             taxAmount: 1234,
@@ -81,18 +38,6 @@ describe('TaxResultData', function (): void {
         );
 
         $this->assertStringContainsString('12.34', $result->getFormattedAmount());
-    });
-
-    it('get formatted amount with custom currency', function (): void {
-        $result = new TaxResultData(
-            taxAmount: 1234,
-            rateId: 'rate-123',
-            rateName: 'Rate',
-            ratePercentage: 600,
-            zoneId: 'zone-123',
-            zoneName: 'Zone',
-        );
-
         $this->assertStringContainsString('12.34', $result->getFormattedAmount('USD'));
     });
 
@@ -120,6 +65,7 @@ describe('TaxResultData', function (): void {
             exemptionReason: 'Tax Exempt Organization',
         );
 
+        $this->assertTrue($exemptResult->isExempt());
         $this->assertEquals('Tax Exempt Organization', $exemptResult->getSummary());
     });
 
@@ -133,6 +79,7 @@ describe('TaxResultData', function (): void {
             zoneName: 'Zone',
         );
 
+        $this->assertFalse($normalResult->isExempt());
         $this->assertEquals('GST (6.00%)', $normalResult->getSummary());
     });
 
@@ -146,6 +93,7 @@ describe('TaxResultData', function (): void {
             zoneName: 'Zone',
         );
 
+        $this->assertFalse($zeroResult->isExempt());
         $this->assertEquals('Zero Rate (0.00%)', $zeroResult->getSummary());
     });
 

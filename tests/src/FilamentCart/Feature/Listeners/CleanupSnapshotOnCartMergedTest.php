@@ -69,14 +69,14 @@ describe('CartMerged Event Updates', function (): void {
             'currency' => 'MYR',
         ]);
 
-        $guestItem = $guestSnapshot->cartItems()->create([
+        $guestSnapshot->cartItems()->create([
             'item_id' => 'product-1',
             'name' => 'Guest Product',
             'price' => 5000,
             'quantity' => 2,
         ]);
 
-        $guestCondition = $guestSnapshot->cartConditions()->create([
+        $guestSnapshot->cartConditions()->create([
             'name' => 'guest-discount',
             'type' => 'discount',
             'target' => 'cart@cart_subtotal/aggregate',
@@ -94,14 +94,14 @@ describe('CartMerged Event Updates', function (): void {
             'currency' => 'MYR',
         ]);
 
-        $userItem = $userSnapshot->cartItems()->create([
+        $userSnapshot->cartItems()->create([
             'item_id' => 'product-2',
             'name' => 'User Product',
             'price' => 3000,
             'quantity' => 1,
         ]);
 
-        $userCondition = $userSnapshot->cartConditions()->create([
+        $userSnapshot->cartConditions()->create([
             'name' => 'user-tax',
             'type' => 'tax',
             'target' => 'cart@cart_subtotal/aggregate',
@@ -137,12 +137,10 @@ describe('CartMerged Event Updates', function (): void {
         expect(CartSnapshot::where('identifier', '42')->exists())->toBeTrue();
 
         expect(CartItem::where('cart_id', $userSnapshot->id)->count())->toBe(2);
-        expect(CartItem::where('item_id', 'product-1')->first()->cart_id)->toBe($userSnapshot->id);
-        expect(CartItem::where('item_id', 'product-2')->first()->cart_id)->toBe($userSnapshot->id);
+        expect(CartItem::where('cart_id', $userSnapshot->id)->pluck('item_id')->sort()->values()->all())->toBe(['product-1', 'product-2']);
 
         expect(CartCondition::where('cart_id', $userSnapshot->id)->count())->toBe(2);
-        expect(CartCondition::where('name', 'guest-discount')->first()->cart_id)->toBe($userSnapshot->id);
-        expect(CartCondition::where('name', 'user-tax')->first()->cart_id)->toBe($userSnapshot->id);
+        expect(CartCondition::where('cart_id', $userSnapshot->id)->pluck('name')->sort()->values()->all())->toBe(['guest-discount', 'user-tax']);
     });
 
     it('refreshes the target snapshot from the live merged cart when storage has post-merge data', function (): void {
@@ -260,13 +258,11 @@ describe('CartMerged Event Updates', function (): void {
         $listener = new CleanupSnapshotOnCartMerged;
         $listener->handle($event);
 
-        expect(true)->toBeTrue();
+        expect(CartSnapshot::where('identifier', 'non_existent_session')->exists())->toBeFalse();
     });
 
     it('moves a global guest snapshot into the current owner scope when owner mode is enabled', function (): void {
         config()->set('cart.owner.enabled', true);
-        config()->set('cart.owner.enabled', true);
-        config()->set('cart.owner.include_global', false);
         config()->set('cart.owner.include_global', false);
 
         $owner = User::query()->create([
@@ -448,7 +444,6 @@ describe('Integration with Cart Migration', function (): void {
             'quantity' => 1,
         ]);
 
-        expect($guestSnapshot)->not->toBeNull();
         expect($guestSnapshot->items_count)->toBe(2);
         expect(CartItem::where('cart_id', $guestSnapshot->id)->count())->toBe(2);
         expect(CartItem::where('cart_id', $userSnapshot->id)->count())->toBe(1);
@@ -721,7 +716,7 @@ it('creates an owner-safe target snapshot on first tenant login without promotin
         'currency' => 'MYR',
     ]));
 
-    $liveCart = OwnerContext::withOwner($owner, fn () => CartModel::query()->create([
+    OwnerContext::withOwner($owner, fn () => CartModel::query()->create([
         'identifier' => 'first-login-user',
         'instance' => 'default',
         'items' => ['product-1' => [
@@ -755,6 +750,7 @@ it('creates an owner-safe target snapshot on first tenant login without promotin
         ->first());
 
     expect($target)->not->toBeNull()
+        ->and($target?->id)->not->toBe($guestSnapshot->id)
         ->and((string) $target?->owner_id)->toBe((string) $owner->getKey())
         ->and($target?->items_count)->toBe(1)
         ->and(CartSnapshot::query()->withoutOwnerScope()->whereKey($guestSnapshot->id)->exists())->toBeFalse()
@@ -762,8 +758,6 @@ it('creates an owner-safe target snapshot on first tenant login without promotin
             ->where('identifier', 'first-login-user')
             ->whereNull('owner_type')
             ->exists())->toBeFalse();
-
-    expect($liveCart->id)->not->toBe($guestSnapshot->id);
 });
 
 it('creates an owned snapshot from a global guest snapshot when no live target remains', function (): void {

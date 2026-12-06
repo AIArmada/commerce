@@ -35,19 +35,12 @@ describe('InventoryMovement', function (): void {
         expect($movement->quantity)->toBe(10);
     });
 
-    it('get movement type returns enum', function (): void {
-        $movement = InventoryMovement::factory()->create([
-            'type' => MovementType::Receipt->value,
-        ]);
-
-        expect($movement->getMovementType())->toBe(MovementType::Receipt);
-    });
-
     it('is receipt returns true for receipt type', function (): void {
         $movement = InventoryMovement::factory()->create([
             'type' => MovementType::Receipt->value,
         ]);
 
+        expect($movement->getMovementType())->toBe(MovementType::Receipt);
         expect($movement->isReceipt())->toBeTrue();
         expect($movement->isShipment())->toBeFalse();
     });

@@ -70,9 +70,11 @@ it('executes receive stock action and creates inventory', function (): void {
     expect((int) $level?->quantity_on_hand)->toBe(5);
 });
 
-it('executes ship stock action with insufficient stock without throwing', function (): void {
+it('rejects insufficient stock without changing the inventory', function (): void {
     $item = InventoryItem::create(['name' => 'Widget']);
     $location = InventoryLocation::factory()->create();
+
+    app(InventoryService::class)->receive(model: $item, locationId: $location->id, quantity: 3);
 
     $action = ShipStockAction::make();
 
@@ -90,6 +92,9 @@ it('executes ship stock action with insufficient stock without throwing', functi
             'notes' => 'ship',
         ]);
     })->not->toThrow(Exception::class);
+
+    expect(app(InventoryService::class)->getLevel($item, $location->id)?->quantity_on_hand)->toBe(3)
+        ->and(collect(sent_filament_notifications())->last()['title'])->toBe('Shipment Failed');
 });
 
 it('executes transfer stock action and moves stock between locations', function (): void {
@@ -144,35 +149,6 @@ it('executes adjust stock action and sets new quantity', function (): void {
     expect((int) $level?->quantity_on_hand)->toBe(4);
 });
 
-it('executes cycle count action for both no-variance and variance cases', function (): void {
-    $item = InventoryItem::create(['name' => 'Widget']);
-    $location = InventoryLocation::factory()->create();
-
-    $inventory = app(InventoryService::class);
-    $inventory->receive(model: $item, locationId: $location->id, quantity: 10);
-
-    $action = CycleCountAction::make();
-    $callback = $action->getActionFunction();
-    expect($callback)->not()->toBeNull();
-
-    $callback($item, [
-        'location_id' => $location->id,
-        'system_quantity' => 10,
-        'counted_quantity' => 10,
-        'counter' => 'Alice',
-    ]);
-
-    $callback($item, [
-        'location_id' => $location->id,
-        'system_quantity' => 10,
-        'counted_quantity' => 8,
-        'counter' => 'Bob',
-    ]);
-
-    $level = InventoryLevel::query()->where('location_id', $location->id)->first();
-    expect((int) $level?->quantity_on_hand)->toBe(8);
-});
-
 it('prevents forged cross-tenant location IDs in stock actions when owner scoping is enabled', function (): void {
     config()->set('inventory.owner.enabled', true);
     config()->set('inventory.owner.include_global', true);
@@ -209,6 +185,12 @@ it('prevents forged cross-tenant location IDs in stock actions when owner scopin
         ->first();
 
     expect($levelB)->toBeNull();
+
+    OwnerContext::withOwner($ownerB, function () use ($item, $locationB): void {
+        expect(app(InventoryService::class)->getLevel($item, $locationB->id))->toBeNull();
+
+        app(InventoryService::class)->receive(model: $item, locationId: $locationB->id, quantity: 6);
+    });
 
     $inventory = app(InventoryService::class);
     $inventory->receive(model: $item, locationId: $locationA->id, quantity: 10);
@@ -248,6 +230,10 @@ it('prevents forged cross-tenant location IDs in stock actions when owner scopin
 
     $levelATransfer = InventoryLevel::query()->where('location_id', $locationA->id)->first();
     expect((int) $levelATransfer?->quantity_on_hand)->toBe(10);
+
+    OwnerContext::withOwner($ownerB, function () use ($item, $locationB): void {
+        expect(app(InventoryService::class)->getLevel($item, $locationB->id)?->quantity_on_hand)->toBe(6);
+    });
 });
 
 it('prevents releasing allocations outside the current owner context', function (): void {
