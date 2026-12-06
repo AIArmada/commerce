@@ -10,6 +10,7 @@ use AIArmada\Inventory\Features\Stock\Api\ShipOrderStock;
 use AIArmada\Inventory\Features\Stock\Events\InventoryShipped;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
+use AIArmada\Inventory\Features\Stock\Persistence\InventoryLevelStore;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -26,6 +27,7 @@ final class ShipInventory implements ShipOrderStock
 
     public function __construct(
         private readonly CheckLowInventory $thresholds,
+        private readonly InventoryLevelStore $levels,
     ) {}
 
     public function shipOrderStock(string $type, string $id, string $locationId, int $quantity, string $orderId, string $orderNumber): void
@@ -80,14 +82,8 @@ final class ShipInventory implements ShipOrderStock
             }
 
             $before = $level->quantity_on_hand;
-            $level->suppressLedgerAudit = true;
-
-            try {
-                if (! $level->update(['quantity_on_hand' => $before - $quantity])) {
-                    throw new RuntimeException('Inventory balance update was cancelled.');
-                }
-            } finally {
-                $level->suppressLedgerAudit = false;
+            if (! $this->levels->saveBalances($level, $before - $quantity, $level->quantity_reserved)) {
+                throw new RuntimeException('Inventory balance update was cancelled.');
             }
 
             $movement = InventoryMovement::create([

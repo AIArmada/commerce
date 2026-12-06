@@ -19,8 +19,14 @@ final class WebhookOwnerBatchRunner
      */
     public function run(callable $callback, int $limit = 0): array
     {
-        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled || OwnerContext::resolve() !== null) {
-            return $callback(OwnerContext::resolve());
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
+            return $callback(null);
+        }
+
+        $owner = OwnerContext::resolve();
+
+        if ($owner !== null) {
+            return $callback($owner);
         }
 
         $owners = Webhook::query()

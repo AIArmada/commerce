@@ -31,8 +31,11 @@ describe('CleanWebhooksCommand', function (): void {
             ->assertSuccessful();
     });
 
-    it('preserves old webhooks in dry-run and on refusal, then deletes on confirmation', function (): void {
-        Webhook::forceCreate([
+    it('preserves old webhooks in dry-run and on refusal, then deletes on confirmation with an ambient owner in unscoped mode', function (): void {
+        config()->set('chip.owner.enabled', false);
+        expect(OwnerContext::resolve())->not->toBeNull();
+
+        $webhook = Webhook::forceCreate([
             'title' => 'Test Webhook',
             'event_type' => 'purchase.paid',
             'events' => ['purchase.paid'],
@@ -43,6 +46,9 @@ describe('CleanWebhooksCommand', function (): void {
             'updated_on' => now()->subDays(60)->timestamp,
             'callback' => 'http://example.com/webhook',
         ]);
+
+        expect($webhook->owner_type)->toBeNull()
+            ->and($webhook->owner_id)->toBeNull();
 
         $this->artisan(CleanWebhooksCommand::class, ['--dry-run' => true])
             ->expectsOutputToContain('Found 1 webhook(s) older than 30 days')
