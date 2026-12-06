@@ -17,7 +17,7 @@ inputs:
     default: 'true'
     description: Whether to install dependencies
   run-scripts:
-    default: 'true'
+    default: 'false'
     description: Execute the repository Composer post-install bootstrap
   composer-auth-username:
     description: Filament repository username
@@ -56,14 +56,16 @@ runs:
         MATCHED_KEY: ${{ steps.vendor-cache.outputs.cache-matched-key }}
         COMPOSER_MAX_PARALLEL_HTTP: 4
       run: |
+        set -euo pipefail
         printf '\n- Vendor cache: hit=%s matched=%s\n' "${CACHE_HIT:-false}" "${MATCHED_KEY:-none}" >> "$GITHUB_STEP_SUMMARY"
         if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
-          export COMPOSER_AUTH="$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')"
+          COMPOSER_AUTH=$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')
+          export COMPOSER_AUTH
         fi
         retry() {
           for attempt in 1 2 3; do
             if "$@"; then return 0; fi
-            if [[ "$attempt" -lt 3 ]]; then sleep $((attempt * 15)); fi
+            if [[ "$attempt" -lt 3 ]]; then sleep $((attempt * 5)); fi
           done
           return 1
         }
@@ -72,19 +74,13 @@ runs:
             [[ -L "vendor/$name" && "$(realpath "vendor/$name")" == "$(realpath "$path")" ]] || return 1
           done < <(jq -r '(.packages + ."packages-dev")[] | select(.dist.type == "path") | [.name, .dist.url] | @tsv' composer.lock)
         }
-        if [[ "$CACHE_HIT" == true && -f vendor/composer/installed.json && -f vendor/autoload.php ]] && valid_paths; then
-          # The licensed package must be fetched under this job's credentials.
-          if retry composer reinstall filament/blueprint --prefer-dist --no-interaction --no-progress --no-scripts; then
+        if [[ -n "$MATCHED_KEY" && -f vendor/composer/installed.json && -f vendor/autoload.php ]]; then
+          # Always fetch the licensed package under this job's credentials,
+          # while reusing the cached public vendor tree incrementally.
+          rm -rf vendor/filament/blueprint
+          if retry composer install --prefer-dist --no-interaction --no-progress --no-scripts && valid_paths && [[ -d vendor/filament/blueprint ]]; then
             composer check-platform-reqs
             exit 0
-          fi
-        fi
-        if [[ "$CACHE_HIT" != true && -n "$MATCHED_KEY" && -d vendor ]]; then
-          if retry composer install --prefer-dist --no-interaction --no-progress --no-scripts && valid_paths; then
-            if [[ -d vendor/filament/blueprint ]] || retry composer reinstall filament/blueprint --prefer-dist --no-interaction --no-progress --no-scripts; then
-              composer check-platform-reqs
-              exit 0
-            fi
           fi
         fi
         rm -rf vendor

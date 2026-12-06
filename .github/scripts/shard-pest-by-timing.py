@@ -8,21 +8,66 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 
+DEFAULT_SEED_PATH = Path("tests/.pest/shards.json")
+
+
+def normalize(raw):
+    if not raw or "::" in raw:
+        raw = raw.split("::", 1)[0] if raw else ""
+    parts = PurePosixPath(raw.replace("\\", "/")).parts
+    for index in range(len(parts) - 1):
+        if parts[index:index + 2] == ("tests", "src"):
+            candidate = "/".join(parts[index:])
+            if candidate.endswith(".php"):
+                return candidate
+    return None
+
+
+def class_to_path(name):
+    if not name:
+        return None
+    cleaned = name.strip()
+    if cleaned.startswith("Tests\\src\\"):
+        return "tests/" + cleaned[len("Tests\\"):].replace("\\", "/") + ".php"
+    if cleaned.startswith("AIArmada\\Commerce\\Tests\\"):
+        return "tests/src/" + cleaned[len("AIArmada\\Commerce\\Tests\\"):].replace("\\", "/") + ".php"
+    return None
+
 
 def load(path):
     if not path.exists():
         return {}
     values = json.loads(path.read_text())
-    return {name: float(value) for name, value in values.items()
-            if isinstance(value, (int, float)) and math.isfinite(value) and value >= 0}
+    return {
+        name: float(value)
+        for name, value in values.items()
+        if isinstance(value, (int, float)) and math.isfinite(value) and value >= 0
+    }
 
 
-def normalize(raw):
-    parts = PurePosixPath(raw.replace("\\", "/")).parts
-    for index in range(len(parts) - 1):
-        if parts[index:index + 2] == ("tests", "src"):
-            return "/".join(parts[index:])
-    return None
+def load_seed(seed_path=DEFAULT_SEED_PATH):
+    if not seed_path.exists():
+        return {}
+    raw = json.loads(seed_path.read_text())
+    entries = raw.get("timings", {}) if isinstance(raw, dict) else {}
+    seeded = {}
+    for class_name, duration in entries.items():
+        if not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration < 0:
+            continue
+        mapped = class_to_path(class_name)
+        if mapped:
+            seeded[mapped] = float(duration)
+    return seeded
+
+
+def load_effective(path, seed_path=DEFAULT_SEED_PATH):
+    timings = load_seed(seed_path)
+    timings.update(load(path))
+    return timings
+
+
+def resolve_junit_file(node):
+    return normalize(node.get("file", "")) or class_to_path(node.get("name", "")) or class_to_path(node.get("class", ""))
 
 
 def merge(path, pattern):
@@ -30,8 +75,9 @@ def merge(path, pattern):
     observed = defaultdict(float)
     for filename in sorted(glob.glob(pattern, recursive=True)):
         root = ET.parse(filename).getroot()
+
         def visit(node):
-            file = normalize(node.get("file", ""))
+            file = resolve_junit_file(node)
             if node.tag == "testsuite" and file and node.get("time") is not None:
                 observed[file] += float(node.get("time"))
                 return
@@ -40,6 +86,7 @@ def merge(path, pattern):
                 return
             for child in node:
                 visit(child)
+
         visit(root)
     if not observed:
         raise ValueError("No file-level timings found in JUnit artifacts")
@@ -50,7 +97,7 @@ def merge(path, pattern):
     path.write_text(json.dumps(values, sort_keys=True, indent=2) + "\n")
 
 
-def select(path, index, total, roots):
+def select(path, index, total, roots, seed_path=DEFAULT_SEED_PATH):
     if not 1 <= index <= total:
         raise ValueError("Invalid shard index or total")
     paths = ["tests/src"] if roots == "all" else json.loads(roots)
@@ -59,25 +106,32 @@ def select(path, index, total, roots):
         root = Path(item)
         if not root.exists():
             raise ValueError(f"Missing test root: {root}")
-        files.update(p.as_posix() for p in ([root] if root.is_file() else root.rglob("*Test.php"))
-                     if p.is_file() and p.name.endswith("Test.php"))
-    timings = load(path)
+        files.update(
+            p.as_posix()
+            for p in ([root] if root.is_file() else root.rglob("*Test.php"))
+            if p.is_file() and p.name.endswith("Test.php")
+        )
+    timings = load_effective(path, seed_path=seed_path)
     known = [value for name, value in timings.items() if name in files and value > 0]
     default = statistics.median(known) if known else 1.0
+
     def weight(name):
         return timings.get(name, default) or default
+
     bins = [[] for _ in range(total)]
     loads = [0.0] * total
     for name in sorted(files, key=lambda name: (-weight(name), name)):
         bucket = min(range(total), key=lambda i: (loads[i], len(bins[i]), i))
         bins[bucket].append(name)
         loads[bucket] += weight(name)
-    return sorted(bins[index - 1])
+    # Preserve longest-first order within each shard so ParaTest's FIFO queue
+    # starts the slowest test files first across local worker processes.
+    return bins[index - 1]
 
- 
+
 def configuration(output, files):
     # ParaTest accepts one path; use explicit PHPUnit file entries to preserve
-    # the shard without relying on positional argument support.
+    # the shard and longest-first execution order without positional arguments.
     ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
     tree = ET.parse("phpunit.xml")
     root = tree.getroot()

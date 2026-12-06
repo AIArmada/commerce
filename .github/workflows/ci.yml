@@ -28,12 +28,16 @@ jobs:
       tests: ${{ steps.filter.outputs.tests }}
       affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf }}
       composer_changed: ${{ steps.filter.outputs.composer_files }}
+      vendor_cache_hit: ${{ steps.vendor-cache-check.outputs.cache-hit || 'false' }}
       core: ${{ steps.filter.outputs.core }}
       changed_packages: ${{ steps.packages.outputs.changed_packages }}
       affected_packages: ${{ steps.packages.outputs.affected_packages }}
       affected_test_paths: ${{ steps.packages.outputs.affected_test_paths }}
       pest_shards: ${{ steps.packages.outputs.pest_shards }}
-      changed_php_files: ${{ steps.packages.outputs.changed_php_files }}
+      pint_scope: ${{ steps.packages.outputs.pint_scope }}
+      pint_files: ${{ steps.packages.outputs.pint_files }}
+      rector_scope: ${{ steps.packages.outputs.rector_scope }}
+      rector_files: ${{ steps.packages.outputs.rector_files }}
       scope_mode: ${{ steps.packages.outputs.scope_mode }}
       postgres_needed: ${{ steps.packages.outputs.postgres_needed }}
       workflows: ${{ steps.filter.outputs.workflows }}
@@ -45,6 +49,14 @@ jobs:
         run: |
           php .github/scripts/test-migration-policy.php
           php .github/scripts/check-migration-policy.php
+      - name: Check Composer vendor cache
+        id: vendor-cache-check
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: vendor
+          key: ${{ runner.os }}-${{ runner.arch }}-php-8.5-vendor-v2-${{ hashFiles('composer.lock', 'composer.json', 'packages/*/composer.json') }}
+          lookup-only: true
       - uses: dorny/paths-filter@v4
         id: filter
         with:
@@ -103,8 +115,10 @@ jobs:
               - 'composer.json'
               - 'phpunit.xml*'
               - 'testbench.yaml'
-              - 'tests/TestCase.php'
               - 'tests/Pest.php'
+              - 'tests/src/*.php'
+              - 'tests/src/Support/**'
+              - 'tests/src/Fixtures/**'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
               - '!**/*.md'
@@ -129,9 +143,11 @@ jobs:
               - 'rector.php'
               - 'pint.json'
               - 'tests/Pest.php'
-              - 'tests/TestCase.php'
               - 'tests/Support/**'
+              - 'tests/src/*.php'
               - 'tests/src/Support/**'
+              - 'tests/src/Fixtures/**'
+              - 'tests/src/PostgresHarness/**'
               - 'tests/database/**'
               - 'tests/Feature/**'
               - 'tests/*'
@@ -139,6 +155,14 @@ jobs:
               - 'testbench.yaml'
               - 'stubs/**'
               - '*.php'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
             composer_files:
               - 'composer.lock'
               - 'composer.json'
@@ -177,18 +201,20 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           CORE: ${{ steps.filter.outputs.core }}
           RUN_FULL_SUITE: ${{ contains(github.event.pull_request.labels.*.name, 'run-full-suite') }}
-          CHANGED_FILES: ${{ steps.changed-files.outputs.affected_inputs_files }}
+          VENDOR_CACHE_HIT: ${{ steps.vendor-cache-check.outputs.cache-hit || 'false' }}
+          CHANGED_INPUTS: ${{ steps.changed-files.outputs.affected_inputs_files }}
           CHANGED_PHP_FILES: ${{ steps.changed-files.outputs.php_files_files }}
-          FULL_SHARDS: '6'
+          FULL_SHARDS: '8'
+          TARGET_SHARD_CPU: '240'
         run: |
-          export CHANGED_FILES=$(jq -cn --argjson inputs "${CHANGED_FILES:-[]}" --argjson php "${CHANGED_PHP_FILES:-[]}" '$inputs + $php | unique')
+          CHANGED_FILES=$(jq -cn --argjson inputs "${CHANGED_INPUTS:-[]}" --argjson php "${CHANGED_PHP_FILES:-[]}" '$inputs + $php | unique')
+          export CHANGED_FILES
           scope=$(python3 .github/scripts/resolve-affected-packages.py)
-          for key in changed_packages affected_packages affected_test_paths pest_shards; do
+          for key in changed_packages affected_packages affected_test_paths pest_shards pint_scope pint_files rector_scope rector_files; do
             echo "$key=$(jq -c -r --arg key "$key" '.[$key]' <<< "$scope")" >> "$GITHUB_OUTPUT"
           done
           mode=$(jq -r '.mode' <<< "$scope")
           echo "scope_mode=$mode" >> "$GITHUB_OUTPUT"
-          echo "changed_php_files=$(jq -c '.' <<< "${CHANGED_PHP_FILES:-[]}")" >> "$GITHUB_OUTPUT"
           postgres_needed=$(jq -r '.affected_packages | if . == "all" then true else any(.[]; IN("affiliates", "cart", "checkout", "communications", "orders", "signals", "membership", "engagement", "references", "persons", "addressing", "referrals", "events", "rewards")) end' <<< "$scope")
           echo "postgres_needed=$postgres_needed" >> "$GITHUB_OUTPUT"
           {
@@ -197,6 +223,7 @@ jobs:
             echo '| --- | --- |'
             jq -r 'to_entries[] | "| \(.key) | \(.value | @json | gsub("[|]"; "&#124;")) |"' <<< "$scope"
             printf '\n- Event: %s; core: %s; full-suite label: %s\n' "$EVENT_NAME" "$CORE" "$RUN_FULL_SUITE"
+            printf -- '- Exact vendor cache hit: %s\n' "$VENDOR_CACHE_HIT"
             printf -- '- Durable PostgreSQL integration needed: %s\n' "$postgres_needed"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -215,17 +242,18 @@ jobs:
       - name: Validate workflows
         run: |
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -ignore 'unexpected key "queue"'
-      - name: Validate Dune runner syntax
+      - name: Validate CI scripts
         run: |
           bash -n .github/scripts/check-dune.sh
           bash -n .github/scripts/configure-postgres-tests.sh
+          bash -n .github/scripts/test-events-isolated.sh
           python3 -m py_compile .github/scripts/run-dune-package.py .github/scripts/resolve-affected-packages.py .github/scripts/shard-pest-by-timing.py .github/scripts/test-ci-selection.py
           python3 .github/scripts/test-ci-selection.py
 
   dependencies:
     name: Warm Composer dependency cache
     needs: changes
-    if: (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.composer_changed == 'true' || github.event_name != 'pull_request')
+    if: needs.changes.outputs.vendor_cache_hit != 'true' && (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -255,11 +283,20 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup PHP and Composer
+        id: setup-php
         uses: ./.github/actions/setup-php-composer
         with:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
-          run-scripts: 'true'
+          run-scripts: 'false'
+      - name: Restore Pint cache
+        id: pint-cache
+        if: needs.changes.outputs.pint_scope == 'full'
+        uses: actions/cache/restore@v6
+        with:
+          path: var/cache/pint.cache
+          key: ${{ runner.os }}-pint-v1-${{ hashFiles('composer.lock', 'pint.json') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-pint-v1-${{ hashFiles('composer.lock', 'pint.json') }}-
       - name: Restore rector cache
         id: rector-cache
         uses: actions/cache/restore@v6
@@ -278,56 +315,75 @@ jobs:
         id: dune-cache
         uses: actions/cache/restore@v6
         with:
-          path: |
-            build/phpstan-arch-*
-            packages/*/build/phpstan-arch-*
-          key: ${{ runner.os }}-dune-arch-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-dune-arch-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-
+          path: build/phpstan-arch-*
+          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-
       - name: Run Pint
         id: run-pint
+        if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}
         env:
-          SCOPE_MODE: ${{ needs.changes.outputs.scope_mode }}
-          CHANGED_PHP_FILES: ${{ needs.changes.outputs.changed_php_files }}
+          PINT_SCOPE: ${{ needs.changes.outputs.pint_scope }}
+          PINT_FILES: ${{ needs.changes.outputs.pint_files }}
         run: |
-          files=()
-          if [[ "$SCOPE_MODE" == affected || "$SCOPE_MODE" == none ]]; then
-            while IFS= read -r -d '' file; do
-              if [[ -f "$file" ]]; then files+=("./$file"); fi
-            done < <(jq -j '.[] | . + "\u0000"' <<< "$CHANGED_PHP_FILES")
-          fi
-          if [[ "$SCOPE_MODE" == affected || "$SCOPE_MODE" == none ]] && (( ${#files[@]} == 0 )); then
-            echo "No existing changed PHP files; skipping Pint."
+          if [[ "$PINT_SCOPE" == skip ]]; then
+            echo "No eligible changed PHP files; skipping Pint."
             exit 0
           fi
-          vendor/bin/pint --test --parallel "${files[@]}"
+          if [[ "$PINT_SCOPE" == files ]]; then
+            files=()
+            while IFS= read -r -d '' file; do
+              if [[ -f "$file" ]]; then files+=("./$file"); fi
+            done < <(jq -j '.[] | . + "\u0000"' <<< "$PINT_FILES")
+            if (( ${#files[@]} == 0 )); then
+              echo "No existing changed PHP files; skipping Pint."
+              exit 0
+            fi
+            vendor/bin/pint --test --parallel "${files[@]}"
+            exit 0
+          fi
+          mkdir -p var/cache
+          vendor/bin/pint --test --parallel --cache-file=var/cache/pint.cache
       - name: Run Rector
         id: run-rector
-        if: ${{ !cancelled() && steps.run-pint.outcome != 'skipped' }}
+        if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}
         env:
-          SCOPE_MODE: ${{ needs.changes.outputs.scope_mode }}
-          CHANGED_PHP_FILES: ${{ needs.changes.outputs.changed_php_files }}
+          RECTOR_SCOPE: ${{ needs.changes.outputs.rector_scope }}
+          RECTOR_FILES: ${{ needs.changes.outputs.rector_files }}
         run: |
-          files=()
-          if [[ "$SCOPE_MODE" == affected || "$SCOPE_MODE" == none ]]; then
-            while IFS= read -r -d '' file; do
-              if [[ -f "$file" ]]; then files+=("./$file"); fi
-            done < <(jq -j '.[] | . + "\u0000"' <<< "$CHANGED_PHP_FILES")
-          fi
-          if [[ "$SCOPE_MODE" == affected || "$SCOPE_MODE" == none ]] && (( ${#files[@]} == 0 )); then
-            echo "No existing changed PHP files; skipping Rector."
+          if [[ "$RECTOR_SCOPE" == skip ]]; then
+            echo "No eligible changed PHP files; skipping Rector."
             exit 0
           fi
-          vendor/bin/rector --dry-run --no-progress-bar "${files[@]}"
+          if [[ "$RECTOR_SCOPE" == files ]]; then
+            files=()
+            while IFS= read -r -d '' file; do
+              if [[ -f "$file" ]]; then files+=("./$file"); fi
+            done < <(jq -j '.[] | . + "\u0000"' <<< "$RECTOR_FILES")
+            if (( ${#files[@]} == 0 )); then
+              echo "No existing changed PHP files; skipping Rector."
+              exit 0
+            fi
+            vendor/bin/rector --dry-run --no-progress-bar "${files[@]}"
+            exit 0
+          fi
+          vendor/bin/rector --dry-run --no-progress-bar
       - name: Run PHPStan
         id: run-phpstan
-        if: ${{ !cancelled() && steps.run-pint.outcome != 'skipped' }}
+        if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}
         run: composer test:phpstan
       - name: Verify Dune architecture
         id: run-dune
-        if: ${{ !cancelled() && steps.run-pint.outcome != 'skipped' }}
+        if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}
         env:
-          CHANGED_PACKAGES: ${{ needs.changes.outputs.changed_packages }}
+          CHANGED_PACKAGES: ${{ needs.changes.outputs.affected_packages }}
         run: bash .github/scripts/check-dune.sh
+      - name: Save Pint cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.pint_scope == 'full' && steps.pint-cache.outputs.cache-hit != 'true' && steps.run-pint.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: var/cache/pint.cache
+          key: ${{ runner.os }}-pint-v1-${{ hashFiles('composer.lock', 'pint.json') }}-${{ github.sha }}
       - name: Save rector cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rector-cache.outputs.cache-hit != 'true' && steps.run-rector.outcome == 'success' }}
         continue-on-error: true
@@ -342,15 +398,16 @@ jobs:
         with:
           path: var/cache/phpstan
           key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
+      - name: Trim Dune compiled containers before cache save
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dune-cache.outputs.cache-hit != 'true' && steps.run-dune.outcome == 'success' }}
+        run: rm -rf build/phpstan-arch-*/cache
       - name: Save Dune architecture cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dune-cache.outputs.cache-hit != 'true' && steps.run-dune.outcome == 'success' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
-          path: |
-            build/phpstan-arch-*
-            packages/*/build/phpstan-arch-*
-          key: ${{ runner.os }}-dune-arch-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
+          path: build/phpstan-arch-*
+          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
 
   tests:
     name: Pest - Shard ${{ matrix.shard }}
@@ -386,7 +443,6 @@ jobs:
       DB_PASSWORD: postgres
     strategy:
       fail-fast: false
-      max-parallel: 6
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.pest_shards) }}
     steps:
@@ -398,6 +454,7 @@ jobs:
         with:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
       - name: Verify PostgreSQL test configuration
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
@@ -514,6 +571,7 @@ jobs:
           extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, pcntl, posix'
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
       - name: Verify PostgreSQL test configuration
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
@@ -563,6 +621,12 @@ jobs:
           should_run() {
             [[ "$AFFECTED_PACKAGES" == all ]] || jq -e --arg pkg "$1" 'index($pkg) != null' <<< "$AFFECTED_PACKAGES" > /dev/null
           }
+          run_group() {
+            local parallelism="$1"
+            shift
+            if (( $# == 0 )); then return 0; fi
+            printf '%s\0' "$@" | xargs -0 -r -P "$parallelism" -n 1 vendor/bin/pest --no-tia --fail-on-skipped
+          }
           status=0
           isolated=()
           if should_run affiliates; then isolated+=("tests/src/Affiliates/Engine"); fi
@@ -571,28 +635,36 @@ jobs:
           if should_run communications; then isolated+=("tests/src/Communications/Engine"); fi
           if should_run orders; then isolated+=("tests/src/Orders/Engine"); fi
           if should_run signals; then isolated+=("tests/src/Signals/Feature/Engine"); fi
-          if (( ${#isolated[@]} )); then
-            printf '%s\0' "${isolated[@]}" | xargs -0 -r -P 2 -n 1 vendor/bin/pest --no-tia --fail-on-skipped || status=1
+          run_group 3 "${isolated[@]}" || status=1
+
+          rewards=()
+          if should_run rewards; then
+            rewards+=(
+              "tests/src/Rewards/Ledgers/RewardLedgerRaceTest.php"
+              "tests/src/Rewards/Core/RewardCoreRaceTest.php"
+              "tests/src/Rewards/Ledgers/RewardAdminRecipientLabelPostgresTest.php"
+              "tests/src/Rewards/Ledgers/RewardPayoutPostgresRaceTest.php"
+            )
           fi
+          run_group 2 "${rewards[@]}" || status=1
+
+          concurrency=()
           while read -r package suite; do
             if should_run "$package"; then
-              vendor/bin/pest --no-tia --fail-on-skipped "$suite" || status=1
+              concurrency+=("$suite")
             fi
           done <<'SUITES'
-          membership tests/src/Membership/MembershipPostgresConcurrencyTest.php
           engagement tests/src/Engagement/PostgresConcurrencyTest.php
-          references tests/src/References/ReferencePostgresConcurrencyTest.php
           persons tests/src/Persons/PersonIntegrityGuardsTest.php
+          events tests/src/Events/PostgresAdmissionConcurrencyTest.php
+          events tests/src/Events/PostgresRegistrationConcurrencyTest.php
+          referrals tests/src/Referrals/ReferralLifecycleTest.php
+          membership tests/src/Membership/MembershipPostgresConcurrencyTest.php
+          references tests/src/References/ReferencePostgresConcurrencyTest.php
           communications tests/src/Communications/RecipientRoutingActionsTest.php
           addressing tests/src/Addressing/Traits/HasAddressesPrimaryAddressTest.php
-          referrals tests/src/Referrals/ReferralLifecycleTest.php
-          events tests/src/Events/PostgresRegistrationConcurrencyTest.php
-          events tests/src/Events/PostgresAdmissionConcurrencyTest.php
-          rewards tests/src/Rewards/Core/RewardCoreRaceTest.php
-          rewards tests/src/Rewards/Ledgers/RewardLedgerRaceTest.php
-          rewards tests/src/Rewards/Ledgers/RewardPayoutPostgresRaceTest.php
-          rewards tests/src/Rewards/Ledgers/RewardAdminRecipientLabelPostgresTest.php
           SUITES
+          run_group 2 "${concurrency[@]}" || status=1
           exit "$status"
       - name: Verify Events without optional Commerce packages
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'events')) }}
@@ -638,18 +710,24 @@ jobs:
         with:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           package-manager-cache: false
-      - uses: actions/cache@v6
+      - name: Restore Puppeteer cache
+        id: puppeteer-cache
+        uses: actions/cache@v6
         with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-affiliate-pdf-24.31.0
+          path: ~/.cache/affiliate-pdf/node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node-24-puppeteer-24.31.0
       - name: Install PDF prerequisites
         run: |
-          npm install --prefix "$RUNNER_TEMP/affiliate-pdf" --ignore-scripts --no-save --package-lock=false puppeteer@24.31.0
-          echo "AFFILIATE_PDF_NODE_MODULES=$RUNNER_TEMP/affiliate-pdf/node_modules" >> "$GITHUB_ENV"
+          if [[ ! -d "$HOME/.cache/affiliate-pdf/node_modules/puppeteer" ]]; then
+            mkdir -p "$HOME/.cache/affiliate-pdf"
+            npm install --prefix "$HOME/.cache/affiliate-pdf" --ignore-scripts --no-save --package-lock=false puppeteer@24.31.0
+          fi
+          echo "AFFILIATE_PDF_NODE_MODULES=$HOME/.cache/affiliate-pdf/node_modules" >> "$GITHUB_ENV"
           echo "AFFILIATE_PDF_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Verify PostgreSQL test configuration

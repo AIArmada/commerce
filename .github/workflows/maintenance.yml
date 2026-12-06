@@ -55,9 +55,9 @@ jobs:
           --tmpfs /var/lib/postgresql:rw,size=4g
           --shm-size=512m
           --health-cmd "pg_isready -U postgres -d commerce_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
     env:
       DB_CONNECTION: pgsql
       DB_HOST: localhost
@@ -200,7 +200,25 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
-      - run: vendor/bin/pint --test --parallel
+      - name: Restore Pint cache
+        id: pint-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: var/cache/pint.cache
+          key: ${{ runner.os }}-pint-v1-${{ hashFiles('composer.lock', 'pint.json') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-pint-v1-${{ hashFiles('composer.lock', 'pint.json') }}-
+      - name: Run Pint
+        id: run-pint
+        run: |
+          mkdir -p var/cache
+          vendor/bin/pint --test --parallel --cache-file=var/cache/pint.cache
+      - name: Save Pint cache
+        if: ${{ github.ref == 'refs/heads/main' && steps.pint-cache.outputs.cache-hit != 'true' && steps.run-pint.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: var/cache/pint.cache
+          key: ${{ runner.os }}-pint-v1-${{ hashFiles('composer.lock', 'pint.json') }}-${{ github.sha }}
 
   dune-architecture:
     name: Dune architecture (manual)
@@ -245,9 +263,9 @@ jobs:
           --tmpfs /var/lib/postgresql:rw,size=4g
           --shm-size=512m
           --health-cmd "pg_isready -U postgres -d commerce_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
     env:
       DB_CONNECTION: pgsql
       DB_HOST: localhost
@@ -310,9 +328,9 @@ jobs:
           ${{ matrix.storage == 'tmpfs' && '--tmpfs /var/lib/postgresql:rw,size=4g' || '' }}
           --shm-size=512m
           --health-cmd "pg_isready -U postgres -d commerce_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
     env:
       DB_CONNECTION: pgsql
       DB_HOST: localhost
