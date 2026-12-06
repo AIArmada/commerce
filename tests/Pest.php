@@ -73,6 +73,12 @@ use PHPUnit\Framework\TestCase as PHPUnitTestCase;
 pest()->tia()->locally()->baselined();
 
 $pureUnitTests = [
+    __DIR__ . '/src/Cart/Unit/Conditions/ConditionTargetTest.php',
+    __DIR__ . '/src/Cart/Unit/Conditions/Pipeline/ConditionPhaseResultTest.php',
+    __DIR__ . '/src/Cart/Unit/Conditions/Pipeline/ConditionPipelineResultTest.php',
+    __DIR__ . '/src/Cart/Unit/Conditions/TargetTest.php',
+    __DIR__ . '/src/Cart/Unit/Contracts/ContractsTest.php',
+    __DIR__ . '/src/Cart/Unit/Exceptions/UnknownModelExceptionTest.php',
     __DIR__ . '/src/Chip/Arch/PackageArchTest.php',
     __DIR__ . '/src/Chip/Feature/DuneFeatureCatalogTest.php',
     __DIR__ . '/src/Chip/Unit/ChipPaymentStatusMapperTest.php',
@@ -94,8 +100,18 @@ $pureUnitTests = [
     __DIR__ . '/src/Chip/Unit/Models/ChipBaseLoggingCoverageTest.php',
     __DIR__ . '/src/Chip/Unit/ResolveWebhookPurchaseIdTest.php',
     __DIR__ . '/src/Docs/Unit/Enums/ResetFrequencyTest.php',
+    __DIR__ . '/src/Jnt/Unit/Data/PrintWaybillDataTest.php',
+    __DIR__ . '/src/Jnt/Unit/Enums/CancellationReasonTest.php',
+    __DIR__ . '/src/Jnt/Unit/Enums/ErrorCodeTest.php',
+    __DIR__ . '/src/Jnt/Unit/Exceptions/JntApiExceptionTest.php',
+    __DIR__ . '/src/Jnt/Unit/Exceptions/JntConfigurationExceptionTest.php',
+    __DIR__ . '/src/Jnt/Unit/Exceptions/JntNetworkExceptionTest.php',
+    __DIR__ . '/src/Jnt/Unit/Exceptions/JntValidationExceptionTest.php',
+    __DIR__ . '/src/Jnt/Unit/Support/TypeTransformerTest.php',
     __DIR__ . '/src/Moderation/EnumsTest.php',
     __DIR__ . '/src/Products/MeasurementNormalizerTest.php',
+    __DIR__ . '/src/Seating/Unit/AllocationResultTest.php',
+    __DIR__ . '/src/Shipping/Unit/Contracts/AddressValidationResultTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/AddressDataTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/LabelDataTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/PackageDataTest.php',
@@ -104,9 +120,12 @@ $pureUnitTests = [
     __DIR__ . '/src/Shipping/Unit/Data/ShipmentItemDataTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/ShipmentResultDataTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/ShippingMethodDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Services/GeoZoneCandidateTest.php',
+    __DIR__ . '/src/Ticketing/Unit/PassDataTest.php',
     __DIR__ . '/src/Vouchers/Unit/Compound/CompoundEnumsTest.php',
     __DIR__ . '/src/Vouchers/Unit/Data/VoucherValidationResultTest.php',
     __DIR__ . '/src/Vouchers/Unit/StackingEnumsTest.php',
+    __DIR__ . '/src/Vouchers/Unit/VoucherExceptionsTest.php',
     __DIR__ . '/src/Vouchers/Unit/VoucherTypeEnumTest.php',
 ];
 
@@ -119,6 +138,7 @@ $containerTests = [
     __DIR__ . '/src/Promotions/PromotionTypeEnumTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/TrackingDataTest.php',
     __DIR__ . '/src/Shipping/Unit/Data/TrackingEventDataTest.php',
+    __DIR__ . '/src/Shipping/Unit/Services/FreeShippingResultTest.php',
     __DIR__ . '/src/Vouchers/Unit/VoucherDataMoneyTest.php',
 ];
 
@@ -181,16 +201,16 @@ pest()->extend(FilamentTestCase::class)->in(
 
 pest()->extend(TestCase::class)->in(
     'src/Addressing/AddressOwnerGuardTest.php',
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/CommerceSupport', [...$lightweightTests, ...$filamentIntegrationTests]),
     'src/Contacting',
     'src/Support',
-    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Moderation', $lightweightTests),
     'src/References',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/CommerceSupport', [...$lightweightTests, ...$filamentIntegrationTests]),
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Moderation', $lightweightTests),
 );
 
-pest()->extend(TicketingTestCase::class)->in('src/Ticketing');
+pest()->extend(TicketingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Ticketing', $lightweightTests));
 
-pest()->extend(SeatingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Seating', $filamentIntegrationTests));
+pest()->extend(SeatingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Seating', [...$lightweightTests, ...$filamentIntegrationTests]));
 
 pest()->extend(AuthzTestCase::class)->in('src/Authz');
 
@@ -241,7 +261,7 @@ pest()->extend(CartTestCase::class)->in(
     'src/Cart/Feature/Migration',
     'src/Cart/Feature/Money',
     'src/Cart/Feature/PaymentIntent',
-    'src/Cart/Unit',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Cart/Unit', $lightweightTests),
 );
 
 pest()->extend(CartEngineTestCase::class)->in('src/Cart/Feature/Engine');
@@ -264,7 +284,7 @@ pest()->extend(PersonsTestCase::class)->in('src/Persons');
 
 pest()->extend(ProductsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Products', $lightweightTests));
 
-pest()->extend(JntTestCase::class)->in('src/Jnt');
+pest()->extend(JntTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Jnt', $lightweightTests));
 
 pest()->extend(InventoryTestCase::class)->in('src/Inventory');
 
