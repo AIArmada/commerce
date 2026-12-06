@@ -544,3 +544,63 @@ packages/filament-cart/docs/01-overview.md	72	## Read next	Reviewed descriptive 
 .github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	44	## Routing Heuristics	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
 .github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	61	## Expected Output	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
 .github/copilot/skills/commerce-ecosystem-navigation/SKILL.md	71	## Common Pitfalls	Reviewed descriptive heading, metadata, introduction or table/callout label; associated substantive body is classified separately.
+packages/checkout/CONTEXT.md	2	title: Checkout Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/checkout/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/checkout/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/checkout/CONTEXT.md	15	# Checkout Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/checkout/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	2	title: Csuite Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	15	# Csuite Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/csuite/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	2	title: Filament Affiliate Network Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	15	# Filament Affiliate Network Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/filament-affiliate-network/CONTEXT.md	32	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	2	title: Growth Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	15	# Growth Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/growth/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	2	title: Jnt Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	15	# Jnt Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/jnt/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	2	title: Orders Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	15	# Orders Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/orders/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	2	title: Organizations Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	15	# Organizations Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/organizations/CONTEXT.md	37	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	2	title: Products Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	15	# Products Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/products/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	2	title: Seating Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	15	# Seating Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/seating/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	2	title: Signals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	15	# Signals Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/signals/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	2	title: Tax Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	15	# Tax Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/tax/CONTEXT.md	37	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	2	title: Vouchers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	15	# Vouchers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
