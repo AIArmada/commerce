@@ -31,7 +31,8 @@ final readonly class ManageVenueSpaceAction
 
             $attributes = $this->normalize(Arr::only($data, $space->getFillable()));
             if ($spaceId === null) {
-                $attributes += ['status' => 'active', 'visibility' => 'public'];
+                $attributes['status'] ??= 'active';
+                $attributes['visibility'] ??= 'public';
             }
 
             $venueId = array_key_exists('venue_id', $attributes) ? $attributes['venue_id'] : $space->venue_id;

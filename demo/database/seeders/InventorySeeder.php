@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
+use AIArmada\Inventory\Features\Stock\Actions\UpdateInventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
-use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
+use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Products\Models\Product;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -206,6 +206,8 @@ final class InventorySeeder extends Seeder
             return;
         }
 
+        $inventory = app(InventoryService::class);
+        $update = app(UpdateInventoryLevel::class);
         $levelCount = 0;
 
         $activeLocations = collect($locations)->filter(fn ($loc) => $loc->is_active);
@@ -229,30 +231,29 @@ final class InventorySeeder extends Seeder
                     $baseStock = 0;
                 }
 
-                $reserved = (int) ($baseStock * rand(0, 20) / 100);
+                if ($inventory->getLevel($product, $location->id) !== null) {
+                    continue;
+                }
 
-                InventoryLevel::firstOrCreate(
-                    [
-                        'inventoryable_type' => $product->getMorphClass(),
-                        'inventoryable_id' => $product->id,
-                        'location_id' => $location->id,
+                $level = $inventory->getOrCreateLevel($product, $location->id);
+                if ($baseStock > 0) {
+                    $inventory->receive($product, $location->id, $baseStock, reason: 'demo-opening-stock');
+                    $level->refresh();
+                }
+
+                $update->execute($level, [
+                    'reorder_point' => max(10, (int) ($baseStock * 0.2)),
+                    'safety_stock' => max(5, (int) ($baseStock * 0.1)),
+                    'max_stock' => (int) ($baseStock * 2.5),
+                    'unit_of_measure' => 'EA',
+                    'unit_conversion_factor' => 1.0,
+                    'lead_time_days' => rand(3, 14),
+                    'allocation_strategy' => rand(1, 5) === 1 ? 'fifo' : null,
+                    'metadata' => [
+                        'last_count_by' => fake()->name(),
+                        'bin_location' => mb_strtoupper(Str::random(1)).'-'.rand(1, 50).'-'.rand(1, 10),
                     ],
-                    [
-                        'quantity_on_hand' => $baseStock,
-                        'quantity_reserved' => $reserved,
-                        'reorder_point' => max(10, (int) ($baseStock * 0.2)),
-                        'safety_stock' => max(5, (int) ($baseStock * 0.1)),
-                        'max_stock' => (int) ($baseStock * 2.5),
-                        'unit_of_measure' => 'EA',
-                        'unit_conversion_factor' => 1.0,
-                        'lead_time_days' => rand(3, 14),
-                        'allocation_strategy' => rand(1, 5) === 1 ? 'fifo' : null,
-                        'metadata' => [
-                            'last_count_by' => fake()->name(),
-                            'bin_location' => mb_strtoupper(Str::random(1)).'-'.rand(1, 50).'-'.rand(1, 10),
-                        ],
-                    ]
-                );
+                ]);
                 $levelCount++;
             }
         }
@@ -272,25 +273,16 @@ final class InventorySeeder extends Seeder
             return;
         }
 
+        $inventory = app(InventoryService::class);
         $movementCount = 0;
         $activeLocations = collect($locations)->filter(fn ($loc) => $loc->is_active)->values();
 
         foreach ($products->take(20) as $product) {
             $targetLocation = $activeLocations->random();
+            $receiptCount = rand(2, 5);
 
-            for ($i = 0; $i < rand(2, 5); $i++) {
-                InventoryMovement::create([
-                    'inventoryable_type' => $product->getMorphClass(),
-                    'inventoryable_id' => $product->id,
-                    'from_location_id' => null,
-                    'to_location_id' => $targetLocation->id,
-                    'quantity' => rand(50, 200),
-                    'type' => 'receipt',
-                    'reason' => 'purchase',
-                    'reference' => 'PO-'.mb_strtoupper(Str::random(8)),
-                    'note' => 'Supplier delivery - '.fake()->company(),
-                    'occurred_at' => now()->subDays(rand(1, 90)),
-                ]);
+            for ($i = 0; $i < $receiptCount; $i++) {
+                $inventory->receive($product, $targetLocation->id, rand(50, 200), reason: 'purchase', note: 'Supplier delivery - '.fake()->company());
                 $movementCount++;
             }
         }
@@ -298,57 +290,41 @@ final class InventorySeeder extends Seeder
         foreach ($products->take(15) as $product) {
             $fromLocation = $activeLocations->random();
             $toLocation = $activeLocations->filter(fn ($l) => $l->id !== $fromLocation->id)->random();
+            $available = $inventory->getLevel($product, $fromLocation->id)?->available ?? 0;
 
-            InventoryMovement::create([
-                'inventoryable_type' => $product->getMorphClass(),
-                'inventoryable_id' => $product->id,
-                'from_location_id' => $fromLocation->id,
-                'to_location_id' => $toLocation->id,
-                'quantity' => rand(10, 50),
-                'type' => 'transfer',
-                'reason' => 'rebalance',
-                'reference' => 'TRF-'.mb_strtoupper(Str::random(8)),
-                'note' => 'Stock rebalancing between locations',
-                'occurred_at' => now()->subDays(rand(1, 30)),
-            ]);
+            if ($available === 0) {
+                continue;
+            }
+
+            $inventory->transfer($product, $fromLocation->id, $toLocation->id, min($available, rand(10, 50)), note: 'Stock rebalancing between locations');
             $movementCount++;
         }
 
         foreach ($products->take(25) as $product) {
             $sourceLocation = $activeLocations->random();
+            $shipmentCount = rand(5, 15);
 
-            for ($i = 0; $i < rand(5, 15); $i++) {
-                InventoryMovement::create([
-                    'inventoryable_type' => $product->getMorphClass(),
-                    'inventoryable_id' => $product->id,
-                    'from_location_id' => $sourceLocation->id,
-                    'to_location_id' => null,
-                    'quantity' => rand(1, 5),
-                    'type' => 'shipment',
-                    'reason' => 'sale',
-                    'reference' => 'ORD-'.mb_strtoupper(Str::random(8)),
-                    'note' => 'Customer order fulfillment',
-                    'occurred_at' => now()->subDays(rand(1, 60)),
-                ]);
+            for ($i = 0; $i < $shipmentCount; $i++) {
+                $available = $inventory->getLevel($product, $sourceLocation->id)?->available ?? 0;
+                if ($available === 0) {
+                    break;
+                }
+
+                $inventory->ship($product, $sourceLocation->id, min($available, rand(1, 5)), reason: 'sale', reference: 'ORD-'.mb_strtoupper(Str::random(8)), note: 'Customer order fulfillment');
                 $movementCount++;
             }
         }
 
         foreach ($products->take(10) as $product) {
             $location = $activeLocations->random();
+            $level = $inventory->getOrCreateLevel($product, $location->id);
+            $quantity = max($level->quantity_reserved, $level->quantity_on_hand + rand(-5, 10));
 
-            InventoryMovement::create([
-                'inventoryable_type' => $product->getMorphClass(),
-                'inventoryable_id' => $product->id,
-                'from_location_id' => null,
-                'to_location_id' => $location->id,
-                'quantity' => rand(-5, 10),
-                'type' => 'adjustment',
-                'reason' => fake()->randomElement(['count', 'damage', 'found', 'expired']),
-                'reference' => 'ADJ-'.mb_strtoupper(Str::random(8)),
-                'note' => 'Inventory audit adjustment',
-                'occurred_at' => now()->subDays(rand(1, 30)),
-            ]);
+            if ($quantity === $level->quantity_on_hand) {
+                continue;
+            }
+
+            $inventory->adjust($product, $location->id, $quantity, reason: fake()->randomElement(['count', 'damage', 'found', 'expired']), note: 'Inventory audit adjustment');
             $movementCount++;
         }
 

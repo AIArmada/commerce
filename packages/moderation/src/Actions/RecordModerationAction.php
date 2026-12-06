@@ -18,7 +18,6 @@ final readonly class RecordModerationAction
 
     /**
      * @param  array<array-key, mixed>|null  $metadata
-     * @param  class-string<ModerationAction>  $modelClass
      */
     public function execute(
         Model $actionable,
@@ -29,6 +28,10 @@ final readonly class RecordModerationAction
         ?string $notes = null,
         string $modelClass = ModerationAction::class,
     ): ModerationAction {
+        if (! is_a($modelClass, ModerationAction::class, true)) {
+            throw new InvalidArgumentException('The moderation model must extend ModerationAction.');
+        }
+
         $reason = mb_trim($reason);
 
         if ($reason === '') {

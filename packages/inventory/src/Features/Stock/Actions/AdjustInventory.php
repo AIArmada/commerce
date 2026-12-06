@@ -60,14 +60,8 @@ final class AdjustInventory
             }
 
             if ($difference !== 0) {
-                $level->suppressLedgerAudit = true;
-
-                try {
-                    if (! $level->update(['quantity_on_hand' => $newQuantity])) {
-                        throw new RuntimeException('Inventory balance update was cancelled.');
-                    }
-                } finally {
-                    $level->suppressLedgerAudit = false;
+                if (! $this->levels->saveBalances($level, $newQuantity, $level->quantity_reserved)) {
+                    throw new RuntimeException('Inventory balance update was cancelled.');
                 }
             }
 
