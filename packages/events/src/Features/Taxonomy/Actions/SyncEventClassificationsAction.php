@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Taxonomy\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventSearchIndexer;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Events\Platform\EventScopeResolver;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,6 +18,7 @@ final class SyncEventClassificationsAction
 {
     public function __construct(
         private readonly EventSearchIndexer $indexer,
+        private readonly EnsureEventTaxonomyTermAction $terms,
     ) {}
 
     /**
@@ -153,7 +152,7 @@ final class SyncEventClassificationsAction
 
         foreach ($taxonomyValues as $taxonomyCode => $values) {
             $definition = $taxonomyDefinitions[$taxonomyCode] ?? [];
-            $taxonomy = $this->firstOrCreateTaxonomy($taxonomyCode, $definition);
+            $taxonomy = $this->terms->ensureTaxonomy($taxonomyCode, $definition);
 
             foreach ($values as $value) {
                 if (is_string($value) && Str::isUuid($value)) {
@@ -172,7 +171,7 @@ final class SyncEventClassificationsAction
                     continue;
                 }
 
-                $termIds->push($this->firstOrCreateTerm($taxonomy, $name)->getKey());
+                $termIds->push($this->terms->ensureTerm($taxonomy, $name)->getKey());
             }
         }
 
@@ -181,74 +180,5 @@ final class SyncEventClassificationsAction
             ->filter(fn (mixed $id): bool => is_string($id) && Str::isUuid($id))
             ->unique()
             ->values();
-    }
-
-    /**
-     * @param  array{name?: string, description?: string|null, is_hierarchical?: bool, is_active?: bool}  $definition
-     */
-    private function firstOrCreateTaxonomy(string $code, array $definition): EventTaxonomy
-    {
-        return OwnerContext::withOwner(null, function () use ($code, $definition): EventTaxonomy {
-            try {
-                // The savepoint keeps a lost unique race from aborting the
-                // surrounding transaction on PostgreSQL.
-                return DB::transaction(fn (): EventTaxonomy => EventTaxonomy::query()->firstOrCreate(
-                    ['code' => $code],
-                    [
-                        'name' => $definition['name'] ?? $code,
-                        'description' => $definition['description'] ?? null,
-                        'is_hierarchical' => $definition['is_hierarchical'] ?? false,
-                        'is_active' => $definition['is_active'] ?? true,
-                    ],
-                ));
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueViolation($exception)) {
-                    throw $exception;
-                }
-
-                return EventTaxonomy::query()->where('code', $code)->firstOrFail();
-            }
-        });
-    }
-
-    private function firstOrCreateTerm(EventTaxonomy $taxonomy, string $name): EventTerm
-    {
-        return OwnerContext::withOwner(null, function () use ($taxonomy, $name): EventTerm {
-            EventTaxonomy::query()->whereKey($taxonomy->getKey())->lockForUpdate()->firstOrFail();
-
-            $code = Str::slug($name);
-
-            if ($code === '') {
-                $code = mb_substr($name, 0, 255);
-            }
-
-            try {
-                return DB::transaction(fn (): EventTerm => EventTerm::query()->firstOrCreate(
-                    [
-                        'event_taxonomy_id' => $taxonomy->getKey(),
-                        'code' => $code,
-                    ],
-                    [
-                        'name' => $name,
-                        'sort_order' => 0,
-                        'is_active' => true,
-                    ],
-                ));
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueViolation($exception)) {
-                    throw $exception;
-                }
-
-                return EventTerm::query()
-                    ->where('event_taxonomy_id', $taxonomy->getKey())
-                    ->where('code', $code)
-                    ->firstOrFail();
-            }
-        });
-    }
-
-    private function isUniqueViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

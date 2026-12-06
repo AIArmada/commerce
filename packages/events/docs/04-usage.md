@@ -808,6 +808,8 @@ $event->involvements()->create([
 
 ### Scoped languages and classifications
 
+`EnsureEventTaxonomyTermAction` ensures a shared taxonomy and term atomically using the taxonomy code and normalized term name. It preserves existing definitions, serializes term creation on the taxonomy row and rejects cancelled persistence. The classification synchronizer uses the same canonical writer. Host callers supply authorized taxonomy vocabulary; this API does not grant authorization.
+
 `SyncEventLanguagesAction` and `SyncEventClassificationsAction` accept the
 same event/occurrence/session scope and only replace rows owned by that
 scope. Event-level syncs carry a null occurrence and session, and a nullable
