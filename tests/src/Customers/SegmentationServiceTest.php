@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Features\Segmentation\Actions\AssignCustomerToSegment;
 use AIArmada\Customers\Features\Segmentation\Actions\RebuildAllSegments;
@@ -54,7 +55,10 @@ describe('SegmentationService', function (): void {
                 'conditions' => [],
             ]);
 
-            $results = $this->service->rebuildAllSegments();
+            $owner = OwnerContext::resolve();
+            expect($owner)->not->toBeNull();
+
+            $results = $this->service->rebuildAllSegments($owner);
 
             expect($results)->toHaveKey($segment->name, 0);
         });

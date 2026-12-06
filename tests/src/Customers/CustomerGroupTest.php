@@ -112,7 +112,6 @@ describe('CustomerGroup Model', function (): void {
             expect($group)->toBeInstanceOf(CustomerGroup::class)
                 ->and($group->id)->not->toBeEmpty();
 
-
             $updated = $action->update($group, ['name' => 'Updated', 'is_active' => false]);
 
             expect($updated->name)->toBe('Updated')

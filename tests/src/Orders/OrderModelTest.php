@@ -64,7 +64,7 @@ describe('Order Model', function (): void {
             ]);
 
             expect($order->getFormattedSubtotal())->toContain('100.50')
-            ->and($order->getFormattedGrandTotal())->toContain('106.50');
+                ->and($order->getFormattedGrandTotal())->toContain('106.50');
         });
 
     });
@@ -98,7 +98,7 @@ describe('Order Model', function (): void {
             $order->refresh();
 
             expect($order->items)->toHaveCount(2)
-            ->and($order->getItemCount())->toBe(3);
+                ->and($order->getItemCount())->toBe(3);
         });
     });
 
@@ -132,8 +132,8 @@ describe('Order Model', function (): void {
             $order->save();
 
             expect($order->getTotalPaid())->toBe(10000)
-            ->and($order->isFullyPaid())->toBeTrue()
-            ->and($order->getBalanceDue())->toBe(0);
+                ->and($order->isFullyPaid())->toBeTrue()
+                ->and($order->getBalanceDue())->toBe(0);
         });
 
         it('can calculate balance due', function (): void {

@@ -19,7 +19,7 @@ describe('PromotionCode', function (): void {
             name: 'Test Coupon',
             description: null,
             type: VoucherType::Percentage,
-            value: 1000,
+            value: 1025,
             valueConfig: null,
             creditDestination: null,
             creditDelayHours: 0,
@@ -54,6 +54,7 @@ describe('PromotionCode', function (): void {
         $array = $promo->toArray();
         $this->assertEquals('PROMO123', $array['code']);
         $this->assertTrue($array['active']);
+        $this->assertSame(10.25, $array['coupon']['percent_off']);
 
         $json = $promo->toJson();
         $this->assertJson($json);

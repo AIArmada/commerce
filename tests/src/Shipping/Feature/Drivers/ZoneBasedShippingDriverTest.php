@@ -522,4 +522,3 @@ it('applies rate calculation types correctly', function (): void {
     expect($rates)->toHaveCount(1);
     expect($rates[0]->rate)->toBe(1100);
 });
-

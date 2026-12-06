@@ -17,7 +17,7 @@ function lifecycleTestOwner(string $key): Model
     {
         public $timestamps = false;
 
-        public function __construct(private string $key)
+        public function __construct(private string $key = '')
         {
             parent::__construct();
         }

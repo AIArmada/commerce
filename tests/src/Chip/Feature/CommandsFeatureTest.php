@@ -51,14 +51,12 @@ describe('CleanWebhooksCommand', function (): void {
 
         expect(Webhook::count())->toBe(1);
 
-
         $this->artisan(CleanWebhooksCommand::class)
             ->expectsConfirmation('Are you sure you want to delete 1 webhook records?', 'no')
             ->expectsOutput('Operation cancelled.')
             ->assertSuccessful();
 
         expect(Webhook::count())->toBe(1);
-
 
         $this->artisan(CleanWebhooksCommand::class, ['--days' => 30, '--status' => 'processed'])
             ->expectsOutputToContain('Found 1 webhook(s) older than 30 days')

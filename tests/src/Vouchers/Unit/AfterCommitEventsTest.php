@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Events\VoucherCreated;
 use AIArmada\Vouchers\Events\VoucherExpired;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Event;
 it('dispatches creation events only after the outermost transaction commits', function (): void {
     Event::fake([VoucherCreated::class]);
 
-    $voucher = DB::transaction(function (): Voucher {
+    $voucher = DB::transaction(function (): VoucherData {
         $voucher = CreateVoucher::run([
             'code' => 'AFTER-COMMIT',
             'type' => VoucherType::Fixed,

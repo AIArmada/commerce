@@ -123,9 +123,9 @@ describe('Variant Model', function (): void {
             ]);
 
             expect($variant->getEffectivePrice())->toBe(1500)
-            ->and($variant->price)->toBe(1500)
-            ->and($variant->price)->not->toBe($product->price)
-            ->and($variant->getFormattedPrice())->toContain('15.00');
+                ->and($variant->price)->toBe(1500)
+                ->and($variant->price)->not->toBe($product->price)
+                ->and($variant->getFormattedPrice())->toContain('15.00');
         });
 
         it('falls back to parent product price when variant price is null', function (): void {
@@ -181,7 +181,7 @@ describe('Variant Model', function (): void {
             ]);
 
             expect($variant->getEffectiveComparePrice())->toBe(6000)
-            ->and($variant->getFormattedComparePrice())->toContain('60.00');
+                ->and($variant->getFormattedComparePrice())->toContain('60.00');
         });
 
         it('falls back to parent compare price when variant compare price is null', function (): void {
@@ -336,8 +336,8 @@ describe('Variant Model', function (): void {
             expect($purchasableVariant->isPurchasable())->toBeTrue()
                 ->and($notPurchasableVariant->isPurchasable())->toBeFalse()
                 ->and($disabledVariant->isPurchasable())->toBeFalse()
-            ->and($purchasableVariant->isEnabled())->toBeTrue()
-            ->and($disabledVariant->isEnabled())->toBeFalse();
+                ->and($purchasableVariant->isEnabled())->toBeTrue()
+                ->and($disabledVariant->isEnabled())->toBeFalse();
         });
     });
 

@@ -49,7 +49,7 @@ it('allows paid ticket type on paid session scope', function (): void {
 
 it('rejects paid ticket type on free-only event', function (): void {
     $event = Event::factory()->free()->create();
-    
+
     expect(fn () => app(EnsureTicketTypeAction::class)->handle($event, ['price' => 1500]))
         ->toThrow(InconsistentTicketTypePricingException::class);
 
@@ -58,7 +58,7 @@ it('rejects paid ticket type on free-only event', function (): void {
 
 it('rejects free ticket type on paid-only event', function (): void {
     $event = Event::factory()->paid()->create();
-    
+
     expect(fn () => app(EnsureTicketTypeAction::class)->handle($event, ['price' => 0]))
         ->toThrow(InconsistentTicketTypePricingException::class);
 

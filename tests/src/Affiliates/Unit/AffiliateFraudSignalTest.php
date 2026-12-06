@@ -186,7 +186,11 @@ describe('AffiliateFraudSignal Model', function (): void {
             'detected_at' => now(),
         ]);
 
-        expect($signal->fresh()->evidence)->toBe($evidence);
+        $persisted = $signal->fresh()->evidence;
+        ksort($evidence);
+        ksort($persisted);
+
+        expect($persisted)->toBe($evidence);
     });
 
     test('casts status correctly', function (): void {

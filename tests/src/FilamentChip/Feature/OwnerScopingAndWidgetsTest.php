@@ -513,4 +513,3 @@ it('fails closed for stats, revenue chart and recent transactions without an own
 
     expect($query->count())->toBe(0);
 });
-

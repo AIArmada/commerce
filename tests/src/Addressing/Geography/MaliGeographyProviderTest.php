@@ -36,7 +36,7 @@ it('pins the verified Mali tree of 159 cercles under regions with parent links',
     expect($byId->get('ml:region:menaka')->code)->toBe('10')
         ->and($byId->get('ml:region:taoudenit')->code)->toBe('9');
 
-    $codes = $areas->mapWithKeys(fn ($area) => [$area->name => $area->code]);
+    $codes = $areas->where('level', 1)->mapWithKeys(fn ($area) => [$area->name => $area->code]);
 
     foreach (['Nioro' => '11', 'Kita' => '12', 'Dioila' => '13', 'Nara' => '14', 'Bougouni' => '15', 'Koutiala' => '16', 'San' => '17', 'Douentza' => '18', 'Bandiagara' => '19'] as $name => $code) {
         expect($codes->get($name))->toBe($code);

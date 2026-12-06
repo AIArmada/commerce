@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas\VoucherForm;
+use AIArmada\FilamentVouchers\Support\OwnerTypeRegistry;
 use Filament\Schemas\Schema;
 
 uses(TestCase::class);
@@ -29,6 +30,8 @@ it('shows the ownership section only when owner mode is enabled', function (): v
     config()->set('filament-vouchers.owners', [
         ['model' => User::class, 'label' => 'User'],
     ]);
+
+    app()->forgetInstance(OwnerTypeRegistry::class);
 
     expect(voucherFormSectionHeadings())->toContain('Ownership');
 });

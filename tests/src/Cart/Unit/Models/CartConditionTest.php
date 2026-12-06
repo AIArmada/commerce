@@ -448,7 +448,7 @@ it('creates conditions from array with fromArray method', function (): void {
         'name' => 'Array Condition',
         'type' => 'discount',
         'target' => 'cart@cart_subtotal/aggregate',
-            'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
+        'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
         'value' => '-15%',
         'attributes' => ['source' => 'coupon'],
         'order' => 3,

@@ -364,4 +364,3 @@ test('ProgramService joinProgram with approval required sets pending status', fu
         ->and($membership->isPending())->toBeTrue();
     Event::assertNotDispatched(AffiliateProgramJoined::class);
 });
-

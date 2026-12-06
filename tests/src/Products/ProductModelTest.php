@@ -61,8 +61,8 @@ describe('Product Model', function (): void {
             expect($active->isActive())->toBeTrue()
                 ->and($draft->isActive())->toBeFalse()
                 ->and($draft->isDraft())->toBeTrue()
-            ->and($active->isVisible())->toBeTrue()
-            ->and($draft->isVisible())->toBeFalse();
+                ->and($active->isVisible())->toBeTrue()
+                ->and($draft->isVisible())->toBeFalse();
         });
 
         it('can check if product is purchasable', function (): void {
@@ -314,10 +314,10 @@ describe('Product Model', function (): void {
 
             expect($discounted->hasDiscount())->toBeTrue()
                 ->and($noDiscount->hasDiscount())->toBeFalse()
-            ->and($discounted->getDiscountPercentage())->toBe(20.0)
-            ->and($noDiscount->getDiscountPercentage())->toBeNull()
-            ->and($discounted->getFormattedComparePrice())->toContain('10.00')
-            ->and($noDiscount->getFormattedComparePrice())->toBeNull();
+                ->and($discounted->getDiscountPercentage())->toBe(20.0)
+                ->and($noDiscount->getDiscountPercentage())->toBeNull()
+                ->and($discounted->getFormattedComparePrice())->toContain('10.00')
+                ->and($noDiscount->getFormattedComparePrice())->toBeNull();
         });
 
     });

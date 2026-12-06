@@ -285,7 +285,6 @@ it('scopes category product queries and counts to the category owner plus global
         ->toContain($productGlobal->id)
         ->not->toContain($productB->id);
 
-
     app()->instance(OwnerResolverInterface::class, new class($ownerA) implements OwnerResolverInterface
     {
         public function __construct(

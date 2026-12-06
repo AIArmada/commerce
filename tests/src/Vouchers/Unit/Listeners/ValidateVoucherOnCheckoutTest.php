@@ -36,10 +36,7 @@ function createCartForListenerTest(array $metadata = []): Cart
  */
 function createCheckoutEvent(Cart $cart): object
 {
-    return new class($cart)
-    {
-        public function __construct(public readonly Cart $cart) {}
-    };
+    return (object) ['cart' => $cart];
 }
 
 /**
@@ -47,10 +44,7 @@ function createCheckoutEvent(Cart $cart): object
  */
 function createEventWithoutCart(): object
 {
-    return new class
-    {
-        public string $type = 'checkout.started';
-    };
+    return (object) ['type' => 'checkout.started'];
 }
 
 /**
@@ -58,10 +52,7 @@ function createEventWithoutCart(): object
  */
 function createEventWithInvalidCart(): object
 {
-    return new class
-    {
-        public string $cart = 'not-a-cart';
-    };
+    return (object) ['cart' => 'not-a-cart'];
 }
 
 /**

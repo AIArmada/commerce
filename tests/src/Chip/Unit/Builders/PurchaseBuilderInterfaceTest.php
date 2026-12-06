@@ -165,8 +165,8 @@ describe('PurchaseBuilder Interface Integration', function (): void {
                 ->toArray();
 
             expect($data['purchase'])->not->toHaveKey('notes')
-            ->and($data['purchase'])->not->toHaveKey('total')
-            ->and($data['purchase'])->toHaveKey('total_override', 1000);
+                ->and($data['purchase'])->not->toHaveKey('total')
+                ->and($data['purchase'])->toHaveKey('total_override', 1000);
         });
 
         it('reconciles fractional line-item quantities half-up', function (): void {

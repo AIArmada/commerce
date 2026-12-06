@@ -6,6 +6,4 @@ namespace AIArmada\Commerce\Tests\FilamentSeating\Fixtures;
 
 use AIArmada\CommerceSupport\Tests\Fixtures\TestOwner as SupportTestOwner;
 
-class TestOwner extends SupportTestOwner
-{
-}
+class TestOwner extends SupportTestOwner {}

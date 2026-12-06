@@ -76,7 +76,7 @@ it('refuses to swap when the target identifier already holds a cart', function (
             'name' => 'user_discount',
             'type' => 'discount',
             'target' => 'cart@cart_subtotal/aggregate',
-                'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
+            'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
             'value' => '15%',
         ],
     ];
@@ -126,7 +126,7 @@ it('transfers source cart when target cart does not exist', function (): void {
             'name' => 'discount',
             'type' => 'discount',
             'target' => 'cart@cart_subtotal/aggregate',
-                'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
+            'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
             'value' => '10%',
         ],
     ];

@@ -915,7 +915,7 @@ describe('policy escaping', function (): void {
 });
 
 describe('config-only navigation', function (): void {
-    it('reads the badge from config and ignores fluent plugin navigation', function (): void {
+    it('reads the current config after fluent plugin registration', function (): void {
         config()->set('filament-authz.navigation.badge', '5');
 
         expect(RoleResource::getNavigationBadge())->toBe('5');
@@ -927,6 +927,10 @@ describe('config-only navigation', function (): void {
         $panel = Panel::make()->id('badge-test');
         $panel->plugin(FilamentAuthzPlugin::make()->navigationBadge('X'));
         Filament::setCurrentPanel($panel);
+
+        expect(RoleResource::getNavigationBadge())->toBe('X');
+
+        config()->set('filament-authz.navigation.badge', null);
 
         expect(RoleResource::getNavigationBadge())->toBeNull();
 
