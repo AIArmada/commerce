@@ -43,6 +43,8 @@ runs:
       with:
         path: vendor
         key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v2-${{ hashFiles('composer.lock', 'composer.json', 'packages/*/composer.json') }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v2-
 
     - name: Install Composer dependencies
       if: inputs.install-dependencies == 'true'
@@ -51,8 +53,10 @@ runs:
         AUTH_USERNAME: ${{ inputs.composer-auth-username }}
         AUTH_PASSWORD: ${{ inputs.composer-auth-password }}
         CACHE_HIT: ${{ steps.vendor-cache.outputs.cache-hit }}
+        MATCHED_KEY: ${{ steps.vendor-cache.outputs.cache-matched-key }}
         COMPOSER_MAX_PARALLEL_HTTP: 4
       run: |
+        printf '\n- Vendor cache: hit=%s matched=%s\n' "${CACHE_HIT:-false}" "${MATCHED_KEY:-none}" >> "$GITHUB_STEP_SUMMARY"
         if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
           export COMPOSER_AUTH="$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')"
         fi
@@ -73,6 +77,14 @@ runs:
           if retry composer reinstall filament/blueprint --prefer-dist --no-interaction --no-progress --no-scripts; then
             composer check-platform-reqs
             exit 0
+          fi
+        fi
+        if [[ "$CACHE_HIT" != true && -n "$MATCHED_KEY" && -d vendor ]]; then
+          if retry composer install --prefer-dist --no-interaction --no-progress --no-scripts && valid_paths; then
+            if [[ -d vendor/filament/blueprint ]] || retry composer reinstall filament/blueprint --prefer-dist --no-interaction --no-progress --no-scripts; then
+              composer check-platform-reqs
+              exit 0
+            fi
           fi
         fi
         rm -rf vendor
