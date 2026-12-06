@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
+use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Support\AffiliateLinkDestination;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -13,8 +14,11 @@ use AIArmada\Links\Models\Link;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use LogicException;
+use RuntimeException;
 
 final readonly class UpdateTrackingLink
 {
@@ -50,7 +54,52 @@ final readonly class UpdateTrackingLink
             if ($destination !== $link->destination_url) {
                 UpdateLink::run($tracked, ['destination_url' => $destination], false, AffiliateLinkDestination::allowedHosts($destination));
             }
-            $link->update($updates);
+            if (! $link->update($updates)) {
+                throw new RuntimeException('Tracking link update was vetoed.');
+            }
+
+            return $link;
+        });
+    }
+
+    public function refreshIdentitySubject(string $affiliateId, string $linkId, TrackingLinkSubjectData $data): AffiliateLink
+    {
+        $connection = (new AffiliateLink)->getConnection();
+        if ($connection !== (new Link)->getConnection()) {
+            throw new LogicException('Tracking link refresh requires a shared database connection.');
+        }
+
+        return $connection->transaction(function () use ($affiliateId, $linkId, $data, $connection): AffiliateLink {
+            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
+                ?? throw new ModelNotFoundException('Affiliate not found.');
+
+            if ($affiliate->commercial || ! $affiliate->canBeAttributed) {
+                throw new InvalidArgumentException('Tracking identity is not eligible for subject refresh.');
+            }
+
+            $link = AffiliateLink::query()->where('affiliate_id', $affiliateId)->lockForUpdate()->findOrFail($linkId);
+            if (! $link->isEnabled() || $link->destination_url !== $data->destinationUrl || $link->origin !== $data->origin
+                || $link->custom_slug === null || $link->custom_slug === '') {
+                throw new InvalidArgumentException('The issued tracking link does not match the requested active identity and destination.');
+            }
+
+            $link->fill([
+                'subject_type' => $data->type,
+                'subject_key' => $data->key,
+                'subject_id' => $data->id,
+                'subject_instance' => $data->instance,
+                'subject_title_snapshot' => Str::limit($data->title, 200, ''),
+                'subject_metadata' => $data->metadata === null ? null : TrackingLinkSubjectData::sanitizeMetadata($data->metadata),
+            ]);
+
+            if (! ($link->isDirty() ? $link->save() : $link->touch())) {
+                throw new RuntimeException('Tracking link subject refresh was vetoed.');
+            }
+
+            $tracked = $link->trackedLink()->lockForUpdate()->first();
+            if ($tracked instanceof Link && $tracked->destination_url !== $link->destination_url) {
+                UpdateLink::run($tracked, ['destination_url' => $link->destination_url], false, AffiliateLinkDestination::allowedHosts($link->destination_url));
+            }
 
             return $link;
         });

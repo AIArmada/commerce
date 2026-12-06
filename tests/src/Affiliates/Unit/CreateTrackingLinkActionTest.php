@@ -7,7 +7,9 @@ use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
+use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\IncrementAffiliateLinkClicks;
 use AIArmada\Affiliates\Features\Attribution\Extensions\AffiliateLinkGate;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
@@ -256,4 +258,42 @@ test('link administration persists deactivation and preserves an existing disabl
     $links->update($created->id, ['deactivated_at' => null]);
     expect($link->refresh()->isEnabled())->toBeTrue();
     expect(fn () => $links->update($created->id, ['deactivated_at' => 'invalid-date']))->toThrow(ValidationException::class);
+});
+
+test('refreshes an issued identity link without changing its destination or token', function (): void {
+    config(['affiliates.links.allowed_hosts' => ['ilmu360.test']]);
+    $this->affiliate->update(['purpose' => 'internal_activity']);
+    $affiliateId = (string) $this->affiliate->getKey();
+    $url = 'https://ilmu360.test/event';
+    $link = app(CreateTrackingLink::class)->handle($affiliateId, $url, [
+        'custom_slug' => 'abc123xyz7890001',
+        'origin' => 'web',
+        'subject_type' => 'event',
+        'subject_key' => 'event:first',
+    ]);
+    $tracked = $link->trackedLink()->firstOrFail();
+    $tracked->update(['destination_url' => 'https://ilmu360.test/stale']);
+
+    $action = app(UpdateTrackingLink::class);
+    $data = new TrackingLinkSubjectData($url, 'web', 'event', 'event:first', null, 'default', 'Updated title', [
+        'affiliate_id' => 'invalid',
+        'note' => 'public',
+    ]);
+    $result = $action->refreshIdentitySubject($affiliateId, (string) $link->getKey(), $data);
+
+    expect($result->getKey())->toBe($link->getKey())
+        ->and($result->custom_slug)->toBe('abc123xyz7890001')
+        ->and($result->subject_title_snapshot)->toBe('Updated title')
+        ->and($result->subject_metadata)->toBe(['note' => 'public'])
+        ->and($tracked->refresh()->destination_url)->toBe($url)
+        ->and($link->trackedLink()->count())->toBe(1);
+
+    expect(fn () => $action->refreshIdentitySubject($affiliateId, (string) $link->getKey(), new TrackingLinkSubjectData(
+        'https://ilmu360.test/other', 'web', 'event', 'event:other', null, 'default', 'Other', null,
+    )))->toThrow(InvalidArgumentException::class);
+
+    $link->update(['deactivated_at' => now()]);
+    expect(fn () => $action->refreshIdentitySubject($affiliateId, (string) $link->getKey(), $data))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($link->refresh()->isEnabled())->toBeFalse();
 });
