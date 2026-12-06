@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Platform;
 
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class EventScopeWriteLock
@@ -12,9 +13,15 @@ final readonly class EventScopeWriteLock
     /** @return array{event_id: string, occurrence_id: ?string, session_id: ?string} */
     public function handle(Model $scope): array
     {
+        $classes = [ModelResolver::eventClass(), ModelResolver::occurrenceClass(), ModelResolver::sessionClass()];
+
+        if (! $scope->exists || ! array_any($classes, static fn (string $class): bool => $scope instanceof $class)) {
+            throw new InvalidArgumentException('A persisted configured event scope is required.');
+        }
+
         $connection = $scope->getConnection();
 
-        foreach ([ModelResolver::eventClass(), ModelResolver::occurrenceClass(), ModelResolver::sessionClass()] as $class) {
+        foreach ($classes as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new RuntimeException('Event scope writes require a shared database connection.');
             }

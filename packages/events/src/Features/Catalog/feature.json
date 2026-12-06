@@ -55,7 +55,8 @@
     ],
     "table:event_references": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
-      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents"
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteCatalogScopeDependents",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\SyncEventReferencesAction"
     ],
     "table:event_links": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\CloneEventContentsAction",
