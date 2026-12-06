@@ -371,8 +371,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
 
         $toDelete = (clone $query)
             ->reorder()
-            ->orderByRaw('CASE WHEN last_seen_at IS NULL THEN 0 ELSE 1 END')
-            ->orderBy('last_seen_at')
+            ->orderByRaw('last_seen_at ASC NULLS FIRST')
             ->orderBy('id')
             ->limit($excess)
             ->pluck('id')

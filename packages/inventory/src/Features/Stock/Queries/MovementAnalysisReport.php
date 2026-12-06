@@ -257,7 +257,9 @@ final readonly class MovementAnalysisReport
                 "{$levelsTable}.inventoryable_id",
                 'sku_last_movement.last_occurred_at'
             )
-            ->orderByRaw('CASE WHEN sku_last_movement.last_occurred_at IS NULL THEN 0 ELSE 1 END, sku_last_movement.last_occurred_at ASC')
+            ->orderByRaw('sku_last_movement.last_occurred_at ASC NULLS FIRST')
+            ->orderBy("{$levelsTable}.inventoryable_type")
+            ->orderBy("{$levelsTable}.inventoryable_id")
             ->limit(max(0, $limit));
 
         $query = InventoryOwnerScope::applyToLocationQuery($query);
