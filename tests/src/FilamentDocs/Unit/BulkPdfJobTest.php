@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -67,11 +68,19 @@ it('queues bulk pdf generation in chunks instead of rendering in-request (M4)', 
 it('refuses oversized bulk pdf selections (M4)', function (): void {
     Queue::fake();
 
-    $docs = Doc::factory()->count(501)->create();
+    $docs = Doc::factory()->count(501)->state(fn (): array => ['id' => (string) Str::uuid7()])->make();
 
-    $dispatched = DocBulkActions::dispatchPdfJobs($docs);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
 
-    expect($dispatched)->toBe(0);
+    try {
+        $dispatched = DocBulkActions::dispatchPdfJobs($docs);
+
+        expect($dispatched)->toBe(0)
+            ->and(DB::getQueryLog())->toBeEmpty();
+    } finally {
+        DB::disableQueryLog();
+    }
 
     Queue::assertNotPushed(GenerateDocPdfsJob::class);
 
