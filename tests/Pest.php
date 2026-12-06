@@ -21,6 +21,7 @@ use AIArmada\Commerce\Tests\Affiliates\AffiliatesTestCase;
 use AIArmada\Commerce\Tests\Affiliates\Engine\AffiliatesEngineTestCase;
 use AIArmada\Commerce\Tests\Communications\Engine\CommunicationsEngineTestCase;
 use AIArmada\Commerce\Tests\CompositeCheckout\CompositeCheckoutTestCase;
+use AIArmada\Commerce\Tests\ContainerTestCase;
 use AIArmada\Commerce\Tests\Feedback\FeedbackTestCase;
 use AIArmada\Commerce\Tests\FilamentAddressing\FilamentAddressingTestCase;
 use AIArmada\Commerce\Tests\FilamentAffiliateNetwork\FilamentAffiliateNetworkTestCase;
@@ -44,8 +45,34 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Filament\Notifications\NotificationMailbox;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\TestCase as PHPUnitTestCase;
 
 pest()->tia()->locally()->baselined();
+
+$pureUnitTests = [
+    __DIR__ . '/src/Chip/Unit/ChipPaymentStatusMapperTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/AdditionalEnumsTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/EWalletTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/FpxBankTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/PurchaseStatusTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/RequestClientDetailTest.php',
+    __DIR__ . '/src/Chip/Unit/Enums/SendInstructionStateTest.php',
+    __DIR__ . '/src/Chip/Unit/ResolveWebhookPurchaseIdTest.php',
+    __DIR__ . '/src/Docs/Unit/Enums/ResetFrequencyTest.php',
+    __DIR__ . '/src/Moderation/EnumsTest.php',
+    __DIR__ . '/src/Shipping/Unit/Data/AddressDataTest.php',
+    __DIR__ . '/src/Vouchers/Unit/Compound/CompoundEnumsTest.php',
+    __DIR__ . '/src/Vouchers/Unit/VoucherTypeEnumTest.php',
+];
+
+$containerTests = [
+    __DIR__ . '/src/Promotions/PromotionTypeEnumTest.php',
+];
+
+$lightweightTests = [...$pureUnitTests, ...$containerTests];
+
+pest()->extend(PHPUnitTestCase::class)->in(...$pureUnitTests);
+pest()->extend(ContainerTestCase::class)->in(...$containerTests);
 
 pest()->extend(TestCase::class)->in(
     'src/Ticketing',
@@ -55,10 +82,10 @@ pest()->extend(TestCase::class)->in(
     'src/Addressing/AddressOwnerGuardTest.php',
     'src/Authz',
     'src/Checkout/*Test.php',
-    'src/Chip',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Chip', $lightweightTests),
     'src/CommerceSupport',
     'src/Contacting',
-    'src/Docs',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Docs', $lightweightTests),
     'src/Events',
     'src/Engagement',
     'src/FilamentEvents',
@@ -72,19 +99,19 @@ pest()->extend(TestCase::class)->in(
     'src/FilamentAuthz',
     'src/FilamentAffiliates',
     'src/FilamentPromotions',
-    'src/Vouchers',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Vouchers', $lightweightTests),
     'src/Customers',
     'src/Orders/*Test.php',
     'src/Pricing',
-    'src/Promotions',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Promotions', $lightweightTests),
     'src/FilamentCustomers',
-    'src/Shipping',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Shipping', $lightweightTests),
     'src/Support',
     'src/FilamentCommerceSupport',
     'src/Communications/*Test.php',
     'src/FilamentCommunications',
     'src/FilamentPersons',
-    'src/Moderation',
+    ...commerceDatabaseHarnessPaths(__DIR__ . '/src/Moderation', $lightweightTests),
     'src/References',
     'src/Links',
     'src/FilamentLinks',
@@ -167,6 +194,31 @@ pest()->extend(AddressingDatabaseTestCase::class)->in(
     'src/Addressing/AddressAreaSearchTest.php',
     'src/Addressing/OwnerScopingTest.php',
 );
+
+function commerceDatabaseHarnessPaths(string $directory, array $excluded): array
+{
+    $entries = glob($directory . '/*', GLOB_ERR);
+
+    if ($entries === false) {
+        throw new RuntimeException('Cannot enumerate test harness paths: ' . $directory);
+    }
+
+    $paths = [];
+
+    foreach ($entries as $entry) {
+        if (in_array($entry, $excluded, true)) {
+            continue;
+        }
+
+        if (is_dir($entry) && array_any($excluded, static fn (string $path): bool => str_starts_with($path, $entry . DIRECTORY_SEPARATOR))) {
+            $paths = [...$paths, ...commerceDatabaseHarnessPaths($entry, $excluded)];
+        } else {
+            $paths[] = $entry;
+        }
+    }
+
+    return $paths;
+}
 
 expect()->extend('toHaveValidCartStructure', function () {
     return $this->toHaveKeys(['items', 'conditions', 'metadata']);
