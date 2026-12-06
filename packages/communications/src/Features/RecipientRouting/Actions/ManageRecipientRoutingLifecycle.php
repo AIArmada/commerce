@@ -61,18 +61,33 @@ final readonly class ManageRecipientRoutingLifecycle
                 }
             }
 
-            foreach ($snapshot->destinations as $row) {
-                if (! $this->rows->matches($locked, $row, CommunicationDestination::ownerScopeConfig()) || CommunicationDestination::forOwner()->whereKey($row['id'])->exists()) {
+            $config = CommunicationDestination::ownerScopeConfig();
+            foreach (array_chunk($snapshot->destinations, 100) as $batch) {
+                $candidates = [];
+                foreach ($batch as $row) {
+                    if ($this->rows->matches($locked, $row, $config)) {
+                        $candidates[mb_strtolower((string) $row['id'])] ??= $row;
+                    }
+                }
+
+                if ($candidates === []) {
                     continue;
                 }
 
-                $destination = new CommunicationDestination;
-                $destination->timestamps = false;
-                $destination->fill(array_diff_key($row, array_flip(['id', 'owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'status', 'created_at', 'updated_at', 'address', 'external_id'])));
-                $destination->recipient()->associate($locked);
-                $destination->forceFill(array_intersect_key($row, array_flip(['id', 'owner_type', 'owner_id', 'status', 'created_at', 'updated_at'])));
-                if (! $destination->save()) {
-                    throw new RuntimeException('Recipient destination restoration was cancelled.');
+                $existing = CommunicationDestination::forOwner()->whereKey(array_keys($candidates))->orderBy('id')->lockForUpdate()->pluck('id');
+                foreach ($existing as $id) {
+                    unset($candidates[(string) $id]);
+                }
+
+                foreach ($candidates as $row) {
+                    $destination = new CommunicationDestination;
+                    $destination->timestamps = false;
+                    $destination->fill(array_diff_key($row, array_flip(['id', 'owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'status', 'created_at', 'updated_at', 'address', 'external_id'])));
+                    $destination->recipient()->associate($locked);
+                    $destination->forceFill(array_intersect_key($row, array_flip(['id', 'owner_type', 'owner_id', 'status', 'created_at', 'updated_at'])));
+                    if (! $destination->save()) {
+                        throw new RuntimeException('Recipient destination restoration was cancelled.');
+                    }
                 }
             }
         });

@@ -20,6 +20,7 @@ use AIArmada\Communications\Features\RecipientRouting\Actions\SyncSystemEmailDes
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceWrite;
+use AIArmada\Communications\Features\RecipientRouting\Data\RecipientRoutingSnapshot;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use AIArmada\Communications\Models\Communication;
 use AIArmada\Communications\Platform\RecipientSnapshotRowGuard;
@@ -290,6 +291,42 @@ it('batches typed preferences with bounded reads and rolls back a vetoed write',
             new RecipientPreferenceWrite($writes[1]->key, new RecipientPreferenceData(locale: 'ms')),
         ]))->toThrow(RuntimeException::class, 'Recipient preference save was cancelled.')
             ->and($created[0]->fresh()?->locale)->toBe('en');
+    });
+});
+
+it('restores routing destinations with bounded reads and idempotent duplicate handling', function (): void {
+    $recipient = User::factory()->create();
+
+    OwnerContext::withOwner(null, function () use ($recipient): void {
+        $destinations = app(SaveRecipientDestination::class);
+        $routing = app(ManageRecipientRoutingLifecycle::class);
+
+        foreach (range(1, 20) as $index) {
+            $destinations->create($recipient, ['channel' => 'email', 'address' => 'destination-'.$index.'@example.test']);
+        }
+
+        $snapshot = $routing->snapshot($recipient);
+        expect($snapshot->destinations)->toHaveCount(20);
+        $routing->detach($recipient);
+
+        $duplicate = new RecipientRoutingSnapshot(null, [...$snapshot->destinations, ...$snapshot->destinations]);
+        $connection = $recipient->getConnection();
+
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $connection->flushQueryLog();
+            $connection->enableQueryLog();
+            try {
+                $routing->restore($recipient, $duplicate);
+                $queries = $connection->getQueryLog();
+            } finally {
+                $connection->disableQueryLog();
+                $connection->flushQueryLog();
+            }
+
+            $reads = array_filter($queries, static fn (array $query): bool => str_starts_with(mb_strtolower(ltrim($query['query'])), 'select'));
+            expect(count($reads))->toBeLessThanOrEqual(4)
+                ->and($routing->snapshot($recipient)->destinations)->toHaveCount(20);
+        }
     });
 });
 
