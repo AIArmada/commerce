@@ -287,6 +287,16 @@ it('caps experiment search results instead of loading every experiment', functio
     );
 
     expect($results)->toHaveCount(50);
+
+    $literal = r2GrowthExperiment($owner, $property, 'Literal 100%_match');
+    r2GrowthExperiment($owner, $property, 'Literal 100XXmatch');
+
+    $literalResults = OwnerContext::withOwner(
+        $owner,
+        fn (): array => $method->invoke(app(ExperimentResultsPage::class), '100%_'),
+    );
+
+    expect($literalResults)->toBe([(string) $literal->getKey() => $literal->name]);
 });
 
 it('builds the results experiment select with lazy search and no preload query', function (): void {

@@ -24,14 +24,14 @@ it('recognizes concurrency failures by code and message', function (): void {
     $pdo = pdoExceptionWithCode('could not serialize access due to concurrent update', '40001');
 
     expect(TransactionFailureClassifier::causedByConcurrencyError($pdo))->toBeTrue()
-        ->and(TransactionFailureClassifier::causedByConcurrencyError(new RuntimeException('Deadlock found when trying to get lock; try restarting transaction')))->toBeTrue()
-        ->and(TransactionFailureClassifier::causedByConcurrencyError(new RuntimeException('SQLSTATE[23000]: Integrity constraint violation')))->toBeFalse()
+        ->and(TransactionFailureClassifier::causedByConcurrencyError(new RuntimeException('deadlock detected')))->toBeTrue()
+        ->and(TransactionFailureClassifier::causedByConcurrencyError(new RuntimeException('SQLSTATE[23505]: Unique violation')))->toBeFalse()
         ->and(TransactionFailureClassifier::causedByConcurrencyError(new InvalidArgumentException('missing field')))->toBeFalse();
 });
 
 it('recognizes lost connections', function (): void {
     expect(TransactionFailureClassifier::causedByLostConnection(new RuntimeException('SQLSTATE[08006]: Connection failure: server closed the connection unexpectedly')))->toBeTrue()
-        ->and(TransactionFailureClassifier::causedByLostConnection(new RuntimeException('SQLSTATE[23000]: Integrity constraint violation')))->toBeFalse();
+        ->and(TransactionFailureClassifier::causedByLostConnection(new RuntimeException('SQLSTATE[23505]: Unique violation')))->toBeFalse();
 });
 
 it('unwraps nested deadlock replacements to the recognized root cause', function (): void {
@@ -49,7 +49,7 @@ it('unwraps nested deadlock replacements to the recognized root cause', function
 });
 
 it('passes message-recognized deadlocks through unchanged', function (): void {
-    $deadlock = new DeadlockException('Deadlock found when trying to get lock; try restarting transaction');
+    $deadlock = new DeadlockException('deadlock detected');
 
     expect(TransactionFailureClassifier::unwrapForHostRetry($deadlock))->toBe($deadlock);
 });
