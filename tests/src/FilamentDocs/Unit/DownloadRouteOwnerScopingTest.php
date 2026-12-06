@@ -2,104 +2,28 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\FilamentTestCase;
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
-use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Docs\Contracts\DocumentPdfPublisher;
-use AIArmada\Docs\Contracts\PdfRenderer;
+use AIArmada\Commerce\Tests\FilamentDocs\DownloadRouteOwnerScopingFixtures;
+use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Docs\Contracts\RichContentRendererInterface;
 use AIArmada\Docs\Features\Lifecycle\Actions\RenderDocument;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\FilamentDocs\EntryPoints\Http\Middleware\AuthorizeDocumentView;
-use AIArmada\FilamentDocs\FilamentDocsServiceProvider;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-uses(FilamentTestCase::class, FreshPostgresSchema::class);
+uses(FilamentTestCase::class);
 
 beforeEach(function (): void {
-    $connection = DB::connection();
-
-    while ($connection->transactionLevel() > 0) {
-        $connection->commit();
-    }
-
-    config()->set('docs.owner.enabled', true);
-    config()->set('docs.owner.include_global', false);
-
-    app()->register(FilamentDocsServiceProvider::class);
-
-    config()->set('docs.storage.disk', 'local');
-    Storage::fake('local');
-    Gate::define('document.view', static fn (): bool => true);
-
-    app()->scoped(OwnerResolverInterface::class, static fn (): OwnerResolverInterface => new class implements OwnerResolverInterface
-    {
-        public function resolve(): ?RecordReference
-        {
-            $user = auth()->user();
-
-            return EloquentRecordReference::fromModel($user instanceof Model ? $user : null);
-        }
-    });
-});
-
-it('allows same-tenant document routes and blocks cross-tenant document routes', function (): void {
-    $ownerA = User::query()->create([
-        'name' => 'Owner A',
-        'email' => 'owner-a-download@example.test',
-        'password' => bcrypt('password'),
-    ]);
-
-    $ownerB = User::query()->create([
-        'name' => 'Owner B',
-        'email' => 'owner-b-download@example.test',
-        'password' => bcrypt('password'),
-    ]);
-
-    $docA = OwnerContext::withOwner($ownerA, fn (): Doc => Doc::factory()->create([
-        'doc_type' => 'invoice',
-        'doc_number' => "INV/2025\n0001",
-    ]));
-
-    $docB = OwnerContext::withOwner($ownerB, fn (): Doc => Doc::factory()->create([
-        'doc_type' => 'invoice',
-        'doc_number' => 'INV/2025 0002',
-    ]));
-
-    $driver = Mockery::mock(PdfRenderer::class);
-    $driver->shouldReceive('render')->twice()->andReturn('pdf-bytes');
-    app()->instance(PdfRenderer::class, $driver);
-    app()->forgetInstance(DocumentRendering::class);
-    app()->forgetInstance(RenderDocument::class);
-    OwnerContext::withOwner($ownerA, fn () => app(DocumentPdfPublisher::class)->execute((string) $docA->getKey()));
-    OwnerContext::withOwner($ownerB, fn () => app(DocumentPdfPublisher::class)->execute((string) $docB->getKey()));
-
-    $this->actingAs($ownerA);
-
-    $this->get(route('filament-docs.download', ['doc' => (string) $docA->getKey()]))
-        ->assertOk();
-
-    $this->get(route('filament-docs.download', ['doc' => (string) $docB->getKey()]))
-        ->assertNotFound();
-
-    $this->get(route('filament-docs.documents.view', ['doc' => (string) $docA->getKey()]))
-        ->assertOk();
-
-    $this->get(route('filament-docs.documents.view', ['doc' => (string) $docB->getKey()]))
-        ->assertNotFound();
+    DownloadRouteOwnerScopingFixtures::configure();
 });
 
 it('renders a visible global document under its own global attachment scope', function (): void {
