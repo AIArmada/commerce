@@ -604,3 +604,34 @@ packages/vouchers/CONTEXT.md	4	status: current	Reviewed descriptive frontmatter,
 packages/vouchers/CONTEXT.md	7	keywords:	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
 packages/vouchers/CONTEXT.md	15	# Vouchers Context	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
 packages/vouchers/CONTEXT.md	33	## Guardrails	Reviewed descriptive frontmatter, section heading or keyword field label; routing rules are classified separately.
+packages/vouchers/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/vouchers/docs/01-overview.md	5	# Vouchers Package	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/vouchers/docs/01-overview.md	47	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+.ai/rules/api-contracts.md	2	paths:	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+.ai/rules/api-contracts.md	12	# Public API & Shared Contracts	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+.ai/rules/api-contracts.md	16	## Pure Immutable Boundary Shapes	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+.ai/rules/api-contracts.md	20	## Parse Once at the Boundary	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	6	# Affiliate Network Development	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	13	## Architecture contract	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	44	## Canonical write patterns	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	77	## The nine power features	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	89	## Owner-scoping rules	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	101	## Extension slots	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	108	## Webhook / postback contracts	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/affiliate-network/resources/boost/skills/affiliate-network-development/SKILL.md	132	## Definition of done	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier-chip/docs/03-configuration.md	2	title: Configuration	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier-chip/docs/03-configuration.md	5	# Configuration	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier-chip/docs/03-configuration.md	143	## Related docs	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier/docs/01-overview.md	5	# Cashier Package	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/cashier/docs/01-overview.md	42	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/docs/01-overview.md	5	# Customers Package	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/docs/01-overview.md	59	## Related packages	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/customers/docs/01-overview.md	166	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/docs/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/docs/docs/01-overview.md	5	# Docs Package Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/docs/docs/01-overview.md	42	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/filament-affiliate-network/docs/01-overview.md	2	title: Overview	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/filament-affiliate-network/docs/01-overview.md	5	# Filament Affiliate Network Plugin	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
+packages/filament-affiliate-network/docs/01-overview.md	135	## Read next	Reviewed descriptive heading or frontmatter field label; substantive body is classified separately.
