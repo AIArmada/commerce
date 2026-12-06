@@ -9,6 +9,7 @@ use AIArmada\Rewards\Contracts\RewardCorrectionKeySource;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
 use AIArmada\Rewards\Data\RewardSourceFact;
+use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
@@ -35,12 +36,18 @@ final readonly class RecheckRewardSourceAction
         $fact = $reader->read($this->businessKey);
 
         if ($fact instanceof RewardSourceFact) {
-            if ($fact->correctionStatus === RewardSourceCorrectionStatus::Current) {
+            if ($fact->sourceBusinessKey !== $this->businessKey) {
+                throw new InvalidArgumentException('Source reader returned a different business key.');
+            }
+
+            if ($fact->correctionStatus === RewardSourceCorrectionStatus::Current
+                && $fact->fraudStatus !== RewardSourceFraudStatus::Confirmed) {
                 return;
             }
 
             $evidence = [
                 'correction_id' => $fact->correctionId,
+                'fraud_status' => $fact->fraudStatus->value,
                 'correction_status' => $fact->correctionStatus->value,
                 'business_key' => $this->businessKey,
                 'source_snapshot' => $fact->snapshot(),

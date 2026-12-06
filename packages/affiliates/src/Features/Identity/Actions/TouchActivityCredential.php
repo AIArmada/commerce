@@ -20,20 +20,23 @@ final readonly class TouchActivityCredential
 
     public function handle(string $affiliateId, #[SensitiveParameter] string $verifier): bool
     {
-        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve());
+        $owner = OwnerContext::resolve();
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
         $connection = (new Affiliate)->getConnection();
         if ($connection !== (new AffiliateCredential)->getConnection()) {
             throw new LogicException('Credential activity requires a shared database connection.');
         }
 
-        return $connection->transaction(function () use ($affiliateId, $verifier): bool {
-            $affiliate = Affiliate::query()->forOwner()->whereKey($affiliateId)->lockForUpdate()->first();
-            if (! $affiliate instanceof Affiliate) {
+        return $connection->transaction(function () use ($affiliateId, $verifier, $owner): bool {
+            $affiliate = Affiliate::query()->forOwner(includeGlobal: false)->whereKey($affiliateId)->lockForUpdate()->first();
+            if (! $affiliate instanceof Affiliate
+                || $affiliate->owner_type !== $owner?->getMorphClass()
+                || $affiliate->owner_id !== ($owner === null ? null : (string) $owner->getKey())) {
                 return false;
             }
 
             $credential = AffiliateCredential::query()
-                ->forOwner()
+                ->forOwner(includeGlobal: false)
                 ->where('affiliate_id', $affiliateId)
                 ->where('verifier_hash', hash('sha256', $verifier))
                 ->lockForUpdate()
