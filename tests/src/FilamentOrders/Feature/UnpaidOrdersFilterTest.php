@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\PendingPayment;
@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 function makeUnpaidFilterTable(): Table
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\FilamentOrders\FilamentOrdersPlugin;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\FilamentOrders\Resources\OrderResource\Pages\EditOrder;
@@ -20,7 +20,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
-uses(TestCase::class);
+uses(FilamentTestCase::class);
 
 afterEach(function (): void {
     if (class_exists(Mockery::class)) {
