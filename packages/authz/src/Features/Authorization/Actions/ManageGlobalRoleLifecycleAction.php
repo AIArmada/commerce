@@ -70,7 +70,6 @@ final readonly class ManageGlobalRoleLifecycleAction
         $teamKey = $this->registrar->teamsKey;
 
         $connection->transaction(function () use ($actor, $roles, $permissions, $teamKey): void {
-
             $this->lockActor($actor);
 
             $this->restoreAssignments($actor, new Role, 'model_has_roles', $this->registrar->pivotRole, $roles, $teamKey);
