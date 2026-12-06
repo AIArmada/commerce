@@ -241,10 +241,10 @@ describe('ValidateVoucherOnCheckout Block Mode', function (): void {
             $this->fail('Expected VoucherValidationException');
         } catch (VoucherValidationException $e) {
             expect($e->getInvalidVouchers())->toBe([
-            'EXPIRED1' => 'First expired',
-            'EXPIRED2' => 'Second expired',
-        ])
-            ->and($cart->getMetadata('voucher_codes'))->toBe(['VALID']);
+                'EXPIRED1' => 'First expired',
+                'EXPIRED2' => 'Second expired',
+            ])
+                ->and($cart->getMetadata('voucher_codes'))->toBe(['VALID']);
         }
     });
 });
