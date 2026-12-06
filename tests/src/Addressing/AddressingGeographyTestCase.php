@@ -213,8 +213,21 @@ abstract class AddressingGeographyTestCase extends Orchestra
             ->flip()
             ->all();
 
-        if ($provider instanceof PhilippinesGeographyProvider && $areaCount !== count($shipped)) {
-            $failures[] = "{$code}: {$areaCount} active areas persisted for " . count($shipped) . ' shipped areas.';
+        if ($provider instanceof PhilippinesGeographyProvider) {
+            $expectedStateCount = count($provider->stateSeedData()->states);
+            $expectedLinkCount = count($provider->stateAreaMappings());
+
+            if ($stateCount !== $expectedStateCount) {
+                $failures[] = "{$code}: {$stateCount} states persisted for {$expectedStateCount} declared states.";
+            }
+
+            if ($areaCount !== count($shipped)) {
+                $failures[] = "{$code}: {$areaCount} active areas persisted for " . count($shipped) . ' shipped areas.';
+            }
+
+            if ($linkCount !== $expectedLinkCount) {
+                $failures[] = "{$code}: {$linkCount} links persisted for {$expectedLinkCount} declared mappings.";
+            }
         }
 
         $declaredRoles = $provider->areaRoles();
@@ -317,6 +330,10 @@ abstract class AddressingGeographyTestCase extends Orchestra
 
                 $area = $parent;
             }
+        }
+
+        if ($selected->count() > 150) {
+            throw new RuntimeException('Representative Philippine geography must stay bounded to 150 areas.');
         }
 
         $sample = new ArrayAddressAreaSource($source->key(), $selected->values()->all());
