@@ -75,3 +75,23 @@ it('preserves follow identity and historical state across account restoration', 
     expect($first->record->fresh()->status)->toBe(FollowStatus::Muted)
         ->and($lifecycle->snapshot($this->actor, $selection)['follows'])->toHaveCount(1);
 });
+
+it('rejects malformed interaction snapshots before restoring rows', function (): void {
+    $selection = new ActorInteractionSelection([$this->subject->getMorphClass()], [], []);
+    $lifecycle = app(ManageActorEngagementLifecycleAction::class);
+    $follow = $this->manager->follow($this->actor, $this->subject);
+    $snapshot = $lifecycle->snapshot($this->actor, $selection);
+    $lifecycle->detach($this->actor, $selection);
+
+    $missing = $snapshot;
+    unset($missing['collection_items']);
+
+    expect(fn () => $lifecycle->restore($this->actor, $selection, $missing))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $lifecycle->restore($this->actor, $selection, [...$snapshot, 'responses' => ['invalid' => []]]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $lifecycle->restore($this->actor, $selection, [...$snapshot, 'responses' => [null]]))->toThrow(InvalidArgumentException::class)
+        ->and($follow->fresh())->toBeNull();
+
+    $lifecycle->restore($this->actor, $selection, $snapshot);
+
+    expect($follow->fresh())->not->toBeNull();
+});
