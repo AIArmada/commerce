@@ -73,6 +73,10 @@ use PHPUnit\Framework\TestCase as PHPUnitTestCase;
 pest()->tia()->locally()->baselined();
 
 $pureUnitTests = [
+    __DIR__ . '/src/Addressing/PostalStructure/PostalCodeCsvStructureShard1Test.php',
+    __DIR__ . '/src/Addressing/PostalStructure/PostalCodeCsvStructureShard2Test.php',
+    __DIR__ . '/src/Addressing/PostalStructure/PostalCodeCsvStructureShard3Test.php',
+    __DIR__ . '/src/Addressing/PostalStructure/PostalCodeCsvStructureShard4Test.php',
     __DIR__ . '/src/Cart/Unit/Conditions/ConditionTargetTest.php',
     __DIR__ . '/src/Cart/Unit/Conditions/Pipeline/ConditionPhaseResultTest.php',
     __DIR__ . '/src/Cart/Unit/Conditions/Pipeline/ConditionPipelineResultTest.php',

@@ -16,26 +16,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Shared postcode-dataset helpers for the PostalCodeCsvImport shards.
- *
- * The 164 bundled postcode datasets are sharded across files (see
- * PostalCodeCsvImportShard*Test) so parallel runs split the work, the
- * same way GeographyProviderSeedShard*Test shards full seeding.
- *
- * The import test seeds stub areas for exactly the areas its sampled
- * codes link to — never a full country. Full-tree seeding is already
- * covered by the seed shards, and the import only resolves areas by
- * (country_code, source, source_id), so stubs exercise the same path
- * without importing ~113k areas per shard file.
- */
 final class PostalCsvSamples
 {
     public const int IMPORT_SAMPLE_SIZE = 400;
 
     public const int VIOLATION_SAMPLE = 5;
-
-    public const int SHARD_TOTAL = 4;
 
     /**
      * @return array<string, array{string, string, string}> Slug => [countryCode, codesPath, linksPath].
@@ -50,13 +35,13 @@ final class PostalCsvSamples
     /**
      * @return array<string, array{string, string, string}>
      */
-    public static function datasetsForShard(int $shard): array
+    public static function datasetsForShard(int $shard, int $total): array
     {
         $filtered = [];
         $index = 0;
 
         foreach (self::datasets() as $slug => $dataset) {
-            if ($index++ % self::SHARD_TOTAL === $shard) {
+            if ($index++ % $total === $shard) {
                 $filtered[$slug] = $dataset;
             }
         }
