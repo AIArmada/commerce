@@ -157,6 +157,8 @@ $chipContainerTests = [
 ];
 
 $taxContainerTests = [
+    __DIR__ . '/src/Tax/Unit/Data/TaxResultDataTest.php',
+    __DIR__ . '/src/Tax/Unit/Services/ExactRateApplierTest.php',
     __DIR__ . '/src/Tax/Unit/Services/TaxCountryRegistryTest.php',
 ];
 
