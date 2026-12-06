@@ -103,7 +103,8 @@ it('preserves manually managed email destinations when synchronizing account ema
 
 it('normalizes integer owner keys without accepting missing or foreign owner identity', function (): void {
     $recipient = User::factory()->create();
-    $owner = new class extends Model {
+    $owner = new class extends Model
+    {
         protected $keyType = 'int';
 
         public function getMorphClass(): string
@@ -270,7 +271,7 @@ it('batches typed preferences with bounded reads and rolls back a vetoed write',
         $action = app(SaveRecipientPreference::class);
         $writes = [];
         foreach (range(1, 20) as $index) {
-            $writes[] = new RecipientPreferenceWrite(new RecipientPreferenceKey(scopeType: 'family', scopeKey: 'rule-'.$index), new RecipientPreferenceData(locale: 'en'));
+            $writes[] = new RecipientPreferenceWrite(new RecipientPreferenceKey(scopeType: 'family', scopeKey: 'rule-' . $index), new RecipientPreferenceData(locale: 'en'));
         }
 
         $action->upsertMany($other, $writes);
@@ -291,7 +292,7 @@ it('batches typed preferences with bounded reads and rolls back a vetoed write',
             ->and($action->ensureMany($recipient, $writes)[0]->getKey())->toBe($created[0]->getKey())
             ->and(fn () => $action->ensureMany($recipient, [$writes[0], $writes[0]]))->toThrow(InvalidArgumentException::class);
 
-        Event::listen('eloquent.saving: '.CommunicationPreference::class, static fn (CommunicationPreference $record): ?bool => $record->scope_key === 'rule-2' ? false : null);
+        Event::listen('eloquent.saving: ' . CommunicationPreference::class, static fn (CommunicationPreference $record): ?bool => $record->scope_key === 'rule-2' ? false : null);
 
         expect(fn () => $action->upsertMany($recipient, [
             new RecipientPreferenceWrite($writes[0]->key, new RecipientPreferenceData(locale: 'ms')),
@@ -309,7 +310,7 @@ it('restores routing destinations with bounded reads and idempotent duplicate ha
         $routing = app(ManageRecipientRoutingLifecycle::class);
 
         foreach (range(1, 20) as $index) {
-            $destinations->create($recipient, ['channel' => 'email', 'address' => 'destination-'.$index.'@example.test']);
+            $destinations->create($recipient, ['channel' => 'email', 'address' => 'destination-' . $index . '@example.test']);
         }
 
         $snapshot = $routing->snapshot($recipient);
@@ -346,7 +347,7 @@ it('captures and restores inbox history through bounded batches atomically', fun
                 'family' => 'system_announcement',
                 'priority' => 'normal',
                 'trigger' => 'manual_dispatch',
-                'title' => 'Notification '.$index,
+                'title' => 'Notification ' . $index,
             ]);
             $inbox->recipient()->associate($recipient);
             expect($inbox->save())->toBeTrue();
