@@ -30,6 +30,17 @@ $cases = [
     [$package, '<?php $table->string("deleted_at_reason");', []],
     [$demo, '<?php $table->foreignId("user_id")->constrained(); $table->softDeletes();', []],
     [$demo, '<?php $table->json("settings");', ['migration.jsonb:1']],
+    [$package, '<?php DB::statement("ALTER TABLE lines ADD CONSTRAINT lines_order_fk FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE");', ['migration.foreign-key:1']],
+    [$package, '<?php DB::unprepared("CREATE TABLE lines (order_id uuid REFERENCES public.orders(id))");', ['migration.foreign-key:1']],
+    [$package, '<?php DB::statement("ALTER TABLE lines ADD COLUMN order_id uuid REFERENCES orders");', ['migration.foreign-key:1']],
+    [$package, '<?php DB::statement("ALTER TABLE lines ADD FOREIGN /* constraint */ KEY (order_id) REFERENCES orders(id)");', ['migration.foreign-key:1']],
+    [$package, '<?php DB::statement(\'CREATE TABLE "lines" ("order_id" uuid REFERENCES "orders" ("id"))\');', ['migration.foreign-key:1']],
+    [$package, "<?php\nDB::unprepared(<<<'SQL'\nCREATE TABLE lines (order_id uuid REFERENCES orders(id))\nSQL\n);", ['migration.foreign-key:3']],
+    [$package, '<?php DB::statement("ALTER TABLE lines DROP CONSTRAINT lines_order_fk");', []],
+    [$package, '<?php DB::statement("CREATE TABLE lines (note text DEFAULT \'FOREIGN KEY (order_id)\')");', []],
+    [$package, '<?php DB::statement("CREATE TABLE lines (note text /* REFERENCES orders(id) */)");', []],
+    [$package, '<?php DB::statement("SELECT * FROM references_table");', []],
+    [$demo, '<?php DB::statement("CREATE TABLE lines (order_id uuid REFERENCES orders(id))");', []],
 ];
 
 foreach ($cases as [$path, $source, $expected]) {

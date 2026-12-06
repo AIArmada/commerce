@@ -30,6 +30,48 @@ function runtimePolicyViolations(string $source): array
     return $violations;
 }
 
+function literalMigrationSql(array $tokens, int $index): ?string
+{
+    $token = $tokens[$index];
+    if (! is_array($token)) {
+        return null;
+    }
+
+    if ($token[0] === T_CONSTANT_ENCAPSED_STRING) {
+        $literal = $token[1];
+        $value = substr($literal, 1, -1);
+
+        return $literal[0] === "'"
+            ? str_replace(["\\\\", "\\'"], ["\\", "'"], $value)
+            : stripcslashes($value);
+    }
+
+    if ($token[0] === T_ENCAPSED_AND_WHITESPACE
+        && is_array($tokens[$index - 1] ?? null)
+        && $tokens[$index - 1][0] === T_START_HEREDOC
+        && is_array($tokens[$index + 1] ?? null)
+        && $tokens[$index + 1][0] === T_END_HEREDOC) {
+        return $token[1];
+    }
+
+    return null;
+}
+
+function literalSqlDefinesForeignKey(string $sql): bool
+{
+    $sql = preg_replace_callback(
+        '~\x27(?:\x27\x27|[^\x27])*\x27|"(?:\"\"|[^"])*"|--[^\r\n]*|/\*.*?\*/~s',
+        static fn (array $match): string => $match[0][0] === '"' ? ' identifier ' : ' ',
+        $sql,
+    );
+
+    if ($sql === null || preg_match('~^\s*(?:create\s+(?:(?:unlogged|temporary|temp)\s+)?table|alter\s+table)\b~i', $sql) !== 1) {
+        return false;
+    }
+
+    return preg_match('~\bforeign\s+key\s*\(|\breferences\s+[a-z_][a-z0-9_$]*~i', $sql) === 1;
+}
+
 function migrationPolicyViolations(string $path, string $source): array
 {
     $tokens = array_values(array_filter(
@@ -41,6 +83,15 @@ function migrationPolicyViolations(string $path, string $source): array
     $softDeleteMethods = ['softdeletes', 'softdeletestz'];
     $columnMethods = ['timestamp', 'timestamptz', 'datetime', 'datetimetz', 'date', 'string', 'boolean', 'integer', 'biginteger', 'uuid', 'json', 'jsonb'];
     $violations = [];
+
+    if ($package) {
+        foreach ($tokens as $index => $token) {
+            $sql = literalMigrationSql($tokens, $index);
+            if ($sql !== null && literalSqlDefinesForeignKey($sql)) {
+                $violations[] = ['line' => $token[2], 'rule' => 'migration.foreign-key', 'message' => 'Do not define database foreign keys in literal migration SQL.'];
+            }
+        }
+    }
 
     for ($i = 0, $count = count($tokens); $i + 2 < $count; $i++) {
         $operator = $tokens[$i];
