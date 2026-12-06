@@ -32,24 +32,29 @@ use Filament\FilamentServiceProvider;
 use Filament\Forms\FormsServiceProvider;
 use Filament\Notifications\NotificationsServiceProvider;
 use Filament\Schemas\SchemasServiceProvider;
+use Filament\Support\SupportServiceProvider as FilamentSupportServiceProvider;
 use Filament\Tables\TablesServiceProvider;
 
 abstract class FilamentTestCase extends TestCase
 {
     protected function getPackageProviders($app): array
     {
+        return [...parent::getPackageProviders($app), ...self::presentationProviders()];
+    }
+
+    public static function presentationProviders(): array
+    {
         return [
             BladeIconsServiceProvider::class,
             BladeHeroiconsServiceProvider::class,
             LivewireTestingServiceProvider::class,
-            \Filament\Support\SupportServiceProvider::class,
+            FilamentSupportServiceProvider::class,
             ActionsServiceProvider::class,
             SchemasServiceProvider::class,
             FormsServiceProvider::class,
             TablesServiceProvider::class,
             FilamentServiceProvider::class,
             NotificationsServiceProvider::class,
-            ...parent::getPackageProviders($app),
             FilamentEngagementServiceProvider::class,
             FilamentEventsServiceProvider::class,
             FilamentDocsServiceProvider::class,
