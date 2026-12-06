@@ -17,6 +17,9 @@ use AIArmada\Persons\Features\Credentials\Actions\SaveCredentialDefinition;
 use AIArmada\Persons\Features\Credentials\Models\CredentialAssignment;
 use AIArmada\Persons\Features\Credentials\Models\CredentialDefinition;
 use AIArmada\Persons\Features\Identity\Actions\SavePersonName;
+use AIArmada\Persons\Features\Identity\Actions\SyncPersonNamesAction;
+use AIArmada\Persons\Features\Identity\Data\PersonNameData;
+use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Features\Titles\Actions\ReorderTitleAction;
 use AIArmada\Persons\Features\Titles\Actions\SaveTitleIssuer;
 use AIArmada\Persons\Features\Titles\Models\Title;
@@ -26,6 +29,7 @@ use AIArmada\Persons\Features\Titles\Models\TitleIssuer;
 use AIArmada\Persons\Models\Person;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
@@ -597,4 +601,72 @@ it('rejects vetoed title issuer and credential definition persistence', function
 
     expect($savedIssuer->fresh()->issuer_name)->toBe('Board')
         ->and($savedDefinition->fresh()->name)->toBe('CPA');
+});
+
+it('replaces names with one parent persistence and bounded reads while retaining canonical primary ordering', function (): void {
+    $person = Person::factory()->create(['name' => 'Original']);
+    $action = app(SyncPersonNamesAction::class);
+    $action->handle($person, [
+        new PersonNameData(nameType: PersonNameType::Display, fullName: 'Initial One', isPrimary: true),
+        new PersonNameData(nameType: PersonNameType::Display, fullName: 'Initial Two', isPrimary: true),
+    ], 'en');
+    $retained = $person->names()->where('full_name', 'Initial One')->sole();
+    $saved = 0;
+    Person::saved(static function (Person $record) use ($person, &$saved): void {
+        if ($record->is($person)) {
+            $saved++;
+        }
+    });
+    $rows = [
+        new PersonNameData(id: $retained->id, nameType: PersonNameType::Display, fullName: 'Retained Name', isPrimary: true),
+        ...array_map(static fn (int $index): PersonNameData => new PersonNameData(
+            nameType: PersonNameType::Display,
+            fullName: 'Replacement ' . $index,
+            isPrimary: $index === 7,
+        ), range(1, 7)),
+    ];
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $action->handle($person, $rows, 'en');
+        $reads = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query['query'])), 'select'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($saved)->toBe(1)
+        ->and(count($reads))->toBeLessThanOrEqual(10)
+        ->and($person->names()->count())->toBe(8)
+        ->and($retained->fresh()?->full_name)->toBe('Retained Name')
+        ->and($retained->fresh()?->is_primary)->toBeFalse()
+        ->and($person->names()->where('is_primary', true)->sole()->full_name)->toBe('Replacement 7')
+        ->and($person->fresh()?->searchable_name)->toContain('replacement 7')
+        ->and($person->fresh()?->searchable_name)->not->toContain('initial two');
+});
+
+it('rolls back all replacement names when a child or the final parent save is vetoed', function (): void {
+    $person = Person::factory()->create(['name' => 'Original']);
+    $action = app(SyncPersonNamesAction::class);
+    $action->handle($person, [new PersonNameData(nameType: PersonNameType::Display, fullName: 'Original Alias', isPrimary: true)], 'en');
+    $original = $person->names()->sole();
+    $searchable = $person->fresh()?->searchable_name;
+
+    PersonName::saving(static fn (PersonName $name): ?bool => $name->full_name === 'Vetoed Child' ? false : null);
+    expect(fn () => $action->handle($person, [
+        new PersonNameData(nameType: PersonNameType::Display, fullName: 'First Replacement', isPrimary: true),
+        new PersonNameData(nameType: PersonNameType::Display, fullName: 'Vetoed Child'),
+    ], 'en'))->toThrow(RuntimeException::class, 'Person name persistence was cancelled.')
+        ->and($person->names()->sole()->id)->toBe($original->id)
+        ->and($person->names()->sole()->is_primary)->toBeTrue()
+        ->and($person->fresh()?->searchable_name)->toBe($searchable);
+
+    Person::saving(static fn (Person $record): ?bool => $record->is($person) ? false : null);
+    expect(fn () => $action->handle($person, [new PersonNameData(nameType: PersonNameType::Display, fullName: 'New Alias', isPrimary: true)], 'en'))
+        ->toThrow(RuntimeException::class, 'Person persistence was cancelled.')
+        ->and($person->names()->sole()->id)->toBe($original->id)
+        ->and($person->names()->sole()->is_primary)->toBeTrue()
+        ->and($person->fresh()?->searchable_name)->toBe($searchable);
 });
