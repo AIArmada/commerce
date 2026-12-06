@@ -239,7 +239,8 @@ final class PostalCsvSamples
         $stubSource = self::seedStubAreas($country, $countryCode, $codesPath, $linksPath, $sample);
         $source = new CsvPostalCodeSource($countryCode, $codesPath, $linksPath, $stubSource);
 
-        $result = app(PostalCodeImporter::class)->execute(new PostalCsvCodeSampledSource($source, $sample));
+        $sampledSource = new PostalCsvCodeSampledSource($source, $sample);
+        $result = app(PostalCodeImporter::class)->execute($sampledSource);
 
         $failureSample = array_slice(array_map(
             static fn ($failure): string => "[{$failure->code}] {$failure->reason}",
@@ -254,7 +255,7 @@ final class PostalCsvSamples
         $expectedPrimaries = [];
         $expectedLinked = [];
 
-        foreach ((new PostalCsvCodeSampledSource($source, $sample))->postalCodes() as $item) {
+        foreach ($sampledSource->postalCodes() as $item) {
             if ($item->areaSourceId === null) {
                 continue;
             }
