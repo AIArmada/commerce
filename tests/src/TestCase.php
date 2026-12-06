@@ -448,90 +448,16 @@ abstract class TestCase extends Orchestra
         $this->loadMigrationsFrom(__DIR__ . '/../../packages/seating/database/migrations');
         $this->loadMigrationsFrom(__DIR__ . '/../../packages/ticketing/database/migrations');
         $this->loadMigrationsFrom(__DIR__ . '/../../packages/links/database/migrations');
+
+        $this->defineFixtureMigrations();
     }
 
-    protected function resetUsers(): void
+    protected function defineFixtureMigrations(): void
     {
-        Schema::dropIfExists('users');
-        Schema::create('users', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('password');
-            $table->timestamps();
-        });
-    }
-
-    protected function resetPermissions(): void
-    {
-        Schema::dropIfExists('role_has_permissions');
-        Schema::dropIfExists('model_has_roles');
-        Schema::dropIfExists('model_has_permissions');
-        Schema::dropIfExists('roles');
-        Schema::dropIfExists('permissions');
-
-        Schema::create('permissions', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->string('guard_name');
-            $table->timestamps();
-
-            $table->unique(['name', 'guard_name']);
-        });
-
-        Schema::create('roles', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            if (config('permission.teams')) {
-                $table->uuid('team_id')->nullable();
-                $table->index('team_id', 'roles_team_foreign_key_index');
-            }
-            $table->string('name');
-            $table->string('guard_name');
-            $table->timestamps();
-
-            if (config('permission.teams')) {
-                $table->unique(['team_id', 'name', 'guard_name']);
-            } else {
-                $table->unique(['name', 'guard_name']);
-            }
-        });
-
-        Schema::create('model_has_permissions', function (Blueprint $table): void {
-            $table->uuid('permission_id');
-            $table->string('model_type');
-            $table->uuid('model_id');
-
-            $table->index(['model_id', 'model_type'], 'model_has_permissions_model_id_model_type_index');
-            if (config('permission.teams')) {
-                $table->uuid('team_id')->nullable();
-                $table->index('team_id', 'model_has_permissions_team_foreign_key_index');
-                $table->unique(['team_id', 'permission_id', 'model_id', 'model_type'], 'model_has_permissions_team_permission_model_type_unique');
-            } else {
-                $table->primary(['permission_id', 'model_id', 'model_type'], 'model_has_permissions_permission_model_type_primary');
-            }
-        });
-
-        Schema::create('model_has_roles', function (Blueprint $table): void {
-            $table->uuid('role_id');
-            $table->string('model_type');
-            $table->uuid('model_id');
-
-            $table->index(['model_id', 'model_type'], 'model_has_roles_model_id_model_type_index');
-            if (config('permission.teams')) {
-                $table->uuid('team_id')->nullable();
-                $table->index('team_id', 'model_has_roles_team_foreign_key_index');
-                $table->unique(['team_id', 'role_id', 'model_id', 'model_type'], 'model_has_roles_team_role_model_type_unique');
-            } else {
-                $table->primary(['role_id', 'model_id', 'model_type'], 'model_has_roles_role_model_type_primary');
-            }
-        });
-
-        Schema::create('role_has_permissions', function (Blueprint $table): void {
-            $table->uuid('permission_id');
-            $table->uuid('role_id');
-
-            $table->primary(['permission_id', 'role_id'], 'role_has_permissions_permission_id_role_id_primary');
-        });
+        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations/fixtures/users');
+        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations/fixtures/permissions');
+        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations/fixtures/products');
+        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations/fixtures/commerce');
     }
 
     protected function resetUuidTestOwners(): void
@@ -540,78 +466,6 @@ abstract class TestCase extends Orchestra
         Schema::create('test_owners', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name');
-            $table->timestamps();
-        });
-    }
-
-    protected function setUpDatabase(): void
-    {
-        Schema::dropIfExists('media');
-        Schema::create('media', function (Blueprint $table): void {
-            $table->id();
-            $table->morphs('model');
-            $table->uuid()->nullable()->unique();
-            $table->string('collection_name');
-            $table->string('name');
-            $table->string('file_name');
-            $table->string('mime_type')->nullable();
-            $table->string('disk');
-            $table->string('conversions_disk')->nullable();
-            $table->unsignedBigInteger('size');
-            $table->jsonb('manipulations');
-            $table->jsonb('custom_properties');
-            $table->jsonb('generated_conversions');
-            $table->jsonb('responsive_images');
-            $table->unsignedInteger('order_column')->nullable()->index();
-            $table->nullableTimestamps();
-        });
-
-        $this->resetUsers();
-
-        Schema::create('notifications', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('type');
-            $table->uuidMorphs('notifiable');
-            $table->jsonb('data');
-            $table->timestamp('read_at')->nullable();
-            $table->timestamps();
-        });
-
-        $this->resetPermissions();
-
-        Schema::dropIfExists('test_products');
-        Schema::create('test_products', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->timestamps();
-        });
-
-        if (! Schema::hasTable('tags')) {
-            Schema::create('tags', function (Blueprint $table): void {
-                $table->id();
-                $table->jsonb('name');
-                $table->jsonb('slug');
-                $table->string('type')->nullable();
-                $table->integer('order_column')->nullable();
-                $table->timestamps();
-            });
-        }
-
-        if (! Schema::hasTable('taggables')) {
-            Schema::create('taggables', function (Blueprint $table): void {
-                $table->foreignId('tag_id');
-                $table->morphs('taggable');
-                $table->unique(['tag_id', 'taggable_id', 'taggable_type']);
-            });
-        }
-
-        Schema::create('test_models', function (Blueprint $table): void {
-            $table->id();
-            $table->timestamps();
-        });
-
-        Schema::create('test_owners', function (Blueprint $table): void {
-            $table->id();
             $table->timestamps();
         });
     }

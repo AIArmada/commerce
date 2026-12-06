@@ -79,6 +79,8 @@ abstract class PackageDatabaseTestCase extends TestCase
         foreach (static::PACKAGES as $package) {
             $this->loadMigrationsFrom(__DIR__ . '/../../packages/' . $package . '/database/migrations');
         }
+
+        $this->defineFixtureMigrations();
     }
 
     protected function registerOrdersFeatures(): void

@@ -11,8 +11,6 @@ use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Spatie\LaravelData\LaravelDataServiceProvider;
 use Spatie\LaravelSettings\LaravelSettingsServiceProvider;
 
@@ -47,6 +45,8 @@ abstract class ChipDatabaseTestCase extends ChipContainerTestCase
     protected function defineDatabaseMigrations(): void
     {
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/chip/database/migrations');
+
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/users');
     }
 
     protected function setUp(): void
@@ -56,17 +56,5 @@ abstract class ChipDatabaseTestCase extends ChipContainerTestCase
         Model::reguard();
 
         app()->instance(OwnerResolverInterface::class, new LazyDefaultOwnerResolver);
-    }
-
-    protected function setUpDatabase(): void
-    {
-        Schema::dropIfExists('users');
-        Schema::create('users', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('password');
-            $table->timestamps();
-        });
     }
 }
