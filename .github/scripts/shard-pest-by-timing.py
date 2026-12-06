@@ -74,6 +74,28 @@ def select(path, index, total, roots):
         loads[bucket] += weight(name)
     return sorted(bins[index - 1])
 
+ 
+def configuration(output, files):
+    # ParaTest accepts one path; use explicit PHPUnit file entries to preserve
+    # the shard without relying on positional argument support.
+    ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
+    tree = ET.parse("phpunit.xml")
+    root = tree.getroot()
+    suites = root.find("testsuites")
+    if suites is None or len(suites) != 1:
+        raise ValueError("Review sharding for the changed PHPUnit suite configuration")
+    suite = suites[0]
+    if len(suite) != 1 or suite[0].tag != "directory" or suite[0].text != "tests/src" or suite[0].attrib:
+        raise ValueError("Review sharding for the changed PHPUnit test discovery configuration")
+    if not files or len(files) != len(set(files)):
+        raise ValueError("Empty or duplicate shard file list")
+    suite.remove(suite[0])
+    for file in files:
+        if normalize(file) != file or not Path(file).is_file():
+            raise ValueError(f"Invalid shard path: {file}")
+        ET.SubElement(suite, "file").text = file
+    tree.write(output, encoding="utf-8", xml_declaration=True)
+
 
 if __name__ == "__main__":
     command, path, *args = sys.argv[1:]
@@ -82,5 +104,7 @@ if __name__ == "__main__":
     elif command == "select" and len(args) == 3:
         for file in select(Path(path), int(args[0]), int(args[1]), args[2]):
             print(file)
+    elif command == "configuration" and not args:
+        configuration(Path(path), sys.stdin.read().splitlines())
     else:
-        raise SystemExit("Usage: merge TIMINGS GLOB | select TIMINGS INDEX TOTAL ROOTS")
+        raise SystemExit("Usage: merge TIMINGS GLOB | select TIMINGS INDEX TOTAL ROOTS | configuration OUTPUT")
