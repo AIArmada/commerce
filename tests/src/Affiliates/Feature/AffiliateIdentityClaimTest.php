@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 function identityTestAffiliate(string $code): Affiliate
 {
@@ -190,4 +191,40 @@ test('the affiliate identity seal is permanent after claim revocation', function
     expect($affiliate->refresh()->identity_sealed_at->equalTo($seal))->toBeTrue();
     expect(fn () => $affiliate->forceFill(['identity_sealed_at' => null])->save())
         ->toThrow(LogicException::class, 'identity seal is permanent');
+});
+
+test('claim rolls back when any identity transition is vetoed', function (string $model): void {
+    $affiliate = identityTestAffiliate('IDENT-VETO');
+    [$type, $id] = identityTestClaimant();
+    $credential = app(IssueActivityCredential::class)->run($affiliate);
+    $capability = app(IssueOwnershipCapability::class)->run($affiliate);
+
+    Event::listen('eloquent.saving: ' . $model, static fn (): bool => false);
+
+    expect(fn () => app(ClaimAffiliateIdentity::class)->run($capability['plaintext_secret'], $type, $id, true))
+        ->toThrow(RuntimeException::class);
+
+    expect($affiliate->refresh()->identity_sealed_at)->toBeNull()
+        ->and(AffiliateClaim::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse()
+        ->and($capability['capability']->refresh()->status)->toBe('active')
+        ->and($capability['capability']->consumed_at)->toBeNull()
+        ->and($credential['credential']->refresh()->status)->toBe('active')
+        ->and($credential['credential']->revoked_at)->toBeNull();
+})->with([Affiliate::class, AffiliateClaim::class, AffiliateOwnershipCapability::class]);
+
+test('a superseded ownership capability cannot replay a successful claim', function (): void {
+    $affiliate = identityTestAffiliate('IDENT-SUPERSEDED');
+    [$type, $id] = identityTestClaimant();
+    $expired = app(IssueOwnershipCapability::class)->run($affiliate, [
+        'expires_at' => CarbonImmutable::now()->subMinute(),
+    ]);
+    $valid = app(IssueOwnershipCapability::class)->run($affiliate);
+    $claim = app(ClaimAffiliateIdentity::class)->run($valid['plaintext_secret'], $type, $id, true);
+
+    expect(fn () => app(ClaimAffiliateIdentity::class)->run($expired['plaintext_secret'], $type, $id, true))
+        ->toThrow(SealedIdentityException::class);
+
+    expect(app(ClaimAffiliateIdentity::class)->run($valid['plaintext_secret'], $type, $id, true)->getKey())
+        ->toBe($claim->getKey())
+        ->and(AffiliateClaim::query()->where('affiliate_id', $affiliate->getKey())->count())->toBe(1);
 });

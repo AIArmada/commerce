@@ -12,6 +12,8 @@ use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Claim an affiliate identity by presenting the one-time ownership
@@ -28,7 +30,7 @@ final class ClaimAffiliateIdentity
     use AsAction;
 
     public function handle(
-        string $capabilityVerifier,
+        #[SensitiveParameter] string $capabilityVerifier,
         string $claimantType,
         string | int $claimantId,
         bool $authorizationAssertion,
@@ -42,8 +44,9 @@ final class ClaimAffiliateIdentity
         }
 
         return (new Affiliate)->getConnection()->transaction(function () use ($capabilityVerifier, $claimantType, $claimantId): AffiliateClaim {
+            $verifierHash = hash('sha256', $capabilityVerifier);
             $capability = AffiliateOwnershipCapability::query()
-                ->where('verifier_hash', hash('sha256', $capabilityVerifier))
+                ->where('verifier_hash', $verifierHash)
                 ->first();
 
             if (! $capability instanceof AffiliateOwnershipCapability) {
@@ -53,6 +56,13 @@ final class ClaimAffiliateIdentity
             $affiliate = Affiliate::query()->lockForUpdate()->findOrFail($capability->affiliate_id);
             $capability = AffiliateOwnershipCapability::query()->lockForUpdate()->whereKey($capability->getKey())->firstOrFail();
 
+            if ($capability->affiliate_id !== (string) $affiliate->getKey()
+                || $capability->owner_type !== $affiliate->owner_type
+                || $capability->owner_id !== $affiliate->owner_id
+                || ! hash_equals($capability->verifier_hash, $verifierHash)) {
+                throw new InvalidArgumentException('Ownership capability does not match the locked affiliate.');
+            }
+
             $existing = AffiliateClaim::query()
                 ->where('affiliate_id', $affiliate->getKey())
                 ->lockForUpdate()
@@ -60,10 +70,16 @@ final class ClaimAffiliateIdentity
 
             if ($existing instanceof AffiliateClaim) {
                 if ($existing->isActive() && $existing->belongsToClaimant($claimantType, $claimantId)
+                    && $existing->owner_type === $affiliate->owner_type
+                    && $existing->owner_id === $affiliate->owner_id
                     && hash_equals((string) $existing->capability_verifier_hash, $capability->verifier_hash)) {
                     return $existing;
                 }
 
+                throw SealedIdentityException::forAffiliate((string) $affiliate->getKey());
+            }
+
+            if ($affiliate->identity_sealed_at !== null) {
                 throw SealedIdentityException::forAffiliate((string) $affiliate->getKey());
             }
 
@@ -81,11 +97,11 @@ final class ClaimAffiliateIdentity
                 throw new InvalidArgumentException('Ownership capability is expired.');
             }
 
-            // Updating the locked row makes stale PostgreSQL snapshots fail
-            // with a serialization error before activity can acquire its lock.
-            $affiliate->forceFill(['identity_sealed_at' => $now])->save();
+            if (! $affiliate->forceFill(['identity_sealed_at' => $now])->save()) {
+                throw new RuntimeException('Affiliate identity seal was not persisted.');
+            }
 
-            $claim = AffiliateClaim::query()->create([
+            $claim = new AffiliateClaim([
                 'affiliate_id' => $affiliate->getKey(),
                 'owner_type' => $affiliate->owner_type,
                 'owner_id' => $affiliate->owner_id,
@@ -96,7 +112,13 @@ final class ClaimAffiliateIdentity
                 'claimed_at' => $now,
             ]);
 
-            $capability->forceFill(['status' => 'consumed', 'consumed_at' => $now])->save();
+            if (! $claim->save()) {
+                throw new RuntimeException('Affiliate identity claim was not persisted.');
+            }
+
+            if (! $capability->forceFill(['status' => 'consumed', 'consumed_at' => $now])->save()) {
+                throw new RuntimeException('Ownership capability consumption was not persisted.');
+            }
 
             AffiliateCredential::query()
                 ->where('affiliate_id', $affiliate->getKey())

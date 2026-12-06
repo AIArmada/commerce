@@ -8,3 +8,11 @@ Temporary tracking for the complete implementation contract in this branch's pul
 - Dependency synchronization: pending
 
 Record exact SHAs, source evidence, test counts, query budgets, CI links and unresolved blockers here or in the PR description; do not duplicate previous work.
+
+## Wave 6 batch 1 — identity claim integrity
+
+- Reviewed exact initial head `d8c7306b10305a4c8a530eef5bef1c3375c5146b`, Identity manifest, ClaimAffiliateIdentity, ManageIdentityProofs, IssueOwnershipCapability, AffiliateClaim, and AffiliateOwnershipCapability. Existing canonical claim writer and immutable one-claim semantics are retained.
+- W6-C2 partial: revalidate locked capability owner/affiliate/verifier; require matching owner on replay; reject presealed identities without a claim; fail atomically on vetoed seal, claim, or consume writes. Sensitive verifier parameter marked. No schema or dependency changes.
+- Added regression cases to `tests/src/Affiliates/Feature/AffiliateIdentityClaimTest.php` for three model-write vetoes and superseded capability replay. Existing identity race tests retained. Tests not executed locally; exact-head CI pending.
+- W6-C1 partial: upstream Identity, Attribution, Conversions, Reporting, Fraud and Rewards Points/Entitlements are existing domain surfaces; downstream currently uses canonical claim and outcome posting but still directly mutates affiliate/credential/link/conversion records in AffiliatesShareTrackingService and lifecycle restoration. No extraction completion claimed.
+- W6-C3/C4 and W7-C1/C2/C3 remain open. Synchronize after #100/#19 merge; verify sibling impact and all exact-head gates. No merge authorization.
