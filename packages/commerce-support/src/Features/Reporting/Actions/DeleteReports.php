@@ -5,18 +5,30 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Features\Reporting\Actions;
 
 use AIArmada\CommerceSupport\Features\Reporting\Models\Report;
+use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class DeleteReports
 {
+    public function __construct(private Gate $gate) {}
+
     /** @param list<string> $ids */
-    public function execute(array $ids): int
+    public function execute(array $ids, Model & Authenticatable $actor): int
     {
         $model = app(Report::class);
+        if (! $actor->exists || $actor->getConnection() !== $model->getConnection()) {
+            throw new InvalidArgumentException('The report deletion actor must be persisted on the report database connection.');
+        }
+
         $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
 
-        return $model->getConnection()->transaction(function () use ($model, $ids): int {
+        sort($ids, SORT_STRING);
+
+        return $model->getConnection()->transaction(function () use ($model, $ids, $actor): int {
             $deleted = 0;
 
             foreach (array_chunk($ids, 100) as $batch) {
@@ -28,6 +40,8 @@ final readonly class DeleteReports
                     if (! $report instanceof Report) {
                         continue;
                     }
+
+                    $this->gate->forUser($actor)->authorize('commerce-support.delete-report', $report);
 
                     if ($report->delete() !== true) {
                         throw new RuntimeException('Report deletion was rejected.');
