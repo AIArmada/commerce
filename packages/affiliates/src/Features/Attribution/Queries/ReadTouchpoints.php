@@ -7,12 +7,28 @@ namespace AIArmada\Affiliates\Features\Attribution\Queries;
 use AIArmada\Affiliates\Data\AttributionTouch;
 use AIArmada\Affiliates\Features\Attribution\Api\TouchpointReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateMetadataSelectionReader;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 final readonly class ReadTouchpoints implements TouchpointReader
 {
+    /**
+     * @param  list<array<string, mixed>>  $selections
+     * @return Builder<AffiliateTouchpoint>
+     */
+    public function globalSelected(string $type, array $selections): Builder
+    {
+        $touchpoint = new AffiliateTouchpoint;
+        $ids = app(AffiliateMetadataSelectionReader::class)->globalMatchingIdsQuery($selections, spl_object_id($touchpoint->getConnection()), $touchpoint->getTable());
+
+        return AffiliateTouchpoint::query()->withoutOwnerScope()->useWritePdo()
+            ->where($touchpoint->qualifyColumn('touchpoint_type'), $type)
+            ->whereIn($touchpoint->qualifyColumn('affiliate_id'), $ids);
+    }
+
     public function distributionTouches(string $attributionId): array
     {
         return array_values(AffiliateTouchpoint::query()->forOwner()

@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use LogicException;
@@ -29,6 +30,32 @@ final readonly class ReadAttributions implements AttributionLookup
     public function findBrowserLanding(string $id, string $visitorKey, array $selections, bool $lock = false): ?AffiliateAttribution
     {
         return $visitorKey === '' ? null : $this->selectedLanding($id, $selections, $visitorKey, $lock);
+    }
+
+    /** @param  list<array<string, mixed>>  $selections */
+    public function findSelectedLanding(string $id, string $linkId, array $selections): ?AffiliateAttribution
+    {
+        $landing = $this->selectedLanding($id, $selections, null, false);
+
+        return $landing !== null && $landing->affiliate_link_id === $linkId ? $landing : null;
+    }
+
+    public function findGlobalActiveCookie(string $cookieValue): ?AffiliateAttribution
+    {
+        if (! OwnerContext::isExplicitGlobal()) {
+            throw new AuthorizationException('Cross-owner cookie discovery requires explicit global context.');
+        }
+
+        if ($cookieValue === '' || mb_strlen($cookieValue) > 120 || str_contains($cookieValue, "\0")) {
+            return null;
+        }
+
+        return AffiliateAttribution::query()->withoutOwnerScope()->useWritePdo()
+            ->where('cookie_value', $cookieValue)
+            ->active()
+            ->orderByDesc('last_cookie_seen_at')
+            ->orderByDesc('id')
+            ->first();
     }
 
     /** @param  list<array<string, mixed>>  $selections */

@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAffiliateActivityMetrics;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadTouchpoints;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadTrackingLinks;
 use AIArmada\Affiliates\Features\Identity\Actions\ClaimAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
@@ -432,6 +433,11 @@ test('metadata identity reads exclude foreign and revoked claims even with owner
             $metrics->distinctVisitors($ids, $at->subDay(), $at->addDay()),
         ];
 
+        $touchpoints = app(ReadTouchpoints::class);
+        expect(fn () => OwnerContext::withOwner($owner, fn () => $touchpoints->globalSelected('visit', [$metadata])->count()))
+            ->toThrow(AuthorizationException::class)
+            ->and(OwnerContext::withOwner(null, fn () => $touchpoints->globalSelected('visit', [$metadata])->count()))->toBe(4);
+
         expect(OwnerContext::withOwner($owner, $read))->toBe([['visit' => 2], 2])
             ->and(OwnerContext::withOwner($other, $read))->toBe([['visit' => 1], 1])
             ->and(OwnerContext::withOwner(null, $read))->toBe([['visit' => 4], 4]);
@@ -505,10 +511,15 @@ test('global token and landing reads require explicit authority and exact profil
         OwnerContext::withOwner(null, function () use ($links, $landings, $metadata, $linkId, $landingId, $forgedId): void {
             expect($links->findByGlobalToken('marked-token', [$metadata])?->getKey())->toBe($linkId)
                 ->and($links->findByGlobalToken('other-token', [$metadata]))->toBeNull()
+                ->and($links->findByGlobalId($linkId, [$metadata])?->getKey())->toBe($linkId)
+                ->and($links->findByGlobalId($linkId, [['selected' => false]]))->toBeNull()
                 ->and($links->tokenExistsGlobally('other-token'))->toBeTrue()
                 ->and($links->tokenExistsGlobally('missing-token'))->toBeFalse()
                 ->and($landings->findBrowserLanding($landingId, 'exact-browser', [$metadata])?->getKey())->toBe($landingId)
                 ->and($landings->findBrowserLanding($landingId, 'other-browser', [$metadata]))->toBeNull()
+                ->and($landings->findSelectedLanding($landingId, $linkId, [$metadata])?->getKey())->toBe($landingId)
+                ->and($landings->findSelectedLanding($landingId, (string) Str::uuid(), [$metadata]))->toBeNull()
+                ->and($landings->findSelectedLanding($forgedId, $linkId, [$metadata]))->toBeNull()
                 ->and($landings->findBrowserLanding($forgedId, 'exact-browser', [$metadata]))->toBeNull()
                 ->and($landings->findBrowserLanding($landingId, 'exact-browser', [['selected' => false]]))->toBeNull();
 

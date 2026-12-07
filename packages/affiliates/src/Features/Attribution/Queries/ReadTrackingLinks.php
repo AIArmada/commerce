@@ -32,6 +32,18 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
             ->first();
     }
 
+    /** @param  list<array<string, mixed>>  $selections */
+    public function findByGlobalId(string $id, array $selections): ?AffiliateLink
+    {
+        $link = new AffiliateLink;
+        $ids = app(AffiliateMetadataSelectionReader::class)->globalMatchingIdsQuery($selections, spl_object_id($link->getConnection()));
+
+        return Str::isUuid($id) ? AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->whereKey($id)
+            ->whereIn('affiliate_id', $ids)
+            ->first() : null;
+    }
+
     public function tokenExistsGlobally(string $token): bool
     {
         if (! OwnerContext::isExplicitGlobal()) {
