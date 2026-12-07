@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Exceptions\SealedIdentityException;
 use AIArmada\Affiliates\Features\Identity\Actions\ClaimAffiliateIdentity;
+use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueActivityCredential;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueOwnershipCapability;
 use AIArmada\Affiliates\Features\Identity\Actions\RevalidateIdentitySeal;
+use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
+use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -166,3 +170,72 @@ test('repeatable read activity retries after a concurrent identity claim', funct
         app(RevalidateIdentitySeal::class)->run($lockedAffiliate, $credential);
     }))->toThrow(SealedIdentityException::class);
 });
+
+test('credential activity and claim serialize in either lock order', function (bool $claimFirst): void {
+    $this->useEngine();
+
+    $issued = OwnerContext::withOwner(null, fn () => app(CreateGlobalAffiliateIdentity::class)->handle(new GlobalAffiliateIdentityData(
+        'RACE-ORDER-' . Str::upper(Str::random(8)),
+        'Race Identity',
+        'internal_activity',
+        [],
+        7,
+        14,
+    )));
+    [$type, $id] = raceIdentityClaimant('race-order-' . uniqid() . '@example.com');
+    $touch = fn (): bool => OwnerContext::withOwner(null, fn (): bool => app(TouchActivityCredential::class)->handle(
+        $issued->affiliateId,
+        $issued->activityCredential->plaintextSecret,
+    ));
+    $claim = fn (): string => OwnerContext::withOwner(null, fn (): string => (string) app(ClaimAffiliateIdentity::class)->handle(
+        $issued->ownershipCapability->plaintextSecret,
+        $type,
+        $id,
+        true,
+    )->getKey());
+    $await = static function (string $path): void {
+        $deadline = microtime(true) + 15;
+
+        while (! is_file($path)) {
+            if (microtime(true) > $deadline) {
+                throw new RuntimeException('Identity race barrier timed out.');
+            }
+
+            usleep(1000);
+        }
+    };
+
+    $first = $claimFirst ? $claim : $touch;
+    $second = $claimFirst ? $touch : $claim;
+
+    $results = EngineRace::run([
+        'first' => function (string $workdir) use ($first, $await, $issued): string | bool {
+            return OwnerContext::withOwner(null, fn (): string | bool => DB::transaction(function () use ($workdir, $first, $await, $issued): string | bool {
+                Affiliate::query()->globalOnly()->whereKey($issued->affiliateId)->lockForUpdate()->firstOrFail();
+                file_put_contents($workdir . '/locked', '1');
+                $await($workdir . '/contender');
+
+                return $first();
+            }));
+        },
+        'second' => function (string $workdir) use ($second, $await): string | bool {
+            $await($workdir . '/locked');
+            file_put_contents($workdir . '/contender', '1');
+
+            return $second();
+        },
+    ]);
+
+    $credential = AffiliateCredential::query()->globalOnly()->findOrFail($issued->activityCredential->id);
+    $storedClaim = AffiliateClaim::query()->globalOnly()->where('affiliate_id', $issued->affiliateId)->sole();
+
+    expect($results[$claimFirst ? 'first' : 'second'])->toBe((string) $storedClaim->getKey())
+        ->and($results[$claimFirst ? 'second' : 'first'])->toBe(! $claimFirst)
+        ->and($credential->status)->toBe('revoked')
+        ->and($credential->revoked_at)->not->toBeNull()
+        ->and($credential->last_used_at !== null)->toBe(! $claimFirst)
+        ->and($touch())->toBeFalse();
+})->with([
+    'claim first' => true,
+    'activity first' => false,
+]);
