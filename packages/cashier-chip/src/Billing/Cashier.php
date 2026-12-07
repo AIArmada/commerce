@@ -236,6 +236,8 @@ final class Cashier
      */
     public static function restoreOctaneDefaults(): void
     {
+        static::unfake();
+
         if (self::$octaneDefaults['remembered'] !== true) {
             return;
         }
@@ -246,7 +248,6 @@ final class Cashier
         static::useCustomerModel(self::$octaneDefaults['customerModel']);
         static::useSubscriptionModel(self::$octaneDefaults['subscriptionModel']);
         static::useSubscriptionItemModel(self::$octaneDefaults['subscriptionItemModel']);
-        static::unfake();
     }
 
     public static function maximumAmount(): int
