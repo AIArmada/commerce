@@ -62,7 +62,7 @@ final readonly class ReverseTicketAffiliateCommissionAction
             }
         }
 
-        return $connection->transaction(function () use ($registrationId, $reason, $expectedConversionId, $expectedOrderId, $connection): TicketCommissionReversalResult {
+        return $connection->transaction(function () use ($registrationId, $reason, $expectedConversionId, $expectedOrderId, $connection, $class): TicketCommissionReversalResult {
             $snapshot = $this->registrations->lockOrderLinks([$registrationId], spl_object_id($connection))[0] ?? null;
 
             if ($snapshot === null) {
@@ -123,7 +123,7 @@ final readonly class ReverseTicketAffiliateCommissionAction
 
             $externalReference = sprintf('ticket:%s:registration:%s', $orderId, $registrationId);
 
-            return OwnerContext::withOwner($owner, function () use ($profile, $affiliateId, $attributionId, $programId, $orderId, $registrationId, $lineIds, $externalReference, $expectedConversionId, $reason): TicketCommissionReversalResult {
+            return OwnerContext::withOwner($owner, function () use ($profile, $affiliateId, $attributionId, $programId, $orderId, $registrationId, $lineIds, $externalReference, $expectedConversionId, $reason, $class): TicketCommissionReversalResult {
                 $matches = AffiliateConversion::query()
                     ->where('owner_type', $profile->reference->ownerType)
                     ->where('owner_id', $profile->reference->ownerId)
@@ -133,7 +133,10 @@ final readonly class ReverseTicketAffiliateCommissionAction
                     ->where('external_reference', $externalReference)
                     ->where('conversion_type', 'purchase')
                     ->where('origin', 'event_ticket_checkout')
+                    ->where('subject_type', $class)
+                    ->where('subject_key', $registrationId)
                     ->where('subject_id', $registrationId)
+                    ->where('source_ref', $externalReference)
                     ->where('metadata->order_id', $orderId)
                     ->where('metadata->registration_id', $registrationId)
                     ->where('metadata->order_item_id', $lineIds[0])
