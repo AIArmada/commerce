@@ -3,8 +3,12 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Exceptions\SealedIdentityException;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAffiliateActivityMetrics;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadTrackingLinks;
 use AIArmada\Affiliates\Features\Identity\Actions\ClaimAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueActivityCredential;
@@ -431,6 +435,80 @@ test('metadata identity reads exclude foreign and revoked claims even with owner
         expect(OwnerContext::withOwner($owner, $read))->toBe([['visit' => 2], 2])
             ->and(OwnerContext::withOwner($other, $read))->toBe([['visit' => 1], 1])
             ->and(OwnerContext::withOwner(null, $read))->toBe([['visit' => 4], 4]);
+    } finally {
+        config(['affiliates.owner.enabled' => $enabled]);
+    }
+});
+
+test('global token and landing reads require explicit authority and exact profile provenance', function (): void {
+    [$type, $id] = identityTestClaimant();
+    [$otherType, $otherId] = identityTestClaimant();
+    $owner = OwnerContext::fromTypeAndIdOrFail($type, $id);
+    $metadata = ['selected' => true];
+    $affiliate = OwnerContext::withOwner($owner, function () use ($owner, $metadata): Affiliate {
+        $profile = createTestAffiliate(['code' => 'TOKEN-OWNED', 'metadata' => $metadata]);
+        $profile->assignOwner($owner);
+        $profile->saveOrFail();
+
+        return $profile;
+    });
+    $unmarked = OwnerContext::withOwner(null, fn (): Affiliate => createTestAffiliate(['code' => 'TOKEN-UNMARKED']));
+    $linkTable = (new AffiliateLink)->getTable();
+    $landingTable = (new AffiliateAttribution)->getTable();
+    $linkId = (string) Str::uuid();
+
+    foreach ([[$affiliate, $linkId, 'marked-token'], [$unmarked, (string) Str::uuid(), 'other-token']] as [$profile, $key, $token]) {
+        DB::table($linkTable)->insert([
+            'id' => $key,
+            'affiliate_id' => $profile->getKey(),
+            'destination_url' => 'https://example.test/destination',
+            'tracking_url' => 'https://example.test/' . $token,
+            'custom_slug' => $token,
+        ]);
+    }
+
+    $landingId = (string) Str::uuid();
+    $forgedId = (string) Str::uuid();
+
+    foreach ([[$landingId, $type, $id], [$forgedId, $otherType, $otherId]] as [$key, $factType, $factOwner]) {
+        DB::table($landingTable)->insert([
+            'id' => $key,
+            'affiliate_id' => $affiliate->getKey(),
+            'affiliate_code' => $affiliate->code,
+            'affiliate_link_id' => $linkId,
+            'attribution_type' => 'landing',
+            'visitor_key' => 'exact-browser',
+            'owner_type' => $factType,
+            'owner_id' => $factOwner,
+        ]);
+    }
+
+    $links = app(ReadTrackingLinks::class);
+    $landings = app(ReadAttributions::class);
+    $enabled = config('affiliates.owner.enabled');
+    config(['affiliates.owner.enabled' => false]);
+
+    try {
+        expect(fn () => OwnerContext::withOwner($owner, fn () => $links->findByGlobalToken('marked-token', [$metadata])))
+            ->toThrow(AuthorizationException::class)
+            ->and(fn () => OwnerContext::withOwner($owner, fn () => $landings->findBrowserLanding($landingId, 'exact-browser', [$metadata])))
+            ->toThrow(AuthorizationException::class);
+
+        OwnerContext::withOwner(null, function () use ($links, $landings, $metadata, $linkId, $landingId, $forgedId): void {
+            expect($links->findByGlobalToken('marked-token', [$metadata])?->getKey())->toBe($linkId)
+                ->and($links->findByGlobalToken('other-token', [$metadata]))->toBeNull()
+                ->and($links->tokenExistsGlobally('other-token'))->toBeTrue()
+                ->and($links->tokenExistsGlobally('missing-token'))->toBeFalse()
+                ->and($landings->findBrowserLanding($landingId, 'exact-browser', [$metadata])?->getKey())->toBe($landingId)
+                ->and($landings->findBrowserLanding($landingId, 'other-browser', [$metadata]))->toBeNull()
+                ->and($landings->findBrowserLanding($forgedId, 'exact-browser', [$metadata]))->toBeNull()
+                ->and($landings->findBrowserLanding($landingId, 'exact-browser', [['selected' => false]]))->toBeNull();
+
+            DB::transaction(function () use ($landings, $landingId, $forgedId, $metadata): void {
+                expect($landings->lockPersistedLanding($landingId, [$metadata])?->getKey())->toBe($landingId)
+                    ->and($landings->lockPersistedLanding($forgedId, [$metadata]))->toBeNull();
+            });
+        });
     } finally {
         config(['affiliates.owner.enabled' => $enabled]);
     }

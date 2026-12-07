@@ -56,3 +56,5 @@ Record exact SHAs, source evidence, test counts, query budgets, CI links and unr
 - Global reporting selection additionally rejects incomplete owner tuples and checks list emptiness without passing an integer-keyed list to the metadata validator.
 
 - W6-C3: added package-owned exact-token and collision reads plus explicit-global persisted landing/browser landing selectors. Landing selectors constrain affiliate ID, metadata and matching owner tuple in one query, require a real transaction for row locks, and use the write connection for browser consistency. No broad consumer scope removal is needed. Host migration and tests pending.
+
+- Added direct package regression for exact marked token lookup, collision-only visibility, browser-key mismatch, forged owner tuple, mismatched metadata, tenant denial, and transactional persisted landing lock. Exact CI pending.
