@@ -79,7 +79,7 @@ final readonly class ManageRecipientInboxLifecycle
 
         foreach ($batch as $row) {
             if ($this->rows->matches($recipient, $row, $config)) {
-                $candidates[(string) $row['id']] ??= $row;
+                $candidates[mb_strtolower((string) $row['id'])] ??= $row;
             }
         }
 
@@ -93,7 +93,7 @@ final readonly class ManageRecipientInboxLifecycle
                 throw new RuntimeException('Recipient inbox restoration conflicts with another recipient.');
             }
 
-            unset($candidates[(string) $inbox->getKey()]);
+            unset($candidates[mb_strtolower((string) $inbox->getKey())]);
         }
 
         foreach ($candidates as $row) {

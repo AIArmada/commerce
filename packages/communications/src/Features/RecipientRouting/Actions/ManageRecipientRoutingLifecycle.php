@@ -74,9 +74,13 @@ final readonly class ManageRecipientRoutingLifecycle
                     continue;
                 }
 
-                $existing = CommunicationDestination::forOwner()->whereKey(array_keys($candidates))->orderBy('id')->lockForUpdate()->pluck('id');
-                foreach ($existing as $id) {
-                    unset($candidates[(string) $id]);
+                $existing = CommunicationDestination::forOwner()->whereKey(array_keys($candidates))->orderBy('id')->lockForUpdate()->get(['id', 'recipient_type', 'recipient_id']);
+                foreach ($existing as $destination) {
+                    if ($destination->recipient_type !== $locked->getMorphClass() || (string) $destination->recipient_id !== (string) $locked->getKey()) {
+                        throw new RuntimeException('Recipient destination restoration conflicts with another recipient.');
+                    }
+
+                    unset($candidates[mb_strtolower((string) $destination->getKey())]);
                 }
 
                 foreach ($candidates as $row) {

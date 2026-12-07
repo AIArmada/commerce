@@ -193,9 +193,10 @@ it('restores validated recipient snapshots under strict mass assignment without 
                 ->and($capture($other))->toBeEmpty();
 
             $routing->restore($recipient, $snapshot);
-            $inboxes->restore($recipient, [...$inboxSnapshot, ...$inboxSnapshot]);
+            $uppercaseInbox = array_replace($inboxSnapshot[0], ['id' => mb_strtoupper((string) $inboxSnapshot[0]['id'])]);
+            $inboxes->restore($recipient, [$uppercaseInbox, ...$inboxSnapshot]);
             $routing->restore($recipient, $snapshot);
-            $inboxes->restore($recipient, $inboxSnapshot);
+            $inboxes->restore($recipient, [$uppercaseInbox]);
 
             expect($preference->fresh()?->locale)->toBe('ms')
                 ->and($destination->fresh()?->recipient_id)->toBe($recipient->getKey())
@@ -321,7 +322,8 @@ it('restores routing destinations with bounded reads and idempotent duplicate ha
         expect($snapshot->destinations)->toHaveCount(20);
         $routing->detach($recipient);
 
-        $duplicate = new RecipientRoutingSnapshot(null, [...$snapshot->destinations, ...$snapshot->destinations]);
+        $uppercase = array_map(static fn (array $row): array => array_replace($row, ['id' => mb_strtoupper((string) $row['id'])]), $snapshot->destinations);
+        $duplicate = new RecipientRoutingSnapshot(null, [...$uppercase, ...$snapshot->destinations]);
         $connection = $recipient->getConnection();
 
         for ($attempt = 0; $attempt < 2; $attempt++) {
@@ -475,5 +477,25 @@ it('rejects a snapshot ID occupied by another recipient without consuming histor
         expect(fn () => app(ManageRecipientInboxLifecycle::class)->restore($recipient, [$snapshot]))
             ->toThrow(RuntimeException::class, 'Recipient inbox restoration conflicts with another recipient.')
             ->and($inbox->fresh()?->recipient_id)->toBe($other->getKey());
+    });
+});
+
+it('rejects a destination snapshot ID occupied by another recipient and rolls back routing restoration', function (): void {
+    $recipient = User::factory()->create();
+    $other = User::factory()->create();
+
+    OwnerContext::withOwner(null, function () use ($recipient, $other): void {
+        $routing = app(ManageRecipientRoutingLifecycle::class);
+        $preference = app(SaveRecipientPreference::class)->upsert($recipient, new RecipientPreferenceKey, new RecipientPreferenceData(locale: 'ms'));
+        $destination = app(SaveRecipientDestination::class)->create($other, ['channel' => 'email', 'address' => 'occupied@example.test']);
+        $snapshot = $routing->snapshot($recipient);
+        $occupied = array_replace($routing->snapshot($other)->destinations[0], ['recipient_id' => $recipient->getKey()]);
+        $routing->detach($recipient);
+
+        expect(fn () => $routing->restore($recipient, new RecipientRoutingSnapshot($snapshot->basePreference, [$occupied])))
+            ->toThrow(RuntimeException::class, 'Recipient destination restoration conflicts with another recipient.')
+            ->and($preference->fresh())->toBeNull()
+            ->and($destination->fresh()?->recipient_id)->toBe($other->getKey())
+            ->and($routing->snapshot($recipient)->destinations)->toBeEmpty();
     });
 });

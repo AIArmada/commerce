@@ -129,7 +129,7 @@ it('resolves maps through a real seatable model class', function (): void {
     ]);
 
     $this->map->forceFill([
-        'seatable_type' => User::class,
+        'seatable_type' => $owner->getMorphClass(),
         'seatable_id' => $owner->id,
     ])->save();
 
