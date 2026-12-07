@@ -145,12 +145,19 @@ jobs:
               - 'tests/Pest.php'
               - 'composer.json'
               - 'composer.lock'
-              - 'packages/*/composer.json'
               - 'phpunit.xml*'
               - 'testbench.yaml'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
               - '.github/scripts/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -413,7 +420,7 @@ jobs:
   dune-architecture:
     name: Dune package architecture
     needs: [changes, dependencies]
-    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && needs.changes.outputs.affected_packages != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -608,7 +615,7 @@ jobs:
   save-pest-timings:
     name: Save Pest timing history
     needs: [tests]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tests.result == 'success'
+    if: always() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.tests.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
