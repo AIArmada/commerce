@@ -120,8 +120,8 @@ final readonly class ManageEventTermAction
 
             if ($source === null || $current->event_taxonomy_id !== $source->id
                 || ($ids !== [] && (! in_array($source->code, $allowedSourceTaxonomies, true) || $target === null
-                    || EventTerm::query()->where('event_taxonomy_id', $target->id)->whereKey($ids)->where('is_active', true)
-                        ->orderBy('id')->lockForUpdate()->pluck('id')->count() !== count($ids)))) {
+                    || count(EventTerm::query()->where('event_taxonomy_id', $target->id)->whereKey($ids)->where('is_active', true)
+                        ->orderBy('id')->lockForUpdate()->pluck('id')->all()) !== count($ids)))) {
                 throw ValidationException::withMessages([$key => 'Select valid taxonomy terms.']);
             }
 

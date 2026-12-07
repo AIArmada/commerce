@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Events\Features\Catalog\Actions\SaveEventSeriesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventReferencesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventSeriesMembershipAction;
@@ -12,6 +13,7 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventSeries;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
+use AIArmada\Events\Features\Catalog\Models\EventSeriesRule;
 use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 
 it('synchronizes explicitly selected content groups without modifying another event scope', function (): void {
@@ -109,4 +111,41 @@ it('leaves restricted links intact when synchronizing or clearing public links',
 
     expect(EventLink::query()->where('event_id', $event->id)->sole()->id)->toBe($private->id)
         ->and($private->refresh()->visibility)->toBe('private');
+});
+
+it('rolls back series deletion when a dependent model vetoes deletion', function (): void {
+    config()->set('events.owner.enabled', false);
+    $series = EventSeries::factory()->create();
+    $item = EventSeriesItem::factory()->create(['event_series_id' => $series->id]);
+    $rule = EventSeriesRule::factory()->create(['event_series_id' => $series->id]);
+
+    EventSeriesRule::deleting(static fn (): bool => false);
+
+    expect(fn () => $series->delete())->toThrow(RuntimeException::class, 'Event series rule deletion was vetoed.');
+
+    expect($series->fresh())->not->toBeNull()
+        ->and($item->fresh())->not->toBeNull()
+        ->and($rule->fresh())->not->toBeNull();
+});
+
+it('persists series attributes through the canonical catalog writer', function (): void {
+    config()->set('events.owner.enabled', false);
+    $action = app(SaveEventSeriesAction::class);
+    $series = $action->handle(new EventSeries, [
+        'title' => 'Canonical series',
+        'slug' => 'canonical-series',
+        'series_type' => 'recurring',
+        'visibility' => 'public',
+        'status' => 'active',
+    ]);
+
+    $updated = $action->handle($series, ['title' => 'Updated series']);
+
+    expect($updated->id)->toBe($series->id)
+        ->and($updated->title)->toBe('Updated series')
+        ->and($updated->slug)->toBe('canonical-series');
+    expect(fn () => $action->handle(new EventSeries, [
+        'title' => 'Duplicate',
+        'slug' => 'canonical-series',
+    ]))->toThrow(Illuminate\Validation\ValidationException::class);
 });

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventSeries;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
@@ -45,18 +45,18 @@ final readonly class SyncEventSeriesMembershipAction
                 'seriesable_type' => $event::class,
                 'seriesable_id' => $scope['event_id'],
             ];
-            $rows = EventSeriesItem::query()->where($key)->orderBy('id')->lockForUpdate()->get();
-            $seriesIds = array_values(array_unique([...$ids, ...$rows->pluck('event_series_id')->all()]));
+            $seriesIds = array_values(array_unique([...$ids, ...EventSeriesItem::query()->where($key)->pluck('event_series_id')->all()]));
             sort($seriesIds, SORT_STRING);
 
-            if (EventSeries::ownerScopeConfig()->enabled) {
-                foreach ($seriesIds as $id) {
-                    OwnerWriteGuard::findOrFailForOwner(EventSeries::class, $id, lockForUpdate: true);
-                }
-            } elseif (count(EventSeries::query()->whereKey($seriesIds)->orderBy('id')->lockForUpdate()->pluck('id')->all()) !== count($seriesIds)) {
+            $lockedSeriesIds = OwnerScopeOverride::withoutIncludeGlobal(
+                fn (): array => EventSeries::query()->whereKey($seriesIds)->orderBy('id')->lockForUpdate()->pluck('id')->all(),
+            );
+
+            if (count($lockedSeriesIds) !== count($seriesIds)) {
                 throw new InvalidArgumentException('One or more event series are unavailable.');
             }
 
+            $rows = EventSeriesItem::query()->where($key)->orderBy('id')->lockForUpdate()->get();
             $retained = [];
 
             foreach ($ids as $position => $id) {

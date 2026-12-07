@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Models;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Events\Data\EventSeriesVisibility;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -57,6 +59,27 @@ class EventSeries extends Model
     {
         static::deleting(function (EventSeries $series): void {
             app(DeleteSeriesDependents::class)->handle($series);
+        });
+    }
+
+    public function delete(): bool
+    {
+        if (! $this->exists) {
+            return false;
+        }
+
+        return $this->getConnection()->transaction(function (): bool {
+            $locked = OwnerScopeOverride::withoutIncludeGlobal(fn () => $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->first());
+
+            if ($locked === null) {
+                return false;
+            }
+
+            if (! parent::delete()) {
+                throw new RuntimeException('Event series deletion was vetoed.');
+            }
+
+            return true;
         });
     }
 
