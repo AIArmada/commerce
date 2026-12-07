@@ -428,9 +428,7 @@ it('serializes event status locks and cancellation in both orderings on PostgreS
 
             foreach ([true, false] as $allocationFirst) {
                 $event = Event::factory()->free()->published()->create();
-                $lock = fn (): array => DB::transaction(fn (): array => $catalog->lockEventStatuses(
-                    [$event->id], spl_object_id(DB::connection()),
-                ));
+                $lock = fn (): array => DB::transaction(fn (): array => $catalog->lockEventStatuses([$event->id], spl_object_id(DB::connection())));
                 $cancel = fn (): int => DB::transaction(fn (): int => Event::query()
                     ->whereKey($event->id)->update(['status' => 'cancelled']));
 
