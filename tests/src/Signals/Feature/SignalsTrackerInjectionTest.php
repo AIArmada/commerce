@@ -28,6 +28,7 @@ it('renders the explicit signals tracker directive into html responses', functio
         'is_active' => true,
     ]);
     $property->assignOwner($owner)->save();
+    config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
 
     $path = '/signals-explicit-' . Str::lower(Str::random(8));
 
@@ -60,6 +61,7 @@ it('escapes tracker attribute values', function (): void {
         'is_active' => true,
     ]);
     $property->assignOwner($owner)->save();
+    config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
 
     $path = '/signals-escaped-attribute-' . Str::lower(Str::random(8));
 
@@ -93,6 +95,7 @@ it('uses the authenticated model email when auth tracking is enabled', function 
         'is_active' => true,
     ]);
     $property->assignOwner($owner)->save();
+    config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
 
     $path = '/signals-auth-tracking-' . Str::lower(Str::random(8));
 
@@ -123,6 +126,7 @@ it('auto injects the tracker into eligible html responses', function (): void {
         'is_active' => true,
     ]);
     $property->assignOwner($owner)->save();
+    config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
 
     $path = '/signals-auto-inject-' . Str::lower(Str::random(8));
 
@@ -153,6 +157,7 @@ it('does not duplicate the tracker when explicit rendering and auto injection ar
         'is_active' => true,
     ]);
     $property->assignOwner($owner)->save();
+    config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
 
     $path = '/signals-dedupe-' . Str::lower(Str::random(8));
 
