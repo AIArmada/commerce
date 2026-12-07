@@ -54,3 +54,5 @@ Record exact SHAs, source evidence, test counts, query budgets, CI links and unr
 - W6-C4: centralized explicit-global metadata profile ID selection and bounded immutable reporting identity projections in Identity. Both refuse missing global context and empty selection; caller controls metadata policy, and results expose only requested identity/display fields. Added tenant-refusal, empty-selection and selected-profile projection tests; host cutover and exact CI pending.
 
 - Global reporting selection additionally rejects incomplete owner tuples and checks list emptiness without passing an integer-keyed list to the metadata validator.
+
+- W6-C3: added package-owned exact-token and collision reads plus explicit-global persisted landing/browser landing selectors. Landing selectors constrain affiliate ID, metadata and matching owner tuple in one query, require a real transaction for row locks, and use the write connection for browser consistency. No broad consumer scope removal is needed. Host migration and tests pending.

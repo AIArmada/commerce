@@ -9,13 +9,38 @@ use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Api\LinkConversionReader;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateMetadataSelectionReader;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use DateTimeImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 use LogicException;
 
 final readonly class ReadTrackingLinks implements TrackingLinkReader
 {
     public function __construct(private LinkConversionReader $conversions) {}
+
+    /** @param  list<array<string, mixed>>  $selections */
+    public function findByGlobalToken(string $token, array $selections): ?AffiliateLink
+    {
+        $link = new AffiliateLink;
+        $ids = app(AffiliateMetadataSelectionReader::class)->globalMatchingIdsQuery($selections, spl_object_id($link->getConnection()));
+
+        return $token === '' ? null : AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->where('custom_slug', $token)
+            ->whereIn('affiliate_id', $ids)
+            ->first();
+    }
+
+    public function tokenExistsGlobally(string $token): bool
+    {
+        if (! OwnerContext::isExplicitGlobal()) {
+            throw new AuthorizationException('Cross-owner token collision checks require explicit global context.');
+        }
+
+        return $token !== '' && AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->where('custom_slug', $token)->exists();
+    }
 
     public function hasRecords(string $affiliateId): bool
     {

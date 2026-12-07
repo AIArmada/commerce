@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Identity\Queries;
 
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateMetadataSelectionReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
@@ -16,8 +17,40 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use InvalidArgumentException;
 use LogicException;
 
-final readonly class ReadAffiliateIdentitiesByMetadata
+final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetadataSelectionReader
 {
+    public function globalMatchingIdsQuery(array $selections, int $connectionIdentity, ?string $factTable = null): QueryBuilder
+    {
+        $affiliate = new Affiliate;
+
+        if ($connectionIdentity !== spl_object_id($affiliate->getConnection())) {
+            throw new LogicException('Affiliate identity selection requires a shared database connection.');
+        }
+
+        $query = $this->globalSelection($selections)->select($affiliate->getQualifiedKeyName());
+
+        if ($factTable !== null) {
+            foreach (['owner_type', 'owner_id'] as $column) {
+                $identityColumn = $affiliate->qualifyColumn($column);
+                $factColumn = $factTable.'.'.$column;
+                $query->where(static function (Builder $match) use ($identityColumn, $factColumn): void {
+                    $match->whereColumn($identityColumn, $factColumn)
+                        ->orWhere(static function (Builder $global) use ($identityColumn, $factColumn): void {
+                            $global->whereNull($identityColumn)->whereNull($factColumn);
+                        });
+                });
+            }
+        }
+
+        return $query->toBase();
+    }
+
+    /** @param  list<array<string, mixed>>  $selections */
+    public function findGlobalMatching(string $id, array $selections): ?Affiliate
+    {
+        return $this->globalSelection($selections)->whereKey($id)->first();
+    }
+
     /**
      * @param  list<array<string, mixed>>  $selections
      * @return list<string>
