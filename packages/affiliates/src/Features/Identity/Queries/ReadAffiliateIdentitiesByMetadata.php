@@ -63,13 +63,22 @@ final readonly class ReadAffiliateIdentitiesByMetadata
             throw new AuthorizationException('Cross-owner profile reporting requires explicit global context.');
         }
 
-        $this->assertMetadata($selections);
+        if ($selections === []) {
+            throw new InvalidArgumentException('An explicit metadata selection is required.');
+        }
 
         foreach ($selections as $metadata) {
             $this->assertMetadata($metadata);
         }
 
         return Affiliate::query()->withoutOwnerScope()
+            ->where(static function (Builder $query): void {
+                $query->where(static function (Builder $global): void {
+                    $global->whereNull('owner_type')->whereNull('owner_id');
+                })->orWhere(static function (Builder $owned): void {
+                    $owned->whereNotNull('owner_type')->whereNotNull('owner_id');
+                });
+            })
             ->where(static function (Builder $query) use ($selections): void {
                 foreach ($selections as $metadata) {
                     $query->orWhereJsonContains('metadata', $metadata);

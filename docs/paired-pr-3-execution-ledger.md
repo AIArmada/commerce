@@ -52,3 +52,5 @@ Record exact SHAs, source evidence, test counts, query budgets, CI links and unr
 - CI 47705703515: all 18 Pest shards passed (including new exact-scope test), Rector, Dune architecture, affiliate PDF and PostgreSQL concurrency/spatial jobs passed; PHPStan flagged two ConnectionInterface::query calls and Pint flagged metadata docblock alignment. Replaced aggregate outer builder creation with the owning model's concrete shared connection and aligned metadata docblocks; exact-head verification pending. Workflow validation was skipped and must be separately checked at final acceptance.
 
 - W6-C4: centralized explicit-global metadata profile ID selection and bounded immutable reporting identity projections in Identity. Both refuse missing global context and empty selection; caller controls metadata policy, and results expose only requested identity/display fields. Added tenant-refusal, empty-selection and selected-profile projection tests; host cutover and exact CI pending.
+
+- Global reporting selection additionally rejects incomplete owner tuples and checks list emptiness without passing an integer-keyed list to the metadata validator.
