@@ -18,12 +18,12 @@ use Illuminate\Support\Str;
 use Spatie\ModelStates\Exceptions\TransitionNotFound;
 
 beforeEach(function (): void {
-    $this->previousMorphMap = Relation::morphMap();
+    $this->originalMorphMap = Relation::morphMap();
     Relation::morphMap(['workshop' => User::class]);
 });
 
 afterEach(function (): void {
-    Relation::morphMap($this->previousMorphMap, false);
+    Relation::morphMap($this->originalMorphMap, false);
 });
 
 it('issues a pass', function (): void {

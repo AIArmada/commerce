@@ -160,6 +160,7 @@ final class AddMemberAction
     private function persist(Model $subject, Model $user, MemberRole $role, ?Model $existingMember): void
     {
         $relation = $this->members->relationForMember($subject, $user);
+        $relation->getRelated()->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
         if ($existingMember !== null && ! $existingMember->is($user)) {
             throw new InvalidArgumentException('The resolved membership does not match the requested user.');

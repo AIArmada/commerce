@@ -20,6 +20,7 @@ use AIArmada\FilamentEvents\Actions\Exporter\EventOccurrenceExporter;
 use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Contracts\EventOccurrenceFormExtension;
 use AIArmada\FilamentEvents\Extensions\ConfiguredFormExtensions;
+use AIArmada\FilamentEvents\Support\EventStatePresentation;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use AIArmada\Ticketing\Data\PricingMode;
 use BackedEnum;
@@ -39,7 +40,6 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Contracts\HasColor;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -90,7 +90,7 @@ final class EventOccurrenceResource extends Resource
                     ->dateTime(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn (mixed $state): string | array | null => $state instanceof HasColor ? $state->getColor() : 'gray'),
+                    ->color(static fn (mixed $state): string => EventStatePresentation::occurrenceColor($state)),
                 Tables\Columns\TextColumn::make('visibility')
                     ->badge()
                     ->color(fn (mixed $state): string => $state === 'hidden' ? 'danger' : 'gray'),
@@ -226,7 +226,7 @@ final class EventOccurrenceResource extends Resource
                     ])->columns(2),
                 Section::make('Status')
                     ->schema([
-                        TextEntry::make('status')->badge(),
+                        TextEntry::make('status')->badge()->color(static fn (mixed $state): string => EventStatePresentation::occurrenceColor($state)),
                         TextEntry::make('visibility')->badge(),
                         TextEntry::make('delivery_mode')->badge(),
                         TextEntry::make('capacity')->numeric(),

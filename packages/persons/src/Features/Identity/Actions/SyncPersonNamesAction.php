@@ -21,55 +21,7 @@ final readonly class SyncPersonNamesAction
     /** @param list<PersonNameData> $rows */
     public function handle(Person $person, array $rows, string $locale): void
     {
-        $locale = $this->locale($locale);
-        $seen = [];
-
-        foreach ($rows as $row) {
-            if ($row->nameType === null || $row->fullName === null) {
-                throw new InvalidArgumentException('Replacement names require a name type and full name.');
-            }
-
-            if ($row->id !== null && isset($seen[$row->id])) {
-                throw new InvalidArgumentException('Duplicate name identifiers are not allowed.');
-            }
-
-            if ($row->id !== null) {
-                $seen[$row->id] = true;
-            }
-        }
-
-        $person->getConnection()->transaction(function () use ($person, $rows, $locale, $seen): void {
-            $this->guard->lockTarget($person, $person->names()->getRelated());
-            $existing = $person->names()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-
-            foreach (array_keys($seen) as $id) {
-                if (! $existing->has($id)) {
-                    throw new InvalidArgumentException('The selected name does not belong to this person.');
-                }
-            }
-
-            foreach ($rows as $row) {
-                $attributes = [
-                    ...$row->attributes(),
-                    'language_code' => $row->languageCode ?? $locale,
-                    'is_primary' => $row->isPrimary ?? false,
-                ];
-
-                $name = $row->id === null ? null : $existing->get($row->id);
-
-                if ($name instanceof PersonName) {
-                    $this->writer->update($person, $name, $attributes);
-                } else {
-                    $this->writer->create($person, $attributes);
-                }
-            }
-
-            foreach ($existing as $name) {
-                if (! isset($seen[$name->id])) {
-                    $this->writer->delete($person, $name);
-                }
-            }
-        });
+        $this->writer->replace($person, $rows, $locale);
     }
 
     public function save(Person $person, PersonNameData $row, string $locale): PersonName

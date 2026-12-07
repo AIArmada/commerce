@@ -7,6 +7,7 @@ use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
 use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 use AIArmada\Commerce\Tests\CashierChip\Fixtures\User;
+use Illuminate\Container\Container;
 
 uses(CashierChipTestCase::class);
 
@@ -36,5 +37,31 @@ it('restores boot-time static configuration between requests', function (): void
         ->and(Cashier::$subscriptionModel)->toBe(Subscription::class)
         ->and(Cashier::$subscriptionItemModel)->toBe(SubscriptionItem::class)
         ->and(Cashier::isFake())->toBeFalse()
+        ->and(Cashier::getFake())->toBeNull();
+});
+
+it('keeps a fake confined to the application that created it', function (): void {
+    $original = Container::getInstance();
+    $fake = Cashier::getFake();
+
+    expect($fake)->not->toBeNull();
+
+    Container::setInstance(new Container);
+
+    try {
+        expect(Cashier::isFake())->toBeFalse()
+            ->and(Cashier::getFake())->toBeNull();
+    } finally {
+        Container::setInstance($original);
+    }
+
+    expect(Cashier::getFake())->toBe($fake);
+});
+
+it('does not restore a fake from an Octane defaults snapshot', function (): void {
+    Cashier::rememberOctaneDefaults();
+    Cashier::restoreOctaneDefaults();
+
+    expect(Cashier::isFake())->toBeFalse()
         ->and(Cashier::getFake())->toBeNull();
 });

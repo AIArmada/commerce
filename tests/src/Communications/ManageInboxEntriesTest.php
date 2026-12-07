@@ -12,6 +12,7 @@ use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 beforeEach(function (): void {
     config()->set('communications.owner.enabled', false);
@@ -57,6 +58,27 @@ test('can create inbox notification via the service', function (): void {
     expect($inbox->family)->toBe(NotificationFamily::EventReminder);
     expect($inbox->priority)->toBe(NotificationPriority::Normal);
     expect($inbox->trigger)->toBe(NotificationTrigger::EventPublished);
+});
+
+test('persists the configured morph alias for a model recipient', function (): void {
+    $originalMorphMap = Relation::morphMap();
+    Relation::morphMap(['inbox_recipient' => User::class], false);
+
+    try {
+        $inbox = $this->service->create(
+            recipient: $this->user,
+            communication: $this->communication,
+            family: NotificationFamily::EventReminder,
+            priority: NotificationPriority::Normal,
+            trigger: NotificationTrigger::EventPublished,
+            title: 'Alias Created',
+        );
+
+        expect($inbox->recipient_type)->toBe('inbox_recipient')
+            ->and($inbox->recipient_id)->toBe($this->user->id);
+    } finally {
+        Relation::morphMap($originalMorphMap, false);
+    }
 });
 
 test('can create inbox notifications from a recipient relation', function (): void {
