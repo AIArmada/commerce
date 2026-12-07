@@ -98,7 +98,14 @@ describe('power feature: private offers and invitations', function (): void {
         );
 
         expect($application->status)->toBe(ApplicationStatus::Pending)
-            ->and($application->invitation_id)->toBe($invitation->getKey());
+            ->and($application->invitation_id)->toBe($invitation->getKey())
+            ->and($invitation->fresh()->accepted_at)->not->toBeNull();
+
+        $other = marketplaceAffiliate();
+        expect(fn () => app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $other->getKey(), null, $invitation->token))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.')
+            ->and(fn () => app(AcceptOfferInvitation::class)->execute($invitation->token, (string) $other->getKey()))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.');
     });
 
     test('revoking an invitation invalidates it', function (): void {
