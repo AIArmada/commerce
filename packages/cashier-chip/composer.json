@@ -39,7 +39,7 @@
         "aiarmada/vouchers": "Optional integration"
     },
     "require-dev": {
-        "nikic/php-parser": "^5"
+        "nikic/php-parser": "^5.10.0"
     },
     "scripts": {
         "arch:boundaries": "@php tools/package-check.php",

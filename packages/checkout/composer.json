@@ -17,8 +17,8 @@
         "aiarmada/pricing": "self.version",
         "aiarmada/products": "self.version",
         "aiarmada/shipping": "self.version",
-        "illuminate/contracts": "^13.40.0",
-        "illuminate/support": "^13.40.0",
+        "illuminate/contracts": "^13.45.0",
+        "illuminate/support": "^13.45.0",
         "spatie/laravel-webhook-client": "^3.7.0"
     },
     "suggest": {
@@ -52,7 +52,7 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "require-dev": {
-        "nikic/php-parser": "^5"
+        "nikic/php-parser": "^5.10.0"
     },
     "scripts": {
         "arch:boundaries": "@php tools/package-check.php",

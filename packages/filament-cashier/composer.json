@@ -22,7 +22,7 @@
   "require": {
     "aiarmada/commerce-support": "self.version",
     "aiarmada/cashier": "self.version",
-    "filament/filament": "^5.11.1",
+    "filament/filament": "^5.12.5",
     "php": "^8.5"
   },
   "suggest": {
@@ -49,7 +49,7 @@
   "minimum-stability": "dev",
   "prefer-stable": true,
   "require-dev": {
-    "nikic/php-parser": "^5"
+    "nikic/php-parser": "^5.10.0"
   },
   "scripts": {
     "arch:boundaries": "@php tools/package-check.php",

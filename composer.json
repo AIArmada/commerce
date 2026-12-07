@@ -16,7 +16,7 @@
         "aiarmada/organizations": "*",
         "aiarmada/referrals": "*",
         "anourvalar/eloquent-serialize": "^1.3.12",
-        "filament/blueprint": "^2.4.1",
+        "filament/blueprint": "^2.4.2",
         "filament/filament": "^5.12.5",
         "filament/spatie-laravel-media-library-plugin": "^5.12.5",
         "filament/spatie-laravel-tags-plugin": "^5.12.5",
