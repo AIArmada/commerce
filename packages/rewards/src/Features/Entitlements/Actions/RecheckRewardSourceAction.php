@@ -13,8 +13,10 @@ use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Entitlements\Persistence\RewardSourceCoordinatorLock;
 use AIArmada\Rewards\Features\Entitlements\Support\RewardSourceJobScope;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
@@ -33,6 +35,18 @@ final readonly class RecheckRewardSourceAction
     ): void {
         RewardSourceJobScope::assertScope($this->systemEnumeration);
 
+        DB::transaction(function () use ($reader, $transition, $invalidate, $keys): void {
+            RewardSourceCoordinatorLock::lockSource($this->businessKey, exclusive: true);
+            $this->recheck($reader, $transition, $invalidate, $keys);
+        }, attempts: 3);
+    }
+
+    private function recheck(
+        RewardSourceFactReader $reader,
+        TransitionRewardAwardAction $transition,
+        InvalidateRewardMilestoneContributionAction $invalidate,
+        ?RewardCorrectionKeySource $keys,
+    ): void {
         $fact = $reader->read($this->businessKey);
 
         if ($fact instanceof RewardSourceFact) {
