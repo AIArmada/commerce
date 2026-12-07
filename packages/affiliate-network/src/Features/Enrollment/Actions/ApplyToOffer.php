@@ -75,6 +75,10 @@ final class ApplyToOffer
 
         $invitation = $this->activeInvitation($offer, $affiliateId, $invitationToken);
 
+        if ($invitationToken !== null && $invitationToken !== '' && $invitation === null) {
+            throw new RuntimeException('Invitation is no longer valid.');
+        }
+
         if ($offer->visibility !== OfferVisibility::Public && $invitation === null) {
             throw new RuntimeException('This offer is invite-only.');
         }
@@ -211,7 +215,8 @@ final class ApplyToOffer
             });
 
         if ($token !== null && $token !== '') {
-            $query->where('token', $token);
+            $query->where('token', $token)
+                ->where(fn ($query) => $query->whereNull('affiliate_id')->orWhere('affiliate_id', $affiliateId));
         } else {
             $query->where('affiliate_id', $affiliateId);
         }

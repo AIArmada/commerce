@@ -68,6 +68,23 @@ describe('power feature: private offers and invitations', function (): void {
             ->and($invitation->fresh()->accepted_at)->not->toBeNull();
     });
 
+    test('a targeted invitation cannot be applied or accepted by another affiliate for public or private offers', function (OfferVisibility $visibility): void {
+        $offer = marketplaceOffer(['visibility' => $visibility]);
+        $recipient = marketplaceAffiliate();
+        $other = marketplaceAffiliate();
+        $invitation = app(InviteAffiliateToOffer::class)->execute((string) $offer->getKey(), (string) $recipient->getKey());
+
+        expect(fn () => app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $other->getKey(), null, $invitation->token))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.')
+            ->and(fn () => app(AcceptOfferInvitation::class)->execute($invitation->token, (string) $other->getKey()))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.')
+            ->and($invitation->fresh()->accepted_at)->toBeNull();
+
+        $application = app(AcceptOfferInvitation::class)->execute($invitation->token, (string) $recipient->getKey());
+
+        expect($application->status)->toBe(ApplicationStatus::Approved);
+    })->with([OfferVisibility::Public, OfferVisibility::Private]);
+
     test('token-only invitation grants access without a prefilled affiliate id', function (): void {
         $offer = marketplaceOffer(['visibility' => OfferVisibility::Private]);
         $affiliate = marketplaceAffiliate();
