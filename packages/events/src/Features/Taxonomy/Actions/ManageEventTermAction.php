@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 final readonly class ManageEventTermAction
 {
@@ -77,6 +78,68 @@ final readonly class ManageEventTermAction
             $this->authorize($actor, 'delete', $term);
 
             return (bool) $term->delete();
+        });
+    }
+
+    /**
+     * @param  list<string>  $allowedSourceTaxonomies
+     * @param  list<string>  $ids
+     */
+    public function replaceMetadataTermIds(
+        EventTerm $term,
+        string $key,
+        array $ids,
+        array $allowedSourceTaxonomies,
+        string $targetTaxonomy,
+    ): void {
+        if (! $term->exists || mb_trim($key) === '' || count($ids) > 100 || count(array_unique($ids)) !== count($ids)) {
+            throw ValidationException::withMessages([$key => 'Select valid taxonomy terms.']);
+        }
+
+        foreach ($ids as $id) {
+            if (! Str::isUuid($id)) {
+                throw ValidationException::withMessages([$key => 'Select valid taxonomy terms.']);
+            }
+        }
+
+        $connection = $term->getConnection();
+
+        if ((new EventTerm)->getConnection() !== $connection || (new EventTaxonomy)->getConnection() !== $connection) {
+            throw new RuntimeException('Taxonomy term metadata writes require a shared database connection.');
+        }
+
+        $connection->transaction(function () use ($term, $key, $ids, $allowedSourceTaxonomies, $targetTaxonomy): void {
+            $taxonomies = EventTaxonomy::query()
+                ->where(fn ($query) => $query->whereKey($term->event_taxonomy_id)->orWhere('code', $targetTaxonomy))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            $source = $taxonomies->firstWhere('id', $term->event_taxonomy_id);
+            $target = $taxonomies->firstWhere('code', $targetTaxonomy);
+            $current = EventTerm::query()->whereKey($term->id)->lockForUpdate()->firstOrFail();
+
+            if ($source === null || $current->event_taxonomy_id !== $source->id
+                || ($ids !== [] && (! in_array($source->code, $allowedSourceTaxonomies, true) || $target === null
+                    || EventTerm::query()->where('event_taxonomy_id', $target->id)->whereKey($ids)->where('is_active', true)
+                        ->orderBy('id')->lockForUpdate()->pluck('id')->count() !== count($ids)))) {
+                throw ValidationException::withMessages([$key => 'Select valid taxonomy terms.']);
+            }
+
+            $metadata = $current->metadata ?? [];
+
+            if ($ids === []) {
+                unset($metadata[$key]);
+            } else {
+                $metadata[$key] = $ids;
+            }
+
+            $current->metadata = $metadata === [] ? null : $metadata;
+
+            if ($current->isDirty() && ! $current->save()) {
+                throw new RuntimeException('Event term update was vetoed.');
+            }
+
+            $term->setRawAttributes($current->getAttributes(), true);
         });
     }
 

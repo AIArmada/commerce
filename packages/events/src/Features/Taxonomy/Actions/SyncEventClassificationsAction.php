@@ -8,17 +8,18 @@ use AIArmada\Events\Contracts\EventSearchIndexer;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
-use AIArmada\Events\Platform\EventScopeResolver;
+use AIArmada\Events\Platform\EventScopeWriteLock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final class SyncEventClassificationsAction
 {
     public function __construct(
         private readonly EventSearchIndexer $indexer,
         private readonly EnsureEventTaxonomyTermAction $terms,
+        private readonly EventScopeWriteLock $scopeLock,
     ) {}
 
     /**
@@ -32,12 +33,19 @@ final class SyncEventClassificationsAction
         array $taxonomyDefinitions = [],
         array $explicitTermIds = [],
     ): int {
-        $resolved = EventScopeResolver::resolve($scope);
-        $eventId = $resolved['event_id'];
-        $occurrenceId = $resolved['occurrence_id'];
-        $sessionId = $resolved['session_id'];
+        $connection = $scope->getConnection();
 
-        $synced = DB::transaction(function () use ($eventId, $occurrenceId, $sessionId, $taxonomyValues, $taxonomyDefinitions, $explicitTermIds): int {
+        foreach ([EventClassification::class, EventTaxonomy::class, EventTerm::class] as $class) {
+            if ((new $class)->getConnection() !== $connection) {
+                throw new RuntimeException('Classification synchronization requires a shared database connection.');
+            }
+        }
+
+        $synced = $connection->transaction(function () use ($scope, $taxonomyValues, $taxonomyDefinitions, $explicitTermIds): int {
+            $resolved = $this->scopeLock->handle($scope);
+            $eventId = $resolved['event_id'];
+            $occurrenceId = $resolved['occurrence_id'];
+            $sessionId = $resolved['session_id'];
             $termIds = $this->resolveTermIds($taxonomyValues, $taxonomyDefinitions, $explicitTermIds);
 
             if ($termIds->isNotEmpty()) {
@@ -98,7 +106,7 @@ final class SyncEventClassificationsAction
                     continue;
                 }
 
-                EventClassification::query()->create([
+                $classification = EventClassification::query()->create([
                     'event_id' => $eventId,
                     'event_occurrence_id' => $occurrenceId,
                     'event_session_id' => $sessionId,
@@ -110,6 +118,10 @@ final class SyncEventClassificationsAction
                     'weight' => $term->sort_order ?? $sort,
                     'sort_order' => $sort,
                 ]);
+
+                if (! $classification->exists) {
+                    throw new RuntimeException('Event classification persistence was cancelled.');
+                }
 
                 $synced++;
             }
