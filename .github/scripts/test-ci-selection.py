@@ -125,6 +125,25 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(res["rector_scope"], "files")
         self.assertEqual(res["rector_files"], ["packages/vouchers/resources/boost/snippet.php"])
 
+    def test_full_scale_geography_test_scope(self):
+        self.add("addressing", ["Addressing"])
+        full_scale = Path("tests/FullScale/Addressing/PhilippinesFullScaleSeedTest.php")
+        full_scale.parent.mkdir(parents=True, exist_ok=True)
+        full_scale.write_text("<?php\n")
+
+        only_full_scale = self.scope([full_scale.as_posix()], [full_scale.as_posix()])
+        self.assertEqual(only_full_scale["mode"], "none")
+        self.assertEqual(only_full_scale["affected_packages"], [])
+        self.assertEqual(only_full_scale["pest_shards"], [])
+        self.assertEqual(only_full_scale["pint_scope"], "files")
+        self.assertEqual(only_full_scale["pint_files"], [full_scale.as_posix()])
+        self.assertEqual(only_full_scale["rector_scope"], "files")
+        self.assertEqual(only_full_scale["rector_files"], [full_scale.as_posix()])
+
+        # Unknown tests/FullScale files without a dedicated CI job must still fail closed.
+        unknown = self.scope(["tests/FullScale/Other/UnknownTest.php"])
+        self.assertEqual(unknown["mode"], "full-unmapped")
+
     def test_full_empty_and_unmapped_modes(self):
         for override in ({"CORE": "true"}, {"EVENT_NAME": "push"}, {"RUN_FULL_SUITE": "true"}):
             scope = self.scope(**override)
