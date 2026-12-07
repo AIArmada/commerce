@@ -56,10 +56,6 @@ final class Cashier
      */
     public static string $subscriptionItemModel = Model::class;
 
-    protected static ?FakeChipCollectService $fakeChip = null;
-
-    protected static bool $isFake = false;
-
     /**
      * Boot-time defaults restored for each Octane request.
      *
@@ -70,9 +66,7 @@ final class Cashier
      *   deactivateIncomplete: bool,
      *   customerModel: class-string<Model>,
      *   subscriptionModel: class-string<Model>,
-     *   subscriptionItemModel: class-string<Model>,
-     *   fakeChip: FakeChipCollectService|null,
-     *   isFake: bool
+     *   subscriptionItemModel: class-string<Model>
      * }
      */
     private static array $octaneDefaults = [
@@ -83,8 +77,6 @@ final class Cashier
         'customerModel' => Model::class,
         'subscriptionModel' => Model::class,
         'subscriptionItemModel' => Model::class,
-        'fakeChip' => null,
-        'isFake' => false,
     ];
 
     /**
@@ -180,11 +172,7 @@ final class Cashier
 
     public static function chip(): ChipCollectService | FakeChipCollectService
     {
-        if (static::$isFake && static::$fakeChip) {
-            return static::$fakeChip;
-        }
-
-        return app(ChipCollectService::class);
+        return static::getFake() ?? app(ChipCollectService::class);
     }
 
     public static function chipCustomerDirectory(): ChipCustomerDirectoryInterface
@@ -199,33 +187,32 @@ final class Cashier
 
     public static function fake(?FakeChipClient $fakeClient = null): FakeChipCollectService
     {
-        static::$isFake = true;
-        static::$fakeChip = new FakeChipCollectService($fakeClient);
+        $fake = new FakeChipCollectService($fakeClient);
+        app()->instance(FakeChipCollectService::class, $fake);
 
-        return static::$fakeChip;
+        return $fake;
     }
 
     public static function getFake(): ?FakeChipCollectService
     {
-        return static::$fakeChip;
+        return app()->bound(FakeChipCollectService::class)
+            ? app(FakeChipCollectService::class)
+            : null;
     }
 
     public static function isFake(): bool
     {
-        return static::$isFake;
+        return static::getFake() !== null;
     }
 
     public static function unfake(): void
     {
-        static::$isFake = false;
-        static::$fakeChip = null;
+        app()->forgetInstance(FakeChipCollectService::class);
     }
 
     public static function resetFake(): void
     {
-        if (static::$fakeChip) {
-            static::$fakeChip->reset();
-        }
+        static::getFake()?->reset();
     }
 
     /**
@@ -241,8 +228,6 @@ final class Cashier
             'customerModel' => static::$customerModel,
             'subscriptionModel' => static::$subscriptionModel,
             'subscriptionItemModel' => static::$subscriptionItemModel,
-            'fakeChip' => static::$fakeChip,
-            'isFake' => static::$isFake,
         ];
     }
 
@@ -261,8 +246,7 @@ final class Cashier
         static::useCustomerModel(self::$octaneDefaults['customerModel']);
         static::useSubscriptionModel(self::$octaneDefaults['subscriptionModel']);
         static::useSubscriptionItemModel(self::$octaneDefaults['subscriptionItemModel']);
-        static::$fakeChip = self::$octaneDefaults['fakeChip'];
-        static::$isFake = self::$octaneDefaults['isFake'];
+        static::unfake();
     }
 
     public static function maximumAmount(): int
