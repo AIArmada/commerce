@@ -17,7 +17,7 @@ use LogicException;
 
 final readonly class ReadAffiliateIdentitiesByMetadata
 {
-    /** @param  array<string, mixed> $metadata */
+    /** @param  array<string, mixed>  $metadata */
     public function firstOwnedId(Model $owner, array $metadata): ?string
     {
         $this->assertPersistedIdentity($owner);
@@ -36,7 +36,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata
     }
 
     /**
-     * @param  array<string, mixed> $metadata
+     * @param  array<string, mixed>  $metadata
      * @return list<string>
      */
     public function activeGlobalIdsForClaimant(Model $claimant, array $metadata): array
@@ -53,7 +53,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata
             ->all());
     }
 
-    /** @param  array<string, mixed> $metadata */
+    /** @param  array<string, mixed>  $metadata */
     public function activeGlobalClaimIdsForType(string $claimantType, array $metadata): QueryBuilder
     {
         if (OwnerContext::isExplicitGlobal() === false) {
@@ -72,7 +72,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata
     }
 
     /**
-     * @param  array<string, mixed> $metadata
+     * @param  array<string, mixed>  $metadata
      * @return Builder<AffiliateClaim>
      */
     private function activeClaims(string $claimantType, array $metadata): Builder
@@ -103,7 +103,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata
         }
     }
 
-    /** @param  array<string, mixed> $metadata */
+    /** @param  array<string, mixed>  $metadata */
     private function assertMetadata(array $metadata): void
     {
         if ($metadata === []) {

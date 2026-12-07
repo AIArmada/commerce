@@ -47,7 +47,7 @@ final readonly class ReadAffiliateActivityMetrics
     {
         $facts = $this->visitorFacts($affiliateIds, $from, $until);
 
-        return $facts->getConnection()->query()->fromSub($facts, 'browser_union')->count();
+        return (new AffiliateTouchpoint)->getConnection()->query()->fromSub($facts, 'browser_union')->count();
     }
 
     /**
@@ -60,7 +60,7 @@ final readonly class ReadAffiliateActivityMetrics
         $dimension = $linkIds === null ? 'affiliate_id' : 'affiliate_link_id';
         $facts = $this->visitorFacts($affiliateIds, $from, $until, $dimension, $linkIds);
 
-        return $facts->getConnection()->query()
+        return (new AffiliateTouchpoint)->getConnection()->query()
             ->fromSub($facts, 'browser_union')
             ->select($dimension)
             ->selectRaw('COUNT(*) AS total')
