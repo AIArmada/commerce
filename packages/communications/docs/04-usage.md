@@ -396,3 +396,5 @@ After mass delivery changes, run `php artisan communications:reconcile` to
 resynchronize aggregates.
 
 - Managed notification dispatch (`CommunicationManager::notify()` / `Communications::notify()`) accepts `CommunicationContextData` or null and returns the persisted communication ID as a string. Pass event morph type and ID in the context instead of passing an Eloquent model or an untyped array.
+
+Managed notification redrive acquires a durable aggregate queue claim before scheduling another job. `queued_at` represents the most recent successful enqueue claim, including redrive; repeated adoption during the stall interval returns the existing snapshot without another enqueue. The claim excludes cancelled, expired, not-yet-due and terminal communications. A queue failure after commit can be recovered after the stall interval; the existing delivery attempt fence remains the authority for external sends.

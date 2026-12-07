@@ -12,11 +12,11 @@ use AIArmada\Communications\Data\CommunicationContextData;
 use AIArmada\Communications\Data\ManagedCommunicationSnapshot;
 use AIArmada\Communications\Data\ManagedDeliveryResolutionSnapshot;
 use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
-use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Enums\RecipientRole;
 use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationCancellation;
+use AIArmada\Communications\Features\Aggregate\Api\ManagedCommunicationRedrive;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
@@ -33,6 +33,7 @@ final readonly class ManagedNotificationLifecycle
 {
     public function __construct(
         private CommunicationCancellation $cancellation,
+        private ManagedCommunicationRedrive $redrive,
         private DispatchManagedNotificationAction $dispatchNotification,
         private DeliveryFencing $deliveryFencing,
         private PersistDeliveryFencingAction $fencingPersistence,
@@ -98,10 +99,10 @@ final readonly class ManagedNotificationLifecycle
 
                 $snapshot = $locked['snapshot'];
 
-                if ($this->isSendable($locked['communication'])
-                    && $snapshot->allPreSend
+                if ($snapshot->allPreSend
                     && $snapshot->queuedAt instanceof CarbonImmutable
                     && $snapshot->queuedAt->addMinutes($stalledMinutes)->lessThan($now)
+                    && $this->redrive->claim($existingId, $now, $stalledMinutes)
                 ) {
                     $notification = $redrive;
                     $deliveryIdsByChannel = [];
@@ -127,6 +128,16 @@ final readonly class ManagedNotificationLifecycle
                         ownerId: $owner->owner_id,
                         ownerIsGlobal: $owner->isExplicitGlobal(),
                     )->afterCommit();
+
+                    $snapshot = new ManagedCommunicationSnapshot(
+                        communicationId: $snapshot->communicationId,
+                        queuedAt: $now,
+                        channelStatuses: $snapshot->channelStatuses,
+                        hasDelivered: $snapshot->hasDelivered,
+                        hasInFlight: $snapshot->hasInFlight,
+                        hasAmbiguous: $snapshot->hasAmbiguous,
+                        allPreSend: $snapshot->allPreSend,
+                    );
                 }
 
                 return $snapshot;
@@ -344,18 +355,6 @@ final readonly class ManagedNotificationLifecycle
                 allPreSend: $allPreSend,
             ),
         ];
-    }
-
-    private function isSendable(Communication $communication): bool
-    {
-        return $communication->status instanceof CommunicationStatus
-            && in_array($communication->status, [
-                CommunicationStatus::Draft,
-                CommunicationStatus::Scheduled,
-                CommunicationStatus::Queued,
-                CommunicationStatus::Processing,
-                CommunicationStatus::PartiallyCompleted,
-            ], true);
     }
 
     private function isPreSend(mixed $status): bool

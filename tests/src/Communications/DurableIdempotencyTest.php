@@ -341,6 +341,15 @@ it('adopts only the original persisted recipient and rejects a conflicting recip
 
         expect(Communication::query()->where('idempotency_key', 'managed-recipient-identity')->count())->toBe(1);
         Queue::assertPushed(DispatchManagedNotificationJob::class, 1);
+
+        $stalled = $now->addMinutes(61);
+        $redriven = $action->adoptOrDispatch($recipient, clone $notification, clone $notification, $context, $stalled, 60);
+        $duplicateRedrive = $action->adoptOrDispatch($recipient, clone $notification, clone $notification, $context, $stalled, 60);
+
+        expect($redriven?->communicationId)->toBe($first->communicationId)
+            ->and($redriven?->queuedAt?->toIso8601String())->toBe($stalled->toIso8601String())
+            ->and($duplicateRedrive?->queuedAt?->toIso8601String())->toBe($stalled->toIso8601String());
+        Queue::assertPushed(DispatchManagedNotificationJob::class, 2);
     });
 });
 

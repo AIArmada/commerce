@@ -12,6 +12,7 @@ use AIArmada\Communications\Features\Aggregate\Actions\ManageScheduledCommunicat
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationCancellation;
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationDependentsCleaner;
 use AIArmada\Communications\Features\Aggregate\Api\DeliveryReferenceValidator;
+use AIArmada\Communications\Features\Aggregate\Api\ManagedCommunicationRedrive;
 use AIArmada\Communications\Features\Aggregate\Api\ScheduledCommunicationLifecycle;
 use AIArmada\Communications\Features\Aggregate\Queries\AggregateRelationModelsResolver;
 use AIArmada\Communications\Features\Aggregate\Queries\ValidateDeliveryReferences;
@@ -28,6 +29,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(CommunicationCancellation::class, CancelCommunicationAction::class);
         $app->bind(CommunicationDependentsCleaner::class, CleanupCommunicationDependents::class);
         $app->bind(InboxCommunicationCreator::class, CreateInboxCommunication::class);
+        $app->bind(ManagedCommunicationRedrive::class, ManageScheduledCommunications::class);
         $app->bind(ScheduledCommunicationLifecycle::class, ManageScheduledCommunications::class);
     }
 
