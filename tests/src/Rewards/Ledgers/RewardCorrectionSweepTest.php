@@ -18,6 +18,7 @@ use AIArmada\Rewards\Features\Entitlements\Actions\ApplyRewardSourceCorrectionsA
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\InvalidateRewardMilestoneContributionAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\RecordRewardMilestoneContributionAction;
+use AIArmada\Rewards\Features\Entitlements\Actions\RecheckRewardSourceAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardPointsEntitlementApi;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitlementJob;
@@ -27,6 +28,9 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\ConnectionResolver;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 function sweepHarness(string $prefix): array
 {
@@ -531,4 +535,37 @@ it('rechecks confirmed fraud on a current source idempotently', function (): voi
     $count = $award->entries()->count();
     $job->handle($reader, new TransitionRewardAwardAction, app(InvalidateRewardMilestoneContributionAction::class));
     expect($award->entries()->count())->toBe($count);
+});
+
+it('rechecks under the coordinator model connection instead of the facade default', function (): void {
+    $name = 'reward_recheck_connection';
+    config(['database.connections.' . $name => config('database.connections.' . DB::getDefaultConnection())]);
+    $connection = DB::connection($name);
+    $original = Model::getConnectionResolver();
+    $resolver = new ConnectionResolver([$name => $connection]);
+    $resolver->setDefaultConnection($name);
+    $key = 'recheck-alternate-connection';
+    $reader = Mockery::mock(RewardSourceFactReader::class);
+    $reader->shouldReceive('read')->once()->with($key)->andReturnUsing(function () use ($connection): null {
+        expect($connection->transactionLevel())->toBe(1);
+
+        return null;
+    });
+
+    try {
+        expect($connection->transactionLevel())->toBe(0);
+        Model::setConnectionResolver($resolver);
+
+        OwnerContext::withOwner(null, fn () => (new RecheckRewardSourceAction($key, systemEnumeration: true))->handle(
+            $reader,
+            new TransitionRewardAwardAction,
+            app(InvalidateRewardMilestoneContributionAction::class),
+        ));
+
+        expect($connection->transactionLevel())->toBe(0);
+    } finally {
+        Model::setConnectionResolver($original);
+        DB::purge($name);
+        config(['database.connections.' . $name => null]);
+    }
 });
