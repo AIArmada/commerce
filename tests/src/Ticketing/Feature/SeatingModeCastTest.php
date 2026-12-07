@@ -8,7 +8,12 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 beforeEach(function (): void {
+    $this->previousMorphMap = Relation::morphMap();
     Relation::morphMap(['workshop' => User::class]);
+});
+
+afterEach(function (): void {
+    Relation::morphMap($this->previousMorphMap, false);
 });
 
 it('allows null seating_mode', function (): void {

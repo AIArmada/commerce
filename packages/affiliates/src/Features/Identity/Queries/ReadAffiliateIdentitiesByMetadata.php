@@ -32,7 +32,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
         if ($factTable !== null) {
             foreach (['owner_type', 'owner_id'] as $column) {
                 $identityColumn = $affiliate->qualifyColumn($column);
-                $factColumn = $factTable.'.'.$column;
+                $factColumn = $factTable . '.' . $column;
                 $query->where(static function (Builder $match) use ($identityColumn, $factColumn): void {
                     $match->whereColumn($identityColumn, $factColumn)
                         ->orWhere(static function (Builder $global) use ($identityColumn, $factColumn): void {
@@ -158,7 +158,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
     /** @param  array<string, mixed>  $metadata */
     public function activeGlobalClaimIdsForType(string $claimantType, array $metadata): QueryBuilder
     {
-        if (OwnerContext::isExplicitGlobal() === false) {
+        if (! OwnerContext::isExplicitGlobal()) {
             throw new AuthorizationException('Cross-owner claim reporting requires explicit global context.');
         }
 
@@ -195,7 +195,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
 
     private function assertPersistedIdentity(Model $identity): void
     {
-        if ($identity->exists === false || $identity->getKey() === null) {
+        if (! $identity->exists || $identity->getKey() === null) {
             throw new InvalidArgumentException('A persisted identity is required.');
         }
 

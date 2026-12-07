@@ -51,7 +51,7 @@ test('can create inbox notification via the service', function (): void {
     expect($inbox->title)->toBe('Service Created');
     expect($inbox->body)->toBe('Notification body text');
     expect($inbox->data)->toBe(['source' => 'test']);
-    expect($inbox->recipient_type)->toBe($this->user::class);
+    expect($inbox->recipient_type)->toBe($this->user->getMorphClass());
     expect($inbox->recipient_id)->toBe($this->user->id);
     expect($inbox->communication_id)->toBe($this->communication->id);
     expect($inbox->family)->toBe(NotificationFamily::EventReminder);
