@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ResolveTrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 
 uses(SignalsTestCase::class);
@@ -116,4 +117,85 @@ it('does not reactivate or duplicate an inactive property with the configured sl
     expect(app(ResolveTrackedProperty::class)->resolveForOwner($owner, integration: 'cart'))->toBeNull()
         ->and($property->fresh()->is_active)->toBeFalse()
         ->and(TrackedProperty::query()->where('slug', 'commerce-cart')->count())->toBe(1);
+});
+
+it('resolves and provisions the configured browser property in explicit global context without a request', function (): void {
+    config([
+        'signals.integrations.browser.enabled' => true,
+        'signals.integrations.browser.tracked_property.auto_create' => true,
+        'signals.integrations.browser.tracked_property.slug' => 'configured-browser',
+    ]);
+
+    $owner = User::query()->firstOrFail();
+    $tenantProperty = TrackedProperty::query()->create([
+        'name' => 'Tenant Browser',
+        'slug' => 'configured-browser',
+        'type' => 'website',
+        'is_active' => true,
+    ]);
+
+    OwnerContext::withOwner(null, function () use ($tenantProperty): void {
+        $other = TrackedProperty::query()->create([
+            'name' => 'Other Global Property',
+            'slug' => 'other-global',
+            'type' => 'website',
+            'is_active' => true,
+        ]);
+        $resolver = app(BrowserPropertyResolver::class);
+
+        $first = $resolver->resolve();
+        $second = $resolver->resolve();
+        $property = TrackedProperty::query()->globalOnly()->where('slug', 'configured-browser')->sole();
+
+        expect($first?->id)->toBe($property->id)
+            ->and($second?->id)->toBe($property->id)
+            ->and($property->id)->not->toBe($other->id)
+            ->and($property->id)->not->toBe($tenantProperty->id)
+            ->and($property->owner_id)->toBeNull()
+            ->and($property->owner_type)->toBeNull();
+
+        $property->update(['is_active' => false]);
+
+        expect($resolver->resolve())->toBeNull()
+            ->and($property->refresh()->is_active)->toBeFalse();
+    });
+
+    expect(OwnerContext::withOwner($owner, fn () => app(BrowserPropertyResolver::class)->resolve()?->id))
+        ->toBe($tenantProperty->id);
+});
+
+it('does not substitute another browser property when automatic creation is disabled or the configured id is foreign', function (): void {
+    config([
+        'signals.integrations.browser.enabled' => true,
+        'signals.integrations.browser.tracked_property.auto_create' => false,
+        'signals.integrations.browser.tracked_property.slug' => 'missing-browser',
+    ]);
+
+    $tenantProperty = TrackedProperty::query()->create([
+        'name' => 'Tenant Browser',
+        'slug' => 'missing-browser',
+        'type' => 'website',
+        'is_active' => true,
+    ]);
+
+    OwnerContext::withOwner(null, function () use ($tenantProperty): void {
+        TrackedProperty::query()->create([
+            'name' => 'Unrelated Browser',
+            'slug' => 'unrelated-browser',
+            'type' => 'website',
+            'is_active' => true,
+        ]);
+
+        $resolver = app(BrowserPropertyResolver::class);
+
+        expect($resolver->resolve())->toBeNull();
+
+        config([
+            'signals.integrations.browser.tracked_property.id' => $tenantProperty->id,
+            'signals.integrations.browser.tracked_property.auto_create' => true,
+        ]);
+
+        expect($resolver->resolve())->toBeNull()
+            ->and(TrackedProperty::query()->globalOnly()->where('slug', 'missing-browser')->exists())->toBeFalse();
+    });
 });
