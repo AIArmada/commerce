@@ -68,7 +68,6 @@ final class UnifiedSubscriptionRecord extends Model
     public static function fromUnified(UnifiedSubscription $subscription): self
     {
         $record = new self;
-        $record->exists = true;
         $record->subscription = $subscription;
         $record->forceFill([
             'id' => $subscription->id,
@@ -88,6 +87,8 @@ final class UnifiedSubscriptionRecord extends Model
             'billable_id' => $subscription->original->getAttribute('billable_id'),
             'user_id' => $subscription->original->getAttribute('user_id'),
         ]);
+
+        $record->syncOriginal();
 
         return $record;
     }

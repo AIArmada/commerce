@@ -27,7 +27,7 @@
     "aiarmada/inventory": "self.version",
     "aiarmada/seating": "self.version",
     "aiarmada/ticketing": "self.version",
-    "spatie/laravel-medialibrary": "^11.23.11",
+    "spatie/laravel-medialibrary": "^11.23.15",
     "spatie/laravel-model-states": "^2.14.3",
     "spatie/laravel-package-tools": "^1.93.3"
   },

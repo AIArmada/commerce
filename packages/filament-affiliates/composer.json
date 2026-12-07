@@ -11,12 +11,12 @@
     "aiarmada/affiliates": "self.version",
     "aiarmada/authz": "self.version",
     "aiarmada/commerce-support": "self.version",
-    "filament/filament": "^5.11.1",
-    "filament/spatie-laravel-media-library-plugin": "^5.11.1",
-    "league/csv": "^9.29.0",
-    "openspout/openspout": "^4.32",
+    "filament/filament": "^5.12.5",
+    "filament/spatie-laravel-media-library-plugin": "^5.12.5",
+    "league/csv": "^9.30.1",
+    "openspout/openspout": "^4.33.0",
     "php": "^8.5",
-    "spatie/laravel-pdf": "^2.14"
+    "spatie/laravel-pdf": "^2.14.0"
   },
   "autoload": {
     "psr-4": {

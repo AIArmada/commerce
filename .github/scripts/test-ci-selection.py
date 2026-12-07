@@ -226,20 +226,24 @@ class RepositoryPartitionTest(unittest.TestCase):
     def test_full_partition_is_disjoint_complete_and_slowest_first(self):
         expected = {p.as_posix() for p in Path("tests/src").rglob("*Test.php") if p.is_file()}
         self.assertTrue(expected)
+        isolated = set(sharder.ISOLATED_REWARDS_TESTS)
+        self.assertTrue(isolated.issubset(expected))
+        self.assertIn('isolated-rewards', Path('.github/workflows/ci.yml').read_text())
         self.assertFalse(list(Path("tests/src").rglob("*.phpt")), "Review sharding for PHPT files")
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "timings.json"
             all_shards = [sharder.select(path, i, 8, "all") for i in range(1, 9)]
             flattened = [file for shard in all_shards for file in shard]
             self.assertEqual(len(flattened), len(set(flattened)))
-            self.assertEqual(set(flattened), expected)
+            self.assertTrue(set(flattened).isdisjoint(isolated))
+            self.assertEqual(set(flattened) | isolated, expected)
             self.assertEqual(all_shards, [sharder.select(path, i, 8, "all") for i in range(1, 9)])
             # Verify shards.json seed placed the slowest files at the head of shards.
             timings = sharder.load_effective(path)
             for shard in all_shards:
                 weights = [timings.get(f, 0.0) for f in shard]
                 self.assertGreaterEqual(weights[0], weights[-1])
-            print(f"Verified {len(expected)} test files across eight disjoint, seeded, longest-first shards")
+            print(f"Verified {len(expected)} test files across eight disjoint, seeded, longest-first shards and isolated Rewards integration")
 
     def test_repository_non_conventional_dirs_map_to_real_packages(self):
         with patch.dict(

@@ -20,14 +20,14 @@
     "require": {
         "aiarmada/addressing": "self.version",
         "aiarmada/commerce-support": "self.version",
-        "akaunting/laravel-money": "^6.0.3",
-        "brick/math": "^1.0",
+        "akaunting/laravel-money": "^6.1.0",
+        "brick/math": "^1.0.0",
         "owen-it/laravel-auditing": "^14.0.7",
         "php": "^8.5",
-        "spatie/laravel-activitylog": "^5.1.3",
+        "spatie/laravel-activitylog": "^5.1.6",
         "spatie/laravel-model-states": "^2.14.3",
         "spatie/laravel-package-tools": "^1.93.3",
-        "spatie/laravel-settings": "^3.10.1"
+        "spatie/laravel-settings": "^3.10.3"
     },
     "autoload": {
         "psr-4": {

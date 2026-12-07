@@ -26,17 +26,8 @@ it('validates organization slug uniqueness on edit', function (): void {
 
     expect($slugInput)->not->toBeNull();
 
-    $uniqueRule = null;
-
-    foreach ($slugInput->getValidationRules() as $rule) {
-        $resolved = $rule instanceof Closure ? $rule($slugInput, Organization::class) : $rule;
-
-        if ($resolved instanceof Unique) {
-            $uniqueRule = $resolved;
-
-            break;
-        }
-    }
+    $uniqueRule = collect($slugInput->getValidationRules())
+        ->first(fn (mixed $rule): bool => $rule instanceof Unique);
 
     expect($uniqueRule)->not->toBeNull();
 });

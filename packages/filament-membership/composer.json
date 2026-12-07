@@ -6,11 +6,11 @@
     "require": {
         "aiarmada/commerce-support": "self.version",
         "aiarmada/membership": "self.version",
-        "filament/filament": "^5.11.1",
+        "filament/filament": "^5.12.5",
         "php": "^8.5"
     },
     "require-dev": {
-        "nikic/php-parser": "^5"
+        "nikic/php-parser": "^5.10.0"
     },
     "autoload": {
         "psr-4": {

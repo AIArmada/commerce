@@ -751,12 +751,7 @@ jobs:
 
           rewards=()
           if should_run rewards; then
-            rewards+=(
-              "tests/src/Rewards/Ledgers/RewardLedgerRaceTest.php"
-              "tests/src/Rewards/Core/RewardCoreRaceTest.php"
-              "tests/src/Rewards/Ledgers/RewardAdminRecipientLabelPostgresTest.php"
-              "tests/src/Rewards/Ledgers/RewardPayoutPostgresRaceTest.php"
-            )
+            mapfile -t rewards < <(python3 .github/scripts/shard-pest-by-timing.py isolated-rewards)
           fi
           run_group 2 "${rewards[@]}" || status=1
 

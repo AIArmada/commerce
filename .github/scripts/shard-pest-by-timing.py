@@ -9,6 +9,12 @@ from collections import defaultdict
 from pathlib import Path, PurePosixPath
 
 DEFAULT_SEED_PATH = Path("tests/.pest/shards.json")
+ISOLATED_REWARDS_TESTS = (
+    "tests/src/Rewards/Ledgers/RewardLedgerRaceTest.php",
+    "tests/src/Rewards/Core/RewardCoreRaceTest.php",
+    "tests/src/Rewards/Ledgers/RewardAdminRecipientLabelPostgresTest.php",
+    "tests/src/Rewards/Ledgers/RewardPayoutPostgresRaceTest.php",
+)
 
 
 def normalize(raw):
@@ -111,6 +117,7 @@ def select(path, index, total, roots, seed_path=DEFAULT_SEED_PATH):
             for p in ([root] if root.is_file() else root.rglob("*Test.php"))
             if p.is_file() and p.name.endswith("Test.php")
         )
+    files.difference_update(ISOLATED_REWARDS_TESTS)
     timings = load_effective(path, seed_path=seed_path)
     known = [value for name, value in timings.items() if name in files and value > 0]
     default = statistics.median(known) if known else 1.0
@@ -152,6 +159,9 @@ def configuration(output, files):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["isolated-rewards"]:
+        print("\n".join(ISOLATED_REWARDS_TESTS))
+        sys.exit(0)
     command, path, *args = sys.argv[1:]
     if command == "merge" and len(args) == 1:
         merge(Path(path), args[0])
@@ -161,4 +171,4 @@ if __name__ == "__main__":
     elif command == "configuration" and not args:
         configuration(Path(path), sys.stdin.read().splitlines())
     else:
-        raise SystemExit("Usage: merge TIMINGS GLOB | select TIMINGS INDEX TOTAL ROOTS | configuration OUTPUT")
+        raise SystemExit("Usage: merge TIMINGS GLOB | select TIMINGS INDEX TOTAL ROOTS | configuration OUTPUT | isolated-rewards")
