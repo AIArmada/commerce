@@ -16,7 +16,12 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
+    $this->originalMorphMap = Relation::morphMap();
     Relation::morphMap(['workshop' => User::class]);
+});
+
+afterEach(function (): void {
+    Relation::morphMap($this->originalMorphMap, false);
 });
 
 it('fires PassRevoked on revoke', function (): void {
