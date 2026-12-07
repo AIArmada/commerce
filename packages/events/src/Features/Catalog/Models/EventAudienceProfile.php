@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $event_id
  * @property string|null $event_occurrence_id
  * @property string|null $event_session_id
- * @property bool $is_child_friendly
+ * @property bool|null $is_child_friendly
  * @property int|null $min_age
  * @property int|null $max_age
  * @property string|null $notes

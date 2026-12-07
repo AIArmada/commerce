@@ -9,16 +9,56 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Communications\EntryPoints\Jobs\DispatchCommunicationDeliveriesJob;
 use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Events\CommunicationExpired;
+use AIArmada\Communications\Features\Aggregate\Api\ManagedCommunicationRedrive;
 use AIArmada\Communications\Features\Aggregate\Api\ScheduledCommunicationLifecycle;
 use AIArmada\Communications\Features\Delivery\Api\ScheduledDeliveryLifecycle;
 use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Event;
+use InvalidArgumentException;
+use RuntimeException;
 
-final readonly class ManageScheduledCommunications implements ScheduledCommunicationLifecycle
+final readonly class ManageScheduledCommunications implements ManagedCommunicationRedrive, ScheduledCommunicationLifecycle
 {
     public function __construct(private ScheduledDeliveryLifecycle $deliveries) {}
+
+    public function claim(string $communicationId, CarbonImmutable $now, int $stalledMinutes): bool
+    {
+        if ($stalledMinutes < 1) {
+            throw new InvalidArgumentException('The redrive stall interval must be positive.');
+        }
+
+        return (new Communication)->getConnection()->transaction(function () use ($communicationId, $now, $stalledMinutes): bool {
+            $communication = Communication::query()->forOwner()->whereKey($communicationId)->lockForUpdate()->first();
+
+            if ($communication === null
+                || $communication->cancelled_at !== null
+                || ($communication->scheduled_at !== null && $communication->scheduled_at->greaterThan($now))
+                || ($communication->expires_at !== null && $communication->expires_at->lessThanOrEqualTo($now))
+                || ! in_array($communication->status, [
+                    CommunicationStatus::Draft,
+                    CommunicationStatus::Scheduled,
+                    CommunicationStatus::Queued,
+                    CommunicationStatus::Processing,
+                    CommunicationStatus::PartiallyCompleted,
+                ], true)) {
+                return false;
+            }
+
+            $queuedAt = $communication->queued_at ?? $communication->created_at;
+
+            if ($queuedAt === null || CarbonImmutable::instance($queuedAt)->addMinutes($stalledMinutes)->greaterThanOrEqualTo($now)) {
+                return false;
+            }
+
+            if (! $communication->update(['queued_at' => $now])) {
+                throw new RuntimeException('Managed communication redrive claim was cancelled.');
+            }
+
+            return true;
+        });
+    }
 
     public function countDue(): int
     {

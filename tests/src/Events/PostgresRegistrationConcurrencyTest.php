@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Exceptions\EventCapacityExceededException;
+use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Catalog\Actions\GuardEventOccurrenceDeletionAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventLanguage;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -267,6 +270,196 @@ it('serializes language and facility replacements and deletion guards on Postgre
             expect($languages->handle($event, ['en', 'ms']))->toBe(2)
                 ->and($languages->handle($occurrence, ['ar']))->toBe(1)
                 ->and(EventLanguage::query()->where('event_id', $event->id)->count())->toBe(3);
+        });
+    } finally {
+        DB::setDefaultConnection($originalConnection);
+        DB::purge('events_postgres_second');
+        $first->statement("DROP SCHEMA {$schema} CASCADE");
+        DB::purge('events_postgres_first');
+    }
+});
+
+it('serializes attendance checkout and cancellation in both orderings on PostgreSQL', function (): void {
+    if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
+        $this->markTestSkipped('Set EVENTS_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
+    }
+
+    $originalConnection = DB::getDefaultConnection();
+    $schema = 'events_attendance_' . bin2hex(random_bytes(8));
+    $connection = [
+        'driver' => 'pgsql',
+        'host' => getenv('DB_HOST') ?: '127.0.0.1',
+        'port' => getenv('DB_PORT') ?: '5432',
+        'database' => getenv('DB_DATABASE') ?: 'commerce_test',
+        'username' => getenv('DB_USERNAME') ?: 'postgres',
+        'password' => getenv('DB_PASSWORD') ?: '',
+        'search_path' => $schema,
+    ];
+
+    config([
+        'database.connections.events_postgres_first' => $connection,
+        'database.connections.events_postgres_second' => $connection,
+        'events.owner.enabled' => true,
+        'events.features.free_only.auto_derive_pricing_from_ticket_types' => false,
+        'events.sync.build_search_documents' => false,
+    ]);
+
+    $first = DB::connection('events_postgres_first');
+    $second = DB::connection('events_postgres_second');
+    $first->statement("CREATE SCHEMA {$schema}");
+
+    try {
+        DB::setDefaultConnection('events_postgres_first');
+        expect(Artisan::call('migrate', [
+            '--database' => 'events_postgres_first',
+            '--path' => dirname(__DIR__, 3) . '/packages/events/database/migrations',
+            '--realpath' => true,
+            '--force' => true,
+        ]))->toBe(0)
+            ->and($first->selectOne('SELECT pg_backend_pid() AS pid')->pid)
+            ->not->toBe($second->selectOne('SELECT pg_backend_pid() AS pid')->pid);
+
+        $second->statement("SET lock_timeout = '1s'");
+
+        OwnerContext::withOwner(null, function () use ($first): void {
+            $event = Event::factory()->free()->published()->create();
+            $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $service = app(EventCheckInService::class);
+
+            foreach ([true, false] as $checkoutFirst) {
+                $attendance = $service->checkIn([
+                    'event_id' => $event->id,
+                    'event_occurrence_id' => $occurrence->id,
+                    'attendance_type' => 'walk_in',
+                ]);
+
+                $checkout = fn () => $service->checkOut($attendance->id);
+                $cancel = fn () => $service->cancelCheckIn($attendance->id, 'Concurrent cancellation');
+
+                $first->transaction(function () use ($checkoutFirst, $checkout, $cancel): void {
+                    $winner = $checkoutFirst ? $checkout : $cancel;
+                    $contender = $checkoutFirst ? $cancel : $checkout;
+                    $winner();
+
+                    DB::setDefaultConnection('events_postgres_second');
+
+                    try {
+                        expect($contender)->toThrow(QueryException::class, '55P03');
+                    } finally {
+                        DB::setDefaultConnection('events_postgres_first');
+                    }
+                });
+
+                DB::setDefaultConnection('events_postgres_second');
+
+                try {
+                    if ($checkoutFirst) {
+                        $checkout();
+                        $cancel();
+                    } else {
+                        expect($checkout)->toThrow(InvalidArgumentException::class, 'Only an active check-in');
+                    }
+
+                    $cancel();
+
+                    $model = EventAttendance::query()->findOrFail($attendance->id);
+
+                    expect($model->cancelled_at)->not->toBeNull()
+                        ->and($model->logs()->where('action', 'cancelled_check_in')->count())->toBe(1)
+                        ->and($model->logs()->where('action', 'checked_out')->count())->toBe($checkoutFirst ? 1 : 0)
+                        ->and($model->logs()->count())->toBe($checkoutFirst ? 3 : 2);
+                } finally {
+                    DB::setDefaultConnection('events_postgres_first');
+                }
+            }
+        });
+    } finally {
+        DB::setDefaultConnection($originalConnection);
+        DB::purge('events_postgres_second');
+        $first->statement("DROP SCHEMA {$schema} CASCADE");
+        DB::purge('events_postgres_first');
+    }
+});
+
+it('serializes event status locks and cancellation in both orderings on PostgreSQL', function (): void {
+    if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
+        $this->markTestSkipped('Set EVENTS_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
+    }
+
+    $originalConnection = DB::getDefaultConnection();
+    $schema = 'events_status_' . bin2hex(random_bytes(8));
+    $connection = [
+        'driver' => 'pgsql',
+        'host' => getenv('DB_HOST') ?: '127.0.0.1',
+        'port' => getenv('DB_PORT') ?: '5432',
+        'database' => getenv('DB_DATABASE') ?: 'commerce_test',
+        'username' => getenv('DB_USERNAME') ?: 'postgres',
+        'password' => getenv('DB_PASSWORD') ?: '',
+        'search_path' => $schema,
+    ];
+
+    config([
+        'database.connections.events_postgres_first' => $connection,
+        'database.connections.events_postgres_second' => $connection,
+        'events.owner.enabled' => true,
+        'events.features.free_only.auto_derive_pricing_from_ticket_types' => false,
+        'events.sync.build_search_documents' => false,
+    ]);
+
+    $first = DB::connection('events_postgres_first');
+    $second = DB::connection('events_postgres_second');
+    $first->statement("CREATE SCHEMA {$schema}");
+
+    try {
+        DB::setDefaultConnection('events_postgres_first');
+        expect(Artisan::call('migrate', [
+            '--database' => 'events_postgres_first',
+            '--path' => dirname(__DIR__, 3) . '/packages/events/database/migrations',
+            '--realpath' => true,
+            '--force' => true,
+        ]))->toBe(0)
+            ->and($first->selectOne('SELECT pg_backend_pid() AS pid')->pid)
+            ->not->toBe($second->selectOne('SELECT pg_backend_pid() AS pid')->pid);
+
+        $second->statement("SET lock_timeout = '1s'");
+
+        OwnerContext::withOwner(null, function () use ($first): void {
+            $catalog = app(CatalogApi::class);
+
+            foreach ([true, false] as $allocationFirst) {
+                $event = Event::factory()->free()->published()->create();
+                $lock = fn (): array => DB::transaction(fn (): array => $catalog->lockEventStatuses([$event->id], spl_object_id(DB::connection())));
+                $cancel = fn (): int => DB::transaction(fn (): int => Event::query()
+                    ->whereKey($event->id)->update(['status' => 'cancelled']));
+
+                $first->transaction(function () use ($allocationFirst, $lock, $cancel, $event): void {
+                    if ($allocationFirst) {
+                        expect($lock())->toBe([$event->id => 'published']);
+                    } else {
+                        expect($cancel())->toBe(1);
+                    }
+
+                    DB::setDefaultConnection('events_postgres_second');
+
+                    try {
+                        expect($allocationFirst ? $cancel : $lock)->toThrow(QueryException::class, '55P03');
+                    } finally {
+                        DB::setDefaultConnection('events_postgres_first');
+                    }
+                });
+
+                DB::setDefaultConnection('events_postgres_second');
+
+                try {
+                    if ($allocationFirst) {
+                        expect($cancel())->toBe(1);
+                    }
+
+                    expect($lock())->toBe([$event->id => 'cancelled']);
+                } finally {
+                    DB::setDefaultConnection('events_postgres_first');
+                }
+            }
         });
     } finally {
         DB::setDefaultConnection($originalConnection);

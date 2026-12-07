@@ -10,7 +10,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_series', 'event_series'), function (Blueprint $table): void {
+        $tableName = config('events.database.tables.event_series', 'event_series');
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('owner_type')->nullable()->index();
             $table->uuid('owner_id')->nullable()->index();
@@ -25,5 +26,9 @@ return new class extends Migration
             $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
         });
+
+        $connection = Schema::getConnection();
+        $table = $connection->getQueryGrammar()->wrapTable($tableName);
+        $connection->statement("CREATE UNIQUE INDEX event_series_owner_slug_unique ON {$table} (owner_type, owner_id, slug) NULLS NOT DISTINCT WHERE slug IS NOT NULL");
     }
 };

@@ -60,6 +60,12 @@ return new class extends Migration
             $table->index(['status', 'created_at']);
             $table->index(['customer_id', 'status']);
         });
+
+        $connection = Schema::getConnection();
+        $table = $connection->getQueryGrammar()->wrapTable($tableName);
+        $connection->statement(
+            "CREATE INDEX checkout_sessions_event_intent_idx ON {$table} ((payment_data->'event_checkout'->>'idempotency_key'), (payment_data->'checkout_actor'->>'type'), (payment_data->'checkout_actor'->>'id'), owner_type, owner_id) WHERE (payment_data->'event_checkout'->>'idempotency_key') IS NOT NULL",
+        );
     }
 
     private function getTableName(): string

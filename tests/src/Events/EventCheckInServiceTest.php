@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Events\EventAttendanceCheckedIn;
+use AIArmada\Events\Events\EventAttendanceCheckedOut;
 use AIArmada\Events\Events\RegistrationCheckedIn;
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Catalog\Models\Event;
@@ -361,4 +362,84 @@ it('infers and validates the occurrence from an occurrence-ticketable pass', fun
     ]);
 
     expect($attendance->occurrenceId)->toBe($occurrence->id);
+});
+
+it('records checkout and cancellation once and preserves the original audit data on replay', function (): void {
+    EventFacade::fake([EventAttendanceCheckedOut::class]);
+
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $actor = User::factory()->create();
+    $service = app(EventCheckInService::class);
+    $attendance = $service->checkIn([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+        'attendance_type' => 'walk_in',
+    ]);
+    $model = EventAttendance::query()->findOrFail($attendance->id);
+
+    $service->checkOut($attendance->id, $actor);
+    $checkedOutAt = $model->refresh()->checked_out_at;
+    $service->checkOut($attendance->id, $actor);
+
+    expect($checkedOutAt)->not->toBeNull()
+        ->and($model->refresh()->checked_out_at?->equalTo($checkedOutAt))->toBeTrue()
+        ->and($model->logs()->where('action', 'checked_out')->count())->toBe(1);
+    EventFacade::assertDispatchedTimes(EventAttendanceCheckedOut::class, 1);
+
+    $service->cancelCheckIn($attendance->id, 'Original cancellation', $actor);
+    $cancelledAt = $model->refresh()->cancelled_at;
+    $service->cancelCheckIn($attendance->id, 'Different retry reason', $actor);
+
+    expect($cancelledAt)->not->toBeNull()
+        ->and($model->refresh()->cancelled_at?->equalTo($cancelledAt))->toBeTrue()
+        ->and($model->notes)->toBe('Original cancellation')
+        ->and($model->logs()->where('action', 'cancelled_check_in')->count())->toBe(1)
+        ->and($model->logs()->where('action', 'cancelled_check_in')->sole()->performed_by_id)->toBe($actor->getKey());
+});
+
+it('rolls back checkout and cancellation together with their audit logs and checkout event', function (): void {
+    EventFacade::fake([EventAttendanceCheckedOut::class]);
+
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $service = app(EventCheckInService::class);
+    $attendance = $service->checkIn([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+        'attendance_type' => 'walk_in',
+    ]);
+    $model = EventAttendance::query()->findOrFail($attendance->id);
+
+    expect(fn () => $model->getConnection()->transaction(function () use ($service, $attendance): void {
+        $service->checkOut($attendance->id);
+        $service->cancelCheckIn($attendance->id, 'Rollback cancellation');
+
+        throw new RuntimeException('rollback');
+    }))->toThrow(RuntimeException::class, 'rollback');
+
+    expect($model->refresh()->checked_out_at)->toBeNull()
+        ->and($model->cancelled_at)->toBeNull()
+        ->and($model->logs()->count())->toBe(1);
+    EventFacade::assertNotDispatched(EventAttendanceCheckedOut::class);
+});
+
+it('rejects checkout of a cancelled check-in without adding an audit entry', function (): void {
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $service = app(EventCheckInService::class);
+    $attendance = $service->checkIn([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+        'attendance_type' => 'walk_in',
+    ]);
+
+    $service->cancelCheckIn($attendance->id, 'Cancelled');
+
+    expect(fn () => $service->checkOut($attendance->id))->toThrow(InvalidArgumentException::class, 'Only an active check-in');
+
+    $model = EventAttendance::query()->findOrFail($attendance->id);
+
+    expect($model->checked_out_at)->toBeNull()
+        ->and($model->logs()->count())->toBe(2);
 });

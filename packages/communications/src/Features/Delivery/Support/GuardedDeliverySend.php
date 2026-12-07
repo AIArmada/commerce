@@ -193,6 +193,14 @@ final class GuardedDeliverySend
             return false;
         }
 
+        if (! self::attemptOwns($delivery, $attempt)) {
+            return false;
+        }
+
+        if (! self::frozenMatches($delivery, $attempt)) {
+            return false;
+        }
+
         if (self::isDeliveredStatus($delivery->status)) {
             if ($attempt->responded_at === null && $attempt->failed_at === null) {
                 app(CompleteDeliveryAttemptAction::class)->handle(
@@ -207,14 +215,6 @@ final class GuardedDeliverySend
         }
 
         if ($delivery->status !== DeliveryStatus::Sending) {
-            return false;
-        }
-
-        if (! self::attemptOwns($delivery, $attempt)) {
-            return false;
-        }
-
-        if (! self::frozenMatches($delivery, $attempt)) {
             return false;
         }
 
@@ -269,6 +269,14 @@ final class GuardedDeliverySend
             return false;
         }
 
+        if (! self::attemptOwns($delivery, $attempt)) {
+            return false;
+        }
+
+        if (! self::frozenMatches($delivery, $attempt)) {
+            return false;
+        }
+
         if (self::isDeliveredStatus($delivery->status)) {
             return false;
         }
@@ -283,14 +291,6 @@ final class GuardedDeliverySend
             DeliveryStatus::Complained,
         ], true)) {
             return true;
-        }
-
-        if (! self::attemptOwns($delivery, $attempt)) {
-            return false;
-        }
-
-        if (! self::frozenMatches($delivery, $attempt)) {
-            return false;
         }
 
         if ($attempt->responded_at !== null || $attempt->failed_at !== null) {
