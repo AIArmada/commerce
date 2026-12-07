@@ -17,6 +17,8 @@ use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesRule;
 use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event as EventFacade;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 it('synchronizes explicitly selected content groups without modifying another event scope', function (): void {
@@ -183,4 +185,32 @@ it('uses the configured event morph identity for series membership and replay', 
     } finally {
         Relation::morphMap($previous, false);
     }
+});
+
+it('translates a slug conflict after the precheck and rolls back the savepoint', function (): void {
+    config()->set('events.owner.enabled', false);
+    $slug = 'series-conflict-' . Str::random(12);
+    $attributes = [
+        'title' => 'Concurrent series',
+        'slug' => $slug,
+        'series_type' => 'recurring',
+        'visibility' => 'public',
+        'status' => 'active',
+    ];
+    $eventName = 'eloquent.creating: ' . EventSeries::class;
+    EventFacade::listen($eventName, static function (EventSeries $series) use ($attributes): void {
+        $series->getConnection()->table($series->getTable())->insert($attributes + ['id' => (string) Str::uuid()]);
+    });
+
+    $action = app(SaveEventSeriesAction::class);
+
+    try {
+        expect(fn () => $action->handle(new EventSeries, $attributes))->toThrow(ValidationException::class)
+            ->and(EventSeries::query()->where('slug', $slug)->exists())->toBeFalse();
+    } finally {
+        EventFacade::forget($eventName);
+    }
+
+    expect($action->handle(new EventSeries, $attributes)->slug)->toBe($slug)
+        ->and(EventSeries::query()->where('slug', $slug)->count())->toBe(1);
 });

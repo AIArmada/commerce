@@ -533,3 +533,25 @@ test('rolls back communication cancellation when the aggregate save is vetoed', 
         ->and($delivery->cancelled_at)->toBeNull();
     Event::assertNotDispatched(CommunicationCancelled::class);
 });
+
+test('managed cancellation emits no event before the enclosing transaction commits or after rollback', function (): void {
+    Event::fake([CommunicationCancelled::class]);
+    $communication = Communication::query()->findOrFail(app(CreateCommunicationAction::class)->handle(
+        CommunicationContextData::from(['purpose' => 'cancel-outer-rollback']),
+        queued: true,
+    ));
+    $lifecycle = app(AIArmada\Communications\Features\Delivery\Actions\ManagedNotificationLifecycle::class);
+
+    expect(fn () => $communication->getConnection()->transaction(function () use ($lifecycle, $communication): void {
+        expect($lifecycle->cancelBeforeSend($communication->id, 'Rollback'))->toBeTrue();
+        Event::assertNotDispatched(CommunicationCancelled::class);
+
+        throw new RuntimeException('Rollback outer cancellation');
+    }))->toThrow(RuntimeException::class, 'Rollback outer cancellation');
+
+    Event::assertNotDispatched(CommunicationCancelled::class);
+    expect($communication->refresh()->cancelled_at)->toBeNull();
+
+    expect($lifecycle->cancelBeforeSend($communication->id, 'Commit'))->toBeTrue();
+    Event::assertDispatchedTimes(CommunicationCancelled::class, 1);
+});
