@@ -27,6 +27,7 @@ use AIArmada\Communications\Features\Aggregate\Models\CommunicationContent;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient;
 use AIArmada\Communications\Features\Delivery\Actions\ApplyProviderEventAction;
 use AIArmada\Communications\Features\Delivery\Actions\CompleteDeliveryAttemptAction;
+use AIArmada\Communications\Features\Delivery\Actions\ManagedNotificationLifecycle;
 use AIArmada\Communications\Features\Delivery\Actions\PlanCommunicationDeliveriesAction;
 use AIArmada\Communications\Features\Delivery\Actions\RecordNotificationSendingAction;
 use AIArmada\Communications\Features\Delivery\Actions\RecordProviderEventAction;
@@ -540,7 +541,7 @@ test('managed cancellation emits no event before the enclosing transaction commi
         CommunicationContextData::from(['purpose' => 'cancel-outer-rollback']),
         queued: true,
     ));
-    $lifecycle = app(AIArmada\Communications\Features\Delivery\Actions\ManagedNotificationLifecycle::class);
+    $lifecycle = app(ManagedNotificationLifecycle::class);
 
     expect(fn () => $communication->getConnection()->transaction(function () use ($lifecycle, $communication): void {
         expect($lifecycle->cancelBeforeSend($communication->id, 'Rollback'))->toBeTrue();

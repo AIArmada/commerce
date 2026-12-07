@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -28,7 +27,7 @@ return new class extends Migration
             $table->timestampsTz();
         });
 
-        $connection = DB::connection();
+        $connection = Schema::getConnection();
         $table = $connection->getQueryGrammar()->wrapTable($tableName);
         $connection->statement("CREATE UNIQUE INDEX event_series_owner_slug_unique ON {$table} (owner_type, owner_id, slug) NULLS NOT DISTINCT WHERE slug IS NOT NULL");
     }
