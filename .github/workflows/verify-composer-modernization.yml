@@ -1,0 +1,75 @@
+name: Verify Composer package resolution
+on:
+  pull_request:
+    branches: [main]
+    types: [synchronize]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'chore/composer-dependency-modernization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          token: ${{ secrets.GH_ACCESS_TOKEN }}
+      - uses: ./.github/actions/setup-php-composer
+        with:
+          install-dependencies: 'false'
+          extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, bcmath, gd, pcntl, redis, exif, sockets, fileinfo'
+      - name: Resolve every package independently
+        env:
+          AUTH_USERNAME: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          AUTH_PASSWORD: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
+            export COMPOSER_AUTH=$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')
+          fi
+          python3 - <<'PY'
+          import concurrent.futures
+          import json
+          import pathlib
+          import subprocess
+          import tempfile
+          root = pathlib.Path.cwd()
+          manifests = sorted((root / 'packages').glob('*/composer.json'))
+          packages = [json.loads(p.read_text()) for p in manifests]
+          versions = {p['name']: '1.0.0' for p in packages}
+          constraints = {}
+          for path in [root / 'composer.json', root / 'demo/composer.json', *manifests]:
+              data = json.loads(path.read_text())
+              for section in ('require', 'require-dev'):
+                  for name, value in data.get(section, {}).items():
+                      if '/' in name and not name.startswith('aiarmada/'):
+                          constraints.setdefault(name, {}).setdefault(value, []).append(str(path.relative_to(root)))
+          conflicts = {k:v for k,v in constraints.items() if len(v)>1}
+          assert not conflicts, json.dumps(conflicts, indent=2)
+          def resolve(package):
+              with tempfile.TemporaryDirectory() as directory:
+                  data = dict(package)
+                  data['version'] = '1.0.0'
+                  data['repositories'] = [{'type':'path','url':str(root / 'packages' / '*'),'options':{'versions':versions,'symlink':False}}, {'type':'composer','url':'https://packages.filamentphp.com/composer'}]
+                  data['minimum-stability'] = 'stable'
+                  pathlib.Path(directory, 'composer.json').write_text(json.dumps(data))
+                  result = subprocess.run(['composer', 'update', '--dry-run', '--no-plugins', '--no-scripts', '--no-interaction', '--no-progress', '--working-dir='+directory], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                  return package['name'], result.returncode, result.stdout
+          failures = []
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+              for name, code, output in executor.map(resolve, packages):
+                  print(f'{name}: {"PASS" if code == 0 else "FAIL"}', flush=True)
+                  if code:
+                      print(output, flush=True)
+                      failures.append(name)
+          print(f'Package resolution: {len(packages)-len(failures)}/{len(packages)} passed', flush=True)
+          assert not failures, failures
+          PY
+      - name: Remove one-time package verification workflow
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm .github/workflows/verify-composer-modernization.yml
+          git commit -m "chore(deps): remove completed one-time verification workflow"
+          git push origin HEAD:refs/heads/chore/composer-dependency-modernization
