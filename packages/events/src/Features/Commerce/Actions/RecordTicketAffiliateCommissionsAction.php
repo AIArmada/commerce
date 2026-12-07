@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
@@ -14,7 +15,10 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
+use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Orders\Models\Order;
@@ -29,6 +33,7 @@ final readonly class RecordTicketAffiliateCommissionsAction
         private CartManagerInterface $cartManager,
         private CartConversionRecording $recordAffiliateConversion,
         private RegistrationsApi $registrations,
+        private CatalogApi $catalog,
     ) {}
 
     /**
@@ -63,7 +68,7 @@ final readonly class RecordTicketAffiliateCommissionsAction
 
         $connection = $session->getConnection();
 
-        foreach ([Order::class, OrderItem::class, AffiliateAttribution::class, Affiliate::class, AffiliateProgram::class, AffiliateProgramMembership::class] as $class) {
+        foreach ([Order::class, OrderItem::class, AffiliateAttribution::class, Affiliate::class, AffiliateProgram::class, AffiliateProgramMembership::class, AffiliateConversion::class] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new RuntimeException('Ticket commission recording requires a shared database connection.');
             }
@@ -198,6 +203,15 @@ final readonly class RecordTicketAffiliateCommissionsAction
 
         $registrationModel = ModelResolver::registrationClass();
 
+        $registrationRefs = OwnerScopeOverride::withoutIncludeGlobal(
+            fn (): array => $this->registrations->forOrder((string) $order->getKey(), Order::class, $registrationIds),
+        );
+        $eventIds = array_values(array_unique(array_map(
+            static fn (RegistrationSummary $registration): string => $registration->eventId,
+            $registrationRefs,
+        )));
+        $eventStatuses = $this->catalog->lockEventStatuses($eventIds, spl_object_id($order->getConnection()));
+
         $registrations = $this->registrations->lockOrderLinks(
             $registrationIds,
             spl_object_id($order->getConnection()),
@@ -211,7 +225,14 @@ final readonly class RecordTicketAffiliateCommissionsAction
         foreach ($registrations as $snapshot) {
             $registration = $snapshot->registration;
 
-            if (in_array($registration->status, ['cancelled', 'rejected', 'refunded', 'expired'], true)) {
+            $eventStatus = $eventStatuses[$registration->eventId] ?? null;
+
+            if ($eventStatus === null) {
+                throw new RuntimeException('Ticket commission registration event changed or is unavailable.');
+            }
+
+            if (in_array($registration->status, ['cancelled', 'rejected', 'refunded', 'expired'], true)
+                || in_array($eventStatus, ['cancelled', 'voided'], true)) {
                 $ineligible[$registration->id] = true;
             }
 
