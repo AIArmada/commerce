@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Communications\Features\Aggregate;
 
 use AIArmada\Communications\Contracts\InboxCommunicationCreator;
+use AIArmada\Communications\Features\Aggregate\Actions\CancelCommunicationAction;
 use AIArmada\Communications\Features\Aggregate\Actions\CleanupCommunicationDependents;
 use AIArmada\Communications\Features\Aggregate\Actions\CreateInboxCommunication;
 use AIArmada\Communications\Features\Aggregate\Actions\ManageScheduledCommunications;
+use AIArmada\Communications\Features\Aggregate\Api\CommunicationCancellation;
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationDependentsCleaner;
 use AIArmada\Communications\Features\Aggregate\Api\DeliveryReferenceValidator;
+use AIArmada\Communications\Features\Aggregate\Api\ManagedCommunicationRedrive;
 use AIArmada\Communications\Features\Aggregate\Api\ScheduledCommunicationLifecycle;
 use AIArmada\Communications\Features\Aggregate\Queries\AggregateRelationModelsResolver;
 use AIArmada\Communications\Features\Aggregate\Queries\ValidateDeliveryReferences;
@@ -23,8 +26,10 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->bind(AggregateRelationModels::class, AggregateRelationModelsResolver::class);
         $app->bind(DeliveryReferenceValidator::class, ValidateDeliveryReferences::class);
+        $app->bind(CommunicationCancellation::class, CancelCommunicationAction::class);
         $app->bind(CommunicationDependentsCleaner::class, CleanupCommunicationDependents::class);
         $app->bind(InboxCommunicationCreator::class, CreateInboxCommunication::class);
+        $app->bind(ManagedCommunicationRedrive::class, ManageScheduledCommunications::class);
         $app->bind(ScheduledCommunicationLifecycle::class, ManageScheduledCommunications::class);
     }
 

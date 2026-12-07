@@ -16,6 +16,7 @@ use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Enums\RecipientRole;
 use AIArmada\Communications\Enums\SuppressionReason;
 use AIArmada\Communications\Enums\TemplateStatus;
+use AIArmada\Communications\Events\CommunicationCancelled;
 use AIArmada\Communications\Events\CommunicationCreated;
 use AIArmada\Communications\Features\Aggregate\Actions\AddCommunicationRecipientAction;
 use AIArmada\Communications\Features\Aggregate\Actions\CancelCommunicationAction;
@@ -26,6 +27,7 @@ use AIArmada\Communications\Features\Aggregate\Models\CommunicationContent;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient;
 use AIArmada\Communications\Features\Delivery\Actions\ApplyProviderEventAction;
 use AIArmada\Communications\Features\Delivery\Actions\CompleteDeliveryAttemptAction;
+use AIArmada\Communications\Features\Delivery\Actions\ManagedNotificationLifecycle;
 use AIArmada\Communications\Features\Delivery\Actions\PlanCommunicationDeliveriesAction;
 use AIArmada\Communications\Features\Delivery\Actions\RecordNotificationSendingAction;
 use AIArmada\Communications\Features\Delivery\Actions\RecordProviderEventAction;
@@ -382,7 +384,9 @@ test('provider events derive and validate their communication links', function (
         ->and(CommunicationEvent::query()->where('provider_event_id', 'provider-vetoed')->exists())->toBeFalse();
 });
 
-test('CancelCommunicationAction cancels communication', function (): void {
+test('CancelCommunicationAction cancels communication once and preserves the original timestamp on replay', function (): void {
+    Event::fake([CommunicationCancelled::class]);
+
     $communication = (new Communication)->forceFill([
         'direction' => CommunicationDirection::Outbound,
         'category' => CommunicationCategory::Transactional,
@@ -395,8 +399,13 @@ test('CancelCommunicationAction cancels communication', function (): void {
     app(CancelCommunicationAction::class)->handle($communication->id);
     $fresh = $communication->fresh();
 
-    expect($fresh->status->value)->toBe('cancelled');
-    expect($fresh->cancelled_at)->not->toBeNull();
+    expect($fresh->status->value)->toBe('cancelled')
+        ->and($fresh->cancelled_at)->not->toBeNull();
+
+    app(CancelCommunicationAction::class)->handle($communication->id, 'Replay');
+
+    expect($communication->refresh()->cancelled_at?->toIso8601String())->toBe($fresh->cancelled_at?->toIso8601String());
+    Event::assertDispatchedTimes(CommunicationCancelled::class, 1);
 });
 
 test('RenderCommunicationContentAction works with null renderer', function (): void {
@@ -492,4 +501,58 @@ test('ApplyProviderEventAction allows events without provider ids', function ():
 
     expect($deliveryOne->fresh()->status->value)->toBe('delivered');
     expect($deliveryTwo->fresh()->status->value)->toBe('delivered');
+});
+
+test('rolls back communication cancellation when the aggregate save is vetoed', function (): void {
+    Event::fake([CommunicationCancelled::class]);
+
+    $communication = Communication::query()->findOrFail(app(CreateCommunicationAction::class)->handle(
+        CommunicationContextData::from(['purpose' => 'cancel-veto']),
+        queued: true,
+    ));
+    $recipient = CommunicationRecipient::create([
+        'communication_id' => $communication->id,
+        'role' => 'to',
+    ]);
+    $delivery = (new CommunicationDelivery)->forceFill([
+        'communication_id' => $communication->id,
+        'recipient_id' => $recipient->id,
+        'channel' => 'mail',
+        'provider' => 'array',
+        'status' => DeliveryStatus::Queued,
+        'attempt_count' => 0,
+        'max_attempts' => 3,
+    ]);
+    $delivery->save();
+
+    Communication::saving(static fn (Communication $candidate): bool => $candidate->status !== CommunicationStatus::Cancelled);
+
+    expect(fn () => app(CancelCommunicationAction::class)->handle($communication->id))->toThrow(RuntimeException::class, 'Communication cancellation persistence was cancelled.')
+        ->and($communication->refresh()->status)->toBe(CommunicationStatus::Queued)
+        ->and($communication->cancelled_at)->toBeNull()
+        ->and($delivery->refresh()->status)->toBe(DeliveryStatus::Queued)
+        ->and($delivery->cancelled_at)->toBeNull();
+    Event::assertNotDispatched(CommunicationCancelled::class);
+});
+
+test('managed cancellation emits no event before the enclosing transaction commits or after rollback', function (): void {
+    Event::fake([CommunicationCancelled::class]);
+    $communication = Communication::query()->findOrFail(app(CreateCommunicationAction::class)->handle(
+        CommunicationContextData::from(['purpose' => 'cancel-outer-rollback']),
+        queued: true,
+    ));
+    $lifecycle = app(ManagedNotificationLifecycle::class);
+
+    expect(fn () => $communication->getConnection()->transaction(function () use ($lifecycle, $communication): void {
+        expect($lifecycle->cancelBeforeSend($communication->id, 'Rollback'))->toBeTrue();
+        Event::assertNotDispatched(CommunicationCancelled::class);
+
+        throw new RuntimeException('Rollback outer cancellation');
+    }))->toThrow(RuntimeException::class, 'Rollback outer cancellation');
+
+    Event::assertNotDispatched(CommunicationCancelled::class);
+    expect($communication->refresh()->cancelled_at)->toBeNull();
+
+    expect($lifecycle->cancelBeforeSend($communication->id, 'Commit'))->toBeTrue();
+    Event::assertDispatchedTimes(CommunicationCancelled::class, 1);
 });

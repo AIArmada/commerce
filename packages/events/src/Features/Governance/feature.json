@@ -6,7 +6,8 @@
             "AIArmada\\Events\\Features\\Governance\\Actions\\DefaultEventModerationWorkflow",
             "AIArmada\\Events\\Features\\Governance\\Actions\\DefaultEventSubmissionConverter",
             "AIArmada\\Events\\Features\\Governance\\Actions\\DeleteGovernanceScopeDependents",
-            "AIArmada\\Events\\Features\\Governance\\Actions\\DeleteSubmissionDependents"
+            "AIArmada\\Events\\Features\\Governance\\Actions\\DeleteSubmissionDependents",
+            "AIArmada\\Events\\Features\\Governance\\Actions\\CreateScopedEventSubmissionAction"
         ],
         "table:event_submission_logs": [
             "AIArmada\\Events\\Features\\Governance\\Actions\\DeleteSubmissionDependents"

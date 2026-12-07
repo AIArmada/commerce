@@ -19,6 +19,7 @@ use AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationReference;
 use AIArmada\Communications\Features\Delivery\Actions\CommunicationManagerService;
 use AIArmada\Communications\Features\Delivery\Actions\DispatchManagedNotificationAction;
+use AIArmada\Communications\Features\Delivery\Actions\ManagedNotificationLifecycle;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
@@ -44,6 +45,11 @@ final class DurableIdempotencyNotifiable
     {
         return 'durable-idempotency@example.com';
     }
+}
+
+final class DurableIdempotencyRecipient extends User
+{
+    use Notifiable;
 }
 
 final class DurableIdempotencyMailNotification extends Notification
@@ -289,4 +295,79 @@ it('does not treat an uncommitted cache-lock holder as a completed replay', func
     }
 
     expect(Communication::query()->where('idempotency_key', 'in-flight-key')->exists())->toBeFalse();
+});
+
+it('adopts only the original persisted recipient and rejects a conflicting recipient without another send', function (): void {
+    Queue::fake();
+
+    $owner = User::factory()->create();
+    $recipient = DurableIdempotencyRecipient::query()->create(['name' => 'Managed recipient', 'email' => 'managed-recipient@example.com', 'password' => 'password']);
+    $otherRecipient = DurableIdempotencyRecipient::query()->create(['name' => 'Other recipient', 'email' => 'other-recipient@example.com', 'password' => 'password']);
+    $notification = new class extends Notification implements CommunicationContextAware
+    {
+        public function via(object $notifiable): array
+        {
+            return ['mail'];
+        }
+
+        public function toMail(object $notifiable): MailMessage
+        {
+            return (new MailMessage)->subject('Managed')->line('Managed');
+        }
+
+        public function withCommunicationContext(
+            string $communicationId,
+            array $deliveryIdsByChannel,
+            ?string $ownerType = null,
+            ?string $ownerId = null,
+        ): static {
+            return $this;
+        }
+    };
+
+    OwnerContext::withOwner($owner, function () use ($recipient, $otherRecipient, $notification): void {
+        $action = app(ManagedNotificationLifecycle::class);
+        $context = CommunicationContextData::from(['idempotencyKey' => 'managed-recipient-identity']);
+        $now = CarbonImmutable::now();
+
+        $first = $action->adoptOrDispatch($recipient, clone $notification, clone $notification, $context, $now, 60);
+        expect($first)->not->toBeNull();
+
+        $replayed = $action->adoptOrDispatch($recipient, clone $notification, clone $notification, $context, $now, 60);
+        expect($replayed?->communicationId)->toBe($first->communicationId);
+
+        expect(fn () => $action->adoptOrDispatch($otherRecipient, clone $notification, clone $notification, $context, $now, 60))
+            ->toThrow(InvalidArgumentException::class, 'different recipient');
+
+        expect(Communication::query()->where('idempotency_key', 'managed-recipient-identity')->count())->toBe(1);
+        Queue::assertPushed(DispatchManagedNotificationJob::class, 1);
+
+        $stalled = $now->addMinutes(61);
+        $redriven = $action->adoptOrDispatch($recipient, clone $notification, clone $notification, $context, $stalled, 60);
+        $duplicateRedrive = $action->adoptOrDispatch($recipient, clone $notification, clone $notification, $context, $stalled, 60);
+
+        expect($redriven?->communicationId)->toBe($first->communicationId)
+            ->and($redriven?->queuedAt?->toIso8601String())->toBe($stalled->toIso8601String())
+            ->and($duplicateRedrive?->queuedAt?->toIso8601String())->toBe($stalled->toIso8601String());
+        Queue::assertPushed(DispatchManagedNotificationJob::class, 2);
+    });
+});
+
+it('rolls back the managed communication and does not enqueue when delivery persistence is vetoed', function (): void {
+    Queue::fake();
+    CommunicationDelivery::creating(static fn (): bool => false);
+
+    $context = CommunicationContextData::from([
+        'purpose' => 'managed-delivery-veto',
+        'idempotencyKey' => 'managed-delivery-veto',
+    ]);
+
+    expect(fn () => app(DispatchManagedNotificationAction::class)->handle(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context))
+        ->toThrow(RuntimeException::class, 'Managed notification delivery persistence was cancelled.')
+        ->and(Communication::query()->where('idempotency_key', 'managed-delivery-veto')->exists())->toBeFalse()
+        ->and(CommunicationDelivery::query()->count())->toBe(0)
+        ->and(CommunicationRecipient::query()->count())->toBe(0)
+        ->and(CommunicationContent::query()->count())->toBe(0);
+
+    Queue::assertNothingPushed();
 });

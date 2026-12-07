@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\States\EventStatus\EventStatus;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 beforeEach(function (): void {
@@ -90,4 +91,32 @@ it('rejects unknown lifecycle target types', function (): void {
 it('rejects lifecycle use on missing occurrence ids', function (): void {
     expect(fn () => $this->workflow->cancel('occurrence', '01933f00-0000-7000-8000-000000000000'))
         ->toThrow(ModelNotFoundException::class);
+});
+
+it('defines exactly the operational event transition matrix', function (): void {
+    $matrix = [
+        'draft' => ['pending_review', 'scheduled', 'archived'],
+        'pending_review' => ['scheduled', 'published', 'cancelled', 'archived'],
+        'scheduled' => ['published', 'delayed', 'postponed', 'cancelled', 'completed', 'archived'],
+        'published' => ['delayed', 'postponed', 'rescheduled', 'cancelled', 'completed', 'archived'],
+        'delayed' => ['published', 'postponed', 'rescheduled', 'cancelled', 'completed'],
+        'postponed' => ['rescheduled', 'published', 'cancelled'],
+        'rescheduled' => ['published', 'delayed', 'postponed', 'cancelled', 'completed'],
+        'cancelled' => ['rescheduled', 'archived'],
+        'completed' => ['archived'],
+        'expired' => ['archived'],
+        'archived' => [],
+        'voided' => [],
+    ];
+    $config = EventStatus::config();
+
+    expect(array_keys(EventStatus::options()))->toEqualCanonicalizing(array_keys($matrix));
+
+    foreach ($matrix as $from => $allowed) {
+        expect($config->transitionableStates($from))->toEqualCanonicalizing($allowed);
+
+        foreach (array_keys($matrix) as $to) {
+            expect($config->isTransitionAllowed($from, $to))->toBe(in_array($to, $allowed, true));
+        }
+    }
 });

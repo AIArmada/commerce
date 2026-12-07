@@ -9,10 +9,11 @@ use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Platform\EventWriteGuard;
+use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Create or update the primary occurrence of an event.
@@ -36,18 +37,26 @@ final class SyncPrimaryEventOccurrenceAction
      */
     public function handle(Event $event, array $attributes = []): ?EventOccurrence
     {
-        $resolved = EventWriteGuard::findOrFail($event->getKey());
+        $eventClass = ModelResolver::eventClass();
+        $occurrenceClass = ModelResolver::occurrenceClass();
+        $connection = (new $eventClass)->getConnection();
 
-        if (! $resolved instanceof Event) {
-            throw new InvalidArgumentException('The configured events model must extend the Catalog Event model.');
+        if ($event->getConnection() !== $connection || (new $occurrenceClass)->getConnection() !== $connection) {
+            throw new RuntimeException('Events and occurrences must share a database connection.');
         }
 
-        $event = $resolved;
+        return $connection->transaction(function () use ($event, $attributes): ?EventOccurrence {
+            $event = EventWriteGuard::findOrFail($event->getKey(), lockForUpdate: true);
 
-        return DB::transaction(function () use ($event, $attributes): ?EventOccurrence {
+            if (! $event instanceof Event) {
+                throw new InvalidArgumentException('The configured events model must extend the Catalog Event model.');
+            }
+
             if (array_key_exists('schedule_kind', $attributes) && $attributes['schedule_kind'] !== null) {
                 $event->schedule_kind = $this->resolveScheduleKind($attributes['schedule_kind']);
-                $event->save();
+                if (! $event->save()) {
+                    throw new RuntimeException('Event schedule persistence was cancelled.');
+                }
             }
 
             if (! array_key_exists('starts_at', $attributes) || blank($attributes['starts_at'])) {

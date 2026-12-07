@@ -52,6 +52,17 @@ interface RegistrationsApi
     public function findOrderItem(string $registrationItemId): ?EventRegistrationOrderItemRef;
 
     /**
+     * @param  list<string>  $registrationIds
+     * @return list<RegistrationOrderSnapshot>
+     */
+    public function lockOrderLinks(
+        array $registrationIds,
+        int $connectionIdentity,
+        ?string $orderId = null,
+        ?string $orderType = null,
+    ): array;
+
+    /**
      * @return list<EventRegistrationParticipantData>
      */
     public function participantsForRegistration(string $registrationId): array;

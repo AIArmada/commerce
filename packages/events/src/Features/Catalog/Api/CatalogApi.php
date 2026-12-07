@@ -25,6 +25,12 @@ interface CatalogApi
 
     public function lockEvent(string $eventId): void;
 
+    /**
+     * @param  list<string>  $eventIds
+     * @return array<string, string>
+     */
+    public function lockEventStatuses(array $eventIds, int $connectionIdentity): array;
+
     public function authorizeManageAdmissions(mixed $actor, string $eventId): void;
 
     public function createEventFromSubmission(EventCreationData $data): string;

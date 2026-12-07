@@ -11,6 +11,7 @@ use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use RuntimeException;
 
 final readonly class ManageScheduledDeliveries implements ScheduledDeliveryLifecycle
 {
@@ -75,7 +76,13 @@ final readonly class ManageScheduledDeliveries implements ScheduledDeliveryLifec
 
     public function cancel(string $communicationId, DateTimeInterface $now): void
     {
-        (new Communication)->getConnection()->transaction(function () use ($communicationId, $now): void {
+        $connection = (new Communication)->getConnection();
+
+        if ((new CommunicationDelivery)->getConnection() !== $connection) {
+            throw new RuntimeException('Communication cancellation requires a shared delivery connection.');
+        }
+
+        $connection->transaction(function () use ($communicationId, $now): void {
             $communication = Communication::query()
                 ->whereKey($communicationId)
                 ->lockForUpdate()
@@ -85,7 +92,7 @@ final readonly class ManageScheduledDeliveries implements ScheduledDeliveryLifec
                 return;
             }
 
-            CommunicationDelivery::query()
+            CommunicationDelivery::query()->forOwner()
                 ->where('communication_id', $communication->id)
                 ->whereIn('status', [DeliveryStatus::Pending, DeliveryStatus::Scheduled, DeliveryStatus::Queued, DeliveryStatus::Sending])
                 ->update([

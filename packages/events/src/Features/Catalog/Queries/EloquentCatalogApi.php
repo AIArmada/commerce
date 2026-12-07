@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Queries;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventFromSubmissionAction;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Catalog\Api\EventCreationData;
@@ -18,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
 use Illuminate\Support\Facades\Gate;
+use RuntimeException;
 
 final class EloquentCatalogApi implements CatalogApi
 {
@@ -139,6 +141,32 @@ final class EloquentCatalogApi implements CatalogApi
     {
         $eventClass = ModelResolver::eventClass();
         $eventClass::query()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+    }
+
+    public function lockEventStatuses(array $eventIds, int $connectionIdentity): array
+    {
+        if ($eventIds === []) {
+            return [];
+        }
+
+        $eventClass = ModelResolver::eventClass();
+        $connection = (new $eventClass)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() < 1) {
+            throw new RuntimeException('Event status locks require the caller transaction on a shared connection.');
+        }
+
+        return OwnerScopeOverride::withoutIncludeGlobal(function () use ($eventClass, $eventIds): array {
+            $statuses = [];
+
+            foreach ($eventClass::query()->whereKey(array_values(array_unique($eventIds)))->orderBy('id')->lockForUpdate()->get(['id', 'status']) as $event) {
+                if ($event instanceof Event) {
+                    $statuses[(string) $event->getKey()] = $event->status->getValue();
+                }
+            }
+
+            return $statuses;
+        });
     }
 
     public function authorizeManageAdmissions(mixed $actor, string $eventId): void

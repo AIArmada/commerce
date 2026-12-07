@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $owner_type
  * @property string|null $owner_id
  * @property string $title
- * @property string $slug
+ * @property string|null $slug
  * @property string|null $description
  * @property string $series_type
  * @property string $status

@@ -4,13 +4,13 @@
   "owns": {
     "table:event_taxonomies": [
       "AIArmada\\Events\\Features\\Taxonomy\\Actions\\DeleteEventTaxonomyAction",
-      "AIArmada\\Events\\Features\\Taxonomy\\Actions\\SyncEventClassificationsAction",
+      "AIArmada\\Events\\Features\\Taxonomy\\Actions\\EnsureEventTaxonomyTermAction",
       "AIArmada\\Events\\Features\\Taxonomy\\Actions\\ManageEventTaxonomyAction"
     ],
     "table:event_terms": [
       "AIArmada\\Events\\Features\\Taxonomy\\Actions\\DeleteEventTaxonomyAction",
       "AIArmada\\Events\\Features\\Taxonomy\\Actions\\DeleteEventTermAction",
-      "AIArmada\\Events\\Features\\Taxonomy\\Actions\\SyncEventClassificationsAction",
+      "AIArmada\\Events\\Features\\Taxonomy\\Actions\\EnsureEventTaxonomyTermAction",
       "AIArmada\\Events\\Features\\Taxonomy\\Actions\\ManageEventTermAction"
     ],
     "table:event_classifications": [

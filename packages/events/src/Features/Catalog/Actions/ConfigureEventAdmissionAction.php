@@ -9,6 +9,7 @@ use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Platform\EventCommercePolicy;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Seating\Contracts\SeatingMode;
@@ -39,9 +40,7 @@ final readonly class ConfigureEventAdmissionAction
             throw new InvalidArgumentException('At least one ticket type is required.');
         }
 
-        if ($pricingMode === PricingMode::Paid && $registrationMode === RegistrationMode::None) {
-            throw new InvalidArgumentException('Paid events must use registration or ticketing.');
-        }
+        EventCommercePolicy::assertRegistrationMode($registrationMode, $pricingMode);
 
         $this->validateSeatingConfiguration($tickets, $seating);
         $eventClass = ModelResolver::eventClass();
