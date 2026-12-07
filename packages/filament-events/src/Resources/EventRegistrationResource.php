@@ -15,6 +15,7 @@ use AIArmada\FilamentEvents\Actions\Exporter\EventRegistrationExporter;
 use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Actions\Importer\EventRegistrationImporter;
 use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
+use AIArmada\FilamentEvents\Support\EventStatePresentation;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;
 use Filament\Actions\ExportAction;
@@ -24,7 +25,6 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Contracts\HasColor;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -171,7 +171,7 @@ final class EventRegistrationResource extends Resource
                     ->badge(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn (mixed $state): string | array | null => $state instanceof HasColor ? $state->getColor() : 'gray'),
+                    ->color(static fn (mixed $state): string => EventStatePresentation::registrationColor($state)),
                 Tables\Columns\TextColumn::make('source')
                     ->badge(),
                 Tables\Columns\TextColumn::make('total_participants')
@@ -229,7 +229,7 @@ final class EventRegistrationResource extends Resource
                     ->schema([
                         TextEntry::make('registration_no'),
                         TextEntry::make('registration_type')->badge(),
-                        TextEntry::make('status')->badge(),
+                        TextEntry::make('status')->badge()->color(static fn (mixed $state): string => EventStatePresentation::registrationColor($state)),
                         TextEntry::make('source')->badge(),
                         TextEntry::make('event.title'),
                         TextEntry::make('occurrence.title'),

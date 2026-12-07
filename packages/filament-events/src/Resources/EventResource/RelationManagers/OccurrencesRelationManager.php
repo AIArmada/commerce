@@ -6,9 +6,9 @@ namespace AIArmada\FilamentEvents\Resources\EventResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
+use AIArmada\FilamentEvents\Support\EventStatePresentation;
 use Filament\Actions\ViewAction;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Support\Contracts\HasColor;
 use Filament\Tables;
 use Filament\Tables\Table;
 
@@ -31,7 +31,7 @@ final class OccurrencesRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('ends_at')->dateTime(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn (mixed $state): string | array | null => $state instanceof HasColor ? $state->getColor() : 'gray'),
+                    ->color(static fn (mixed $state): string => EventStatePresentation::occurrenceColor($state)),
                 Tables\Columns\TextColumn::make('capacity'),
             ])
             ->filters([

@@ -1440,3 +1440,5 @@ app(SynchronizeEventContent::class)->handle($event);
 `Platform\EventContentNormalizer` is canonical for title/summary/description
 normalization (titles trimmed with collapsed whitespace, blank summaries and
 descriptions stored as `null`).
+
+Occurrence and registration states expose domain names, labels and transition rules without a Filament dependency. UI color presentation belongs to the Filament Events adapter, not the domain state.

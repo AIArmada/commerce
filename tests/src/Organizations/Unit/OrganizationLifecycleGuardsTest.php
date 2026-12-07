@@ -10,6 +10,7 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Organizations\Actions\AddOrganizationMemberAction;
 use AIArmada\Organizations\Actions\ArchiveOrganizationAction;
+use AIArmada\Organizations\Actions\AssertOrganizationAccountCanBeDeletedAction;
 use AIArmada\Organizations\Actions\ChangeOrganizationMemberRoleAction;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Actions\InviteOrganizationMemberAction;
@@ -404,4 +405,26 @@ it('allocates the first available slug from a single bounded collision query', f
     }
 
     expect($queries)->toHaveCount(1);
+});
+
+it('requires explicit organization ownership transfer and membership removal before account deletion', function (): void {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $unrelated = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($owner, ['name' => 'Account Lifecycle Circle']);
+    AddMemberAction::make()->handle($organization, $member, MemberRole::Admin);
+    $guard = app(AssertOrganizationAccountCanBeDeletedAction::class);
+
+    expect(fn () => $guard->handle($owner))->toThrow(AuthorizationException::class, 'Transfer organization ownership')
+        ->and(fn () => $guard->handle($member))->toThrow(AuthorizationException::class, 'Remove organization memberships')
+        ->and(fn () => $guard->handle($unrelated))->not->toThrow(AuthorizationException::class);
+
+    TransferOrganizationOwnershipAction::make()->handle($organization, $owner, $member);
+    expect(fn () => $guard->handle($owner))->toThrow(AuthorizationException::class, 'Remove organization memberships');
+
+    app(RemoveOrganizationMemberAction::class)->handle($organization, $member, $owner);
+
+    expect(fn () => $guard->handle($owner))->not->toThrow(AuthorizationException::class)
+        ->and($organization->ownerMember()->sole()->is($member))->toBeTrue()
+        ->and($organization->members()->whereKey($owner->getKey())->exists())->toBeFalse();
 });

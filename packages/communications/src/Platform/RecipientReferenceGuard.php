@@ -24,6 +24,10 @@ final readonly class RecipientReferenceGuard
             $config = $class::ownerScopeConfig();
 
             if ($config->enabled) {
+                if ((new $class)->getConnection() !== $recipient->getConnection()) {
+                    throw new InvalidArgumentException('Recipient and canonical recipient must share a database connection.');
+                }
+
                 return OwnerWriteGuard::findOrFailForOwner($class, $recipient->getKey(), lockForUpdate: $lockForUpdate);
             }
         }

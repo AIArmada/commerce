@@ -392,3 +392,13 @@ After mass delivery changes, run `php artisan communications:reconcile` to
 resynchronize aggregates.
 
 - Managed notification dispatch (`CommunicationManager::notify()` / `Communications::notify()`) accepts `CommunicationContextData` or null and returns the persisted communication ID as a string. Pass event morph type and ID in the context instead of passing an Eloquent model or an untyped array.
+
+### Recipient preference batches
+
+Use `SaveRecipientPreference::ensureMany()` or `upsertMany()` with a list of `RecipientPreferenceWrite` values (a `RecipientPreferenceKey` and `RecipientPreferenceData` per item). Results follow input order. Duplicate keys are rejected; ensure preserves existing values; upsert changes only supplied data. A recipient is locked once and matching preference rows are loaded in bounded groups, while each changed record retains its normal model lifecycle. A veto rolls back the entire batch. Routing updates require the recipient and routing record to use the same database connection as their canonical models.
+
+### Bounded inbox account lifecycle
+
+`ManageRecipientInboxLifecycle::snapshot($recipient, $consume)` calls a consumer closure with at most 100 rows under the recipient transaction and row locks. Snapshot and detach hydrate individual models from scoped, keyset-paginated reads rather than an automatically relationship-autoloading Eloquent collection; retrieval and deletion events remain active without retaining previous pages. Persist each batch to bounded durable storage if retaining it for a deleted account; do not concatenate batches in memory. `restore($recipient, $rows)` accepts an iterable of rows and validates and restores in groups of 100 in one transaction. Incomplete or failing streams must throw so all writes roll back. Account lifecycle callers are responsible for retaining and expiring their durable snapshot references. Canonical inbox delivery locks persisted recipients before inserting, preventing delivery to a concurrently deleted account.
+
+Inbox and destination restoration deduplicate UUIDs case-insensitively. An existing snapshot ID belonging to another recipient in the current owner scope aborts the restoration transaction; an existing ID belonging to the same recipient is an idempotent replay.

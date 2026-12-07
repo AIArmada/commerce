@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Persons\Features\Identity\Actions;
 
 use AIArmada\Persons\Enums\PersonNameType;
+use AIArmada\Persons\Features\Identity\Data\PersonNameData;
 use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Models\Person;
+use AIArmada\Persons\Support\PersonsModelReferenceGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 use RuntimeException;
@@ -54,6 +56,77 @@ final readonly class SavePersonName
             app(PersistPerson::class)->execute($locked);
 
             return true;
+        });
+    }
+
+    /** @param list<PersonNameData> $rows */
+    public function replace(Person $person, array $rows, string $locale): void
+    {
+        $locale = mb_strtolower(mb_trim($locale));
+        if ($locale === '' || mb_strlen($locale) > 10) {
+            throw new InvalidArgumentException('An explicit valid default language code is required.');
+        }
+
+        $seen = [];
+
+        foreach ($rows as $row) {
+            if ($row->nameType === null || $row->fullName === null) {
+                throw new InvalidArgumentException('Replacement names require a name type and full name.');
+            }
+
+            if ($row->id !== null && isset($seen[$row->id])) {
+                throw new InvalidArgumentException('Duplicate name identifiers are not allowed.');
+            }
+
+            if ($row->id !== null) {
+                $seen[$row->id] = true;
+            }
+        }
+
+        $person->getConnection()->transaction(function () use ($person, $rows, $locale, $seen): void {
+            $locked = app(PersonsModelReferenceGuard::class)->lockTarget($person, $person->names()->getRelated());
+            if (! $locked instanceof Person) {
+                throw new RuntimeException('Person lock returned an invalid model.');
+            }
+
+            $existing = $locked->names()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            foreach (array_keys($seen) as $id) {
+                if (! $existing->has($id)) {
+                    throw new InvalidArgumentException('The selected name does not belong to this person.');
+                }
+            }
+
+            if ($rows === [] && $existing->isEmpty()) {
+                return;
+            }
+
+            foreach ($rows as $row) {
+                $attributes = [
+                    ...$row->attributes(),
+                    'language_code' => $row->languageCode ?? $locale,
+                    'is_primary' => $row->isPrimary ?? false,
+                ];
+                $name = $row->id === null ? null : $existing->get($row->id);
+
+                if ($name instanceof PersonName) {
+                    $name = $this->lockName($locked, $name);
+                    $name->fill($this->attributes($attributes));
+                } else {
+                    $name = $locked->names()->make($this->attributes($attributes));
+                }
+
+                $this->persist($locked, $name);
+            }
+
+            foreach ($existing as $name) {
+                if (! isset($seen[$name->id]) && ! $this->lockName($locked, $name)->delete()) {
+                    throw new RuntimeException('Person name deletion was cancelled.');
+                }
+            }
+
+            $locked->unsetRelation('names');
+            app(PersistPerson::class)->execute($locked);
         });
     }
 
