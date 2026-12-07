@@ -6,6 +6,7 @@ use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Events\OfferInvitationCreated;
+use AIArmada\AffiliateNetwork\Exceptions\ApplicationAlreadySubmittedException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
@@ -13,13 +14,16 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\AcceptOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\InviteAffiliateToOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\UpsertOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 
 function marketplaceAffiliate(): Affiliate
@@ -68,6 +72,23 @@ describe('power feature: private offers and invitations', function (): void {
             ->and($invitation->fresh()->accepted_at)->not->toBeNull();
     });
 
+    test('a targeted invitation cannot be applied or accepted by another affiliate for public or private offers', function (OfferVisibility $visibility): void {
+        $offer = marketplaceOffer(['visibility' => $visibility]);
+        $recipient = marketplaceAffiliate();
+        $other = marketplaceAffiliate();
+        $invitation = app(InviteAffiliateToOffer::class)->execute((string) $offer->getKey(), (string) $recipient->getKey());
+
+        expect(fn () => app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $other->getKey(), null, $invitation->token))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.')
+            ->and(fn () => app(AcceptOfferInvitation::class)->execute($invitation->token, (string) $other->getKey()))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.')
+            ->and($invitation->fresh()->accepted_at)->toBeNull();
+
+        $application = app(AcceptOfferInvitation::class)->execute($invitation->token, (string) $recipient->getKey());
+
+        expect($application->status)->toBe(ApplicationStatus::Approved);
+    })->with([OfferVisibility::Public, OfferVisibility::Private]);
+
     test('token-only invitation grants access without a prefilled affiliate id', function (): void {
         $offer = marketplaceOffer(['visibility' => OfferVisibility::Private]);
         $affiliate = marketplaceAffiliate();
@@ -81,7 +102,70 @@ describe('power feature: private offers and invitations', function (): void {
         );
 
         expect($application->status)->toBe(ApplicationStatus::Pending)
-            ->and($application->invitation_id)->toBe($invitation->getKey());
+            ->and($application->invitation_id)->toBe($invitation->getKey())
+            ->and($invitation->fresh()->accepted_at)->not->toBeNull();
+
+        $other = marketplaceAffiliate();
+        expect(fn () => app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $other->getKey(), null, $invitation->token))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.')
+            ->and(fn () => app(AcceptOfferInvitation::class)->execute($invitation->token, (string) $other->getKey()))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.');
+    });
+
+    test('invalid explicit invitation tokens never fall back to a public application', function (string $state): void {
+        $offer = marketplaceOffer();
+        $affiliate = marketplaceAffiliate();
+        $offerId = (string) $offer->getKey();
+        $affiliateId = (string) $affiliate->getKey();
+
+        $invitation = $state === 'unknown' ? null : app(InviteAffiliateToOffer::class)->execute(
+            $offerId,
+            $affiliateId,
+            expiresAt: $state === 'expired' ? CarbonImmutable::now()->subDay() : null,
+        );
+
+        if ($state === 'revoked' && $invitation !== null) {
+            app(RevokeOfferInvitation::class)->execute($invitation);
+        }
+
+        $token = $invitation?->token ?? 'unknown-invitation-token';
+
+        expect(fn () => app(ApplyToOffer::class)->execute($offerId, $affiliateId, null, $token))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.')
+            ->and(fn () => app(AcceptOfferInvitation::class)->execute($token, $affiliateId))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.')
+            ->and(AffiliateOfferApplication::query()->where('offer_id', $offerId)->exists())->toBeFalse();
+
+        if ($invitation !== null) {
+            expect($invitation->fresh()->accepted_at)->toBeNull();
+        }
+
+        $application = app(ApplyToOffer::class)->execute($offerId, $affiliateId);
+
+        expect($application->status)->toBe(ApplicationStatus::Pending)
+            ->and($application->invitation_id)->toBeNull();
+    })->with(['expired', 'revoked', 'unknown']);
+
+    test('failed enrollment rolls back consumption of an unrestricted invitation', function (): void {
+        $offer = marketplaceOffer(['requires_approval' => false]);
+        $affiliate = marketplaceAffiliate();
+        $offerId = (string) $offer->getKey();
+        $affiliateId = (string) $affiliate->getKey();
+        $application = app(ApplyToOffer::class)->execute($offerId, $affiliateId);
+        app(RevokeApplication::class)->execute($application, 'Revoked enrollment');
+
+        $invitation = app(InviteAffiliateToOffer::class)->execute($offerId);
+
+        expect(fn () => app(AcceptOfferInvitation::class)->execute($invitation->token, $affiliateId))
+            ->toThrow(ApplicationAlreadySubmittedException::class)
+            ->and($invitation->fresh()->accepted_at)->toBeNull()
+            ->and($application->fresh()->status)->toBe(ApplicationStatus::Revoked);
+
+        $other = marketplaceAffiliate();
+        $accepted = app(AcceptOfferInvitation::class)->execute($invitation->token, (string) $other->getKey());
+
+        expect($accepted->invitation_id)->toBe($invitation->getKey())
+            ->and($invitation->fresh()->accepted_at)->not->toBeNull();
     });
 
     test('revoking an invitation invalidates it', function (): void {
