@@ -6,9 +6,9 @@ namespace AIArmada\FilamentEvents\Resources\EventOccurrenceResource\RelationMana
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
+use AIArmada\FilamentEvents\Support\EventStatePresentation;
 use Filament\Actions\ViewAction;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Support\Contracts\HasColor;
 use Filament\Tables;
 use Filament\Tables\Table;
 
@@ -28,7 +28,7 @@ final class OccurrenceRegistrationsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('registration_type')->badge(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn (mixed $state): string | array | null => $state instanceof HasColor ? $state->getColor() : 'gray'),
+                    ->color(static fn (mixed $state): string => EventStatePresentation::registrationColor($state)),
                 Tables\Columns\TextColumn::make('total_participants'),
                 Tables\Columns\TextColumn::make('registered_at')->dateTime()->sortable(),
             ])

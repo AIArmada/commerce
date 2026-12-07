@@ -8,9 +8,11 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
+use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceWrite;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use AIArmada\Communications\Platform\RecipientReferenceGuard;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
@@ -43,6 +45,10 @@ final readonly class SaveRecipientPreference
     /** @param  array<string, mixed> $attributes */
     public function update(Model $recipient, CommunicationPreference $record, array $attributes): CommunicationPreference
     {
+        if ($recipient->getConnection() !== $record->getConnection() || (new CommunicationPreference)->getConnection() !== $record->getConnection()) {
+            throw new InvalidArgumentException('Recipient and routing records must share a database connection.');
+        }
+
         return $record->getConnection()->transaction(function () use ($recipient, $attributes, $record): CommunicationPreference {
             $recipient = $this->recipients->resolve($recipient, lockForUpdate: true);
 
@@ -71,52 +77,112 @@ final readonly class SaveRecipientPreference
 
     public function upsert(Model $recipient, RecipientPreferenceKey $key, RecipientPreferenceData $data): CommunicationPreference
     {
-        return $this->write($recipient, $key, $data, false);
+        return $this->upsertMany($recipient, [new RecipientPreferenceWrite($key, $data)])[0];
     }
 
     public function ensure(Model $recipient, RecipientPreferenceKey $key, RecipientPreferenceData $defaults): CommunicationPreference
     {
-        return $this->write($recipient, $key, $defaults, true);
+        return $this->ensureMany($recipient, [new RecipientPreferenceWrite($key, $defaults)])[0];
     }
 
-    private function write(Model $recipient, RecipientPreferenceKey $key, RecipientPreferenceData $data, bool $onlyMissing): CommunicationPreference
+    /**
+     * @param  list<RecipientPreferenceWrite>  $writes
+     * @return list<CommunicationPreference>
+     */
+    public function upsertMany(Model $recipient, array $writes): array
+    {
+        return $this->writeMany($recipient, $writes, false);
+    }
+
+    /**
+     * @param  list<RecipientPreferenceWrite>  $writes
+     * @return list<CommunicationPreference>
+     */
+    public function ensureMany(Model $recipient, array $writes): array
+    {
+        return $this->writeMany($recipient, $writes, true);
+    }
+
+    /**
+     * @param  list<RecipientPreferenceWrite>  $writes
+     * @return list<CommunicationPreference>
+     */
+    private function writeMany(Model $recipient, array $writes, bool $onlyMissing): array
     {
         $record = new CommunicationPreference;
         if ($recipient->getConnection() !== $record->getConnection()) {
             throw new InvalidArgumentException('Recipient and preferences must share a database connection.');
         }
 
-        return $record->getConnection()->transaction(function () use ($recipient, $key, $data, $onlyMissing): CommunicationPreference {
-            $recipient = $this->recipients->resolve($recipient, lockForUpdate: true);
-            $record = CommunicationPreference::forOwner()
-                ->where('recipient_type', $recipient->getMorphClass())
-                ->where('recipient_id', $recipient->getKey())
-                ->where($key->attributes())
-                ->lockForUpdate()
-                ->first();
-
-            if ($record !== null && $onlyMissing) {
-                return $record;
+        $byKey = [];
+        foreach ($writes as $write) {
+            $signature = serialize($write->key->attributes());
+            if (isset($byKey[$signature])) {
+                throw new InvalidArgumentException('Duplicate recipient preference key.');
             }
 
-            if ($record === null) {
-                $record = new CommunicationPreference;
-                $record->recipient()->associate($recipient);
-                $record->fill($key->attributes());
-                $config = CommunicationPreference::ownerScopeConfig();
-                if ($config->enabled) {
-                    $owner = OwnerContext::resolveConfigured($config);
+            $byKey[$signature] = $write;
+        }
+
+        if ($byKey === []) {
+            return [];
+        }
+
+        return $record->getConnection()->transaction(function () use ($recipient, $byKey, $onlyMissing): array {
+            $recipient = $this->recipients->resolve($recipient, lockForUpdate: true);
+            $existing = [];
+            foreach (array_chunk($byKey, 100) as $batch) {
+                $records = CommunicationPreference::forOwner()
+                    ->where('recipient_type', $recipient->getMorphClass())
+                    ->where('recipient_id', $recipient->getKey())
+                    ->where(function (Builder $query) use ($batch): void {
+                        foreach ($batch as $write) {
+                            $query->orWhere($write->key->attributes());
+                        }
+                    })
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($records as $record) {
+                    $key = new RecipientPreferenceKey($record->channel, $record->category, $record->scope_type, $record->scope_key);
+                    $signature = serialize($key->attributes());
+                    if (isset($existing[$signature])) {
+                        throw new RuntimeException('Duplicate persisted recipient preference key.');
+                    }
+
+                    $existing[$signature] = $record;
+                }
+            }
+
+            $config = CommunicationPreference::ownerScopeConfig();
+            $owner = $config->enabled ? OwnerContext::resolveConfigured($config) : null;
+            $result = [];
+            foreach ($byKey as $signature => $write) {
+                $record = $existing[$signature] ?? null;
+
+                if ($record !== null && $onlyMissing) {
+                    $result[] = $record;
+
+                    continue;
+                }
+
+                if ($record === null) {
+                    $record = new CommunicationPreference;
+                    $record->recipient()->associate($recipient);
+                    $record->fill($write->key->attributes());
                     if ($owner !== null) {
                         $record->assignOwner($owner);
                     }
                 }
+
+                $record->fill($write->data->attributes());
+                $this->validate($record);
+                $this->persist($record);
+                $result[] = $record;
             }
 
-            $record->fill($data->attributes());
-            $this->validate($record);
-            $this->persist($record);
-
-            return $record;
+            return $result;
         });
     }
 

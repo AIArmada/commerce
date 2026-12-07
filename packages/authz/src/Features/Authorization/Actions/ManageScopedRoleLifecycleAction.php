@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
+use AIArmada\Authz\Features\Authorization\Contracts\ScopedAssignmentRestorationPolicy;
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
@@ -60,7 +61,7 @@ final readonly class ManageScopedRoleLifecycleAction
     }
 
     /** @param array<string, mixed> $snapshot */
-    public function restore(RecordReference $record, array $snapshot): void
+    public function restore(RecordReference $record, array $snapshot, ?ScopedAssignmentRestorationPolicy $policy = null): void
     {
         $actor = $this->actor($record);
 
@@ -83,13 +84,13 @@ final readonly class ManageScopedRoleLifecycleAction
         $teamKey = $this->registrar->teamsKey;
         $scopeIds = array_values(array_unique(array_column([...$roles, ...$permissions], $teamKey)));
 
-        $connection->transaction(function () use ($actor, $roles, $permissions, $scopeIds, $teamKey): void {
-            $scopes = array_values(AuthzScope::query()->whereKey($scopeIds)->orderBy('id')->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
+        $connection->transaction(function () use ($actor, $roles, $permissions, $scopeIds, $teamKey, $policy): void {
+            $scopes = AuthzScope::query()->whereKey($scopeIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id')->all();
 
             $this->lockActor($actor);
 
-            $this->restoreAssignments($actor, new Role, 'model_has_roles', $this->registrar->pivotRole, $roles, $scopes, $teamKey);
-            $this->restoreAssignments($actor, new Permission, 'model_has_permissions', $this->registrar->pivotPermission, $permissions, $scopes, $teamKey);
+            $this->restoreAssignments($actor, new Role, 'model_has_roles', $this->registrar->pivotRole, $roles, $scopes, $teamKey, $policy);
+            $this->restoreAssignments($actor, new Permission, 'model_has_permissions', $this->registrar->pivotPermission, $permissions, $scopes, $teamKey, $policy);
         });
 
         $this->invalidate($actor);
@@ -177,9 +178,9 @@ final readonly class ManageScopedRoleLifecycleAction
 
     /**
      * @param  list<array<string, string>>  $rows
-     * @param  list<string>  $scopes
+     * @param  array<string, AuthzScope>  $scopes
      */
-    private function restoreAssignments(Model $actor, Model $definition, string $table, string $definitionKey, array $rows, array $scopes, string $teamKey): void
+    private function restoreAssignments(Model $actor, Model $definition, string $table, string $definitionKey, array $rows, array $scopes, string $teamKey, ?ScopedAssignmentRestorationPolicy $policy): void
     {
         if ($rows === []) {
             return;
@@ -191,7 +192,8 @@ final readonly class ManageScopedRoleLifecycleAction
         $insert = [];
 
         foreach ($rows as $row) {
-            if (! in_array($row[$teamKey], $scopes, true)) {
+            $scope = $scopes[$row[$teamKey]] ?? null;
+            if ($scope === null) {
                 continue;
             }
 
@@ -206,6 +208,13 @@ final readonly class ManageScopedRoleLifecycleAction
                     && ($record->getAttribute($teamKey) !== null || config('authz.scopes.enforce', true)))) {
                 throw new AuthorizationException('Authorization definition is invalid for the actor guard or scope.');
             }
+
+            $policy?->assertRestorable(
+                new RecordReference($actor->getMorphClass(), (string) $actor->getKey()),
+                new RecordReference($scope->scopeable_type, (string) $scope->scopeable_id),
+                (string) $record->getAttribute('name'),
+                $definition instanceof Role,
+            );
 
             $insert[] = $row;
         }

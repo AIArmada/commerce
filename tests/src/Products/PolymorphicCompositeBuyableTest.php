@@ -92,7 +92,12 @@ beforeEach(function (): void {
     });
 
     config()->set('products.composite_buyable_types', ['external_component' => CompositeExternalSellable::class]);
+    $this->originalMorphMap = Relation::morphMap();
     Relation::morphMap(['external_component' => CompositeExternalSellable::class]);
+});
+
+afterEach(function (): void {
+    Relation::morphMap($this->originalMorphMap, false);
 });
 
 it('prices and flattens mixed Product and registered Buyable components', function (): void {

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
-use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Seating\Features\Maps\Actions\ManageSeatMapAttachment;
@@ -41,7 +40,7 @@ final readonly class SyncEventSeatMapsAction
                 throw new RuntimeException('The configured event model must extend the package event.');
             }
 
-            $maps = OwnerUiScope::apply(SeatMap::query(), includeGlobal: false)
+            $maps = SeatMap::forOwner()
                 ->where(fn (Builder $query): Builder => $query
                     ->whereIn('id', $seatMapIds)
                     ->orWhere(fn (Builder $attached): Builder => $attached

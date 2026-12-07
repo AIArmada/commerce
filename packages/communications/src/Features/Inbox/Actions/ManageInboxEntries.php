@@ -6,6 +6,8 @@ namespace AIArmada\Communications\Features\Inbox\Actions;
 
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Communications\Contracts\PayloadRedactor;
 use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Enums\NotificationPriority;
@@ -20,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class ManageInboxEntries
 {
@@ -40,9 +43,11 @@ final class ManageInboxEntries
         ?CarbonInterface $scheduledAt = null,
     ): NotificationInbox {
         $recipientModel = $recipient instanceof Model ? $recipient : $recipient->getParent();
-        $this->validateOwnedModels(collect([$recipientModel, $communication]));
 
         return (new NotificationInbox)->getConnection()->transaction(function () use ($recipientModel, $communication, $family, $priority, $trigger, $title, $body, $data, $scheduledAt): NotificationInbox {
+            $this->validateOwnedModels(collect([$recipientModel]), lock: true);
+            $this->validateOwnedModels(collect([$communication]));
+
             return $this->persist(
                 $recipientModel,
                 $communication,
@@ -78,13 +83,13 @@ final class ManageInboxEntries
     ): Collection {
         $recipientModels = collect($recipients)
             ->map(fn (MorphMany | Model $recipient): Model => $recipient instanceof Model ? $recipient : $recipient->getParent())
-            ->unique(fn (Model $recipient): string => $recipient->getMorphClass() . ':' . $recipient->getKey())
             ->values();
 
-        $this->validateOwnedModels($recipientModels->concat([$communication]));
-
         return (new NotificationInbox)->getConnection()->transaction(function () use ($recipientModels, $communication, $family, $priority, $trigger, $title, $body, $data, $scheduledAt): Collection {
-            return $recipientModels->map(fn (Model $recipient): NotificationInbox => $this->persist(
+            $this->validateOwnedModels($recipientModels, lock: true);
+            $this->validateOwnedModels(collect([$communication]));
+
+            return $recipientModels->unique(fn (Model $recipient): string => $recipient->getMorphClass() . ':' . $recipient->getKey())->values()->map(fn (Model $recipient): NotificationInbox => $this->persist(
                 $recipient,
                 $communication,
                 $family,
@@ -224,55 +229,89 @@ final class ManageInboxEntries
         $inbox->body = $body;
         $inbox->data = $data !== null ? $this->redactor->redact($data) : null;
         $inbox->scheduled_at = $scheduledAt !== null ? CarbonImmutable::instance($scheduledAt) : null;
-        $inbox->save();
+        if (! $inbox->save()) {
+            throw new RuntimeException('Recipient inbox save was cancelled.');
+        }
 
         return $inbox;
     }
 
     /**
-     * @param  Collection<int, Model>  $models
+     * @template TModel of Model
+     *
+     * @param  Collection<int, TModel>  $models
      */
-    private function validateOwnedModels(Collection $models): void
+    private function validateOwnedModels(Collection $models, bool $lock = false): void
     {
+        $connection = (new NotificationInbox)->getConnection();
+
         foreach ($models as $model) {
             if (! $model->exists || $model->getKey() === null) {
                 throw new InvalidArgumentException('Inbox references must be persisted.');
             }
+
+            if ($model->getConnection() !== $connection) {
+                throw new InvalidArgumentException('Inbox references must share a database connection.');
+            }
         }
 
         $models->groupBy(static fn (Model $model): string => $model::class)
-            ->each(function (Collection $group, string $modelClass): void {
-                if (! method_exists($modelClass, 'ownerScopeConfig')) {
+            ->sortKeys()
+            ->each(function (Collection $group) use ($lock, $connection): void {
+                $first = $group->first();
+                if (! $first instanceof Model) {
                     return;
                 }
 
-                /** @var OwnerScopeConfig $config */
-                $config = $modelClass::ownerScopeConfig();
-
-                if (! $config->enabled) {
-                    return;
+                $modelClass = $first::class;
+                $canonical = new $modelClass;
+                if ($canonical->getConnection() !== $connection) {
+                    throw new InvalidArgumentException('Canonical inbox references must share a database connection.');
                 }
 
-                $owner = OwnerContext::resolveConfigured($config);
+                $query = $canonical->newQuery();
+                if (method_exists($modelClass, 'ownerScopeConfig')) {
+                    /** @var OwnerScopeConfig $config */
+                    $config = $modelClass::ownerScopeConfig();
 
-                OwnerContext::assertResolvedOrExplicitGlobal(
-                    $owner,
-                    sprintf('%s requires an owner context or explicit global context.', $modelClass),
-                );
+                    if ($config->enabled) {
+                        $owner = OwnerContext::resolveConfigured($config);
+
+                        OwnerContext::assertResolvedOrExplicitGlobal(
+                            $owner,
+                            sprintf('%s requires an owner context or explicit global context.', $modelClass),
+                        );
+
+                        $query = OwnerQuery::applyToEloquentBuilder(
+                            $query->withoutGlobalScope(OwnerScope::class),
+                            $owner,
+                            false,
+                            $config->ownerTypeColumn,
+                            $config->ownerIdColumn,
+                        );
+                    } elseif (! $lock) {
+                        return;
+                    }
+                } elseif (! $lock) {
+                    return;
+                }
 
                 $ids = $group
                     ->map(static fn (Model $model): string => (string) $model->getKey())
                     ->unique()
+                    ->sort()
                     ->values()
                     ->all();
 
-                $found = $modelClass::query()
-                    ->forOwner($owner, includeGlobal: false)
-                    ->whereKey($ids)
-                    ->count();
+                foreach (array_chunk($ids, 100) as $batch) {
+                    $selected = (clone $query)->whereKey($batch);
+                    $found = $lock
+                        ? $selected->orderBy($canonical->getKeyName())->lockForUpdate()->pluck($canonical->getKeyName())->all()
+                        : $selected->count();
 
-                if ($found !== count($ids)) {
-                    throw new AuthorizationException('Inbox references must belong to the current owner scope.');
+                    if ((is_array($found) ? count($found) : $found) !== count($batch)) {
+                        throw new AuthorizationException('Inbox references must belong to the current owner scope.');
+                    }
                 }
             });
     }
