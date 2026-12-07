@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Notifications\Notification;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class DispatchManagedNotificationAction
 {
@@ -165,7 +166,10 @@ final class DispatchManagedNotificationAction
                     $delivery->attempt_count = 0;
                     $delivery->max_attempts = (int) config('communications.defaults.max_attempts', 3);
                     $delivery->queued_at = CarbonImmutable::now();
-                    $delivery->save();
+                    if (! $delivery->save()) {
+                        throw new RuntimeException('Managed notification delivery persistence was cancelled.');
+                    }
+
                     $deliveryIdsByChannel[$channel] = $delivery->id;
                 }
             }

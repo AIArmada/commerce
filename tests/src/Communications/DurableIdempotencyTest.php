@@ -343,3 +343,22 @@ it('adopts only the original persisted recipient and rejects a conflicting recip
         Queue::assertPushed(DispatchManagedNotificationJob::class, 1);
     });
 });
+
+it('rolls back the managed communication and does not enqueue when delivery persistence is vetoed', function (): void {
+    Queue::fake();
+    CommunicationDelivery::creating(static fn (): bool => false);
+
+    $context = CommunicationContextData::from([
+        'purpose' => 'managed-delivery-veto',
+        'idempotencyKey' => 'managed-delivery-veto',
+    ]);
+
+    expect(fn () => app(DispatchManagedNotificationAction::class)->handle(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context))
+        ->toThrow(RuntimeException::class, 'Managed notification delivery persistence was cancelled.')
+        ->and(Communication::query()->where('idempotency_key', 'managed-delivery-veto')->exists())->toBeFalse()
+        ->and(CommunicationDelivery::query()->count())->toBe(0)
+        ->and(CommunicationRecipient::query()->count())->toBe(0)
+        ->and(CommunicationContent::query()->count())->toBe(0);
+
+    Queue::assertNothingPushed();
+});

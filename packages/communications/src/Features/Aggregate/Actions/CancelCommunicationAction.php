@@ -13,6 +13,7 @@ use AIArmada\Communications\Features\Delivery\Api\ScheduledDeliveryLifecycle;
 use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
+use RuntimeException;
 
 final class CancelCommunicationAction implements CommunicationCancellation
 {
@@ -27,22 +28,32 @@ final class CancelCommunicationAction implements CommunicationCancellation
     {
         $connection = (new Communication)->getConnection();
 
-        $communication = $connection->transaction(function () use ($communicationId): Communication {
+        [$communication, $changed] = $connection->transaction(function () use ($communicationId): array {
             $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->firstOrFail();
 
             if (Communication::ownerScopeConfig()->enabled) {
                 OwnerWriteGuard::findOrFailForOwner(Communication::class, $communicationId);
             }
 
+            if ($communication->cancelled_at !== null) {
+                return [$communication, false];
+            }
+
             $now = CarbonImmutable::now();
             $communication->status = CommunicationStatus::Cancelled;
             $communication->cancelled_at = $now;
-            $communication->save();
+            if (! $communication->save()) {
+                throw new RuntimeException('Communication cancellation persistence was cancelled.');
+            }
 
             $this->deliveries->cancel($communicationId, $now);
 
-            return $communication;
+            return [$communication, true];
         }, attempts: 3);
+
+        if (! $changed) {
+            return $communication;
+        }
 
         $owner = $communication->owner_type !== null || $communication->owner_id !== null
             ? OwnerContext::fromTypeAndId($communication->owner_type, $communication->owner_id)
