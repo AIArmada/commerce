@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Identity\Queries;
 
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -17,6 +18,65 @@ use LogicException;
 
 final readonly class ReadAffiliateIdentitiesByMetadata
 {
+    /**
+     * @param  list<array<string, mixed>>  $selections
+     * @return list<string>
+     */
+    public function globalIdsMatchingMetadata(array $selections): array
+    {
+        return array_values($this->globalSelection($selections)
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @param  list<array<string, mixed>>  $selections
+     * @return array<string, AffiliateReportingIdentity>
+     */
+    public function globalReportingIdentities(array $ids, array $selections): array
+    {
+        return $this->globalSelection($selections)
+            ->whereKey($ids)
+            ->select(['id', 'code', 'name', 'contact_email', 'owner_type', 'owner_id'])
+            ->get()
+            ->mapWithKeys(static fn (Affiliate $affiliate): array => [
+                $affiliate->id => new AffiliateReportingIdentity(
+                    $affiliate->lifecycleReference(),
+                    $affiliate->code,
+                    $affiliate->name,
+                    $affiliate->contact_email,
+                ),
+            ])
+            ->all();
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $selections
+     * @return Builder<Affiliate>
+     */
+    private function globalSelection(array $selections): Builder
+    {
+        if (! OwnerContext::isExplicitGlobal()) {
+            throw new AuthorizationException('Cross-owner profile reporting requires explicit global context.');
+        }
+
+        $this->assertMetadata($selections);
+
+        foreach ($selections as $metadata) {
+            $this->assertMetadata($metadata);
+        }
+
+        return Affiliate::query()->withoutOwnerScope()
+            ->where(static function (Builder $query) use ($selections): void {
+                foreach ($selections as $metadata) {
+                    $query->orWhereJsonContains('metadata', $metadata);
+                }
+            });
+    }
+
     /** @param  array<string, mixed>  $metadata */
     public function firstOwnedId(Model $owner, array $metadata): ?string
     {

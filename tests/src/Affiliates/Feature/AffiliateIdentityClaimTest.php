@@ -409,6 +409,19 @@ test('metadata identity reads exclude foreign and revoked claims even with owner
             ->and($reader->activeGlobalIdsForClaimant($other, $metadata))->toHaveCount(1)
             ->and($reader->activeGlobalIdsForClaimant($owner, $metadata))->not->toContain((string) $revoked->getKey());
 
+        expect(fn () => OwnerContext::withOwner($owner, fn () => $reader->globalIdsMatchingMetadata([$metadata])))
+            ->toThrow(AuthorizationException::class)
+            ->and(fn () => OwnerContext::withOwner(null, fn () => $reader->globalIdsMatchingMetadata([])))
+            ->toThrow(InvalidArgumentException::class);
+
+        $selected = OwnerContext::withOwner(null, fn (): array => $reader->globalIdsMatchingMetadata([$metadata]));
+        $profiles = OwnerContext::withOwner(null, fn (): array => $reader->globalReportingIdentities($selected, [$metadata]));
+
+        expect($selected)->toHaveCount(5)
+            ->and($profiles)->toHaveCount(5)
+            ->and($profiles[$owned->id]->reference->ownerId)->toBe($id)
+            ->and($profiles[$guest->id]->reference->ownerId)->toBeNull();
+
         $metrics = app(ReadAffiliateActivityMetrics::class);
         $read = fn (): array => [
             $metrics->touchpointCounts($ids, $at->subDay(), $at->addDay()),
