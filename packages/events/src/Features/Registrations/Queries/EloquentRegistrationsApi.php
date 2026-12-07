@@ -12,8 +12,8 @@ use AIArmada\Events\Features\Registrations\Actions\RecordRegistrationPaymentStat
 use AIArmada\Events\Features\Registrations\Actions\RegisterForFreeAction;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationOrderItemRef;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationParticipantData;
-use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Features\Registrations\Api\RegistrationOrderSnapshot;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;

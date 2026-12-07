@@ -25,10 +25,10 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
-use LogicException;
-use RuntimeException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LogicException;
+use RuntimeException;
 
 final class DefaultEventCheckInService implements EventCheckInService
 {
