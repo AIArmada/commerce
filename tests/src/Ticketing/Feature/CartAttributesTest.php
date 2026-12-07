@@ -95,11 +95,14 @@ it('rejects forged bundle source attributes', function (): void {
 });
 
 it('stores the configured ticket type morph alias on the cart line', function (): void {
+    $originalMorphMap = Relation::morphMap();
     Relation::morphMap(['ticket_type_alias' => TicketType::class]);
 
-    $item = app(AddTicketTypeToCartAction::class)->handle($this->cart, $this->ticketType);
+    try {
+        $item = app(AddTicketTypeToCartAction::class)->handle($this->cart, $this->ticketType);
 
-    expect($item->getAttribute('purchasable_type'))->toBe('ticket_type_alias');
-
-    Relation::morphMap([], false);
+        expect($item->getAttribute('purchasable_type'))->toBe('ticket_type_alias');
+    } finally {
+        Relation::morphMap($originalMorphMap, false);
+    }
 });
