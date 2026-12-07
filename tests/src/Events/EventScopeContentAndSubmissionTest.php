@@ -118,7 +118,13 @@ it('leaves restricted links intact when synchronizing or clearing public links',
 it('rolls back series deletion when a dependent model vetoes deletion', function (): void {
     config()->set('events.owner.enabled', false);
     $series = EventSeries::factory()->create();
-    $item = EventSeriesItem::factory()->create(['event_series_id' => $series->id]);
+    $event = Event::factory()->create();
+    $item = EventSeriesItem::factory()->create([
+        'event_series_id' => $series->id,
+        'event_id' => $event->id,
+        'seriesable_type' => $event->getMorphClass(),
+        'seriesable_id' => $event->id,
+    ]);
     $rule = EventSeriesRule::factory()->create(['event_series_id' => $series->id]);
 
     EventSeriesRule::deleting(static fn (): bool => false);
