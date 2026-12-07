@@ -511,10 +511,10 @@ final class PriceSimulator extends Page
                             ->columnSpanFull(),
                     ])
                     ->visible(
-                        fn () => $this->result['price_list_name'] ||
-                        $this->result['promotion_name'] ||
-                        $this->result['tier_description'] ||
-                        $this->result['discount_source']
+                        fn (): bool => ! empty($this->result['price_list_name']) ||
+                        ! empty($this->result['promotion_name']) ||
+                        ! empty($this->result['tier_description']) ||
+                        ! empty($this->result['discount_source'])
                     ),
 
                 Section::make('Breakdown')

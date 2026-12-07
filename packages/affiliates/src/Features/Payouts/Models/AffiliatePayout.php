@@ -181,9 +181,11 @@ class AffiliatePayout extends Model implements Auditable
             }
         }
 
-        if ($expectedAffiliateId === null && $this->payee_id !== null && $profiles->matchesMorphType($this->payee_type)) {
+        $payeeId = $this->payee_id;
+
+        if ($expectedAffiliateId === null && $payeeId !== null && $profiles->matchesMorphType($this->payee_type)) {
             $resolve = fn (): ?string => app(AffiliateReferenceReader::class)->ownerReference(
-                $this->payee_id,
+                $payeeId,
                 spl_object_id($this->getConnection()),
             )?->id;
 

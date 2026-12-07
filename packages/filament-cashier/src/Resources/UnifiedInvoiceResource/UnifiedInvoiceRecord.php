@@ -63,7 +63,6 @@ final class UnifiedInvoiceRecord extends Model
     public static function fromUnified(UnifiedInvoice $invoice): self
     {
         $record = new self;
-        $record->exists = true;
         $record->invoice = $invoice;
         $record->forceFill([
             'id' => $invoice->id,
@@ -78,6 +77,8 @@ final class UnifiedInvoiceRecord extends Model
             'paidAt' => $invoice->paidAt,
             'pdfUrl' => $invoice->pdfUrl,
         ]);
+
+        $record->syncOriginal();
 
         return $record;
     }
