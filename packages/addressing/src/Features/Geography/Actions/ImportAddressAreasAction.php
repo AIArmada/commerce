@@ -166,7 +166,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
                     }
 
                     $levelMessage = AddressAreaHierarchy::validateParentCompatibility(
-                        $this->hydrateArea($parent),
+                        $parent['level'] !== null ? (int) $parent['level'] : null,
                         $areaData->level,
                     );
 

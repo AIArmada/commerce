@@ -7,6 +7,8 @@ on:
     branches: [main, develop]
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   workflow_dispatch:
+  schedule:
+    - cron: '17 19 * * 0'
 
 permissions:
   contents: read
@@ -41,6 +43,7 @@ jobs:
       scope_mode: ${{ steps.packages.outputs.scope_mode }}
       postgres_needed: ${{ steps.packages.outputs.postgres_needed }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      geography: ${{ steps.filter.outputs.geography }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,6 +61,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-php-8.5-vendor-v2-${{ hashFiles('composer.lock', 'composer.json', 'packages/*/composer.json') }}
           lookup-only: true
       - uses: dorny/paths-filter@v4
+        if: github.event_name != 'schedule'
         id: filter
         with:
           predicate-quantifier: some-with-excludes
@@ -129,6 +133,24 @@ jobs:
               - '!.codex/**'
               - '!.gemini/**'
               - '!.opencode/**'
+            geography:
+              - 'packages/addressing/**'
+              - 'packages/commerce-support/**'
+              - 'tests/src/Addressing/**'
+              - 'tests/FullScale/**'
+              - 'tests/Support/**'
+              - 'tests/src/Support/**'
+              - 'tests/src/Fixtures/**'
+              - 'tests/src/*.php'
+              - 'tests/Pest.php'
+              - 'composer.json'
+              - 'composer.lock'
+              - 'packages/*/composer.json'
+              - 'phpunit.xml*'
+              - 'testbench.yaml'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+              - '.github/scripts/**'
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -253,7 +275,7 @@ jobs:
   dependencies:
     name: Warm Composer dependency cache
     needs: changes
-    if: needs.changes.outputs.vendor_cache_hit != 'true' && (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
+    if: needs.changes.outputs.vendor_cache_hit != 'true' && (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -520,6 +542,69 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  geography-full-scale:
+    name: Full-scale geography seed
+    needs: [changes, dependencies]
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.geography == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests') || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify PostgreSQL test configuration
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_PROFILE: fast
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Verify full Philippine geography import
+        run: |
+          start=$SECONDS
+          status=0
+          vendor/bin/pest --no-tia --parallel --group=geography-full-scale tests/FullScale/Addressing/PhilippinesFullScaleSeedTest.php --log-junit "$RUNNER_TEMP/geography-full-scale.xml" || status=$?
+          printf '### Full-scale geography seed\n\n- Elapsed: %s seconds\n- Exit code: %s\n' "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Upload full-scale timing data
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: geography-full-scale-timing
+          path: ${{ runner.temp }}/geography-full-scale.xml
+          if-no-files-found: warn
+          retention-days: 7
+
   save-pest-timings:
     name: Save Pest timing history
     needs: [tests]
@@ -767,7 +852,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, tests, affiliate-pdf, postgres-integration]
+    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, tests, affiliate-pdf, postgres-integration, geography-full-scale]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
