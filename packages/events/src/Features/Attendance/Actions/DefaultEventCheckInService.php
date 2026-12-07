@@ -22,9 +22,9 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -278,62 +278,117 @@ final class DefaultEventCheckInService implements EventCheckInService
 
     public function checkOut(string $attendanceId, mixed $actor = null): void
     {
-        $attendance = DB::transaction(function () use ($attendanceId, $actor): Model {
-            $attendanceClass = ModelResolver::attendanceClass();
+        $connection = $this->attendanceConnection();
 
-            /** @var Model $attendance */
-            $attendance = $attendanceClass::query()
-                ->whereKey($attendanceId)
-                ->lockForUpdate()
-                ->firstOrFail();
+        $attendance = $connection->transaction(function () use ($attendanceId, $actor): ?Model {
+            $attendance = $this->lockAttendanceForMutation($attendanceId);
 
-            EventWriteGuard::findOrFail((string) $attendance->getAttribute('event_id'));
+            if ($attendance->getAttribute('checked_out_at') !== null) {
+                return null;
+            }
 
-            $attendance->update(['checked_out_at' => CarbonImmutable::now()]);
+            if ($attendance->getAttribute('cancelled_at') !== null || $attendance->getAttribute('checked_in_at') === null) {
+                throw new InvalidArgumentException('Only an active check-in can be checked out.');
+            }
 
-            EventAttendanceLog::query()->create([
+            $now = CarbonImmutable::now();
+
+            if (! $attendance->update(['checked_out_at' => $now])) {
+                throw new RuntimeException('Check-out persistence was cancelled.');
+            }
+
+            $log = EventAttendanceLog::query()->create([
                 'event_attendance_id' => $attendance->getKey(),
                 'action' => 'checked_out',
                 'source' => $attendance->getAttribute('check_in_source') ?? 'manual',
                 'performed_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
                 'performed_by_id' => $actor instanceof Model ? $actor->getKey() : null,
-                'occurred_at' => CarbonImmutable::now(),
+                'occurred_at' => $now,
             ]);
+
+            if (! $log->exists) {
+                throw new RuntimeException('Check-out log persistence was cancelled.');
+            }
 
             return $attendance;
         });
 
-        event(new EventAttendanceCheckedOut($this->record($attendance)));
+        if ($attendance !== null) {
+            $owner = OwnerContext::resolve();
+            $record = $this->record($attendance);
+
+            $connection->afterCommit(static function () use ($owner, $record): void {
+                OwnerContext::withOwner($owner, static function () use ($record): void {
+                    event(new EventAttendanceCheckedOut($record));
+                });
+            });
+        }
     }
 
     public function cancelCheckIn(string $attendanceId, string $reason, mixed $actor = null): void
     {
-        DB::transaction(function () use ($attendanceId, $reason, $actor): void {
-            $attendanceClass = ModelResolver::attendanceClass();
+        $this->attendanceConnection()->transaction(function () use ($attendanceId, $reason, $actor): void {
+            $attendance = $this->lockAttendanceForMutation($attendanceId);
 
-            /** @var Model $attendance */
-            $attendance = $attendanceClass::query()
-                ->whereKey($attendanceId)
-                ->lockForUpdate()
-                ->firstOrFail();
+            if ($attendance->getAttribute('cancelled_at') !== null) {
+                return;
+            }
 
-            EventWriteGuard::findOrFail((string) $attendance->getAttribute('event_id'));
+            if ($attendance->getAttribute('checked_in_at') === null) {
+                throw new InvalidArgumentException('Only a recorded check-in can be cancelled.');
+            }
 
-            $attendance->update([
-                'cancelled_at' => CarbonImmutable::now(),
+            $now = CarbonImmutable::now();
+
+            if (! $attendance->update([
+                'cancelled_at' => $now,
                 'notes' => $reason,
-            ]);
+            ])) {
+                throw new RuntimeException('Check-in cancellation persistence was cancelled.');
+            }
 
-            EventAttendanceLog::query()->create([
+            $log = EventAttendanceLog::query()->create([
                 'event_attendance_id' => $attendance->getKey(),
                 'action' => 'cancelled_check_in',
                 'source' => $attendance->getAttribute('check_in_source') ?? 'manual',
                 'performed_by_type' => $actor instanceof Model ? $actor->getMorphClass() : null,
                 'performed_by_id' => $actor instanceof Model ? $actor->getKey() : null,
-                'occurred_at' => CarbonImmutable::now(),
+                'occurred_at' => $now,
                 'notes' => $reason,
             ]);
+
+            if (! $log->exists) {
+                throw new RuntimeException('Check-in cancellation log persistence was cancelled.');
+            }
         });
+    }
+
+    private function attendanceConnection(): Connection
+    {
+        $eventClass = ModelResolver::eventClass();
+        $attendanceClass = ModelResolver::attendanceClass();
+        $connection = (new $eventClass)->getConnection();
+
+        if ((new $attendanceClass)->getConnection() !== $connection || (new EventAttendanceLog)->getConnection() !== $connection) {
+            throw new LogicException('Attendance mutations require a shared database connection.');
+        }
+
+        return $connection;
+    }
+
+    private function lockAttendanceForMutation(string $attendanceId): Model
+    {
+        $attendanceClass = ModelResolver::attendanceClass();
+        $attendance = $attendanceClass::query()->whereKey($attendanceId)->firstOrFail();
+        $eventId = (string) $attendance->getAttribute('event_id');
+
+        EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+
+        return $attendanceClass::query()
+            ->whereKey($attendanceId)
+            ->where('event_id', $eventId)
+            ->lockForUpdate()
+            ->firstOrFail();
     }
 
     /**
