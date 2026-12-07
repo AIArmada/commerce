@@ -129,7 +129,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
         $id = Affiliate::query()
             ->forOwner($owner)
             ->where($config->ownerTypeColumn, $owner->getMorphClass())
-            ->where($config->ownerIdColumn, $owner->getKey())
+            ->where($config->ownerIdColumn, (string) $owner->getKey())
             ->whereJsonContains('metadata', $metadata)
             ->orderBy('id')
             ->value('id');

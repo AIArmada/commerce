@@ -35,7 +35,6 @@ final readonly class ReadOwnedConversionHistory
             ->where('affiliate_id', $reference->id)
             ->where('owner_type', $reference->ownerType)
             ->where('owner_id', $reference->ownerId)
-            ->where('affiliate_code', $profile->code)
             ->orderBy('id')
             ->get()
             ->map(fn (AffiliateConversion $conversion): array => $conversion->getAttributes())

@@ -32,8 +32,6 @@ final readonly class RewardSourceCoordinatorLock
     {
         self::lockSource($source);
 
-        // The unique tuple serializes first creation. Eloquent's createOrFirst
-        // fallback uses a savepoint and repeats the locked lookup after a conflict.
         RewardSourceCoordinator::query()->lockForUpdate()->firstOrCreate([
             'source_business_key' => $source,
             'component' => $component->value,

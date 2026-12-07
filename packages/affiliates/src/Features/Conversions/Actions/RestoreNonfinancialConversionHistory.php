@@ -50,7 +50,6 @@ final readonly class RestoreNonfinancialConversionHistory
             $id = $row->id();
 
             if ($id === null || ! $row->matchesAffiliate() || ! $row->matchesOwner()
-                || ($attributes['affiliate_code'] ?? null) !== $profile->code
                 || ($attributes['affiliate_payout_id'] ?? null) !== null || ($attributes['paid_at'] ?? null) !== null
                 || ! in_array($attributes['status'] ?? null, [PendingConversion::$name, ApprovedConversion::$name, RejectedConversion::$name, ReversedConversion::$name], true)
                 || (new AffiliateConversion)->newQueryWithoutScopes()->whereKey($id)->exists()) {

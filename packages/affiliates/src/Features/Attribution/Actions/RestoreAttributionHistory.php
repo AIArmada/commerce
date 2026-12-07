@@ -66,8 +66,7 @@ final readonly class RestoreAttributionHistory
                 return false;
             }
 
-            if (! $model instanceof AffiliateLink
-                && (! $row->matchesOwner() || ($attributes['affiliate_code'] ?? null) !== $profile->code)) {
+            if (! $model instanceof AffiliateLink && ! $row->matchesOwner()) {
                 return false;
             }
 

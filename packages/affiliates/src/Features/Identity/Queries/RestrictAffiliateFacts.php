@@ -52,7 +52,7 @@ final readonly class RestrictAffiliateFacts implements AffiliateFactScopeReader
             $profiles->where(static function (Builder $allowed) use ($owner, $claims): void {
                 $allowed->where(static function (Builder $owned) use ($owner): void {
                     $owned->where('reporting_affiliate.owner_type', $owner->getMorphClass())
-                        ->where('reporting_affiliate.owner_id', $owner->getKey());
+                        ->where('reporting_affiliate.owner_id', (string) $owner->getKey());
                 })->orWhere(static function (Builder $global) use ($owner, $claims): void {
                     $global->whereNull('reporting_affiliate.owner_type')
                         ->whereNull('reporting_affiliate.owner_id')

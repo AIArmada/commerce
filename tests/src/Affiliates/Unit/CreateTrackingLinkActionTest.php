@@ -43,8 +43,8 @@ beforeEach(function (): void {
 });
 
 test('it creates a permanent tracked link and preserves subject provenance', function (): void {
-    config(['affiliates.links.allowed_hosts' => ['ilmu360.test']]);
-    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://ilmu360.test/majlis/ramadan', [
+    config(['affiliates.links.allowed_hosts' => ['example.test']]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/events/summer', [
         'subject_type' => 'event', 'subject_key' => 'event:ramadan',
     ]);
     expect($link->tracking_url)->toContain('/go/')
@@ -53,8 +53,8 @@ test('it creates a permanent tracked link and preserves subject provenance', fun
 });
 
 test('it stores a caller-supplied opaque public token atomically', function (): void {
-    config(['affiliates.links.allowed_hosts' => ['ilmu360.test']]);
-    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://ilmu360.test/majlis/ramadan', [
+    config(['affiliates.links.allowed_hosts' => ['example.test']]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/events/summer', [
         'custom_slug' => 'abc123xyz7890001',
     ]);
     expect($link->custom_slug)->toBe('abc123xyz7890001')
@@ -64,8 +64,8 @@ test('it stores a caller-supplied opaque public token atomically', function (): 
 });
 
 test('it rejects a malformed caller-supplied public token', function (): void {
-    config(['affiliates.links.allowed_hosts' => ['ilmu360.test']]);
-    expect(fn () => app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://ilmu360.test/majlis/ramadan', [
+    config(['affiliates.links.allowed_hosts' => ['example.test']]);
+    expect(fn () => app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/events/summer', [
         'custom_slug' => 'NOT-A-TOKEN!',
     ]))->toThrow(ValidationException::class);
 });
@@ -102,7 +102,7 @@ test('it creates a program tracking link when owner scoping is disabled without 
     $previousOwnerEnabled = config('affiliates.owner.enabled');
     $previousAllowedHosts = config('affiliates.links.allowed_hosts');
 
-    config(['affiliates.owner.enabled' => false, 'affiliates.links.allowed_hosts' => ['ilmu360.test']]);
+    config(['affiliates.owner.enabled' => false, 'affiliates.links.allowed_hosts' => ['example.test']]);
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
 
     try {
@@ -116,7 +116,7 @@ test('it creates a program tracking link when owner scoping is disabled without 
             'cookie_lifetime_days' => 30,
         ]);
 
-        $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://ilmu360.test/majlis/ramadan', [
+        $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/events/summer', [
             'program_id' => $program->getKey(),
         ]);
 
@@ -135,11 +135,11 @@ test('it rejects an unknown program when owner scoping is disabled without an ow
     $previousOwnerEnabled = config('affiliates.owner.enabled');
     $previousAllowedHosts = config('affiliates.links.allowed_hosts');
 
-    config(['affiliates.owner.enabled' => false, 'affiliates.links.allowed_hosts' => ['ilmu360.test']]);
+    config(['affiliates.owner.enabled' => false, 'affiliates.links.allowed_hosts' => ['example.test']]);
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
 
     try {
-        expect(fn () => app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://ilmu360.test/majlis/ramadan', [
+        expect(fn () => app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/events/summer', [
             'program_id' => (string) Str::uuid(),
         ]))->toThrow(ModelNotFoundException::class);
     } finally {
@@ -209,8 +209,8 @@ test('it rejects a cross-tenant program when owner scoping is enabled', function
 });
 
 test('it counts only human clicks associated with the public tracking link', function (): void {
-    config(['affiliates.links.allowed_hosts' => ['ilmu360.test']]);
-    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://ilmu360.test/event');
+    config(['affiliates.links.allowed_hosts' => ['example.test']]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event');
     $tracked = $link->trackedLink()->firstOrFail();
     $listener = app(IncrementAffiliateLinkClicks::class);
 
@@ -232,9 +232,9 @@ test('it counts only human clicks associated with the public tracking link', fun
 });
 
 test('tracking link commands reject malformed program references and null affiliate reassignment', function (): void {
-    config(['affiliates.links.allowed_hosts' => ['ilmu360.test']]);
+    config(['affiliates.links.allowed_hosts' => ['example.test']]);
     $links = app(TrackingLinkAdministration::class);
-    $destination = 'https://ilmu360.test/event';
+    $destination = 'https://example.test/event';
     $affiliateId = (string) $this->affiliate->getKey();
     foreach (['invalid-uuid', [], 123] as $invalid) {
         expect(fn () => $links->create($affiliateId, $destination, ['program_id' => $invalid]))->toThrow(ValidationException::class);
@@ -246,9 +246,9 @@ test('tracking link commands reject malformed program references and null affili
 });
 
 test('link administration persists deactivation and preserves an existing disable timestamp', function (): void {
-    config(['affiliates.links.allowed_hosts' => ['ilmu360.test']]);
+    config(['affiliates.links.allowed_hosts' => ['example.test']]);
     $links = app(TrackingLinkAdministration::class);
-    $created = $links->create((string) $this->affiliate->getKey(), 'https://ilmu360.test/event');
+    $created = $links->create((string) $this->affiliate->getKey(), 'https://example.test/event');
     $links->update($created->id, ['deactivated_at' => '2024-01-01 12:00:00']);
     $link = AffiliateLink::query()->findOrFail($created->id);
     expect($link->isEnabled())->toBeFalse();
@@ -261,10 +261,10 @@ test('link administration persists deactivation and preserves an existing disabl
 });
 
 test('refreshes an issued identity link without changing its destination or token', function (): void {
-    config(['affiliates.links.allowed_hosts' => ['ilmu360.test']]);
+    config(['affiliates.links.allowed_hosts' => ['example.test']]);
     $this->affiliate->update(['purpose' => 'internal_activity']);
     $affiliateId = (string) $this->affiliate->getKey();
-    $url = 'https://ilmu360.test/event';
+    $url = 'https://example.test/event';
     $link = app(CreateTrackingLink::class)->handle($affiliateId, $url, [
         'custom_slug' => 'abc123xyz7890001',
         'origin' => 'web',
@@ -272,7 +272,7 @@ test('refreshes an issued identity link without changing its destination or toke
         'subject_key' => 'event:first',
     ]);
     $tracked = $link->trackedLink()->firstOrFail();
-    $tracked->update(['destination_url' => 'https://ilmu360.test/stale']);
+    $tracked->update(['destination_url' => 'https://example.test/stale']);
 
     $action = app(UpdateTrackingLink::class);
     $data = new TrackingLinkSubjectData($url, 'web', 'event', 'event:first', null, 'default', 'Updated title', [
@@ -289,7 +289,7 @@ test('refreshes an issued identity link without changing its destination or toke
         ->and($link->trackedLink()->count())->toBe(1);
 
     expect(fn () => $action->refreshIdentitySubject($affiliateId, (string) $link->getKey(), new TrackingLinkSubjectData(
-        'https://ilmu360.test/other',
+        'https://example.test/other',
         'web',
         'event',
         'event:other',
