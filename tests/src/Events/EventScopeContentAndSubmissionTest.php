@@ -16,6 +16,7 @@ use AIArmada\Events\Features\Catalog\Models\EventSeries;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesRule;
 use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Validation\ValidationException;
 
 it('synchronizes explicitly selected content groups without modifying another event scope', function (): void {
@@ -157,4 +158,29 @@ it('persists series attributes through the canonical catalog writer', function (
         'title' => 'Duplicate',
         'slug' => 'canonical-series',
     ]))->toThrow(ValidationException::class);
+});
+
+it('uses the configured event morph identity for series membership and replay', function (): void {
+    config()->set('events.owner.enabled', false);
+    $previous = Relation::morphMap();
+    Relation::morphMap(['mapped-event' => Event::class]);
+
+    try {
+        $event = Event::factory()->create();
+        $series = EventSeries::factory()->create();
+        $action = app(SyncEventSeriesMembershipAction::class);
+        $action->handle($event, [$series->id]);
+        $action->handle($event, [$series->id]);
+
+        $item = EventSeriesItem::query()->where('event_id', $event->id)->sole();
+
+        expect($item->seriesable_type)->toBe('mapped-event')
+            ->and($item->seriesable?->getKey())->toBe($event->id);
+
+        $action->handle($event, []);
+
+        expect(EventSeriesItem::query()->whereKey($item->id)->exists())->toBeFalse();
+    } finally {
+        Relation::morphMap($previous, false);
+    }
 });

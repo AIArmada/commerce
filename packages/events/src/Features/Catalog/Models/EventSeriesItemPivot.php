@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Models;
 
+use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
@@ -63,7 +64,8 @@ final class EventSeriesItemPivot extends Pivot
             return;
         }
 
-        $this->attributes['seriesable_type'] ??= Event::class;
+        $eventClass = ModelResolver::eventClass();
+        $this->attributes['seriesable_type'] ??= (new $eventClass)->getMorphClass();
         $this->attributes['seriesable_id'] ??= $this->attributes['event_id'];
     }
 

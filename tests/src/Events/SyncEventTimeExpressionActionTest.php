@@ -48,3 +48,14 @@ it('rolls back an expression write when a model event vetoes persistence', funct
         EventFacade::forget('eloquent.saving: ' . EventTimeExpression::class);
     }
 });
+
+it('rejects an unpersisted time-expression scope before touching a persisted event', function (): void {
+    config()->set('events.owner.enabled', false);
+    $event = Event::factory()->create();
+    $unpersisted = new Event;
+    $unpersisted->id = $event->id;
+
+    expect(fn () => app(SyncEventTimeExpressionAction::class)->handle($unpersisted, 'custom', null))
+        ->toThrow(InvalidArgumentException::class, 'A persisted configured event scope is required.')
+        ->and(EventTimeExpression::query()->where('event_id', $event->id)->exists())->toBeFalse();
+});

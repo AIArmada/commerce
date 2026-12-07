@@ -42,7 +42,7 @@ final readonly class SyncEventSeriesMembershipAction
                 'event_id' => $scope['event_id'],
                 'event_occurrence_id' => null,
                 'event_session_id' => null,
-                'seriesable_type' => $event::class,
+                'seriesable_type' => $event->getMorphClass(),
                 'seriesable_id' => $scope['event_id'],
             ];
             $seriesIds = array_values(array_unique([...$ids, ...EventSeriesItem::query()->where($key)->pluck('event_series_id')->all()]));

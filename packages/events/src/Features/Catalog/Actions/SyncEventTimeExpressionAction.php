@@ -9,15 +9,15 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
-use AIArmada\Events\Platform\EventScopeResolver;
-use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Platform\EventScopeWriteLock;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class SyncEventTimeExpressionAction
 {
+    public function __construct(private EventScopeWriteLock $lock) {}
+
     public function handle(
         Event | EventOccurrence | EventSession $scope,
         string $anchorType,
@@ -29,26 +29,12 @@ final readonly class SyncEventTimeExpressionAction
 
         $connection = $scope->getConnection();
 
-        foreach ([ModelResolver::eventClass(), ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), EventTimeExpression::class] as $class) {
-            if ((new $class)->getConnection() !== $connection) {
-                throw new RuntimeException('Event time expressions and their scope must share a database connection.');
-            }
+        if ((new EventTimeExpression)->getConnection() !== $connection) {
+            throw new RuntimeException('Event time expressions and their scope must share a database connection.');
         }
 
         return $connection->transaction(function () use ($scope, $anchorType, $data): ?string {
-            $resolved = EventScopeResolver::resolve($scope);
-            EventWriteGuard::findOrFail($resolved['event_id'], lockForUpdate: true);
-
-            if ($resolved['occurrence_id'] !== null) {
-                $occurrenceClass = ModelResolver::occurrenceClass();
-                $occurrenceClass::query()->where('event_id', $resolved['event_id'])->whereKey($resolved['occurrence_id'])->lockForUpdate()->firstOrFail();
-            }
-
-            $locked = $scope->newQuery()->whereKey($scope->getKey())->lockForUpdate()->firstOrFail();
-
-            if ($resolved !== EventScopeResolver::resolve($locked)) {
-                throw new RuntimeException('The event time expression scope changed during synchronization.');
-            }
+            $resolved = $this->lock->handle($scope);
 
             $key = [
                 'event_id' => $resolved['event_id'],
