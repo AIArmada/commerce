@@ -31,7 +31,7 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 ## Runtime Baseline
 
-- Target PHP 8.5+ only.
+- Target PHP 8.6+ only.
 - Use Filament v5 APIs.
 - Assume long-lived workers. Avoid request-leaking static mutable state, prefer request-scoped or container-scoped state, and keep code safe under Laravel Octane.
 
@@ -617,7 +617,7 @@ final readonly class CancelOrderController
 
 ## Foundational Context
 
-This application is a Laravel application running on PHP 8.5. Always use the APIs that match the installed major version of each package — do not assume a version.
+This application is a Laravel application running on PHP 8.6. Always use the APIs that match the installed major version of each package — do not assume a version.
 
 Before relying on a package's API, confirm its installed version:
 - PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.

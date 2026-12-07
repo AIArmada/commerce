@@ -6,7 +6,7 @@ title: Installation
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel application with Filament v5
 - `aiarmada/affiliates`
 

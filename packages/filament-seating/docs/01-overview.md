@@ -20,7 +20,7 @@ Filament admin UI for managing venue seat layouts: seat maps, sections, occupanc
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - Filament v5
 - `aiarmada/seating`

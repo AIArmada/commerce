@@ -58,7 +58,7 @@ jobs:
         continue-on-error: true
         with:
           path: vendor
-          key: ${{ runner.os }}-${{ runner.arch }}-php-8.5-vendor-v2-${{ hashFiles('composer.lock', 'composer.json', 'packages/*/composer.json') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-php-8.6-vendor-v2-${{ hashFiles('composer.lock', 'composer.json', 'packages/*/composer.json') }}
           lookup-only: true
       - uses: dorny/paths-filter@v4
         if: github.event_name != 'schedule'

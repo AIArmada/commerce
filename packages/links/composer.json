@@ -4,7 +4,7 @@
     "type": "library",
     "license": "MIT",
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "aiarmada/commerce-support": "self.version",
         "lorisleiva/laravel-actions": "^2.13.0",
         "matomo/device-detector": "^6.5.2",

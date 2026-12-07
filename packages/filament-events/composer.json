@@ -3,7 +3,7 @@
   "description": "Filament admin for aiarmada/events: manage events, occurrences, registrations, attendance, venues.",
   "license": "MIT",
   "require": {
-    "php": "^8.5",
+    "php": "^8.6",
     "aiarmada/commerce-support": "self.version",
     "aiarmada/events": "self.version",
     "filament/filament": "^5.12.5",

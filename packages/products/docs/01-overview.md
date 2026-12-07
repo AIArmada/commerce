@@ -160,7 +160,7 @@ When `products.owner.enabled` is on, tenant-owned reads and writes follow the ha
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - `aiarmada/commerce-support`
 - Spatie MediaLibrary

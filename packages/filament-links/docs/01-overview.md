@@ -30,7 +30,7 @@ The `aiarmada/filament-links` package is the Filament admin adapter for [`aiarma
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - `aiarmada/links`
 - Filament v5
 

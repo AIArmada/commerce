@@ -14,7 +14,7 @@ A modern, production-grade shopping cart engine for Laravel 13 applications.
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13.x
 
 ## Installation

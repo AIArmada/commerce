@@ -10,7 +10,7 @@
   "require": {
     "aiarmada/commerce-support": "self.version",
     "aiarmada/contacting": "self.version",
-    "php": "^8.5",
+    "php": "^8.6",
     "spatie/browsershot": "^5.5.2",
     "spatie/laravel-medialibrary": "^11.23.15",
     "spatie/laravel-pdf": "^2.14.0",

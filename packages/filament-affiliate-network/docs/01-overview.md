@@ -125,7 +125,7 @@ use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - Filament v5
 - `aiarmada/affiliate-network`

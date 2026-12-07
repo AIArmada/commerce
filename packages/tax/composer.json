@@ -23,7 +23,7 @@
         "akaunting/laravel-money": "^6.1.0",
         "brick/math": "^1.0.0",
         "owen-it/laravel-auditing": "^14.0.7",
-        "php": "^8.5",
+        "php": "^8.6",
         "spatie/laravel-activitylog": "^5.1.6",
         "spatie/laravel-model-states": "^2.14.3",
         "spatie/laravel-package-tools": "^1.93.3",
