@@ -11,7 +11,6 @@ use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class EditReference extends EditRecord
 {
@@ -22,15 +21,17 @@ final class EditReference extends EditRecord
     #[Unexposed]
     public function hydrate(): void
     {
-        try {
-            parent::hydrate();
-        } catch (HttpExceptionInterface $exception) {
-            if ($exception->getStatusCode() === 403) {
-                $this->hydrateVerifiesRecordOwnerContext();
-            }
+        $this->hydrateVerifiesRecordOwnerContext();
 
-            throw $exception;
-        }
+        parent::hydrate();
+    }
+
+    #[Unexposed]
+    public function hydrateCanAuthorizeAccess(): void
+    {
+        $this->hydrateVerifiesRecordOwnerContext();
+
+        parent::hydrateCanAuthorizeAccess();
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model

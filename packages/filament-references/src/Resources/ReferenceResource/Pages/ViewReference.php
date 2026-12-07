@@ -22,7 +22,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class ViewReference extends ViewRecord
 {
@@ -33,15 +32,17 @@ final class ViewReference extends ViewRecord
     #[Unexposed]
     public function hydrate(): void
     {
-        try {
-            parent::hydrate();
-        } catch (HttpExceptionInterface $exception) {
-            if ($exception->getStatusCode() === 403) {
-                $this->hydrateVerifiesRecordOwnerContext();
-            }
+        $this->hydrateVerifiesRecordOwnerContext();
 
-            throw $exception;
-        }
+        parent::hydrate();
+    }
+
+    #[Unexposed]
+    public function hydrateCanAuthorizeAccess(): void
+    {
+        $this->hydrateVerifiesRecordOwnerContext();
+
+        parent::hydrateCanAuthorizeAccess();
     }
 
     protected function failOwnerGuard(): void
