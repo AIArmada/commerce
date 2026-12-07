@@ -312,7 +312,7 @@ pest()->extend(FilamentAuthzTestCase::class)->in('src/FilamentAuthzScoped');
 
 pest()->extend(FeedbackTestCase::class)->in('src/Feedback');
 
-pest()->extend(AddressingGeographyTestCase::class)->in('src/Addressing/Geography');
+pest()->extend(AddressingGeographyTestCase::class)->in('src/Addressing/Geography', 'FullScale/Addressing');
 
 pest()->extend(AddressingGeographyDataTestCase::class)->in('src/Addressing/GeographyData');
 

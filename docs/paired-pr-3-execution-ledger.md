@@ -60,3 +60,5 @@ Record exact SHAs, source evidence, test counts, query budgets, CI links and unr
 - Added direct package regression for exact marked token lookup, collision-only visibility, browser-key mismatch, forged owner tuple, mismatched metadata, tenant denial, and transactional persisted landing lock. Exact CI pending.
 
 - CI 47752116914: static analysis, architecture, PostgreSQL integration, affiliate PDF and 7/8 Pest shards passed. Shard 6 identified an invalid contact_email projection: this is a Contacting-backed model accessor, not a physical column. Removed the invalid SQL projection, retaining canonical accessor behavior for bounded display identities. No schema change.
+
+- Synchronized latest main f6770bd3bf3e920b85f6f39b6386398e3f2f8775 with two parents; 19 upstream files, no path overlap with branch work. Preserved the merged CI-selection optimization and test harness changes. Prerequisite pair remains unmerged; exact-head gates pending.

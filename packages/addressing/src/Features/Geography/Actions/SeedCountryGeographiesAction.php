@@ -10,7 +10,6 @@ use AIArmada\Addressing\Contracts\CountryGeographyProvider;
 use AIArmada\Addressing\Contracts\CountryGeographySeeder;
 use AIArmada\Addressing\Contracts\CountryHierarchyProvider;
 use AIArmada\Addressing\Contracts\CountryStateSeeder;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Support\AddressingTableResolver;
@@ -138,7 +137,8 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
                 ->where('country_id', $country->getKey())
                 ->where('metadata->provider', $providerKey)
                 ->lockForUpdate()
-                ->get();
+                ->toBase()
+                ->get(['id', 'source_id', 'is_active']);
             $areas = $providerAreas
                 ->where('is_active', true)
                 ->keyBy('source_id');
@@ -157,13 +157,13 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
 
                 $area = $areas->get($sourceId);
 
-                if (! $area instanceof AddressArea) {
+                if ($area === null) {
                     continue;
                 }
 
                 foreach ($sourceRoles as $role) {
                     $roles[] = [
-                        'address_area_id' => $area->getKey(),
+                        'address_area_id' => $area->id,
                         'role' => $role['role'],
                         'source' => $providerKey,
                         'country_code' => $role['country_code'] ?? $country->iso2,
@@ -187,13 +187,13 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
 
                 $area = $areas->get($sourceId);
 
-                if (! $area instanceof AddressArea) {
+                if ($area === null) {
                     continue;
                 }
 
                 foreach ($sourceNames as $name) {
                     $names[] = [
-                        'address_area_id' => $area->getKey(),
+                        'address_area_id' => $area->id,
                         'name' => $name['name'],
                         'source' => $providerKey,
                         'name_type' => $name['name_type'] ?? 'alternative',
@@ -217,20 +217,20 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
 
                 $child = $areas->get($childSourceId);
 
-                if (! $child instanceof AddressArea) {
+                if ($child === null) {
                     continue;
                 }
 
                 foreach ($sourceRelationships as $relationship) {
                     $parent = $areas->get($relationship['parent_source_id']);
 
-                    if (! $parent instanceof AddressArea) {
+                    if ($parent === null) {
                         continue;
                     }
 
                     $relationships[] = [
-                        'parent_address_area_id' => $parent->getKey(),
-                        'child_address_area_id' => $child->getKey(),
+                        'parent_address_area_id' => $parent->id,
+                        'child_address_area_id' => $child->id,
                         'relationship_type' => $relationship['relationship_type'],
                         'hierarchy_type' => $relationship['hierarchy_type'],
                         'source' => $providerKey,
