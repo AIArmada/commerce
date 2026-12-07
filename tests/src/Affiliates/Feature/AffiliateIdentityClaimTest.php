@@ -446,7 +446,15 @@ test('global token and landing reads require explicit authority and exact profil
     $owner = OwnerContext::fromTypeAndIdOrFail($type, $id);
     $metadata = ['selected' => true];
     $affiliate = OwnerContext::withOwner($owner, function () use ($owner, $metadata): Affiliate {
-        $profile = createTestAffiliate(['code' => 'TOKEN-OWNED', 'metadata' => $metadata]);
+        $profile = new Affiliate([
+            'code' => 'TOKEN-OWNED',
+            'name' => 'Test Affiliate',
+            'status' => 'active',
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'USD',
+            'metadata' => $metadata,
+        ]);
         $profile->assignOwner($owner);
         $profile->saveOrFail();
 
