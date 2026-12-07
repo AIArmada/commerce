@@ -13,8 +13,10 @@ use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Actions\AdvanceRewardAppealAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\InvalidateRewardMilestoneContributionAction;
+use AIArmada\Rewards\Features\Entitlements\Actions\RecheckRewardSourceAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\RecordRewardMilestoneContributionAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Points\Actions\CreditRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\DebitRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ExpireRewardPointsAction;
@@ -56,6 +58,7 @@ if (preg_match('/^share_rewards_test_rewards_ledger_[a-z0-9_]{1,30}$/', $databas
 
 if (! in_array($mode, [
     'evaluate', 'cap', 'reserve', 'debit', 'expire',
+    'evaluate-fraud-race', 'recheck-fraud-race',
     'milestone', 'correction-debit', 'correction-reverse', 'credit',
     'refund', 'appeal-advance',
     'reserve-mismatch', 'debit-mismatch', 'refund-mismatch',
@@ -136,6 +139,76 @@ try {
     };
 
     $result = match ($mode) {
+        'evaluate-fraud-race' => (function () use ($payload, $readyDir, $buildFact): array {
+            $reader = new FakeRewardSourceFactReader;
+            $reader->seed($buildFact((array) $payload['fact']));
+            $observedWait = false;
+
+            RewardAward::creating(function () use ($readyDir, &$observedWait): void {
+                file_put_contents($readyDir . '/ready-award-insert', '1');
+                $deadline = microtime(true) + 20;
+
+                while (microtime(true) < $deadline) {
+                    if (is_file($readyDir . '/ready-recheck-done')) {
+                        return;
+                    }
+
+                    if (is_file($readyDir . '/ready-recheck-pid')) {
+                        $pid = (int) file_get_contents($readyDir . '/ready-recheck-pid');
+                        $waiting = DB::selectOne(
+                            "select exists (select 1 from pg_locks where pid = ? and locktype = 'advisory' and not granted) as waiting",
+                            [$pid],
+                        );
+
+                        if ((bool) $waiting->waiting) {
+                            $observedWait = true;
+
+                            return;
+                        }
+                    }
+
+                    usleep(1000);
+                }
+
+                throw new RuntimeException('Correction did not reach the source lock or complete.');
+            });
+
+            $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+                (string) $payload['program_id'],
+                RewardComponent::Points,
+                'user',
+                (string) $payload['recipient_id'],
+                RewardBeneficiaryRole::Recipient,
+                (string) $payload['source'],
+                CarbonImmutable::parse((string) $payload['decision']),
+            );
+
+            return ['ok' => true, 'award_id' => (string) $result->award->getKey(), 'observed_wait' => $observedWait];
+        })(),
+        'recheck-fraud-race' => (function () use ($payload, $readyDir, $buildFact): array {
+            $deadline = microtime(true) + 20;
+
+            while (! is_file($readyDir . '/ready-award-insert')) {
+                if (microtime(true) > $deadline) {
+                    throw new RuntimeException('Evaluation did not reach the award insert.');
+                }
+
+                usleep(1000);
+            }
+
+            $reader = new FakeRewardSourceFactReader;
+            $reader->seed($buildFact(array_replace((array) $payload['fact'], ['fraud_status' => 'confirmed'])));
+            file_put_contents($readyDir . '/ready-recheck-pid', (string) DB::selectOne('select pg_backend_pid() as pid')->pid);
+
+            (new RecheckRewardSourceAction((string) $payload['source']))->handle(
+                $reader,
+                new TransitionRewardAwardAction,
+                app(InvalidateRewardMilestoneContributionAction::class),
+            );
+            file_put_contents($readyDir . '/ready-recheck-done', '1');
+
+            return ['ok' => true];
+        })(),
         'evaluate' => (function () use ($payload, $slot, $buildFact): array {
             $programs = array_values((array) $payload['program_ids']);
             $programId = (string) ($programs[$slot] ?? $programs[0]);

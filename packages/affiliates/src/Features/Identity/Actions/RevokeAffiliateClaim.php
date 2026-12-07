@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Identity\Actions;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Revoke a claim. The row is preserved as history: a revoked claim still
@@ -25,7 +26,9 @@ final class RevokeAffiliateClaim
                 return;
             }
 
-            $locked->forceFill(['status' => 'revoked', 'revoked_at' => CarbonImmutable::now()])->save();
+            if (! $locked->forceFill(['status' => 'revoked', 'revoked_at' => CarbonImmutable::now()])->save()) {
+                throw new RuntimeException('Affiliate claim revocation was vetoed.');
+            }
         });
     }
 }

@@ -9,7 +9,9 @@
     "table:affiliate_credentials": [
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\IssueActivityCredential",
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\ClaimAffiliateIdentity",
-      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\DeleteAffiliate"
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\DeleteAffiliate",
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\TouchActivityCredential",
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\RevokeAffiliateActivityCredentials"
     ],
     "table:affiliate_ownership_capabilities": [
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\IssueOwnershipCapability",
@@ -26,7 +28,9 @@
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\DeleteAffiliate",
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\ProvisionAffiliateVoucher",
       "AIArmada\\Affiliates\\Features\\Identity\\Actions\\MaintainAffiliateNetwork",
-      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\EnsureOwnedAffiliate"
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\EnsureOwnedAffiliate",
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\CreateGlobalAffiliateIdentity",
+      "AIArmada\\Affiliates\\Features\\Identity\\Actions\\RestoreOwnedAffiliateHistory"
     ]
   },
   "extensions": {}

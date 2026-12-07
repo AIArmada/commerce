@@ -9,9 +9,12 @@ use AIArmada\Rewards\Contracts\RewardCorrectionKeySource;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
 use AIArmada\Rewards\Data\RewardSourceFact;
+use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceCoordinator;
+use AIArmada\Rewards\Features\Entitlements\Persistence\RewardSourceCoordinatorLock;
 use AIArmada\Rewards\Features\Entitlements\Support\RewardSourceJobScope;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Illuminate\Support\Facades\Log;
@@ -32,15 +35,33 @@ final readonly class RecheckRewardSourceAction
     ): void {
         RewardSourceJobScope::assertScope($this->systemEnumeration);
 
+        (new RewardSourceCoordinator)->getConnection()->transaction(function () use ($reader, $transition, $invalidate, $keys): void {
+            RewardSourceCoordinatorLock::lockSource($this->businessKey, exclusive: true);
+            $this->recheck($reader, $transition, $invalidate, $keys);
+        }, attempts: 3);
+    }
+
+    private function recheck(
+        RewardSourceFactReader $reader,
+        TransitionRewardAwardAction $transition,
+        InvalidateRewardMilestoneContributionAction $invalidate,
+        ?RewardCorrectionKeySource $keys,
+    ): void {
         $fact = $reader->read($this->businessKey);
 
         if ($fact instanceof RewardSourceFact) {
-            if ($fact->correctionStatus === RewardSourceCorrectionStatus::Current) {
+            if ($fact->sourceBusinessKey !== $this->businessKey) {
+                throw new InvalidArgumentException('Source reader returned a different business key.');
+            }
+
+            if ($fact->correctionStatus === RewardSourceCorrectionStatus::Current
+                && $fact->fraudStatus !== RewardSourceFraudStatus::Confirmed) {
                 return;
             }
 
             $evidence = [
                 'correction_id' => $fact->correctionId,
+                'fraud_status' => $fact->fraudStatus->value,
                 'correction_status' => $fact->correctionStatus->value,
                 'business_key' => $this->businessKey,
                 'source_snapshot' => $fact->snapshot(),

@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Data\LinkGateContext;
 use AIArmada\Links\Models\Link;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -69,6 +70,24 @@ final class ResolveLink
         }
 
         return OwnerContext::withOwner($owner, fn (): ?string => app(LinkGateInterface::class)->blockedReason(new LinkGateContext((string) $link->getKey(), $link->slug, $link->subject_type, $link->subject_id)));
+    }
+
+    public function findUnbrandedPublicSubject(string $slug, string $subjectType): ?Link
+    {
+        if (! OwnerContext::isExplicitGlobal()) {
+            throw new AuthorizationException('Public subject resolution requires explicit global context.');
+        }
+
+        if ($slug === '' || $subjectType === '') {
+            return null;
+        }
+
+        return Link::query()->withoutOwnerScope()
+            ->where('slug', $slug)
+            ->whereNull('slug_prefix')
+            ->where('subject_type', $subjectType)
+            ->where('require_signature', false)
+            ->first();
     }
 
     private function findBySlug(string $slug): ?Link

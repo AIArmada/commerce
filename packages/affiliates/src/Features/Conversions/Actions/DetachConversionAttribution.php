@@ -10,6 +10,19 @@ use LogicException;
 
 final readonly class DetachConversionAttribution implements ConversionAttributionMaintenance
 {
+    public function assertUnreferenced(array $attributionIds, int $connectionIdentity): void
+    {
+        $connection = (new AffiliateConversion)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0) {
+            throw new LogicException('Conversion reference validation requires an active removal transaction.');
+        }
+
+        if ($attributionIds !== [] && AffiliateConversion::withoutGlobalScopes()->whereIn('affiliate_attribution_id', $attributionIds)->exists()) {
+            throw new LogicException('Attribution cleanup cannot remove referenced conversion history.');
+        }
+    }
+
     public function detachAttributions(array $attributionIds, int $connectionIdentity): void
     {
         $connection = (new AffiliateConversion)->getConnection();

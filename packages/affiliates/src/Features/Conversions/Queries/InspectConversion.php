@@ -52,6 +52,8 @@ final readonly class InspectConversion implements ConversionInspectionReader
             commissionMinor: $conversion->commission_minor,
             occurredAt: $conversion->occurred_at?->toImmutable(),
             connectionIdentity: spl_object_id($conversion->getConnection()),
+            idempotencyKey: $conversion->idempotency_key,
+            externalReference: $conversion->external_reference,
         );
     }
 }

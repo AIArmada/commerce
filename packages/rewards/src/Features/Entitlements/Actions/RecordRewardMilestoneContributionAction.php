@@ -17,6 +17,7 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
 use AIArmada\Rewards\Features\Entitlements\Persistence\RewardLedgerWriter;
+use AIArmada\Rewards\Features\Entitlements\Persistence\RewardSourceCoordinatorLock;
 use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
@@ -368,6 +369,8 @@ final readonly class RecordRewardMilestoneContributionAction
         ?string $actorId,
         CarbonImmutable $windowStart,
     ): array {
+        RewardSourceCoordinatorLock::lockSource($sourceBusinessKey);
+
         $programs = app(RewardProgramLockApi::class);
         $program = $programs->readProgram($programId, lock: true);
 

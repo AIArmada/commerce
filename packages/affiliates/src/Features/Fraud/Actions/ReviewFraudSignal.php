@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Fraud\Actions;
 
+use AIArmada\Affiliates\Events\AffiliateConversionFraudConfirmed;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionInspectionReader;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewResult;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReference;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class ReviewFraudSignal implements FraudReviewApi
 {
@@ -58,24 +61,40 @@ final readonly class ReviewFraudSignal implements FraudReviewApi
                 $attributes['evidence'] = array_merge($signal->evidence ?? [], ['review_notes' => mb_trim($reviewNotes)]);
             }
 
-            $signal->update($attributes);
+            if (! $signal->update($attributes)) {
+                throw new RuntimeException('Fraud review persistence was vetoed.');
+            }
             $rejectionError = null;
 
-            if ($rejectLinkedConversion && $status === FraudSignalStatus::Confirmed && $signal->conversion_id !== null) {
-                try {
-                    $conversion = $this->inspection->lock($signal->conversion_id, spl_object_id($signal->getConnection()));
-                    $affiliate = $this->affiliates->findById((string) $signal->affiliate_id);
+            if ($status === FraudSignalStatus::Confirmed && $signal->conversion_id !== null) {
+                $conversion = $this->inspection->lock($signal->conversion_id, spl_object_id($signal->getConnection()));
+                $affiliate = $this->affiliates->findById((string) $signal->affiliate_id);
 
-                    if ($conversion === null || $affiliate === null
-                        || $conversion->affiliateId !== (string) $signal->affiliate_id
-                        || $conversion->ownerType !== $affiliate->reference->ownerType
-                        || $conversion->ownerId !== $affiliate->reference->ownerId) {
-                        throw new InvalidArgumentException('The linked conversion does not belong to the reviewed affiliate.');
+                if ($conversion === null || $affiliate === null
+                    || $conversion->affiliateId !== (string) $signal->affiliate_id
+                    || $conversion->ownerType !== $affiliate->reference->ownerType
+                    || $conversion->ownerId !== $affiliate->reference->ownerId) {
+                    if ($rejectLinkedConversion) {
+                        $rejectionError = 'The linked conversion does not belong to the reviewed affiliate.';
+                    }
+                } else {
+                    if ($rejectLinkedConversion) {
+                        try {
+                            $this->conversions->voidConversion($conversion->id, sprintf('Fraud review rejected linked conversion (signal %s).', $signalId));
+                        } catch (InvalidArgumentException $exception) {
+                            $rejectionError = $exception->getMessage();
+                        }
                     }
 
-                    $this->conversions->voidConversion($conversion->id, sprintf('Fraud review rejected linked conversion (signal %s).', $signalId));
-                } catch (InvalidArgumentException $exception) {
-                    $rejectionError = $exception->getMessage();
+                    if ($conversion->idempotencyKey !== null && preg_match('/^[a-f0-9]{64}$/D', $conversion->idempotencyKey) === 1) {
+                        AffiliateConversionFraudConfirmed::dispatch(
+                            new FraudSignalReference($signalId, $conversion->affiliateId, $conversion->id, $signal->touchpoint_id),
+                            $affiliate->reference,
+                            $conversion->attributionId,
+                            $conversion->idempotencyKey,
+                            $conversion->externalReference,
+                        );
+                    }
                 }
             }
 

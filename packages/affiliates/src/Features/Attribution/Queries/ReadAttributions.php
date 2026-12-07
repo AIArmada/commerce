@@ -7,15 +7,84 @@ namespace AIArmada\Affiliates\Features\Attribution\Queries;
 use AIArmada\Affiliates\Data\AffiliateAttributionData;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionLookup;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateMetadataSelectionReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
+use LogicException;
 use Throwable;
 
 final readonly class ReadAttributions implements AttributionLookup
 {
+    /** @param  list<array<string, mixed>>  $selections */
+    public function lockPersistedLanding(string $id, array $selections): ?AffiliateAttribution
+    {
+        return $this->selectedLanding($id, $selections, null, true);
+    }
+
+    /** @param  list<array<string, mixed>>  $selections */
+    public function findBrowserLanding(string $id, string $visitorKey, array $selections, bool $lock = false): ?AffiliateAttribution
+    {
+        return $visitorKey === '' ? null : $this->selectedLanding($id, $selections, $visitorKey, $lock);
+    }
+
+    /** @param  list<array<string, mixed>>  $selections */
+    public function findSelectedLanding(string $id, string $linkId, array $selections): ?AffiliateAttribution
+    {
+        $landing = $this->selectedLanding($id, $selections, null, false);
+
+        return $landing !== null && $landing->affiliate_link_id === $linkId ? $landing : null;
+    }
+
+    public function findGlobalActiveCookie(string $cookieValue): ?AffiliateAttribution
+    {
+        if (! OwnerContext::isExplicitGlobal()) {
+            throw new AuthorizationException('Cross-owner cookie discovery requires explicit global context.');
+        }
+
+        if ($cookieValue === '' || mb_strlen($cookieValue) > 120 || str_contains($cookieValue, "\0")) {
+            return null;
+        }
+
+        return AffiliateAttribution::query()->withoutOwnerScope()->useWritePdo()
+            ->where('cookie_value', $cookieValue)
+            ->active()
+            ->orderByDesc('last_cookie_seen_at')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /** @param  list<array<string, mixed>>  $selections */
+    private function selectedLanding(string $id, array $selections, ?string $visitorKey, bool $lock): ?AffiliateAttribution
+    {
+        $model = new AffiliateAttribution;
+        $connection = $model->getConnection();
+        $ids = app(AffiliateMetadataSelectionReader::class)->globalMatchingIdsQuery($selections, spl_object_id($connection), $model->getTable());
+
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
+        if ($lock && $connection->transactionLevel() === 0) {
+            throw new LogicException('A landing lock requires an active transaction.');
+        }
+
+        $query = AffiliateAttribution::query()->withoutOwnerScope()->useWritePdo()
+            ->whereKey($id)
+            ->where('attribution_type', 'landing')
+            ->whereIn('affiliate_id', $ids);
+
+        if ($visitorKey !== null) {
+            $query->where('visitor_key', $visitorKey);
+        }
+
+        return ($lock ? $query->lockForUpdate() : $query)->first();
+    }
+
     public function affiliateIdForCookie(string $cookieValue): ?string
     {
         $attribution = $this->findActiveAttributionByCookie($cookieValue);

@@ -11,11 +11,13 @@ use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
+use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Entitlements\Actions\ApplyRewardSourceCorrectionsAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\InvalidateRewardMilestoneContributionAction;
+use AIArmada\Rewards\Features\Entitlements\Actions\RecheckRewardSourceAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\RecordRewardMilestoneContributionAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardPointsEntitlementApi;
@@ -26,6 +28,9 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\ConnectionResolver;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 function sweepHarness(string $prefix): array
 {
@@ -500,4 +505,67 @@ it('does not widen a tenant-scoped referral reversal or correction sweep to anot
         expect($report['reversed'])->toContain((string) $approved->getKey())
             ->and($report['contributions'])->toBe(1);
     });
+});
+
+it('rechecks confirmed fraud on a current source idempotently', function (): void {
+    [$program, , , $memberId] = RewardLedgerFixtures::seedActiveEnrolled('sweep-fraud');
+    $reader = new FakeRewardSourceFactReader;
+    $key = 'src-sweep-fraud-1';
+    $reader->seed(RewardLedgerFixtures::fact($key, $memberId));
+    $award = (new EvaluateRewardEntitlementAction($reader))->handle(
+        (string) $program->getKey(),
+        RewardComponent::Points,
+        'user',
+        $memberId,
+        RewardBeneficiaryRole::Recipient,
+        $key,
+        CarbonImmutable::parse('2026-06-15T00:00:00Z'),
+    )->award->refresh();
+
+    expect($award->status)->toBe(RewardAwardStatus::Approved);
+
+    $reader->seed(RewardLedgerFixtures::fact($key, $memberId, '2026-06-12T00:00:00Z', 'attendance', [
+        'fraudStatus' => RewardSourceFraudStatus::Confirmed,
+    ]));
+
+    $job = new RecheckRewardAwardsJob($key);
+    $job->handle($reader, new TransitionRewardAwardAction, app(InvalidateRewardMilestoneContributionAction::class));
+    expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
+
+    $count = $award->entries()->count();
+    $job->handle($reader, new TransitionRewardAwardAction, app(InvalidateRewardMilestoneContributionAction::class));
+    expect($award->entries()->count())->toBe($count);
+});
+
+it('rechecks under the coordinator model connection instead of the facade default', function (): void {
+    $name = 'reward_recheck_connection';
+    config(['database.connections.' . $name => config('database.connections.' . DB::getDefaultConnection())]);
+    $connection = DB::connection($name);
+    $original = Model::getConnectionResolver();
+    $resolver = new ConnectionResolver([$name => $connection]);
+    $resolver->setDefaultConnection($name);
+    $key = 'recheck-alternate-connection';
+    $reader = Mockery::mock(RewardSourceFactReader::class);
+    $reader->shouldReceive('read')->once()->with($key)->andReturnUsing(function () use ($connection): null {
+        expect($connection->transactionLevel())->toBe(1);
+
+        return null;
+    });
+
+    try {
+        expect($connection->transactionLevel())->toBe(0);
+        Model::setConnectionResolver($resolver);
+
+        OwnerContext::withOwner(null, fn () => (new RecheckRewardSourceAction($key, systemEnumeration: true))->handle(
+            $reader,
+            new TransitionRewardAwardAction,
+            app(InvalidateRewardMilestoneContributionAction::class),
+        ));
+
+        expect($connection->transactionLevel())->toBe(0);
+    } finally {
+        Model::setConnectionResolver($original);
+        DB::purge($name);
+        config(['database.connections.' . $name => null]);
+    }
 });

@@ -23,6 +23,8 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\AffiliateAccessGuard::class, Queries\GuardAffiliateAccess::class);
         $app->bind(Api\PortalActorAffiliateReader::class, Queries\PortalActorAffiliateQuery::class);
         $app->bind(Api\AffiliateReportingReader::class, Queries\ReadAffiliateReporting::class);
+        $app->bind(Api\AffiliateFactScopeReader::class, Queries\RestrictAffiliateFacts::class);
+        $app->bind(Api\AffiliateMetadataSelectionReader::class, Queries\ReadAffiliateIdentitiesByMetadata::class);
         $app->bind(Api\AffiliateBonusReader::class, Queries\ReadAffiliateBonusCandidates::class);
         $app->bind(Api\AffiliateLifecycleReader::class, Queries\AffiliateLifecycleQuery::class);
         $app->bind(Api\AffiliateVoucherProvisioning::class, Actions\ProvisionAffiliateVoucher::class);

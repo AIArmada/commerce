@@ -11,14 +11,27 @@ use LogicException;
 
 final readonly class RewardSourceCoordinatorLock
 {
-    public static function acquire(string $source, RewardComponent $component, RewardBeneficiaryRole $role): void
+    public static function lockSource(string $source, bool $exclusive = false): void
     {
-        if ((new RewardSourceCoordinator)->getConnection()->transactionLevel() === 0) {
+        $connection = (new RewardSourceCoordinator)->getConnection();
+
+        if ($connection->transactionLevel() === 0) {
             throw new LogicException('Reward source coordination requires an active transaction.');
         }
 
-        // The unique tuple serializes first creation. Eloquent's createOrFirst
-        // fallback uses a savepoint and repeats the locked lookup after a conflict.
+        $connection->select(
+            $exclusive
+                ? 'select pg_advisory_xact_lock(hashtextextended(?, 0))'
+                : 'select pg_advisory_xact_lock_shared(hashtextextended(?, 0))',
+            ['rewards:source:' . $source],
+            false,
+        );
+    }
+
+    public static function acquire(string $source, RewardComponent $component, RewardBeneficiaryRole $role): void
+    {
+        self::lockSource($source);
+
         RewardSourceCoordinator::query()->lockForUpdate()->firstOrCreate([
             'source_business_key' => $source,
             'component' => $component->value,

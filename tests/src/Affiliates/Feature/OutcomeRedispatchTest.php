@@ -406,3 +406,22 @@ test('provenance-only keys never read missing attribution attributes', function 
     expect((string) $stored->actor_user_id)->toBe($actor)
         ->and($stored->subject_key)->toBe('subject:no-prov');
 });
+
+test('a vetoed outcome insert cannot post fraud or accounting', function (): void {
+    Event::fake([AffiliateConversionRecorded::class]);
+    $affiliate = createRedispatchAffiliate('REDISPATCHVETO');
+    $attribution = createRedispatchAttribution($affiliate, 'cookie-redispatch-veto');
+    $key = 'redispatch-test:referral:vetoed';
+
+    AffiliateConversion::creating(static fn (): bool => false);
+
+    expect(fn () => app(OutcomePosting::class)->post((string) $attribution->getKey(), 'referral', $key, [
+        'commission_minor' => 1000,
+        'commission_currency' => 'USD',
+    ]))->toThrow(RuntimeException::class, 'persistence was vetoed');
+
+    expect(AffiliateConversion::query()->where('idempotency_key', hash('sha256', $key))->exists())->toBeFalse()
+        ->and(AffiliateFraudSignal::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse()
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse();
+    Event::assertNotDispatched(AffiliateConversionRecorded::class);
+});

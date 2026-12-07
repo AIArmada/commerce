@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
 use AIArmada\Affiliates\Exceptions\AffiliateNotFoundException;
+use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Support\AffiliateLinkDestination;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -18,6 +19,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use LogicException;
+use RuntimeException;
 
 final readonly class CreateTrackingLink
 {
@@ -39,7 +41,7 @@ final readonly class CreateTrackingLink
         if (! is_array($subjectMetadata)) {
             $subjectMetadata = null;
         } else {
-            $subjectMetadata = $this->sanitizeSubjectMetadata($subjectMetadata);
+            $subjectMetadata = TrackingLinkSubjectData::sanitizeMetadata($subjectMetadata);
         }
 
         if (! class_exists(CreatePublicLink::class) || ! app()->providerIsLoaded(LinksServiceProvider::class)) {
@@ -75,7 +77,7 @@ final readonly class CreateTrackingLink
                 $this->programs->lockForTracking($programId, spl_object_id($connection));
             }
 
-            $affiliateLink = AffiliateLink::query()->create([
+            $affiliateLink = new AffiliateLink([
                 'affiliate_id' => $affiliate->reference->id,
                 'program_id' => $programId,
                 'destination_url' => $destinationUrl,
@@ -95,6 +97,10 @@ final readonly class CreateTrackingLink
                 'deactivated_at' => Arr::get($attributes, 'deactivated_at'),
             ]);
 
+            if (! $affiliateLink->save()) {
+                throw new RuntimeException('Affiliate tracking link creation was vetoed.');
+            }
+
             $tracked = CreatePublicLink::run(
                 [
                     'name' => $attributes['campaign'] ?? $affiliate->name,
@@ -112,26 +118,11 @@ final readonly class CreateTrackingLink
                 $allowedHosts
             );
 
-            $affiliateLink->update(['tracking_url' => GenerateLinkUrl::run($tracked)]);
+            if (! $affiliateLink->update(['tracking_url' => GenerateLinkUrl::run($tracked)])) {
+                throw new RuntimeException('Affiliate tracking URL persistence was vetoed.');
+            }
 
             return $affiliateLink;
         });
-    }
-
-    /**
-     * @param  array<string, mixed>  $metadata
-     * @return array<string, mixed>|null
-     */
-    private function sanitizeSubjectMetadata(array $metadata): ?array
-    {
-        $promotedKeys = [
-            'affiliate_id', 'affiliate_code', 'affiliate_attribution_id',
-            'subject_type', 'subject_key', 'subject_id', 'subject_instance',
-            'subject_title_snapshot', 'origin', 'voucher_code', 'program_id',
-        ];
-
-        $metadata = Arr::except($metadata, $promotedKeys);
-
-        return $metadata === [] ? null : $metadata;
     }
 }
