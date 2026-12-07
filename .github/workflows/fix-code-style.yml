@@ -60,8 +60,16 @@ jobs:
         with:
           path: var/cache/rector
           key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Restore Pint cache
+        uses: actions/cache/restore@v6
+        with:
+          path: var/cache/pint.cache
+          key: ${{ runner.os }}-pint-v1-${{ hashFiles('composer.lock', 'pint.json') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-pint-v1-${{ hashFiles('composer.lock', 'pint.json') }}-
       - name: Run Pint
-        run: vendor/bin/pint --parallel
+        run: |
+          mkdir -p var/cache
+          vendor/bin/pint --parallel --cache-file=var/cache/pint.cache
       - name: Commit changes
         run: |
           if git diff --quiet; then exit 0; fi

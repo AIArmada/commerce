@@ -90,7 +90,7 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
 
             if ($parent instanceof AddressArea) {
                 $childLevel = $record->level !== null ? (int) $record->level : null;
-                $parentLevelMessage = AddressAreaHierarchy::validateParentCompatibility($parent, $childLevel);
+                $parentLevelMessage = AddressAreaHierarchy::validateParentCompatibility($parent->level, $childLevel);
 
                 if ($parentLevelMessage !== null) {
                     throw ValidationException::withMessages([

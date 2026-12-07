@@ -96,7 +96,7 @@ final class EditAddressArea extends EditRecord
                     ? (int) $data['level']
                     : $this->record->level;
 
-                $levelMessage = AddressAreaHierarchy::validateParentCompatibility($parent, $childLevel);
+                $levelMessage = AddressAreaHierarchy::validateParentCompatibility($parent->level, $childLevel);
 
                 if ($levelMessage !== null) {
                     throw ValidationException::withMessages([
