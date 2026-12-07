@@ -178,7 +178,7 @@ test('credential activity and claim serialize in either lock order', function (b
         'RACE-ORDER-' . Str::upper(Str::random(8)),
         'Race Identity',
         'internal_activity',
-        [],
+        ['kind' => 'anonymous'],
         7,
         14,
     )));
