@@ -1,0 +1,99 @@
+name: Resolve Composer modernization
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'chore/composer-dependency-modernization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          token: ${{ secrets.GH_ACCESS_TOKEN }}
+      - uses: ./.github/actions/setup-php-composer
+        with:
+          install-dependencies: 'false'
+          extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, bcmath, gd'
+      - name: Resolve and validate updated manifests
+        env:
+          AUTH_USERNAME: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          AUTH_PASSWORD: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
+            export COMPOSER_AUTH=$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')
+          fi
+          python3 - <<'PY'
+          import json, pathlib, re
+          versions = {"laravel/framework":"^13.45.0","illuminate/contracts":"^13.45.0","illuminate/database":"^13.45.0","illuminate/http":"^13.45.0","illuminate/queue":"^13.45.0","illuminate/support":"^13.45.0","illuminate/validation":"^13.45.0","filament/filament":"^5.12.5","filament/support":"^5.12.5","filament/spatie-laravel-media-library-plugin":"^5.12.5","filament/spatie-laravel-tags-plugin":"^5.12.5","filament/spatie-laravel-settings-plugin":"^5.12.5","livewire/livewire":"^4.4.11","guzzlehttp/guzzle":"^8.6.4","pestphp/pest":"^5.4.0","phpstan/phpstan":"^2.4.0","larastan/larastan":"^3.16.0","rector/rector":"^2.9.3","orchestra/testbench":"^11.3.1","spatie/laravel-medialibrary":"^11.23.15","ysfkaya/filament-phone-input":"^4.2.7","pestphp/pest-plugin-phpstan":"^5.4.0","pestphp/pest-plugin-rector":"^5.1.0","pestphp/pest-plugin-profanity":"^5.0.2","nikic/php-parser":"^5.10.0","laravel/boost":"^2.11.1","laravel/cashier":"^16.11.0","laravel/pao":"^1.1.6","laravel/pint":"^1.32.3","laravel/prompts":"^0.3.28","laravel/tinker":"^3.2.0","laravel/pail":"^1.3.0","laravel/sail":"^1.71.0","league/csv":"^9.30.1","spatie/browsershot":"^5.5.2","spatie/laravel-activitylog":"^5.1.6","spatie/laravel-health":"^1.42.0","spatie/laravel-permission":"^8.5.2","spatie/laravel-settings":"^3.10.3","spatie/laravel-sluggable":"^6.0.1","spatie/laravel-pdf":"^2.14.0","akaunting/laravel-money":"^6.1.0","nunomaduro/termwind":"^2.4.1","nunomaduro/collision":"^8.9.6","openspout/openspout":"^4.33.0","spatie/guidelines-skills":"^1.1.0","brick/math":"^1.0.0","staudenmeir/belongs-to-through":"^2.18.0"}
+          paths = [pathlib.Path('composer.json'), pathlib.Path('demo/composer.json'), *sorted(pathlib.Path('packages').glob('*/composer.json'))]
+          for path in paths:
+              raw = path.read_text()
+              data = json.loads(raw)
+              for section in ('require', 'require-dev'):
+                  for name, old in data.get(section, {}).items():
+                      new = versions.get(name, old)
+                      if new != old:
+                          pattern = '(' + re.escape(json.dumps(name)) + r'\s*:\s*)' + re.escape(json.dumps(old))
+                          raw, count = re.subn(pattern, lambda match: match.group(1) + json.dumps(new), raw, count=1)
+                          assert count == 1, (path, name)
+              if raw != path.read_text():
+                  path.write_text(raw)
+              json.loads(raw)
+          print(f'Checked {len(paths)} Composer manifests')
+          PY
+          composer show filament/blueprint --all --format=json > "$RUNNER_TEMP/blueprint-versions.json"
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          path = pathlib.Path('composer.json')
+          raw = path.read_text()
+          current = json.loads(raw)['require-dev']['filament/blueprint']
+          stable = []
+          for version in json.loads((pathlib.Path(os.environ['RUNNER_TEMP']) / 'blueprint-versions.json').read_text()).get('versions', []):
+              match = re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)', version)
+              if match:
+                  stable.append(tuple(map(int, match.groups())))
+          if stable:
+              newest = '^' + '.'.join(map(str, max(stable)))
+              if current != newest:
+                  path.write_text(raw.replace(json.dumps('filament/blueprint') + ': ' + json.dumps(current), json.dumps('filament/blueprint') + ': ' + json.dumps(newest)))
+              print('Blueprint stable target:', newest)
+          PY
+          composer update --with-all-dependencies --no-interaction --no-scripts --no-progress --prefer-dist
+          composer validate --no-check-publish
+          composer check-platform-reqs
+          composer audit --locked
+          composer outdated --direct --format=json > "$RUNNER_TEMP/root-outdated.json"
+          composer --working-dir=demo update --with-all-dependencies --no-interaction --no-scripts --no-progress --prefer-dist
+          composer --working-dir=demo validate --no-check-publish
+          composer --working-dir=demo check-platform-reqs
+          composer --working-dir=demo audit --locked
+          composer --working-dir=demo outdated --direct --format=json > "$RUNNER_TEMP/demo-outdated.json"
+          for manifest in packages/*/composer.json; do
+            COMPOSER="$manifest" composer validate --no-check-publish --no-check-lock
+          done
+      - name: Commit resolved dependency changes and remove one-time workflow
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add composer.json composer.lock demo/composer.json demo/composer.lock packages/*/composer.json
+          git rm .github/workflows/resolve-composer-modernization.yml
+          git commit -m "chore(deps): synchronize Composer constraints and regenerate lockfiles"
+          git push origin HEAD:refs/heads/chore/composer-dependency-modernization
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: composer-modernization-diagnostics
+          path: |
+            ${{ runner.temp }}/root-outdated.json
+            ${{ runner.temp }}/demo-outdated.json
+          if-no-files-found: ignore
