@@ -3,7 +3,7 @@
     "description": "Filament v5 adapter for aiarmada/references.",
     "license": "MIT",
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "aiarmada/commerce-support": "self.version",
         "aiarmada/references": "self.version",
         "filament/filament": "^5.12.5",

@@ -4,7 +4,7 @@ title: Persons Installation
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - `aiarmada/commerce-support`
 - PostgreSQL (required for person-name partial identity indexes; slug and affiliation indexes select a driver-compatible form).

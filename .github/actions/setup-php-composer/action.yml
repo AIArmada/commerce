@@ -2,7 +2,7 @@ name: Setup PHP and Composer
 description: Install PHP and restore cached public Composer dependencies
 inputs:
   php-version:
-    default: '8.5'
+    default: '8.6'
     description: PHP version
   extensions:
     default: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip'
@@ -34,6 +34,12 @@ runs:
         extensions: ${{ inputs.extensions }}
         coverage: ${{ inputs.coverage }}
         tools: composer:v2
+
+    - name: Verify PHP runtime and Composer lock
+      shell: bash
+      run: |
+        php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 6 ? 0 : 1);'
+        composer validate --no-check-publish --no-check-all
 
     - name: Restore public Composer vendor
       if: inputs.install-dependencies == 'true'

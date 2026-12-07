@@ -12,7 +12,7 @@ jq -n --arg path "$root/packages/*" \
     '{
         "name": "aiarmada/events-isolation-test",
         "require": {
-            "php": "^8.5",
+            "php": "^8.6",
             "aiarmada/events": "dev-main",
             "laravel/framework": $framework,
             "orchestra/testbench": $testbench,

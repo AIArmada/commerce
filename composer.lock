@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f09f06dbbd8c8bdfe8fef3282b5fe05f",
+    "content-hash": "8205ba993c173d35c33b8018562bd52b",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -8631,7 +8631,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3",
                 "spatie/laravel-permission": "^8.5.2"
             },
@@ -8700,7 +8700,7 @@
                 "lorisleiva/laravel-actions": "^2.13.0",
                 "nunomaduro/essentials": "^1.2.0",
                 "owen-it/laravel-auditing": "^14.0.7",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-activitylog": "^5.1.6",
                 "spatie/laravel-data": "^4.23.1",
                 "spatie/laravel-health": "^1.42.0",
@@ -8777,7 +8777,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/membership": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -8825,7 +8825,7 @@
                 "aiarmada/membership": "self.version",
                 "aiarmada/organizations": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "type": "library",
@@ -8888,7 +8888,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/referrals": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "require-dev": {
@@ -8942,7 +8942,7 @@
                 "aiarmada/authz": "self.version",
                 "aiarmada/commerce-support": "self.version",
                 "lorisleiva/laravel-actions": "^2.13.0",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "type": "library",
@@ -8992,7 +8992,7 @@
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/membership": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "type": "library",
@@ -9055,7 +9055,7 @@
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "lorisleiva/laravel-actions": "^2.13.0",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "require-dev": {
@@ -18974,7 +18974,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.5",
+        "php": "^8.6",
         "ext-pdo_pgsql": "*"
     },
     "platform-dev": {},

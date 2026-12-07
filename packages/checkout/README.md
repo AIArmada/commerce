@@ -53,7 +53,7 @@ php artisan vendor:publish --tag=checkout-views
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13.0+
 - At least one payment gateway package (`chip`, `cashier-chip`, or `cashier`)
 

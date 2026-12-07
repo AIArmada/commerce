@@ -320,4 +320,4 @@ Use `AIArmada\Docs\Data\DocData` when creating a document.
 ## Getting Help
 
 1. Check the [GitHub Issues](https://github.com/aiarmada/commerce/issues)
-3. Ensure you're using compatible versions (PHP 8.5+, Laravel 13+)
+3. Ensure you're using compatible versions (PHP 8.6+, Laravel 13+)

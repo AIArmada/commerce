@@ -232,7 +232,7 @@
         }
     ],
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "ext-pdo_pgsql": "*",
         "laravel/framework": "^13.45.0",
         "laravel/tinker": "^3.2.0",

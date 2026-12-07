@@ -6,7 +6,7 @@ title: Installation
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - Filament 5.0+
 - `aiarmada/orders` package (installed automatically)

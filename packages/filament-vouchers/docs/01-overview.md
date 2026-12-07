@@ -53,7 +53,7 @@ Filament Vouchers provides a complete admin interface for:
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - Filament v5
 - aiarmada/vouchers (core package)

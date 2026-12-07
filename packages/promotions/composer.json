@@ -9,7 +9,7 @@
     }
   ],
   "require": {
-    "php": "^8.5",
+    "php": "^8.6",
     "aiarmada/commerce-support": "self.version",
     "illuminate/database": "^13.45.0",
     "illuminate/support": "^13.45.0",

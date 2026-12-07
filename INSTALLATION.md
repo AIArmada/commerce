@@ -6,7 +6,7 @@ For package-specific setup, configuration, webhooks, and Filament registration d
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - Composer 2.7+
 - PostgreSQL 19 (latest minor release) with `pdo_pgsql`

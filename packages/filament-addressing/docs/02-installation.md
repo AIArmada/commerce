@@ -4,7 +4,7 @@ title: Filament Addressing Installation
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel application matching the monorepo baseline
 - Filament v5
 - `aiarmada/addressing`

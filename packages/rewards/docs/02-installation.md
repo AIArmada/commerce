@@ -24,7 +24,7 @@ php artisan migrate
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - `aiarmada/commerce-support`
 - A bound `OwnerResolverInterface` when `rewards.owner.enabled` is true (see [configuration](03-configuration.md)).
 

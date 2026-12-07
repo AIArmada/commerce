@@ -97,7 +97,7 @@ Applications can append their own relation managers through the `*_relation_mana
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - Filament 5.8+
 - `aiarmada/events`

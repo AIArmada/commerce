@@ -15,7 +15,7 @@
     "filament/spatie-laravel-media-library-plugin": "^5.12.5",
     "league/csv": "^9.30.1",
     "openspout/openspout": "^4.33.0",
-    "php": "^8.5",
+    "php": "^8.6",
     "spatie/laravel-pdf": "^2.14.0"
   },
   "autoload": {

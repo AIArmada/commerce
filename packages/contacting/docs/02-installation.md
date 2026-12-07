@@ -6,7 +6,7 @@ title: Contacting Installation
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 10+
 - `aiarmada/commerce-support`
 - PostgreSQL (partial unique indexes enforce primary contact identity)

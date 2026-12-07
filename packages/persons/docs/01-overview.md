@@ -112,6 +112,6 @@ This stores short, stable type strings (`person`) instead of FQCNs in assignment
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - `aiarmada/commerce-support`

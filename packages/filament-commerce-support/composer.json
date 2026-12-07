@@ -13,7 +13,7 @@
         "owen-it/laravel-auditing": "^14.0.7",
         "spatie/laravel-package-tools": "^1.93.3",
         "spatie/laravel-settings": "^3.10.3",
-        "php": "^8.5"
+        "php": "^8.6"
     },
     "autoload": {
         "psr-4": {

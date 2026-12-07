@@ -19,7 +19,7 @@
         }
     ],
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "aiarmada/commerce-support": "self.version",
         "aiarmada/contacting": "self.version",
         "spatie/laravel-package-tools": "^1.93.3"

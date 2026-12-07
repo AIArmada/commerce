@@ -58,7 +58,7 @@ The Configuration, Reporting and Alerts features contribute their own Filament r
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Filament v5
 - `aiarmada/signals`
 
