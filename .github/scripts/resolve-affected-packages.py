@@ -230,6 +230,9 @@ def resolve():
             test_only_packages.add("events")
             if "Events" in directories:
                 direct_dirs.add("Events")
+        elif parts == ("tests", "FullScale", "Addressing", "PhilippinesFullScaleSeedTest.php") and "addressing" in manifests:
+            # Executed by the dedicated geography-full-scale job, outside phpunit.xml's tests/src suite.
+            continue
         else:
             return full("full-unmapped")
 
