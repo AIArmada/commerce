@@ -29,7 +29,7 @@ final readonly class SaveEventSeriesAction
             }
 
             $series->fill(Arr::only($attributes, ['title', 'slug', 'description', 'series_type', 'visibility', 'status']));
-            $query = OwnerScopeOverride::withoutIncludeGlobal(fn () => $series->newQuery()->where('slug', $series->slug));
+            $query = $series->newQuery()->where('slug', $series->slug);
 
             if ($series->exists) {
                 $query->whereKeyNot($series->getKey());

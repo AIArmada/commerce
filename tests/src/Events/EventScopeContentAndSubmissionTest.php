@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Events\Features\Catalog\Actions\DeleteEventSeriesAction;
 use AIArmada\Events\Features\Catalog\Actions\SaveEventSeriesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventReferencesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
@@ -15,6 +16,7 @@ use AIArmada\Events\Features\Catalog\Models\EventSeries;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesRule;
 use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
+use Illuminate\Validation\ValidationException;
 
 it('synchronizes explicitly selected content groups without modifying another event scope', function (): void {
     config()->set('events.owner.enabled', false);
@@ -121,7 +123,8 @@ it('rolls back series deletion when a dependent model vetoes deletion', function
 
     EventSeriesRule::deleting(static fn (): bool => false);
 
-    expect(fn () => $series->delete())->toThrow(RuntimeException::class, 'Event series rule deletion was vetoed.');
+    expect(fn () => app(DeleteEventSeriesAction::class)->handle(new EventSeries, $series->id))
+        ->toThrow(RuntimeException::class, 'Event series rule deletion was vetoed.');
 
     expect($series->fresh())->not->toBeNull()
         ->and($item->fresh())->not->toBeNull()
@@ -147,5 +150,5 @@ it('persists series attributes through the canonical catalog writer', function (
     expect(fn () => $action->handle(new EventSeries, [
         'title' => 'Duplicate',
         'slug' => 'canonical-series',
-    ]))->toThrow(Illuminate\Validation\ValidationException::class);
+    ]))->toThrow(ValidationException::class);
 });

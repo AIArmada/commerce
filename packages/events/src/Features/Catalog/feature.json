@@ -101,6 +101,7 @@
     ],
     "table:event_series": [
       "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteSeriesDependents",
+      "AIArmada\\Events\\Features\\Catalog\\Actions\\DeleteEventSeriesAction",
       "AIArmada\\Events\\Features\\Catalog\\Actions\\SaveEventSeriesAction"
     ],
     "table:event_series_items": [
