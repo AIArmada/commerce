@@ -58,3 +58,5 @@ Record exact SHAs, source evidence, test counts, query budgets, CI links and unr
 - W6-C3: added package-owned exact-token and collision reads plus explicit-global persisted landing/browser landing selectors. Landing selectors constrain affiliate ID, metadata and matching owner tuple in one query, require a real transaction for row locks, and use the write connection for browser consistency. No broad consumer scope removal is needed. Host migration and tests pending.
 
 - Added direct package regression for exact marked token lookup, collision-only visibility, browser-key mismatch, forged owner tuple, mismatched metadata, tenant denial, and transactional persisted landing lock. Exact CI pending.
+
+- CI 47752116914: static analysis, architecture, PostgreSQL integration, affiliate PDF and 7/8 Pest shards passed. Shard 6 identified an invalid contact_email projection: this is a Contacting-backed model accessor, not a physical column. Removed the invalid SQL projection, retaining canonical accessor behavior for bounded display identities. No schema change.

@@ -73,7 +73,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
     {
         return $this->globalSelection($selections)
             ->whereKey($ids)
-            ->select(['id', 'code', 'name', 'contact_email', 'owner_type', 'owner_id'])
+            ->select(['id', 'code', 'name', 'owner_type', 'owner_id'])
             ->get()
             ->mapWithKeys(static fn (Affiliate $affiliate): array => [
                 $affiliate->id => new AffiliateReportingIdentity(
