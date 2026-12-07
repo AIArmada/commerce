@@ -1630,3 +1630,32 @@ it('serializes reversal and refund without resurrecting corrected credit', funct
         RewardLedgerWorkerDb::tearDown($database, $previous);
     }
 });
+
+it('waits for an in-flight award insert before applying confirmed fraud', function (): void {
+    [$database, $previous] = RewardLedgerWorkerDb::setUp('fraudrecheck');
+
+    try {
+        [$program, , $memberId] = raceSeedProgram('race-fraud', 'r1');
+        $source = 'src-race-fraud-recheck-1';
+        [$evaluation, $recheck] = runLedgerRacePair($database, ['evaluate-fraud-race', 'recheck-fraud-race'], [
+            'program_id' => (string) $program->getKey(),
+            'recipient_id' => $memberId,
+            'source' => $source,
+            'decision' => '2026-06-15T00:00:00Z',
+            'fact' => raceFactPayload($source, $memberId),
+        ], 'fraudrecheck');
+
+        assertLedgerWorkersExited($evaluation, $recheck);
+        Assert::assertTrue($evaluation['ok'] ?? false, 'Evaluation worker failed: ' . ($evaluation['error'] ?? json_encode($evaluation)));
+        Assert::assertTrue($recheck['ok'] ?? false, 'Recheck worker failed: ' . ($recheck['error'] ?? json_encode($recheck)));
+
+        $award = RewardAward::query()->where('source_business_key', $source)->sole();
+
+        expect($evaluation['observed_wait'])->toBeTrue()
+            ->and($award->status)->toBe(RewardAwardStatus::Reversed)
+            ->and($award->entries()->count())->toBe(2)
+            ->and(RewardSourceComponentClaim::query()->where('source_business_key', $source)->count())->toBe(1);
+    } finally {
+        RewardLedgerWorkerDb::tearDown($database, $previous);
+    }
+});
