@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Features\Catalog\Models\EventSeries;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final readonly class DeleteEventSeriesAction
 {
@@ -16,8 +17,20 @@ final readonly class DeleteEventSeriesAction
             return false;
         }
 
-        $series = OwnerScopeOverride::withoutIncludeGlobal(fn () => $prototype->newQuery()->find($seriesId));
+        return $prototype->getConnection()->transaction(function () use ($prototype, $seriesId): bool {
+            $series = OwnerScopeOverride::withoutIncludeGlobal(
+                fn () => $prototype->newQuery()->whereKey($seriesId)->lockForUpdate()->first(),
+            );
 
-        return $series !== null && $series->delete();
+            if (! $series instanceof EventSeries) {
+                return false;
+            }
+
+            if (! $series->delete()) {
+                throw new RuntimeException('Event series deletion was vetoed.');
+            }
+
+            return true;
+        });
     }
 }

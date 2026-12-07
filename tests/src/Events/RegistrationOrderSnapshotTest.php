@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
@@ -97,5 +98,42 @@ it('uses zero queries for no registration IDs and two for one or many matching r
             $connection->disableQueryLog();
             $connection->flushQueryLog();
         }
+    });
+});
+
+it('locks event statuses in the exact owner partition with one bounded batch query', function (): void {
+    config()->set('events.owner.enabled', true);
+    config()->set('events.owner.include_global', true);
+
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $owned = OwnerContext::withOwner($owner, fn () => Event::factory()->count(8)->create());
+    $foreign = OwnerContext::withOwner($other, fn () => Event::factory()->create());
+    $global = OwnerContext::withOwner(null, fn () => Event::factory()->create());
+    $connection = $foreign->getConnection();
+    $api = app(CatalogApi::class);
+    $ids = $owned->modelKeys();
+
+    OwnerContext::withOwner($owner, function () use ($api, $connection, $ids, $foreign, $global): void {
+        $connection->transaction(function () use ($api, $connection, $ids, $foreign, $global): void {
+            $connection->enableQueryLog();
+
+            try {
+                foreach ([[[], 0], [[$ids[0]], 1], [$ids, 1]] as [$requested, $expected]) {
+                    $connection->flushQueryLog();
+                    $statuses = $api->lockEventStatuses($requested, spl_object_id($connection));
+
+                    expect($statuses)->toHaveCount(count($requested))
+                        ->and($connection->getQueryLog())->toHaveCount($expected);
+                }
+            } finally {
+                $connection->disableQueryLog();
+                $connection->flushQueryLog();
+            }
+
+            $statuses = $api->lockEventStatuses([$ids[0], $foreign->id, $global->id], spl_object_id($connection));
+            expect(array_keys($statuses))->toBe([$ids[0]])
+                ->and(fn () => $api->lockEventStatuses([$ids[0]], spl_object_id($connection) + 1))->toThrow(RuntimeException::class);
+        });
     });
 });

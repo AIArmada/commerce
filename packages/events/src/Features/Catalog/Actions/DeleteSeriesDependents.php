@@ -19,6 +19,10 @@ final class DeleteSeriesDependents
             throw new RuntimeException('Event series deletion requires a shared database connection.');
         }
 
+        if ($connection->transactionLevel() < 1) {
+            throw new RuntimeException('Event series deletion requires an active transaction.');
+        }
+
         $connection->transaction(function () use ($series): void {
             $series->newQuery()->whereKey($series->getKey())->lockForUpdate()->firstOrFail();
             EventSeriesItem::query()

@@ -12,20 +12,20 @@ use RuntimeException;
 
 final readonly class SaveEventSeriesAction
 {
-    /**
-     * @template TSeries of EventSeries
-     *
-     * @param  TSeries  $series
-     * @param  array<string, mixed>  $attributes
-     * @return TSeries
-     */
+    /** @param array<string, mixed> $attributes */
     public function handle(EventSeries $series, array $attributes): EventSeries
     {
         return $series->getConnection()->transaction(function () use ($series, $attributes): EventSeries {
             if ($series->exists) {
-                $series = OwnerScopeOverride::withoutIncludeGlobal(
+                $locked = OwnerScopeOverride::withoutIncludeGlobal(
                     fn () => $series->newQuery()->whereKey($series->getKey())->lockForUpdate()->firstOrFail(),
                 );
+
+                if (! $locked instanceof EventSeries) {
+                    throw new RuntimeException('Expected the locked event series model.');
+                }
+
+                $series = $locked;
             }
 
             $series->fill(Arr::only($attributes, ['title', 'slug', 'description', 'series_type', 'visibility', 'status']));
