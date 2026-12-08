@@ -15,6 +15,7 @@ use AIArmada\FilamentReferences\Schemas\ReferenceForm;
 use AIArmada\FilamentReferences\Schemas\ReferenceInfolist;
 use AIArmada\FilamentReferences\Support\FormValidation;
 use AIArmada\FilamentReferences\Support\ReferencePresentation;
+use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
@@ -123,6 +124,34 @@ it('rejects contributor changes without an explicit id set or write-owner contex
     app(ManageReferenceContributors::class)->sync($reference, ['role' => 'author', 'type' => $type, 'ids' => []]);
 
     expect($reference->contributors()->count())->toBe(0);
+});
+
+it('resolves the contributor write dependency only after authorization and validation', function (): void {
+    $contributor = User::factory()->create();
+    $reference = Reference::create(['type' => ReferenceType::Book, 'title' => 'Contributor dependency']);
+    $type = $contributor->getMorphClass();
+    config()->set('filament-references.features.contributor_types', [$type => 'People']);
+
+    $resolutions = 0;
+    $action = new ManageReferenceContributors(function () use (&$resolutions): SyncReferenceContributors {
+        $resolutions++;
+
+        return app(SyncReferenceContributors::class);
+    });
+    $data = ['role' => 'author', 'type' => $type, 'ids' => [$contributor->getKey()]];
+
+    expect(fn () => $action->sync($reference, ['role' => 'author', 'type' => $type]))
+        ->toThrow(ValidationException::class);
+    config()->set('filament-references.resources.references.read_only', true);
+    expect(fn () => $action->sync($reference, $data))->toThrow(HttpException::class);
+    expect($resolutions)->toBe(0);
+
+    config()->set('filament-references.resources.references.read_only', false);
+    $action->sync($reference, $data);
+
+    expect($resolutions)->toBe(1)
+        ->and($reference->contributorsForRole(ReferenceContributorRole::Author)->pluck('contributor_id')->all())
+        ->toBe([$contributor->getKey()]);
 });
 
 it('fails closed when an open record page changes owner context', function (string $pageClass): void {
