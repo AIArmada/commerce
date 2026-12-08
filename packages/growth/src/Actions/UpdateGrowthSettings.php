@@ -30,7 +30,7 @@ final readonly class UpdateGrowthSettings
         }
 
         try {
-            $settings = ($this->resolveSettings)();
+            $settings = $this->resolveSettings->__invoke();
             if ($settings->experimentMiddlewareEnabled === $enabled) {
                 return;
             }
