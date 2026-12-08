@@ -106,6 +106,11 @@ jobs:
           }
           PHP
           vendor/bin/pint --test packages/organizations/src/Actions packages/organizations/src/Models/Organization.php packages/organizations/src/Resolvers/RequestCurrentOrganizationResolver.php
+      - name: Verify request-bound Growth metrics memoization
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          vendor/bin/phpunit tests/src/Growth/ExperimentMetricsRequestMemoTest.php
+          vendor/bin/pint --test packages/growth/src/Actions/AggregateExperimentMetrics.php packages/growth/src/Actions/BuildExperimentSignalProperties.php packages/growth/src/Actions/ProjectExperimentContextIntoSignalProperties.php packages/growth/src/Actions/ResolveExperimentPreset.php packages/growth/src/Support/ExperimentMetricsRequestMemo.php tests/src/Growth/ExperimentMetricsRequestMemoTest.php
       - name: Inspect native Commerce Support ownership independently
         if: always() && steps.install.outcome == 'success'
         run: |
