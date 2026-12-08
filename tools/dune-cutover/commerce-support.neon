@@ -1,12 +1,12 @@
 parameters:
     customRulesetUsed: true
     paths:
-        - ../src
+        - ../../packages/commerce-support/src
     excludePaths:
         analyse:
-            - ../database/migrations/*
-            - ../src/Features/*/Database/Migrations/*
-    tmpDir: ../../../build/phpstan-arch-commerce-support
+            - ../../packages/commerce-support/database/migrations/*
+            - ../../packages/commerce-support/src/Features/*/Database/Migrations/*
+    tmpDir: ../../build/phpstan-arch-commerce-support
 
 services:
     -

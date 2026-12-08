@@ -26,7 +26,7 @@ final class PackageOwnedWriteRule implements Rule
 
     public function __construct(private readonly string $projectRoot)
     {
-        $cfgPath = mb_rtrim($projectRoot, '/') . '/tools/architecture.json';
+        $cfgPath = __DIR__ . '/commerce-support.json';
         if (is_file($cfgPath)) {
             $cfg = json_decode((string) file_get_contents($cfgPath), true);
             if (is_array($cfg)) {

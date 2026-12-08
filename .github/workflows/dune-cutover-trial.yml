@@ -52,9 +52,46 @@ jobs:
       - name: Verify independent Commerce adapter mutation policy
         if: steps.install.outcome == 'success'
         run: |
+          vendor/bin/pest --no-tia tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php --filter='independent of development architecture tooling'
           vendor/bin/phpunit tests/src/CommerceSupport/Architecture/FilamentAdapterMutationRuleTest.php
           vendor/bin/phpunit tests/src/CommerceSupport/Architecture/ShippingSupplementalMutationRuleTest.php
           vendor/bin/pint --test tools/commerce-policy tests/Fixtures/CommercePolicy tests/src/CommerceSupport/Architecture/FilamentAdapterMutationRuleTest.php tests/src/CommerceSupport/Architecture/ShippingSupplementalMutationRuleTest.php
+      - name: Verify moved Commerce Support ownership gate
+        if: always() && steps.install.outcome == 'success'
+        env:
+          CHANGED_PACKAGES: '["commerce-support"]'
+        run: bash .github/scripts/check-dune.sh
+      - name: Inspect native Commerce Support ownership independently
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dune-cutover
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path.cwd()
+          package = root / 'packages/commerce-support'
+          config = (root / '.dune/phpstan.neon').read_text()
+          config = config.replace('projectRoot: %currentWorkingDirectory%', 'projectRoot: "' + str(package) + '"')
+          config = config.replace('    level: 8\n    reportUnmatchedIgnoredErrors: true\n    ignoreErrors:\n        -\n            identifier: missingType.generics\n            reportUnmatched: false\n', '    customRulesetUsed: true\n')
+          if 'customRulesetUsed: true' not in config:
+              raise SystemExit('Unexpected native PHPStan configuration')
+          Path('/tmp/dune-cutover/commerce-support-native.neon').write_text(config)
+          PY
+          result=0
+          vendor/bin/phpstan analyse -c /tmp/dune-cutover/commerce-support-native.neon --memory-limit=2G --no-progress --error-format=json packages/commerce-support/src packages/commerce-support/config > /tmp/dune-cutover/commerce-support-native.json || result=$?
+          python3 - <<'PY'
+          import collections
+          import json
+          from pathlib import Path
+          data = json.loads(Path('/tmp/dune-cutover/commerce-support-native.json').read_text())
+          counts = collections.Counter(message.get('identifier', 'unknown') for file in data.get('files', {}).values() for message in file['messages'])
+          print('Independent native ownership diagnostics:', json.dumps(counts, sort_keys=True))
+          print('Native PHPStan totals:', json.dumps(data['totals']))
+          for error in data.get('errors', []):
+              print(error)
+          PY
+          exit "$result"
       - name: Inspect all package catalogs without changing source
         if: always() && steps.install.outcome == 'success'
         run: |

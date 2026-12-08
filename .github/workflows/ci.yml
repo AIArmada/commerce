@@ -440,8 +440,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: build/phpstan-arch-*
-          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-
+          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**', 'tools/dune-cutover/**') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**', 'tools/dune-cutover/**') }}-
       - name: Verify native Dune architecture
         run: |
           vendor/bin/dune doctor
@@ -461,7 +461,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: build/phpstan-arch-*
-          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
+          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**', 'tools/dune-cutover/**') }}-${{ github.sha }}
 
   tests:
     name: Pest - Shard ${{ matrix.shard }}

@@ -180,3 +180,13 @@ it('keeps runtime database code free of unsupported database dialects', function
 
     expect($violations)->toBe([]);
 });
+
+it('keeps Commerce Support independent of development architecture tooling', function (): void {
+    $package = dirname(__DIR__, 4) . '/packages/commerce-support';
+    $manifest = readCommerceSupportComposerManifest($package . '/composer.json');
+
+    expect($manifest['require'] ?? [])->not->toHaveKey('aiarmada/dune')
+        ->and($manifest['require-dev'] ?? [])->not->toHaveKey('aiarmada/dune')
+        ->and($manifest['scripts'] ?? [])->not->toHaveKey('arch:writes')
+        ->and(is_dir($package . '/tools'))->toBeFalse();
+});

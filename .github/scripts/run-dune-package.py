@@ -34,6 +34,14 @@ def run_command(package, name, args):
 
 def main():
     package = pathlib.Path(sys.argv[1])
+    if package.name == "commerce-support":
+        root = package.resolve().parents[1]
+        return run_command(package, "arch:writes", [
+            "php", str(root / "vendor/bin/phpstan"), "analyse",
+            "-c", str(root / "tools/dune-cutover/commerce-support.neon"),
+            "--autoload-file", str(root / "tools/dune-cutover/CommerceSupportOwnershipRule.php"),
+            "--no-progress",
+        ])
     scripts = json.loads((package / "composer.json").read_text()).get("scripts", {})
     failed = False
     for name in ("arch:writes",):
