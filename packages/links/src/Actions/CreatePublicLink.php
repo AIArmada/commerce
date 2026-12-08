@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class CreatePublicLink
+final readonly class CreatePublicLink
 {
     use AsAction;
 

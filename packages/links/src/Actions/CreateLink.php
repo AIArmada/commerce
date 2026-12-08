@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Validator;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class CreateLink
+final readonly class CreateLink
 {
     use AsAction;
 

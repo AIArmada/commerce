@@ -11,6 +11,7 @@ use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\Exceptions\LinkUnavailableException;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
+use AIArmada\Links\Support\CurrentLinkRequest;
 use AIArmada\Links\Support\LinkAttributes;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -18,13 +19,14 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class RecordLinkClick
+final readonly class RecordLinkClick
 {
     use AsAction;
 
     public function __construct(
         private readonly UserAgentParserInterface $userAgentParser,
         private readonly BotDetectorInterface $botDetector,
+        private CurrentLinkRequest $currentRequest,
     ) {}
 
     /**
@@ -159,8 +161,8 @@ final class RecordLinkClick
 
         $ip = $this->stringValue($context['ip_address'] ?? null);
 
-        if ($ip === null && app()->bound('request')) {
-            $ip = request()->ip();
+        if ($ip === null && ($request = $this->currentRequest->resolve()) !== null) {
+            $ip = $request->ip();
         }
 
         if (! is_string($ip) || filter_var($ip, FILTER_VALIDATE_IP) === false) {
@@ -208,8 +210,8 @@ final class RecordLinkClick
             return null;
         }
 
-        if (app()->bound('request')) {
-            $fromRequest = request()->query($key);
+        if (($request = $this->currentRequest->resolve()) !== null) {
+            $fromRequest = $request->query($key);
 
             if (is_string($fromRequest) && $fromRequest !== '') {
                 return mb_substr($fromRequest, 0, 255);
@@ -221,20 +223,24 @@ final class RecordLinkClick
 
     private function requestUserAgent(): ?string
     {
-        if (! app()->bound('request')) {
+        $request = $this->currentRequest->resolve();
+
+        if ($request === null) {
             return null;
         }
 
-        return $this->stringValue(request()->userAgent());
+        return $this->stringValue($request->userAgent());
     }
 
     private function requestReferrer(): ?string
     {
-        if (! app()->bound('request')) {
+        $request = $this->currentRequest->resolve();
+
+        if ($request === null) {
             return null;
         }
 
-        return $this->stringValue(request()->headers->get('referer'));
+        return $this->stringValue($request->headers->get('referer'));
     }
 
     /**
@@ -300,8 +306,8 @@ final class RecordLinkClick
                 continue;
             }
 
-            if (app()->bound('request')) {
-                $fromRequest = request()->query($key);
+            if (($request = $this->currentRequest->resolve()) !== null) {
+                $fromRequest = $request->query($key);
 
                 if (is_string($fromRequest) && $fromRequest !== '' && mb_strlen($fromRequest) <= 255) {
                     $ids[$key] = $fromRequest;
@@ -358,8 +364,8 @@ final class RecordLinkClick
                 continue;
             }
 
-            if (app()->bound('request')) {
-                $fromRequest = request()->query($key);
+            if (($request = $this->currentRequest->resolve()) !== null) {
+                $fromRequest = $request->query($key);
 
                 if (is_string($fromRequest) && $this->clickIdValue($fromRequest) !== null) {
                     $ids[$key] = $fromRequest;

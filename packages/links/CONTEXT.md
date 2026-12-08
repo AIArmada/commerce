@@ -40,6 +40,8 @@ keywords:
 - Slugs are globally unique: the public redirect route resolves without owner context.
 - Link deletion removes clicks through `Persistence/DeleteLockedLink`; subject identity is frozen after creation.
 - Tracking failures are reported and never block the redirect; signed-URL validation happens once before click side effects.
+- Resolution returns no blocked reason for missing or available links; built-in reasons are `deactivated`, `expired`, and `limit_reached`, with custom reasons provided by the gate resolved within the link owner's context.
+- Click capture resolves the current request on demand; do not retain request instances across worker requests. Explicit click context takes precedence over request values.
 - If admin UI changes too, audit `filament-links`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 

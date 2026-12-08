@@ -14,7 +14,6 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use ReflectionMethod;
 
 function unionCastOwner(): User
 {
@@ -25,23 +24,8 @@ function unionCastOwner(): User
     ]);
 }
 
-function unionNullCasts(): array
-{
-    $method = new ReflectionMethod(AggregateExperimentMetrics::class, 'unionNullCasts');
-    $method->setAccessible(true);
-
-    return $method->invoke(app(AggregateExperimentMetrics::class));
-}
-
 describe('Batch union null casts', function (): void {
     it('emits PostgreSQL null casts and runs the batched union', function (): void {
-        expect(unionNullCasts())->toBe([
-            'uuid' => 'CAST(NULL AS uuid)',
-            'timestamptz' => 'CAST(NULL AS timestamptz)',
-            'bigint' => 'CAST(NULL AS bigint)',
-            'json' => 'CAST(NULL AS jsonb)',
-        ]);
-
         $owner = unionCastOwner();
 
         $experiment = OwnerContext::withOwner($owner, function (): Experiment {
@@ -86,8 +70,13 @@ describe('Batch union null casts', function (): void {
             fn (): array => app(AggregateExperimentMetrics::class)->handleMany(new EloquentCollection([$experiment]))
         );
 
+        $sql = implode("\n", $unionSql);
+
         expect($unionSql)->not->toBeEmpty()
-            ->and(implode("\n", $unionSql))->toContain('CAST(')
+            ->and(substr_count($sql, 'CAST(NULL AS uuid) AS tracked_property_id'))->toBe(2)
+            ->and(substr_count($sql, 'CAST(NULL AS timestamptz) AS occurred_at'))->toBe(2)
+            ->and(substr_count($sql, 'CAST(NULL AS bigint) AS revenue_minor'))->toBe(2)
+            ->and(substr_count($sql, 'CAST(NULL AS jsonb) AS properties'))->toBe(2)
             ->and($batch['results'])->toHaveKey((string) $experiment->getKey());
     });
 });
