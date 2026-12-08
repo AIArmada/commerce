@@ -219,6 +219,59 @@ jobs:
           arsort($totals);
           echo 'Independent package totals (global ownership/PHPStan not evaluated): ', json_encode($totals, JSON_THROW_ON_ERROR), PHP_EOL;
           PHP
+      - name: Establish independent native ownership baseline for AST-clean packages
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import collections
+          import json
+          import re
+          import subprocess
+          from pathlib import Path
+
+          root = Path.cwd()
+          evidence = Path('/tmp/dune-cutover')
+          directory = evidence / 'package-ownership'
+          directory.mkdir(exist_ok=True)
+          summary = evidence / 'package-ast-summary.txt'
+          candidates = sorted(set(re.findall(r'^(packages/[a-z0-9-]+): 0 AST diagnostics ', summary.read_text(), re.M)))
+          if not candidates:
+              raise SystemExit('No AST-clean package candidates found')
+          native = (root / '.dune/phpstan.neon').read_text()
+          old = '    level: 8\n    reportUnmatchedIgnoredErrors: true\n    ignoreErrors:\n        -\n            identifier: missingType.generics\n            reportUnmatched: false\n'
+          if native.count(old) != 1 or native.count('projectRoot: %currentWorkingDirectory%') != 2:
+              raise SystemExit('Unexpected native PHPStan configuration')
+          native = native.replace(old, '    customRulesetUsed: true\n')
+          matrix = {}
+          failed = False
+          for candidate in candidates:
+              package = root / candidate
+              config = native.replace('projectRoot: %currentWorkingDirectory%', 'projectRoot: "' + str(package) + '"')
+              config_path = directory / (package.name + '.neon')
+              config_path.write_text(config)
+              paths = [str(package / part) for part in ('src', 'config', 'database', 'routes', 'bootstrap') if (package / part).is_dir()]
+              if not paths:
+                  raise SystemExit('No native analysis paths: ' + candidate)
+              result = subprocess.run(['vendor/bin/phpstan', 'analyse', '-c', str(config_path), '--memory-limit=2G', '--no-progress', '--error-format=json', *paths], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
+              (directory / (package.name + '.json')).write_text(result.stdout)
+              (directory / (package.name + '.stderr.txt')).write_text(result.stderr)
+              try:
+                  data = json.loads(result.stdout)
+                  counts = collections.Counter(message.get('identifier', 'unknown') for file in data['files'].values() for message in file['messages'])
+                  totals = data['totals']
+                  if totals['errors'] or totals['file_errors'] or result.returncode:
+                      failed = True
+                  matrix[candidate] = {'exit': result.returncode, 'totals': totals, 'identifiers': dict(counts)}
+              except (ValueError, KeyError, TypeError):
+                  matrix[candidate] = {'exit': result.returncode, 'invalid_output': True}
+                  failed = True
+              print(candidate + ': ' + json.dumps(matrix[candidate], sort_keys=True), flush=True)
+          (evidence / 'package-ownership-summary.json').write_text(json.dumps(matrix, indent=2, sort_keys=True) + '\n')
+          print('Independent native ownership only; global ownership and old-rule parity still required.', flush=True)
+          if failed:
+              raise SystemExit(1)
+          PY
       - name: Verify isolated Commerce Support consumer installations
         if: always() && steps.install.outcome == 'success'
         run: |
