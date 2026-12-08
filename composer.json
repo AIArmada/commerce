@@ -248,10 +248,12 @@
     "prefer-stable": true,
     "scripts": {
         "post-install-cmd": [
-            "@php artisan commerce:boost-update --ansi"
+            "@php artisan commerce:boost-update --ansi",
+            "@php vendor/bin/dune sync"
         ],
         "post-update-cmd": [
-            "@php artisan commerce:boost-update --ansi"
+            "@php artisan commerce:boost-update --ansi",
+            "@php vendor/bin/dune sync"
         ],
         "cs": [
             "rector",

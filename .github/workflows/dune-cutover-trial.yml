@@ -20,7 +20,8 @@ jobs:
           extensions: intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip
           tools: composer:v2
           coverage: none
-      - name: Resolve Dune against current lock
+      - name: Install exact Composer lock
+        id: install
         env:
           AUTH_USERNAME: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           AUTH_PASSWORD: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
@@ -29,24 +30,63 @@ jobs:
           if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
             export COMPOSER_AUTH=$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')
           fi
-          composer update aiarmada/dune --no-scripts --no-interaction --prefer-dist --no-progress
+          composer install --no-scripts --no-interaction --prefer-dist --no-progress
           composer validate --no-check-publish --no-check-all
           composer check-platform-reqs
           composer show aiarmada/dune
-          git diff -- composer.lock
-      - name: Install canonical Dune resources
+          git diff --exit-code -- composer.lock
+      - name: Verify canonical installer outputs
+        if: steps.install.outcome == 'success'
         run: |
-          set -euo pipefail
-          vendor/bin/dune install --dry-run
-          vendor/bin/dune install
           vendor/bin/dune doctor
-          git diff -- composer.json AGENTS.md
-      - name: Inventory and architecture diagnostics
+          vendor/bin/dune sync
+          git diff --exit-code -- composer.json AGENTS.md .dune .agents/skills/dune-development .github/skills/dune-development
+      - name: Verify Boost and Dune publishing coexist
+        if: steps.install.outcome == 'success'
         run: |
-          set -euo pipefail
+          php artisan commerce:boost-update --ansi
+          vendor/bin/dune sync
+          vendor/bin/dune doctor
+          git diff -- AGENTS.md
+      - name: Inspect all package catalogs without changing source
+        if: steps.install.outcome == 'success'
+        run: |
           mkdir -p /tmp/dune-cutover
-          vendor/bin/dune inventory > /tmp/dune-cutover/inventory.txt 2>&1 || { cat /tmp/dune-cutover/inventory.txt; exit 1; }
-          vendor/bin/dune architecture > /tmp/dune-cutover/architecture.txt 2>&1 || { head -n 120 /tmp/dune-cutover/architecture.txt; exit 1; }
+          php <<'PHP' | tee /tmp/dune-cutover/catalogs.txt
+          <?php
+          require 'vendor/autoload.php';
+
+          $project = new AIArmada\Dune\Project(getcwd());
+          $owners = [];
+          foreach ($project->sources() as $source) {
+              try {
+                  $catalog = new AIArmada\Dune\Catalog($project, $source);
+                  echo $source['path'], ': ', count($catalog->owners), " resources\n";
+                  foreach ($catalog->owners as $resource => $feature) {
+                      $owners[$resource][] = $source['path'].'/'.$feature;
+                  }
+              } catch (Throwable $error) {
+                  echo $source['path'], ': ', $error->getMessage(), "\n";
+              }
+          }
+          foreach ($owners as $resource => $claims) {
+              if (count($claims) > 1) {
+                  echo 'Duplicate resource: ', $resource, ' => ', implode(', ', $claims), "\n";
+              }
+          }
+          PHP
+      - name: Inventory and architecture diagnostics
+        if: steps.install.outcome == 'success'
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/dune-cutover
+          inventory_status=0
+          architecture_status=0
+          vendor/bin/dune inventory > /tmp/dune-cutover/inventory.txt 2>&1 || inventory_status=$?
+          vendor/bin/dune architecture > /tmp/dune-cutover/architecture.txt 2>&1 || architecture_status=$?
+          head -n 120 /tmp/dune-cutover/inventory.txt
+          head -n 120 /tmp/dune-cutover/architecture.txt
+          test "$inventory_status" = 0 && test "$architecture_status" = 0
       - name: Collect remaining references
         if: always()
         run: |
