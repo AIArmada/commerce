@@ -97,30 +97,30 @@ it('rejects contributor changes without an explicit id set or write-owner contex
     config()->set('filament-references.features.contributor_types', [$type => 'People']);
 
     $data = ['role' => 'author', 'type' => $type, 'ids' => [$contributor->getKey()]];
-    ManageReferenceContributors::sync($reference, $data);
+    app(ManageReferenceContributors::class)->sync($reference, $data);
 
     expect($reference->contributorsForRole(ReferenceContributorRole::Author)->pluck('contributor_id')->all())
         ->toBe([$contributor->getKey()]);
 
-    expect(fn () => ManageReferenceContributors::sync($reference, ['role' => 'author', 'type' => $type]))
+    expect(fn () => app(ManageReferenceContributors::class)->sync($reference, ['role' => 'author', 'type' => $type]))
         ->toThrow(ValidationException::class);
 
-    expect(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['role' => ['author']])))->toThrow(ValidationException::class)
-        ->and(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['type' => [$type]])))->toThrow(ValidationException::class)
-        ->and(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['ids' => [[$contributor->getKey()]]])))->toThrow(ValidationException::class);
+    expect(fn () => app(ManageReferenceContributors::class)->sync($reference, array_replace($data, ['role' => ['author']])))->toThrow(ValidationException::class)
+        ->and(fn () => app(ManageReferenceContributors::class)->sync($reference, array_replace($data, ['type' => [$type]])))->toThrow(ValidationException::class)
+        ->and(fn () => app(ManageReferenceContributors::class)->sync($reference, array_replace($data, ['ids' => [[$contributor->getKey()]]])))->toThrow(ValidationException::class);
 
-    expect(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['ids' => array_fill(0, 501, $contributor->getKey())])))
+    expect(fn () => app(ManageReferenceContributors::class)->sync($reference, array_replace($data, ['ids' => array_fill(0, 501, $contributor->getKey())])))
         ->toThrow(ValidationException::class)
-        ->and(fn () => ManageReferenceContributors::sync($reference, array_replace($data, ['ids' => ['unexpected' => $contributor->getKey()]])))
+        ->and(fn () => app(ManageReferenceContributors::class)->sync($reference, array_replace($data, ['ids' => ['unexpected' => $contributor->getKey()]])))
         ->toThrow(ValidationException::class);
 
     $otherOwner = User::factory()->create();
-    expect(fn () => OwnerContext::withOwner($otherOwner, fn () => ManageReferenceContributors::sync($reference, $data)))
+    expect(fn () => OwnerContext::withOwner($otherOwner, fn () => app(ManageReferenceContributors::class)->sync($reference, $data)))
         ->toThrow(AuthorizationException::class);
 
     expect($reference->contributors()->count())->toBe(1);
 
-    ManageReferenceContributors::sync($reference, ['role' => 'author', 'type' => $type, 'ids' => []]);
+    app(ManageReferenceContributors::class)->sync($reference, ['role' => 'author', 'type' => $type, 'ids' => []]);
 
     expect($reference->contributors()->count())->toBe(0);
 });
@@ -150,7 +150,7 @@ it('does not expose or execute write actions on read-only pages', function (): v
     $page->call('callMountedAction');
     expect($reference->refresh()->status)->toBe(ReferenceStatus::Draft);
 
-    expect(fn () => ManageReferenceContributors::sync($reference, [
+    expect(fn () => app(ManageReferenceContributors::class)->sync($reference, [
         'role' => 'author',
         'type' => $type,
         'ids' => [$contributor->getKey()],
@@ -171,14 +171,14 @@ it('validates role restrictions and case-insensitive duplicate contributor UUIDs
     config()->set('filament-references.features.contributor_types', [$type => 'People']);
 
     try {
-        ManageReferenceContributors::sync($edition, ['role' => 'author', 'type' => $type, 'ids' => [$contributor->getKey()]]);
+        app(ManageReferenceContributors::class)->sync($edition, ['role' => 'author', 'type' => $type, 'ids' => [$contributor->getKey()]]);
         $this->fail('An edition accepted an author.');
     } catch (ValidationException $exception) {
         expect($exception->errors())->toHaveKey('role');
     }
 
     try {
-        ManageReferenceContributors::sync($work, [
+        app(ManageReferenceContributors::class)->sync($work, [
             'role' => 'author',
             'type' => $type,
             'ids' => [$contributor->getKey(), mb_strtoupper($contributor->getKey())],
@@ -286,7 +286,7 @@ it('reuses loaded work contributor identities without additional queries', funct
     $contributor = User::factory()->create();
     $type = $contributor->getMorphClass();
     config()->set('filament-references.features.contributor_types', [$type => 'People']);
-    ManageReferenceContributors::sync($work, ['role' => 'author', 'type' => $type, 'ids' => [$contributor->getKey()]]);
+    app(ManageReferenceContributors::class)->sync($work, ['role' => 'author', 'type' => $type, 'ids' => [$contributor->getKey()]]);
     $work->load('contributors');
 
     DB::enableQueryLog();

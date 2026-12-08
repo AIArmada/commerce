@@ -91,7 +91,7 @@ final class ViewReference extends ViewRecord
                     $record->refresh();
                     Notification::make()->title('Status updated')->success()->send();
                 }),
-            ManageReferenceContributors::make(),
+            app(ManageReferenceContributors::class)->make(),
             DeleteAction::make()
                 ->authorize(fn (Reference $record): bool => ReferenceResource::canDelete($record))
                 ->modalDescription('This permanently deletes the reference and its entire descendant hierarchy, including contributor links and media.'),
