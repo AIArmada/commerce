@@ -149,6 +149,7 @@ jobs:
       - name: Inspect all package catalogs without changing source
         if: always() && steps.install.outcome == 'success'
         run: |
+          set -euo pipefail
           mkdir -p /tmp/dune-cutover
           php <<'PHP' | tee /tmp/dune-cutover/catalogs.txt
           <?php
@@ -173,7 +174,7 @@ jobs:
                   }
               }
               try {
-                  $catalog = new AIArmada\\Dune\\Catalog($project, $source);
+                  $catalog = new AIArmada\Dune\Catalog($project, $source);
                   echo $path, ': ', count($catalog->owners), " resources\n";
                   foreach ($catalog->owners as $resource => $feature) {
                       $owners[$resource][] = $path.'/'.$feature;
