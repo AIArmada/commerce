@@ -420,7 +420,9 @@ final readonly class AggregateExperimentMetrics
             ->orderBy($assignmentTable . '.assigned_at')
             ->orderBy($assignmentTable . '.id')
             ->limit($this->maxAssignmentRows() + 1);
-        $query = $variantQuery->toBase()->unionAll($assignmentQuery->toBase());
+        $query = $variantQuery->getModel()->getConnection()->query()
+            ->fromSub($variantQuery, 'variant_rows')
+            ->unionAll($assignmentQuery);
 
         $mapRow = static fn (stdClass $row): ExperimentMetricBatchRow => new ExperimentMetricBatchRow(
             recordType: (string) $row->record_type,
@@ -485,7 +487,7 @@ final readonly class AggregateExperimentMetrics
             ->orderBy($eventTable . '.id')
             ->limit($this->maxEventRows() + 1);
 
-        $query->unionAll($eventQuery->toBase());
+        $query->unionAll($eventQuery);
 
         return $query->get()->map($mapRow);
     }
