@@ -45,3 +45,9 @@ services:
             projectRoot: %currentWorkingDirectory%
         tags:
             - phpstan.rules.rule
+    -
+        class: AIArmada\Commerce\StaticAnalysis\CommercePolicyCacheMeta
+        arguments:
+            projectRoot: %currentWorkingDirectory%
+        tags:
+            - phpstan.resultCacheMetaExtension

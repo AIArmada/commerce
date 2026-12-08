@@ -89,11 +89,9 @@ final class PackageOwnedWriteRule implements Rule
             'put', 'putfile', 'putfileas', 'set', 'setex', 'setnx', 'mset', 'hset', 'hdel', 'del',
             'write', 'writestream', 'delete', 'deletedirectory', 'makedirectory',
             'copy', 'move', 'append', 'prepend', 'forget', 'flush', 'forever', 'remember', 'rememberforever', 'pull',
-            'hit', 'clear', 'resetattempts', 'attempt',
         ];
 
         $isDatabase = $this->isA($type, [
-            'Spatie\ModelStates\State',
             'Illuminate\Database\Eloquent\Model',
             'Illuminate\Database\Eloquent\Builder',
             'Illuminate\Database\Eloquent\Relations\Relation',
@@ -107,13 +105,8 @@ final class PackageOwnedWriteRule implements Rule
             'Illuminate\Contracts\Filesystem\Filesystem',
             'Illuminate\Redis\Connections\Connection',
             'Illuminate\Support\Facades\Cache',
-            'Illuminate\Support\Facades\RateLimiter',
-            'Illuminate\Cache\RateLimiter',
             'Illuminate\Support\Facades\Storage',
             'Illuminate\Support\Facades\Redis',
-            'AIArmada\CommerceSupport\Persistence\OwnerCache',
-            'AIArmada\CommerceSupport\Persistence\OwnerFilesystem',
-            'AIArmada\CommerceSupport\Persistence\VersionedCache',
         ]);
 
         if (! ($isDatabase && in_array($method, $dbMethods, true)) && ! ($isStore && in_array($method, $storeMethods, true))) {
