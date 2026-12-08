@@ -53,13 +53,6 @@ final class SocialProfileImporter extends Importer
         ];
     }
 
-    /**
-     * Imports are insert-only: every row creates a new record. Re-running an
-     * import re-inserts rows instead of updating them (core unique backstops
-     * reject exact duplicates where they apply). Match-then-update is
-     * intentionally not implemented because social profiles have no natural
-     * unique key.
-     */
     public function resolveRecord(): SocialProfile
     {
         return new SocialProfile;
