@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Schema\Builder as SchemaBuilder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 it('adds nullable morph IDs using Laravel default morph key types', function (): void {
     $tableName = 'commerce_morph_key_test';
@@ -78,6 +80,31 @@ it('creates the published support migration JSON columns as JSONB', function ():
 
     expect(Schema::getColumnType('saved_searches', 'query'))->toBe('varchar')
         ->and(Schema::hasColumns('saved_searches', ['radius_km', 'lat', 'lng', 'notify']))->toBeTrue();
+});
+
+it('keeps guarded schema creation inside published migrations and preserves existing configured tables', function (): void {
+    $key = 'commerce-support.database.tables.timezones';
+    $original = config($key);
+    $tableName = 'support_migration_guard_probe';
+    config()->set($key, $tableName);
+
+    try {
+        expect(function_exists('commerce_schema_create_if_missing'))->toBeFalse();
+
+        $migration = require helpersAndMigrationStubsRepoPath('packages/commerce-support/database/migrations/1970_01_01_000010_create_timezones_table.php.stub');
+        $migration->up();
+
+        $id = (string) Str::uuid();
+        DB::table($tableName)->insert(['id' => $id, 'name' => 'Asia/Kuala_Lumpur']);
+
+        $migration->up();
+
+        expect(DB::table($tableName)->where('id', $id)->value('name'))->toBe('Asia/Kuala_Lumpur')
+            ->and(DB::table($tableName)->count())->toBe(1);
+    } finally {
+        Schema::dropIfExists($tableName);
+        config()->set($key, $original);
+    }
 });
 
 function helpersAndMigrationStubsRepoPath(string $relativePath): string
