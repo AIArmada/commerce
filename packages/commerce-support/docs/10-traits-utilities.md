@@ -21,12 +21,12 @@ Callers retain their own candidate fields, comparability rules, minimum scores, 
 
 ## LikeSearch
 
-`LikeSearch` builds LIKE predicates for user-supplied search input with explicit escaping. Never interpolate `%{$search}%` by hand: unescaped input lets `%` and `_` act as wildcards. These helpers keep the escaping and the `ESCAPE` declaration in one place:
+`LikeSearch` builds LIKE predicates for user-supplied search input with explicit escaping. Never interpolate `%{$search}%` by hand: unescaped input lets `%` and `_` act as wildcards. The builder helpers use Laravel's native case-insensitive `whereLike` predicate and PostgreSQL's default backslash escape character. The explicit escape clause remains available for specialized raw SQL expressions:
 
 ```php
 use AIArmada\CommerceSupport\Support\LikeSearch;
 
-// On an Eloquent or query builder (adds the pattern binding + ESCAPE clause)
+// On an Eloquent or query builder (adds a bound, escaped pattern)
 $query = LikeSearch::whereLike(User::query(), 'name', LikeSearch::contains($search));
 $query = LikeSearch::orWhereLike($query, 'email', LikeSearch::contains($search));
 
@@ -43,7 +43,7 @@ $escape = LikeSearch::escapeClause();
 $query->whereRaw("LOWER(name) LIKE ? {$escape}", [mb_strtolower(LikeSearch::contains($search))]);
 ```
 
-The builder helpers emit PostgreSQL `ILIKE` for case-insensitive search.
+The builder helpers emit PostgreSQL `ILIKE` for case-insensitive search. A grammar-quoted `IdentifierExpression` may be supplied as the column operand when a text cast is required; the pattern remains a separate binding.
 
 ## Contract Test Traits
 
