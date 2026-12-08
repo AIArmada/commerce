@@ -21,7 +21,7 @@ final class AssignmentResolutionMemo
 
     private ?string $scope = null;
 
-    /** @param Closure(): Experiment $load */
+    /** @param  Closure(): Experiment  $load */
     public function experiment(string $id, Closure $load): Experiment
     {
         $this->ensureScope();
@@ -30,7 +30,7 @@ final class AssignmentResolutionMemo
     }
 
     /**
-     * @param Closure(): Collection<int, Variant> $load
+     * @param  Closure(): Collection<int, Variant>  $load
      * @return Collection<int, Variant>
      */
     public function variants(string $id, Closure $load): Collection
@@ -48,10 +48,7 @@ final class AssignmentResolutionMemo
 
     private function ensureScope(): void
     {
-        $owner = OwnerContext::resolve();
-        $scope = OwnerContext::isExplicitGlobal()
-            ? 'explicit-global'
-            : ($owner === null ? 'unresolved' : OwnerScopeKey::forOwner($owner));
+        $scope = $this->currentScope();
 
         if ($this->scope === $scope) {
             return;
@@ -60,5 +57,16 @@ final class AssignmentResolutionMemo
         $this->scope = $scope;
         $this->experiments = [];
         $this->variants = [];
+    }
+
+    private function currentScope(): string
+    {
+        if (OwnerContext::isExplicitGlobal()) {
+            return 'explicit-global';
+        }
+
+        $owner = OwnerContext::resolve();
+
+        return $owner === null ? 'unresolved' : OwnerScopeKey::forOwner($owner);
     }
 }

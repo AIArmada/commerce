@@ -14,7 +14,7 @@ use Spatie\LaravelSettings\Exceptions\MissingSettings;
 
 final readonly class UpdateGrowthSettings
 {
-    /** @param Closure(): GrowthSettings $resolveSettings */
+    /** @param  Closure(): GrowthSettings  $resolveSettings */
     public function __construct(private Closure $resolveSettings) {}
 
     public static function canWriteInCurrentContext(): bool

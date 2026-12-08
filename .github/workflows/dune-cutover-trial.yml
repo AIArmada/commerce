@@ -111,6 +111,10 @@ jobs:
         run: |
           vendor/bin/phpunit tests/src/Growth/ExperimentMetricsRequestMemoTest.php
           vendor/bin/pint --test packages/growth/src/Actions/AggregateExperimentMetrics.php packages/growth/src/Actions/BuildExperimentSignalProperties.php packages/growth/src/Actions/ProjectExperimentContextIntoSignalProperties.php packages/growth/src/Actions/ResolveExperimentPreset.php packages/growth/src/Support/ExperimentMetricsRequestMemo.php tests/src/Growth/ExperimentMetricsRequestMemoTest.php
+      - name: Verify Growth action and addressing filter formatting
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          vendor/bin/pint --test packages/growth/src/Actions/ResolveExperimentAssignment.php packages/growth/src/Actions/UpdateGrowthSettings.php packages/growth/src/Support/AssignmentResolutionMemo.php packages/growth/src/GrowthServiceProvider.php packages/filament-addressing/src/Tables/AddressAreaTable.php tests/src/Growth/ResolveExperimentAssignmentTest.php tests/src/FilamentGrowth/Feature/RegressionTest.php
       - name: Inspect native Commerce Support ownership independently
         if: always() && steps.install.outcome == 'success'
         run: |
