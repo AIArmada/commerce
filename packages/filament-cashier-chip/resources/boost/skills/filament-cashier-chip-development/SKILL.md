@@ -22,7 +22,7 @@ SyncCustomersToChipJob::dispatch(OwnerJobContextMapper::fromModel($owner));
 From the commerce monorepo root:
 
 ```sh
-composer --working-dir=packages/filament-cashier-chip arch:check
+vendor/bin/dune architecture
 ./vendor/bin/pint --test packages/filament-cashier-chip
 ./vendor/bin/pest tests/src/FilamentCashierChip
 ```
