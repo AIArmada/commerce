@@ -86,6 +86,7 @@ $pureUnitTests = [
     __DIR__ . '/src/Cart/Unit/Exceptions/UnknownModelExceptionTest.php',
     __DIR__ . '/src/Chip/Arch/PackageArchTest.php',
     __DIR__ . '/src/Chip/Feature/DuneFeatureCatalogTest.php',
+    __DIR__ . '/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php',
     __DIR__ . '/src/Chip/Unit/ChipPaymentStatusMapperTest.php',
     __DIR__ . '/src/Chip/Unit/Data/BankAccountDataObjectTest.php',
     __DIR__ . '/src/Chip/Unit/Data/ClientDataObjectTest.php',
