@@ -30,12 +30,6 @@
         "nikic/php-parser": "^5.10.0"
     },
     "scripts": {
-        "arch:boundaries": "@php tools/package-check.php",
-        "arch:boundaries:diff": "@php tools/package-check.php --diff-base=main",
-        "arch:writes": "@php tools/arch-writes.php",
-        "arch:check": [
-            "@arch:boundaries",
-            "@arch:writes"
-        ]
+        "arch:writes": "@php tools/arch-writes.php"
     }
 }

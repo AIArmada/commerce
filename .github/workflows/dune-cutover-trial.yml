@@ -28,7 +28,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
-            export COMPOSER_AUTH=$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')
+            COMPOSER_AUTH=$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')
+            export COMPOSER_AUTH
           fi
           composer install --no-scripts --no-interaction --prefer-dist --no-progress
           composer validate --no-check-publish --no-check-all

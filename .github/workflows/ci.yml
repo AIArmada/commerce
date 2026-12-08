@@ -435,22 +435,27 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
-      - name: Restore Dune architecture cache
+      - name: Restore package ownership cache
         id: dune-cache
         uses: actions/cache/restore@v6
         with:
           path: build/phpstan-arch-*
           key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
           restore-keys: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-
-      - name: Verify Dune architecture
+      - name: Verify native Dune architecture
+        run: |
+          vendor/bin/dune doctor
+          vendor/bin/dune architecture
+      - name: Verify remaining package ownership checks
+        if: always() && !cancelled()
         id: run-dune
         env:
           CHANGED_PACKAGES: ${{ needs.changes.outputs.affected_packages }}
         run: bash .github/scripts/check-dune.sh
-      - name: Trim Dune compiled containers before cache save
+      - name: Trim ownership analysis compiled containers before cache save
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dune-cache.outputs.cache-hit != 'true' && steps.run-dune.outcome == 'success' }}
         run: rm -rf build/phpstan-arch-*/cache
-      - name: Save Dune architecture cache
+      - name: Save package ownership cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dune-cache.outputs.cache-hit != 'true' && steps.run-dune.outcome == 'success' }}
         continue-on-error: true
         uses: actions/cache/save@v6

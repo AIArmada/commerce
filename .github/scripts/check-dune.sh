@@ -11,7 +11,7 @@ for path in sorted(glob.glob("packages/*/composer.json")):
     if selected is not None and package.name not in selected:
         continue
     scripts = json.loads(pathlib.Path(path).read_text()).get("scripts", {})
-    if not any(name in scripts for name in ("arch:boundaries", "arch:writes")):
+    if "arch:writes" not in scripts:
         continue
     vendor = package / "vendor"
     if not vendor.exists() and not vendor.is_symlink():

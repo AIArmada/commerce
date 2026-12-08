@@ -36,7 +36,7 @@ def main():
     package = pathlib.Path(sys.argv[1])
     scripts = json.loads((package / "composer.json").read_text()).get("scripts", {})
     failed = False
-    for name in ("arch:boundaries", "arch:writes"):
+    for name in ("arch:writes",):
         if name not in scripts:
             continue
         commands = scripts[name] if isinstance(scripts[name], list) else [scripts[name]]

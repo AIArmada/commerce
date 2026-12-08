@@ -1,58 +1,53 @@
 {
-  "name": "aiarmada/filament-pricing",
-  "description": "Filament admin panel for pricing rules management",
-  "license": "MIT",
-  "type": "library",
-  "keywords": [
-    "laravel",
-    "filament",
-    "pricing",
-    "promotions",
-    "admin",
-    "commerce"
-  ],
-  "authors": [
-    {
-      "name": "AIArmada",
-      "email": "dev@aiarmada.com"
+    "name": "aiarmada/filament-pricing",
+    "description": "Filament admin panel for pricing rules management",
+    "license": "MIT",
+    "type": "library",
+    "keywords": [
+        "laravel",
+        "filament",
+        "pricing",
+        "promotions",
+        "admin",
+        "commerce"
+    ],
+    "authors": [
+        {
+            "name": "AIArmada",
+            "email": "dev@aiarmada.com"
+        }
+    ],
+    "require": {
+        "aiarmada/commerce-support": "self.version",
+        "aiarmada/pricing": "self.version",
+        "filament/filament": "^5.12.5",
+        "filament/spatie-laravel-settings-plugin": "^5.12.5",
+        "php": "^8.6"
+    },
+    "suggest": {
+        "aiarmada/customers": "Optional integration",
+        "aiarmada/filament-promotions": "For promotions administration",
+        "aiarmada/products": "Optional integration",
+        "aiarmada/promotions": "Optional integration"
+    },
+    "autoload": {
+        "psr-4": {
+            "AIArmada\\FilamentPricing\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "AIArmada\\FilamentPricing\\FilamentPricingServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "scripts": {
+        "arch:writes": "@php tools/arch-writes.php"
     }
-  ],
-  "require": {
-    "aiarmada/commerce-support": "self.version",
-    "aiarmada/pricing": "self.version",
-    "filament/filament": "^5.12.5",
-    "filament/spatie-laravel-settings-plugin": "^5.12.5",
-    "php": "^8.6"
-  },
-  "suggest": {
-    "aiarmada/customers": "Optional integration",
-    "aiarmada/filament-promotions": "For promotions administration",
-    "aiarmada/products": "Optional integration",
-    "aiarmada/promotions": "Optional integration"
-  },
-  "autoload": {
-    "psr-4": {
-      "AIArmada\\FilamentPricing\\": "src/"
-    }
-  },
-  "extra": {
-    "laravel": {
-      "providers": [
-        "AIArmada\\FilamentPricing\\FilamentPricingServiceProvider"
-      ]
-    }
-  },
-  "config": {
-    "sort-packages": true
-  },
-  "minimum-stability": "dev",
-  "prefer-stable": true,
-  "scripts": {
-    "arch:boundaries": "@php tools/package-check.php",
-    "arch:writes": "@php tools/arch-writes.php",
-    "arch:check": [
-      "@arch:boundaries",
-      "@arch:writes"
-    ]
-  }
 }

@@ -1,52 +1,47 @@
 {
-  "name": "aiarmada/inventory",
-  "description": "Multi-location inventory and warehouse management system for Laravel with allocation strategies, cart integration, and movement tracking",
-  "license": "MIT",
-  "homepage": "https://github.com/aiarmada/commerce",
-  "support": {
-    "issues": "https://github.com/aiarmada/commerce/issues",
-    "source": "https://github.com/aiarmada/commerce"
-  },
-  "require": {
-    "aiarmada/commerce-support": "self.version",
-    "php": "^8.6"
-  },
-  "suggest": {
-    "aiarmada/cart": "Required for cart integration features (stock reservation, allocation on checkout)",
-    "aiarmada/cashier": "Optional integration",
-    "aiarmada/cashier-chip": "Optional integration",
-    "aiarmada/orders": "Required for automatic inventory deduction on payment and release on cancellation",
-    "aiarmada/products": "Recommended for product stock queries via Inventoryable interface",
-    "aiarmada/shipping": "Required for fulfillment location optimization"
-  },
-  "autoload": {
-    "psr-4": {
-      "AIArmada\\Inventory\\": "src/",
-      "AIArmada\\Inventory\\Database\\Factories\\": "database/factories/"
+    "name": "aiarmada/inventory",
+    "description": "Multi-location inventory and warehouse management system for Laravel with allocation strategies, cart integration, and movement tracking",
+    "license": "MIT",
+    "homepage": "https://github.com/aiarmada/commerce",
+    "support": {
+        "issues": "https://github.com/aiarmada/commerce/issues",
+        "source": "https://github.com/aiarmada/commerce"
+    },
+    "require": {
+        "aiarmada/commerce-support": "self.version",
+        "php": "^8.6"
+    },
+    "suggest": {
+        "aiarmada/cart": "Required for cart integration features (stock reservation, allocation on checkout)",
+        "aiarmada/cashier": "Optional integration",
+        "aiarmada/cashier-chip": "Optional integration",
+        "aiarmada/orders": "Required for automatic inventory deduction on payment and release on cancellation",
+        "aiarmada/products": "Recommended for product stock queries via Inventoryable interface",
+        "aiarmada/shipping": "Required for fulfillment location optimization"
+    },
+    "autoload": {
+        "psr-4": {
+            "AIArmada\\Inventory\\": "src/",
+            "AIArmada\\Inventory\\Database\\Factories\\": "database/factories/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "AIArmada\\Inventory\\InventoryServiceProvider"
+            ],
+            "aliases": {
+                "Inventory": "AIArmada\\Inventory\\Features\\Stock\\Facades\\Inventory",
+                "InventoryAllocation": "AIArmada\\Inventory\\Features\\Reservations\\Facades\\InventoryAllocation"
+            }
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "scripts": {
+        "arch:writes": "@php tools/arch-writes.php"
     }
-  },
-  "extra": {
-    "laravel": {
-      "providers": [
-        "AIArmada\\Inventory\\InventoryServiceProvider"
-      ],
-      "aliases": {
-        "Inventory": "AIArmada\\Inventory\\Features\\Stock\\Facades\\Inventory",
-        "InventoryAllocation": "AIArmada\\Inventory\\Features\\Reservations\\Facades\\InventoryAllocation"
-      }
-    }
-  },
-  "config": {
-    "sort-packages": true
-  },
-  "minimum-stability": "dev",
-  "prefer-stable": true,
-  "scripts": {
-    "arch:boundaries": "@php tools/package-check.php",
-    "arch:writes": "@php tools/arch-writes.php",
-    "arch:check": [
-      "@arch:boundaries",
-      "@arch:writes"
-    ]
-  }
 }
