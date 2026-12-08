@@ -9,4 +9,4 @@ Filament Rewards is the administrative entry point for Rewards. Read program-sco
 
 ## Verification
 
-From the monorepo root, run `composer --working-dir=packages/filament-rewards arch:check`, affected Pest tests, PHPStan and Pint.
+From the monorepo root, run `vendor/bin/dune architecture`, affected Pest tests, PHPStan and Pint.

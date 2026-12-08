@@ -21,7 +21,7 @@ $summary = app(RenewSubscriptions::class)->handle(dryRun: true, graceHours: 0);
 From the commerce monorepo root:
 
 ```sh
-composer --working-dir=packages/cashier-chip arch:check
+vendor/bin/dune architecture
 ./vendor/bin/pint --test packages/cashier-chip
 ./vendor/bin/pest tests/src/CashierChip
 ```

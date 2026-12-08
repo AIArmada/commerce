@@ -20,7 +20,7 @@ $data = DocData::from(['doc_type' => 'invoice']);
 From the commerce monorepo root:
 
 ```sh
-composer --working-dir=packages/filament-docs arch:check
+vendor/bin/dune architecture
 ./vendor/bin/pint --test packages/filament-docs
 ./vendor/bin/pest tests/src/FilamentDocs
 ```

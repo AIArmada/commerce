@@ -34,7 +34,7 @@ $links = app(AddressNavigationLinks::class)->build($address);
 From the commerce monorepo root:
 
 ```sh
-composer --working-dir=packages/addressing arch:check
+vendor/bin/dune architecture
 ./vendor/bin/pint --test packages/addressing
 ./vendor/bin/pest tests/src/Addressing
 ```

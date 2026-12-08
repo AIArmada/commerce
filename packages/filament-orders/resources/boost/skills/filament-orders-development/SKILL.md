@@ -20,7 +20,7 @@ $number = app(OrderInvoiceNumber::class)->assign((string) $order->getKey());
 From the commerce monorepo root:
 
 ```sh
-composer --working-dir=packages/filament-orders arch:check
+vendor/bin/dune architecture
 ./vendor/bin/pint --test packages/filament-orders
 ./vendor/bin/pest --parallel tests/src/FilamentOrders
 ```

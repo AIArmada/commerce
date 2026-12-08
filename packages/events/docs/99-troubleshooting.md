@@ -220,11 +220,7 @@ See [Venue Facilities](06-venue-facilities.md#deletion-cleanup).
 
 ### `vendor/bin/dune architecture` fails in this monorepo
 
-Run it from the monorepo root or through `composer --working-dir=packages/events
-arch:check`. The `arch:writes` script changes into the monorepo root before
-running PHPStan, because Larastan boots the Laravel application relative to
-the working directory — a package-local `vendor` symlink is neither required
-nor wanted.
+Run `vendor/bin/dune doctor` and `vendor/bin/dune architecture` from the Commerce monorepo root. Fix ownership diagnostics at their source; do not create package-local vendor symlinks or suppress violations.
 
 ## A change notice was not delivered
 
