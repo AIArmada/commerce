@@ -82,6 +82,30 @@ jobs:
         env:
           CHANGED_PACKAGES: '["commerce-support"]'
         run: bash .github/scripts/check-dune.sh
+      - name: Verify immutable organization lifecycle actions load and retain entrypoints
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+
+          $actions = [
+              'ArchiveOrganizationAction',
+              'CreateOrganizationAction',
+              'MakeOrganizationPrivateAction',
+              'MakeOrganizationPublicAction',
+              'RestoreOrganizationAction',
+              'SuspendOrganizationAction',
+              'TransferOrganizationOwnershipAction',
+          ];
+          foreach ($actions as $name) {
+              $class = new ReflectionClass('AIArmada\\Organizations\\Actions\\'.$name);
+              if (! $class->isFinal() || ! $class->isReadOnly() || ! $class->hasMethod('handle') || ! $class->hasMethod('run') || ! $class->getMethod('run')->isStatic()) {
+                  throw new RuntimeException('Unexpected action shape: '.$class->getName());
+              }
+          }
+          PHP
+          vendor/bin/pint --test packages/organizations/src/Actions packages/organizations/src/Models/Organization.php packages/organizations/src/Resolvers/RequestCurrentOrganizationResolver.php
       - name: Inspect native Commerce Support ownership independently
         if: always() && steps.install.outcome == 'success'
         run: |

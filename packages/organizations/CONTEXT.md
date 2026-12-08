@@ -40,7 +40,7 @@ keywords:
 - Invariants: every org gets exactly one `Owner` membership; `created_by` is immutable; transfers are transactional; the final owner cannot leave or be removed; public queries must use the `public()` scope.
 - `Organization` is the tenant/owner aggregate, never a `Person` or an event organizer. `customers` use the organization owner tuple; a persons affiliation may reference an organization only when the host explicitly configures it as the institution model.
 - Organization membership reads and writes use `organizations.database.tables.members`; `membership.pivot.table_suffix` does not override this aggregate-specific table.
-- Use `CurrentOrganizationMiddleware` to establish the `OwnerContext` used by owner-aware packages.
+- Use `CurrentOrganizationMiddleware` to establish the `OwnerContext` used by owner-aware packages. `RequestCurrentOrganizationResolver` must remain stateless for Octane-safe request isolation.
 - If admin UI changes too, audit `filament-organizations`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
