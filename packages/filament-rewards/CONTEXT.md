@@ -35,3 +35,7 @@ keywords:
 - All resource list and record pages require staff access in addition to normal Filament authorization; fraud also requires its stewardship ability.
 - Action handlers call guarded core actions; never write ledger rows directly.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
+
+## Staff ledger access and request-scoped lookups
+
+Programs carry the owner boundary; ledger tables without owner columns are constrained through the program. Global programs are included only when allowed by owner scope. The visible table page preloads recipient labels and marks those rows as scoped, but direct-record authorization still performs the scoped existence check. The lookup cache is container-scoped so Octane discards tenant-sensitive memoized values between requests. Every award mutation rechecks both staff role and the Gate ability at the handler boundary; hidden buttons are not authorization. Program creation is staff-only and the page handler repeats the check fail-closed.

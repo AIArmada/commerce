@@ -8,9 +8,6 @@ use Illuminate\Support\Str;
 
 trait HasSetupPaymentMethodIdempotencyKey
 {
-    /**
-     * The key for the current payment-method setup attempt.
-     */
     public ?string $setupPaymentMethodIdempotencyKey = null;
 
     /**
@@ -26,17 +23,11 @@ trait HasSetupPaymentMethodIdempotencyKey
         return $options;
     }
 
-    /**
-     * Get or create the key for the current setup attempt.
-     */
     protected function getSetupPaymentMethodIdempotencyKey(): string
     {
         return $this->setupPaymentMethodIdempotencyKey ??= (string) Str::uuid();
     }
 
-    /**
-     * Start a new setup attempt after the current one has been created.
-     */
     protected function resetSetupPaymentMethodIdempotencyKey(): void
     {
         $this->setupPaymentMethodIdempotencyKey = null;

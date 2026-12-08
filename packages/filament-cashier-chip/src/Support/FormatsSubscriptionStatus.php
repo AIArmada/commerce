@@ -7,12 +7,6 @@ namespace AIArmada\FilamentCashierChip\Support;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 
-/**
- * Shared subscription status formatting utilities.
- *
- * Centralizes status color and label formatting to eliminate
- * duplication across Tables and Infolists.
- */
 trait FormatsSubscriptionStatus
 {
     protected static function getStatusColor(SubscriptionStatus | string | null $status): string

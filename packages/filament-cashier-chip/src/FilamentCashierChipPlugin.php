@@ -88,17 +88,11 @@ final class FilamentCashierChipPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Alias for billingDashboard() for API consistency with filament-cashier.
-     */
     public function dashboard(bool $enabled = true): static
     {
         return $this->billingDashboard($enabled);
     }
 
-    /**
-     * Enable or disable the billing portal pages (subscriptions, payment methods, invoices).
-     */
     public function billingPortal(bool $enabled = true): static
     {
         $this->hasBillingPortal = $enabled;
