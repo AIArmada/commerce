@@ -56,7 +56,7 @@ jobs:
           vendor/bin/phpunit tests/src/CommerceSupport/Architecture/ShippingSupplementalMutationRuleTest.php
           vendor/bin/pint --test tools/commerce-policy tests/Fixtures/CommercePolicy tests/src/CommerceSupport/Architecture/FilamentAdapterMutationRuleTest.php tests/src/CommerceSupport/Architecture/ShippingSupplementalMutationRuleTest.php
       - name: Inspect all package catalogs without changing source
-        if: steps.install.outcome == 'success'
+        if: always() && steps.install.outcome == 'success'
         run: |
           mkdir -p /tmp/dune-cutover
           php <<'PHP' | tee /tmp/dune-cutover/catalogs.txt
@@ -83,7 +83,7 @@ jobs:
           }
           PHP
       - name: Inventory and architecture diagnostics
-        if: steps.install.outcome == 'success'
+        if: always() && steps.install.outcome == 'success'
         run: |
           set -uo pipefail
           mkdir -p /tmp/dune-cutover
@@ -94,6 +94,41 @@ jobs:
           head -n 120 /tmp/dune-cutover/inventory.txt
           head -n 120 /tmp/dune-cutover/architecture.txt
           test "$inventory_status" = 0 && test "$architecture_status" = 0
+      - name: Collect independent package AST diagnostics (not a substitute for global gate)
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dune-cutover
+          php -d memory_limit=2G <<'PHP' | tee /tmp/dune-cutover/package-ast-summary.txt
+          <?php
+          require 'vendor/autoload.php';
+
+          $output = '/tmp/dune-cutover/package-ast.txt';
+          $totals = [];
+          foreach (glob('packages/*/composer.json') ?: [] as $manifest) {
+              $package = dirname($manifest);
+              try {
+                  $project = new AIArmada\Dune\Project($package);
+                  $errors = (new AIArmada\Dune\Architecture($project))->check();
+                  $counts = [];
+                  foreach ($errors as $error) {
+                      preg_match('/\[([^\]]+)\]/', $error, $matches);
+                      $rule = $matches[1] ?? 'unknown';
+                      $counts[$rule] = ($counts[$rule] ?? 0) + 1;
+                      $totals[$rule] = ($totals[$rule] ?? 0) + 1;
+                      file_put_contents($output, $package.'/'.$error.PHP_EOL, FILE_APPEND);
+                  }
+                  ksort($counts);
+                  echo $package, ': ', count($errors), ' AST diagnostics ', json_encode($counts, JSON_THROW_ON_ERROR), PHP_EOL;
+              } catch (Throwable $error) {
+                  $totals['catalog-or-project-error'] = ($totals['catalog-or-project-error'] ?? 0) + 1;
+                  echo $package, ': ', $error->getMessage(), PHP_EOL;
+                  file_put_contents($output, $package.': '.$error->getMessage().PHP_EOL, FILE_APPEND);
+              }
+          }
+          arsort($totals);
+          echo 'Independent package totals (global ownership/PHPStan not evaluated): ', json_encode($totals, JSON_THROW_ON_ERROR), PHP_EOL;
+          PHP
       - name: Verify isolated Commerce Support consumer installations
         if: always() && steps.install.outcome == 'success'
         run: |
