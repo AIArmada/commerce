@@ -49,6 +49,10 @@ jobs:
           vendor/bin/dune sync
           vendor/bin/dune doctor
           git diff -- AGENTS.md
+      - name: Verify independent Commerce adapter mutation policy
+        if: steps.install.outcome == 'success'
+        run: |
+          vendor/bin/phpunit tests/src/CommerceSupport/Architecture/FilamentAdapterMutationRuleTest.php
       - name: Inspect all package catalogs without changing source
         if: steps.install.outcome == 'success'
         run: |

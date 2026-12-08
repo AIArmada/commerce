@@ -33,8 +33,5 @@
     "suggest": {
         "aiarmada/filament-orders": "Optional integration",
         "aiarmada/orders": "Optional integration"
-    },
-    "scripts": {
-        "arch:writes": "@php tools/arch-writes.php"
     }
 }

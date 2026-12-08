@@ -1,6 +1,7 @@
 parameters:
     paths:
         - packages
+        - tools/commerce-policy
         - stubs/phpstan/trait_usage_harness.php
 
     level: 8
@@ -30,3 +31,11 @@ parameters:
             - '*/Testing/*'
             - 'packages/*/resources/data/*'
             - 'packages/*/resources/boost/*/assets/*'
+
+services:
+    -
+        class: AIArmada\Commerce\StaticAnalysis\FilamentAdapterMutationRule
+        arguments:
+            projectRoot: %currentWorkingDirectory%
+        tags:
+            - phpstan.rules.rule

@@ -290,7 +290,8 @@
         "dune:routes:compare": "@php vendor/bin/dune routes:compare",
         "ci": [
             "Composer\\Config::disableProcessTimeout",
-            "@dune:ci"
+            "@dune:ci",
+            "@test:phpstan"
         ]
     },
     "extra": {
@@ -300,6 +301,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "AIArmada\\Commerce\\StaticAnalysis\\": "tools/commerce-policy/",
             "AIArmada\\Cart\\Tests\\": "tests/src/Cart/",
             "AIArmada\\Cashier\\Tests\\": "tests/src/Cashier/",
             "AIArmada\\Checkout\\Tests\\": "tests/src/Checkout/",
