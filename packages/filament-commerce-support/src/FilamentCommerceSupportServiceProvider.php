@@ -39,8 +39,10 @@ class FilamentCommerceSupportServiceProvider extends PackageServiceProvider
         });
 
         if (class_exists(RequestReceived::class)) {
-            $this->app->make('events')->listen(RequestReceived::class, static function (): void {
-                NavigationConfigurator::refreshForRequest();
+            $this->app->booted(function (): void {
+                $this->app->make('events')->listen(RequestReceived::class, static function (): void {
+                    NavigationConfigurator::refreshForRequest();
+                });
             });
         }
     }
