@@ -2,32 +2,15 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\CommerceSupport\Persistence;
+namespace AIArmada\CommerceSupport\Actions;
 
 use AIArmada\CommerceSupport\Contracts\SlugRedirectRecorder;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Persist canonical slugs and record redirects on change.
- *
- * Complements `spatie/laravel-sluggable` self-healing URLs (which need
- * ID-bearing URLs): for pure-slug public URLs, old slugs must keep
- * resolving, so every canonical change records a redirect from the previous
- * slug through a host-provided {@see SlugRedirectRecorder}.
- */
-final class CanonicalSlug
+final readonly class CanonicalSlug
 {
-    /**
-     * Set the model's canonical slug, recording a redirect when it changes.
-     *
-     * Any unsaved slug edit on the model is discarded in favor of the stored
-     * value first; the write itself is quiet and timestamp-preserving.
-     *
-     * @return bool Whether a redirect was recorded. False when the slug was
-     *              unchanged, and also when the slug changed but recording failed.
-     */
     public static function persist(Model $model, string $slug, SlugRedirectRecorder $recorder): bool
     {
         return $model->getConnection()->transaction(function () use ($model, $slug, $recorder): bool {
@@ -59,9 +42,6 @@ final class CanonicalSlug
         });
     }
 
-    /**
-     * Record a redirect for a slug the caller already changed.
-     */
     public static function syncChanged(Model $model, mixed $previousSlug, SlugRedirectRecorder $recorder): bool
     {
         $reference = EloquentRecordReference::fromModel($model);

@@ -610,12 +610,12 @@ Guests hash to `sha256(ip|user-agent)`: repeat submitters stay recognizable with
 
 ```php
 use AIArmada\CommerceSupport\Contracts\SlugRedirectRecorder;
-use AIArmada\CommerceSupport\Persistence\CanonicalSlug;
+use AIArmada\CommerceSupport\Actions\CanonicalSlug;
 
 $changed = CanonicalSlug::persist($venue, $slug, app(SlugRedirectRecorder::class));
 ```
 
-Unsaved slug edits on the model are discarded in favor of the stored value first; the write itself is quiet and timestamp-preserving. `CanonicalSlug::syncChanged()` records a redirect for a slug the caller already changed.
+Unsaved slug edits on the model are discarded in favor of the stored value first; the write itself is quiet and timestamp-preserving. `CanonicalSlug::persist()` returns whether a redirect was recorded: false for an unchanged slug or a recorder returning false. `CanonicalSlug::syncChanged()` records a redirect for a slug the caller already changed.
 
 ## Cross-connection transactions
 

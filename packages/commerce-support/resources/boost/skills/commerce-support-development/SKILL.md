@@ -41,7 +41,7 @@ Jobs implement `OwnerScopedJob::ownerContext(): OwnerJobContext`. Use `OwnerJobC
 
 ## Persistence
 
-Use `Persistence\OwnerCache`, `OwnerFilesystem`, `VersionedCache`, and `CanonicalSlug` instead of duplicating shared storage behavior. Preserve the owner identity throughout queued, HTTP and administrative writes.
+Use `Persistence\OwnerCache`, `OwnerFilesystem`, `VersionedCache`, and `Actions\CanonicalSlug` instead of duplicating shared storage behavior. Preserve the owner identity throughout queued, HTTP and administrative writes.
 
 ## Verification
 
