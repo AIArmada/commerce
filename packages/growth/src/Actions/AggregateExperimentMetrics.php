@@ -351,7 +351,6 @@ final readonly class AggregateExperimentMetrics
         $variantTable = (new Variant)->getTable();
         $assignmentTable = (new Assignment)->getTable();
         $experimentIds = $experiments->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all();
-        $casts = $this->unionNullCasts();
         $variantConfig = Variant::ownerScopeConfig();
         $variantQuery = Variant::query()->withoutGlobalScope(OwnerScope::class);
 
@@ -371,16 +370,16 @@ final readonly class AggregateExperimentMetrics
                 DB::raw("'variant' AS record_type"),
                 $variantTable . '.id AS record_id',
                 $variantTable . '.experiment_id',
-                DB::raw("{$casts['uuid']} AS tracked_property_id"),
+                DB::raw('CAST(NULL AS uuid) AS tracked_property_id'),
                 DB::raw('NULL AS variant_id'),
                 DB::raw('NULL AS subject_key'),
                 DB::raw('NULL AS assigned_at'),
-                DB::raw("{$casts['timestamptz']} AS occurred_at"),
+                DB::raw('CAST(NULL AS timestamptz) AS occurred_at'),
                 DB::raw('NULL AS event_name'),
                 DB::raw('NULL AS event_category'),
-                DB::raw("{$casts['bigint']} AS revenue_minor"),
+                DB::raw('CAST(NULL AS bigint) AS revenue_minor'),
                 DB::raw('NULL AS currency'),
-                DB::raw("{$casts['json']} AS properties"),
+                DB::raw('CAST(NULL AS jsonb) AS properties'),
                 $variantTable . '.code',
                 $variantTable . '.name',
                 $variantTable . '.position',
@@ -404,16 +403,16 @@ final readonly class AggregateExperimentMetrics
                 DB::raw("'assignment' AS record_type"),
                 $assignmentTable . '.id AS record_id',
                 $assignmentTable . '.experiment_id',
-                DB::raw("{$casts['uuid']} AS tracked_property_id"),
+                DB::raw('CAST(NULL AS uuid) AS tracked_property_id'),
                 $assignmentTable . '.variant_id',
                 $assignmentTable . '.subject_key',
                 $assignmentTable . '.assigned_at',
-                DB::raw("{$casts['timestamptz']} AS occurred_at"),
+                DB::raw('CAST(NULL AS timestamptz) AS occurred_at'),
                 DB::raw('NULL AS event_name'),
                 DB::raw('NULL AS event_category'),
-                DB::raw("{$casts['bigint']} AS revenue_minor"),
+                DB::raw('CAST(NULL AS bigint) AS revenue_minor'),
                 DB::raw('NULL AS currency'),
-                DB::raw("{$casts['json']} AS properties"),
+                DB::raw('CAST(NULL AS jsonb) AS properties'),
                 DB::raw('NULL AS code'),
                 DB::raw('NULL AS name'),
                 DB::raw('NULL AS position'),
@@ -723,19 +722,6 @@ final readonly class AggregateExperimentMetrics
     private function storeCachedBatchResults(string $cacheKey, array $batch): void
     {
         $this->requestMemo->put(self::BATCH_CACHE_ATTRIBUTE, $cacheKey, $batch);
-    }
-
-    /**
-     * @return array{uuid: literal-string, timestamptz: literal-string, bigint: literal-string, json: literal-string}
-     */
-    private function unionNullCasts(): array
-    {
-        return [
-            'uuid' => 'CAST(NULL AS uuid)',
-            'timestamptz' => 'CAST(NULL AS timestamptz)',
-            'bigint' => 'CAST(NULL AS bigint)',
-            'json' => 'CAST(NULL AS jsonb)',
-        ];
     }
 
     private function resolveExperimentForCurrentScope(Experiment $experiment): Experiment
