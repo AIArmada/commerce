@@ -18,6 +18,7 @@ use AIArmada\Growth\Queries\MetricsCalculator;
 use AIArmada\Growth\Queries\ScopeSignalQueryToOwner;
 use AIArmada\Growth\Queries\SignalEventQuery;
 use AIArmada\Growth\Queries\VariantQuery;
+use AIArmada\Growth\Support\ExperimentMetricsRequestMemo;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -28,17 +29,18 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
-final class AggregateExperimentMetrics
+final readonly class AggregateExperimentMetrics
 {
     private const string BATCH_CACHE_ATTRIBUTE = 'growth.aggregate_metrics.batch';
 
     public function __construct(
-        private readonly ExperimentResolver $experimentResolver,
-        private readonly VariantQuery $variantQuery,
-        private readonly AssignmentQuery $assignmentQuery,
-        private readonly SignalEventQuery $signalEventQuery,
-        private readonly MetricsCalculator $metricsCalculator,
-        private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private ExperimentResolver $experimentResolver,
+        private VariantQuery $variantQuery,
+        private AssignmentQuery $assignmentQuery,
+        private SignalEventQuery $signalEventQuery,
+        private MetricsCalculator $metricsCalculator,
+        private ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private ExperimentMetricsRequestMemo $requestMemo,
     ) {}
 
     /**
@@ -711,20 +713,10 @@ final class AggregateExperimentMetrics
      */
     private function cachedBatchResults(string $cacheKey): ?array
     {
-        if (app()->runningInConsole() || ! app()->bound('request')) {
-            return null;
-        }
-
-        $cache = request()->attributes->get(self::BATCH_CACHE_ATTRIBUTE, []);
-
-        if (! is_array($cache)) {
-            return null;
-        }
-
         /** @var array{results: array<string, array<string, mixed>>, variant_count: int, assignment_count: int}|null $results */
-        $results = $cache[$cacheKey] ?? null;
+        $results = $this->requestMemo->get(self::BATCH_CACHE_ATTRIBUTE, $cacheKey);
 
-        return is_array($results) ? $results : null;
+        return $results;
     }
 
     /**
@@ -732,14 +724,7 @@ final class AggregateExperimentMetrics
      */
     private function storeCachedBatchResults(string $cacheKey, array $batch): void
     {
-        if (app()->runningInConsole() || ! app()->bound('request')) {
-            return;
-        }
-
-        $cache = request()->attributes->get(self::BATCH_CACHE_ATTRIBUTE, []);
-        $cache = is_array($cache) ? $cache : [];
-        $cache[$cacheKey] = $batch;
-        request()->attributes->set(self::BATCH_CACHE_ATTRIBUTE, $cache);
+        $this->requestMemo->put(self::BATCH_CACHE_ATTRIBUTE, $cacheKey, $batch);
     }
 
     /**
@@ -822,20 +807,10 @@ final class AggregateExperimentMetrics
      */
     private function cachedResults(string $cacheKey): ?array
     {
-        if (app()->runningInConsole() || ! app()->bound('request')) {
-            return null;
-        }
-
-        $cache = request()->attributes->get('growth.aggregate_metrics', []);
-
-        if (! is_array($cache)) {
-            return null;
-        }
-
         /** @var array{experiment_id: string, currency: string, winner_metric: string, truncated: bool, winner_variant_id: string|null, totals: array{assignments: int, checkout_starts: int, purchases: int, refunds: int, revenue_minor: int, excluded_revenue_minor: int, excluded_events: int}, variants: array<int, array<string, float|int|string|null>>}|null $cachedResults */
-        $cachedResults = $cache[$cacheKey] ?? null;
+        $cachedResults = $this->requestMemo->get('growth.aggregate_metrics', $cacheKey);
 
-        return is_array($cachedResults) ? $cachedResults : null;
+        return $cachedResults;
     }
 
     /**
@@ -843,13 +818,6 @@ final class AggregateExperimentMetrics
      */
     private function storeCachedResults(string $cacheKey, array $results): void
     {
-        if (app()->runningInConsole() || ! app()->bound('request')) {
-            return;
-        }
-
-        $cache = request()->attributes->get('growth.aggregate_metrics', []);
-        $cache = is_array($cache) ? $cache : [];
-        $cache[$cacheKey] = $results;
-        request()->attributes->set('growth.aggregate_metrics', $cache);
+        $this->requestMemo->put('growth.aggregate_metrics', $cacheKey, $results);
     }
 }

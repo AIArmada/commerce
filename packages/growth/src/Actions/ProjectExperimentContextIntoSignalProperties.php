@@ -14,13 +14,13 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final class ProjectExperimentContextIntoSignalProperties
+final readonly class ProjectExperimentContextIntoSignalProperties
 {
     public function __construct(
-        private readonly BuildExperimentSignalProperties $buildExperimentSignalProperties,
-        private readonly ExperimentAssignmentResolver $assignmentResolver,
-        private readonly ExperimentContextMerger $contextMerger,
-        private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private BuildExperimentSignalProperties $buildExperimentSignalProperties,
+        private ExperimentAssignmentResolver $assignmentResolver,
+        private ExperimentContextMerger $contextMerger,
+        private ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
     ) {}
 
     /**

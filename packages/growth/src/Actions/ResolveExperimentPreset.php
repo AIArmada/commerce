@@ -6,7 +6,7 @@ namespace AIArmada\Growth\Actions;
 
 use AIArmada\Growth\Enums\ExperimentModuleType;
 
-final class ResolveExperimentPreset
+final readonly class ResolveExperimentPreset
 {
     /**
      * @return array{
