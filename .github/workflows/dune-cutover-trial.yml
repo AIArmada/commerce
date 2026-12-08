@@ -166,6 +166,14 @@ jobs:
           foreach (glob('packages/*/composer.json') ?: [] as $manifest) {
               $package = dirname($manifest);
               try {
+                  $metadata = json_decode(file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
+                  if (($metadata['type'] ?? null) === 'metapackage') {
+                      if (isset($metadata['autoload']) || is_dir($package.'/src')) {
+                          throw new RuntimeException('Metapackage unexpectedly declares production source.');
+                      }
+                      echo $package, ': dependency-only metapackage; no independent production source', PHP_EOL;
+                      continue;
+                  }
                   $project = new AIArmada\Dune\Project($package);
                   $errors = (new AIArmada\Dune\Architecture($project))->check();
                   $counts = [];
