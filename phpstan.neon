@@ -39,3 +39,9 @@ services:
             projectRoot: %currentWorkingDirectory%
         tags:
             - phpstan.rules.rule
+    -
+        class: AIArmada\Commerce\StaticAnalysis\ShippingSupplementalMutationRule
+        arguments:
+            projectRoot: %currentWorkingDirectory%
+        tags:
+            - phpstan.rules.rule

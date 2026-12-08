@@ -53,6 +53,8 @@ jobs:
         if: steps.install.outcome == 'success'
         run: |
           vendor/bin/phpunit tests/src/CommerceSupport/Architecture/FilamentAdapterMutationRuleTest.php
+          vendor/bin/phpunit tests/src/CommerceSupport/Architecture/ShippingSupplementalMutationRuleTest.php
+          vendor/bin/pint --test tools/commerce-policy tests/Fixtures/CommercePolicy tests/src/CommerceSupport/Architecture/FilamentAdapterMutationRuleTest.php tests/src/CommerceSupport/Architecture/ShippingSupplementalMutationRuleTest.php
       - name: Inspect all package catalogs without changing source
         if: steps.install.outcome == 'success'
         run: |
