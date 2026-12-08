@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Actions;
 
 use AIArmada\CommerceSupport\Contracts\SlugRedirectRecorder;
+use AIArmada\CommerceSupport\Persistence\CanonicalSlugStorage;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -31,12 +32,9 @@ final readonly class CanonicalSlug
                 if ($previous === $target) {
                     return false;
                 }
-
-                $model->newQuery()->whereKey($model->getKey())->toBase()->update(['slug' => $target]);
-                $model->forceFill(['slug' => $target])->syncOriginalAttribute('slug');
-            } else {
-                $model::withoutTimestamps(static fn () => $model->forceFill(['slug' => $target])->saveQuietly());
             }
+
+            CanonicalSlugStorage::write($model, $target);
 
             return self::syncChanged($model, $previous, $recorder);
         });

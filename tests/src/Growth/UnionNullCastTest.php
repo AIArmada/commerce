@@ -74,6 +74,9 @@ describe('Batch union null casts', function (): void {
 
         expect($unionSql)->toHaveCount(1)
             ->and(mb_substr_count($sql, 'CAST(NULL AS uuid) AS tracked_property_id'))->toBe(2)
+            ->and(mb_substr_count($sql, 'CAST(NULL AS uuid) AS variant_id'))->toBe(2)
+            ->and(mb_substr_count($sql, 'CAST(NULL AS timestamptz) AS assigned_at'))->toBe(2)
+            ->and(mb_substr_count($sql, 'CAST(NULL AS uuid) AS experiment_id'))->toBe(1)
             ->and(mb_substr_count($sql, 'CAST(NULL AS timestamptz) AS occurred_at'))->toBe(2)
             ->and(mb_substr_count($sql, 'CAST(NULL AS bigint) AS revenue_minor'))->toBe(2)
             ->and(mb_substr_count($sql, 'CAST(NULL AS jsonb) AS properties'))->toBe(2)

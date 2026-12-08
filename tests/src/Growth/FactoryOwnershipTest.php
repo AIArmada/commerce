@@ -92,7 +92,7 @@ it('growth models do not mass assign owner tuples', function (): void {
 it('delegates default tracked property creation and reuses an explicitly supplied property', function (): void {
     $owner = growthFactoryOwner();
 
-    OwnerContext::withOwner($owner, function (): void {
+    OwnerContext::withOwner($owner, function () use ($owner): void {
         $propertyId = app(PropertyAdministration::class)->create([
             'name' => 'Existing Property',
             'slug' => 'existing-' . Str::lower(Str::random(8)),
