@@ -16,7 +16,7 @@ final class ShippingSupplementalMutationRuleTest extends RuleTestCase
         return new ShippingSupplementalMutationRule($this->fixtureRoot());
     }
 
-    public function testOnlyDeclaredWritersMayMutateSupplementalResources(): void
+    public function test_only_declared_writers_may_mutate_supplemental_resources(): void
     {
         foreach (['jnt', 'shipping'] as $package) {
             $base = $this->fixtureRoot() . "/packages/{$package}/src/Features/FixturePolicy";

@@ -113,7 +113,7 @@ final class ShippingSupplementalMutationRule implements Rule
                 if ($modelFeature !== $feature) {
                     return [$this->error(
                         "Eloquent mutation in '{$relative}' targets package feature '{$modelFeature}'. Call {$packageNamespace}\\Features\\{$modelFeature}\\Api\\ instead.",
-                        'commerce.shippingforeignWrite'
+                        'commerce.shippingForeignWrite'
                     )];
                 }
             }
@@ -126,21 +126,21 @@ final class ShippingSupplementalMutationRule implements Rule
 
             return [$this->error(
                 "Storage mutation in '{$relative}' belongs inside an owning Feature's Actions/Persistence class declared in feature.json.",
-                'commerce.shippingwriteLocation'
+                'commerce.shippingWriteLocation'
             )];
         }
 
         if ($owner !== null && $owner !== $feature) {
             return [$this->error(
                 "Durable resource '{$resource}' belongs to package feature '{$owner}'. Call {$packageNamespace}\\Features\\{$owner}\\Api\\ instead.",
-                'commerce.shippingforeignWrite'
+                'commerce.shippingForeignWrite'
             )];
         }
 
         if ($resource !== null && ! in_array($resource, $declaredResources, true)) {
             return [$this->error(
                 "Class '{$class}' is not listed as a writer for '{$resource}' in feature.json. Delegate to an owning Action or declare it.",
-                'commerce.shippingwriteOwner'
+                'commerce.shippingWriteOwner'
             )];
         }
 
@@ -150,7 +150,7 @@ final class ShippingSupplementalMutationRule implements Rule
             if ($allowed === []) {
                 return [$this->error(
                     "Unregistered storage write in '{$relative}'. Move mutations into a named Actions/ or Persistence/ class listed in feature.json.",
-                    'commerce.shippingwriteOwner'
+                    'commerce.shippingWriteOwner'
                 )];
             }
         }

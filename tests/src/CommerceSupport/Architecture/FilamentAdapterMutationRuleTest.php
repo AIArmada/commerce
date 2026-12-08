@@ -16,7 +16,7 @@ final class FilamentAdapterMutationRuleTest extends RuleTestCase
         return new FilamentAdapterMutationRule($this->fixtureRoot());
     }
 
-    public function testAdapterMutationsMustDelegateToDomainPackages(): void
+    public function test_adapter_mutations_must_delegate_to_domain_packages(): void
     {
         $message = 'Storage mutation belongs in the owning domain package. Call its API from the Filament adapter.';
 
@@ -30,7 +30,7 @@ final class FilamentAdapterMutationRuleTest extends RuleTestCase
         }
     }
 
-    public function testDomainPackageIsOutsideAdapterPolicy(): void
+    public function test_domain_package_is_outside_adapter_policy(): void
     {
         $this->analyse([$this->fixtureRoot() . '/packages/events/src/Mutations.php'], []);
     }
