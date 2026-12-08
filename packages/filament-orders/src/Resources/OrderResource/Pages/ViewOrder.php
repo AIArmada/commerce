@@ -394,9 +394,6 @@ class ViewOrder extends ViewRecord
         return $carriers;
     }
 
-    /**
-     * Get carrier display name.
-     */
     protected function getCarrierName(string $carrierCode): string
     {
         return $this->getAvailableCarriers()[$carrierCode] ?? $carrierCode;

@@ -9,9 +9,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\SelectFilter;
 
-/**
- * Shared seat-map table columns and filters, used by the resource and relation managers alike.
- */
 final class SeatMapTable
 {
     /**
