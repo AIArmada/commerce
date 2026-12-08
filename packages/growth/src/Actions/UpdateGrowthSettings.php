@@ -7,12 +7,16 @@ namespace AIArmada\Growth\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Settings\GrowthSettings;
+use Closure;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Auth\Access\AuthorizationException;
 use Spatie\LaravelSettings\Exceptions\MissingSettings;
 
 final readonly class UpdateGrowthSettings
 {
+    /** @param Closure(): GrowthSettings $resolveSettings */
+    public function __construct(private Closure $resolveSettings) {}
+
     public static function canWriteInCurrentContext(): bool
     {
         return OwnerContext::isExplicitGlobal()
@@ -26,7 +30,7 @@ final readonly class UpdateGrowthSettings
         }
 
         try {
-            $settings = app(GrowthSettings::class);
+            $settings = ($this->resolveSettings)();
             if ($settings->experimentMiddlewareEnabled === $enabled) {
                 return;
             }
