@@ -161,7 +161,7 @@ jobs:
                   if env.get("name") in ("DB_CONNECTION", "DB_DATABASE", "DB_URL"):
                       php.remove(env)
               ET.SubElement(php, "env", name="DB_CONNECTION", value="pgsql")
-              ET.SubElement(php, "env", name="DB_DATABASE", value="dune-test")
+              ET.SubElement(php, "env", name="DB_DATABASE", value="dune_test")
           config.write("phpunit.xml", encoding="utf-8", xml_declaration=True)
           PY
               composer update --no-scripts --no-interaction --prefer-dist --no-progress
