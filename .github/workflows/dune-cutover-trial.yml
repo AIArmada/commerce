@@ -56,42 +56,26 @@ jobs:
           vendor/bin/phpunit tests/src/CommerceSupport/Architecture/FilamentAdapterMutationRuleTest.php
           vendor/bin/phpunit tests/src/CommerceSupport/Architecture/ShippingSupplementalMutationRuleTest.php
           vendor/bin/pint --test tools/commerce-policy tests/Fixtures/CommercePolicy tests/src/CommerceSupport/Architecture/FilamentAdapterMutationRuleTest.php tests/src/CommerceSupport/Architecture/ShippingSupplementalMutationRuleTest.php
-      - name: Generate exact Commerce Support lock metadata refresh
+      - name: Verify locked Commerce Support independence
         if: always() && steps.install.outcome == 'success'
-        env:
-          AUTH_USERNAME: ${{ secrets.COMPOSER_AUTH_USERNAME }}
-          AUTH_PASSWORD: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
         run: |
-          set -euo pipefail
-          mkdir -p /tmp/dune-cutover
-          if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
-            COMPOSER_AUTH=$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')
-            export COMPOSER_AUTH
-          fi
-          cp composer.lock /tmp/dune-cutover/original-composer.lock
-          trap 'cp /tmp/dune-cutover/original-composer.lock composer.lock' EXIT
-          composer update aiarmada/commerce-support --no-install --no-scripts --minimal-changes --prefer-dist --no-interaction --no-progress
-          cp composer.lock /tmp/dune-cutover/refreshed-composer.lock
           python3 - <<'PY'
           import json
           from pathlib import Path
 
-          base = Path('/tmp/dune-cutover')
-          old = json.loads((base / 'original-composer.lock').read_text())
-          new = json.loads((base / 'refreshed-composer.lock').read_text())
-          def packages(lock):
-              return {p['name']: p for p in lock['packages'] + lock['packages-dev']}
-          previous, refreshed = packages(old), packages(new)
-          if previous.keys() != refreshed.keys():
-              raise SystemExit('Unexpected dependency graph change')
-          changed = sorted(name for name in previous if previous[name] != refreshed[name])
-          print('Changed locked packages:', changed)
-          if set(changed) - {'aiarmada/commerce-support'}:
-              raise SystemExit('Unexpected unrelated lock changes')
-          support = refreshed['aiarmada/commerce-support']
-          if 'nikic/php-parser' in support.get('require-dev', {}):
-              raise SystemExit('Stale Commerce Support development metadata')
-          print('Commerce Support lock metadata verified')
+          lock = json.loads(Path('composer.lock').read_text())
+          packages = lock['packages'] + lock['packages-dev']
+          support = next(p for p in packages if p['name'] == 'aiarmada/commerce-support')
+          if 'aiarmada/dune' in support.get('require', {}) or 'aiarmada/dune' in support.get('require-dev', {}):
+              raise SystemExit('Commerce Support must not require Dune')
+          if 'nikic/php-parser' in support.get('require-dev', {}) or support.get('scripts'):
+              raise SystemExit('Stale Commerce Support architecture metadata')
+          for package in packages:
+              if package.get('dist', {}).get('type') != 'path':
+                  continue
+              if set(package.get('scripts', {})) & {'arch:boundaries', 'arch:boundaries:diff', 'arch:check'}:
+                  raise SystemExit('Stale package checker metadata: ' + package['name'])
+          print('Locked Commerce Support independence verified')
           PY
       - name: Verify moved Commerce Support ownership gate
         if: always() && steps.install.outcome == 'success'
