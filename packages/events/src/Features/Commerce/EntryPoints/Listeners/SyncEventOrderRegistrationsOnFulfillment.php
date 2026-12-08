@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\EntryPoints\Listeners;
 
-use AIArmada\CommerceSupport\Support\CrossConnectionTransaction;
+use AIArmada\CommerceSupport\Actions\CrossConnectionTransaction;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Commerce\Actions\SyncEventOrderRegistrationsAction;
 use AIArmada\Events\Platform\CommerceIntegration;

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
-use AIArmada\CommerceSupport\Support\CrossConnectionTransaction;
+use AIArmada\CommerceSupport\Actions\CrossConnectionTransaction;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +51,7 @@ it('commits child writes before releasing the lock and flushes callbacks afterwa
     try {
         $observed = [];
 
-        $result = (new CrossConnectionTransaction)->run($lock, $child, function () use ($lock, $child, &$observed): string {
+        $result = app(CrossConnectionTransaction::class)->run($lock, $child, function () use ($lock, $child, &$observed): string {
             $lock->table('locks')->where('id', 1)->lockForUpdate()->first();
 
             $child->table('children')->insert(['name' => 'committed']);
@@ -87,7 +87,7 @@ it('rolls back the child and flushes rollback callbacks after releasing the lock
         $observed = [];
 
         $run = function () use ($lock, $child, &$observed): void {
-            (new CrossConnectionTransaction)->run($lock, $child, function () use ($lock, $child, &$observed): void {
+            app(CrossConnectionTransaction::class)->run($lock, $child, function () use ($lock, $child, &$observed): void {
                 $lock->table('locks')->where('id', 1)->lockForUpdate()->first();
 
                 $child->table('children')->insert(['name' => 'rolled back']);
@@ -118,7 +118,7 @@ it('fails closed when either connection already has an outer transaction', funct
         $lock->beginTransaction();
 
         try {
-            expect(fn (): mixed => (new CrossConnectionTransaction)->run(
+            expect(fn (): mixed => app(CrossConnectionTransaction::class)->run(
                 $lock,
                 $child,
                 static fn (): string => 'unreachable',
@@ -130,7 +130,7 @@ it('fails closed when either connection already has an outer transaction', funct
         $child->beginTransaction();
 
         try {
-            expect(fn (): mixed => (new CrossConnectionTransaction)->run(
+            expect(fn (): mixed => app(CrossConnectionTransaction::class)->run(
                 $lock,
                 $child,
                 static fn (): string => 'unreachable',
@@ -147,7 +147,7 @@ it('preserves a legitimate null result from committed cross-connection work', fu
     [$lock, $child] = crossConnectionDatabases();
 
     try {
-        $result = (new CrossConnectionTransaction)->run($lock, $child, function () use ($child): null {
+        $result = app(CrossConnectionTransaction::class)->run($lock, $child, function () use ($child): null {
             $child->table('children')->insert(['name' => 'nullable result']);
 
             return null;
