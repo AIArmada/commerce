@@ -28,6 +28,7 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
+- `BulkRecordProcessor` releases the hydrated selection after extracting IDs and re-reads owner-scoped chunks. Missing or inaccessible records fail the chunk rather than silently skipping rows.
 - Adapter only: no domain models/actions/calculations. Keep all business rules in `engagement`.
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `engagement` and keep this package UI-only.

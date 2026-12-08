@@ -33,7 +33,7 @@ NavigationConfigurator::apply();
 ## Verification
 
 ```sh
-composer --working-dir=packages/filament-commerce-support arch:check
+vendor/bin/dune architecture
 ./vendor/bin/pint --test packages/filament-commerce-support
 ./vendor/bin/pest tests/src/FilamentCommerceSupport
 ```

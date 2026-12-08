@@ -30,6 +30,7 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes
 
 ## Guardrails
+- Offer links and money legs are issued by domain flows; their relation managers do not create or edit records. Link reconciliation proves counted conversions posted once; leg reversal records a reason and revenue adjustment is available for pending or posted legs.
 - Adapter only: never add domain models, actions, calculations, or money math here. Call `aiarmada/affiliate-network` `Features\<Feature>\Actions\*` / `Queries\*` / `Api\*`.
 - Cross-package boundary: import from `AIArmada\AffiliateNetwork\Features\<Feature>\{Models,Api,Actions}` and `Data`/`Platform` only. Never reach into another package's `EntryPoints` or `Drivers`.
 - Postback delivery is lease-based (`attempt_token`, `lease_expires_at`); retries are safe to overlap but are not an external exactly-once guarantee.

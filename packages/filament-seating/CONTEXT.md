@@ -29,6 +29,7 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
+- Register `SeatMapsRelationManager` on hosts with a `seatMaps` relationship through `getRelations()` or the filament-events relation-manager configuration. Reuse the seat-map form and table definitions.
 - Adapter only: no domain models/actions/calculations. Keep all business rules in `seating`.
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `seating` and keep this package UI-only.

@@ -29,6 +29,7 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
+- Bind `FeedbackDashboardMemo` as scoped so widgets on a dashboard render share one underlying analytics computation.
 - Adapter only: no domain models/actions/calculations. Keep all business rules in `feedback`.
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `feedback` and keep this package UI-only.
