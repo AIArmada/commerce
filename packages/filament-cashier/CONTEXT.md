@@ -35,6 +35,12 @@ keywords:
 - If behavior or calculations change, move them to `cashier` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+## Billing UI contracts
+- Customer portal mode hides admin-only features; gateway connection testing is an authorized admin action.
+- Invoice and subscription records are DTO views. Invoices are read-only with table interactions, and subscription resource routing must not resolve an Eloquent record.
+- `InvoicesTable::escapeCsvValue()` must neutralize spreadsheet formula injection in exported cells, including formula-leading whitespace control characters.
+- Subscriber counts are memoized only on the request-bound widget instance; never use process-wide `once()` caching that can leak counts across owner switches.
+
 ## Decide fast
 - Use when: Billing dashboards/portals.
 - Skip when: Gateway logic — see cashier.

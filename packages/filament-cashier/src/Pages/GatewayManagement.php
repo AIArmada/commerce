@@ -93,9 +93,6 @@ final class GatewayManagement extends Page
         return app(GatewayManager::class)->getDefaultDriver();
     }
 
-    /**
-     * Test gateway connection action.
-     */
     public function testConnectionAction(): Action
     {
         return Action::make('testConnection')
