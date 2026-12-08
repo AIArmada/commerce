@@ -1,0 +1,64 @@
+name: Dune cutover trial
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  trial:
+    if: github.head_ref == 'refactor/standalone-dune-cutover'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip
+          tools: composer:v2
+          coverage: none
+      - name: Resolve Dune against current lock
+        env:
+          AUTH_USERNAME: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          AUTH_PASSWORD: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
+            export COMPOSER_AUTH=$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')
+          fi
+          composer update aiarmada/dune --no-scripts --no-interaction --prefer-dist --no-progress
+          composer validate --no-check-publish --no-check-all
+          composer check-platform-reqs
+          composer show aiarmada/dune
+          git diff -- composer.lock
+      - name: Install canonical Dune resources
+        run: |
+          set -euo pipefail
+          vendor/bin/dune install --dry-run
+          vendor/bin/dune install
+          vendor/bin/dune doctor
+          git diff -- composer.json AGENTS.md
+      - name: Inventory and architecture diagnostics
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dune-cutover
+          vendor/bin/dune inventory > /tmp/dune-cutover/inventory.txt 2>&1 || { cat /tmp/dune-cutover/inventory.txt; exit 1; }
+          vendor/bin/dune architecture > /tmp/dune-cutover/architecture.txt 2>&1 || { head -n 120 /tmp/dune-cutover/architecture.txt; exit 1; }
+      - name: Collect remaining references
+        if: always()
+        run: |
+          mkdir -p /tmp/dune-cutover
+          git grep -n -E 'laravel-dune|PackageOwnedWriteRule|package-check\.php|arch:boundaries|arch:writes|arch:check|package-phpstan\.neon' -- ':!demo' ':!composer.lock' ':!.github/workflows/dune-cutover-trial.yml' > /tmp/dune-cutover/references.txt || true
+          cp composer.json composer.lock /tmp/dune-cutover/
+          if [[ -d .dune ]]; then cp -R .dune /tmp/dune-cutover/; fi
+          cp AGENTS.md /tmp/dune-cutover/
+      - name: Upload diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-cutover-evidence
+          path: /tmp/dune-cutover/
+          include-hidden-files: true
