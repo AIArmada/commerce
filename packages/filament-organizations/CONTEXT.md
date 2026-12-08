@@ -31,7 +31,7 @@ keywords:
 
 ## Architecture
 - Single package: UI adapter for the organization aggregate and membership/invitation entry points, with no independently owned persistence.
-- Verify with `composer arch:check` from the package root. Package Pest architecture tests are included in the monorepo test suite.
+- Verify with `vendor/bin/dune architecture` from the Commerce monorepo root. Package Pest architecture tests are included in the monorepo test suite.
 
 ## Guardrails
 - Adapter only: no domain models/actions/calculations. Keep all business rules in `organizations`.

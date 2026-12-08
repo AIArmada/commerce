@@ -22,7 +22,7 @@ app(CreateSendInstruction::class)->handle('10.29', $bankAccountId, $description,
 From the commerce monorepo root:
 
 ```sh
-composer --working-dir=packages/chip arch:check
+vendor/bin/dune architecture
 ./vendor/bin/pint --test packages/chip
 ./vendor/bin/pest tests/src/Chip
 ```

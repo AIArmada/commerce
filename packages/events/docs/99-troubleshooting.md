@@ -218,7 +218,7 @@ with `InvalidArgumentException` before any place value is touched, so event
 facilities are never orphaned. Retire the type with `is_active=false` instead.
 See [Venue Facilities](06-venue-facilities.md#deletion-cleanup).
 
-### `composer arch:check` fails in this monorepo
+### `vendor/bin/dune architecture` fails in this monorepo
 
 Run it from the monorepo root or through `composer --working-dir=packages/events
 arch:check`. The `arch:writes` script changes into the monorepo root before

@@ -32,4 +32,4 @@ A successful result may contain an order ID; a pending or reconciling payment mu
 
 ## Verify
 
-In the commerce monorepo, add tests under `tests/src/Checkout/` or the relevant sibling package suite at the root. Run `vendor/bin/pest --parallel tests/src/Checkout`, root PHPStan and Pint, and `composer --working-dir=packages/checkout arch:check`.
+In the commerce monorepo, add tests under `tests/src/Checkout/` or the relevant sibling package suite at the root. Run `vendor/bin/pest --parallel tests/src/Checkout`, root PHPStan and Pint, and `vendor/bin/dune architecture`.

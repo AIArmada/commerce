@@ -12,4 +12,4 @@ The `membership:sync-roles` command is registered from `AIArmada\Membership\Entr
 
 ## Verification
 
-From the monorepo root, run `composer --working-dir=packages/membership arch:check`, affected Pest tests, PHPStan and Pint.
+From the monorepo root, run `vendor/bin/dune architecture`, affected Pest tests, PHPStan and Pint.

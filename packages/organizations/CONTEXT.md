@@ -32,7 +32,7 @@ keywords:
 
 ## Architecture
 - Single package: lifecycle, ownership and membership invariants form one organization aggregate; membership persistence is delegated to the membership package.
-- Verify with `composer arch:check` from the package root. Package Pest architecture tests are included in the monorepo test suite.
+- Verify with `vendor/bin/dune architecture` from the Commerce monorepo root. Package Pest architecture tests are included in the monorepo test suite.
 
 ## Guardrails
 - Owns the reusable tenant aggregate, membership ownership invariants, lifecycle actions, and current-org context only.

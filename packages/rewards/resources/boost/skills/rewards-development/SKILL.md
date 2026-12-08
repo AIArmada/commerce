@@ -11,4 +11,4 @@ For cross-package points entitlement evaluation and reversal, inject `AIArmada\R
 
 ## Verification
 
-Run `composer --working-dir=packages/rewards arch:check`, the affected Rewards, Referrals and FilamentRewards Pest suites, PHPStan and Pint from the Commerce monorepo root.
+Run `vendor/bin/dune architecture`, the affected Rewards, Referrals and FilamentRewards Pest suites, PHPStan and Pint from the Commerce monorepo root.
