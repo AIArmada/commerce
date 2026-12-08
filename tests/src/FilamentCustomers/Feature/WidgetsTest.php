@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Customers\Features\Identity\Actions\SaveCustomerDetails;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\FilamentCustomers\Widgets\CustomerStatsWidget;
 use AIArmada\FilamentCustomers\Widgets\RecentCustomersWidget;
@@ -43,32 +44,34 @@ it('CustomerStatsWidget is owner-scoped for counts and aggregates', function ():
         }
     });
 
-    OwnerContext::withOwner($ownerA, fn (): Customer => Customer::query()->create([
+    $saveCustomer = app(SaveCustomerDetails::class);
+
+    OwnerContext::withOwner($ownerA, fn (): Customer => $saveCustomer->create([
         'first_name' => 'A1',
         'last_name' => 'User',
         'status' => 'active',
         'accepts_marketing' => true,
-        'created_at' => Carbon::now()->subDays(2),
-        'owner_type' => $ownerA->getMorphClass(),
-        'owner_id' => $ownerA->getKey(),
     ]));
 
-    OwnerContext::withOwner($ownerB, fn (): Customer => Customer::query()->create([
+    OwnerContext::withOwner($ownerA, fn (): Customer => $saveCustomer->create([
+        'first_name' => 'A2',
+        'last_name' => 'User',
+        'status' => 'inactive',
+        'accepts_marketing' => false,
+    ]));
+
+    OwnerContext::withOwner($ownerB, fn (): Customer => $saveCustomer->create([
         'first_name' => 'B1',
         'last_name' => 'User',
         'status' => 'active',
         'accepts_marketing' => true,
-        'created_at' => Carbon::now()->subDays(2),
-        'owner_type' => $ownerB->getMorphClass(),
-        'owner_id' => $ownerB->getKey(),
     ]));
 
-    OwnerContext::withOwner(null, fn (): Customer => Customer::query()->create([
+    OwnerContext::withOwner(null, fn (): Customer => $saveCustomer->create([
         'first_name' => 'Global',
         'last_name' => 'User',
         'status' => 'active',
         'accepts_marketing' => true,
-        'created_at' => Carbon::now()->subDay(),
     ]));
 
     $widget = new CustomerStatsWidget;
@@ -85,8 +88,8 @@ it('CustomerStatsWidget is owner-scoped for counts and aggregates', function ():
     $values = collect($stats)->mapWithKeys(fn (Stat $stat): array => [$stat->getLabel() => $stat->getValue()]);
 
     expect($values->all())->toBe([
-        'Total Customers' => '1',
-        'New This Month' => '1',
+        'Total Customers' => '2',
+        'New This Month' => '2',
         'Active Customers' => '1',
         'Marketing Opt-In' => '1',
     ]);
