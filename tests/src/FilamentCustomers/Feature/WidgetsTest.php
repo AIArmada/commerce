@@ -63,6 +63,14 @@ it('CustomerStatsWidget is owner-scoped for counts and aggregates', function ():
         'owner_id' => $ownerB->getKey(),
     ]));
 
+    OwnerContext::withOwner(null, fn (): Customer => Customer::query()->create([
+        'first_name' => 'Global',
+        'last_name' => 'User',
+        'status' => 'active',
+        'accepts_marketing' => true,
+        'created_at' => Carbon::now()->subDay(),
+    ]));
+
     $widget = new CustomerStatsWidget;
 
     $stats = (function () use ($widget): array {
@@ -74,9 +82,14 @@ it('CustomerStatsWidget is owner-scoped for counts and aggregates', function ():
         return $result;
     })();
 
-    $total = collect($stats)->first(fn ($stat) => $stat->getLabel() === 'Total Customers');
+    $values = collect($stats)->mapWithKeys(fn (Stat $stat): array => [$stat->getLabel() => $stat->getValue()]);
 
-    expect($total?->getValue())->toBe('1');
+    expect($values->all())->toBe([
+        'Total Customers' => '1',
+        'New This Month' => '1',
+        'Active Customers' => '1',
+        'Marketing Opt-In' => '1',
+    ]);
 });
 
 it('RecentCustomersWidget query is owner-scoped', function (): void {

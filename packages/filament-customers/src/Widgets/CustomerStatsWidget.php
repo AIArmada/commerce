@@ -31,8 +31,8 @@ class CustomerStatsWidget extends BaseWidget
         $lastWeekStart = $now->subWeeks(2);
         $lastWeekEnd = $now->subWeek();
 
-        $stats = (clone $baseQuery)
-            ->toBase()
+        $stats = $baseQuery->getModel()->getConnection()->query()
+            ->fromSub($baseQuery->select(['status', 'accepts_marketing', 'created_at']), 'scoped_customers')
             ->selectRaw('COUNT(*) as total_customers')
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as active_customers', [CustomerStatus::Active->value])
             ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as new_this_month', [$startOfMonth])
