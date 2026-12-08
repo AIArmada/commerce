@@ -88,6 +88,117 @@ jobs:
           head -n 120 /tmp/dune-cutover/inventory.txt
           head -n 120 /tmp/dune-cutover/architecture.txt
           test "$inventory_status" = 0 && test "$architecture_status" = 0
+      - name: Verify isolated Commerce Support consumer installations
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dune-cutover
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          composer create-project laravel/laravel "$scratch/template" '^13.0' --no-install --no-scripts --no-interaction --prefer-dist --no-progress
+          for mode in runtime boost dune both; do
+            (
+              set -euo pipefail
+              echo "=== Consumer mode: $mode ==="
+              cp -a "$scratch/template" "$scratch/$mode"
+              cd "$scratch/$mode"
+              export CONSUMER_MODE="$mode"
+              python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import xml.etree.ElementTree as ET
+
+          root = pathlib.Path(os.environ["GITHUB_WORKSPACE"])
+          mode = os.environ["CONSUMER_MODE"]
+          locked = json.loads((root / "composer.lock").read_text())
+          versions = {p["name"]: p["version"] for p in locked["packages"] + locked["packages-dev"]}
+          path = pathlib.Path("composer.json")
+          manifest = json.loads(path.read_text())
+          manifest["require"] = {
+              "php": "^8.6",
+              "laravel/framework": versions["laravel/framework"],
+              "aiarmada/commerce-support": "dev-cutover",
+          }
+          manifest["require-dev"] = {}
+          manifest["scripts"] = {}
+          manifest["minimum-stability"] = "stable"
+          manifest["prefer-stable"] = True
+          manifest["repositories"] = [
+              {
+                  "type": "path",
+                  "url": str(root / "packages/commerce-support"),
+                  "options": {"symlink": False, "versions": {"aiarmada/commerce-support": "dev-cutover"}},
+              },
+          ]
+          manifest.setdefault("config", {}).setdefault("allow-plugins", {}).update({
+              "pestphp/pest-plugin": True,
+              "phpstan/extension-installer": True,
+          })
+          if mode in ("dune", "both"):
+              manifest["repositories"].append({
+                  "type": "path",
+                  "url": str(root / "vendor/aiarmada/dune"),
+                  "options": {"symlink": False, "versions": {"aiarmada/dune": versions["aiarmada/dune"]}},
+              })
+              manifest["require-dev"]["aiarmada/dune"] = versions["aiarmada/dune"]
+          if mode in ("boost", "both"):
+              manifest["require-dev"]["laravel/boost"] = versions["laravel/boost"]
+              pathlib.Path("boost.json").write_text(json.dumps({
+                  "agents": ["codex"],
+                  "guidelines": True,
+                  "mcp": False,
+                  "packages": ["aiarmada/commerce-support"] + (["aiarmada/dune"] if mode == "both" else []),
+                  "skills": ["commerce-support-development"] + (["dune-development"] if mode == "both" else []),
+              }, indent=4) + "\n")
+          path.write_text(json.dumps(manifest, indent=4) + "\n")
+          config = ET.parse("phpunit.xml")
+          php = config.getroot().find("php")
+          if php is not None:
+              for env in list(php.findall("env")):
+                  if env.get("name") in ("DB_CONNECTION", "DB_DATABASE", "DB_URL"):
+                      php.remove(env)
+              ET.SubElement(php, "env", name="DB_CONNECTION", value="pgsql")
+              ET.SubElement(php, "env", name="DB_DATABASE", value="dune-test")
+          config.write("phpunit.xml", encoding="utf-8", xml_declaration=True)
+          PY
+              composer update --no-scripts --no-interaction --prefer-dist --no-progress
+              cp .env.example .env
+              export APP_ENV=local APP_DEBUG=true DB_CONNECTION=pgsql CACHE_STORE=array SESSION_DRIVER=array QUEUE_CONNECTION=sync
+              php artisan key:generate --force
+              php artisan package:discover --ansi
+              php artisan list --raw > artisan-commands.txt
+              grep -q '^commerce:install ' artisan-commands.txt
+              php -r 'require "vendor/autoload.php"; $mode = getenv("CONSUMER_MODE"); if (!class_exists(AIArmada\CommerceSupport\SupportServiceProvider::class) || Composer\InstalledVersions::isInstalled("aiarmada/dune") !== in_array($mode, ["dune", "both"], true) || Composer\InstalledVersions::isInstalled("laravel/boost") !== in_array($mode, ["boost", "both"], true)) { exit(1); }'
+              test -z "$(find vendor/aiarmada/commerce-support/resources/boost -iname 'laravel-dune*' -o -iname 'dune-development')"
+              if [[ "$mode" == dune || "$mode" == both ]]; then
+                vendor/bin/dune install --dry-run
+                vendor/bin/dune install
+                vendor/bin/dune doctor
+                test -f .agents/skills/dune-development/SKILL.md
+              fi
+              if [[ "$mode" == boost || "$mode" == both ]]; then
+                php artisan boost:install --guidelines --skills --no-interaction
+                php artisan boost:update --no-interaction
+                if [[ "$mode" == both ]]; then
+                  vendor/bin/dune sync
+                  vendor/bin/dune doctor
+                fi
+                grep -q 'Commerce Support' AGENTS.md
+              fi
+              if [[ "$mode" == both ]]; then
+                rm -rf vendor
+                composer install --no-dev --optimize-autoloader --classmap-authoritative --no-scripts --no-interaction --prefer-dist --no-progress
+                php artisan package:discover --ansi
+                php artisan list --raw > artisan-production-commands.txt
+                grep -q '^commerce:install ' artisan-production-commands.txt
+                php -r 'require "vendor/autoload.php"; if (!class_exists(AIArmada\CommerceSupport\SupportServiceProvider::class) || Composer\InstalledVersions::isInstalled("aiarmada/dune") || Composer\InstalledVersions::isInstalled("laravel/boost")) { exit(1); }'
+                php artisan config:cache
+                php artisan config:clear
+              fi
+              echo "PASS: $mode"
+            ) 2>&1 | tee "/tmp/dune-cutover/consumer-$mode.txt"
+          done
       - name: Collect remaining references
         if: always()
         run: |
