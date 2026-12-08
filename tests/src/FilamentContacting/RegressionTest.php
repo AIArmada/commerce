@@ -527,6 +527,23 @@ it('snapshot and country filters offer usable choices', function (): void {
     expect(collect($countryFilter->getFormSchema())->first(fn ($field): bool => $field instanceof TextInput))->not->toBeNull();
 });
 
+it('applies contacting text filters to the original query without losing existing constraints', function (): void {
+    $country = makeContactingTestTable(ContactMethodTable::class)->getFilter('country_code');
+    $reason = makeContactingTestTable(ContactSnapshotTable::class)->getFilter('reason');
+
+    $methods = ContactMethod::query()->where('is_primary', true);
+    $snapshots = ContactSnapshot::query()->where('snapshot_type', 'contact_method');
+
+    expect($country->apply(clone $methods, ['value' => 'my'])->getQuery()->getBindings())
+        ->toBe([true, 'MY'])
+        ->and($country->apply(clone $methods, ['value' => ''])->getQuery()->getBindings())
+        ->toBe([true])
+        ->and($reason->apply(clone $snapshots, ['value' => 'changed'])->getQuery()->getBindings())
+        ->toBe(['contact_method', 'changed'])
+        ->and($reason->apply(clone $snapshots, ['value' => null])->getQuery()->getBindings())
+        ->toBe(['contact_method']);
+});
+
 it('tables honor the configured default pagination', function (): void {
     foreach ([ContactMethodTable::class, SocialProfileTable::class, ContactSnapshotTable::class] as $builder) {
         $table = makeContactingTestTable($builder);
