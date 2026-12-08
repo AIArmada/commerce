@@ -1,0 +1,103 @@
+parameters:
+    level: 8
+    reportUnmatchedIgnoredErrors: true
+    ignoreErrors:
+        -
+            identifier: missingType.generics
+            reportUnmatched: false
+    configDirectories:
+        - "%currentWorkingDirectory%/packages/addressing/config"
+        - "%currentWorkingDirectory%/packages/affiliate-network/config"
+        - "%currentWorkingDirectory%/packages/affiliates/config"
+        - "%currentWorkingDirectory%/packages/authz/config"
+        - "%currentWorkingDirectory%/packages/cart/config"
+        - "%currentWorkingDirectory%/packages/cashier-chip/config"
+        - "%currentWorkingDirectory%/packages/cashier/config"
+        - "%currentWorkingDirectory%/packages/checkout/config"
+        - "%currentWorkingDirectory%/packages/chip/config"
+        - "%currentWorkingDirectory%/packages/commerce-support/config"
+        - "%currentWorkingDirectory%/packages/communications/config"
+        - "%currentWorkingDirectory%/packages/contacting/config"
+        - "%currentWorkingDirectory%/packages/customers/config"
+        - "%currentWorkingDirectory%/packages/docs/config"
+        - "%currentWorkingDirectory%/packages/engagement/config"
+        - "%currentWorkingDirectory%/packages/events/config"
+        - "%currentWorkingDirectory%/packages/feedback/config"
+        - "%currentWorkingDirectory%/packages/filament-addressing/config"
+        - "%currentWorkingDirectory%/packages/filament-affiliate-network/config"
+        - "%currentWorkingDirectory%/packages/filament-affiliates/config"
+        - "%currentWorkingDirectory%/packages/filament-authz/config"
+        - "%currentWorkingDirectory%/packages/filament-cart/config"
+        - "%currentWorkingDirectory%/packages/filament-cashier-chip/config"
+        - "%currentWorkingDirectory%/packages/filament-cashier/config"
+        - "%currentWorkingDirectory%/packages/filament-chip/config"
+        - "%currentWorkingDirectory%/packages/filament-commerce-support/config"
+        - "%currentWorkingDirectory%/packages/filament-communications/config"
+        - "%currentWorkingDirectory%/packages/filament-contacting/config"
+        - "%currentWorkingDirectory%/packages/filament-customers/config"
+        - "%currentWorkingDirectory%/packages/filament-docs/config"
+        - "%currentWorkingDirectory%/packages/filament-engagement/config"
+        - "%currentWorkingDirectory%/packages/filament-events/config"
+        - "%currentWorkingDirectory%/packages/filament-feedback/config"
+        - "%currentWorkingDirectory%/packages/filament-growth/config"
+        - "%currentWorkingDirectory%/packages/filament-inventory/config"
+        - "%currentWorkingDirectory%/packages/filament-jnt/config"
+        - "%currentWorkingDirectory%/packages/filament-links/config"
+        - "%currentWorkingDirectory%/packages/filament-orders/config"
+        - "%currentWorkingDirectory%/packages/filament-organizations/config"
+        - "%currentWorkingDirectory%/packages/filament-persons/config"
+        - "%currentWorkingDirectory%/packages/filament-pricing/config"
+        - "%currentWorkingDirectory%/packages/filament-products/config"
+        - "%currentWorkingDirectory%/packages/filament-promotions/config"
+        - "%currentWorkingDirectory%/packages/filament-references/config"
+        - "%currentWorkingDirectory%/packages/filament-referrals/config"
+        - "%currentWorkingDirectory%/packages/filament-rewards/config"
+        - "%currentWorkingDirectory%/packages/filament-seating/config"
+        - "%currentWorkingDirectory%/packages/filament-shipping/config"
+        - "%currentWorkingDirectory%/packages/filament-signals/config"
+        - "%currentWorkingDirectory%/packages/filament-tax/config"
+        - "%currentWorkingDirectory%/packages/filament-ticketing/config"
+        - "%currentWorkingDirectory%/packages/filament-vouchers/config"
+        - "%currentWorkingDirectory%/packages/growth/config"
+        - "%currentWorkingDirectory%/packages/inventory/config"
+        - "%currentWorkingDirectory%/packages/jnt/config"
+        - "%currentWorkingDirectory%/packages/links/config"
+        - "%currentWorkingDirectory%/packages/membership/config"
+        - "%currentWorkingDirectory%/packages/moderation/config"
+        - "%currentWorkingDirectory%/packages/orders/config"
+        - "%currentWorkingDirectory%/packages/organizations/config"
+        - "%currentWorkingDirectory%/packages/persons/config"
+        - "%currentWorkingDirectory%/packages/pricing/config"
+        - "%currentWorkingDirectory%/packages/products/config"
+        - "%currentWorkingDirectory%/packages/promotions/config"
+        - "%currentWorkingDirectory%/packages/references/config"
+        - "%currentWorkingDirectory%/packages/referrals/config"
+        - "%currentWorkingDirectory%/packages/rewards/config"
+        - "%currentWorkingDirectory%/packages/seating/config"
+        - "%currentWorkingDirectory%/packages/shipping/config"
+        - "%currentWorkingDirectory%/packages/signals/config"
+        - "%currentWorkingDirectory%/packages/tax/config"
+        - "%currentWorkingDirectory%/packages/ticketing/config"
+        - "%currentWorkingDirectory%/packages/vouchers/config"
+
+services:
+    -
+        class: AIArmada\Dune\OwnershipRule
+        arguments:
+            projectRoot: %currentWorkingDirectory%
+        tags:
+            - phpstan.rules.rule
+    -
+        class: AIArmada\Dune\OwnershipCacheMeta
+        arguments:
+            projectRoot: %currentWorkingDirectory%
+        tags:
+            - phpstan.resultCacheMetaExtension
+    -
+        class: AIArmada\Dune\MethodCallableOwnershipRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: AIArmada\Dune\StaticCallableOwnershipRule
+        tags:
+            - phpstan.rules.rule
