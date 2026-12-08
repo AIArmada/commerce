@@ -30,7 +30,6 @@ use InvalidArgumentException;
 
 final readonly class ResolveExperimentAssignment
 {
-
     public function __construct(
         private ExperimentResolver $experimentResolver,
         private AssignmentQuery $assignmentQuery,

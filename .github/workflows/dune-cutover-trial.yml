@@ -156,21 +156,52 @@ jobs:
 
           $project = new AIArmada\Dune\Project(getcwd());
           $owners = [];
+          $invalid = [];
+          $claims = [];
           foreach ($project->sources() as $source) {
+              $path = $source['path'];
+              foreach (glob($project->root.'/'.$path.'/Features/*/feature.json') ?: [] as $manifest) {
+                  $feature = basename(dirname($manifest));
+                  $relative = $path.'/Features/'.$feature.'/feature.json';
+                  try {
+                      $data = $project->manifest($relative);
+                      foreach ($data['owns'] ?? [] as $resource => $writers) {
+                          $claims[$resource][] = ['feature' => $path.'/Features/'.$feature, 'writers' => $writers];
+                      }
+                  } catch (Throwable $error) {
+                      $invalid[$relative] = $error->getMessage();
+                  }
+              }
               try {
-                  $catalog = new AIArmada\Dune\Catalog($project, $source);
-                  echo $source['path'], ': ', count($catalog->owners), " resources\n";
+                  $catalog = new AIArmada\\Dune\\Catalog($project, $source);
+                  echo $path, ': ', count($catalog->owners), " resources\n";
                   foreach ($catalog->owners as $resource => $feature) {
-                      $owners[$resource][] = $source['path'].'/'.$feature;
+                      $owners[$resource][] = $path.'/'.$feature;
                   }
               } catch (Throwable $error) {
-                  echo $source['path'], ': ', $error->getMessage(), "\n";
+                  $invalid[$path] = $error->getMessage();
+                  echo $path, ': ', $error->getMessage(), "\n";
               }
           }
-          foreach ($owners as $resource => $claims) {
-              if (count($claims) > 1) {
-                  echo 'Duplicate resource: ', $resource, ' => ', implode(', ', $claims), "\n";
+          $duplicates = [];
+          foreach ($claims as $resource => $declarations) {
+              if (count($declarations) > 1) {
+                  $duplicates[$resource] = $declarations;
+                  echo 'Duplicate declared resource: ', $resource, ' => ', implode(', ', array_column($declarations, 'feature')), "\n";
               }
+          }
+          ksort($claims);
+          ksort($invalid);
+          ksort($duplicates);
+          file_put_contents('/tmp/dune-cutover/catalog-claims.json', json_encode([
+              'declared' => $claims,
+              'validated' => $owners,
+              'invalid' => $invalid,
+              'duplicates' => $duplicates,
+          ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
+          echo 'Declared resources: ', count($claims), '; validated resources: ', count($owners), '; invalid catalogs/manifests: ', count($invalid), '; duplicate declarations: ', count($duplicates), PHP_EOL;
+          if ($invalid !== [] || $duplicates !== []) {
+              exit(1);
           }
           PHP
       - name: Inventory and architecture diagnostics
