@@ -96,6 +96,8 @@ jobs:
           scratch=$(mktemp -d)
           trap 'rm -rf "$scratch"' EXIT
           composer create-project laravel/laravel "$scratch/template" '^13.0' --no-install --no-scripts --no-interaction --prefer-dist --no-progress
+          failures=0
+          set +e
           for mode in runtime boost dune both; do
             (
               set -euo pipefail
@@ -188,6 +190,7 @@ jobs:
               fi
               if [[ "$mode" == both ]]; then
                 rm -rf vendor
+                rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php
                 composer install --no-dev --optimize-autoloader --classmap-authoritative --no-scripts --no-interaction --prefer-dist --no-progress
                 php artisan package:discover --ansi
                 php artisan list --raw > artisan-production-commands.txt
@@ -198,7 +201,14 @@ jobs:
               fi
               echo "PASS: $mode"
             ) 2>&1 | tee "/tmp/dune-cutover/consumer-$mode.txt"
+            status=$?
+            if [[ "$status" != 0 ]]; then
+              failures=$((failures + 1))
+              echo "FAIL: $mode ($status)"
+            fi
           done
+          set -e
+          test "$failures" -eq 0
       - name: Collect remaining references
         if: always()
         run: |
