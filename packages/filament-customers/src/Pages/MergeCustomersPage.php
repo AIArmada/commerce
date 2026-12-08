@@ -111,8 +111,7 @@ final class MergeCustomersPage extends Page implements HasForms
         $gate = Gate::forUser($user);
         $gate->authorize('viewAny', Customer::class);
 
-        $query = Customer::query()
-            ->tap(fn ($query) => OwnerUiScope::apply($query))
+        $query = OwnerUiScope::apply(Customer::query())
             ->with('contactMethods');
 
         $pattern = LikeSearch::contains($search);
