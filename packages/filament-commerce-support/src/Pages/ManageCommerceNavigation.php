@@ -31,10 +31,6 @@ use UnitEnum;
 
 class ManageCommerceNavigation extends Page
 {
-    /**
-     * Reserved group key meaning "ungrouped". Never persisted as a group;
-     * sections carrying it (or an empty key) save their items with no group.
-     */
     private const UNGROUPED_KEY = '__ungrouped__';
 
     private const ICON_PATTERN = '/^(?:heroicon-[a-z]-[a-z0-9-]+)?$/';
@@ -246,11 +242,6 @@ class ManageCommerceNavigation extends Page
         ];
     }
 
-    /**
-     * Resolve a component's navigation label without invoking static methods
-     * on unregistered classes. Override keys come from persisted settings,
-     * so only panel-registered components may have methods called on them.
-     */
     private function safeNavigationLabel(string $class): string
     {
         if (
@@ -580,12 +571,6 @@ class ManageCommerceNavigation extends Page
         return $config;
     }
 
-    /**
-     * Resolve a submitted sort input: a typed value that differs from the
-     * mounted value wins (explicit user edit); untouched inputs follow drag
-     * position so reordering keeps working. Values are clamped to the form's
-     * 0–9999 range.
-     */
     private function resolveSort(mixed $submitted, mixed $mounted, int $positional): int
     {
         if (is_numeric($submitted) && ($mounted === null || (int) $submitted !== (int) $mounted)) {
