@@ -9,11 +9,13 @@ use AIArmada\Vouchers\Features\Wallet\Actions\DeleteWalletEntry;
 use AIArmada\Vouchers\Features\Wallet\Actions\RemoveVoucherFromWallet;
 use AIArmada\Vouchers\Features\Wallet\Actions\TransitionWalletTimestamp;
 use AIArmada\Vouchers\Features\Wallet\Api\DeletedVoucherWalletCleanup;
+use AIArmada\Vouchers\Features\Wallet\Api\WalletApi;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletClaim;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletEntryDeletion;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletRemoval;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletStatistics;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletTimestampTransition;
+use AIArmada\Vouchers\Features\Wallet\Queries\EloquentWalletApi;
 use AIArmada\Vouchers\Features\Wallet\Queries\ReadWalletStatistics;
 use AIArmada\Vouchers\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
@@ -28,6 +30,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(WalletRemoval::class, RemoveVoucherFromWallet::class);
         $app->bind(WalletStatistics::class, ReadWalletStatistics::class);
         $app->bind(WalletTimestampTransition::class, TransitionWalletTimestamp::class);
+        $app->bind(WalletApi::class, EloquentWalletApi::class);
     }
 
     public function boot(Application $app): void {}

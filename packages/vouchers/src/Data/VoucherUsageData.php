@@ -8,6 +8,12 @@ use DateTimeImmutable;
 
 final readonly class VoucherUsageData
 {
+    public const CHANNEL_AUTOMATIC = 'automatic';
+
+    public const CHANNEL_MANUAL = 'manual';
+
+    public const CHANNEL_API = 'api';
+
     /**
      * @param  array<string, mixed>|null  $metadata
      */
@@ -22,5 +28,13 @@ final readonly class VoucherUsageData
         public DateTimeImmutable $usedAt,
         public ?array $metadata,
         public ?string $notes,
+        public ?string $voucherCode = null,
+        public string $userIdentifier = 'N/A',
+        public ?string $cartIdentifier = null,
+        public bool $isOrderRedemption = false,
+        public bool $hasRedeemedBy = false,
+        public ?string $redeemedByName = null,
+        public ?string $redeemedByEmail = null,
+        public ?string $redeemedByOrderNumber = null,
     ) {}
 }

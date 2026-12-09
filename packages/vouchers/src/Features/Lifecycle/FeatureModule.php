@@ -30,6 +30,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherReferenceLock;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherRevocation;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherUpdater;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherUsageHistory;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherUsageRecorder;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherWalletReader;
 use AIArmada\Vouchers\Features\Lifecycle\EntryPoints\AffiliateIntegrationRegistrar;
@@ -37,6 +38,7 @@ use AIArmada\Vouchers\Features\Lifecycle\EntryPoints\Listeners\IncrementVoucherA
 use AIArmada\Vouchers\Features\Lifecycle\Extensions\VoucherAffiliateRemovalGuard;
 use AIArmada\Vouchers\Features\Lifecycle\Persistence\VoucherLookupCache;
 use AIArmada\Vouchers\Features\Lifecycle\Persistence\VoucherReferenceGuard;
+use AIArmada\Vouchers\Features\Lifecycle\Queries\EloquentLifecycleApi;
 use AIArmada\Vouchers\Features\Lifecycle\Queries\ReadVoucherCatalog;
 use AIArmada\Vouchers\Features\Lifecycle\Queries\ReadVoucherEligibility;
 use AIArmada\Vouchers\Features\Lifecycle\Queries\ReadVoucherUsageHistory;
@@ -67,6 +69,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(VoucherDepletion::class, DepleteVoucher::class);
         $app->bind(VoucherUpdater::class, UpdateVoucher::class);
         $app->bind(VoucherWalletReader::class, ReadWalletVouchers::class);
+        $app->bind(LifecycleApi::class, EloquentLifecycleApi::class);
 
         if (interface_exists(AffiliateRemovalGuard::class)) {
             $app->tag([VoucherAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
