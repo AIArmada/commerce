@@ -95,7 +95,7 @@ Modal features:
 
 ### ImpersonateAction
 
-A page action for record-based impersonation:
+A readonly factory for a native Filament page action. Bind an Eloquent authenticatable with `->record($model)`; for a non-Eloquent authenticatable, use `ImpersonateAction::make(target: $user)`:
 
 ```php
 use AIArmada\FilamentAuthz\Actions\ImpersonateAction;
@@ -120,7 +120,7 @@ use AIArmada\FilamentAuthz\Actions\LeaveImpersonationAction;
 
 // In Panel configuration
 ->userMenuItems([
-    LeaveImpersonationAction::make()->asMenuItem(),
+    LeaveImpersonationAction::asMenuItem(),
 ])
 ```
 

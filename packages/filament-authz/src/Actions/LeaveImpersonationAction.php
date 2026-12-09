@@ -10,36 +10,21 @@ use Filament\Actions\Action;
 use Filament\Navigation\MenuItem;
 use Filament\Notifications\Notification;
 
-/**
- * Action to leave impersonation and return to the original user.
- *
- * @example
- * ```php
- * use AIArmada\FilamentAuthz\Actions\LeaveImpersonationAction;
- *
- * // In your panel provider:
- * ->userMenuItems([
- *     LeaveImpersonationAction::make()->asMenuItem(),
- * ])
- * ```
- */
-class LeaveImpersonationAction extends Action
+final readonly class LeaveImpersonationAction
 {
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'leave-impersonation';
     }
 
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this->label(__('filament-authz::filament-authz.impersonate.leave'))
+        return Action::make($name ?? self::getDefaultName())
+            ->label(__('filament-authz::filament-authz.impersonate.leave'))
             ->icon('heroicon-o-arrow-left-on-rectangle')
             ->color('danger')
-            ->visible(fn (): bool => app(ImpersonationApi::class)->isImpersonating())
-            ->action(function (): void {
-                $manager = app(ImpersonationApi::class);
+            ->visible(static fn (ImpersonationApi $manager): bool => $manager->isImpersonating())
+            ->action(static function (Action $action, ImpersonationApi $manager): void {
                 $backTo = $manager->getBackTo();
 
                 if (! $manager->leave()) {
@@ -51,17 +36,17 @@ class LeaveImpersonationAction extends Action
                     return;
                 }
 
-                $this->redirect(BackToUrlSanitizer::sanitize($backTo), navigate: false);
+                $action->redirect(BackToUrlSanitizer::sanitize($backTo), navigate: false);
             });
     }
 
-    public function asMenuItem(): MenuItem
+    public static function asMenuItem(): MenuItem
     {
         return MenuItem::make()
             ->label(__('filament-authz::filament-authz.impersonate.leave'))
             ->icon('heroicon-o-arrow-left-on-rectangle')
             ->color('danger')
-            ->visible(fn (): bool => app(ImpersonationApi::class)->isImpersonating())
+            ->visible(static fn (ImpersonationApi $manager): bool => $manager->isImpersonating())
             ->postAction(route('filament-authz.impersonate.leave'));
     }
 }

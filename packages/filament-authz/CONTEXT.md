@@ -35,6 +35,8 @@ keywords:
 - If behavior or calculations change, move them to `authz` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Impersonation page and leave factories compose native Filament actions. Resolve current-session impersonation and scoped actor authorization collaborators at invocation; never retain them in the factory. The page action checks actor/target eligibility again before execution. Successful switching requires a full non-SPA redirect to a sanitized return URL. Non-Eloquent authenticatables use the explicit `target:` factory argument; the POST menu item is created via `LeaveImpersonationAction::asMenuItem()`.
+
 ## Decide fast
 - Use when: Admin UI for roles/users/impersonation.
 - Skip when: Permission resolution — see authz.

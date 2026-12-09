@@ -331,7 +331,7 @@ The action shows a modal allowing selection of which panel to redirect to after 
 
 ### Page/Header Action
 
-Add impersonation as a page action:
+Add impersonation as a native Filament page action. Non-Eloquent authenticatable targets must be passed as `ImpersonateAction::make(target: $user)`.
 
 ```php
 use AIArmada\FilamentAuthz\Actions\ImpersonateAction;

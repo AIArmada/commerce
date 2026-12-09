@@ -165,23 +165,16 @@ describe('page impersonate action', function (): void {
         $this->actingAs($actor);
         request()->headers->set('referer', '/admin');
 
-        // Action::redirect() requires a Livewire host, so capture it.
-        $action = Mockery::mock(ImpersonateAction::class)->makePartial();
-        $targetProperty = new ReflectionProperty(ImpersonateAction::class, 'targetRecord');
-        $targetProperty->setAccessible(true);
-        $targetProperty->setValue($action, $target);
-
+        $livewire = Mockery::mock(LivewireComponent::class);
         $redirected = null;
-        $action->shouldReceive('redirect')->withAnyArgs()->andReturnUsing(
+        $livewire->shouldReceive('redirect')->once()->with('/admin', false)->andReturnUsing(
             function (string $url) use (&$redirected): void {
                 $redirected = $url;
             }
         );
+        $action = ImpersonateAction::make()->record($target)->livewire($livewire);
 
-        $method = new ReflectionMethod(ImpersonateAction::class, 'impersonate');
-        $method->setAccessible(true);
-
-        expect($method->invoke($action))->toBeTrue()
+        expect($action->evaluate($action->getActionFunction()))->toBeTrue()
             ->and($redirected)->toBe('/admin')
             ->and(session(ImpersonateManager::SESSION_IMPERSONATOR_ID))->toBe($actor->getAuthIdentifier())
             ->and(Auth::guard('web')->id())->toBe($target->getAuthIdentifier());
@@ -209,10 +202,7 @@ describe('page impersonate action', function (): void {
         request()->headers->set('referer', '/admin');
 
         $action = ImpersonateAction::make()->record($target);
-        $method = new ReflectionMethod(ImpersonateAction::class, 'impersonate');
-        $method->setAccessible(true);
-
-        expect($method->invoke($action))->toBeFalse()
+        expect($action->evaluate($action->getActionFunction()))->toBeFalse()
             ->and(session()->has(ImpersonateManager::SESSION_IMPERSONATOR_ID))->toBeFalse()
             ->and(sent_filament_notifications())->not->toBeEmpty();
     });
@@ -225,10 +215,7 @@ describe('page impersonate action', function (): void {
         ]);
 
         $action = ImpersonateAction::make()->record($target);
-        $method = new ReflectionMethod(ImpersonateAction::class, 'impersonate');
-        $method->setAccessible(true);
-
-        expect($method->invoke($action))->toBeFalse();
+        expect($action->evaluate($action->getActionFunction()))->toBeFalse();
     });
 });
 

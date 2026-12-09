@@ -8,45 +8,29 @@ use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
 use AIArmada\Authz\Features\Impersonation\Support\BackToUrlSanitizer;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\FilamentAuthz\Support\ImpersonationActorAuth;
-use Closure;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Page action to impersonate a user.
- *
- * Use this action in a Filament resource page (EditRecord, ViewRecord).
- *
- * @example
- * ```php
- * use AIArmada\FilamentAuthz\Actions\ImpersonateAction;
- *
- * protected function getHeaderActions(): array
- * {
- *     return [
- *         ImpersonateAction::make()
- *             ->record($this->getRecord()),
- *     ];
- * }
- * ```
- */
-class ImpersonateAction extends Action
+final readonly class ImpersonateAction
 {
-    protected ?Authenticatable $targetRecord = null;
-
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'impersonate';
     }
 
-    protected function setUp(): void
+    public static function make(?string $name = null, ?Authenticatable $target = null): Action
     {
-        parent::setUp();
+        $action = Action::make($name ?? self::getDefaultName());
 
-        $this->label('')
+        if ($target instanceof Model) {
+            $action->record($target);
+            $target = null;
+        }
+
+        return $action->label('')
             ->tooltip(__('filament-authz::filament-authz.impersonate.action'))
             ->icon('heroicon-o-identification')
             ->color('warning')
@@ -55,34 +39,24 @@ class ImpersonateAction extends Action
             ->modalHeading(__('filament-authz::filament-authz.impersonate.modal_heading'))
             ->modalDescription(__('filament-authz::filament-authz.impersonate.modal_description'))
             ->modalSubmitActionLabel(__('filament-authz::filament-authz.impersonate.confirm'))
-            ->visible(fn (): bool => $this->canImpersonate())
-            ->action(fn () => $this->impersonate());
+            ->visible(static fn (Action $action, ImpersonationApi $manager, ImpersonationActorAuth $actorAuth): bool => self::canImpersonate(self::targetUser($action, $target), $manager, $actorAuth))
+            ->action(static fn (Action $action, ImpersonationApi $manager, ImpersonationActorAuth $actorAuth): bool => self::impersonate($action, self::targetUser($action, $target), $manager, $actorAuth));
     }
 
-    /**
-     * @param  Model|Authenticatable|array<string, mixed>|Closure|string|null  $record
-     */
-    public function record(Model | Authenticatable | array | Closure | string | null $record): static
+    private static function targetUser(Action $action, ?Authenticatable $target): ?Authenticatable
     {
-        $this->targetRecord = $record instanceof Authenticatable ? $record : null;
+        $record = $target ?? $action->getRecord();
 
-        return parent::record($record instanceof Authenticatable && ! $record instanceof Model ? null : $record);
+        return $record instanceof Authenticatable ? $record : null;
     }
 
-    protected function getTargetUser(): ?Authenticatable
-    {
-        return $this->targetRecord;
-    }
-
-    protected function canImpersonate(): bool
+    private static function canImpersonate(?Authenticatable $targetUser, ImpersonationApi $manager, ImpersonationActorAuth $actorAuth): bool
     {
         if (! config('filament-authz.impersonate.enabled', true)) {
             return false;
         }
 
         $currentUser = Filament::auth()->user();
-        $targetUser = $this->getTargetUser();
-        $manager = app(ImpersonationApi::class);
 
         if ($currentUser === null || $targetUser === null) {
             return false;
@@ -100,20 +74,16 @@ class ImpersonateAction extends Action
             return false;
         }
 
-        if (! $this->isActorAuthorizedToImpersonate($currentUser)) {
+        if (! self::isActorAuthorizedToImpersonate($currentUser, $actorAuth)) {
             return false;
         }
 
         return $manager->canAccessTarget($targetUser);
     }
 
-    /**
-     * Verify the acting user has permission to perform impersonation.
-     * Called both from canImpersonate() (visibility) and impersonate() (execution).
-     */
-    private function isActorAuthorizedToImpersonate(Authenticatable $actor): bool
+    private static function isActorAuthorizedToImpersonate(Authenticatable $actor, ImpersonationActorAuth $actorAuth): bool
     {
-        return app(ImpersonationActorAuth::class)->isAuthorized($actor, function () use ($actor): bool {
+        return $actorAuth->isAuthorized($actor, function () use ($actor): bool {
             if (method_exists($actor, 'canImpersonate')) {
                 return (bool) $actor->canImpersonate();
             }
@@ -128,18 +98,10 @@ class ImpersonateAction extends Action
         });
     }
 
-    /**
-     * Impersonate the target user.
-     *
-     * Returns true to signal to Filament that the action completed successfully
-     * and should not continue processing (which would trigger another Livewire request).
-     */
-    protected function impersonate(): bool
+    private static function impersonate(Action $action, ?Authenticatable $targetUser, ImpersonationApi $manager, ImpersonationActorAuth $actorAuth): bool
     {
         $currentUser = Filament::auth()->user();
-        $targetUser = $this->getTargetUser();
         $guard = config('authz.impersonate.guard', 'web');
-        $manager = app(ImpersonationApi::class);
 
         if ($currentUser === null || $targetUser === null) {
             return false;
@@ -153,7 +115,7 @@ class ImpersonateAction extends Action
             return false;
         }
 
-        if (! $this->isActorAuthorizedToImpersonate($currentUser)) {
+        if (! self::isActorAuthorizedToImpersonate($currentUser, $actorAuth)) {
             return false;
         }
 
@@ -164,19 +126,17 @@ class ImpersonateAction extends Action
         $backTo = request()->header('referer') ?? Filament::getUrl();
 
         if (! $manager->take($currentUser, $targetUser, $guard, $backTo)) {
-            $this->notifyImpersonationFailed();
+            self::notifyImpersonationFailed();
 
             return false;
         }
 
-        // take() rotates the session id and CSRF token, so a full redirect is
-        // required — otherwise subsequent Livewire requests fail with a 419.
-        $this->redirect(BackToUrlSanitizer::sanitize($backTo), navigate: false);
+        $action->redirect(BackToUrlSanitizer::sanitize($backTo), navigate: false);
 
         return true;
     }
 
-    private function notifyImpersonationFailed(): void
+    private static function notifyImpersonationFailed(): void
     {
         Notification::make()
             ->danger()
