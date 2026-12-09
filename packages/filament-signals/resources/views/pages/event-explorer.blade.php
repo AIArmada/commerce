@@ -51,6 +51,19 @@
     </x-filament::section>
     @if ($this->comparePreviousPeriod)
         @php($previous = $this->getResult(true))
+        @php($comparison = $this->comparison($result, $previous))
+        @if ($comparison !== null)
+            <x-filament::section heading="Observed change">
+                <p class="text-sm">Net change: <strong>{{ $comparison['delta'] > 0 ? '+' : '' }}{{ $comparison['delta'] }}</strong></p>
+                <p class="mt-2 text-xs text-gray-500">Largest observed contributions to the change, not inferred causes. Values use the selected metric's units.</p>
+                @foreach ($comparison['drivers'] as $driver)
+                    <div class="mt-2 flex justify-between gap-4 text-sm">
+                        <span>@forelse ($driver['dimensions'] as $dimension => $value){{ $dimension }}: {{ $value ?? 'Unknown' }} @empty All matching events @endforelse</span>
+                        <span class="tabular-nums">{{ $driver['previous'] }} → {{ $driver['current'] }} ({{ $driver['delta'] > 0 ? '+' : '' }}{{ $driver['delta'] }})</span>
+                    </div>
+                @endforeach
+            </x-filament::section>
+        @endif
         <x-filament::section heading="Previous equal-length calendar period">
             @if (isset($previous['error']))
                 <p role="alert">{{ $previous['error'] }}</p>
