@@ -15,6 +15,7 @@ use AIArmada\Inventory\Features\Stock\Api\ReorderStock;
 use AIArmada\Inventory\Features\Stock\Api\ReservationStock;
 use AIArmada\Inventory\Features\Stock\Api\RestoreOrderStock;
 use AIArmada\Inventory\Features\Stock\Api\ShipOrderStock;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Stock\Api\StockAvailability;
 use AIArmada\Inventory\Features\Stock\Api\StockBalances;
 use AIArmada\Inventory\Features\Stock\Api\StockExportRows;
@@ -24,6 +25,7 @@ use AIArmada\Inventory\Features\Stock\Api\StockKpiMetrics;
 use AIArmada\Inventory\Features\Stock\Persistence\ReservationStockStore;
 use AIArmada\Inventory\Features\Stock\Queries\AllocationCandidatesQuery;
 use AIArmada\Inventory\Features\Stock\Queries\DeductionCandidatesQuery;
+use AIArmada\Inventory\Features\Stock\Queries\EloquentStockApi;
 use AIArmada\Inventory\Features\Stock\Queries\FulfillmentLocationService;
 use AIArmada\Inventory\Features\Stock\Queries\InventoryStockQuery;
 use AIArmada\Inventory\Features\Stock\Queries\LocationOwnerBatchQuery;
@@ -67,6 +69,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(StockHealth::class, StockHealthQuery::class);
         $app->singleton(StockIdentity::class, StockIdentityQuery::class);
         $app->singleton(StockKpiMetrics::class, StockKpiMetricsQuery::class);
+        $app->bind(StockApi::class, EloquentStockApi::class);
     }
 
     public function boot(Application $app): void {}

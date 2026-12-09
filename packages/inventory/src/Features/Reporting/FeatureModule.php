@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Reporting;
 
 use AIArmada\Inventory\Features\Reporting\Actions\ExportService;
+use AIArmada\Inventory\Features\Reporting\Api\ReportingApi;
+use AIArmada\Inventory\Features\Reporting\Queries\EloquentReportingApi;
 use AIArmada\Inventory\Features\Reporting\Queries\InventoryKpiService;
 use AIArmada\Inventory\Features\Reporting\Queries\InventoryReconciliationReport;
 use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
@@ -16,6 +18,7 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->singleton(ExportService::class);
         $app->singleton(InventoryKpiService::class);
+        $app->bind(ReportingApi::class, EloquentReportingApi::class);
         $app->singleton(InventoryReconciliationReport::class);
     }
 

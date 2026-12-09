@@ -19,6 +19,7 @@ use AIArmada\Inventory\Features\Reservations\Api\CartStockAllocation;
 use AIArmada\Inventory\Features\Reservations\Api\CartStockReservations;
 use AIArmada\Inventory\Features\Reservations\Api\CartStockValidation;
 use AIArmada\Inventory\Features\Reservations\Api\ReservationReconciliation;
+use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Cart\CartManagerWithInventory;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\CommitInventoryOnPayment;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\DeductInventoryFromOrder;
@@ -29,6 +30,7 @@ use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationServ
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\ActiveAllocationCountQuery;
 use AIArmada\Inventory\Features\Reservations\Queries\CartStockValidationQuery;
+use AIArmada\Inventory\Features\Reservations\Queries\EloquentReservationsApi;
 use AIArmada\Inventory\Features\Reservations\Queries\ReservationReconciliationQuery;
 use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Orders\Events\InventoryDeductionRequired;
@@ -50,6 +52,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(CheckoutReservationService::class);
         $app->bind(CheckoutReservationServiceInterface::class, CheckoutReservationService::class);
         $app->bind(BatchReservationInvalidator::class, InvalidateBatchReservations::class);
+        $app->bind(ReservationsApi::class, EloquentReservationsApi::class);
     }
 
     public function boot(Application $app): void
