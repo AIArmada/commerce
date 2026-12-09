@@ -13,7 +13,7 @@ interface DailyTelemetryRead
 
     public function forHour(CarbonImmutable $hour, string $propertyId): DailyTelemetry;
 
-    /** @return array{timezone: string, cutoff: CarbonImmutable} */
+    /** @return array{timezone: string, cutoff: CarbonImmutable, prunedBefore: CarbonImmutable|null} */
     public function lockProjectionProperty(string $propertyId): array;
 
     /** @return iterable<DailyTelemetry> */

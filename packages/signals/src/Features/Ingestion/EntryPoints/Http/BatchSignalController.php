@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\EntryPoints\Http;
 
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,6 +60,8 @@ final readonly class BatchSignalController
                 $receipts[] = ['index' => $index, ...$this->acceptance->accept($property, $payload, $trusted)];
             } catch (SignalConsentDenied) {
                 $receipts[] = ['index' => $index, 'status' => 'rejected', 'code' => 'consent_denied'];
+            } catch (SignalRetentionExpired) {
+                $receipts[] = ['index' => $index, 'status' => 'rejected', 'code' => 'retention_expired'];
             } catch (ValidationException | InvalidArgumentException) {
                 $receipts[] = ['index' => $index, 'status' => 'rejected', 'code' => 'invalid_event'];
             }

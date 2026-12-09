@@ -71,6 +71,7 @@ final readonly class AcceptSignalInbox
                 return ['receipt_id' => null, 'event_id' => $existing->id, 'status' => 'processed', 'duplicate' => true];
             }
 
+            CrossTenantQuery::assertOpenEvent($property, $prepared['occurredAt']);
             $safe = PrepareSignalEvent::restrict($prepared['payload'], $grant);
             $safe = array_intersect_key($safe, array_flip([
                 'event_name', 'event_category', 'external_id', 'anonymous_id', 'email', 'traits',

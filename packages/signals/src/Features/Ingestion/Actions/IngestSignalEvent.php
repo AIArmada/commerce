@@ -97,6 +97,7 @@ final readonly class IngestSignalEvent
                     }
                 }
 
+                CrossTenantQuery::assertOpenEvent($trackedProperty, $occurredAt);
                 $payload = PrepareSignalEvent::restrict($payload, $grant);
                 $properties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
                 $properties = $properties === [] ? null : $properties;

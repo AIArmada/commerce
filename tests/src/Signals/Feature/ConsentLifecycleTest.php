@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
+use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 
@@ -115,6 +116,8 @@ it('prunes bounded expired raw events repeatably without touching recent records
     $ingest->handle($property, $payload, false);
 
     $prune = app(PruneSignalTelemetry::class);
+    expect($prune->run(1))->toBe(0);
+    app(ProcessSignalProjections::class)->run();
     expect($prune->run(1))->toBe(1)
         ->and($prune->run(1))->toBe(1)
         ->and($prune->run(1))->toBe(0)

@@ -30,7 +30,8 @@
     ],
     "table:signal_tracked_properties": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ResolveTrackedProperty",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\AdministerTrackedProperty"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\AdministerTrackedProperty",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry"
     ],
     "table:signal_interaction_rules": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",

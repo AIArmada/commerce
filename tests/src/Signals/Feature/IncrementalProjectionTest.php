@@ -3,14 +3,19 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Signals\Exceptions\SignalRetentionExpired;
+use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
+use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadIngestionHealth;
+use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
+use Carbon\CarbonImmutable;
 
 uses(SignalsTestCase::class);
 
@@ -41,4 +46,34 @@ it('refreshes only newly accepted local days and UTC hours, including a session 
         ->and($second['items'])->toHaveCount(1)
         ->and($first['items'][0]['id'])->not->toBe($second['items'][0]['id'])
         ->and($second['next'])->toBeNull();
+});
+
+it('finalizes historical rollups before raw pruning and rejects observations that would reopen them', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Finalized', 'slug' => 'finalized', 'timezone' => 'Asia/Kuala_Lumpur', 'currency' => 'MYR']);
+    $old = CarbonImmutable::now()->subDays(100);
+    $payload = ['event_name' => 'custom.finalized', 'occurred_at' => $old->toISOString()];
+    $ingest = app(IngestSignalEvent::class);
+    $ingest->handle($property, $payload + ['idempotency_key' => 'old-a'], false);
+    $ingest->handle($property, $payload + ['idempotency_key' => 'old-b'], false);
+
+    $prune = app(PruneSignalTelemetry::class);
+    expect($prune->run(1))->toBe(0);
+    app(ProcessSignalProjections::class)->run();
+
+    $day = $old->setTimezone($property->timezone)->toDateString();
+    expect(SignalDailyMetric::query()->where('date', $day)->sole()->events)->toBe(2)
+        ->and($prune->run(1))->toBe(1)
+        ->and($property->fresh()->raw_pruned_before)->not->toBeNull()
+        ->and($property->events()->count())->toBe(1)
+        ->and(fn () => $ingest->handle($property, $payload + ['idempotency_key' => 'old-c'], false))->toThrow(SignalRetentionExpired::class)
+        ->and(fn () => app(AcceptSignalInbox::class)->accept($property, $payload + ['idempotency_key' => 'old-d'], false))->toThrow(SignalRetentionExpired::class)
+        ->and(fn () => app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::parse($day), $property->id))->toThrow(SignalRetentionExpired::class)
+        ->and($prune->run(1))->toBe(1);
+
+    $ingest->handle($property, ['event_name' => 'custom.current', 'idempotency_key' => 'current'], false);
+    app(ProcessSignalProjections::class)->run();
+
+    expect(SignalDailyMetric::query()->where('date', $day)->sole()->events)->toBe(2)
+        ->and(SignalHourlyMetric::query()->sum('events'))->toBe(3)
+        ->and($property->events()->count())->toBe(1);
 });

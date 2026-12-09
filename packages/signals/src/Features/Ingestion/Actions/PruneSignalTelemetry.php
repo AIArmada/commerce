@@ -13,6 +13,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\PruneRollups;
+use AIArmada\Signals\Support\ProjectionWindow;
 use AIArmada\Signals\Support\RetentionPolicy;
 use Carbon\CarbonImmutable;
 
@@ -40,7 +41,7 @@ final readonly class PruneSignalTelemetry
         $cutoff = fn (string $kind): CarbonImmutable => $now->subDays(RetentionPolicy::days($kind, $property->owner_type, $property->owner_id, $property->settings));
 
         $count = $property->getConnection()->transaction(function () use ($property, $cutoff, $limit, $now): int {
-            TrackedProperty::query()->forOwner()->whereKey($property->id)->lockForUpdate()->firstOrFail();
+            $locked = TrackedProperty::query()->forOwner()->whereKey($property->id)->lockForUpdate()->firstOrFail();
             $events = SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id);
             $sessions = SignalSession::query()->forOwner()->where('tracked_property_id', $property->id);
             $identities = SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id);
@@ -72,14 +73,34 @@ final readonly class PruneSignalTelemetry
             ]);
 
             $expired = (clone $events)->where('occurred_at', '<', $cutoff('events'));
-            $ids = (clone $expired)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
-            $count += $expired->whereIn('id', $ids)->delete();
-
             $expiredSessions = (clone $sessions)->where('started_at', '<', $cutoff('sessions'))
                 ->where(fn ($query) => $query->whereNull('ended_at')->orWhere('ended_at', '<', $cutoff('sessions')))
                 ->whereDoesntHave('events');
-            $ids = (clone $expiredSessions)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
-            $count += $expiredSessions->whereIn('id', $ids)->delete();
+
+            $watermark = $locked->raw_pruned_before;
+
+            foreach (['events' => $expired, 'sessions' => $expiredSessions] as $kind => $query) {
+                $boundary = ProjectionWindow::affectedBefore($cutoff($kind), $locked->timezone);
+                $pendingInbox = SignalInbox::query()->forOwner()->where('tracked_property_id', $locked->id)
+                    ->where('status', 'pending')
+                    ->whereRaw("CAST(payload->>'occurred_at' AS timestamptz) < ?", [$boundary])->exists();
+
+                if ($pendingInbox || $this->rollups->hasPendingBefore($locked->id, $boundary)) {
+                    continue;
+                }
+
+                $ids = (clone $query)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+                $removed = $query->whereIn('id', $ids)->delete();
+                $count += $removed;
+
+                if ($removed > 0 && ($watermark === null || $cutoff($kind)->greaterThan($watermark))) {
+                    $watermark = $cutoff($kind);
+                }
+            }
+
+            if ($watermark !== null && ($locked->raw_pruned_before === null || $watermark->greaterThan($locked->raw_pruned_before))) {
+                TrackedProperty::query()->forOwner()->whereKey($locked->id)->update(['raw_pruned_before' => $watermark->utc()]);
+            }
 
             $expiredIdentities = (clone $identities)->where('last_seen_at', '<', $cutoff('identities'))
                 ->whereDoesntHave('events')->whereDoesntHave('sessions');

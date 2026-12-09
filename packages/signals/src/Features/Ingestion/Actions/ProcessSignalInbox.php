@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -96,6 +97,10 @@ final readonly class ProcessSignalInbox
                 $event = $this->ingest->handle($property, $row->payload, $row->ingestion_source === SignalEvent::INGESTION_SOURCE_TRUSTED, new ConsentProof($row->consent_id, $row->consent_revision));
             } catch (SignalConsentDenied) {
                 $this->finish($row, 'discarded', null, 'consent_unavailable');
+
+                return 'discarded';
+            } catch (SignalRetentionExpired) {
+                $this->finish($row, 'discarded', null, 'retention_expired');
 
                 return 'discarded';
             } catch (InvalidArgumentException) {

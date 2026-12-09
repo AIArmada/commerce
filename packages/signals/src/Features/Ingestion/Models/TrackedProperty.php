@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Signals\Features\Ingestion\Actions\CleanUpTrackedProperty;
 use AIArmada\Signals\Support\SignalCurrency;
+use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -34,6 +35,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string $currency
  * @property bool $is_active
  * @property array<string, mixed>|null $settings
+ * @property CarbonImmutable|null $raw_pruned_before
  * @property-read Collection<int, SignalIdentity> $identities
  * @property-read Collection<int, SignalSession> $sessions
  * @property-read Collection<int, SignalEvent> $events
@@ -92,6 +94,7 @@ final class TrackedProperty extends Model implements Auditable
     protected $casts = [
         'is_active' => 'boolean',
         'settings' => 'array',
+        'raw_pruned_before' => 'immutable_datetime',
     ];
 
     public function getTable(): string

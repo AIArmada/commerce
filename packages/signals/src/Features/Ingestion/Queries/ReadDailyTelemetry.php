@@ -6,11 +6,13 @@ namespace AIArmada\Signals\Features\Ingestion\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Support\ProjectionWindow;
 use AIArmada\Signals\Support\RetentionPolicy;
 use AIArmada\Signals\Support\SignalCurrency;
 use Carbon\CarbonImmutable;
@@ -23,12 +25,20 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
     {
         $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->sharedLock()->firstOrFail();
 
+        if (! ProjectionWindow::isOpen(CarbonImmutable::parse($date->toDateString(), $property->timezone)->startOfDay(), $property->raw_pruned_before)) {
+            throw new SignalRetentionExpired;
+        }
+
         return $this->readChunk($date, collect([$property]))[0];
     }
 
     public function forHour(CarbonImmutable $hour, string $propertyId): DailyTelemetry
     {
         $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->firstOrFail();
+
+        if (! ProjectionWindow::isOpen($hour->utc()->startOfHour(), $property->raw_pruned_before)) {
+            throw new SignalRetentionExpired;
+        }
 
         return $this->readChunk($hour->utc()->startOfHour(), collect([$property]), hourly: true)[0];
     }
@@ -38,7 +48,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->sharedLock()->firstOrFail();
         $this->lockProperties(collect([$property]));
 
-        return ['timezone' => $property->timezone, 'cutoff' => CarbonImmutable::now()->subDays(RetentionPolicy::days('rollups', $property->owner_type, $property->owner_id, $property->settings))];
+        return ['timezone' => $property->timezone, 'cutoff' => CarbonImmutable::now()->subDays(RetentionPolicy::days('rollups', $property->owner_type, $property->owner_id, $property->settings)), 'prunedBefore' => $property->raw_pruned_before];
     }
 
     public function forRange(CarbonImmutable $from, CarbonImmutable $to): iterable
@@ -48,7 +58,11 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
 
         foreach (TrackedProperty::query()->forOwner()->sharedLock()->lazyById(100)->chunk(100) as $properties) {
             for ($date = $from; $date->lte($to); $date = $date->addDay()) {
-                yield from $this->readChunk($date, $properties->collect()->values());
+                $open = $properties->collect()->filter(static fn (TrackedProperty $property): bool => ProjectionWindow::isOpen(CarbonImmutable::parse($date->toDateString(), $property->timezone)->startOfDay(), $property->raw_pruned_before))->values();
+
+                if ($open->isNotEmpty()) {
+                    yield from $this->readChunk($date, $open);
+                }
             }
         }
     }

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Queries;
 
+use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Support\ProjectionWindow;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -19,6 +22,17 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class CrossTenantQuery
 {
+    public static function assertOpenEvent(TrackedProperty $property, CarbonImmutable $occurredAt): void
+    {
+        $current = TrackedProperty::query()->withoutOwnerScope()->whereKey($property->id)
+            ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id)
+            ->sharedLock()->firstOrFail();
+
+        if (! ProjectionWindow::eventIsOpen($occurredAt, $current->timezone, $current->raw_pruned_before)) {
+            throw new SignalRetentionExpired;
+        }
+    }
+
     public static function lockEventKey(TrackedProperty $property, string $source, string $key, bool $wait = true): bool
     {
         $identity = json_encode(['signals:event', $property->id, $source, $key], JSON_THROW_ON_ERROR);

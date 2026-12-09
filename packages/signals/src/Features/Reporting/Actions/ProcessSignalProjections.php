@@ -6,6 +6,7 @@ namespace AIArmada\Signals\Features\Reporting\Actions;
 
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetryRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
+use AIArmada\Signals\Support\ProjectionWindow;
 
 final readonly class ProcessSignalProjections
 {
@@ -20,7 +21,7 @@ final readonly class ProcessSignalProjections
 
         foreach ($rows->groupBy('tracked_property_id') as $propertyId => $candidates) {
             $result = (new SignalProjectionWork)->getConnection()->transaction(function () use ($propertyId, $candidates): array {
-                ['timezone' => $timezone, 'cutoff' => $cutoff] = $this->telemetry->lockProjectionProperty((string) $propertyId);
+                ['timezone' => $timezone, 'cutoff' => $cutoff, 'prunedBefore' => $prunedBefore] = $this->telemetry->lockProjectionProperty((string) $propertyId);
                 $work = SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $propertyId)
                     ->whereKey($candidates->modelKeys())->orderBy('id')->lock('FOR UPDATE SKIP LOCKED')->get();
                 $days = [];
@@ -32,13 +33,13 @@ final readonly class ProcessSignalProjections
                             continue;
                         }
 
-                        $day = $at->setTimezone($timezone)->startOfDay();
+                        $day = ProjectionWindow::day($at, $timezone);
                         $hour = $at->utc()->startOfHour();
-                        if ($day->toDateString() >= $cutoff->setTimezone($timezone)->toDateString()) {
+                        if ($day->toDateString() >= $cutoff->setTimezone($timezone)->toDateString() && ProjectionWindow::isOpen($day, $prunedBefore)) {
                             $days[$day->toDateString()] = $day;
                         }
 
-                        if ($hour->greaterThanOrEqualTo($cutoff)) {
+                        if ($hour->greaterThanOrEqualTo($cutoff) && ProjectionWindow::isOpen($hour, $prunedBefore)) {
                             $hours[$hour->toIso8601String()] = $hour;
                         }
                     }

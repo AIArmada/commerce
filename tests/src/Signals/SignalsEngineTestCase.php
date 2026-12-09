@@ -219,6 +219,7 @@ abstract class SignalsEngineTestCase extends Orchestra
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalInbox)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalConsent)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasColumn($eventsTable, 'consent_id')
+                || ! Schema::connection($this->engineConnection)->hasColumn((new TrackedProperty)->getTable(), 'raw_pruned_before')
                 || ! Schema::connection($this->engineConnection)->hasTable('activity_log')) {
                 $this->artisan('migrate:fresh', [
                     '--database' => $this->engineConnection,

@@ -7,10 +7,18 @@ namespace AIArmada\Signals\Features\Reporting\Actions;
 use AIArmada\Signals\Features\Reporting\Api\PruneRollups;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
+use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use Carbon\CarbonImmutable;
 
 final readonly class PruneDailyMetrics implements PruneRollups
 {
+    public function hasPendingBefore(string $propertyId, CarbonImmutable $boundary): bool
+    {
+        return SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $propertyId)
+            ->where(fn ($query) => $query->where('occurred_at', '<', $boundary)->orWhere('session_started_at', '<', $boundary))
+            ->exists();
+    }
+
     public function prune(string $propertyId, CarbonImmutable $cutoff, int $limit): int
     {
         return (new SignalDailyMetric)->getConnection()->transaction(function () use ($propertyId, $cutoff, $limit): int {
