@@ -4,24 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSavedSignalReportState;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
-use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
-use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
-use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Support\Icons\Heroicon;
-use Livewire\Attributes\Url;
 
 final class RetentionReport extends ReportPage
 {
-    use InteractsWithSavedSignalReportState;
-
-    #[Url]
-    public string $savedReportId = '';
-
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedUsers;
 
     protected static ?string $navigationLabel = 'Retention';
@@ -39,12 +27,6 @@ final class RetentionReport extends ReportPage
 
     /** @var list<string|null> */
     private array $reportCacheParameters = [];
-
-    public function mount(): void
-    {
-        $this->initializeDefaultDateRange();
-        $this->sanitizeSavedReportState();
-    }
 
     /**
      * @return array{summary: array{cohorts:int,identities:int,mode:string,return_event_name:string|null,windows:list<array{days:int,eligible:int,retained:int,retention_rate:float|null}>}, rows: list<array{cohort_date:string,cohort_size:int,windows:list<array{days:int,eligible:int,retained:int,retention_rate:float|null}>}>}
@@ -97,31 +79,5 @@ final class RetentionReport extends ReportPage
     public function getRows(): array
     {
         return $this->report()['rows'];
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            ...$this->getDateRangeHeaderActions(
-                app(TelemetryRead::class)->propertyOptions(),
-                app(SegmentOptions::class)->getSegmentOptions(),
-            ),
-            Action::make('savedRetention')
-                ->label('Saved Retention')
-                ->schema([
-                    Select::make('savedReportId')
-                        ->label('Saved Report')
-                        ->options(app(ReportConfiguration::class)->savedReportOptions('retention'))
-                        ->searchable()
-                        ->preload(),
-                ])
-                ->fillForm([
-                    'savedReportId' => $this->savedReportId,
-                ])
-                ->action(function (array $data): void {
-                    $this->savedReportId = (string) ($data['savedReportId'] ?? '');
-                    $this->sanitizeSavedReportState();
-                }),
-        ];
     }
 }

@@ -5,22 +5,70 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns;
 
 use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
+use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Support\Icons\Heroicon;
 
 trait InteractsWithSavedSignalReportState
 {
     abstract protected function savedReportType(): string;
 
-    protected function sanitizeSavedReportState(): void
+    protected function initializeSavedReportState(): void
     {
-        /** @var string $savedReportId */
-        $savedReportId = $this->savedReportId;
+        $this->applySavedReportState(overwrite: false);
+    }
 
-        $this->savedReportId = app(SignalsReportStateSanitizer::class)
-            ->sanitizeSavedReportId($savedReportId, $this->savedReportType());
+    protected function savedReportHeaderAction(): Action
+    {
+        return Action::make('savedReport')
+            ->label('Saved Report')
+            ->icon(Heroicon::OutlinedBookmarkSquare)
+            ->schema([
+                Select::make('savedReportId')
+                    ->label('Saved Report')
+                    ->options(app(ReportConfiguration::class)->savedReportOptions($this->savedReportType()))
+                    ->searchable()
+                    ->preload(),
+            ])
+            ->fillForm(['savedReportId' => $this->savedReportId])
+            ->action(function (array $data): void {
+                $this->savedReportId = is_string($data['savedReportId'] ?? null) ? $data['savedReportId'] : '';
+                $this->updatedSavedReportId();
+            });
     }
 
     public function updatedSavedReportId(): void
     {
-        $this->sanitizeSavedReportState();
+        $this->applySavedReportState(overwrite: true);
+        $this->initializeDefaultDateRange();
+    }
+
+    private function applySavedReportState(bool $overwrite): void
+    {
+        $this->savedReportId = app(SignalsReportStateSanitizer::class)
+            ->sanitizeSavedReportId($this->savedReportId, $this->savedReportType());
+
+        $savedReport = app(ReportConfiguration::class)->savedReport($this->savedReportType(), $this->savedReportId);
+
+        if ($savedReport === null) {
+            return;
+        }
+
+        if ($overwrite || $this->trackedPropertyId === '') {
+            $this->trackedPropertyId = $savedReport->trackedPropertyId ?? '';
+        }
+
+        if ($overwrite || $this->signalSegmentId === '') {
+            $this->signalSegmentId = $savedReport->segmentId ?? '';
+        }
+
+        if ($overwrite || $this->dateFrom === '') {
+            $this->dateFrom = $savedReport->filters['date_from'] ?? $this->dateFrom;
+        }
+
+        if ($overwrite || $this->dateTo === '') {
+            $this->dateTo = $savedReport->filters['date_to'] ?? $this->dateTo;
+        }
     }
 }

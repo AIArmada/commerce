@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
-use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -28,6 +26,11 @@ final class LiveActivityReport extends ReportPage implements HasTable
     protected static ?string $slug = 'signals/live-activity';
 
     protected string $view = 'filament-signals::pages.live-activity-report';
+
+    protected function savedReportType(): string
+    {
+        return 'live_activity';
+    }
 
     public static function getNavigationSort(): int
     {
@@ -147,13 +150,5 @@ final class LiveActivityReport extends ReportPage implements HasTable
             ])
             ->emptyStateHeading('No live activity recorded yet')
             ->emptyStateDescription('Recent events will appear here as soon as Signals starts capturing traffic and outcomes.');
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return $this->getDateRangeHeaderActions(
-            app(TelemetryRead::class)->propertyOptions(),
-            app(SegmentOptions::class)->getSegmentOptions(),
-        );
     }
 }

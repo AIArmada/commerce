@@ -4,29 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSavedSignalReportState;
 use AIArmada\Signals\Features\Ingestion\Api\JourneyReportRead;
-use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
-use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
-use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Livewire\Attributes\Url;
 
 final class JourneyReport extends ReportPage implements HasTable
 {
-    use InteractsWithSavedSignalReportState;
     use InteractsWithTable;
-
-    #[Url]
-    public string $savedReportId = '';
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
 
@@ -37,12 +26,6 @@ final class JourneyReport extends ReportPage implements HasTable
     protected static ?string $slug = 'signals/journeys';
 
     protected string $view = 'filament-signals::pages.journey-report';
-
-    public function mount(): void
-    {
-        $this->initializeDefaultDateRange();
-        $this->sanitizeSavedReportState();
-    }
 
     protected function savedReportType(): string
     {
@@ -118,31 +101,5 @@ final class JourneyReport extends ReportPage implements HasTable
             ])
             ->emptyStateHeading('No journeys recorded yet')
             ->emptyStateDescription('Entry and exit paths will appear here once sessions start collecting navigation data.');
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            ...$this->getDateRangeHeaderActions(
-                app(TelemetryRead::class)->propertyOptions(),
-                app(SegmentOptions::class)->getSegmentOptions(),
-            ),
-            Action::make('savedJourney')
-                ->label('Saved Journey')
-                ->schema([
-                    Select::make('savedReportId')
-                        ->label('Saved Report')
-                        ->options(app(ReportConfiguration::class)->savedReportOptions('journeys'))
-                        ->searchable()
-                        ->preload(),
-                ])
-                ->fillForm([
-                    'savedReportId' => $this->savedReportId,
-                ])
-                ->action(function (array $data): void {
-                    $this->savedReportId = (string) ($data['savedReportId'] ?? '');
-                    $this->sanitizeSavedReportState();
-                }),
-        ];
     }
 }

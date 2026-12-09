@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
 use AIArmada\Signals\Features\Ingestion\Api\GoalsReportRead;
-use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
-use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 
@@ -32,6 +30,11 @@ final class GoalsReport extends ReportPage
 
     /** @var list<string|null> */
     private array $reportCacheParameters = [];
+
+    protected function savedReportType(): string
+    {
+        return 'goals';
+    }
 
     public static function getNavigationSort(): int
     {
@@ -81,13 +84,5 @@ final class GoalsReport extends ReportPage
         }
 
         return $this->reportCache;
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return $this->getDateRangeHeaderActions(
-            app(TelemetryRead::class)->propertyOptions(),
-            app(SegmentOptions::class)->getSegmentOptions(),
-        );
     }
 }

@@ -25,6 +25,8 @@ final class SavedSignalReportDefinition
         'retention' => 'Retention',
         'content_performance' => 'Content Performance',
         'live_activity' => 'Live Activity',
+        'goals' => 'Goals',
+        'devices' => 'Devices',
     ];
 
     /** @var array<string, string> */
