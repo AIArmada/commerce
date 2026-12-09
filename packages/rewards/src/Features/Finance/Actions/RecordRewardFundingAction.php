@@ -32,6 +32,10 @@ use RuntimeException;
  */
 final readonly class RecordRewardFundingAction
 {
+    public function __construct(
+        private RewardProgramLockApi $programs,
+    ) {}
+
     use AsAction;
 
     /**
@@ -70,7 +74,7 @@ final readonly class RecordRewardFundingAction
 
         $connection = RewardBudgetLedger::connection();
 
-        if ((new RewardFundingSource)->getConnection() !== $connection || app(RewardProgramLockApi::class)->accessibleProgramIds()->getConnection() !== $connection) {
+        if ((new RewardFundingSource)->getConnection() !== $connection || $this->programs->accessibleProgramIds()->getConnection() !== $connection) {
             throw new RuntimeException('Reward funding requires a shared database connection.');
         }
 
@@ -86,7 +90,7 @@ final readonly class RecordRewardFundingAction
             $decided,
             $connection,
         ): RewardFundingEntry {
-            app(RewardProgramLockApi::class)->lockScopedProgram($programId);
+            $this->programs->lockScopedProgram($programId);
 
             $source = OwnerScopeOverride::withoutIncludeGlobal(fn (): ?RewardFundingSource => RewardFundingSource::query()
                 ->where('source_ref', $sourceRef)

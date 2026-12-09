@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Entitlements\Actions;
 
 use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
-use AIArmada\Rewards\Contracts\RewardReservationResolver;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardMilestoneStatus;
@@ -34,7 +33,8 @@ final readonly class InvalidateRewardMilestoneContributionAction
     use AsAction;
 
     public function __construct(
-        private ?RewardReservationResolver $reservationResolver = null,
+        private TransitionRewardAwardAction $transition,
+        private RewardGratitudePlanner $gratitudePlanner,
     ) {}
 
     public function handle(
@@ -107,7 +107,7 @@ final readonly class InvalidateRewardMilestoneContributionAction
                 if ($award instanceof RewardAward
                     && in_array($award->status, [RewardAwardStatus::Approved, RewardAwardStatus::Fulfilled], true)
                 ) {
-                    (new TransitionRewardAwardAction(null, null, $this->reservationResolver))->handle(
+                    $this->transition->handle(
                         (string) $award->getKey(),
                         RewardAwardStatus::Reversed,
                         'system',
@@ -143,7 +143,7 @@ final readonly class InvalidateRewardMilestoneContributionAction
                     'invalidated_at' => $at,
                 ])->save();
 
-                app(RewardGratitudePlanner::class)->cancelPendingFor(
+                $this->gratitudePlanner->cancelPendingFor(
                     (string) $cycle->recipient_type,
                     (string) $cycle->recipient_id,
                     'milestone-invalidated',

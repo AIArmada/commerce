@@ -23,6 +23,7 @@ use InvalidArgumentException;
 final readonly class RecheckRewardSourceAction
 {
     public function __construct(
+        private RewardProgramLockApi $programs,
         private string $businessKey,
         private bool $systemEnumeration = false,
     ) {}
@@ -88,7 +89,7 @@ final readonly class RecheckRewardSourceAction
                 RewardAwardStatus::PendingReview->value,
                 RewardAwardStatus::Approved->value,
             ])
-            ->when($scoped, fn ($query) => $query->whereIn('program_id', app(RewardProgramLockApi::class)->accessibleProgramIds()))
+            ->when($scoped, fn ($query) => $query->whereIn('program_id', $this->programs->accessibleProgramIds()))
             ->lazyById();
 
         foreach ($awards as $award) {
@@ -98,7 +99,7 @@ final readonly class RecheckRewardSourceAction
                 : RewardAwardStatus::Rejected;
 
             try {
-                app(RewardProgramLockApi::class)->withProgramOwner((string) $award->program_id, static function () use ($transition, $award, $to, $evidence): void {
+                $this->programs->withProgramOwner((string) $award->program_id, static function () use ($transition, $award, $to, $evidence): void {
                     $transition->handle(
                         $award,
                         $to,
@@ -121,7 +122,7 @@ final readonly class RecheckRewardSourceAction
         $contributions = RewardMilestoneContribution::query()
             ->where('source_business_key', $this->businessKey)
             ->whereNull('revoked_at')
-            ->when($scoped, fn ($query) => $query->whereHas('cycle', fn ($cycle) => $cycle->whereIn('program_id', app(RewardProgramLockApi::class)->accessibleProgramIds())))
+            ->when($scoped, fn ($query) => $query->whereHas('cycle', fn ($cycle) => $cycle->whereIn('program_id', $this->programs->accessibleProgramIds())))
             ->with('cycle')
             ->lazyById();
 
@@ -137,7 +138,7 @@ final readonly class RecheckRewardSourceAction
                 continue;
             }
 
-            app(RewardProgramLockApi::class)->withProgramOwner(
+            $this->programs->withProgramOwner(
                 $programId,
                 static fn () => $invalidate->handle(
                     $contribution,

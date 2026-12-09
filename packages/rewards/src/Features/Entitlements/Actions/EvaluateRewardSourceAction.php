@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Entitlements\Actions;
 
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardSourceFact;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Queries\RewardEvaluationCandidates;
 use AIArmada\Rewards\Features\Entitlements\Support\RewardSourceJobScope;
 use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
@@ -19,6 +21,9 @@ use InvalidArgumentException;
 final readonly class EvaluateRewardSourceAction
 {
     public function __construct(
+        private RewardProgramLockApi $programs,
+        private RewardEnrollmentConsentApi $enrollmentConsent,
+        private RewardGratitudePlanner $gratitudePlanner,
         private string $businessKey,
         private ?string $onlyRecipientId = null,
         private ?RewardBeneficiaryRole $onlyRole = null,
@@ -46,7 +51,7 @@ final readonly class EvaluateRewardSourceAction
             }
 
             try {
-                app(RewardProgramLockApi::class)->withProgramOwner($candidate['program']->id, function () use ($evaluate, $fact, $candidate, $now, $recipientType, $reader): void {
+                $this->programs->withProgramOwner($candidate['program']->id, function () use ($evaluate, $fact, $candidate, $now, $recipientType, $reader): void {
                     foreach ($candidate['components'] as $component) {
                         try {
                             $evaluate->handle(
@@ -114,7 +119,7 @@ final readonly class EvaluateRewardSourceAction
         string $recipientType,
         RewardSourceFactReader $reader,
     ): void {
-        $milestoneAction = new RecordRewardMilestoneContributionAction($reader);
+        $milestoneAction = new RecordRewardMilestoneContributionAction($reader, $this->programs, $this->enrollmentConsent, $this->gratitudePlanner);
 
         foreach ($milestones as $definition) {
             if (! is_array($definition)) {

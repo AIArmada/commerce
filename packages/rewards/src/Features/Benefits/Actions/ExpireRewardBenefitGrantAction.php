@@ -30,6 +30,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class ExpireRewardBenefitGrantAction
 {
+    public function __construct(
+        private RewardPointsApi $points,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -82,7 +86,7 @@ final readonly class ExpireRewardBenefitGrantAction
             );
 
             if ($locked->reservation_key !== null) {
-                app(RewardPointsApi::class)->release(
+                $this->points->release(
                     (string) $locked->reservation_key,
                     'benefit-expired',
                     $decided,
@@ -90,7 +94,7 @@ final readonly class ExpireRewardBenefitGrantAction
                     $actorId,
                 );
 
-                app(RewardPointsApi::class)->markSubmission(
+                $this->points->markSubmission(
                     (string) $locked->reservation_key,
                     RewardReservationSubmissionStatus::Failed->value,
                     (string) $locked->grant_key,

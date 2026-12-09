@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Entitlements\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardPointsEntitlementApi;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
@@ -22,6 +24,9 @@ final readonly class ManagePointsEntitlements implements RewardPointsEntitlement
     public function __construct(
         private RewardSourceFactReader $reader,
         private EvaluateRewardEntitlementAction $evaluate,
+        private RewardProgramLockApi $programs,
+        private RewardEnrollmentConsentApi $enrollmentConsent,
+        private RewardGratitudePlanner $gratitudePlanner,
     ) {}
 
     public function connectionName(): string
@@ -34,7 +39,7 @@ final readonly class ManagePointsEntitlements implements RewardPointsEntitlement
         $beneficiaryRole = RewardBeneficiaryRole::from($role);
 
         (new RewardAward)->getConnection()->transaction(function () use ($businessKey, $recipientType, $recipientId, $beneficiaryRole, $familyKey, $expectedPoints): void {
-            (new EvaluateRewardSourceAction($businessKey, $recipientId, $beneficiaryRole, $recipientType, $familyKey))->handle($this->reader, $this->evaluate);
+            (new EvaluateRewardSourceAction($this->programs, $this->enrollmentConsent, $this->gratitudePlanner, $businessKey, $recipientId, $beneficiaryRole, $recipientType, $familyKey))->handle($this->reader, $this->evaluate);
 
             $awards = $this->livePoints($businessKey, $recipientType, $recipientId, $beneficiaryRole)
                 ->when($familyKey !== null, static fn (Builder $query): Builder => $query->where('family_key', $familyKey))
@@ -94,7 +99,7 @@ final readonly class ManagePointsEntitlements implements RewardPointsEntitlement
 
             foreach ((clone $query)->distinct()->pluck('program_id') as $programId) {
                 try {
-                    app(RewardProgramLockApi::class)->assertProgramInScope((string) $programId);
+                    $this->programs->assertProgramInScope((string) $programId);
                     $programs[] = (string) $programId;
                 } catch (AuthorizationException | InvalidArgumentException) {
                     continue;
@@ -123,7 +128,7 @@ final readonly class ManagePointsEntitlements implements RewardPointsEntitlement
 
         foreach ($programs as $programId) {
             try {
-                app(RewardProgramLockApi::class)->assertProgramInScope((string) $programId);
+                $this->programs->assertProgramInScope((string) $programId);
             } catch (AuthorizationException | InvalidArgumentException) {
                 throw new RuntimeException('The rewards points award belongs to a program outside the current owner scope; refusing to mark the referral reversed while live points remain.');
             }

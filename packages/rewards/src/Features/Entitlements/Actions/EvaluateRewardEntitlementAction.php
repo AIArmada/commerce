@@ -88,8 +88,12 @@ final readonly class EvaluateRewardEntitlementAction
     ];
 
     public function __construct(
-        private ?RewardSourceFactReader $sourceReader = null,
-        private ?RewardPreviewEvaluator $policyEngine = null,
+        private RewardSourceFactReader $sourceReader,
+        private RewardPreviewEvaluator $policyEngine,
+        private RewardProgramLockApi $programs,
+        private RewardEnrollmentConsentApi $enrollmentConsent,
+        private RewardBudgetApi $budget,
+        private RewardGratitudePlanner $gratitudePlanner,
     ) {}
 
     public function handle(
@@ -104,7 +108,7 @@ final readonly class EvaluateRewardEntitlementAction
         ?string $actorId = null,
         string $actorRole = 'system',
     ): RewardEvaluationResult {
-        app(RewardProgramLockApi::class)->readProgram($programId);
+        $this->programs->readProgram($programId);
 
         $componentEnum = $component instanceof RewardComponent ? $component : RewardComponent::tryFrom($component);
 
@@ -142,7 +146,7 @@ final readonly class EvaluateRewardEntitlementAction
             throw new InvalidArgumentException('Decision time cannot be more than 5 minutes in the future; trusted server time only.');
         }
 
-        $reader = $this->sourceReader ?? app(RewardSourceFactReader::class);
+        $reader = $this->sourceReader;
         $firstRead = $reader->read($sourceBusinessKey);
 
         if (! $firstRead instanceof RewardSourceFact) {
@@ -205,7 +209,7 @@ final readonly class EvaluateRewardEntitlementAction
     ): RewardEvaluationResult {
         RewardSourceCoordinatorLock::acquire($sourceBusinessKey, $component, $role);
 
-        $programs = app(RewardProgramLockApi::class);
+        $programs = $this->programs;
         $lockedProgram = $programs->readProgram($programId, lock: true);
         $version = $programs->effectivePolicy($programId, $decision->toIso8601String());
 
@@ -226,7 +230,7 @@ final readonly class EvaluateRewardEntitlementAction
             throw new InvalidArgumentException('Refused: component_not_enabled by the applicable version.');
         }
 
-        $componentResolution = ($this->policyEngine ?? app(RewardPreviewEvaluator::class))->resolveComponentConfiguration(
+        $componentResolution = $this->policyEngine->resolveComponentConfiguration(
             $rules,
             $component->value,
             $firstRead->outcome,
@@ -310,7 +314,7 @@ final readonly class EvaluateRewardEntitlementAction
             }
         }
 
-        $coveringAcceptance = app(RewardEnrollmentConsentApi::class)->requireConsent(
+        $coveringAcceptance = $this->enrollmentConsent->requireConsent(
             $lockedProgram->id,
             $recipientType,
             $recipientId,
@@ -387,7 +391,7 @@ final readonly class EvaluateRewardEntitlementAction
             moderatedOutcomes: RewardModerationPolicyQuery::outcomes(),
         );
 
-        $policy = ($this->policyEngine ?? app(RewardPreviewEvaluator::class))->evaluate($context);
+        $policy = $this->policyEngine->evaluate($context);
 
         if ($policy->decision === RewardPreviewDecision::Ineligible) {
             $reason = $this->primaryReason($policy->reasons);
@@ -781,7 +785,7 @@ final readonly class EvaluateRewardEntitlementAction
 
         $programId = $program->id;
 
-        app(RewardBudgetApi::class)->reserveObligation(
+        $this->budget->reserveObligation(
             $programId,
             $currency,
             (string) $award->getKey(),
@@ -957,7 +961,7 @@ final readonly class EvaluateRewardEntitlementAction
 
         if ($status === RewardAwardStatus::Approved) {
             try {
-                app(RewardGratitudePlanner::class)->planFor($recipientType, $recipientId, ['awards'], $decision);
+                $this->gratitudePlanner->planFor($recipientType, $recipientId, ['awards'], $decision);
             } catch (InvalidArgumentException) {
             }
         }
@@ -978,6 +982,6 @@ final readonly class EvaluateRewardEntitlementAction
 
     private function familyKeyFor(string $programId): string
     {
-        return app(RewardProgramLockApi::class)->readProgram($programId)->familyKey;
+        return $this->programs->readProgram($programId)->familyKey;
     }
 }

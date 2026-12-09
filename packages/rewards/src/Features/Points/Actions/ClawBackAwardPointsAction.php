@@ -55,7 +55,9 @@ final readonly class ClawBackAwardPointsAction
     use AsAction;
 
     public function __construct(
-        private ?RewardReservationResolver $reservationResolver = null,
+        private RewardReservationResolver $reservationResolver,
+        private RewardAwardLockApi $awardLocks,
+        private RewardDisputeApi $dispute,
     ) {}
 
     /**
@@ -80,10 +82,10 @@ final readonly class ClawBackAwardPointsAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        $resolver = $this->reservationResolver ?? app(RewardReservationResolver::class);
+        $resolver = $this->reservationResolver;
 
         return DB::transaction(function () use ($awardId, $actorType, $actorId, $actorRole, $reason, $decided, $resolver): array {
-            app(RewardAwardLockApi::class)->lockScopedAward($awardId);
+            $this->awardLocks->lockScopedAward($awardId);
 
             RewardPointBucketLock::lockMany(
                 array_values(RewardPointLot::query()
@@ -210,7 +212,7 @@ final readonly class ClawBackAwardPointsAction
             $disputeId = null;
 
             if ($consumed > 0) {
-                $disputeId = app(RewardDisputeApi::class)->recordConsumedPointsDispute(
+                $disputeId = $this->dispute->recordConsumedPointsDispute(
                     $awardId,
                     [
                         'type' => 'points',

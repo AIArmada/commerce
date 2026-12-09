@@ -23,6 +23,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class ReacceptRewardTermsAction
 {
+    public function __construct(
+        private RewardProgramLockApi $programs,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -64,7 +68,7 @@ final readonly class ReacceptRewardTermsAction
                 throw new InvalidArgumentException('Reward terms acceptance requires an open enrollment period.');
             }
 
-            $version = app(RewardProgramLockApi::class)->findPolicy((string) $locked->program_id, $versionId);
+            $version = $this->programs->findPolicy((string) $locked->program_id, $versionId);
 
             if ($version === null) {
                 throw new InvalidArgumentException('Policy version does not belong to the enrollment program.');

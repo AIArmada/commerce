@@ -36,6 +36,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class CreditRewardPointsAction
 {
+    public function __construct(
+        private RewardAwardLockApi $awardLocks,
+        private RewardProgramLockApi $programs,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -80,11 +85,11 @@ final readonly class CreditRewardPointsAction
         }
 
         if ($awardId !== null) {
-            app(RewardAwardLockApi::class)->assertAwardInScopeWhenExists($awardId);
+            $this->awardLocks->assertAwardInScopeWhenExists($awardId);
         }
 
         if ($programId !== null) {
-            app(RewardProgramLockApi::class)->assertProgramInScopeWhenExists($programId);
+            $this->programs->assertProgramInScopeWhenExists($programId);
         }
 
         $key = $operationKey ?? ($awardId !== null

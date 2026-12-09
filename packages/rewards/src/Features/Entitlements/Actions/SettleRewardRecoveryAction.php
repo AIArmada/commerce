@@ -29,6 +29,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class SettleRewardRecoveryAction
 {
+    public function __construct(
+        private RewardBudgetApi $budget,
+    ) {}
+
     use AsAction;
 
     /**
@@ -80,7 +84,7 @@ final readonly class SettleRewardRecoveryAction
 
             if ($locked->amount_minor !== null && $locked->currency !== null) {
                 $programId = (string) $award->program_id;
-                app(RewardBudgetApi::class)->recoverConfirmedSpend(
+                $this->budget->recoverConfirmedSpend(
                     $programId,
                     (string) $locked->currency,
                     (string) $locked->award_id,

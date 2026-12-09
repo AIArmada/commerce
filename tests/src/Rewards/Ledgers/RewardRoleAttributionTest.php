@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use AIArmada\Rewards\Contracts\RewardBenefitCatalog;
+use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
+use AIArmada\Rewards\Contracts\RewardReservationResolver;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardVerificationLevel;
@@ -10,6 +15,7 @@ use AIArmada\Rewards\Enums\RewardEvaluationOutcome;
 use AIArmada\Rewards\Enums\RewardMilestoneStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\RecordRewardMilestoneContributionAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
@@ -17,6 +23,10 @@ use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitl
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
 use AIArmada\Rewards\Features\Entitlements\Queries\RewardEvaluationCandidates;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
+use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
 use Carbon\CarbonImmutable;
@@ -51,7 +61,7 @@ function roleMilestoneRecord(
 ): array {
     $reader->seed(RewardLedgerFixtures::fact($source, $recipient, $occurred, 'attendance', $factOverrides));
 
-    return (new RecordRewardMilestoneContributionAction($reader))->handle(
+    return (new RecordRewardMilestoneContributionAction($reader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $recipient,
         $family,
@@ -173,10 +183,7 @@ it('does not freeze awards for a fact side excluded by every published rule', fu
         $candidates,
     ))->toBe([RewardBeneficiaryRole::Participant]);
 
-    (new EvaluateRewardEntitlementJob($fact->sourceBusinessKey))->handle(
-        $reader,
-        new EvaluateRewardEntitlementAction($reader),
-    );
+    (new EvaluateRewardEntitlementJob($fact->sourceBusinessKey))->handle($reader, new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class));
 
     $awards = RewardAward::query()->where('program_id', $program->getKey())->get();
 
@@ -272,10 +279,7 @@ it('skips incompatible early milestones and grants later tiers for their own rol
             RewardBeneficiaryRole::Sharer->value,
         ]);
 
-    (new EvaluateRewardEntitlementJob($fact->sourceBusinessKey))->handle(
-        $reader,
-        new EvaluateRewardEntitlementAction($reader),
-    );
+    (new EvaluateRewardEntitlementJob($fact->sourceBusinessKey))->handle($reader, new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class));
 
     $cycles = RewardMilestoneCycle::query()
         ->where('program_id', $program->getKey())
@@ -410,7 +414,7 @@ it('advances a held participant award earned from an unattributed fact', functio
         'isAttributed' => false,
     ]));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $held = $action->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
@@ -426,7 +430,7 @@ it('advances a held participant award earned from an unattributed fact', functio
         ->and($held->award->beneficiary_role)->toBe(RewardBeneficiaryRole::Participant);
 
     $staff = RewardLedgerFixtures::staffId();
-    $approved = (new TransitionRewardAwardAction(null, $reader))->handle(
+    $approved = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $held->award,
         RewardAwardStatus::Approved,
         'user',

@@ -44,6 +44,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class RequestRewardPayoutAction
 {
+    public function __construct(
+        private RewardPayoutMethodCatalog $payoutMethods,
+        private RewardAwardLockApi $awardLocks,
+    ) {}
+
     use AsAction;
 
     public const array FEE_PAYERS = ['program', 'recipient'];
@@ -73,7 +78,7 @@ final readonly class RequestRewardPayoutAction
         }
 
         $processor = mb_trim($processor);
-        $catalog = app(RewardPayoutMethodCatalog::class);
+        $catalog = $this->payoutMethods;
 
         if (! $catalog->isRegistered($processor)) {
             throw new InvalidArgumentException("Payout processor [{$processor}] is not registered.");
@@ -102,7 +107,7 @@ final readonly class RequestRewardPayoutAction
             $evidence,
             $decided,
         ): RewardPayoutRequest {
-            $locked = app(RewardAwardLockApi::class)->lockPayoutAward($awardId);
+            $locked = $this->awardLocks->lockPayoutAward($awardId);
 
             if ($locked->component !== RewardComponent::Cash->value) {
                 throw new InvalidArgumentException('Payout requests apply to cash awards only.');

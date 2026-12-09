@@ -102,9 +102,17 @@ final readonly class TransitionRewardAwardAction
     use AsAction;
 
     public function __construct(
-        private ?RewardFinancialReadinessChecker $financialChecker = null,
-        private ?RewardSourceFactReader $sourceReader = null,
-        private ?RewardReservationResolver $reservationResolver = null,
+        private RewardFinancialReadinessChecker $financialChecker,
+        private RewardSourceFactReader $sourceReader,
+        private RewardReservationResolver $reservationResolver,
+        private RewardGratitudePlanner $gratitudePlanner,
+        private RewardProgramLockApi $programs,
+        private RewardEnrollmentConsentApi $enrollmentConsent,
+        private RewardPreviewEvaluator $previewEvaluator,
+        private RewardBudgetApi $budget,
+        private RewardPayoutQueryApi $payoutQueries,
+        private RewardPointsApi $points,
+        private ?RewardBenefitCatalog $benefitCatalog = null,
     ) {}
 
     /**
@@ -143,8 +151,8 @@ final readonly class TransitionRewardAwardAction
 
         $expiresAt = $pointsExpiresAt === null ? null : CarbonImmutable::parse($pointsExpiresAt)->setTimezone('UTC');
         $awardId = $award instanceof RewardAward ? (string) $award->getKey() : $award;
-        $checker = $this->financialChecker ?? app(RewardFinancialReadinessChecker::class);
-        $reader = $this->sourceReader ?? app(RewardSourceFactReader::class);
+        $checker = $this->financialChecker;
+        $reader = $this->sourceReader;
 
         try {
             return DB::transaction(fn (): RewardAward => $this->attempt(
@@ -349,7 +357,7 @@ final readonly class TransitionRewardAwardAction
 
         if ($toEnum === RewardAwardStatus::Approved || $toEnum === RewardAwardStatus::Fulfilled) {
             try {
-                app(RewardGratitudePlanner::class)->planFor(
+                $this->gratitudePlanner->planFor(
                     (string) $locked->recipient_type,
                     (string) $locked->recipient_id,
                     ['awards'],
@@ -358,7 +366,7 @@ final readonly class TransitionRewardAwardAction
             } catch (InvalidArgumentException) {
             }
         } elseif ($toEnum === RewardAwardStatus::Reversed) {
-            app(RewardGratitudePlanner::class)->cancelPendingFor(
+            $this->gratitudePlanner->cancelPendingFor(
                 (string) $locked->recipient_type,
                 (string) $locked->recipient_id,
                 'award-reversed',
@@ -514,7 +522,7 @@ final readonly class TransitionRewardAwardAction
         }
 
         $version = $award->policy_version_id !== null
-            ? app(RewardProgramLockApi::class)->findPolicy((string) $award->program_id, (string) $award->policy_version_id)
+            ? $this->programs->findPolicy((string) $award->program_id, (string) $award->policy_version_id)
             : null;
 
         if ($version === null) {
@@ -750,7 +758,7 @@ final readonly class TransitionRewardAwardAction
             moderatedOutcomes: RewardModerationPolicyQuery::outcomes(),
         );
 
-        $verdict = (app(RewardPreviewEvaluator::class))->evaluate($context);
+        $verdict = $this->previewEvaluator->evaluate($context);
         $reasons = array_map(static fn (RewardPreviewReason $reason): string => $reason->value, $verdict->reasons);
 
         if ($verdict->decision === RewardPreviewDecision::Ineligible) {
@@ -796,7 +804,7 @@ final readonly class TransitionRewardAwardAction
 
     private function coveringJoinedAt(string $enrollmentId, CarbonImmutable $decision): ?CarbonImmutable
     {
-        return app(RewardEnrollmentConsentApi::class)->coveringJoinedAt($enrollmentId, $decision);
+        return $this->enrollmentConsent->coveringJoinedAt($enrollmentId, $decision);
     }
 
     /**
@@ -820,7 +828,7 @@ final readonly class TransitionRewardAwardAction
             return null;
         }
 
-        $consent = app(RewardEnrollmentConsentApi::class)->findConsent(
+        $consent = $this->enrollmentConsent->findConsent(
             (string) $award->program_id,
             (string) $award->recipient_type,
             (string) $award->recipient_id,
@@ -864,7 +872,7 @@ final readonly class TransitionRewardAwardAction
             throw new InvalidArgumentException('Refused: held award carries no frozen policy version; the approval is incoherent.');
         }
 
-        $version = app(RewardProgramLockApi::class)->findPolicy((string) $award->program_id, (string) $award->policy_version_id);
+        $version = $this->programs->findPolicy((string) $award->program_id, (string) $award->policy_version_id);
 
         if ($version === null) {
             throw new InvalidArgumentException('Refused: held award carries no frozen policy version; the approval is incoherent.');
@@ -961,7 +969,7 @@ final readonly class TransitionRewardAwardAction
 
         $programId = (string) $award->program_id;
 
-        app(RewardBudgetApi::class)->releaseObligation(
+        $this->budget->releaseObligation(
             $programId,
             $currency,
             (string) $award->getKey(),
@@ -1003,7 +1011,7 @@ final readonly class TransitionRewardAwardAction
         $programId = (string) $award->program_id;
         $epoch = (is_int($award->obligation_epoch) ? $award->obligation_epoch : 0) + 1;
 
-        app(RewardBudgetApi::class)->reserveObligation(
+        $this->budget->reserveObligation(
             $programId,
             $currency,
             (string) $award->getKey(),
@@ -1106,7 +1114,7 @@ final readonly class TransitionRewardAwardAction
     private function acquireOverturnClaimAndCaps(RewardAward $award, CarbonImmutable $decided): void
     {
         $version = $award->policy_version_id !== null
-            ? app(RewardProgramLockApi::class)->findPolicy((string) $award->program_id, (string) $award->policy_version_id)
+            ? $this->programs->findPolicy((string) $award->program_id, (string) $award->policy_version_id)
             : null;
 
         if ($version === null) {
@@ -1265,7 +1273,7 @@ final readonly class TransitionRewardAwardAction
                 }
             }
 
-            app(RewardPointsApi::class)->credit(
+            $this->points->credit(
                 (string) $award->recipient_type,
                 (string) $award->recipient_id,
                 $award->family_key,
@@ -1325,7 +1333,7 @@ final readonly class TransitionRewardAwardAction
      */
     private function assertCashTerminalSafe(RewardAward $award, array $entryEvidence): void
     {
-        $request = app(RewardPayoutQueryApi::class)->forAward((string) $award->getKey(), lock: true);
+        $request = $this->payoutQueries->forAward((string) $award->getKey(), lock: true);
 
         if ($request === null) {
             return;
@@ -1369,7 +1377,7 @@ final readonly class TransitionRewardAwardAction
      */
     private function fulfillCash(RewardAward $award, CarbonImmutable $decided): void
     {
-        $request = app(RewardPayoutQueryApi::class)->forAward((string) $award->getKey(), lock: true);
+        $request = $this->payoutQueries->forAward((string) $award->getKey(), lock: true);
 
         if ($request === null) {
             throw new InvalidArgumentException('Refused: cash fulfillment requires a confirmed payout request.');
@@ -1396,14 +1404,16 @@ final readonly class TransitionRewardAwardAction
      */
     private function fulfillBenefit(RewardAward $award, CarbonImmutable $decided): void
     {
-        if (! interface_exists(RewardBenefitCatalog::class) || ! app()->bound(RewardBenefitCatalog::class)) {
+        $benefitCatalog = $this->benefitCatalog;
+
+        if ($benefitCatalog === null) {
             throw new InvalidArgumentException(
                 'Refused: benefit fulfillment requires the benefit catalog adapter; the award stays approved. '
                 . 'Missing: benefit-fulfillment-adapter-missing'
             );
         }
 
-        app(RewardBenefitCatalog::class)->fulfill(RewardAwardReadinessMapper::award($award), $decided);
+        $benefitCatalog->fulfill(RewardAwardReadinessMapper::award($award), $decided);
     }
 
     private function reverseConsumedPoints(
@@ -1414,7 +1424,7 @@ final readonly class TransitionRewardAwardAction
         string $reason,
         CarbonImmutable $decided,
     ): void {
-        app(RewardPointsApi::class)->clawBack(
+        $this->points->clawBack(
             (string) $award->getKey(),
             $actorType,
             $actorId,

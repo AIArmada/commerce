@@ -40,6 +40,12 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class ReverseRewardFulfillmentAction
 {
+    public function __construct(
+        private TransitionRewardAwardAction $transition,
+        private RewardPayoutQueryApi $payoutQueries,
+        private RewardBenefitRecoveryApi $benefitRecovery,
+    ) {}
+
     use AsAction;
 
     /**
@@ -100,7 +106,7 @@ final readonly class ReverseRewardFulfillmentAction
 
             $transitionEvidence = array_merge($evidence ?? [], ['reversal_prepared' => true], $recoveryIds === [] ? [] : ['recovery_ids' => $recoveryIds]);
 
-            $reversed = app(TransitionRewardAwardAction::class)->handle(
+            $reversed = $this->transition->handle(
                 $locked,
                 RewardAwardStatus::Reversed,
                 $actorType,
@@ -127,7 +133,7 @@ final readonly class ReverseRewardFulfillmentAction
         string $reason,
         CarbonImmutable $decided,
     ): array {
-        $request = app(RewardPayoutQueryApi::class)->forAward((string) $award->getKey(), lock: true);
+        $request = $this->payoutQueries->forAward((string) $award->getKey(), lock: true);
 
         if ($request === null) {
             throw new InvalidArgumentException('Cash reversal requires the payout request; refusing blind reversal.');
@@ -187,7 +193,7 @@ final readonly class ReverseRewardFulfillmentAction
         string $reason,
         CarbonImmutable $decided,
     ): array {
-        $grants = app(RewardBenefitRecoveryApi::class)->consumedGrantsForReversal((string) $award->getKey());
+        $grants = $this->benefitRecovery->consumedGrantsForReversal((string) $award->getKey());
         $recoveryIds = [];
 
         foreach ($grants as $grant) {

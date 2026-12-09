@@ -12,6 +12,7 @@ use AIArmada\Rewards\Features\Entitlements\Actions\InvalidateRewardMilestoneCont
 use AIArmada\Rewards\Features\Entitlements\Actions\RecheckRewardSourceAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Support\RewardSourceJobScope;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -59,10 +60,11 @@ final class RecheckRewardAwardsJob implements OwnerScopedJob, ShouldBeUniqueUnti
         RewardSourceFactReader $reader,
         TransitionRewardAwardAction $transition,
         InvalidateRewardMilestoneContributionAction $invalidate,
+        RewardProgramLockApi $programs,
         ?RewardCorrectionKeySource $keys = null,
     ): void {
-        RewardSourceJobScope::run($this->context, function () use ($reader, $transition, $invalidate, $keys): void {
-            (new RecheckRewardSourceAction($this->businessKey, $this->systemEnumeration))->handle($reader, $transition, $invalidate, $keys);
+        RewardSourceJobScope::run($this->context, function () use ($reader, $transition, $invalidate, $programs, $keys): void {
+            (new RecheckRewardSourceAction($programs, $this->businessKey, $this->systemEnumeration))->handle($reader, $transition, $invalidate, $keys);
         });
     }
 }

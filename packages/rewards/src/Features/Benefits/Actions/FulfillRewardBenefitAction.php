@@ -40,6 +40,12 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class FulfillRewardBenefitAction
 {
+    public function __construct(
+        private RewardPointsApi $points,
+        private RewardRecipientResolver $recipientResolver,
+        private RewardBenefitCouponFulfillment $couponFulfillment,
+    ) {}
+
     use AsAction;
 
     /**
@@ -260,7 +266,7 @@ final readonly class FulfillRewardBenefitAction
         ?string $actorId,
         string $externalRef,
     ): void {
-        app(RewardPointsApi::class)->capture(
+        $this->points->capture(
             (string) $grant->reservation_key,
             (string) $grant->recipient_type,
             (string) $grant->recipient_id,
@@ -271,7 +277,7 @@ final readonly class FulfillRewardBenefitAction
             $actorId,
         );
 
-        app(RewardPointsApi::class)->markSubmission(
+        $this->points->markSubmission(
             (string) $grant->reservation_key,
             (string) $grant->fulfillment_adapter === 'coupon'
                 ? RewardReservationSubmissionStatus::Submitted->value
@@ -292,10 +298,10 @@ final readonly class FulfillRewardBenefitAction
             throw new InvalidArgumentException('Coupon recipient type must be one of [' . implode(',', $allowed) . '].');
         }
 
-        if (! app(RewardRecipientResolver::class)->exists((string) $grant->recipient_type, (string) $grant->recipient_id)) {
+        if (! $this->recipientResolver->exists((string) $grant->recipient_type, (string) $grant->recipient_id)) {
             throw new InvalidArgumentException('Coupon recipient is missing.');
         }
 
-        return app(RewardBenefitCouponFulfillment::class)->issue(RewardCouponMapper::grant($grant), $terms, $decided);
+        return $this->couponFulfillment->issue(RewardCouponMapper::grant($grant), $terms, $decided);
     }
 }

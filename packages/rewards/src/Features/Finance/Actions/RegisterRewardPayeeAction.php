@@ -27,6 +27,10 @@ use RuntimeException;
  */
 final readonly class RegisterRewardPayeeAction
 {
+    public function __construct(
+        private RewardPayoutMethodCatalog $payoutMethods,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -68,7 +72,7 @@ final readonly class RegisterRewardPayeeAction
             throw new InvalidArgumentException('Payee account display must be 1..191 characters.');
         }
 
-        $catalog = app(RewardPayoutMethodCatalog::class);
+        $catalog = $this->payoutMethods;
 
         if (! $catalog->isRegistered($method)) {
             throw new InvalidArgumentException("Payout method [{$method}] is not configured.");

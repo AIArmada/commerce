@@ -15,6 +15,10 @@ use InvalidArgumentException;
 
 final readonly class ManageRewardBudget implements RewardBudgetApi
 {
+    public function __construct(
+        private RewardAwardLockApi $awardLocks,
+    ) {}
+
     public function reserveObligation(string $programId, string $currency, string $awardId, int $amount, int $epoch, string $actorType, ?string $actorId, string $actorRole, CarbonImmutable $decided): void
     {
         $this->moveObligation(RewardBudgetMovementKind::Reserve, $programId, $currency, $awardId, $amount, $epoch, $actorType, $actorId, $actorRole, $decided);
@@ -78,6 +82,6 @@ final readonly class ManageRewardBudget implements RewardBudgetApi
 
     private function assertAwardProgram(string $awardId, string $programId): void
     {
-        app(RewardAwardLockApi::class)->assertAwardProgram($awardId, $programId);
+        $this->awardLocks->assertAwardProgram($awardId, $programId);
     }
 }

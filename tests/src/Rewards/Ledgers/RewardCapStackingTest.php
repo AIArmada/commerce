@@ -2,19 +2,24 @@
 
 declare(strict_types=1);
 
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Enums\RewardEvaluationOutcome;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardCapCounter;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceComponentClaim;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
 use AIArmada\Rewards\Features\Programs\Actions\CreateRewardProgramAction;
 use AIArmada\Rewards\Features\Programs\Actions\PublishRewardProgramVersionAction;
 use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Support\RewardCapWindows;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
@@ -49,7 +54,7 @@ it('enforces default cross-family exclusivity per source, component, and role', 
 
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-excl-1', $memberId));
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $decision = CarbonImmutable::parse('2026-06-15T00:00:00Z');
 
     $first = $action->handle((string) $programA->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-excl-1', $decision);
@@ -69,7 +74,7 @@ it('allows explicit bilateral compatible stacking and refuses one-directional cl
 
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-comp-1', $memberId));
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $decision = CarbonImmutable::parse('2026-06-15T00:00:00Z');
 
     $first = $action->handle((string) $programA->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-comp-1', $decision);
@@ -104,7 +109,7 @@ it('binds the recipient-source cap across stacked families unless relaxed', func
 
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-rsc-1', $memberId));
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $decision = CarbonImmutable::parse('2026-06-15T00:00:00Z');
 
     $first = $action->handle((string) $programA->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-rsc-1', $decision);
@@ -125,7 +130,7 @@ it('blocks same-family second beneficiaries on an already-claimed source', funct
 
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-samef-1', $memberId));
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $decision = CarbonImmutable::parse('2026-06-15T00:00:00Z');
 
     $first = $action->handle((string) $programA->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-samef-1', $decision);
@@ -153,7 +158,7 @@ it('enforces day, total, and cross-program caps without consuming on rejection',
     $reader->seed(RewardLedgerFixtures::fact('src-cap-1', $memberId));
     $reader->seed(RewardLedgerFixtures::fact('src-cap-2', $memberId));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
 
     $first = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-cap-1', CarbonImmutable::parse('2026-06-15T10:00:00Z'));
 

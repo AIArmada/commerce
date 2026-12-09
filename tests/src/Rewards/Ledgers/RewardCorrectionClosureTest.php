@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use AIArmada\Rewards\Contracts\RewardBenefitCatalog;
+use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
+use AIArmada\Rewards\Contracts\RewardReservationResolver;
+use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
@@ -10,6 +16,7 @@ use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardMilestoneStatus;
 use AIArmada\Rewards\Enums\RewardPointLotStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollmentAcceptance;
 use AIArmada\Rewards\Features\Entitlements\Actions\InvalidateRewardMilestoneContributionAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\RecordRewardMilestoneContributionAction;
@@ -18,6 +25,8 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAdjustment;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
 use AIArmada\Rewards\Features\Points\Actions\ClawBackAwardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\DebitRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ExpireRewardPointsAction;
@@ -25,9 +34,11 @@ use AIArmada\Rewards\Features\Points\Actions\MarkRewardReservationSubmittedActio
 use AIArmada\Rewards\Features\Points\Actions\RefundRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ReleaseRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ReserveRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardReservationResolver;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
@@ -83,7 +94,7 @@ function correctionFulfill(
 
     $reader->seed($fact);
 
-    return (new TransitionRewardAwardAction(null, $reader))->handle(
+    return (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $award,
         RewardAwardStatus::Fulfilled,
         'user',
@@ -102,7 +113,7 @@ function correctionReverse(
     string $at = '2026-06-20T00:00:00Z',
     ?FakeRewardReservationResolver $resolver = null,
 ): RewardAward {
-    return (new TransitionRewardAwardAction(null, null, $resolver))->handle(
+    return (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), app(RewardSourceFactReader::class), $resolver ?? app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $award,
         RewardAwardStatus::Reversed,
         'user',
@@ -538,7 +549,7 @@ it('D2 keeps milestone invalidation atomic with attested reservations', function
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-d2mi-1', $memberId, '2026-06-10T00:00:00Z'));
 
-    (new RecordRewardMilestoneContributionAction($reader))->handle(
+    (new RecordRewardMilestoneContributionAction($reader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $memberId,
         $program->family_key,
@@ -561,7 +572,7 @@ it('D2 keeps milestone invalidation atomic with attested reservations', function
 
     expect($award->status)->toBe(RewardAwardStatus::Approved);
 
-    (new TransitionRewardAwardAction(null, $reader))->handle(
+    (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $award,
         RewardAwardStatus::Fulfilled,
         'user',
@@ -588,7 +599,7 @@ it('D2 keeps milestone invalidation atomic with attested reservations', function
 
     $resolver = new FakeRewardReservationResolver(['rsv:d2mi-1']);
 
-    $cycle = (new InvalidateRewardMilestoneContributionAction($resolver))->handle(
+    $cycle = (new InvalidateRewardMilestoneContributionAction(new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), app(RewardSourceFactReader::class), $resolver, app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)), app(RewardGratitudePlanner::class)))->handle(
         $contribution,
         'user',
         $staff,

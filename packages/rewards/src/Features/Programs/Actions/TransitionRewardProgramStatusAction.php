@@ -25,7 +25,7 @@ final readonly class TransitionRewardProgramStatusAction
     use AsAction;
 
     public function __construct(
-        private ?RewardReadinessChecker $checker = null,
+        private RewardReadinessChecker $checker,
     ) {}
 
     public function handle(
@@ -41,7 +41,7 @@ final readonly class TransitionRewardProgramStatusAction
         }
 
         $programId = $program instanceof RewardProgram ? (string) $program->getKey() : $program;
-        $checker = $this->checker ?? app(RewardReadinessChecker::class);
+        $checker = $this->checker;
 
         return DB::transaction(function () use ($programId, $toEnum, $checker): RewardProgram {
             $locked = RewardProgram::query()->whereKey($programId)->lockForUpdate()->first();

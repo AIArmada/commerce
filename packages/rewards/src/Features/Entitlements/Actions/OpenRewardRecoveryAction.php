@@ -30,6 +30,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class OpenRewardRecoveryAction
 {
+    public function __construct(
+        private RewardPayoutQueryApi $payoutQueries,
+        private RewardBenefitRecoveryApi $benefitRecovery,
+    ) {}
+
     use AsAction;
 
     /**
@@ -157,7 +162,7 @@ final readonly class OpenRewardRecoveryAction
             }
 
             if ($payoutId !== null) {
-                $payout = app(RewardPayoutQueryApi::class)->forAward($awardId, lock: true);
+                $payout = $this->payoutQueries->forAward($awardId, lock: true);
 
                 if ($payout === null || $payout->id !== $payoutId) {
                     throw new InvalidArgumentException('Recovery payout source must belong to the award.');
@@ -165,7 +170,7 @@ final readonly class OpenRewardRecoveryAction
             }
 
             if ($grantId !== null) {
-                app(RewardBenefitRecoveryApi::class)->assertGrantBelongsToAward($grantId, $awardId);
+                $this->benefitRecovery->assertGrantBelongsToAward($grantId, $awardId);
             }
 
             return RewardRecovery::query()->create([

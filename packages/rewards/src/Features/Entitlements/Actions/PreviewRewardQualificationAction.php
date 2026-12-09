@@ -35,7 +35,9 @@ final readonly class PreviewRewardQualificationAction
     use AsAction;
 
     public function __construct(
-        private ?RewardPreviewEvaluator $evaluator = null,
+        private RewardPreviewEvaluator $evaluator,
+        private RewardProgramLockApi $programs,
+        private RewardEnrollmentConsentApi $enrollmentConsent,
     ) {}
 
     /**
@@ -60,7 +62,7 @@ final readonly class PreviewRewardQualificationAction
         $facts = $fixture instanceof RewardPreviewFixture ? $fixture : $this->fixtureFromArray($fixture);
         $decision = CarbonImmutable::parse($decisionTime)->setTimezone('UTC');
 
-        $programs = app(RewardProgramLockApi::class);
+        $programs = $this->programs;
         $loaded = $programs->readProgram($programId);
         $applicableVersion = $programs->effectivePolicy($programId, $decision->toIso8601String());
         $rules = $applicableVersion->rules ?? [];
@@ -87,7 +89,7 @@ final readonly class PreviewRewardQualificationAction
                 throw new InvalidArgumentException('Member must carry member_type and member_id strings.');
             }
 
-            $consent = app(RewardEnrollmentConsentApi::class)->previewConsent(
+            $consent = $this->enrollmentConsent->previewConsent(
                 $loaded->id,
                 $member['member_type'],
                 $member['member_id'],
@@ -120,7 +122,7 @@ final readonly class PreviewRewardQualificationAction
             moderatedOutcomes: RewardModerationPolicyQuery::outcomes(),
         );
 
-        return ($this->evaluator ?? app(RewardPreviewEvaluator::class))->evaluate($context);
+        return $this->evaluator->evaluate($context);
     }
 
     /**

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Points\Actions;
 
 use AIArmada\Rewards\Contracts\RewardReservationResolver;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardDisputeApi;
 use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointOperation;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointOperationAuthority;
@@ -13,6 +15,12 @@ use InvalidArgumentException;
 
 final readonly class ManageRewardPoints implements RewardPointsApi
 {
+    public function __construct(
+        private RewardReservationResolver $reservationResolver,
+        private RewardAwardLockApi $awardLocks,
+        private RewardDisputeApi $dispute,
+    ) {}
+
     public function credit(string $recipientType, string $recipientId, string $familyKey, string $unit, int $points, CarbonInterface $availableAt, ?CarbonInterface $expiresAt = null, ?string $awardId = null, ?string $programId = null, ?string $operationKey = null, string $actorType = 'system', ?string $actorId = null, string $reason = 'award-credit', ?CarbonInterface $occurredAt = null): void
     {
         CreditRewardPointsAction::run($recipientType, $recipientId, $familyKey, $unit, $points, $availableAt, $expiresAt, $awardId, $programId, $operationKey, $actorType, $actorId, $reason, $occurredAt);
@@ -71,7 +79,7 @@ final readonly class ManageRewardPoints implements RewardPointsApi
 
     public function clawBack(string $awardId, string $actorType, ?string $actorId, string $actorRole, string $reason, CarbonInterface $decidedAt, ?RewardReservationResolver $resolver = null): void
     {
-        (new ClawBackAwardPointsAction($resolver))->handle($awardId, $actorType, $actorId, $actorRole, $reason, $decidedAt);
+        (new ClawBackAwardPointsAction($resolver ?? $this->reservationResolver, $this->awardLocks, $this->dispute))->handle($awardId, $actorType, $actorId, $actorRole, $reason, $decidedAt);
     }
 
     public function reservationMatches(string $reservationKey, string $familyKey, string $recipientType, string $recipientId, bool $lock): bool

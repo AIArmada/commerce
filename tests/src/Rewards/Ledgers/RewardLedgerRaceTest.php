@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use AIArmada\Rewards\Contracts\RewardBenefitCatalog;
+use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
+use AIArmada\Rewards\Contracts\RewardReservationResolver;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
@@ -10,6 +15,7 @@ use AIArmada\Rewards\Enums\RewardAppealStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\AdvanceRewardAppealAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\OpenRewardAppealAction;
@@ -24,10 +30,13 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceComponentClaim;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceCoordinator;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
 use AIArmada\Rewards\Features\Points\Actions\CreditRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\DebitRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\RefundRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ReserveRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Models\RewardPointOperation;
@@ -35,6 +44,7 @@ use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use AIArmada\Rewards\Features\Programs\Actions\CreateRewardProgramAction;
 use AIArmada\Rewards\Features\Programs\Actions\PublishRewardProgramVersionAction;
 use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
@@ -231,7 +241,7 @@ it('freezes the first award when concurrent evaluations race a version switch', 
         $reader = new FakeRewardSourceFactReader;
         $reader->seed(RewardLedgerFixtures::fact('src-race-ver-1', $memberId));
 
-        $first = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $first = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -567,7 +577,7 @@ it('keeps buckets coherent when correction races spending', function (): void {
         $reader = new FakeRewardSourceFactReader;
         $reader->seed(RewardLedgerFixtures::fact('src-race-corr-1', $memberId));
 
-        $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -579,7 +589,7 @@ it('keeps buckets coherent when correction races spending', function (): void {
 
         $staff = RewardLedgerFixtures::staffId();
 
-        (new TransitionRewardAwardAction(null, $reader))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
+        (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
 
         expect(RewardPointLot::query()->count())->toBe(1);
 
@@ -792,7 +802,7 @@ it('serializes concurrent appeal advances without duplicate decisions', function
         $reader = new FakeRewardSourceFactReader;
         $reader->seed(RewardLedgerFixtures::fact('src-race-appeal-1', $memberId));
 
-        $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -1012,7 +1022,7 @@ it('serializes concurrent double approvals without duplicate obligations', funct
         $reader = new FakeRewardSourceFactReader;
         $reader->seed(RewardLedgerFixtures::fact('src-race-approve2-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
 
-        $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -1057,7 +1067,7 @@ it('keeps direct approval and appeal overturn coherent under contention', functi
         $reader->seed(RewardLedgerFixtures::fact('src-race-ao-held', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
         $reader->seed(RewardLedgerFixtures::fact('src-race-ao-rej', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['verification' => RewardVerificationLevel::Unverified]));
 
-        $held = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $held = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -1066,7 +1076,7 @@ it('keeps direct approval and appeal overturn coherent under contention', functi
             'src-race-ao-held',
             CarbonImmutable::parse('2026-06-15T00:00:00Z'),
         );
-        $rejected = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $rejected = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -1133,7 +1143,7 @@ it('keeps milestone fulfillment coherent when a correction races it', function (
         foreach ($sources as $source) {
             $reader->seed(RewardLedgerFixtures::fact($source, $recipient, '2026-06-10T00:00:00Z'));
 
-            (new RecordRewardMilestoneContributionAction($reader))->handle(
+            (new RecordRewardMilestoneContributionAction($reader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
                 'user',
                 $recipient,
                 $program->family_key,
@@ -1377,7 +1387,7 @@ it('converges attested reversal and release with no resurrection', function (): 
         $reader = new FakeRewardSourceFactReader;
         $reader->seed(RewardLedgerFixtures::fact('src-race-crevrel-1', $memberId));
 
-        $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -1389,7 +1399,7 @@ it('converges attested reversal and release with no resurrection', function (): 
 
         $staff = RewardLedgerFixtures::staffId();
 
-        (new TransitionRewardAwardAction(null, $reader))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
+        (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
 
         ReserveRewardPointsAction::run('user', $memberId, $program->family_key, 'pts', 10, 'rsv:race-crevrel-1', 'hold', CarbonImmutable::parse('2026-06-16T12:00:00Z'));
 
@@ -1437,7 +1447,7 @@ it('blocks unattested reversal under release contention, then converges', functi
         $reader = new FakeRewardSourceFactReader;
         $reader->seed(RewardLedgerFixtures::fact('src-race-crevun-1', $memberId));
 
-        $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -1449,7 +1459,7 @@ it('blocks unattested reversal under release contention, then converges', functi
 
         $staff = RewardLedgerFixtures::staffId();
 
-        (new TransitionRewardAwardAction(null, $reader))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
+        (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
 
         ReserveRewardPointsAction::run('user', $memberId, $program->family_key, 'pts', 10, 'rsv:race-crevun-1', 'hold', CarbonImmutable::parse('2026-06-16T12:00:00Z'));
 
@@ -1500,7 +1510,7 @@ it('serializes reversal and capture to exactly one settlement', function (): voi
         $reader = new FakeRewardSourceFactReader;
         $reader->seed(RewardLedgerFixtures::fact('src-race-crevcap-1', $memberId));
 
-        $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -1512,7 +1522,7 @@ it('serializes reversal and capture to exactly one settlement', function (): voi
 
         $staff = RewardLedgerFixtures::staffId();
 
-        (new TransitionRewardAwardAction(null, $reader))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
+        (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
 
         ReserveRewardPointsAction::run('user', $memberId, $program->family_key, 'pts', 10, 'rsv:race-crevcap-1', 'hold', CarbonImmutable::parse('2026-06-16T12:00:00Z'));
 
@@ -1570,7 +1580,7 @@ it('serializes reversal and refund without resurrecting corrected credit', funct
         $reader = new FakeRewardSourceFactReader;
         $reader->seed(RewardLedgerFixtures::fact('src-race-crevref-1', $memberId));
 
-        $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -1582,7 +1592,7 @@ it('serializes reversal and refund without resurrecting corrected credit', funct
 
         $staff = RewardLedgerFixtures::staffId();
 
-        (new TransitionRewardAwardAction(null, $reader))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
+        (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'));
 
         DebitRewardPointsAction::run('user', $memberId, $program->family_key, 'pts', 6, 'spend:race-crevref-1', 'spend', null, CarbonImmutable::parse('2026-06-16T12:00:00Z'));
 

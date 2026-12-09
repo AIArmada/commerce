@@ -32,6 +32,11 @@ use RuntimeException;
  */
 final readonly class ConsumeRewardBenefitAction
 {
+    public function __construct(
+        private RewardPointsApi $points,
+        private RewardBenefitCouponFulfillment $couponFulfillment,
+    ) {}
+
     use AsAction;
 
     /**
@@ -87,7 +92,7 @@ final readonly class ConsumeRewardBenefitAction
             if ($locked->reservation_key !== null
                 && (string) $locked->fulfillment_adapter === 'coupon'
             ) {
-                app(RewardPointsApi::class)->markSubmission(
+                $this->points->markSubmission(
                     (string) $locked->reservation_key,
                     RewardReservationSubmissionStatus::Delivered->value,
                     (string) $locked->external_ref,
@@ -119,6 +124,6 @@ final readonly class ConsumeRewardBenefitAction
      */
     private function assertCanonicalUsage(RewardBenefitGrant $grant, array $useEvidence): void
     {
-        app(RewardBenefitCouponFulfillment::class)->assertCanonicalUsage(RewardCouponMapper::grant($grant), $useEvidence);
+        $this->couponFulfillment->assertCanonicalUsage(RewardCouponMapper::grant($grant), $useEvidence);
     }
 }

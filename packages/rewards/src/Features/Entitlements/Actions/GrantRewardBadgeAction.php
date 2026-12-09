@@ -29,6 +29,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class GrantRewardBadgeAction
 {
+    public function __construct(
+        private RewardProgramLockApi $programs,
+        private RewardGratitudePlanner $gratitudePlanner,
+    ) {}
+
     use AsAction;
 
     /**
@@ -68,7 +73,7 @@ final readonly class GrantRewardBadgeAction
         }
 
         if ($programId !== null) {
-            app(RewardProgramLockApi::class)->assertProgramInScope($programId);
+            $this->programs->assertProgramInScope($programId);
         }
 
         if ($awardId !== null) {
@@ -169,7 +174,7 @@ final readonly class GrantRewardBadgeAction
         ]);
 
         try {
-            app(RewardGratitudePlanner::class)->planFor($recipientType, $recipientId, ['badges'], $at);
+            $this->gratitudePlanner->planFor($recipientType, $recipientId, ['badges'], $at);
         } catch (InvalidArgumentException) {
         }
 

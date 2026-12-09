@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardPreviewDecision;
@@ -14,12 +16,15 @@ use AIArmada\Rewards\Enums\RewardEvaluationOutcome;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
 use AIArmada\Rewards\Features\Enrollment\Actions\LeaveRewardProgramAction;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\PreviewRewardQualificationAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceComponentClaim;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
 use AIArmada\Rewards\Features\Programs\Actions\PublishRewardProgramVersionAction;
 use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
 use Carbon\CarbonImmutable;
@@ -36,7 +41,7 @@ it('awards a clean fact with frozen snapshots, entry, claim, and caps', function
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-clean-1', $memberId));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $result = $action->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
@@ -104,7 +109,7 @@ it('freezes the matching per-outcome amount and refuses a first-only repeat', fu
         'isFirstTime' => false,
     ]));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $decision = CarbonImmutable::parse('2026-06-15T00:00:00Z');
     $signup = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Sharer, 'src-outcome-signup', $decision);
     $attendance = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Sharer, 'src-outcome-attendance', $decision);
@@ -148,7 +153,7 @@ it('lets a matching activity variant loosen program eligibility and keeps previe
     $reader = new FakeRewardSourceFactReader;
     $reader->seed($fact);
 
-    $live = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $live = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -212,7 +217,7 @@ it('keeps tightened activity variants blocking weaker recurring evidence', funct
     $reader = new FakeRewardSourceFactReader;
     $reader->seed($fact);
 
-    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -234,7 +239,7 @@ it('returns the frozen first award on duplicate evaluation and version switch', 
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-dup-1', $memberId));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $decision = CarbonImmutable::parse('2026-06-15T00:00:00Z');
 
     $first = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-dup-1', $decision);
@@ -265,14 +270,14 @@ it('returns the frozen first award on duplicate evaluation and version switch', 
 it('refuses unknown sources without writing rows', function (): void {
     [$program, , , $memberId] = ledgerHarness('ledger-unk');
 
-    $action = new EvaluateRewardEntitlementAction(new FakeRewardSourceFactReader);
+    $action = new EvaluateRewardEntitlementAction(new FakeRewardSourceFactReader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
 
     expect(fn () => $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-missing', CarbonImmutable::parse('2026-06-15T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'unknown_source');
 
     expect(RewardAward::query()->count())->toBe(0);
 
-    $defaultAction = new EvaluateRewardEntitlementAction;
+    $defaultAction = app(EvaluateRewardEntitlementAction::class);
 
     expect(fn () => $defaultAction->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-missing', CarbonImmutable::parse('2026-06-15T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'unknown_source');
@@ -295,7 +300,7 @@ it('records permanent rejections for merits failures', function (array $factOver
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact($source, $memberId, '2026-06-12T00:00:00Z', 'attendance', $factOverrides));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $result = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, $factOverrides['@role'] ?? RewardBeneficiaryRole::Recipient, $source, CarbonImmutable::parse('2026-06-15T00:00:00Z'));
 
     expect($result->outcome)->toBe(RewardEvaluationOutcome::Rejected)
@@ -330,7 +335,7 @@ it('awards an unattributed fact to an actor-bound role without freezing a reject
         'isAttributed' => false,
     ]));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $result = $action->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
@@ -355,7 +360,7 @@ it('refuses not-yet-authorized attempts without freezing rows', function (): voi
 
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-paused-1', $memberId));
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
 
     expect(fn () => $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-paused-1', CarbonImmutable::parse('2026-06-15T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'program_not_active');
@@ -388,7 +393,7 @@ it('refuses stale consent, guest claims, and evidence after the decision transie
 
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-stale-1', $memberId, '2026-07-02T00:00:00Z'));
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
 
     expect(fn () => $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-stale-1', CarbonImmutable::parse('2026-07-05T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'acceptance_stale_material_change');
@@ -415,7 +420,7 @@ it('holds fraud suspects, ambiguous devices, and policy holds instead of approvi
     $reader->seed(RewardLedgerFixtures::fact('src-suspect-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['fraudStatus' => RewardSourceFraudStatus::Suspect]));
     $reader->seed(RewardLedgerFixtures::fact('src-ambig-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
 
     $suspect = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-suspect-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
     $ambiguous = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-ambig-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
@@ -451,7 +456,7 @@ it('records cash candidates as held prerequisites, never approved money', functi
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-cash-1', $memberId));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $result = $action->handle((string) $program->getKey(), RewardComponent::Cash, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-cash-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
 
     expect($result->outcome)->toBe(RewardEvaluationOutcome::Held)
@@ -488,7 +493,7 @@ it('freezes a selected points variant in the held policy snapshot', function ():
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-held-variant-points', $memberId));
 
-    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -515,7 +520,7 @@ it('records benefit candidates as held prerequisites with exact amount snapshots
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-benefit-1', $memberId));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $result = $action->handle((string) $program->getKey(), RewardComponent::Benefit, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-benefit-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
 
     expect($result->outcome)->toBe(RewardEvaluationOutcome::Held)
@@ -534,7 +539,7 @@ it('proceeds on corrected sources while freezing the correction evidence', funct
         'correctionId' => 'corr-42',
     ]));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $result = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-corr-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
 
     expect($result->outcome)->toBe(RewardEvaluationOutcome::Awarded)
@@ -549,7 +554,7 @@ it('qualifies preclaim facts inside the published lookback and rejects outside',
     $reader->seed(RewardLedgerFixtures::fact('src-pre-in-1', $memberId, '2026-05-20T00:00:00Z'));
     $reader->seed(RewardLedgerFixtures::fact('src-pre-out-1', $memberId, '2026-04-01T00:00:00Z'));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
 
     $inside = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-pre-in-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
     $outside = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-pre-out-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
@@ -566,7 +571,7 @@ it('aborts when the source fact changes mid-evaluation and succeeds on retry', f
     $changed = RewardLedgerFixtures::fact('src-chg-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isBot' => true]);
 
     $reader = new FakeRewardSourceFactReader(['src-chg-1' => [$first, $changed]]);
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
 
     expect(fn () => $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-chg-1', CarbonImmutable::parse('2026-06-15T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'Source fact changed');
@@ -575,7 +580,7 @@ it('aborts when the source fact changes mid-evaluation and succeeds on retry', f
 
     $steady = new FakeRewardSourceFactReader;
     $steady->seed($first);
-    $retry = (new EvaluateRewardEntitlementAction($steady))->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-chg-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
+    $retry = (new EvaluateRewardEntitlementAction($steady, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient, 'src-chg-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
 
     expect($retry->outcome)->toBe(RewardEvaluationOutcome::Awarded);
 });
@@ -587,7 +592,7 @@ it('binds participant and staff roles to actor identities', function (): void {
     $reader->seed(RewardLedgerFixtures::fact('src-part-1', (string) Str::uuid(), '2026-06-12T00:00:00Z', 'attendance', ['actorId' => $memberId]));
     $reader->seed(RewardLedgerFixtures::fact('src-staff-1', (string) Str::uuid(), '2026-06-12T00:00:00Z', 'attendance', ['actorId' => $memberId, 'actorRole' => RewardBeneficiaryRole::Staff]));
 
-    $action = new EvaluateRewardEntitlementAction($reader);
+    $action = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
 
     $participant = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Participant, 'src-part-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));
     $staff = $action->handle((string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Staff, 'src-staff-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'));

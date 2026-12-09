@@ -18,8 +18,12 @@ use AIArmada\FilamentRewards\Resources\RewardPayoutResource\Pages\ListRewardPayo
 use AIArmada\FilamentRewards\Resources\RewardProgramResource\Pages\ListRewardPrograms;
 use AIArmada\FilamentRewards\Resources\RewardProgramResource\Pages\ViewRewardProgram;
 use AIArmada\FilamentRewards\Resources\RewardRecoveryResource\Pages\ListRewardRecoveries;
+use AIArmada\Rewards\Contracts\RewardBenefitCatalog;
 use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
 use AIArmada\Rewards\Contracts\RewardReadinessChecker;
+use AIArmada\Rewards\Contracts\RewardReservationResolver;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
@@ -35,6 +39,7 @@ use AIArmada\Rewards\Features\Benefits\Actions\CreateRewardBenefitItemAction;
 use AIArmada\Rewards\Features\Benefits\Api\RewardBenefitDirectoryApi;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\OpenRewardAppealAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
@@ -46,13 +51,17 @@ use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingAction;
 use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingSourceAction;
 use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardFinancialReadinessChecker;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardReadinessChecker;
+use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramDirectoryApi;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use AIArmada\Rewards\Features\Programs\Queries\RewardVersionReadinessMapper;
@@ -99,7 +108,7 @@ function adminAdaptHeldAward(string $staffId, bool $suspect = false): RewardAwar
     ));
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Recognition,
         'user',
@@ -160,7 +169,7 @@ function adminAdaptCashSetup(string $staffId): array
     $reader->seed(RewardLedgerFixtures::fact('src-admin-fin-1', $memberId));
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Cash,
         'user',
@@ -183,7 +192,7 @@ function adminAdaptCashSetup(string $staffId): array
         CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
-    $approved = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader))->handle(
+    $approved = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $result->award,
         RewardAwardStatus::Approved,
         'user',
@@ -707,7 +716,7 @@ it('scopes admin queries to programs visible in the current owner context', func
         $reader = new FakeRewardSourceFactReader;
         $reader->seed(RewardLedgerFixtures::fact('src-scope-admin-1', $memberId));
 
-        $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+        $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Recognition,
             'user',
@@ -773,7 +782,7 @@ it('refuses settling a foreign recovery from the admin table', function (): void
 
     $award = OwnerContext::withOwner(
         $owner,
-        static fn () => (new EvaluateRewardEntitlementAction($reader))->handle(
+        static fn () => (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $program->getKey(),
             RewardComponent::Points,
             'user',
@@ -899,7 +908,7 @@ it('requests and fulfills a cash award through the awards table', function (): v
     $reader->seed(RewardLedgerFixtures::fact('src-admin-reqful-1', $memberId));
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Cash,
         'user',
@@ -922,7 +931,7 @@ it('requests and fulfills a cash award through the awards table', function (): v
         CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
-    $award = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader))->handle(
+    $award = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $result->award,
         RewardAwardStatus::Approved,
         'user',

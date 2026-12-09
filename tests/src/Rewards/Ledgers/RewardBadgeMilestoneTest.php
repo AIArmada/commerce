@@ -2,12 +2,18 @@
 
 declare(strict_types=1);
 
+use AIArmada\Rewards\Contracts\RewardBenefitCatalog;
+use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
+use AIArmada\Rewards\Contracts\RewardReservationResolver;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardBadgeStatus;
 use AIArmada\Rewards\Enums\RewardMilestoneStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\GrantRewardBadgeAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\InvalidateRewardMilestoneContributionAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\RecordRewardMilestoneContributionAction;
@@ -16,7 +22,11 @@ use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardBadgeGrant;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
+use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
 use Carbon\CarbonImmutable;
@@ -41,7 +51,7 @@ function milestoneRecord($reader, string $recipient, string $family, string $key
 {
     $reader->seed(RewardLedgerFixtures::fact($source, $recipient, $occurred));
 
-    return (new RecordRewardMilestoneContributionAction($reader))->handle(
+    return (new RecordRewardMilestoneContributionAction($reader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $recipient,
         $family,
@@ -180,7 +190,7 @@ it('splits fixed windows deterministically and rejects definition mismatches', f
 
     $reader->seed(RewardLedgerFixtures::fact('src-milew-3', $recipient, '2026-06-12T00:00:00Z'));
 
-    expect(fn () => (new RecordRewardMilestoneContributionAction($reader))->handle(
+    expect(fn () => (new RecordRewardMilestoneContributionAction($reader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $recipient,
         $family,
@@ -245,7 +255,7 @@ it('revokes contributor corrections consistently, reversing grants and retaining
     $award = RewardAward::query()->whereKey($last['cycle']->award_id)->firstOrFail();
     $staff = RewardLedgerFixtures::staffId();
 
-    (new TransitionRewardAwardAction(null, $reader))->handle($award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'grant', null, null, CarbonImmutable::parse('2026-06-12T00:00:00Z'));
+    (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'grant', null, null, CarbonImmutable::parse('2026-06-12T00:00:00Z'));
 
     expect(RewardBadgeGrant::query()->where('award_id', $award->getKey())->where('status', RewardBadgeStatus::Granted)->count())->toBe(1);
 

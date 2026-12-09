@@ -37,6 +37,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class RevokeRewardBenefitGrantAction
 {
+    public function __construct(
+        private RewardBenefitCouponFulfillment $couponFulfillment,
+        private RewardPointsApi $points,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -97,7 +102,7 @@ final readonly class RevokeRewardBenefitGrantAction
         }
 
         try {
-            app(RewardBenefitCouponFulfillment::class)->assertRevocable(RewardCouponMapper::grant($pre));
+            $this->couponFulfillment->assertRevocable(RewardCouponMapper::grant($pre));
         } catch (RewardCouponRevocationRejected $exception) {
             $this->releaseRejectedClaim($grantId, $exception, $decided);
 
@@ -127,7 +132,7 @@ final readonly class RevokeRewardBenefitGrantAction
         }
 
         try {
-            app(RewardBenefitCouponFulfillment::class)->revoke(RewardCouponMapper::grant($prepared));
+            $this->couponFulfillment->revoke(RewardCouponMapper::grant($prepared));
         } catch (RewardCouponRevocationRejected $exception) {
             $this->releaseRejectedClaim($grantId, $exception, $decided);
 
@@ -247,7 +252,7 @@ final readonly class RevokeRewardBenefitGrantAction
     ): void {
         $captureKey = "capture:{$grant->reservation_key}";
 
-        app(RewardPointsApi::class)->refundCapture(
+        $this->points->refundCapture(
             (string) $grant->reservation_key,
             (string) $grant->recipient_type,
             (string) $grant->recipient_id,

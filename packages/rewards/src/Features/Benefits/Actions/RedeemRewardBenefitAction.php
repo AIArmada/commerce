@@ -50,6 +50,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class RedeemRewardBenefitAction
 {
+    public function __construct(
+        private RewardPointsApi $points,
+    ) {}
+
     use AsAction;
 
     public const array ADAPTERS = ['manual', 'coupon'];
@@ -149,7 +153,7 @@ final readonly class RedeemRewardBenefitAction
                     throw $exception;
                 }
 
-                self::assertReplayBinds(
+                $this->assertReplayBinds(
                     $winner,
                     $recipientType,
                     $recipientId,
@@ -186,7 +190,7 @@ final readonly class RedeemRewardBenefitAction
         $replay = RewardBenefitGrant::query()->where('grant_key', $grantKey)->lockForUpdate()->first();
 
         if ($replay instanceof RewardBenefitGrant) {
-            self::assertReplayBinds(
+            $this->assertReplayBinds(
                 $replay,
                 $recipientType,
                 $recipientId,
@@ -235,7 +239,7 @@ final readonly class RedeemRewardBenefitAction
         $total = ((int) $itemRow->cost_points) * $quantity;
         $unit = (string) $itemRow->cost_unit;
 
-        app(RewardPointsApi::class)->reserve(
+        $this->points->reserve(
             $recipientType,
             $recipientId,
             $familyKey,
@@ -277,7 +281,7 @@ final readonly class RedeemRewardBenefitAction
             $decided,
         );
 
-        app(RewardPointsApi::class)->markSubmission(
+        $this->points->markSubmission(
             $reservationKey,
             RewardReservationSubmissionStatus::Sending->value,
             $grantKey,
@@ -292,7 +296,7 @@ final readonly class RedeemRewardBenefitAction
      * point-reservation terms must match. Refusals name no stored data,
      * so a foreign caller learns nothing about the bound grant.
      */
-    private static function assertReplayBinds(
+    private function assertReplayBinds(
         RewardBenefitGrant $winner,
         string $recipientType,
         string $recipientId,
@@ -308,7 +312,7 @@ final readonly class RedeemRewardBenefitAction
             || (int) $winner->quantity !== $quantity
             || (string) $winner->fulfillment_adapter !== $adapter;
 
-        if ($winner->reservation_key === null || ! app(RewardPointsApi::class)->reservationMatches(
+        if ($winner->reservation_key === null || ! $this->points->reservationMatches(
             (string) $winner->reservation_key,
             $familyKey,
             $recipientType,

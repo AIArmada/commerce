@@ -537,7 +537,7 @@ it('fulfils each referral side against its own role, recipient, and family', fun
         'contributed_at' => $start,
     ]);
 
-    $throwingSweep = Mockery::mock(new ApplyRewardSourceCorrectionsAction);
+    $throwingSweep = Mockery::mock(app(ApplyRewardSourceCorrectionsAction::class));
     $throwingSweep->shouldReceive('handle')->andThrow(new RuntimeException('simulated sweep outage'));
     app()->instance(ApplyRewardSourceCorrectionsAction::class, $throwingSweep);
 
@@ -548,7 +548,8 @@ it('fulfils each referral side against its own role, recipient, and family', fun
         ->and($referrerAward->fresh()->status)->toBe(RewardAwardStatus::Fulfilled)
         ->and($fulfilled->fresh()->metadata['rewards_reversal'] ?? null)->toBeNull();
 
-    app()->instance(ApplyRewardSourceCorrectionsAction::class, new ApplyRewardSourceCorrectionsAction);
+    app()->forgetInstance(ApplyRewardSourceCorrectionsAction::class);
+    app()->instance(ApplyRewardSourceCorrectionsAction::class, app(ApplyRewardSourceCorrectionsAction::class));
 
     $reversed = OwnerContext::withOwner($owner, fn () => ReverseReferralReward::run($fulfilled, 'host confirmed reversal'));
 

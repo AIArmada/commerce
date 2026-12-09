@@ -32,6 +32,10 @@ use RuntimeException;
  */
 final readonly class VerifyRewardPayeeAction
 {
+    public function __construct(
+        private RewardPayoutMethodCatalog $payoutMethods,
+    ) {}
+
     use AsAction;
 
     /**
@@ -81,7 +85,7 @@ final readonly class VerifyRewardPayeeAction
             throw new InvalidArgumentException('Payee self-verification is prohibited: the verifier must not be the recipient.');
         }
 
-        $catalog = app(RewardPayoutMethodCatalog::class);
+        $catalog = $this->payoutMethods;
 
         if (! $catalog->isRegistered($method)) {
             throw new InvalidArgumentException("Payout method [{$method}] is not configured.");

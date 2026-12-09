@@ -41,6 +41,11 @@ use Throwable;
  */
 final readonly class CancelRewardPayoutAction
 {
+    public function __construct(
+        private RewardAwardLockApi $awardLocks,
+        private RewardPayoutExecutor $payoutExecutor,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -85,7 +90,7 @@ final readonly class CancelRewardPayoutAction
             );
         }
 
-        $preAward = app(RewardAwardLockApi::class)->findAwardDecision((string) $pre->award_id);
+        $preAward = $this->awardLocks->findAwardDecision((string) $pre->award_id);
 
         if ($preAward !== null && $actorId === $preAward->recipientId) {
             throw new InvalidArgumentException('Recipient-owned payout cancellation is prohibited.');
@@ -125,7 +130,7 @@ final readonly class CancelRewardPayoutAction
                     throw new InvalidArgumentException('Payout cancellation is no longer in flight.');
                 }
 
-                app(RewardPayoutExecutor::class)->settle(
+                $this->payoutExecutor->settle(
                     RewardPayoutInstructionMapper::fromRequest($row),
                     'cancelled',
                     ['reference' => (string) ($row->provider_reference ?? $row->first_reference)]
@@ -202,7 +207,7 @@ final readonly class CancelRewardPayoutAction
     private function confirmProviderCancel(RewardPayoutRequest $row): bool
     {
         try {
-            return app(RewardPayoutExecutor::class)->cancel(RewardPayoutInstructionMapper::fromRequest($row)) === true;
+            return $this->payoutExecutor->cancel(RewardPayoutInstructionMapper::fromRequest($row)) === true;
         } catch (Throwable) {
             return false;
         }
@@ -386,7 +391,7 @@ final readonly class CancelRewardPayoutAction
     {
         $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
-        app(RewardAwardLockApi::class)->lockScopedAward((string) $pre->award_id);
+        $this->awardLocks->lockScopedAward((string) $pre->award_id);
 
         $row = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
 

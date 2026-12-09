@@ -35,6 +35,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class AppendRewardAdjustmentAction
 {
+    public function __construct(
+        private RewardProgramLockApi $programs,
+    ) {}
+
     use AsAction;
 
     /**
@@ -266,7 +270,7 @@ final readonly class AppendRewardAdjustmentAction
             ->unique();
 
         foreach ($programs as $programId) {
-            app(RewardProgramLockApi::class)->assertProgramInScope((string) $programId);
+            $this->programs->assertProgramInScope((string) $programId);
         }
     }
 

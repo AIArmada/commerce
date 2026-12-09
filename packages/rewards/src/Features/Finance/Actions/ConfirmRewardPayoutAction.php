@@ -43,6 +43,11 @@ use RuntimeException;
  */
 final readonly class ConfirmRewardPayoutAction
 {
+    public function __construct(
+        private RewardPayoutExecutor $payoutExecutor,
+        private RewardAwardLockApi $awardLocks,
+    ) {}
+
     use AsAction;
 
     /**
@@ -117,7 +122,7 @@ final readonly class ConfirmRewardPayoutAction
 
                 $confirmation = $this->confirmationOf($row);
 
-                app(RewardPayoutExecutor::class)->settle(
+                $this->payoutExecutor->settle(
                     RewardPayoutInstruction::fromSnapshot($confirmation['terms']),
                     'completed',
                     ['reference' => $confirmation['bank_reference'], 'status' => 'manual-confirmed']
@@ -157,7 +162,7 @@ final readonly class ConfirmRewardPayoutAction
         ): RewardPayoutRequest {
             $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
-            $award = app(RewardAwardLockApi::class)->findAwardDecision((string) $pre->award_id, lock: true);
+            $award = $this->awardLocks->findAwardDecision((string) $pre->award_id, lock: true);
 
             if ($award === null) {
                 throw new InvalidArgumentException('Unknown reward award.');
@@ -233,7 +238,7 @@ final readonly class ConfirmRewardPayoutAction
         return DB::transaction(function () use ($requestId, $confirmationToken, $decided): RewardPayoutRequest {
             $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
-            app(RewardAwardLockApi::class)->lockScopedAward((string) $pre->award_id);
+            $this->awardLocks->lockScopedAward((string) $pre->award_id);
 
             $locked = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
 

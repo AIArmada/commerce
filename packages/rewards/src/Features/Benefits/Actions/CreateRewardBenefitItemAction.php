@@ -25,6 +25,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class CreateRewardBenefitItemAction
 {
+    public function __construct(
+        private RewardProgramLockApi $programs,
+    ) {}
+
     use AsAction;
 
     /**
@@ -106,7 +110,7 @@ final readonly class CreateRewardBenefitItemAction
             $expiry,
             $fulfillmentConfig,
         ): RewardBenefitItem {
-            app(RewardProgramLockApi::class)->lockScopedProgram($programId);
+            $this->programs->lockScopedProgram($programId);
 
             return RewardBenefitItem::query()->create([
                 'program_id' => $programId,

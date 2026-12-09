@@ -6,11 +6,14 @@ namespace AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs;
 
 use AIArmada\CommerceSupport\Contracts\OwnerScopedJob;
 use AIArmada\CommerceSupport\Data\OwnerJobContext;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardSourceAction;
 use AIArmada\Rewards\Features\Entitlements\Support\RewardSourceJobScope;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -58,10 +61,13 @@ final class EvaluateRewardEntitlementJob implements OwnerScopedJob, ShouldBeUniq
         return [30, 120, 300];
     }
 
-    public function handle(RewardSourceFactReader $reader, EvaluateRewardEntitlementAction $evaluate): void
+    public function handle(RewardSourceFactReader $reader, EvaluateRewardEntitlementAction $evaluate, RewardProgramLockApi $programs, RewardEnrollmentConsentApi $enrollmentConsent, RewardGratitudePlanner $gratitudePlanner): void
     {
-        RewardSourceJobScope::run($this->context, function () use ($reader, $evaluate): void {
+        RewardSourceJobScope::run($this->context, function () use ($reader, $evaluate, $programs, $enrollmentConsent, $gratitudePlanner): void {
             (new EvaluateRewardSourceAction(
+                $programs,
+                $enrollmentConsent,
+                $gratitudePlanner,
                 $this->businessKey,
                 $this->onlyRecipientId,
                 $this->onlyRole,

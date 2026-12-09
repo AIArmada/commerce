@@ -24,6 +24,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class RevokeRewardBadgeAction
 {
+    public function __construct(
+        private RewardProgramLockApi $programs,
+        private RewardGratitudePlanner $gratitudePlanner,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -79,7 +84,7 @@ final readonly class RevokeRewardBadgeAction
             }
 
             if ($active->program_id !== null) {
-                app(RewardProgramLockApi::class)->assertProgramInScopeWhenExists((string) $active->program_id);
+                $this->programs->assertProgramInScopeWhenExists((string) $active->program_id);
             }
 
             if ($active->award_id !== null) {
@@ -94,7 +99,7 @@ final readonly class RevokeRewardBadgeAction
                 'revoked_at' => $at,
             ])->save();
 
-            app(RewardGratitudePlanner::class)->cancelPendingFor(
+            $this->gratitudePlanner->cancelPendingFor(
                 $recipientType,
                 $recipientId,
                 'badge-revoked',

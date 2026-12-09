@@ -36,6 +36,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class ReconcileRewardPayoutAction
 {
+    public function __construct(
+        private RewardPayoutExecutor $payoutExecutor,
+        private RewardAwardLockApi $awardLocks,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -102,7 +107,7 @@ final readonly class ReconcileRewardPayoutAction
                 $claim = $this->claimReconciliation($requestId, $decided);
                 $token = (string) data_get($claim->evidence, 'reconciliation.token', '');
 
-                $status = app(RewardPayoutExecutor::class)->status(RewardPayoutInstructionMapper::fromRequest($claim));
+                $status = $this->payoutExecutor->status(RewardPayoutInstructionMapper::fromRequest($claim));
                 $status = mb_strtolower(mb_trim($status));
 
                 if (in_array($status, ['completed', 'complete', 'paid', 'succeeded', 'success'], true)) {
@@ -352,7 +357,7 @@ final readonly class ReconcileRewardPayoutAction
      */
     private function settlePackage(RewardPayoutRequest $row, string $externalStatus): void
     {
-        app(RewardPayoutExecutor::class)->settle(
+        $this->payoutExecutor->settle(
             RewardPayoutInstructionMapper::fromRequest($row),
             $externalStatus,
             ['reference' => (string) ($row->provider_reference ?? $row->first_reference)]
@@ -367,7 +372,7 @@ final readonly class ReconcileRewardPayoutAction
     {
         $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
-        app(RewardAwardLockApi::class)->lockScopedAward((string) $pre->award_id);
+        $this->awardLocks->lockScopedAward((string) $pre->award_id);
 
         $row = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
 

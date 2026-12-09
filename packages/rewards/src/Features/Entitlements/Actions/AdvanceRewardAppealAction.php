@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Entitlements\Actions;
 
-use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
-use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Enums\RewardAppealStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
@@ -42,7 +40,7 @@ final readonly class AdvanceRewardAppealAction
     use AsAction;
 
     public function __construct(
-        private ?RewardSourceFactReader $sourceReader = null,
+        private TransitionRewardAwardAction $transition,
     ) {}
 
     /**
@@ -78,7 +76,6 @@ final readonly class AdvanceRewardAppealAction
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
         $appealId = $appeal instanceof RewardAppeal ? (string) $appeal->getKey() : $appeal;
-        $reader = $this->sourceReader ?? app(RewardSourceFactReader::class);
 
         return DB::transaction(function () use (
             $appealId,
@@ -89,7 +86,6 @@ final readonly class AdvanceRewardAppealAction
             $reason,
             $evidence,
             $decided,
-            $reader,
         ): RewardAppeal {
             $pre = RewardAppeal::query()->whereKey($appealId)->first();
 
@@ -167,7 +163,7 @@ final readonly class AdvanceRewardAppealAction
             );
 
             if ($toEnum === RewardAppealStatus::Overturned && $award->status === RewardAwardStatus::Rejected) {
-                (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader))->handle(
+                $this->transition->handle(
                     (string) $award->getKey(),
                     RewardAwardStatus::Approved,
                     $actorType,

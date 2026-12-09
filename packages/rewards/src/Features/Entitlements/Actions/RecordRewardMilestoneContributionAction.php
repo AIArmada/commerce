@@ -60,7 +60,10 @@ final readonly class RecordRewardMilestoneContributionAction
     use AsAction;
 
     public function __construct(
-        private ?RewardSourceFactReader $sourceReader = null,
+        private RewardSourceFactReader $sourceReader,
+        private RewardProgramLockApi $programs,
+        private RewardEnrollmentConsentApi $enrollmentConsent,
+        private RewardGratitudePlanner $gratitudePlanner,
     ) {}
 
     /**
@@ -89,7 +92,7 @@ final readonly class RecordRewardMilestoneContributionAction
         string $actorType = 'system',
         ?string $actorId = null,
     ): array {
-        app(RewardProgramLockApi::class)->assertProgramInScope($programId);
+        $this->programs->assertProgramInScope($programId);
 
         RewardPointInput::assertRecipient($recipientType, $recipientId);
         RewardPointInput::assertFamily($familyKey);
@@ -147,7 +150,7 @@ final readonly class RecordRewardMilestoneContributionAction
             throw new InvalidArgumentException('Contribution occurrence cannot be after its recording time.');
         }
 
-        $reader = $this->sourceReader ?? app(RewardSourceFactReader::class);
+        $reader = $this->sourceReader;
         $firstRead = $reader->read($sourceBusinessKey);
 
         if (! $firstRead instanceof RewardSourceFact) {
@@ -371,7 +374,7 @@ final readonly class RecordRewardMilestoneContributionAction
     ): array {
         RewardSourceCoordinatorLock::lockSource($sourceBusinessKey);
 
-        $programs = app(RewardProgramLockApi::class);
+        $programs = $this->programs;
         $program = $programs->readProgram($programId, lock: true);
 
         if ($program->familyKey !== $familyKey) {
@@ -405,7 +408,7 @@ final readonly class RecordRewardMilestoneContributionAction
 
         $this->assertOutcomeCompatible($version, $published, $outcomeEnum, $firstRead, $role);
 
-        $coveringAcceptance = app(RewardEnrollmentConsentApi::class)->requireMilestoneConsent(
+        $coveringAcceptance = $this->enrollmentConsent->requireMilestoneConsent(
             $program->id,
             $recipientType,
             $recipientId,
@@ -512,7 +515,7 @@ final readonly class RecordRewardMilestoneContributionAction
             ])->save();
 
             try {
-                app(RewardGratitudePlanner::class)->planFor($recipientType, $recipientId, ['milestones'], $at);
+                $this->gratitudePlanner->planFor($recipientType, $recipientId, ['milestones'], $at);
             } catch (InvalidArgumentException) {
             }
 
@@ -578,7 +581,7 @@ final readonly class RecordRewardMilestoneContributionAction
         ])->save();
 
         try {
-            app(RewardGratitudePlanner::class)->planFor($recipientType, $recipientId, ['milestones'], $at);
+            $this->gratitudePlanner->planFor($recipientType, $recipientId, ['milestones'], $at);
         } catch (InvalidArgumentException) {
         }
 

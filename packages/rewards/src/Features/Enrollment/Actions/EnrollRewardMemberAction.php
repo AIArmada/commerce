@@ -35,6 +35,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class EnrollRewardMemberAction
 {
+    public function __construct(
+        private RewardProgramLockApi $programs,
+    ) {}
+
     use AsAction;
 
     /**
@@ -69,7 +73,7 @@ final readonly class EnrollRewardMemberAction
             : CarbonImmutable::parse($decisionTime)->setTimezone('UTC');
 
         return DB::transaction(function () use ($programId, $memberType, $memberId, $versionId, $acceptedVia, $decision): RewardEnrollment {
-            $programs = app(RewardProgramLockApi::class);
+            $programs = $this->programs;
             $programs->lockScopedProgram($programId);
             $version = $programs->findPolicy($programId, $versionId);
 

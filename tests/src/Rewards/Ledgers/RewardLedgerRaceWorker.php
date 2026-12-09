@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use AIArmada\Rewards\Contracts\RewardBenefitCatalog;
+use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
+use AIArmada\Rewards\Contracts\RewardReservationResolver;
+use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
@@ -10,6 +16,7 @@ use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use AIArmada\Rewards\Data\RewardVerificationLevel;
 use AIArmada\Rewards\Enums\RewardAppealStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\AdvanceRewardAppealAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\InvalidateRewardMilestoneContributionAction;
@@ -17,12 +24,16 @@ use AIArmada\Rewards\Features\Entitlements\Actions\RecheckRewardSourceAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\RecordRewardMilestoneContributionAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
 use AIArmada\Rewards\Features\Points\Actions\CreditRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\DebitRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ExpireRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\RefundRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ReleaseRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ReserveRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardReservationResolver;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerWorkerDb;
@@ -173,7 +184,7 @@ try {
                 throw new RuntimeException('Correction did not reach the source lock or complete.');
             });
 
-            $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+            $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
                 (string) $payload['program_id'],
                 RewardComponent::Points,
                 'user',
@@ -200,9 +211,9 @@ try {
             $reader->seed($buildFact(array_replace((array) $payload['fact'], ['fraud_status' => 'confirmed'])));
             file_put_contents($readyDir . '/ready-recheck-pid', (string) DB::selectOne('select pg_backend_pid() as pid')->pid);
 
-            (new RecheckRewardSourceAction((string) $payload['source']))->handle(
+            (new RecheckRewardSourceAction(app(RewardProgramLockApi::class), (string) $payload['source']))->handle(
                 $reader,
-                new TransitionRewardAwardAction,
+                app(TransitionRewardAwardAction::class),
                 app(InvalidateRewardMilestoneContributionAction::class),
             );
             file_put_contents($readyDir . '/ready-recheck-done', '1');
@@ -216,7 +227,7 @@ try {
             $reader = new FakeRewardSourceFactReader;
             $reader->seed($buildFact((array) $payload['fact']));
 
-            $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+            $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
                 $programId,
                 RewardComponent::from((string) $payload['component']),
                 'user',
@@ -243,7 +254,7 @@ try {
             $fact['source_business_key'] = $source;
             $reader->seed($buildFact($fact));
 
-            $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+            $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
                 (string) $payload['program_id'],
                 RewardComponent::from((string) $payload['component']),
                 'user',
@@ -320,7 +331,7 @@ try {
                 $reader->seed($buildFact((array) $raw));
             }
 
-            $out = (new RecordRewardMilestoneContributionAction($reader))->handle(
+            $out = (new RecordRewardMilestoneContributionAction($reader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
                 'user',
                 (string) $payload['recipient_id'],
                 (string) $payload['family'],
@@ -484,7 +495,7 @@ try {
             $reader = new FakeRewardSourceFactReader;
             $reader->seed($buildFact((array) $p['fact']));
 
-            $award = (new TransitionRewardAwardAction(null, $reader))->handle(
+            $award = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
                 (string) $p['award_id'],
                 RewardAwardStatus::Approved,
                 'user',
@@ -508,7 +519,7 @@ try {
                 ? ['merit_override' => array_values($p['merit_override'])]
                 : null;
 
-            $appeal = (new AdvanceRewardAppealAction($reader))->handle(
+            $appeal = (new AdvanceRewardAppealAction(new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class))))->handle(
                 (string) $p['appeal_id'],
                 RewardAppealStatus::Overturned,
                 'user',
@@ -530,7 +541,7 @@ try {
                 $reader->seed($buildFact((array) $raw));
             }
 
-            $award = (new TransitionRewardAwardAction(null, $reader))->handle(
+            $award = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
                 (string) $p['award_id'],
                 RewardAwardStatus::Fulfilled,
                 'user',
@@ -563,7 +574,7 @@ try {
 
             $resolver = new FakeRewardReservationResolver(array_values((array) ($p['voidable'] ?? [])));
 
-            $award = (new TransitionRewardAwardAction(null, null, $resolver))->handle(
+            $award = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), app(RewardSourceFactReader::class), $resolver, app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
                 (string) $p['award_id'],
                 RewardAwardStatus::Reversed,
                 'user',

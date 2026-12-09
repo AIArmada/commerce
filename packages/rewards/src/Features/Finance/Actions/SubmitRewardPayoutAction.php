@@ -43,6 +43,12 @@ use RuntimeException;
  */
 final readonly class SubmitRewardPayoutAction
 {
+    public function __construct(
+        private RewardAwardLockApi $awardLocks,
+        private RewardPayoutExecutor $payoutExecutor,
+        private RewardPayoutMethodCatalog $payoutMethods,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -74,7 +80,7 @@ final readonly class SubmitRewardPayoutAction
 
         $awardId = (string) $pre->award_id;
 
-        $preAward = app(RewardAwardLockApi::class)->findAwardDecision($awardId);
+        $preAward = $this->awardLocks->findAwardDecision($awardId);
 
         if ($preAward !== null && $actorId === $preAward->recipientId) {
             throw new InvalidArgumentException('Recipient-owned payout submission is prohibited.');
@@ -90,7 +96,7 @@ final readonly class SubmitRewardPayoutAction
                 $decided,
             ): RewardPayoutRequest {
                 $submission = DB::transaction(function () use ($requestId, $awardId, $decided): RewardPayoutRequest {
-                    $award = app(RewardAwardLockApi::class)->findAwardDecision($awardId, lock: true);
+                    $award = $this->awardLocks->findAwardDecision($awardId, lock: true);
 
                     if ($award === null || $award->status !== RewardAwardStatus::Approved->value) {
                         throw new InvalidArgumentException('Payout submission requires an approved award.');
@@ -127,7 +133,7 @@ final readonly class SubmitRewardPayoutAction
                     return $row->refresh();
                 });
 
-                $outcome = app(RewardPayoutExecutor::class)->submit(RewardPayoutInstructionMapper::fromRequest($submission));
+                $outcome = $this->payoutExecutor->submit(RewardPayoutInstructionMapper::fromRequest($submission));
 
                 return $this->recordOutcome(
                     $requestId,
@@ -156,7 +162,7 @@ final readonly class SubmitRewardPayoutAction
         return DB::transaction(function () use ($requestId, $submissionToken, $outcome, $actorType, $actorId, $actorRole, $decided): RewardPayoutRequest {
             $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
-            app(RewardAwardLockApi::class)->lockScopedAward((string) $pre->award_id);
+            $this->awardLocks->lockScopedAward((string) $pre->award_id);
 
             $row = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
 
@@ -343,7 +349,7 @@ final readonly class SubmitRewardPayoutAction
      */
     private function assertLiveFeeMatchesFrozen(RewardPayoutRequest $request, int $gross): void
     {
-        $live = app(RewardPayoutMethodCatalog::class)
+        $live = $this->payoutMethods
             ->feeFor((string) $request->processor, $gross, (string) $request->currency);
 
         if ($live !== (int) $request->fee_minor) {

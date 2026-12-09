@@ -53,6 +53,13 @@ final readonly class ApplyRewardSourceCorrectionsAction
 {
     use AsAction;
 
+    public function __construct(
+        private RewardProgramLockApi $programs,
+        private TransitionRewardAwardAction $transition,
+        private InvalidateRewardMilestoneContributionAction $invalidate,
+        private RewardCorrectionKeySource $correctionKeys,
+    ) {}
+
     /**
      * @param  list<array{business_key: string, reason: string, evidence: array<string, mixed>}>|null  $taintedKeys  explicit keys; null resolves from the bound key source.
      * @return array{reversed: list<string>, rejected: list<string>, recoveries: list<string>, contributions: int, skipped: list<string>, errors: array<string, string>}
@@ -111,7 +118,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
                 };
 
                 try {
-                    app(RewardProgramLockApi::class)->withProgramOwner((string) $award->program_id, function () use ($awardId, $award, $to, $cause, $actorType, $actorId, $actorRole, $decided, &$report): void {
+                    $this->programs->withProgramOwner((string) $award->program_id, function () use ($awardId, $award, $to, $cause, $actorType, $actorId, $actorRole, $decided, &$report): void {
                         if ($award->status === RewardAwardStatus::Fulfilled) {
                             $outcome = ReverseRewardFulfillmentAction::run(
                                 $awardId,
@@ -127,7 +134,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
                                 $report['recoveries'][] = (string) $recoveryId;
                             }
                         } else {
-                            app(TransitionRewardAwardAction::class)->handle(
+                            $this->transition->handle(
                                 $awardId,
                                 $to,
                                 $actorType,
@@ -189,9 +196,9 @@ final readonly class ApplyRewardSourceCorrectionsAction
                     continue;
                 }
 
-                app(RewardProgramLockApi::class)->withProgramOwner(
+                $this->programs->withProgramOwner(
                     (string) $programId,
-                    static fn () => app(InvalidateRewardMilestoneContributionAction::class)->handle(
+                    fn () => $this->invalidate->handle(
                         $contribution,
                         $actorType,
                         $actorId,
@@ -223,7 +230,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
         }
 
         try {
-            app(RewardProgramLockApi::class)->assertProgramInScope($programId);
+            $this->programs->assertProgramInScope($programId);
 
             return $accessible[$programId] = true;
         } catch (AuthorizationException | InvalidArgumentException) {
@@ -242,7 +249,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
     {
         $tainted = [];
 
-        $keys = $explicit ?? app(RewardCorrectionKeySource::class)->taintedKeys($limit);
+        $keys = $explicit ?? $this->correctionKeys->taintedKeys($limit);
 
         foreach (array_slice($keys, 0, $limit) as $entry) {
             if (! is_array($entry)) {

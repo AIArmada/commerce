@@ -6,7 +6,12 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Rewards\Contracts\RewardBenefitCatalog;
 use AIArmada\Rewards\Contracts\RewardCorrectionKeySource;
+use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
+use AIArmada\Rewards\Contracts\RewardReservationResolver;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
@@ -14,6 +19,7 @@ use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
 use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\ApplyRewardSourceCorrectionsAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\InvalidateRewardMilestoneContributionAction;
@@ -25,6 +31,10 @@ use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitl
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\RecheckRewardAwardsJob;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
+use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
 use Carbon\CarbonImmutable;
@@ -44,7 +54,7 @@ function sweepHarness(string $prefix): array
     $reader->seed(RewardLedgerFixtures::fact('src-' . $prefix . '-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
     $reader->seed(RewardLedgerFixtures::fact('src-' . $prefix . '-2', $memberId));
 
-    $evaluate = new EvaluateRewardEntitlementAction($reader);
+    $evaluate = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $staff = RewardLedgerFixtures::staffId();
 
     $held = $evaluate->handle(
@@ -67,7 +77,7 @@ function sweepHarness(string $prefix): array
         CarbonImmutable::parse('2026-06-15T00:00:00Z'),
     )->award->refresh();
 
-    (new TransitionRewardAwardAction(null, $reader))->handle(
+    (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $approved,
         RewardAwardStatus::Approved,
         'user',
@@ -79,7 +89,7 @@ function sweepHarness(string $prefix): array
         CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
-    (new RecordRewardMilestoneContributionAction($reader))->handle(
+    (new RecordRewardMilestoneContributionAction($reader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $memberId,
         $program->family_key,
@@ -161,7 +171,7 @@ it('rechecks awards through the fact reader when a correction lands', function (
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-sweep-3-1', $memberId));
 
-    $award = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $award = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -173,11 +183,7 @@ it('rechecks awards through the fact reader when a correction lands', function (
 
     expect($award->status)->toBe(RewardAwardStatus::Approved);
 
-    (new RecheckRewardAwardsJob('src-sweep-3-1'))->handle(
-        $reader,
-        new TransitionRewardAwardAction,
-        app(InvalidateRewardMilestoneContributionAction::class),
-    );
+    (new RecheckRewardAwardsJob('src-sweep-3-1'))->handle($reader, app(TransitionRewardAwardAction::class), app(InvalidateRewardMilestoneContributionAction::class), app(RewardProgramLockApi::class));
 
     expect($award->refresh()->status)->toBe(RewardAwardStatus::Approved);
 
@@ -189,11 +195,7 @@ it('rechecks awards through the fact reader when a correction lands', function (
         ['correctionStatus' => RewardSourceCorrectionStatus::Corrected, 'correctionId' => 'corr-1'],
     ));
 
-    (new RecheckRewardAwardsJob('src-sweep-3-1'))->handle(
-        $reader,
-        new TransitionRewardAwardAction,
-        app(InvalidateRewardMilestoneContributionAction::class),
-    );
+    (new RecheckRewardAwardsJob('src-sweep-3-1'))->handle($reader, app(TransitionRewardAwardAction::class), app(InvalidateRewardMilestoneContributionAction::class), app(RewardProgramLockApi::class));
 
     expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
     expect(RewardAward::query()->whereKey($award->getKey())->firstOrFail()->entries()->count())->toBeGreaterThan(0);
@@ -205,7 +207,7 @@ it('rechecks through the key source when the key has no readable fact', function
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-sweep-4-1', $memberId));
 
-    $award = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $award = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -232,23 +234,13 @@ it('rechecks through the key source when the key has no readable fact', function
         }
     };
 
-    (new RecheckRewardAwardsJob('src-sweep-4-unknown'))->handle(
-        $reader,
-        new TransitionRewardAwardAction,
-        app(InvalidateRewardMilestoneContributionAction::class),
-        $keys,
-    );
+    (new RecheckRewardAwardsJob('src-sweep-4-unknown'))->handle($reader, app(TransitionRewardAwardAction::class), app(InvalidateRewardMilestoneContributionAction::class), app(RewardProgramLockApi::class), $keys);
 
     expect($award->refresh()->status)->toBe(RewardAwardStatus::Approved);
 
     $unseeded = new FakeRewardSourceFactReader;
 
-    (new RecheckRewardAwardsJob('src-sweep-4-1'))->handle(
-        $unseeded,
-        new TransitionRewardAwardAction,
-        app(InvalidateRewardMilestoneContributionAction::class),
-        $keys,
-    );
+    (new RecheckRewardAwardsJob('src-sweep-4-1'))->handle($unseeded, app(TransitionRewardAwardAction::class), app(InvalidateRewardMilestoneContributionAction::class), app(RewardProgramLockApi::class), $keys);
 
     expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
 });
@@ -286,7 +278,7 @@ it('rechecks an owned program awards under its own owner without an ambient owne
 
     $award = OwnerContext::withOwner(
         $owner,
-        static fn () => (new EvaluateRewardEntitlementAction($reader))->handle(
+        static fn () => (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
             (string) $owned->getKey(),
             RewardComponent::Points,
             'user',
@@ -309,11 +301,7 @@ it('rechecks an owned program awards under its own owner without an ambient owne
         ['correctionStatus' => RewardSourceCorrectionStatus::Corrected, 'correctionId' => 'corr-f1'],
     ));
 
-    (new RecheckRewardAwardsJob('src-f1-recheck-1', systemEnumeration: true))->handle(
-        $reader,
-        new TransitionRewardAwardAction,
-        app(InvalidateRewardMilestoneContributionAction::class),
-    );
+    (new RecheckRewardAwardsJob('src-f1-recheck-1', systemEnumeration: true))->handle($reader, app(TransitionRewardAwardAction::class), app(InvalidateRewardMilestoneContributionAction::class), app(RewardProgramLockApi::class));
 
     expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
 });
@@ -325,7 +313,7 @@ it('sweeps owned-program awards and the command exits success without an ambient
     $reader->seed(RewardLedgerFixtures::fact('src-f1-sweep-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
     $reader->seed(RewardLedgerFixtures::fact('src-f1-sweep-2', $memberId));
 
-    $evaluate = new EvaluateRewardEntitlementAction($reader);
+    $evaluate = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
     $staff = RewardLedgerFixtures::staffId();
 
     $held = OwnerContext::withOwner(
@@ -356,7 +344,7 @@ it('sweeps owned-program awards and the command exits success without an ambient
 
     OwnerContext::withOwner(
         $owner,
-        static fn () => (new TransitionRewardAwardAction(null, $reader))->handle(
+        static fn () => (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
             $approved,
             RewardAwardStatus::Approved,
             'user',
@@ -401,7 +389,7 @@ it('records a per-award error for a deleted program owner while the sweep contin
     $reader->seed(RewardLedgerFixtures::fact('src-f1-orphan-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
     $reader->seed(RewardLedgerFixtures::fact('src-f1-orphan-2', $memberId));
 
-    $evaluate = new EvaluateRewardEntitlementAction($reader);
+    $evaluate = new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class));
 
     $orphaned = OwnerContext::withOwner(
         $owner,
@@ -435,10 +423,7 @@ it('records a per-award error for a deleted program owner while the sweep contin
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    expect(fn () => (new EvaluateRewardEntitlementJob('src-f1-orphan-1', systemEnumeration: true))->handle(
-        $reader,
-        new EvaluateRewardEntitlementAction($reader),
-    ))->toThrow(InvalidArgumentException::class, 'deleted owner');
+    expect(fn () => (new EvaluateRewardEntitlementJob('src-f1-orphan-1', systemEnumeration: true))->handle($reader, new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->toThrow(InvalidArgumentException::class, 'deleted owner');
 
     $report = ApplyRewardSourceCorrectionsAction::run(
         'user',
@@ -512,7 +497,7 @@ it('rechecks confirmed fraud on a current source idempotently', function (): voi
     $reader = new FakeRewardSourceFactReader;
     $key = 'src-sweep-fraud-1';
     $reader->seed(RewardLedgerFixtures::fact($key, $memberId));
-    $award = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $award = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -529,11 +514,11 @@ it('rechecks confirmed fraud on a current source idempotently', function (): voi
     ]));
 
     $job = new RecheckRewardAwardsJob($key);
-    $job->handle($reader, new TransitionRewardAwardAction, app(InvalidateRewardMilestoneContributionAction::class));
+    $job->handle($reader, app(TransitionRewardAwardAction::class), app(InvalidateRewardMilestoneContributionAction::class), app(RewardProgramLockApi::class));
     expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
 
     $count = $award->entries()->count();
-    $job->handle($reader, new TransitionRewardAwardAction, app(InvalidateRewardMilestoneContributionAction::class));
+    $job->handle($reader, app(TransitionRewardAwardAction::class), app(InvalidateRewardMilestoneContributionAction::class), app(RewardProgramLockApi::class));
     expect($award->entries()->count())->toBe($count);
 });
 
@@ -556,9 +541,9 @@ it('rechecks under the coordinator model connection instead of the facade defaul
         expect($connection->transactionLevel())->toBe(0);
         Model::setConnectionResolver($resolver);
 
-        OwnerContext::withOwner(null, fn () => (new RecheckRewardSourceAction($key, systemEnumeration: true))->handle(
+        OwnerContext::withOwner(null, fn () => (new RecheckRewardSourceAction(app(RewardProgramLockApi::class), $key, systemEnumeration: true))->handle(
             $reader,
-            new TransitionRewardAwardAction,
+            app(TransitionRewardAwardAction::class),
             app(InvalidateRewardMilestoneContributionAction::class),
         ));
 

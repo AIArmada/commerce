@@ -31,6 +31,10 @@ use RuntimeException;
  */
 final readonly class ApproveRewardPayoutAction
 {
+    public function __construct(
+        private RewardAwardLockApi $awardLocks,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -62,7 +66,7 @@ final readonly class ApproveRewardPayoutAction
                 throw new InvalidArgumentException('Unknown reward payout request.');
             }
 
-            $award = app(RewardAwardLockApi::class)->findAwardDecision((string) $pre->award_id, lock: true);
+            $award = $this->awardLocks->findAwardDecision((string) $pre->award_id, lock: true);
 
             if ($award === null) {
                 throw new InvalidArgumentException('Unknown reward award.');

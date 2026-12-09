@@ -30,6 +30,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class CancelRewardBenefitGrantAction
 {
+    public function __construct(
+        private RewardPointsApi $points,
+    ) {}
+
     use AsAction;
 
     public function handle(
@@ -84,7 +88,7 @@ final readonly class CancelRewardBenefitGrantAction
             );
 
             if ($locked->reservation_key !== null) {
-                app(RewardPointsApi::class)->release(
+                $this->points->release(
                     (string) $locked->reservation_key,
                     "benefit-cancel:{$reason}",
                     $decided,
@@ -92,7 +96,7 @@ final readonly class CancelRewardBenefitGrantAction
                     $actorId,
                 );
 
-                app(RewardPointsApi::class)->markSubmission(
+                $this->points->markSubmission(
                     (string) $locked->reservation_key,
                     RewardReservationSubmissionStatus::Failed->value,
                     (string) $locked->grant_key,

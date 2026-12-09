@@ -56,6 +56,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final readonly class RefundRewardPointsAction
 {
+    public function __construct(
+        private RewardAwardLockApi $awardLocks,
+    ) {}
+
     use AsAction;
 
     /**
@@ -196,7 +200,7 @@ final readonly class RefundRewardPointsAction
             ->filter()
             ->all()));
 
-        $reversedAwardIds = app(RewardAwardLockApi::class)->lockAndFindReversedAwards($previewAwardIds);
+        $reversedAwardIds = $this->awardLocks->lockAndFindReversedAwards($previewAwardIds);
 
         $bucket = RewardPointBucketLock::lock(
             (string) $scope->recipient_type,

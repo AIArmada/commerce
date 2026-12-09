@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use AIArmada\Rewards\Contracts\RewardBenefitCatalog;
+use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
+use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
+use AIArmada\Rewards\Contracts\RewardPreviewEvaluator;
+use AIArmada\Rewards\Contracts\RewardReservationResolver;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
@@ -13,6 +18,7 @@ use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardEvaluationOutcome;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollmentAcceptance;
 use AIArmada\Rewards\Features\Entitlements\Actions\AdvanceRewardAppealAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\AppendRewardAdjustmentAction;
@@ -22,16 +28,20 @@ use AIArmada\Rewards\Features\Entitlements\Actions\RecordRewardMilestoneContribu
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceComponentClaim;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
 use AIArmada\Rewards\Features\Points\Actions\CreditRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\DebitRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ExpireRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\RefundRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ReleaseRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ReserveRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Support\RewardOperationKeys;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
@@ -123,7 +133,7 @@ it('R1 derives fulfillment expiry from frozen terms and never silently perpetuat
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-r1d-1', $memberId));
 
-    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -136,7 +146,7 @@ it('R1 derives fulfillment expiry from frozen terms and never silently perpetuat
     $award = $result->award->refresh();
     $staff = RewardLedgerFixtures::staffId();
 
-    $fulfilled = (new TransitionRewardAwardAction(null, $reader))->handle(
+    $fulfilled = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $award,
         RewardAwardStatus::Fulfilled,
         'user',
@@ -176,7 +186,7 @@ it('R1 derives fulfillment expiry from frozen terms and never silently perpetuat
 
     $reader->seed($fact2);
 
-    $fulfilled2 = (new TransitionRewardAwardAction(null, $reader))->handle(
+    $fulfilled2 = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $award2,
         RewardAwardStatus::Fulfilled,
         'user',
@@ -217,7 +227,7 @@ it('R1 derives fulfillment expiry from frozen terms and never silently perpetuat
 
     $reader->seed($fact3);
 
-    expect(fn () => (new TransitionRewardAwardAction(null, $reader))->handle(
+    expect(fn () => (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $award3,
         RewardAwardStatus::Fulfilled,
         'user',
@@ -342,7 +352,7 @@ it('R4 records exact prior states through full award and appeal chains', functio
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-r4-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
 
-    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -358,8 +368,8 @@ it('R4 records exact prior states through full award and appeal chains', functio
     $award = $result->award->refresh();
 
     TransitionRewardAwardAction::run($award, RewardAwardStatus::PendingReview, 'user', $staff, 'staff', 'needs-review', null, 'op:r4-pending', CarbonImmutable::parse('2026-06-16T00:00:00Z'));
-    (new TransitionRewardAwardAction(null, $reader))->handle($award, RewardAwardStatus::Approved, 'user', $staff, 'staff', 'verified-ok', null, 'op:r4-approved', CarbonImmutable::parse('2026-06-17T00:00:00Z'));
-    (new TransitionRewardAwardAction(null, $reader))->handle($award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill-ok', null, 'op:r4-fulfilled', CarbonImmutable::parse('2026-06-18T00:00:00Z'));
+    (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($award, RewardAwardStatus::Approved, 'user', $staff, 'staff', 'verified-ok', null, 'op:r4-approved', CarbonImmutable::parse('2026-06-17T00:00:00Z'));
+    (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill-ok', null, 'op:r4-fulfilled', CarbonImmutable::parse('2026-06-18T00:00:00Z'));
 
     $entries = $award->refresh()->entries()->orderBy('seq')->get();
 
@@ -368,11 +378,11 @@ it('R4 records exact prior states through full award and appeal chains', functio
         ->and($entries[1]->source_operation_id)->toBe('op:r4-pending')
         ->and($entries[1]->actor_id)->toBe($staff);
 
-    $replayed = (new TransitionRewardAwardAction(null, $reader))->handle($award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill-ok', null, 'op:r4-fulfilled', CarbonImmutable::parse('2026-06-18T00:00:00Z'));
+    $replayed = (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill-ok', null, 'op:r4-fulfilled', CarbonImmutable::parse('2026-06-18T00:00:00Z'));
 
     expect($replayed->entries()->count())->toBe(4);
 
-    expect(fn () => (new TransitionRewardAwardAction(null, $reader))->handle($award, RewardAwardStatus::Reversed, 'user', $staff, 'staff', 'reverse', null, 'op:r4-fulfilled', CarbonImmutable::parse('2026-06-19T00:00:00Z')))
+    expect(fn () => (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($award, RewardAwardStatus::Reversed, 'user', $staff, 'staff', 'reverse', null, 'op:r4-fulfilled', CarbonImmutable::parse('2026-06-19T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'different transition');
 
     $opened = OpenRewardAppealAction::run($award, 'user', $memberId, 'member', 'please-recheck', null, CarbonImmutable::parse('2026-06-20T00:00:00Z'));
@@ -392,7 +402,7 @@ it('R5 refuses approval and fulfillment after source invalidation', function ():
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-r5a-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
 
-    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -406,7 +416,7 @@ it('R5 refuses approval and fulfillment after source invalidation', function ():
 
     $reader->seed(RewardLedgerFixtures::fact('src-r5a-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isCancelled' => true]));
 
-    expect(fn () => (new TransitionRewardAwardAction(null, $reader))->handle($result->award, RewardAwardStatus::Approved, 'user', $staff, 'staff', 'approve', null, null, CarbonImmutable::parse('2026-06-17T00:00:00Z')))
+    expect(fn () => (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($result->award, RewardAwardStatus::Approved, 'user', $staff, 'staff', 'approve', null, null, CarbonImmutable::parse('2026-06-17T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'source_cancelled');
 
     expect($result->award->refresh()->status)->toBe(RewardAwardStatus::Held);
@@ -415,7 +425,7 @@ it('R5 refuses approval and fulfillment after source invalidation', function ():
     $reader2 = new FakeRewardSourceFactReader;
     $reader2->seed(RewardLedgerFixtures::fact('src-r5b-1', $member2));
 
-    $result2 = (new EvaluateRewardEntitlementAction($reader2))->handle(
+    $result2 = (new EvaluateRewardEntitlementAction($reader2, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program2->getKey(),
         RewardComponent::Points,
         'user',
@@ -427,7 +437,7 @@ it('R5 refuses approval and fulfillment after source invalidation', function ():
 
     $reader2->seed(RewardLedgerFixtures::fact('src-r5b-1', $member2, '2026-06-12T00:00:00Z', 'attendance', ['fraudStatus' => RewardSourceFraudStatus::Confirmed]));
 
-    expect(fn () => (new TransitionRewardAwardAction(null, $reader2))->handle($result2->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-18T00:00:00Z')))
+    expect(fn () => (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader2, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($result2->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-18T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'fraud_confirmed');
 
     expect($result2->award->refresh()->status)->toBe(RewardAwardStatus::Approved);
@@ -450,7 +460,7 @@ it('R5 overturn acquires claims and caps and refuses incompatible or exhausted r
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-r5c-1', $memberId));
 
-    $first = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $first = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $programA->getKey(),
         RewardComponent::Points,
         'user',
@@ -462,7 +472,7 @@ it('R5 overturn acquires claims and caps and refuses incompatible or exhausted r
 
     expect($first->outcome)->toBe(RewardEvaluationOutcome::Awarded);
 
-    $second = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $second = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $programB->getKey(),
         RewardComponent::Points,
         'user',
@@ -479,12 +489,12 @@ it('R5 overturn acquires claims and caps and refuses incompatible or exhausted r
 
     AdvanceRewardAppealAction::run($opened, RewardAppealStatus::InReview, 'user', $reviewer, 'admin', 'taking', null, CarbonImmutable::parse('2026-06-21T00:00:00Z'));
 
-    expect(fn () => (new AdvanceRewardAppealAction($reader))->handle($opened, RewardAppealStatus::Overturned, 'user', $reviewer, 'admin', 'overturn', ['merit_override' => ['enrollment_prerequisites']], CarbonImmutable::parse('2026-06-22T00:00:00Z')))
+    expect(fn () => (new AdvanceRewardAppealAction(new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class))))->handle($opened, RewardAppealStatus::Overturned, 'user', $reviewer, 'admin', 'overturn', ['merit_override' => ['enrollment_prerequisites']], CarbonImmutable::parse('2026-06-22T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'stacking_conflict');
 
     expect(RewardSourceComponentClaim::query()->count())->toBe(1);
 
-    expect(fn () => (new TransitionRewardAwardAction(null, $reader))->handle($second->award, RewardAwardStatus::Approved, 'user', $reviewer, 'admin', 'direct', null, null, CarbonImmutable::parse('2026-06-22T00:00:00Z')))
+    expect(fn () => (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($second->award, RewardAwardStatus::Approved, 'user', $reviewer, 'admin', 'direct', null, null, CarbonImmutable::parse('2026-06-22T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'appeal-merit-override');
 });
 
@@ -493,7 +503,7 @@ it('R5 does not duplicate claims when approving held awards', function (): void 
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-r5e-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));
 
-    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $result = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -506,7 +516,7 @@ it('R5 does not duplicate claims when approving held awards', function (): void 
     $claimsBefore = RewardSourceComponentClaim::query()->count();
     $staff = RewardLedgerFixtures::staffId();
 
-    (new TransitionRewardAwardAction(null, $reader))->handle($result->award, RewardAwardStatus::Approved, 'user', $staff, 'staff', 'approve', null, null, CarbonImmutable::parse('2026-06-17T00:00:00Z'));
+    (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle($result->award, RewardAwardStatus::Approved, 'user', $staff, 'staff', 'approve', null, null, CarbonImmutable::parse('2026-06-17T00:00:00Z'));
 
     expect(RewardSourceComponentClaim::query()->count())->toBe($claimsBefore);
 });
@@ -517,7 +527,7 @@ it('R6 refuses unpublished unknown and unqualified milestones and binds publishe
     $reader = new FakeRewardSourceFactReader;
     $reader->seed(RewardLedgerFixtures::fact('src-r6-1', $memberId, '2026-06-10T00:00:00Z'));
 
-    expect(fn () => (new RecordRewardMilestoneContributionAction($reader))->handle(
+    expect(fn () => (new RecordRewardMilestoneContributionAction($reader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $memberId,
         $program->family_key,
@@ -535,7 +545,7 @@ it('R6 refuses unpublished unknown and unqualified milestones and binds publishe
         (string) $program->getKey(),
     ))->toThrow(InvalidArgumentException::class, 'not published');
 
-    expect(fn () => (new RecordRewardMilestoneContributionAction(new FakeRewardSourceFactReader))->handle(
+    expect(fn () => (new RecordRewardMilestoneContributionAction(new FakeRewardSourceFactReader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $memberId,
         $program->family_key,
@@ -553,7 +563,7 @@ it('R6 refuses unpublished unknown and unqualified milestones and binds publishe
         (string) $program->getKey(),
     ))->toThrow(InvalidArgumentException::class, 'unknown_source');
 
-    expect(fn () => (new RecordRewardMilestoneContributionAction($reader))->handle(
+    expect(fn () => (new RecordRewardMilestoneContributionAction($reader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $memberId,
         $program->family_key,
@@ -576,7 +586,7 @@ it('R6 refuses unpublished unknown and unqualified milestones and binds publishe
 
     [$program2, , , $member2] = RewardLedgerFixtures::seedActiveEnrolled('repair-r6b', RewardProgramMode::Points, ['milestones' => [['key' => 'two', 'target_count' => 2, 'window_days' => 30, 'reward' => ['type' => 'points', 'points' => 25, 'unit' => 'pts']]]]);
 
-    expect(fn () => (new RecordRewardMilestoneContributionAction($badReader))->handle(
+    expect(fn () => (new RecordRewardMilestoneContributionAction($badReader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $member2,
         $program2->family_key,
@@ -597,7 +607,7 @@ it('R6 refuses unpublished unknown and unqualified milestones and binds publishe
     $goodReader = new FakeRewardSourceFactReader;
     $goodReader->seed(RewardLedgerFixtures::fact('src-r6-ok', $member2, '2026-06-10T00:00:00Z'));
 
-    expect(fn () => (new RecordRewardMilestoneContributionAction($goodReader))->handle(
+    expect(fn () => (new RecordRewardMilestoneContributionAction($goodReader, app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardGratitudePlanner::class)))->handle(
         'user',
         $member2,
         $program2->family_key,
@@ -646,7 +656,7 @@ it('R4 leaves no orphan entry or status when fulfillment fails mid-transition', 
     $staff = RewardLedgerFixtures::staffId();
     $entriesBefore = $award->entries()->count();
 
-    expect(fn () => (new TransitionRewardAwardAction(null, $reader))->handle(
+    expect(fn () => (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class)))->handle(
         $award,
         RewardAwardStatus::Fulfilled,
         'user',
@@ -674,7 +684,7 @@ it('R5 refuses overturn when the frozen cap quota is exhausted', function (): vo
     $reader->seed(RewardLedgerFixtures::fact('src-r5f-1', $memberId));
     $reader->seed(RewardLedgerFixtures::fact('src-r5f-2', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['verification' => RewardVerificationLevel::Unverified]));
 
-    $first = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $first = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -686,7 +696,7 @@ it('R5 refuses overturn when the frozen cap quota is exhausted', function (): vo
 
     expect($first->outcome)->toBe(RewardEvaluationOutcome::Awarded);
 
-    $second = (new EvaluateRewardEntitlementAction($reader))->handle(
+    $second = (new EvaluateRewardEntitlementAction($reader, app(RewardPreviewEvaluator::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardBudgetApi::class), app(RewardGratitudePlanner::class)))->handle(
         (string) $program->getKey(),
         RewardComponent::Points,
         'user',
@@ -705,7 +715,7 @@ it('R5 refuses overturn when the frozen cap quota is exhausted', function (): vo
 
     AdvanceRewardAppealAction::run($opened, RewardAppealStatus::InReview, 'user', $reviewer, 'admin', 'taking', null, CarbonImmutable::parse('2026-06-21T00:00:00Z'));
 
-    expect(fn () => (new AdvanceRewardAppealAction($reader))->handle($opened, RewardAppealStatus::Overturned, 'user', $reviewer, 'admin', 'overturn', null, CarbonImmutable::parse('2026-06-22T00:00:00Z')))
+    expect(fn () => (new AdvanceRewardAppealAction(new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader, app(RewardReservationResolver::class), app(RewardGratitudePlanner::class), app(RewardProgramLockApi::class), app(RewardEnrollmentConsentApi::class), app(RewardPreviewEvaluator::class), app(RewardBudgetApi::class), app(RewardPayoutQueryApi::class), app(RewardPointsApi::class), app(RewardBenefitCatalog::class))))->handle($opened, RewardAppealStatus::Overturned, 'user', $reviewer, 'admin', 'overturn', null, CarbonImmutable::parse('2026-06-22T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'cap_exceeded');
 
     expect($second->award->refresh()->status)->toBe(RewardAwardStatus::Rejected);
