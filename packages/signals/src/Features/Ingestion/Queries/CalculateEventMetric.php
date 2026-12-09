@@ -278,7 +278,7 @@ final readonly class CalculateEventMetric implements EventMetricQuery
     {
         return match ($operator) {
             '>', 'gt' => $actual > $expected,
-            '>=' , 'gte' => $actual >= $expected,
+            '>=', 'gte' => $actual >= $expected,
             '<', 'lt' => $actual < $expected,
             '<=', 'lte' => $actual <= $expected,
             '!=', '<>', 'not_eq' => $actual !== $expected,

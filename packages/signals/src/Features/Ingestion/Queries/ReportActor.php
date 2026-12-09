@@ -16,7 +16,7 @@ final class ReportActor
 
     public const string SESSION_KEY = "tracked_property_id, CASE WHEN signal_identity_id IS NOT NULL THEN 'identity' ELSE 'session' END, COALESCE(signal_identity_id, id)";
 
-    public const string CONVERTED_VISITORS = "COUNT(DISTINCT (" . self::EVENT_KEY . ")) FILTER (WHERE event_category = 'conversion')";
+    public const string CONVERTED_VISITORS = 'COUNT(DISTINCT (' . self::EVENT_KEY . ")) FILTER (WHERE event_category = 'conversion')";
 
     public static function conversionRate(int $convertedVisitors, int $visitors): float
     {
