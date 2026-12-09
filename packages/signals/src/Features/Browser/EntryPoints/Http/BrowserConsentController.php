@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Browser\EntryPoints\Http;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserConsentCookie;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -26,7 +28,7 @@ final readonly class BrowserConsentController
     {
         $this->assertEnabled();
 
-        return OwnerContext::withOwner(OwnerContext::resolve(), function (): Response {
+        return OwnerContext::withOwner($this->owner(), function (): Response {
             $property = $this->properties->resolve();
             abort_if($property === null, 404);
 
@@ -41,7 +43,7 @@ final readonly class BrowserConsentController
         $this->assertEnabled();
         $decision = $request->validate(['decision' => ['required', 'in:allow,deny']])['decision'];
 
-        return OwnerContext::withOwner(OwnerContext::resolve(), function () use ($request, $decision): RedirectResponse {
+        return OwnerContext::withOwner($this->owner(), function () use ($request, $decision): RedirectResponse {
             $property = $this->properties->resolve();
             abort_if($property === null, 404);
             $previous = BrowserConsentCookie::read($request);
@@ -62,6 +64,18 @@ final readonly class BrowserConsentController
 
             return $response->withCookie(cookie(BrowserConsentCookie::NAME, $cookie->value(), 90 * 24 * 60, '/', null, $request->isSecure(), true, false, 'lax'));
         });
+    }
+
+    private function owner(): ?Model
+    {
+        if (! OwnerScopeConfigFactory::fromConfig('signals.owner')->enabled) {
+            return null;
+        }
+
+        $owner = OwnerContext::resolve();
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+        return $owner;
     }
 
     private function assertEnabled(): void
