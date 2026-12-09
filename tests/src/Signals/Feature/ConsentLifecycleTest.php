@@ -96,12 +96,14 @@ it('exports only the requested subject and permanently removes its raw telemetry
     $ingest->handle($property, ['event_name' => 'custom.other', 'consent_token' => $other], false);
 
     expect($subjects->export($property->id, 'subject-a', 'events')['records'])->toHaveCount(1);
+    expect(app(ProcessSignalProjections::class)->run()['processed'])->toBe(2);
 
     $subjects->delete($property->id, 'subject-a');
     expect($subjects->export($property->id, 'subject-a', 'events')['records'])->toBeEmpty()
         ->and($property->sessions()->count())->toBe(0)
         ->and($property->identities()->count())->toBe(0)
         ->and($property->events()->count())->toBe(1);
+    expect(app(ProcessSignalProjections::class)->run()['processed'])->toBeGreaterThan(0);
     expect(fn () => $ingest->handle($property, $payload, false))->toThrow(SignalConsentDenied::class);
 
     $manage->grant($property->id, 'subject-a', ['analytics'], CarbonImmutable::now()->addDay());
