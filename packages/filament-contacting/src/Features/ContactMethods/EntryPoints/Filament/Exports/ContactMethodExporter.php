@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Exports;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -19,7 +20,7 @@ final class ContactMethodExporter extends Exporter
      */
     public static function getModel(): string
     {
-        return app(ContactMethodsApi::class)->contactMethodModelClass();
+        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass()());
     }
 
     public static function modifyQuery(Builder $query): Builder

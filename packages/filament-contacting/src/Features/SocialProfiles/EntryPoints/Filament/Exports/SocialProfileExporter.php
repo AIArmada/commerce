@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Exports;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -19,7 +20,7 @@ final class SocialProfileExporter extends Exporter
      */
     public static function getModel(): string
     {
-        return app(SocialProfilesApi::class)->socialProfileModelClass();
+        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass()());
     }
 
     public static function modifyQuery(Builder $query): Builder

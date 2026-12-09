@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Imports;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use AIArmada\Contacting\Support\ContactingModelReferenceGuard;
@@ -26,7 +27,7 @@ final class ContactMethodImporter extends Importer
      */
     public static function getModel(): string
     {
-        return app(ContactMethodsApi::class)->contactMethodModelClass();
+        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass()());
     }
 
     public static function getColumns(): array

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\Snapshots\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Contacting\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\FilamentContacting\Features\Snapshots\EntryPoints\Filament\Schemas\ContactSnapshotInfolistSchema;
 use AIArmada\FilamentContacting\Features\Snapshots\EntryPoints\Filament\Tables\ContactSnapshotTable;
@@ -22,7 +23,7 @@ final class ContactSnapshotResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(SnapshotsApi::class)->contactSnapshotModelClass();
+        return ModelClassGuard::assertModelClass(app(SnapshotsApi::class)->contactSnapshotModelClass()());
     }
 
     protected static BackedEnum | string | null $navigationIcon = 'heroicon-o-archive-box';

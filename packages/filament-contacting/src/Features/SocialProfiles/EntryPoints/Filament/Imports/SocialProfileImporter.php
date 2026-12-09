@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Imports;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Contacting\Enums\SocialPlatform;
 use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Contacting\Support\ContactingModelReferenceGuard;
@@ -26,7 +27,7 @@ final class SocialProfileImporter extends Importer
      */
     public static function getModel(): string
     {
-        return app(SocialProfilesApi::class)->socialProfileModelClass();
+        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass()());
     }
 
     public static function getColumns(): array

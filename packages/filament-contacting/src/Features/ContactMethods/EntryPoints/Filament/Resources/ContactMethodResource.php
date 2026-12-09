@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Schemas\ContactMethodFormSchema;
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Schemas\ContactMethodInfolistSchema;
@@ -24,7 +25,7 @@ final class ContactMethodResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(ContactMethodsApi::class)->contactMethodModelClass();
+        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass()());
     }
 
     protected static BackedEnum | string | null $navigationIcon = 'heroicon-o-phone';

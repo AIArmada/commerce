@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Schemas\SocialProfileFormSchema;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Schemas\SocialProfileInfolistSchema;
@@ -24,7 +25,7 @@ final class SocialProfileResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(SocialProfilesApi::class)->socialProfileModelClass();
+        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass()());
     }
 
     protected static BackedEnum | string | null $navigationIcon = 'heroicon-o-share';
