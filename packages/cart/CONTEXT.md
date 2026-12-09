@@ -45,6 +45,8 @@ keywords:
 - Storage `flush()` is a destructive all-cart operation, subject to its environment guard.
 - Empty-cart cleanup must remain guarded by the revision committed by the emptying mutation; a newer write by a listener or concurrent request must not be erased.
 
+- Guest migration reads the source snapshot before the target and atomically writes the target before consuming the exact source revision. A competing source write or second consumer conflicts rather than silently destroying source updates. Each bounded retry recomputes both snapshots and the merge. Fluent merge-strategy selection returns a separate immutable action retaining the same storage and factory dependencies.
+
 ## Condition and input contracts
 - Restore persisted dynamic conditions once for each cart instance and rules factory. Mark modifications dirty and evaluate only when totals require it. Clear the dirty flag before evaluation to prevent recursion; use `getConditionsFromStorage()` during evaluation instead of the public `getConditions()`.
 - Built-in rules cover inventory availability, customer eligibility, time windows, cart value thresholds and product/category restrictions. Preserve the Octane boot-time preset snapshot and restore it at each request boundary.

@@ -115,3 +115,28 @@ it('uses an explicit named merge strategy instead of the configured default', fu
     expect($action->execute('user', 'default', 'guest', strategyName: 'keep_highest_quantity'))->toBeTrue();
     expect($storage->getItems('user', 'default')['item-1']['quantity'])->toBe(5);
 });
+
+it('isolates fluent merge strategy selection across migration action instances', function (): void {
+    config(['cart.events' => false, 'cart.migration.merge_strategy' => 'add_quantities']);
+
+    $storage = new InMemoryStorage;
+    foreach (['one', 'two', 'three'] as $suffix) {
+        $storage->putItems('guest-'.$suffix, 'default', ['item-1' => ['quantity' => 2]], CartRevision::none());
+        $storage->putItems('user-'.$suffix, 'default', ['item-1' => ['quantity' => 5]], CartRevision::none());
+    }
+
+    $registry = new CartMergeStrategyRegistry;
+    $registry->registerBuiltIns();
+    $original = new MigrateGuestCartToUserAction($registry, $storage);
+    $highest = $original->withMergeStrategy($registry->resolveFromConfig('keep_highest_quantity'));
+    $replacement = $highest->withMergeStrategy($registry->resolveFromConfig('replace_with_guest'));
+
+    expect($highest)->not->toBe($original)
+        ->and($replacement)->not->toBe($highest)
+        ->and($highest->execute('user-one', 'default', 'guest-one'))->toBeTrue()
+        ->and($replacement->execute('user-two', 'default', 'guest-two'))->toBeTrue()
+        ->and($original->execute('user-three', 'default', 'guest-three'))->toBeTrue()
+        ->and($storage->getItems('user-one', 'default')['item-1']['quantity'])->toBe(5)
+        ->and($storage->getItems('user-two', 'default')['item-1']['quantity'])->toBe(2)
+        ->and($storage->getItems('user-three', 'default')['item-1']['quantity'])->toBe(7);
+});

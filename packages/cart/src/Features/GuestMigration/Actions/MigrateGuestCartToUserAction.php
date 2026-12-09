@@ -18,21 +18,16 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class MigrateGuestCartToUserAction
+final readonly class MigrateGuestCartToUserAction
 {
     private const MAX_MERGE_ATTEMPTS = 3;
 
-    private ?CartMergeStrategyInterface $mergeStrategy = null;
-
-    private ?StorageInterface $storage = null;
-
     public function __construct(
-        private readonly CartMergeStrategyRegistry $strategyRegistry,
-        ?StorageInterface $storage = null,
-        private readonly ?CartFactory $cartFactory = null,
-    ) {
-        $this->storage = $storage;
-    }
+        private CartMergeStrategyRegistry $strategyRegistry,
+        private ?StorageInterface $storage = null,
+        private ?CartFactory $cartFactory = null,
+        private ?CartMergeStrategyInterface $mergeStrategy = null,
+    ) {}
 
     private function resolveStorage(): StorageInterface
     {
@@ -60,8 +55,6 @@ final class MigrateGuestCartToUserAction
     }
 
     /**
-     * Migrate guest cart to user cart when user logs in.
-     *
      * @param  int|string  $userId  The user ID that will become the new cart identifier
      * @param  string  $instance  The cart instance name (e.g., 'default', 'wishlist')
      * @param  string  $sessionId  The guest session ID (cart identifier) to migrate from
@@ -132,10 +125,7 @@ final class MigrateGuestCartToUserAction
 
     public function withMergeStrategy(CartMergeStrategyInterface $strategy): static
     {
-        $action = clone $this;
-        $action->mergeStrategy = $strategy;
-
-        return $action;
+        return new self($this->strategyRegistry, $this->storage, $this->cartFactory, $strategy);
     }
 
     /** @return object{success: bool, itemsMerged: int, message: string} */
@@ -182,18 +172,6 @@ final class MigrateGuestCartToUserAction
     }
 
     /**
-     * Commit the guest-to-user migration with bounded retry on revision conflicts.
-     *
-     * When a concurrent mutation wins the revision race the whole cycle (fresh
-     * snapshots, recomputed merge, guarded writes) re-runs, so the committed
-     * payload always derives from the exact state it replaces.
-     *
-     * Two-cart operations follow one documented order: the source cart is read
-     * first, then the target, and the target is written before the exact source
-     * revision is consumed. The guarded consumption conflicts on any
-     * concurrent source write or a second consumer, so a source update is
-     * never silently destroyed by the tombstone.
-     *
      * @return array{guestItems: array<string, mixed>, userItems: array<string, mixed>}|null The item sets merged, or null when the source cart no longer has items
      */
     private function applyMerge(
@@ -296,8 +274,6 @@ final class MigrateGuestCartToUserAction
     }
 
     /**
-     * Merge cart conditions from guest to user cart.
-     *
      * @param  array<string, mixed>  $guestConditions
      * @param  array<string, mixed>  $userConditions
      * @return array<string, mixed>
@@ -316,8 +292,6 @@ final class MigrateGuestCartToUserAction
     }
 
     /**
-     * Sum quantities of items in array.
-     *
      * @param  array<string, mixed>  $items
      */
     private function sumItemQuantities(array $items): int
@@ -337,8 +311,6 @@ final class MigrateGuestCartToUserAction
     }
 
     /**
-     * Check if there are merge conflicts.
-     *
      * @param  array<string, mixed>  $guestItems
      * @param  array<string, mixed>  $userItems
      */
