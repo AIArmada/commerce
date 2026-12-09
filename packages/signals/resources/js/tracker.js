@@ -24,6 +24,7 @@
   var scrollDepth = 0;
   var heatmapDepth = 0;
   var finalizePerformance = function () {};
+  var engagement = null;
   var identifyEndpoint = script.dataset.identifyEndpoint || null;
   var geoEndpoint = script.dataset.geoEndpoint || null;
   var externalId = script.dataset.externalId || null;
@@ -32,6 +33,7 @@
   window.addEventListener('signals:consent-withdrawn', function () {
     enabled = false;
     if (transport) transport.clear();
+    if (engagement) engagement.stop();
     activeContext = null;
     activeSince = null;
     consentRevision = null;
@@ -88,6 +90,7 @@
 
   __SIGNALS_TRANSPORT__
   __SIGNALS_PERFORMANCE__
+  __SIGNALS_ENGAGEMENT__
 
   transport = createSignalsTransport({
     writeKey: writeKey,
@@ -202,6 +205,7 @@
     }
 
     flushActive();
+    if (engagement) engagement.pageChanged();
     lastUrl = window.location.origin + window.location.pathname;
     scrollDepth = 0;
     heatmapDepth = 0;
@@ -307,7 +311,7 @@
   }
 
   function trackInteraction(rule, element, extraProperties) {
-    if (!enabled || !shouldTrackRule(rule)) {
+    if (!enabled || !shouldTrackRule(rule) || (element && element.closest && element.closest('[data-signal-private],[contenteditable],input[type="password"]'))) {
       return;
     }
 
@@ -648,7 +652,7 @@
         ? event.target.closest('[data-signal-event]')
         : null;
 
-      if (!trigger || trigger.matches('[disabled], [aria-disabled="true"]')) {
+      if (!enabled || !trigger || trigger.matches('[disabled], [aria-disabled="true"]') || trigger.closest('[data-signal-private],[contenteditable],input[type="password"]')) {
         return;
       }
 
@@ -662,7 +666,7 @@
     document.addEventListener('submit', function (event) {
       var form = event.target instanceof HTMLFormElement ? event.target : null;
 
-      if (!form || !form.dataset.signalSubmitEvent) {
+      if (!enabled || !form || !form.dataset.signalSubmitEvent || form.closest('[data-signal-private]')) {
         return;
       }
 
@@ -676,7 +680,7 @@
     document.addEventListener('change', function (event) {
       var target = event.target instanceof HTMLElement ? event.target : null;
 
-      if (!target) { return; }
+      if (!enabled || !target || target.closest('[data-signal-private],[contenteditable],input[type="password"]')) { return; }
 
       var trigger = target.closest ? target.closest('[data-signal-change-event]') : null;
 
@@ -710,6 +714,14 @@
 
   function installEngagement() {
     if (script.dataset.enableEngagement !== 'true') return;
+
+    engagement = createSignalsEngagement({
+      enabled: function () { return enabled; },
+      context: currentTrackingContext,
+      emit: function (name, properties, context) {
+        track(Object.assign({}, context || currentTrackingContext(), { event_name: name, event_category: 'engagement', occurred_at: new Date().toISOString(), properties: properties }));
+      }
+    });
 
     window.setInterval(function () {
       if (document.visibilityState === 'visible') flushActive();
@@ -864,6 +876,7 @@
   });
 
   window.addEventListener('pagehide', function () {
+    if (engagement) engagement.abandon();
     finalizePerformance();
     flushActive();
     activeSince = null;
@@ -871,6 +884,8 @@
   });
 
   window.Signals = Object.freeze({
+    formCompleted: function (key) { return engagement ? engagement.formCompleted(key) : false; },
+    search: function (resultCount) { return engagement ? engagement.search(resultCount) : false; },
     track: function (name, properties) {
       if (!enabled || typeof name !== 'string' || name.length > 255) return false;
       return transport.enqueue(Object.assign(currentTrackingContext(), {

@@ -789,7 +789,10 @@ jobs:
           exit "$status"
       - name: Verify Signals browser transport
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals')) }}
-        run: node --test tests/js/signals-transport.test.mjs
+        run: |
+          node --test tests/js/signals-transport.test.mjs
+          npm install --prefix "$RUNNER_TEMP/signals-browser" --ignore-scripts --no-save --package-lock=false puppeteer@24.31.0
+          SIGNALS_BROWSER_NODE_MODULES="$RUNNER_TEMP/signals-browser/node_modules" SIGNALS_BROWSER_CHROME="$(command -v google-chrome)" node --test tests/js/signals-browser.test.mjs
       - name: Verify Events without optional Commerce packages
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'events')) }}
         run: bash .github/scripts/test-events-isolated.sh
