@@ -24,30 +24,37 @@ it('serializes an accepted event against consent withdrawal or erasure and denie
     $results = EngineRace::run([
         'ingest' => static function (string $workdir) use ($propertyId, $payload): array {
             DB::beginTransaction();
+
             try {
                 app(IngestSignalEvent::class)->handle(TrackedProperty::query()->findOrFail($propertyId), $payload, false);
                 file_put_contents($workdir . '/holding', '1');
                 $deadline = microtime(true) + 60;
-                while (! is_file($workdir . '/attempting')) {
+
+                while (is_file($workdir . '/attempting') === false) {
                     if (microtime(true) > $deadline) {
                         throw new RuntimeException('Consent race decision did not reach its lock.');
                     }
+
                     usleep(1000);
                 }
+
                 DB::commit();
 
                 return ['accepted' => true];
             } catch (Throwable $exception) {
                 DB::rollBack();
+
                 throw $exception;
             }
         },
         'decision' => static function (string $workdir) use ($propertyId, $decision): array {
             $deadline = microtime(true) + 60;
-            while (! is_file($workdir . '/holding')) {
+
+            while (is_file($workdir . '/holding') === false) {
                 if (microtime(true) > $deadline) {
                     throw new RuntimeException('Consent race ingestion did not hold its transaction.');
                 }
+
                 usleep(1000);
             }
 
@@ -71,6 +78,7 @@ it('serializes an accepted event against consent withdrawal or erasure and denie
         ->and($results['decision']['completed'])->toBeTrue()
         ->and($property->events()->count())->toBe($decision === 'withdraw' ? 1 : 0);
     expect(fn () => app(IngestSignalEvent::class)->handle($property, $payload, false))->toThrow(SignalConsentDenied::class);
+
     if ($decision === 'delete') {
         expect($property->sessions()->count())->toBe(0)
             ->and($property->identities()->count())->toBe(0);

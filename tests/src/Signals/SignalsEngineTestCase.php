@@ -214,11 +214,10 @@ abstract class SignalsEngineTestCase extends Orchestra
             flock($lock, LOCK_EX);
             $eventsTable = (new SignalEvent)->getTable();
             if (! Schema::connection($this->engineConnection)->hasTable((new SignalConsent)->getTable())
-                || ! Schema::connection($this->engineConnection)->hasColumn($eventsTable, 'consent_id')) {
+                || ! Schema::connection($this->engineConnection)->hasColumn($eventsTable, 'consent_id')
+                || ! Schema::connection($this->engineConnection)->hasTable('activity_log')) {
                 $this->artisan('migrate:fresh', [
                     '--database' => $this->engineConnection,
-                    '--path' => [__DIR__ . '/../../../packages/signals/database/migrations'],
-                    '--realpath' => true,
                 ])->assertSuccessful();
             }
             if (! Schema::connection($this->engineConnection)->hasTable('users')) {

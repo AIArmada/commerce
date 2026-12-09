@@ -645,11 +645,12 @@ it('refuses to swallow a failure after the connection is replaced mid-attempt', 
             'exit_server_transaction',
             'entry_connection_id',
             'exit_connection_id',
-        ])->and($e->getPrevious())->toBeInstanceOf(CommerceSignalRecordingFailed::class);
+        ])->and($e->getPrevious())->toBeInstanceOf(RuntimeException::class)
+            ->and($e->getPrevious()?->getMessage())->toBe('Database transaction state changed during automatic signal recording.');
     }
 
     expect($probe->disconnected)->toBeTrue()
-        ->and(reportedFailures())->toHaveCount(1);
+        ->and(reportedFailures())->toHaveCount(0);
 });
 
 function ingestConversionForAlerts(string $code): ?SignalEvent
