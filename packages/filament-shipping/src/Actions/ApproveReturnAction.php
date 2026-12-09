@@ -12,13 +12,11 @@ use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 
-class ApproveReturnAction extends Action
+final readonly class ApproveReturnAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this
+        return Action::make($name ?? 'approve')
             ->name('approve')
             ->label('Approve')
             ->icon(Heroicon::OutlinedCheck)
@@ -34,11 +32,11 @@ class ApproveReturnAction extends Action
             ])
             ->visible(fn (ReturnAuthorization $record): bool => $record->isPending())
             ->authorize(fn (ReturnAuthorization $record): bool => Filament::auth()->user()?->can('approve', $record) ?? false)
-            ->action(function (ReturnAuthorization $record, array $data): void {
+            ->action(static function (ReturnAuthorization $record, array $data, ApproveReturn $approveReturn): void {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('approve', $record), 403);
 
-                app(ApproveReturn::class)->execute((string) $record->getKey(), $data['notes'] ?? null, (string) $user->getAuthIdentifier());
+                $approveReturn->execute((string) $record->getKey(), $data['notes'] ?? null, (string) $user->getAuthIdentifier());
 
                 Notification::make()
                     ->title('Return Approved')
@@ -46,10 +44,5 @@ class ApproveReturnAction extends Action
                     ->success()
                     ->send();
             });
-    }
-
-    public static function make(?string $name = null): static
-    {
-        return parent::make($name ?? 'approve');
     }
 }

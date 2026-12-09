@@ -15,25 +15,22 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
 use Throwable;
 
-class SyncTrackingAction extends Action
+final readonly class SyncTrackingAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this
+        return Action::make($name ?? 'sync_tracking')
             ->name('sync_tracking')
             ->label('Sync Tracking')
             ->icon(Heroicon::OutlinedArrowPath)
             ->color('info')
             ->visible(fn (Shipment $record): bool => $record->tracking_number !== null)
             ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('syncTracking', $record) ?? false)
-            ->action(function (Shipment $record): void {
+            ->action(static function (Shipment $record, ShipmentOperations $operations): void {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('syncTracking', $record), 403);
 
                 try {
-                    $operations = app(ShipmentOperations::class);
                     $operations->syncTracking((string) $record->getKey());
                     $record->refresh();
 
@@ -54,11 +51,6 @@ class SyncTrackingAction extends Action
             });
     }
 
-    public static function make(?string $name = null): static
-    {
-        return parent::make($name ?? 'sync_tracking');
-    }
-
     public static function bulkAction(?string $name = null): BulkAction
     {
         return BulkAction::make($name ?? 'bulk_sync_tracking')
@@ -67,7 +59,7 @@ class SyncTrackingAction extends Action
             ->color('info')
             ->deselectRecordsAfterCompletion()
             ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.sync-tracking') ?? false)
-            ->action(function (Collection $records): void {
+            ->action(static function (Collection $records, BulkShipmentOperations $bulkOperations): void {
                 $user = Filament::auth()->user();
 
                 if ($user === null) {
@@ -99,7 +91,7 @@ class SyncTrackingAction extends Action
                     return;
                 }
 
-                $result = app(BulkShipmentOperations::class)->syncTracking(
+                $result = $bulkOperations->syncTracking(
                     array_values($trackableShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->unique()->all()),
                 );
                 $successCount = $result->succeeded;

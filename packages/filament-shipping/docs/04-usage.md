@@ -168,8 +168,7 @@ Available on the shipment list:
 ### Using Actions Programmatically
 
 `ShipAction`, `CancelShipmentAction`, `PrintLabelAction`, and
-`SyncTrackingAction` are `Filament\Actions\Action` subclasses, so they are
-wired up through the table definition:
+`SyncTrackingAction` are readonly UI factories returning native `Filament\Actions\Action` instances. Wire them up through the table definition using `::make()`; the bulk factories return native `BulkAction` instances:
 
 ```php
 use AIArmada\FilamentShipping\Actions\ShipAction;

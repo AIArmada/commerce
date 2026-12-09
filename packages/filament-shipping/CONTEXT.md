@@ -35,6 +35,8 @@ keywords:
 - If behavior or calculations change, move them to `shipping` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Shipping/RMA UI actions are readonly factories composing native Filament actions. Keep the existing action names, explicit record and bulk permission checks, and domain mutation APIs. Resolve API collaborators through Filament's typed callback injection at invocation, not during resource rendering.
+
 ## Decide fast
 - Use when: Shipping operations UI.
 - Skip when: Rate/carrier math — see shipping.

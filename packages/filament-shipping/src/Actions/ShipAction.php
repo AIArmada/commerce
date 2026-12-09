@@ -15,13 +15,11 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
 use Throwable;
 
-class ShipAction extends Action
+final readonly class ShipAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this
+        return Action::make($name ?? 'ship')
             ->name('ship')
             ->label('Ship')
             ->icon(Heroicon::OutlinedTruck)
@@ -31,12 +29,11 @@ class ShipAction extends Action
             ->modalDescription('This will create the shipment with the carrier and generate tracking.')
             ->visible(fn (Shipment $record): bool => $record->isPending())
             ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('ship', $record) ?? false)
-            ->action(function (Shipment $record): void {
+            ->action(static function (Shipment $record, ShipmentOperations $operations): void {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('ship', $record), 403);
 
                 try {
-                    $operations = app(ShipmentOperations::class);
                     $operations->ship((string) $record->getKey());
 
                     $record->refresh();
@@ -58,11 +55,6 @@ class ShipAction extends Action
             });
     }
 
-    public static function make(?string $name = null): static
-    {
-        return parent::make($name ?? 'ship');
-    }
-
     public static function bulkAction(?string $name = null): BulkAction
     {
         return BulkAction::make($name ?? 'bulk_ship')
@@ -74,7 +66,7 @@ class ShipAction extends Action
             ->modalDescription('This will create shipments with carriers for all selected pending packages.')
             ->deselectRecordsAfterCompletion()
             ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.ship') ?? false)
-            ->action(function (Collection $records): void {
+            ->action(static function (Collection $records, BulkShipmentOperations $bulkOperations): void {
                 $user = Filament::auth()->user();
 
                 if ($user === null) {
@@ -106,7 +98,7 @@ class ShipAction extends Action
                     return;
                 }
 
-                $result = app(BulkShipmentOperations::class)->ship(
+                $result = $bulkOperations->ship(
                     array_values($pendingShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->unique()->all()),
                 );
                 $successCount = $result->succeeded;

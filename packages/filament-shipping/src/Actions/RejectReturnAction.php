@@ -12,13 +12,11 @@ use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 
-class RejectReturnAction extends Action
+final readonly class RejectReturnAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this
+        return Action::make($name ?? 'reject')
             ->name('reject')
             ->label('Reject')
             ->icon(Heroicon::OutlinedXMark)
@@ -35,11 +33,11 @@ class RejectReturnAction extends Action
             ])
             ->visible(fn (ReturnAuthorization $record): bool => $record->isPending())
             ->authorize(fn (ReturnAuthorization $record): bool => Filament::auth()->user()?->can('reject', $record) ?? false)
-            ->action(function (ReturnAuthorization $record, array $data): void {
+            ->action(static function (ReturnAuthorization $record, array $data, RejectReturn $rejectReturn): void {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('reject', $record), 403);
 
-                app(RejectReturn::class)->execute((string) $record->getKey(), $data['rejection_reason'], (string) $user->getAuthIdentifier());
+                $rejectReturn->execute((string) $record->getKey(), $data['rejection_reason'], (string) $user->getAuthIdentifier());
 
                 Notification::make()
                     ->title('Return Rejected')
@@ -47,10 +45,5 @@ class RejectReturnAction extends Action
                     ->warning()
                     ->send();
             });
-    }
-
-    public static function make(?string $name = null): static
-    {
-        return parent::make($name ?? 'reject');
     }
 }

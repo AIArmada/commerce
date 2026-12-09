@@ -164,7 +164,7 @@ describe('Bulk label failures', function (): void {
         expect($closure)->toBeInstanceOf(Closure::class);
 
         $livewire = Mockery::mock(Component::class);
-        $closure(new Collection([$shipment]), $livewire);
+        $bulkAction->evaluate($closure, ['records' => new Collection([$shipment]), 'livewire' => $livewire]);
 
         $notifications = collect(sent_filament_notifications());
         $bodies = $notifications->pluck('body')->filter()->implode("\n");
@@ -217,7 +217,8 @@ it('does not open unsafe shipping label URLs', function (): void {
     $livewire = Mockery::mock(Component::class);
     $livewire->shouldNotReceive('js');
 
-    PrintLabelAction::make()->getActionFunction()($shipment, $livewire);
+    $action = PrintLabelAction::make();
+    $action->evaluate($action->getActionFunction(), ['record' => $shipment, 'livewire' => $livewire]);
 
     expect(collect(sent_filament_notifications())->last()['title'])->toBe('Label Not Available');
 });

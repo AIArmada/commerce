@@ -15,13 +15,11 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
 use Throwable;
 
-class CancelShipmentAction extends Action
+final readonly class CancelShipmentAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this
+        return Action::make($name ?? 'cancel')
             ->name('cancel')
             ->label('Cancel')
             ->icon(Heroicon::OutlinedXCircle)
@@ -31,12 +29,11 @@ class CancelShipmentAction extends Action
             ->modalDescription('Are you sure you want to cancel this shipment? This action cannot be undone.')
             ->visible(fn (Shipment $record): bool => $record->isCancellable())
             ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('cancel', $record) ?? false)
-            ->action(function (Shipment $record): void {
+            ->action(static function (Shipment $record, ShipmentOperations $operations): void {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('cancel', $record), 403);
 
                 try {
-                    $operations = app(ShipmentOperations::class);
                     $operations->cancel((string) $record->getKey());
 
                     Notification::make()
@@ -55,11 +52,6 @@ class CancelShipmentAction extends Action
             });
     }
 
-    public static function make(?string $name = null): static
-    {
-        return parent::make($name ?? 'cancel');
-    }
-
     public static function bulkAction(?string $name = null): BulkAction
     {
         return BulkAction::make($name ?? 'bulk_cancel')
@@ -71,7 +63,7 @@ class CancelShipmentAction extends Action
             ->modalDescription('Are you sure you want to cancel all selected shipments? This action cannot be undone.')
             ->deselectRecordsAfterCompletion()
             ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.cancel') ?? false)
-            ->action(function (Collection $records): void {
+            ->action(static function (Collection $records, BulkShipmentOperations $bulkOperations): void {
                 $user = Filament::auth()->user();
 
                 if ($user === null) {
@@ -103,7 +95,7 @@ class CancelShipmentAction extends Action
                     return;
                 }
 
-                $result = app(BulkShipmentOperations::class)->cancel(
+                $result = $bulkOperations->cancel(
                     array_values($cancellableShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->unique()->all()),
                 );
                 $successCount = $result->succeeded;

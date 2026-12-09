@@ -17,25 +17,23 @@ use Illuminate\Database\Eloquent\Collection;
 use Livewire\Component;
 use Throwable;
 
-class PrintLabelAction extends Action
+final readonly class PrintLabelAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this
+        return Action::make($name ?? 'print_label')
             ->name('print_label')
             ->label('Print Label')
             ->icon(Heroicon::OutlinedPrinter)
             ->color('gray')
             ->visible(fn (Shipment $record): bool => $record->tracking_number !== null)
             ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('printLabel', $record) ?? false)
-            ->action(function (Shipment $record, Component $livewire): mixed {
+            ->action(static function (Shipment $record, Component $livewire, PrintableLabel $labelApi): mixed {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('printLabel', $record), 403);
 
                 try {
-                    $url = AbsoluteHttpUrl::normalize(app(PrintableLabel::class)->url((string) $record->getKey(), $user->getAuthIdentifier()));
+                    $url = AbsoluteHttpUrl::normalize($labelApi->url((string) $record->getKey(), $user->getAuthIdentifier()));
 
                     if ($url !== null) {
                         $livewire->js('window.open(' . json_encode($url) . ', "_blank", "noopener,noreferrer")');
@@ -64,11 +62,6 @@ class PrintLabelAction extends Action
             });
     }
 
-    public static function make(?string $name = null): static
-    {
-        return parent::make($name ?? 'print_label');
-    }
-
     public static function bulkAction(?string $name = null): BulkAction
     {
         return BulkAction::make($name ?? 'bulk_print_labels')
@@ -81,7 +74,7 @@ class PrintLabelAction extends Action
             ->modalHeading('Print Shipping Labels')
             ->modalDescription('Generate and print labels for selected shipments.')
             ->modalSubmitActionLabel('Print All')
-            ->action(function (Collection $records, Component $livewire): void {
+            ->action(static function (Collection $records, Component $livewire, PrintableLabel $labelApi): void {
                 $user = Filament::auth()->user();
 
                 if ($user === null) {
@@ -96,7 +89,6 @@ class PrintLabelAction extends Action
 
                 abort_unless($user->can('shipping.shipments.print-label'), 403);
 
-                $labelApi = app(PrintableLabel::class);
                 $labels = [];
                 $errors = [];
 

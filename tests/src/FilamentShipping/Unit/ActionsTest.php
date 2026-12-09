@@ -80,5 +80,7 @@ it('rejects direct carrier operations for a user lacking shipment permissions', 
     $service->shouldNotReceive('ship', 'cancel', 'syncTracking');
     app()->instance(ShipmentOperations::class, $service);
 
-    expect(fn () => ($class::make()->getActionFunction())($shipment))->toThrow(HttpException::class);
+    $action = $class::make();
+
+    expect(fn () => $action->evaluate($action->getActionFunction(), ['record' => $shipment]))->toThrow(HttpException::class);
 })->with([ShipAction::class, CancelShipmentAction::class, SyncTrackingAction::class]);
