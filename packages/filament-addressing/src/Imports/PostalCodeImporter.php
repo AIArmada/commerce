@@ -9,6 +9,7 @@ use AIArmada\Addressing\Contracts\PostalCodeImporter as CorePostalCodeImporter;
 use AIArmada\Addressing\Data\PostalCodeData;
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\Addressing\Support\ArrayPostalCodeSource;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Filament\Actions\Imports\ImportColumn;
@@ -23,7 +24,7 @@ class PostalCodeImporter extends Importer
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.postal_codes.model') ?? app(PostalCodeAdminApi::class)->postalCodeModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.postal_codes.model') ?? app(PostalCodeAdminApi::class)->postalCodeModelClass());
     }
 
     public static function getColumns(): array

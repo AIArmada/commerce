@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Exports;
 
 use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -13,7 +14,7 @@ class AddressCountryExporter extends Exporter
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.countries.model') ?? app(GeographyAdminApi::class)->countryModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.countries.model') ?? app(GeographyAdminApi::class)->countryModelClass());
     }
 
     public static function getColumns(): array

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Exports;
 
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -16,7 +17,7 @@ class PostalCodeExporter extends Exporter
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.postal_codes.model') ?? app(PostalCodeAdminApi::class)->postalCodeModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.postal_codes.model') ?? app(PostalCodeAdminApi::class)->postalCodeModelClass());
     }
 
     public static function modifyQuery(Builder $query): Builder

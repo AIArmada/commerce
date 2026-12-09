@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Resources;
 
 use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\Resources\AddressCityResource\Pages\EditAddressCity;
 use AIArmada\FilamentAddressing\Resources\AddressCityResource\Pages\ListAddressCities;
 use AIArmada\FilamentAddressing\Resources\AddressCityResource\Pages\ViewAddressCity;
@@ -47,7 +48,7 @@ final class AddressCityResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.cities.model') ?? app(GeographyAdminApi::class)->cityModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.cities.model') ?? app(GeographyAdminApi::class)->cityModelClass());
     }
 
     public static function table(Table $table): Table

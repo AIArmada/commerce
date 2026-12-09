@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAddressing\Resources;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\Resources\AddressResource\Pages\CreateAddress;
 use AIArmada\FilamentAddressing\Resources\AddressResource\Pages\EditAddress;
 use AIArmada\FilamentAddressing\Resources\AddressResource\Pages\ListAddresses;
@@ -46,7 +47,7 @@ final class AddressResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.addresses.model') ?? app(AddressAdminApi::class)->addressModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.addresses.model') ?? app(AddressAdminApi::class)->addressModelClass());
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Resources;
 
 use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\RelationManagers\AreaAliasesRelationManager;
 use AIArmada\FilamentAddressing\RelationManagers\AreaPostalCodesRelationManager;
 use AIArmada\FilamentAddressing\RelationManagers\AreaRolesRelationManager;
@@ -63,7 +64,7 @@ final class AddressAreaResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass());
     }
 
     public static function table(Table $table): Table

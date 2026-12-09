@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Resources;
 
 use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\Resources\AddressStateResource\Pages\EditAddressState;
 use AIArmada\FilamentAddressing\Resources\AddressStateResource\Pages\ListAddressStates;
 use AIArmada\FilamentAddressing\Resources\AddressStateResource\Pages\ViewAddressState;
@@ -47,7 +48,7 @@ final class AddressStateResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.states.model') ?? app(GeographyAdminApi::class)->stateModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.states.model') ?? app(GeographyAdminApi::class)->stateModelClass());
     }
 
     public static function table(Table $table): Table

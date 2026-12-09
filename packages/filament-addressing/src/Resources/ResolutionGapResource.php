@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAddressing\Resources;
 
 use AIArmada\Addressing\Features\ResolutionGaps\Api\ResolutionGapAdminApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\Resources\ResolutionGapResource\Pages\ListResolutionGaps;
 use AIArmada\FilamentAddressing\Resources\ResolutionGapResource\Pages\ViewResolutionGap;
 use AIArmada\FilamentAddressing\Tables\ResolutionGapTable;
@@ -41,7 +42,7 @@ final class ResolutionGapResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.resolution_gaps.model') ?? app(ResolutionGapAdminApi::class)->resolutionGapModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.resolution_gaps.model') ?? app(ResolutionGapAdminApi::class)->resolutionGapModelClass());
     }
 
     public static function shouldRegisterNavigation(): bool

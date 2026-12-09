@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAddressing\Exports;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -16,7 +17,7 @@ class AddressExporter extends Exporter
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.addresses.model') ?? app(AddressAdminApi::class)->addressModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.addresses.model') ?? app(AddressAdminApi::class)->addressModelClass());
     }
 
     /**

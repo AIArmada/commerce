@@ -8,6 +8,7 @@ use AIArmada\Addressing\Contracts\AddressNavigationLinks;
 use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\Resources\AddressSnapshotResource\Pages\ListAddressSnapshots;
 use AIArmada\FilamentAddressing\Resources\AddressSnapshotResource\Pages\ViewAddressSnapshot;
 use AIArmada\FilamentAddressing\Tables\AddressSnapshotTable;
@@ -46,7 +47,7 @@ final class AddressSnapshotResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.snapshots.model') ?? app(AddressAdminApi::class)->snapshotModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.snapshots.model') ?? app(AddressAdminApi::class)->snapshotModelClass());
     }
 
     /**

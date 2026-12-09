@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Resources;
 
 use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\RelationManagers\StatesRelationManager;
 use AIArmada\FilamentAddressing\Resources\AddressCountryResource\Pages\EditAddressCountry;
 use AIArmada\FilamentAddressing\Resources\AddressCountryResource\Pages\ListAddressCountries;
@@ -63,7 +64,7 @@ class AddressCountryResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.countries.model') ?? app(GeographyAdminApi::class)->countryModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.countries.model') ?? app(GeographyAdminApi::class)->countryModelClass());
     }
 
     public static function table(Table $table): Table

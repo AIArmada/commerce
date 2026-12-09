@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAddressing\Resources;
 use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\Addressing\Rules\ValidPostalCode;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\CreatePostalCode;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\EditPostalCode;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\ListPostalCodes;
@@ -58,7 +59,7 @@ final class PostalCodeResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.postal_codes.model') ?? app(PostalCodeAdminApi::class)->postalCodeModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.postal_codes.model') ?? app(PostalCodeAdminApi::class)->postalCodeModelClass());
     }
 
     public static function shouldRegisterNavigation(): bool

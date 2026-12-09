@@ -8,6 +8,7 @@ use AIArmada\Addressing\Contracts\AddressAreaImporter as CoreAddressAreaImporter
 use AIArmada\Addressing\Data\AddressAreaData;
 use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Support\SingleAddressAreaSource;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAddressing\Persistence\AddressingFilterOptions;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
@@ -22,7 +23,7 @@ class AddressAreaImporter extends Importer
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass();
+        return ModelClassGuard::assertModelClass(config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass());
     }
 
     public static function getColumns(): array
