@@ -50,6 +50,7 @@ final class InjectSignalsTrackerIntoHtmlResponse
         }
 
         if (str_contains($content, 'data-signals-tracker=')) {
+            $response->headers->set('Cache-Control', 'private, no-store');
             return;
         }
 
@@ -59,6 +60,7 @@ final class InjectSignalsTrackerIntoHtmlResponse
             return;
         }
 
+        $response->headers->set('Cache-Control', 'private, no-store');
         $response->setContent($this->injectMarkup($content, $markup));
     }
 

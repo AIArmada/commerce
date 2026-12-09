@@ -78,7 +78,8 @@ final readonly class IngestSignalEvent
 
         foreach (['source', 'medium', 'campaign', 'content', 'term', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'device_type', 'device_brand', 'device_model', 'browser', 'browser_version', 'os', 'os_version'] as $field) {
             if (isset($payload[$field])) {
-                $payload[$field] = $this->propertyFilter->safeText($payload[$field]);
+                $value = $this->propertyFilter->safeText($payload[$field]);
+                $payload[$field] = $value === null ? null : mb_substr($value, 0, 255);
             }
         }
 

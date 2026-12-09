@@ -206,6 +206,7 @@ final class CommerceSignalsRecorder
         }
 
         return $this->support->ingest($trackedProperty, [
+            'consent_token' => $data['consent_token'] ?? null,
             'event_name' => $eventName,
             'event_category' => $data['event_category'] ?? 'commerce',
             'occurred_at' => $this->support->timestampValue($data['occurred_at'] ?? CarbonImmutable::now()),
@@ -216,6 +217,7 @@ final class CommerceSignalsRecorder
             'properties' => $data['properties'] ?? array_filter(
                 $data,
                 static fn (mixed $value, string | int $key): bool => ! in_array($key, [
+                    'consent_token',
                     'event_category',
                     'occurred_at',
                     'revenue_minor',

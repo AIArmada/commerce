@@ -33,6 +33,8 @@ final readonly class CleanUpTrackedProperty
             }
 
             $id = (string) $property->getKey();
+            TrackedProperty::query()->forOwner()->whereKey($id)->lockForUpdate()->firstOrFail();
+            SignalConsent::query()->forOwner()->where('tracked_property_id', $id)->orderBy('id')->lockForUpdate()->get();
             event(new TrackedPropertyDeleting($id, $property->owner_type, $property->owner_id));
 
             $this->reports->detach($id);

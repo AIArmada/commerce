@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
 use AIArmada\Signals\Support\SignalIdentifier;
@@ -24,6 +25,7 @@ final readonly class ResolveSession
     public function __construct(
         private UserAgentParser $userAgentParser,
         private ReadSignalConsent $consent,
+        private SignalPropertyFilter $privacy,
     ) {}
 
     /**
@@ -75,6 +77,7 @@ final readonly class ResolveSession
                 $isBot,
             ): SignalSession {
                 $grant = $this->consent->lock($trackedProperty, $payload);
+                $payload = $this->sanitize($payload, $grant->allows('marketing', CarbonImmutable::now()));
                 $knownId = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)->where('consent_id', $grant->id)->value('id');
 
                 if ($knownId !== null) {
@@ -122,6 +125,7 @@ final readonly class ResolveSession
             $isBot,
         ): SignalSession {
             $grant = $this->consent->lock($trackedProperty, $payload);
+            $payload = $this->sanitize($payload, $grant->allows('marketing', CarbonImmutable::now()));
             $session = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)
                 ->where('consent_id', $grant->id)
                 ->lockForUpdate()
@@ -133,6 +137,22 @@ final readonly class ResolveSession
 
             return $session;
         }));
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function sanitize(array $payload, bool $marketing): array
+    {
+        $payload['path'] = $this->privacy->safePath($payload['path'] ?? null);
+        $payload['referrer'] = $marketing ? $this->privacy->safeUrl($payload['referrer'] ?? null) : null;
+        foreach (['utm_source' => 255, 'utm_medium' => 255, 'utm_campaign' => 255, 'utm_content' => 255, 'utm_term' => 255, 'device_type' => 255, 'device_brand' => 100, 'device_model' => 100, 'browser' => 255, 'browser_version' => 50, 'os' => 255, 'os_version' => 50] as $key => $max) {
+            $value = $this->privacy->safeText($payload[$key] ?? null);
+            $payload[$key] = $value !== null && ($marketing || ! str_starts_with($key, 'utm_')) ? mb_substr($value, 0, $max) : null;
+        }
+
+        return $payload;
     }
 
     /**

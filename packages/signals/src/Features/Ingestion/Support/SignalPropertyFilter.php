@@ -59,6 +59,15 @@ final class SignalPropertyFilter
         'ipaddress',
         'useragent',
         'refundreason',
+        'fieldvalue',
+        'consenttoken',
+        'writekey',
+        'authorizationheader',
+        'elementtext',
+        'cookievalue',
+        'sessiontoken',
+        'csrf',
+        'csrftoken',
     ];
 
     private const MAX_DEPTH = 10;
@@ -155,12 +164,16 @@ final class SignalPropertyFilter
             return null;
         }
 
-        if (filter_var($value, FILTER_VALIDATE_EMAIL) !== false || preg_match('/(?:Bearer\\s+\\S+|sk-[A-Za-z0-9_-]{12,}|(?:password|secret|token|api[_-]?key)=)/i', $value) === 1) {
+        if (preg_match('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i', $value) === 1 || preg_match('/(?:Bearer\\s+\\S+|sk-[A-Za-z0-9_-]{12,}|(?:password|secret|token|api[_-]?key)=)/i', $value) === 1) {
             return null;
         }
 
         if (preg_match('~^https?://~i', $value) === 1) {
             return $this->safeUrl($value);
+        }
+
+        if (str_starts_with($value, '/')) {
+            return $this->safePath($value);
         }
 
         return mb_substr($value, 0, 1024);
