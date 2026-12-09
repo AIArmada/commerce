@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
 use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -33,7 +34,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     if ($resident > 0) {
         $hour = CarbonImmutable::now()->utc()->subDay()->startOfHour();
         $table = DB::connection()->getQueryGrammar()->wrapTable((new SignalEvent)->getTable());
-        $consentId = $property->consents()->where('status', 'granted')->where('subject_hash', app(ManageSignalConsent::class)->subjectHash($propertyId, 'load-profile-subject'))->sole()->id;
+        $consentId = SignalConsent::query()->forOwner()->where('tracked_property_id', $propertyId)->where('status', 'granted')->where('subject_hash', app(ManageSignalConsent::class)->subjectHash($propertyId, 'load-profile-subject'))->sole()->id;
 
         for ($offset = 0; $offset < $resident; $offset += 100000) {
             DB::insert(
