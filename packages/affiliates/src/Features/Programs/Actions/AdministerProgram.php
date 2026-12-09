@@ -24,6 +24,11 @@ final readonly class AdministerProgram implements ProgramAdministration
         private CreativeAssetRemoval $assets,
     ) {}
 
+    public function programModelClass(): string
+    {
+        return AffiliateProgram::class;
+    }
+
     public function create(array $data): string
     {
         return (new AffiliateProgram)->getConnection()->transaction(function () use ($data): string {

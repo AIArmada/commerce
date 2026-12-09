@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource\Pages;
 
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource;
 use AIArmada\FilamentAffiliates\Features\Attribution\Support\TrackingLinkFormReferences;
@@ -28,9 +27,10 @@ final class EditAffiliateLink extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $link = AffiliateLink::query()->whereKey($record->getKey())->firstOrFail();
+        $model = self::getResource()::getModel();
+        $link = $model::query()->whereKey($record->getKey())->firstOrFail();
 
-        $affiliate = app(AffiliateProfileReader::class)->find($link->affiliate_id, spl_object_id($link->getConnection()));
+        $affiliate = app(AffiliateProfileReader::class)->find((string) $link->getAttribute('affiliate_id'), spl_object_id($link->getConnection()));
 
         if ($affiliate === null || ! $affiliate->commercial) {
             unset($data['destination_url'], $data['tracking_url'], $data['custom_slug']);
@@ -46,9 +46,9 @@ final class EditAffiliateLink extends EditRecord
         return [
             Actions\ViewAction::make(),
             Actions\DeleteAction::make()
-                ->authorize(fn (AffiliateLink $record): bool => AffiliateLinkResource::canDelete($record))
-                ->visible(fn (AffiliateLink $record): bool => AffiliateLinkResource::canDelete($record))
-                ->using(fn (AffiliateLink $record): bool => app(TrackingLinkAdministration::class)->delete((string) $record->getKey())),
+                ->authorize(fn (Model $record): bool => AffiliateLinkResource::canDelete($record))
+                ->visible(fn (Model $record): bool => AffiliateLinkResource::canDelete($record))
+                ->using(fn (Model $record): bool => app(TrackingLinkAdministration::class)->delete((string) $record->getKey())),
         ];
     }
 }

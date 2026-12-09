@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources;
 
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Attribution\Api\TouchpointReader;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateTouchpointResource\Pages\ListAffiliateTouchpoints;
@@ -24,7 +25,13 @@ use UnitEnum;
 
 final class AffiliateTouchpointResource extends Resource
 {
-    protected static ?string $model = AffiliateTouchpoint::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TouchpointReader::class)->touchpointModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -63,7 +70,6 @@ final class AffiliateTouchpointResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateTouchpoint> $query */
         $query = parent::getEloquentQuery()->with(['affiliate', 'attribution']);
 
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -73,7 +79,7 @@ final class AffiliateTouchpointResource extends Resource
             return $unscopedQuery;
         }
 
-        $scopedQuery = $query->forOwner();
+        $scopedQuery = OwnerUiScope::apply($query, includeGlobal: false);
 
         /** @var Builder<Model> $modelQuery */
         $modelQuery = $scopedQuery;

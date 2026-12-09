@@ -10,6 +10,8 @@ use DateTimeInterface;
 
 interface TouchpointReader
 {
+    public function touchpointModelClass(): string;
+
     /** @return list<AttributionTouch> */
     public function distributionTouches(string $attributionId): array;
 

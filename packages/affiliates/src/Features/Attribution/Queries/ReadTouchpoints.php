@@ -29,6 +29,11 @@ final readonly class ReadTouchpoints implements TouchpointReader
             ->whereIn($touchpoint->qualifyColumn('affiliate_id'), $ids);
     }
 
+    public function touchpointModelClass(): string
+    {
+        return AffiliateTouchpoint::class;
+    }
+
     public function distributionTouches(string $attributionId): array
     {
         return array_values(AffiliateTouchpoint::query()->forOwner()

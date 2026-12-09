@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Attribution\Api;
 
 interface TrackingLinkAdministration
 {
+    public function trackingLinkModelClass(): string;
+
     /** @param array<string, mixed> $attributes */
     public function create(string $affiliateId, string $destinationUrl, array $attributes = []): TrackingLinkData;
 

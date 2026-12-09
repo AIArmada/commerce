@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources;
 
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\LinkConversionReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource\Pages\CreateAffiliateLink;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource\Pages\EditAffiliateLink;
@@ -31,7 +32,13 @@ use UnitEnum;
 
 final class AffiliateLinkResource extends Resource
 {
-    protected static ?string $model = AffiliateLink::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TrackingLinkAdministration::class)->trackingLinkModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -66,21 +73,21 @@ final class AffiliateLinkResource extends Resource
     public static function canDelete(Model $record): bool
     {
         return FilamentPermission::hasAbility('affiliate.delete')
-            && $record instanceof AffiliateLink
             && ! app(LinkConversionReader::class)->hasLinkHistory((string) $record->getKey(), spl_object_id($record->getConnection()));
     }
 
     public static function shouldRegisterNavigation(): bool
     {
-        return static::canViewAny();
+        return self::canViewAny();
     }
 
-    /** @return Builder<AffiliateLink> */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateLink> $query */
         $query = AffiliateReferenceProjection::apply(parent::getEloquentQuery());
-        $query->addSelect(['program_name' => AffiliateProgram::query()->forOwner()->select('name')->whereColumn('id', $query->getModel()->qualifyColumn('program_id'))]);
+
+        /** @var class-string<Model> $programClass */
+        $programClass = app(ProgramAdministration::class)->programModelClass();
+        $query->addSelect(['program_name' => OwnerUiScope::apply($programClass::query(), includeGlobal: false)->select('name')->whereColumn('id', $query->getModel()->qualifyColumn('program_id'))]);
 
         return $query;
     }
@@ -106,8 +113,8 @@ final class AffiliateLinkResource extends Resource
                         ->url()
                         ->required()
                         ->maxLength(2048)
-                        ->disabled(fn (?AffiliateLink $record): bool => ! self::canEditDestination($record))
-                        ->dehydrated(fn (?AffiliateLink $record): bool => self::canEditDestination($record)),
+                        ->disabled(fn (?Model $record): bool => ! self::canEditDestination($record))
+                        ->dehydrated(fn (?Model $record): bool => self::canEditDestination($record)),
 
                     Forms\Components\TextInput::make('tracking_url')
                         ->disabled()->dehydrated(false)->visible(fn (string $operation): bool => $operation !== 'create'),
@@ -166,12 +173,12 @@ final class AffiliateLinkResource extends Resource
                 Tables\Columns\TextColumn::make('destination_url')
                     ->label('Destination')
                     ->limit(40)
-                    ->tooltip(fn (AffiliateLink $record): string => $record->destination_url),
+                    ->tooltip(fn (Model $record): string => (string) $record->getAttribute('destination_url')),
 
                 Tables\Columns\TextColumn::make('tracking_url')
                     ->label('Tracking')
                     ->limit(40)
-                    ->tooltip(fn (AffiliateLink $record): string => $record->tracking_url),
+                    ->tooltip(fn (Model $record): string => (string) $record->getAttribute('tracking_url')),
 
                 Tables\Columns\TextColumn::make('clicks')
                     ->numeric()
@@ -237,9 +244,9 @@ final class AffiliateLinkResource extends Resource
         ]);
     }
 
-    private static function canEditDestination(?AffiliateLink $record): bool
+    private static function canEditDestination(?Model $record): bool
     {
-        return $record === null || (app(AffiliateProfileReader::class)->find($record->affiliate_id, spl_object_id($record->getConnection()))->commercial ?? false);
+        return $record === null || (app(AffiliateProfileReader::class)->find((string) $record->getAttribute('affiliate_id'), spl_object_id($record->getConnection()))->commercial ?? false);
     }
 
     public static function getRelations(): array

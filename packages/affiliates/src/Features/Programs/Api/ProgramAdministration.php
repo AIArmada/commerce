@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Programs\Api;
 
 interface ProgramAdministration
 {
+    public function programModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function create(array $data): string;
 

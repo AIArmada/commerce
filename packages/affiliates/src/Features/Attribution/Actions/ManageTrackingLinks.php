@@ -27,6 +27,11 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         private ?DeleteLink $deleteLink = null,
     ) {}
 
+    public function trackingLinkModelClass(): string
+    {
+        return AffiliateLink::class;
+    }
+
     public function create(string $affiliateId, string $destinationUrl, array $attributes = []): TrackingLinkData
     {
         return $this->data($this->creator->handle($affiliateId, $destinationUrl, $attributes));
