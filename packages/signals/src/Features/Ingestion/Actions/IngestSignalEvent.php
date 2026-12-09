@@ -10,6 +10,7 @@ use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Alerts\Api\AlertEventEvaluation;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
@@ -24,6 +25,7 @@ use AIArmada\Signals\Support\RecordingTransaction;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
 final readonly class IngestSignalEvent
@@ -70,6 +72,7 @@ final readonly class IngestSignalEvent
                 $grant = $this->consent->lock($trackedProperty, $payload, proof: $proof);
 
                 if ($idempotencyKey !== null) {
+                    CrossTenantQuery::lockEventKey($trackedProperty, $ingestionSource, $idempotencyKey);
                     $existing = CrossTenantQuery::findExistingEvent($trackedProperty, $ingestionSource, $idempotencyKey);
 
                     if ($existing instanceof SignalEvent) {
@@ -78,6 +81,19 @@ final readonly class IngestSignalEvent
                         }
 
                         return $existing;
+                    }
+
+                    if ($proof === null) {
+                        $receipt = SignalInbox::query()->forOwner()->where('tracked_property_id', $trackedProperty->id)
+                            ->where('ingestion_source', $ingestionSource)->where('idempotency_key', $idempotencyKey)->first();
+
+                        if ($receipt !== null) {
+                            if ($receipt->consent_id !== $grant->id || $receipt->owner_type !== $trackedProperty->owner_type || $receipt->owner_id !== $trackedProperty->owner_id) {
+                                throw new SignalConsentDenied;
+                            }
+
+                            throw new ConflictHttpException('This idempotency key is reserved by a deferred receipt. Retry the batch endpoint.');
+                        }
                     }
                 }
 

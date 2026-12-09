@@ -49,6 +49,7 @@ final readonly class AcceptSignalInbox
             }
 
             $source = $prepared['ingestionSource'];
+            CrossTenantQuery::lockEventKey($property, $source, $key);
             $receipt = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)
                 ->where('ingestion_source', $source)->where('idempotency_key', $key)->first();
 

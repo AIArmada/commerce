@@ -19,6 +19,20 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class CrossTenantQuery
 {
+    public static function lockEventKey(TrackedProperty $property, string $source, string $key, bool $wait = true): bool
+    {
+        $identity = json_encode(['signals:event', $property->id, $source, $key], JSON_THROW_ON_ERROR);
+        $connection = $property->getConnection();
+
+        if ($wait) {
+            $connection->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$identity]);
+
+            return true;
+        }
+
+        return (bool) $connection->scalar('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))', [$identity]);
+    }
+
     public static function findExistingEvent(
         TrackedProperty $trackedProperty,
         string $ingestionSource,

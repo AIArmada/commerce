@@ -8,6 +8,7 @@ use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use Carbon\CarbonImmutable;
@@ -76,7 +77,7 @@ final readonly class ProcessSignalInbox
         return $candidate->getConnection()->transaction(function () use ($candidate): string {
             $property = TrackedProperty::query()->forOwner()->whereKey($candidate->tracked_property_id)->sharedLock()->first();
 
-            if ($property === null) {
+            if ($property === null || ! CrossTenantQuery::lockEventKey($property, $candidate->ingestion_source, $candidate->idempotency_key, wait: false)) {
                 return 'skipped';
             }
 
