@@ -62,8 +62,11 @@ it('configures the package name, config, and migrations', function (): void {
 });
 
 it('registers the default reverse geocoder and optional location resolver on the pipeline', function (): void {
-    app()->bind(SignalLocationResolverContract::class, fn (): SignalLocationResolverContract => new class implements SignalLocationResolverContract {
-        public function resolve(SessionLocation $location): void {}
+    app()->bind(SignalLocationResolverContract::class, function (): SignalLocationResolverContract {
+        return new class implements SignalLocationResolverContract
+        {
+            public function resolve(SessionLocation $location): void {}
+        };
     });
 
     $pipeline = app(SignalLocationResolverPipeline::class);

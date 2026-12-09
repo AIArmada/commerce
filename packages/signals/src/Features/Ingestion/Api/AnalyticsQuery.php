@@ -12,7 +12,7 @@ final readonly class AnalyticsQuery
 {
     public const array METRICS = ['count', 'visitors', 'sessions', 'conversions', 'conversion_rate', 'event_ratio', 'distinct', 'sum', 'avg', 'min', 'max', 'median', 'percentile'];
 
-    public const array DIMENSIONS = ['day', 'event_name', 'event_category', 'tracked_property_id', 'path', 'source', 'medium', 'campaign', 'currency', 'heatmap_cell', 'scroll_depth', 'viewport_class', 'page_version', 'metric_name', 'metric_unit', 'client_platform', 'app_version', 'app_build', 'screen', 'approximate_country', 'country_source', 'resolved_country', 'region', 'city', 'device_type', 'browser', 'os'];
+    public const array DIMENSIONS = ['day', 'event_name', 'event_category', 'tracked_property_id', 'path', 'source', 'medium', 'campaign', 'currency', 'heatmap_cell', 'scroll_depth', 'viewport_class', 'page_version', 'metric_name', 'metric_unit', 'client_platform', 'app_version', 'app_build', 'screen', 'network_type', 'interaction_key', 'error_kind', 'approximate_country', 'country_source', 'resolved_country', 'region', 'city', 'device_type', 'browser', 'os'];
 
     public const array PRECISE_GEOGRAPHY = ['resolved_country', 'region', 'city'];
 

@@ -122,7 +122,7 @@ final readonly class ReadSubjectExplorer implements SubjectExplorerRead
 
     private function identifier(string $id): string
     {
-        if (! Str::isUuid($id)) {
+        if (Str::isUuid($id) === false) {
             throw new InvalidArgumentException('Invalid subject explorer identifier.');
         }
 
@@ -169,7 +169,7 @@ final readonly class ReadSubjectExplorer implements SubjectExplorerRead
         $page = $query->cursorPaginate(max(1, min(100, $limit)), ['*'], 'cursor', $cursor);
 
         return [
-            'rows' => array_values(array_map(static fn (Model $row): array => $row->toArray(), $page->items())),
+            'rows' => array_map(static fn (Model $row): array => $row->toArray(), array_values($page->items())),
             'next' => $page->nextCursor()?->encode(),
         ];
     }
