@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Shipping\Feature\Services;
 
 use AIArmada\Shipping\Contracts\ShippingDriverInterface;
+use AIArmada\Shipping\Contracts\StatusMapperInterface;
 use AIArmada\Shipping\Data\DriverCapability;
 use AIArmada\Shipping\Data\TrackingData;
 use AIArmada\Shipping\Data\TrackingEventData;
@@ -45,6 +46,35 @@ function batchDedupAggregator(TrackingData $trackingData): TrackingAggregator
 }
 
 describe('Tracking event batch deduplication', function (): void {
+    it('uses the canonical manager status mapper for previously unnormalized events', function (): void {
+        $shipment = batchDedupShipment();
+        $trackingData = new TrackingData(
+            trackingNumber: 'TEST-BATCH-1',
+            status: TrackingStatus::InTransit,
+            events: [
+                new TrackingEventData(code: 'carrier-specific', description: 'Out for delivery', timestamp: CarbonImmutable::now()),
+            ],
+        );
+
+        $driver = Mockery::mock(ShippingDriverInterface::class);
+        $driver->shouldReceive('supports')->with(DriverCapability::Tracking)->andReturn(true);
+        $driver->shouldReceive('track')->with('TEST-BATCH-1')->andReturn($trackingData);
+
+        $mapper = Mockery::mock(StatusMapperInterface::class);
+        $mapper->shouldReceive('getCarrierCode')->andReturn('test');
+        $mapper->shouldReceive('map')->with('carrier-specific')->once()->andReturn(TrackingStatus::OutForDelivery);
+
+        $manager = new ShippingManager(app());
+        $manager->extend('test', fn () => $driver);
+        $manager->registerStatusMapper($mapper);
+
+        new TrackingAggregator($manager)->syncTracking($shipment);
+
+        expect($shipment->events()->where('carrier_event_code', 'carrier-specific')->firstOrFail()->normalized_status)
+            ->toBe(TrackingStatus::OutForDelivery);
+    });
+
+
     it('fetches existing events once per shipment and skips duplicates', function (): void {
         $shipment = batchDedupShipment();
         $seenAt = CarbonImmutable::parse('2026-09-01 10:00:00');

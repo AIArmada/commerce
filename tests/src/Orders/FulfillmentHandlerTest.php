@@ -9,7 +9,6 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Shipping\Contracts\ShippingDriverInterface;
 use AIArmada\Shipping\Data\AddressData;
 use AIArmada\Shipping\Data\RateQuoteData;
-use AIArmada\Shipping\Data\ShipmentData;
 use AIArmada\Shipping\Features\Shipments\Actions\OrderFulfillmentHandler;
 use AIArmada\Shipping\Features\Shipments\Actions\ShipmentService;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
@@ -17,7 +16,7 @@ use AIArmada\Shipping\ShippingManager;
 
 it('exposes the carrier discovery seam on the fulfillment contract', function (): void {
     $shippingManager = Mockery::mock(ShippingManager::class);
-    $shipmentService = Mockery::mock(ShipmentService::class);
+    $shipmentService = new ShipmentService($shippingManager);
     $manualDriver = Mockery::mock(ShippingDriverInterface::class);
 
     $manualDriver->shouldReceive('getCarrierCode')->once()->andReturn('manual');
@@ -42,28 +41,8 @@ it('keeps the fulfillment queue fallback when a handler has no carrier method', 
 });
 
 it('maps the canonical shipping attachment into shipment data', function (): void {
-    $shippingManager = Mockery::mock(ShippingManager::class)->shouldIgnoreMissing();
-    $shipmentService = Mockery::mock(ShipmentService::class);
-    $shipment = new Shipment;
-    $shipment->id = 'shipment-123';
-    $shipment->tracking_number = 'TRACK-123';
-
-    $shipmentService->shouldReceive('create')
-        ->once()
-        ->withArgs(function (ShipmentData $data, ?string $ownerId, ?string $ownerType): bool {
-            return $data->destination->name === 'Shipping Customer'
-                && $data->destination->company === 'ACME Corp'
-                && $data->destination->line1 === '456 Shipping Road'
-                && $data->destination->city === 'Johor Bahru'
-                && $data->destination->postcode === '80000'
-                && $data->destination->phone === '0123456789'
-                && $data->destination->email === 'shipping@example.com'
-                && $ownerId !== null
-                && $ownerType !== null;
-        })
-        ->andReturn($shipment);
-    $shipmentService->shouldReceive('markPending')->once()->with($shipment)->andReturn($shipment);
-    $shipmentService->shouldReceive('ship')->once()->with($shipment)->andReturn($shipment);
+    $shippingManager = app(ShippingManager::class);
+    $shipmentService = new ShipmentService($shippingManager);
 
     $order = Order::factory()->create(['grand_total' => 5000]);
     $address = Address::create([
@@ -87,17 +66,29 @@ it('maps the canonical shipping attachment into shipment data', function (): voi
     $handler = new OrderFulfillmentHandler($shippingManager, $shipmentService);
     $result = $handler->createShipment((string) $order->getKey(), ['carrier' => 'manual', 'service' => 'standard']);
 
-    expect($result)->toMatchArray([
-        'success' => true,
-        'shipment_id' => 'shipment-123',
-        'tracking_number' => 'TRACK-123',
-        'error' => null,
-    ]);
+    expect($result['success'])->toBeTrue()
+        ->and($result['error'])->toBeNull()
+        ->and($result['tracking_number'])->toStartWith('MAN-');
+
+    $shipment = Shipment::query()->findOrFail($result['shipment_id']);
+
+    expect($shipment->destination_address)->toMatchArray([
+        'name' => 'Shipping Customer',
+        'company' => 'ACME Corp',
+        'line1' => '456 Shipping Road',
+        'city' => 'Johor Bahru',
+        'postcode' => '80000',
+        'phone' => '0123456789',
+        'email' => 'shipping@example.com',
+    ])->and($shipment->owner_id)->toBe($order->owner_id)
+        ->and($shipment->owner_type)->toBe($order->owner_type)
+        ->and($shipment->tracking_number)->toBe($result['tracking_number'])
+        ->and($shipment->shipped_at)->not->toBeNull();
 });
 
 it('maps the canonical shipping attachment into carrier rate requests', function (): void {
     $shippingManager = Mockery::mock(ShippingManager::class);
-    $shipmentService = Mockery::mock(ShipmentService::class);
+    $shipmentService = new ShipmentService($shippingManager);
     $driver = Mockery::mock(ShippingDriverInterface::class);
 
     $driver->shouldReceive('servicesDestination')
@@ -153,8 +144,7 @@ it('maps the canonical shipping attachment into carrier rate requests', function
 
 it('refuses shipments to destinations that fail address validation', function (): void {
     $shippingManager = Mockery::mock(ShippingManager::class);
-    $shipmentService = Mockery::mock(ShipmentService::class);
-    $shipmentService->shouldNotReceive('create');
+    $shipmentService = new ShipmentService($shippingManager);
 
     $order = Order::factory()->create(['grand_total' => 5000]);
     $address = Address::create([
@@ -176,12 +166,13 @@ it('refuses shipments to destinations that fail address validation', function ()
     $result = $handler->createShipment((string) $order->getKey(), ['carrier' => 'manual', 'service' => 'standard']);
 
     expect($result['success'])->toBeFalse()
-        ->and($result['error'])->toContain('not shippable');
+        ->and($result['error'])->toContain('not shippable')
+        ->and(Shipment::query()->where('shippable_id', $order->getKey())->exists())->toBeFalse();
 });
 
 it('keeps fulfillment addressless when no canonical shipping attachment exists', function (): void {
     $shippingManager = Mockery::mock(ShippingManager::class);
-    $shipmentService = Mockery::mock(ShipmentService::class);
+    $shipmentService = new ShipmentService($shippingManager);
     $order = Order::factory()->create();
     $handler = new OrderFulfillmentHandler($shippingManager, $shipmentService);
 

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Shipping\Contracts\ShippingDriverInterface;
-use AIArmada\Shipping\Contracts\StatusMapperInterface;
 use AIArmada\Shipping\Data\DriverCapability;
 use AIArmada\Shipping\Data\TrackingStatus;
 use AIArmada\Shipping\Features\Shipments\Actions\TrackingAggregator;
@@ -24,23 +23,6 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     Mockery::close();
-});
-
-it('can register a status mapper', function (): void {
-    $mapper = Mockery::mock(StatusMapperInterface::class);
-    $mapper->shouldReceive('getCarrierCode')->andReturn('test_carrier');
-
-    $this->aggregator->registerMapper($mapper);
-
-    $retrieved = $this->aggregator->getMapper('test_carrier');
-
-    expect($retrieved)->toBe($mapper);
-});
-
-it('returns null for unregistered mapper', function (): void {
-    $mapper = $this->aggregator->getMapper('nonexistent');
-
-    expect($mapper)->toBeNull();
 });
 
 it('returns shipment unchanged when no tracking number', function (): void {

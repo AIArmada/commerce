@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Shipping\Features\Shipments\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\Shipping\Contracts\StatusMapperInterface;
 use AIArmada\Shipping\Data\DriverCapability;
 use AIArmada\Shipping\Data\TrackingEventData;
 use AIArmada\Shipping\Data\TrackingStatus;
@@ -30,28 +29,11 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
-class TrackingAggregator
+final readonly class TrackingAggregator
 {
-    /**
-     * @var array<string, StatusMapperInterface>
-     */
-    protected array $statusMappers = [];
-
     public function __construct(
-        protected readonly ShippingManager $shippingManager
+        private ShippingManager $shippingManager,
     ) {}
-
-    public function registerMapper(StatusMapperInterface $mapper): self
-    {
-        $this->statusMappers[$mapper->getCarrierCode()] = $mapper;
-
-        return $this;
-    }
-
-    public function getMapper(string $carrierCode): ?StatusMapperInterface
-    {
-        return $this->statusMappers[$carrierCode] ?? null;
-    }
 
     public function syncTracking(Shipment $shipment): Shipment
     {
@@ -153,7 +135,7 @@ class TrackingAggregator
     protected function processTrackingEvents(Shipment $shipment, array $events): Collection
     {
         $newEvents = collect();
-        $mapper = $this->statusMappers[$shipment->carrier_code] ?? null;
+        $mapper = null;
 
         if ($events === []) {
             return $newEvents;

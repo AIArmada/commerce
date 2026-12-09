@@ -13,10 +13,10 @@ use AIArmada\Shipping\Features\Shipments\States\Pending;
 use AIArmada\Shipping\Features\Shipments\States\ShipmentStatus as ShipmentStatusState;
 use AIArmada\Shipping\ShippingManager;
 
-class ShipmentService
+final readonly class ShipmentService
 {
     public function __construct(
-        protected readonly ShippingManager $shippingManager,
+        protected ShippingManager $shippingManager,
     ) {}
 
     public function create(ShipmentData $data, ?string $ownerId = null, ?string $ownerType = null): Shipment

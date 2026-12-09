@@ -54,3 +54,6 @@ keywords:
 ## Runtime contracts
 - `ShippingManager` is container-scoped: driver instances are cached only within the application/request scope to avoid rebuilding drivers without leaking them across Octane requests. Its default-driver override is also request-scoped.
 - The manual shipping driver supports merchants handling shipment execution outside the shipping system.
+
+## Tracking mapper registration
+- ShippingManager owns the single scoped carrier status-mapper registry. TrackingAggregator reads that registry only when the carrier event lacks a normalized status; explicit normalized status takes precedence, and unmapped events retain the InTransit fallback. Register custom status mappers through the existing ShippingManager API before syncing tracking.
