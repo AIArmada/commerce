@@ -34,6 +34,8 @@ keywords:
 - If behavior or calculations change, move them to `chip` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Native Filament exporters are framework entrypoints; they are not domain actions. Persisted export records and queued jobs from older namespaces are not migrated or aliased.
+
 ## Decide fast
 - Use when: CHIP transaction visibility.
 - Skip when: Gateway calls — see chip.
@@ -41,7 +43,7 @@ keywords:
 
 ## Key surfaces
 - Resources: `BankAccountResource`, `BaseChipResource`, `ClientResource`, `CompanyStatementResource`, `PaymentResource`, `PurchaseResource`, `SendInstructionResource`
-- Actions/Services: `Actions/PurchaseExporter`, `Actions/SendInstructionExporter`
+- Actions/Services: `EntryPoints/Exporters/PurchaseExporter`, `EntryPoints/Exporters/SendInstructionExporter`
 - Config `filament-chip.php`: `navigation`, `group`, `badge_color`, `polling_interval`, `tables`, `created_on_format`, `updated_on_format`, `amount_precision`, `default_currency`
 
 ## Docs map

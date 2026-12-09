@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\FilamentChip\Actions;
+namespace AIArmada\FilamentChip\EntryPoints\Exporters;
 
-use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
+use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -12,13 +12,9 @@ use Filament\Actions\Exports\Models\Export;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Filament-only exporter — depends on Filament\Actions\Exports\Exporter.
- * Not suitable for domain-level reuse (chip/Exports/).
- */
-class SendInstructionExporter extends Exporter
+class PurchaseExporter extends Exporter
 {
-    protected static ?string $model = SendInstruction::class;
+    protected static ?string $model = Purchase::class;
 
     /**
      * @return array<ExportColumn>
@@ -27,38 +23,37 @@ class SendInstructionExporter extends Exporter
     {
         return [
             ExportColumn::make('id')
-                ->label('Instruction ID'),
+                ->label('Purchase ID'),
 
             ExportColumn::make('reference')
                 ->label('Reference'),
 
-            ExportColumn::make('state')
+            ExportColumn::make('status')
                 ->label('Status'),
 
-            ExportColumn::make('bank_account_id')
-                ->label('Bank Account ID'),
+            ExportColumn::make('client_id')
+                ->label('Client ID'),
 
-            ExportColumn::make('amount')
-                ->label('Amount (MYR)'),
+            ExportColumn::make('purchase.total')
+                ->label('Amount (cents)')
+                ->formatStateUsing(fn (mixed $state): int => (int) $state),
 
-            ExportColumn::make('email')
-                ->label('Notification Email'),
+            ExportColumn::make('payment_method')
+                ->label('Payment Method'),
 
-            ExportColumn::make('description')
-                ->label('Description'),
+            ExportColumn::make('is_test')
+                ->label('Test Mode')
+                ->formatStateUsing(fn (mixed $state): string => $state ? 'Yes' : 'No'),
 
-            ExportColumn::make('slug')
-                ->label('Slug'),
-
-            ExportColumn::make('receipt_url')
-                ->label('Receipt URL'),
-
-            ExportColumn::make('created_at')
+            ExportColumn::make('created_on')
                 ->label('Created'),
         ];
     }
 
     /**
+     * Exports never consult policies, so scope the query to the current
+     * owner here. The signed `checkout_url` is intentionally not exported.
+     *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
@@ -77,7 +72,7 @@ class SendInstructionExporter extends Exporter
 
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Your payout export has completed and ' . number_format($export->successful_rows) . ' ' . str('row')->plural($export->successful_rows) . ' exported.';
+        $body = 'Your purchase export has completed and ' . number_format($export->successful_rows) . ' ' . str('row')->plural($export->successful_rows) . ' exported.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
             $body .= ' ' . number_format($failedRowsCount) . ' ' . str('row')->plural($failedRowsCount) . ' failed to export.';
