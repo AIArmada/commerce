@@ -84,7 +84,7 @@ final readonly class ReadTelemetry implements TelemetryRead
 
         return [
             'tracked_properties' => $properties->count(),
-            'identities' => (int) $identities->toBase()->selectRaw('COUNT(DISTINCT (tracked_property_id, signal_identity_id)) AS identities')->first()->identities,
+            'identities' => (int) $identities->toBase()->selectRaw('COUNT(DISTINCT (tracked_property_id, signal_identity_id)) AS identities')->firstOrFail()->identities,
         ];
     }
 }

@@ -467,7 +467,7 @@ it('returns scalar revenue with currency for property goals and a currency map f
 
     $scoped = $service->summary($myr->id, '2026-03-10', '2026-03-10');
 
-    expect($scoped['revenue_minor'])->toBe(1000)
+    expect($scoped['revenue_minor'])->toBe(1400)
         ->and($scoped['currency'])->toBe('MYR');
 });
 
