@@ -96,6 +96,7 @@ it('keeps every signals index name within the engine identifier bound', function
     $anonymousIndex = $identityIndexes->firstWhere('name', 'signal_identity_consent_anon_unique');
     expect($anonymousIndex['columns'] ?? [])->toBe(['tracked_property_id', 'consent_id', 'anonymous_id'])
         ->and($anonymousIndex['unique'] ?? false)->toBeTrue();
+    expect(Schema::hasIndex((new SignalIdentity)->getTable(), 'signal_identity_aliases_gin'))->toBeTrue();
 
     $trackedMatch = collect(Schema::getIndexes((new TrackedProperty)->getTable()))
         ->firstWhere('name', 'sig_tracked_props_scope_type_idx');

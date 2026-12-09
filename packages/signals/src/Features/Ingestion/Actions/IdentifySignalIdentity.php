@@ -15,6 +15,7 @@ use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
+use AIArmada\Signals\Support\SignalIdentifier;
 use AIArmada\Signals\Support\TransactionFailureClassifier;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
@@ -22,6 +23,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\QueryException;
+use InvalidArgumentException;
 
 final readonly class IdentifySignalIdentity
 {
@@ -39,6 +41,12 @@ final readonly class IdentifySignalIdentity
      */
     public function handle(TrackedProperty $trackedProperty, array $payload, ?CarbonImmutable $observedAt = null, ?ConsentProof $proof = null): SignalIdentity
     {
+        foreach (['anonymous_id', 'external_id'] as $field) {
+            if (isset($payload[$field]) && SignalIdentifier::normalize($payload[$field]) !== $payload[$field]) {
+                throw new InvalidArgumentException('Invalid Signals identity identifier.');
+            }
+        }
+
         $seenAt = $this->resolveSeenAt($payload, $observedAt);
 
         $traits = $this->propertyFilter->filter(
@@ -59,6 +67,7 @@ final readonly class IdentifySignalIdentity
                 $proof
             ): SignalIdentity {
                 $grant = $this->requireGrant($trackedProperty, $payload, $proof);
+                $this->lockAnonymousIdentifier($trackedProperty, $payload, $grant);
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $grant);
 
                 if ($identity->exists) {
@@ -103,6 +112,7 @@ final readonly class IdentifySignalIdentity
             $proof
         ): SignalIdentity {
             $grant = $this->requireGrant($trackedProperty, $payload, $proof);
+            $this->lockAnonymousIdentifier($trackedProperty, $payload, $grant);
             $winner = $this->resolveIdentity($trackedProperty, $payload, $grant);
 
             if (! $winner->exists) {
@@ -137,12 +147,23 @@ final readonly class IdentifySignalIdentity
             throw new SignalConsentDenied;
         }
 
-        if ($identity->exists && isset($payload['anonymous_id']) && $identity->anonymous_id !== $payload['anonymous_id']) {
+        $aliases = $identity->anonymous_aliases ?? [];
+        $anonymousId = $payload['anonymous_id'] ?? null;
+
+        if ($identity->exists && is_string($anonymousId) && $identity->anonymous_id !== $anonymousId) {
             $other = CrossTenantQuery::identitiesForProperty($trackedProperty)->where('consent_id', $grant->id)
-                ->where('anonymous_id', $payload['anonymous_id']);
+                ->matchingAnonymousIds([$anonymousId]);
 
             if ($other->whereKeyNot($identity->id)->exists()) {
                 throw new SignalConsentDenied;
+            }
+
+            if ($identity->anonymous_id !== null && ! in_array($anonymousId, $aliases, true)) {
+                if (! $linked || count($aliases) >= 32) {
+                    throw new SignalConsentDenied;
+                }
+
+                $aliases[] = $anonymousId;
             }
         }
 
@@ -150,7 +171,8 @@ final readonly class IdentifySignalIdentity
             'consent_id' => $grant->id,
             'email' => $linked ? ($payload['email'] ?? $identity->email) : null,
             'external_id' => $linked ? ($payload['external_id'] ?? $identity->external_id) : null,
-            'anonymous_id' => $payload['anonymous_id'] ?? $identity->anonymous_id,
+            'anonymous_id' => $identity->anonymous_id ?? $anonymousId,
+            'anonymous_aliases' => $linked && $aliases !== [] ? $aliases : null,
             'traits' => $linked ? ($traits ?? $identity->traits) : null,
             'first_seen_at' => $this->earliestObservation($identity->first_seen_at, $seenAt),
             'last_seen_at' => $this->latestObservation($identity->last_seen_at, $seenAt),
@@ -182,7 +204,7 @@ final readonly class IdentifySignalIdentity
         }
 
         if (($payload['anonymous_id'] ?? null) !== null) {
-            $existing = (clone $query)->where('anonymous_id', $payload['anonymous_id'])->first();
+            $existing = (clone $query)->matchingAnonymousIds([$payload['anonymous_id']])->first();
 
             if ($existing instanceof SignalIdentity) {
                 return $existing;
@@ -190,6 +212,17 @@ final readonly class IdentifySignalIdentity
         }
 
         return new SignalIdentity;
+    }
+
+    /** @param  array<string, mixed>  $payload */
+    private function lockAnonymousIdentifier(TrackedProperty $property, array $payload, SignalConsent $grant): void
+    {
+        $anonymousId = $payload['anonymous_id'] ?? null;
+
+        if (is_string($anonymousId)) {
+            $key = json_encode(['signals:anonymous', $property->id, $grant->id, $anonymousId], JSON_THROW_ON_ERROR);
+            $property->getConnection()->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
+        }
     }
 
     /**

@@ -236,3 +236,19 @@ it('conserves one anonymous identity under concurrent observations and refuses a
         ->and($other->fresh()->anonymous_id)->toBe('new-anonymous')
         ->and($property->identities()->count())->toBe(2);
 });
+
+it('keeps an original anonymous identifier and resolves additional linked device identifiers', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Identity aliases');
+    $identify = app(IdentifySignalIdentity::class);
+    $first = $identify->handle($property, ['external_id' => 'same-account', 'anonymous_id' => 'first-device']);
+    $second = $identify->handle($property, ['external_id' => 'same-account', 'anonymous_id' => 'second-device']);
+
+    expect($second->id)->toBe($first->id)
+        ->and($second->anonymous_id)->toBe('first-device')
+        ->and($second->anonymous_aliases)->toBe(['second-device'])
+        ->and($identify->handle($property, ['anonymous_id' => 'first-device'])->id)->toBe($first->id)
+        ->and($identify->handle($property, ['anonymous_id' => 'second-device'])->id)->toBe($first->id)
+        ->and(fn () => $identify->handle($property, ['external_id' => 'other-account', 'anonymous_id' => 'second-device']))->toThrow(SignalConsentDenied::class)
+        ->and($property->identities()->count())->toBe(1);
+});

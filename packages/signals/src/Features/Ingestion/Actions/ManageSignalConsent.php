@@ -81,7 +81,7 @@ final readonly class ManageSignalConsent
             if ($consent->exists && ! in_array('identity_linkage', $purposes, true)) {
                 SignalIdentity::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
                     ->where('consent_id', $consent->id)->update([
-                        'external_id' => null, 'email' => null, 'traits' => null,
+                        'external_id' => null, 'email' => null, 'traits' => null, 'anonymous_aliases' => null,
                         'auth_user_type' => null, 'auth_user_id' => null,
                     ]);
             }

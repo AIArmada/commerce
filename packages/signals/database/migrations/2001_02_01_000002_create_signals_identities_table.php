@@ -17,6 +17,7 @@ return new class extends Migration
             $table->nullableUuidMorphs('owner');
             $table->string('external_id')->nullable();
             $table->string('anonymous_id')->nullable();
+            $table->jsonb('anonymous_aliases')->nullable();
             $table->string('email')->nullable();
             $table->jsonb('traits')->nullable();
             $table->timestampTz('first_seen_at')->nullable();
@@ -27,6 +28,7 @@ return new class extends Migration
 
             $table->index(['tracked_property_id', 'last_seen_at']);
             $table->index('anonymous_id');
+            $table->rawIndex('anonymous_aliases jsonb_path_ops', 'signal_identity_aliases_gin', 'gin');
             $table->index(['auth_user_type', 'auth_user_id']);
             $table->unique(['tracked_property_id', 'external_id']);
             $table->unique(['tracked_property_id', 'consent_id', 'anonymous_id'], 'signal_identity_consent_anon_unique');
