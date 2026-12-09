@@ -29,7 +29,7 @@ function manualRedeemHandler(): Closure
 {
     $action = ManualRedeemVoucherAction::make();
 
-    return $action->getActionFunction();
+    return static fn (Voucher $record, array $data): mixed => $action->evaluate($action->getActionFunction(), ['record' => $record, 'data' => $data]);
 }
 
 it('rejects manual redemption once the voucher is no longer redeemable', function (): void {

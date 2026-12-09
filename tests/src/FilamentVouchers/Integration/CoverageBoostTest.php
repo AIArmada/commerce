@@ -94,7 +94,7 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
         BulkGenerateVouchersAction::class,
         ApplyVoucherToCartAction::class,
     ] as $action) {
-        expect($action::make())->toBeObject();
+        expect($action::make())->toBeInstanceOf(Action::class);
     }
 
     expect(CartVoucherActions::applyVoucher())->toBeInstanceOf(Action::class);
@@ -118,4 +118,12 @@ it('resolves relocated voucher actions on the cart view header', function (): vo
     expect($actionNames)
         ->toContain('apply_voucher')
         ->toContain('show_applied_vouchers');
+});
+
+it('retains the native voucher action names and accepts explicit names', function (): void {
+    expect(ActivateVoucherAction::make()->getName())->toBe('activate')
+        ->and(PauseVoucherAction::make()->getName())->toBe('pause')
+        ->and(BulkGenerateVouchersAction::make()->getName())->toBe('bulk_generate')
+        ->and(ManualRedeemVoucherAction::make()->getName())->toBe('manual_redeem')
+        ->and(ActivateVoucherAction::make('activateSelected')->getName())->toBe('activateSelected');
 });

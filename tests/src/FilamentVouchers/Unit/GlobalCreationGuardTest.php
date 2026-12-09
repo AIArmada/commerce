@@ -36,9 +36,9 @@ it('refuses silent global bulk generation without explicit global context', func
     config()->set('vouchers.owner.enabled', true);
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
-    $handler = BulkGenerateVouchersAction::make()->getActionFunction();
+    $action = BulkGenerateVouchersAction::make();
 
-    expect(fn () => $handler([
+    expect(fn () => $action->evaluate($action->getActionFunction(), ['data' => [
         'count' => 1,
         'name' => 'NoCtx',
         'type' => 'fixed',
@@ -46,7 +46,7 @@ it('refuses silent global bulk generation without explicit global context', func
         'currency' => 'MYR',
         'prefix' => 'NC',
         'usage_limit' => null,
-    ]))->toThrow(NoCurrentOwnerException::class);
+    ]]))->toThrow(NoCurrentOwnerException::class);
 
     $leftovers = OwnerContext::withOwner(null, fn (): int => Voucher::query()->where('name', 'like', 'NoCtx #%')->count());
 

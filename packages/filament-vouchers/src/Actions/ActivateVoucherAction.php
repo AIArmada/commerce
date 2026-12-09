@@ -12,25 +12,25 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 
-final class ActivateVoucherAction extends Action
+final readonly class ActivateVoucherAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
+        $action = Action::make($name ?? self::getDefaultName());
 
-        $this->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'));
+        $action->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'));
 
-        $this->label('Activate');
-        $this->icon(Heroicon::OutlinedPlay);
-        $this->color('success');
-        $this->requiresConfirmation();
-        $this->modalHeading('Activate Voucher');
-        $this->modalDescription('This will make the voucher available for use.');
+        $action->label('Activate');
+        $action->icon(Heroicon::OutlinedPlay);
+        $action->color('success');
+        $action->requiresConfirmation();
+        $action->modalHeading('Activate Voucher');
+        $action->modalDescription('This will make the voucher available for use.');
 
-        $this->visible(fn (Voucher $record): bool => $record->status instanceof Paused && ! $record->isExpired());
+        $action->visible(fn (Voucher $record): bool => $record->status instanceof Paused && ! $record->isExpired());
 
-        $this->action(function (Voucher $record): void {
-            app(VoucherAvailability::class)->handle((string) $record->getKey(), true);
+        $action->action(static function (Voucher $record, VoucherAvailability $availability): void {
+            $availability->handle((string) $record->getKey(), true);
             $record->refresh();
 
             Notification::make()
@@ -38,6 +38,8 @@ final class ActivateVoucherAction extends Action
                 ->success()
                 ->send();
         });
+
+        return $action;
     }
 
     public static function getDefaultName(): string

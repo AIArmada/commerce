@@ -17,19 +17,19 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-final class BulkGenerateVouchersAction extends Action
+final readonly class BulkGenerateVouchersAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
+        $action = Action::make($name ?? self::getDefaultName());
 
-        $this->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.create'));
+        $action->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.create'));
 
-        $this->label('Bulk Generate');
-        $this->icon(Heroicon::OutlinedSquare2Stack);
-        $this->color('primary');
-        $this->modalHeading('Bulk Generate Vouchers');
-        $this->modalDescription('Generate multiple vouchers at once with the same configuration.');
+        $action->label('Bulk Generate');
+        $action->icon(Heroicon::OutlinedSquare2Stack);
+        $action->color('primary');
+        $action->modalHeading('Bulk Generate Vouchers');
+        $action->modalDescription('Generate multiple vouchers at once with the same configuration.');
 
         $currencyOptions = [
             'MYR' => 'MYR',
@@ -38,7 +38,7 @@ final class BulkGenerateVouchersAction extends Action
             'IDR' => 'IDR',
         ];
 
-        $this->form([
+        $action->form([
             TextInput::make('count')
                 ->label('Number of Vouchers')
                 ->integer()
@@ -86,7 +86,7 @@ final class BulkGenerateVouchersAction extends Action
                 ->default(1),
         ]);
 
-        $this->action(function (array $data): void {
+        $action->action(static function (array $data, VoucherBatchIssuer $issuer): void {
             Validator::make($data, [
                 'count' => ['required', 'integer', 'min:1', 'max:100'],
                 'type' => ['required', Rule::enum(VoucherType::class)],
@@ -106,7 +106,7 @@ final class BulkGenerateVouchersAction extends Action
                 ]);
             }
 
-            $created = app(VoucherBatchIssuer::class)->handle(
+            $created = $issuer->handle(
                 count: $count,
                 prefix: (string) ($data['prefix'] ?? ''),
                 name: (string) $data['name'],
@@ -122,6 +122,8 @@ final class BulkGenerateVouchersAction extends Action
                 ->success()
                 ->send();
         });
+
+        return $action;
     }
 
     public static function getDefaultName(): string

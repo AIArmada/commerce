@@ -35,6 +35,8 @@ keywords:
 - If behavior or calculations change, move them to `vouchers` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Voucher UI factories compose native Filament `Action` instances using the existing names and form, confirmation and authorization contracts. Domain APIs are typed callback dependencies resolved by Filament when invoked; do not resolve owner-specific services during rendering.
+
 ## Decide fast
 - Use when: Voucher admin UI.
 - Skip when: Redemption math — see vouchers.

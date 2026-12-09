@@ -11,8 +11,8 @@ uses(FilamentTestCase::class);
 
 function bulkGenerate(array $data): void
 {
-    $handler = BulkGenerateVouchersAction::make()->getActionFunction();
-    $handler($data);
+    $action = BulkGenerateVouchersAction::make();
+    $action->evaluate($action->getActionFunction(), ['data' => $data]);
 }
 
 function bulkPayload(array $overrides = []): array

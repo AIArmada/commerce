@@ -12,25 +12,25 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 
-final class PauseVoucherAction extends Action
+final readonly class PauseVoucherAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
+        $action = Action::make($name ?? self::getDefaultName());
 
-        $this->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'));
+        $action->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'));
 
-        $this->label('Pause');
-        $this->icon(Heroicon::OutlinedPause);
-        $this->color('warning');
-        $this->requiresConfirmation();
-        $this->modalHeading('Pause Voucher');
-        $this->modalDescription('This will temporarily disable the voucher.');
+        $action->label('Pause');
+        $action->icon(Heroicon::OutlinedPause);
+        $action->color('warning');
+        $action->requiresConfirmation();
+        $action->modalHeading('Pause Voucher');
+        $action->modalDescription('This will temporarily disable the voucher.');
 
-        $this->visible(fn (Voucher $record): bool => $record->status instanceof Active && ! $record->isExpired());
+        $action->visible(fn (Voucher $record): bool => $record->status instanceof Active && ! $record->isExpired());
 
-        $this->action(function (Voucher $record): void {
-            app(VoucherAvailability::class)->handle((string) $record->getKey(), false);
+        $action->action(static function (Voucher $record, VoucherAvailability $availability): void {
+            $availability->handle((string) $record->getKey(), false);
             $record->refresh();
 
             Notification::make()
@@ -38,6 +38,8 @@ final class PauseVoucherAction extends Action
                 ->warning()
                 ->send();
         });
+
+        return $action;
     }
 
     public static function getDefaultName(): string

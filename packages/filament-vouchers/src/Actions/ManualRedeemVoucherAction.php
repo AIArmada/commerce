@@ -21,23 +21,23 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
-final class ManualRedeemVoucherAction extends Action
+final readonly class ManualRedeemVoucherAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
+        $action = Action::make($name ?? self::getDefaultName());
 
-        $this->label('Manual Redeem');
-        $this->icon(Heroicon::OutlinedReceiptPercent);
-        $this->color('warning');
-        $this->modalHeading('Manually Redeem Voucher');
-        $this->modalDescription('Record a manual redemption for POS or offline usage.');
+        $action->label('Manual Redeem');
+        $action->icon(Heroicon::OutlinedReceiptPercent);
+        $action->color('warning');
+        $action->modalHeading('Manually Redeem Voucher');
+        $action->modalDescription('Record a manual redemption for POS or offline usage.');
 
-        $this->visible(fn (Voucher $record): bool => $record->allows_manual_redemption && $record->hasUsageLimitRemaining());
+        $action->visible(fn (Voucher $record): bool => $record->allows_manual_redemption && $record->hasUsageLimitRemaining());
 
-        $this->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.update'));
+        $action->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.update'));
 
-        $this->form(fn (Voucher $record): array => [
+        $action->form(fn (Voucher $record): array => [
             TextInput::make('discount_amount')
                 ->label('Discount Amount')
                 ->numeric()
@@ -57,7 +57,7 @@ final class ManualRedeemVoucherAction extends Action
                 ->helperText('Additional notes about this redemption'),
         ]);
 
-        $this->action(function (Voucher $record, array $data): void {
+        $action->action(static function (Voucher $record, array $data, VoucherUsageRecorder $recorder): void {
             if (OwnerScopeConfigFactory::forModelClass(Voucher::class)->enabled) {
                 /** @var Voucher $record */
                 $record = OwnerWriteGuard::findOrFailForOwner(Voucher::class, $record->getKey());
@@ -96,7 +96,7 @@ final class ManualRedeemVoucherAction extends Action
                 throw ValidationException::withMessages(['notes' => 'Enter valid redemption notes.']);
             }
 
-            app(VoucherUsageRecorder::class)->handle(
+            $recorder->handle(
                 code: $record->code,
                 discountAmount: $discount,
                 channel: (string) config('vouchers.redemption.manual_channel', 'manual'),
@@ -112,6 +112,8 @@ final class ManualRedeemVoucherAction extends Action
                 ->success()
                 ->send();
         });
+
+        return $action;
     }
 
     public static function getDefaultName(): string
