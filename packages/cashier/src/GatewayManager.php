@@ -10,17 +10,9 @@ use AIArmada\Chip\Services\ChipCollectService;
 use Illuminate\Support\Manager;
 use Laravel\Cashier\Cashier;
 
-/**
- * Gateway Manager - Factory pattern for resolving payment gateways.
- *
- * This class extends Laravel's Manager pattern to provide a consistent
- * interface for resolving and creating gateway instances.
- */
 class GatewayManager extends Manager
 {
     /**
-     * Dynamically call the default driver instance.
-     *
      * @param  string  $method
      * @param  array<mixed>  $parameters
      */
@@ -29,18 +21,12 @@ class GatewayManager extends Manager
         return $this->driver()->$method(...$parameters);
     }
 
-    /**
-     * Get the default driver name.
-     */
     public function getDefaultDriver(): string
     {
         return $this->config->get('cashier.default', 'stripe');
     }
 
     /**
-     * Get a gateway instance.
-     *
-     *
      * @throws GatewayNotFoundException
      */
     public function gateway(?string $name = null): GatewayContract
@@ -49,8 +35,6 @@ class GatewayManager extends Manager
     }
 
     /**
-     * Get all supported gateways.
-     *
      * @return array<string>
      */
     public function supportedGateways(): array
@@ -68,17 +52,12 @@ class GatewayManager extends Manager
         ));
     }
 
-    /**
-     * Determine if a gateway is supported.
-     */
     public function supportsGateway(string $name): bool
     {
         return in_array($name, $this->supportedGateways(), true);
     }
 
     /**
-     * Get the gateway configuration.
-     *
      * @return array<string, mixed>
      */
     public function getGatewayConfig(string $name): array
@@ -86,9 +65,6 @@ class GatewayManager extends Manager
         return $this->config->get("cashier.gateways.{$name}", []);
     }
 
-    /**
-     * Create a Stripe gateway driver.
-     */
     protected function createStripeDriver(): GatewayContract
     {
         if (! class_exists(Cashier::class)) {
@@ -100,9 +76,6 @@ class GatewayManager extends Manager
         return $this->container->make('cashier.gateway.stripe');
     }
 
-    /**
-     * Create a CHIP gateway driver.
-     */
     protected function createChipDriver(): GatewayContract
     {
         if (! $this->supportsGateway('chip')) {

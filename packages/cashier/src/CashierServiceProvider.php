@@ -20,14 +20,6 @@ use Laravel\Octane\Events\RequestReceived;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
-/**
- * Service provider for the unified multi-gateway Cashier package.
- *
- * This package provides a unified interface for multiple payment gateways.
- * It does NOT create its own tables - subscriptions are stored in the
- * respective gateway package's tables (subscriptions for Stripe,
- * chip_subscriptions for CHIP).
- */
 final class CashierServiceProvider extends PackageServiceProvider
 {
     public function configurePackage(Package $package): void
@@ -83,8 +75,6 @@ final class CashierServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * Get the services provided by the provider.
-     *
      * @return array<string>
      */
     public function provides(): array
@@ -96,9 +86,6 @@ final class CashierServiceProvider extends PackageServiceProvider
         ];
     }
 
-    /**
-     * Register the package's publishable resources.
-     */
     protected function registerPublishing(): void
     {
         if ($this->app->runningInConsole()) {

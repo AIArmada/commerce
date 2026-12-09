@@ -27,18 +27,10 @@ class ShippingManager
     protected array $statusMappers = [];
 
     /**
-     * Driver instances resolved during the current application scope.
-     *
-     * The manager is request-scoped by the service provider, so this cache is
-     * safe for Octane and avoids rebuilding drivers within one request.
-     *
      * @var array<string, ShippingDriverInterface>
      */
     protected array $drivers = [];
 
-    /**
-     * Request-scoped default driver override.
-     */
     protected ?string $defaultDriverOverride = null;
 
     public function __construct(Container $container)

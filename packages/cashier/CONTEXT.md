@@ -50,3 +50,7 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: `05-subscriptions.md`, `06-payments.md`, `07-multi-gateway.md`, `08-webhooks.md`
+
+## Runtime contracts
+- The unified Cashier gateway layer owns no subscription tables: Stripe and CHIP persist through their respective gateway packages (`subscriptions` and `chip_subscriptions`). Stripe migrations may be published or loaded conditionally when its package is installed.
+- Cashier snapshots its boot-time billable model, subscription inactivity policies and currency formatter; Octane request receipt restores these defaults, forgets resolved drivers and clears the gateway facade instance. The gateway manager resolves configured drivers only when their required packages are available.

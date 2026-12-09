@@ -50,3 +50,6 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: `05-custom-drivers.md`, `06-multitenancy.md`
+
+## Runtime contracts
+- `ShippingManager` is container-scoped: driver instances are cached only within the application/request scope to avoid rebuilding drivers without leaking them across Octane requests. Its default-driver override is also request-scoped.
