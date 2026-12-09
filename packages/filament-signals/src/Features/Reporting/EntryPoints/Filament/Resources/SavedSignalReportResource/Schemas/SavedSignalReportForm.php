@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resou
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
+use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
@@ -41,6 +42,7 @@ final class SavedSignalReportForm
 
                     Forms\Components\Select::make('report_type')
                         ->options(SavedSignalReportDefinition::reportTypeOptions())
+                        ->live()
                         ->required(),
 
                     Forms\Components\Select::make('tracked_property_id')
@@ -88,6 +90,11 @@ final class SavedSignalReportForm
                         ->columnSpanFull()
                         ->addActionLabel('Add Filter')
                         ->helperText('Supported filters: From Date and To Date.'),
+
+                    Section::make('Event Explorer Settings')
+                        ->schema(ExplorerFields::schema('settings.'))
+                        ->visible(fn (Get $get): bool => $get('report_type') === 'event_explorer')
+                        ->columnSpanFull(),
 
                     Section::make('Funnel Settings')
                         ->description('Build the journey step by step using an existing goal, a page route, a simple event name, or a detailed event rule.')

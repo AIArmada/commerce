@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -120,6 +121,10 @@ final class SavedSignalReport extends Model implements Auditable
 
             $report->filters = SavedSignalReportDefinition::normalizeFilters($report->filters);
             $report->settings = SavedSignalReportDefinition::normalizeSettings($report->report_type, $report->settings);
+
+            if ($report->report_type === 'event_explorer') {
+                AnalyticsQuery::fromSettings('2000-01-01', '2000-01-01', $report->tracked_property_id, $report->signal_segment_id, $report->normalizedSettings());
+            }
 
             if (! self::ownerScopingEnabled()) {
                 return;

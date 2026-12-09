@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Support;
 
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use InvalidArgumentException;
 
 final class SavedSignalReportDefinition
@@ -27,6 +28,7 @@ final class SavedSignalReportDefinition
         'live_activity' => 'Live Activity',
         'goals' => 'Goals',
         'devices' => 'Devices',
+        'event_explorer' => 'Event Explorer',
     ];
 
     /** @var array<string, string> */
@@ -125,7 +127,7 @@ final class SavedSignalReportDefinition
                 throw new InvalidArgumentException("Invalid saved report filter at index {$index}: value is required.");
             }
 
-            if (preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) !== 1 || ! checkdate((int) substr($value, 5, 2), (int) substr($value, 8, 2), (int) substr($value, 0, 4))) {
+            if (preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) !== 1 || ! checkdate((int) mb_substr($value, 5, 2), (int) mb_substr($value, 8, 2), (int) mb_substr($value, 0, 4))) {
                 throw new InvalidArgumentException("Invalid saved report filter at index {$index}: an exact calendar date is required.");
             }
 
@@ -196,6 +198,7 @@ final class SavedSignalReportDefinition
             'journey' => self::normalizeJourneySettings($structuredSettings),
             'content_performance' => self::normalizeContentPerformanceSettings($structuredSettings),
             'retention' => self::normalizeRetentionSettings($structuredSettings),
+            'event_explorer' => AnalyticsQuery::fromSettings('2000-01-01', '2000-01-01', 'validation', null, $structuredSettings)->settings(),
             default => $structuredSettings === [] ? null : $structuredSettings,
         };
     }

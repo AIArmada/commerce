@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Api;
 
+use AIArmada\Signals\Support\SignalCondition;
+use DateTimeImmutable;
 use InvalidArgumentException;
 
 final readonly class AnalyticsQuery
@@ -33,7 +35,7 @@ final readonly class AnalyticsQuery
         public int $limit = 100,
     ) {
         if (! self::validDate($from) || ! self::validDate($until) || $from > $until
-            || (new \DateTimeImmutable($from))->diff(new \DateTimeImmutable($until))->days > 365) {
+            || (new DateTimeImmutable($from))->diff(new DateTimeImmutable($until))->days > 365) {
             throw new InvalidArgumentException('Analytics requires an ordered calendar range of at most 366 days.');
         }
 
@@ -66,6 +68,14 @@ final readonly class AnalyticsQuery
             }
         }
 
+        foreach ($conditions as $condition) {
+            if (! SignalCondition::isSupportedField($condition['field']) || ! SignalCondition::isSupportedOperator($condition['operator'])
+                || mb_trim($condition['value']) === '' || mb_strlen($condition['value'], '8bit') > 1024
+                || (SignalCondition::operatorRequiresNumericComparison($condition['operator']) && (! SignalCondition::fieldSupportsNumericComparison($condition['field']) || ! is_numeric($condition['value'])))) {
+                throw new InvalidArgumentException('Unsupported analytics filter.');
+            }
+        }
+
         if ($metric === 'distinct') {
             if ($field === null || $field === 'day' || ! in_array($field, self::DIMENSIONS, true)) {
                 throw new InvalidArgumentException('Distinct requires an allowed event dimension.');
@@ -84,9 +94,87 @@ final readonly class AnalyticsQuery
         }
     }
 
+    /** @param array<string, mixed> $settings */
+    public static function fromSettings(string $from, string $until, ?string $propertyId, ?string $segmentId, array $settings): self
+    {
+        $allowed = ['event_names', 'metric', 'field', 'dimensions', 'conditions', 'percentile', 'limit'];
+
+        if (array_diff(array_keys($settings), $allowed) !== []) {
+            throw new InvalidArgumentException('Unsupported analytics setting.');
+        }
+
+        $metric = $settings['metric'] ?? 'count';
+        $field = $settings['field'] ?? null;
+        $percentile = $settings['percentile'] ?? 95;
+        $limit = filter_var($settings['limit'] ?? 100, FILTER_VALIDATE_INT);
+
+        if (! is_string($metric) || ($field !== null && ! is_string($field)) || ! is_numeric($percentile) || $limit === false) {
+            throw new InvalidArgumentException('Invalid analytics settings.');
+        }
+
+        $conditions = $settings['conditions'] ?? [];
+        $validated = [];
+
+        if (! is_array($conditions) || ! array_is_list($conditions)) {
+            throw new InvalidArgumentException('Analytics conditions must be a list.');
+        }
+
+        foreach ($conditions as $condition) {
+            if (! is_array($condition) || ! is_string($condition['field'] ?? null) || ! is_string($condition['operator'] ?? null) || ! is_string($condition['value'] ?? null)) {
+                throw new InvalidArgumentException('Invalid analytics condition.');
+            }
+
+            $validated[] = ['field' => $condition['field'], 'operator' => $condition['operator'], 'value' => $condition['value']];
+        }
+
+        return new self(
+            $from,
+            $until,
+            $propertyId,
+            $segmentId,
+            self::strings($settings['event_names'] ?? []),
+            $metric,
+            $field === '' ? null : $field,
+            self::strings($settings['dimensions'] ?? ['event_name']),
+            $validated,
+            (float) $percentile,
+            $limit,
+        );
+    }
+
+    /** @return array{event_names:list<string>,metric:string,field:string|null,dimensions:list<string>,conditions:list<array{field:string,operator:string,value:string}>,percentile:float,limit:int} */
+    public function settings(): array
+    {
+        return [
+            'event_names' => $this->eventNames, 'metric' => $this->metric, 'field' => $this->field,
+            'dimensions' => $this->dimensions, 'conditions' => $this->conditions,
+            'percentile' => $this->percentile, 'limit' => $this->limit,
+        ];
+    }
+
+    /** @return list<string> */
+    private static function strings(mixed $values): array
+    {
+        if (! is_array($values) || ! array_is_list($values)) {
+            throw new InvalidArgumentException('Analytics values must be a list.');
+        }
+
+        $result = [];
+
+        foreach ($values as $value) {
+            if (! is_string($value)) {
+                throw new InvalidArgumentException('Analytics values must be strings.');
+            }
+
+            $result[] = $value;
+        }
+
+        return $result;
+    }
+
     private static function validDate(string $date): bool
     {
         return preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $date) === 1
-            && checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4));
+            && checkdate((int) mb_substr($date, 5, 2), (int) mb_substr($date, 8, 2), (int) mb_substr($date, 0, 4));
     }
 }

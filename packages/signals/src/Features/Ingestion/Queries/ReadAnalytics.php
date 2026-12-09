@@ -30,12 +30,6 @@ final readonly class ReadAnalytics implements AnalyticsRead
             $query->whereIn('event_name', $specification->eventNames);
         }
 
-        foreach ($specification->conditions as $condition) {
-            if (! SignalCondition::isSupportedField($condition['field']) || ! SignalCondition::isSupportedOperator($condition['operator'])) {
-                throw new InvalidArgumentException('Unsupported analytics filter.');
-            }
-        }
-
         $query = SignalCondition::applyToQuery($query, $specification->conditions);
         $query = ReportDateRange::apply($query, 'occurred_at', $specification->from, $specification->until);
         $base = $query->toBase();
@@ -133,7 +127,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
             'min' => ['MIN(' . $expression . ')', $bindings],
             'max' => ['MAX(' . $expression . ')', $bindings],
             'median' => ['PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ' . $expression . ')', $bindings],
-            'percentile' => ['PERCENTILE_CONT(?) WITHIN GROUP (ORDER BY ' . $expression . ')', [$specification->percentile / 100, ...$bindings]],
+            'percentile' => ['PERCENTILE_CONT(CAST(? AS double precision)) WITHIN GROUP (ORDER BY ' . $expression . ')', [$specification->percentile / 100, ...$bindings]],
             default => throw new InvalidArgumentException('Unsupported analytics metric.'),
         };
     }

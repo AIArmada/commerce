@@ -65,7 +65,8 @@
       "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\ContentPerformanceReportService",
       "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\DevicesReportService",
       "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\GoalsReportService",
-      "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\LiveActivityReportService"
+      "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\LiveActivityReportService",
+      "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\EventExplorerReport"
     ]
   }
 }
