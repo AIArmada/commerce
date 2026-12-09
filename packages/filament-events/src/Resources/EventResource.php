@@ -17,7 +17,7 @@ use AIArmada\Events\Features\Catalog\States\EventStatus\Cancelled as CancelledSt
 use AIArmada\Events\Features\Catalog\States\EventStatus\Published as PublishedState;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventExporter;
-use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Contracts\EventFormExtension;
 use AIArmada\FilamentEvents\Extensions\ConfiguredFormExtensions;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;

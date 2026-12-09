@@ -7,7 +7,7 @@ namespace AIArmada\FilamentEvents\Resources;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\VenueExporter;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Jobs\OwnerAwareImportCsv;
 use AIArmada\FilamentEvents\EntryPoints\Importers\VenueImporter;
