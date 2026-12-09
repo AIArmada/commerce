@@ -7,6 +7,7 @@ namespace AIArmada\FilamentEngagement\Features\Subscriptions\EntryPoints\Filamen
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Engagement\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use BackedEnum;
@@ -29,7 +30,7 @@ final class SubscriptionResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(SubscriptionsApi::class)->subscriptionModelClass();
+        return ModelClassGuard::assertModelClass(app(SubscriptionsApi::class)->subscriptionModelClass()());
     }
 
     public static function canViewAny(): bool
