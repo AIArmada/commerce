@@ -36,6 +36,7 @@ it('registers opt-in lifecycle events and records stable nonmonetary observation
     $delivery = new DeliveryDelivered((string) Str::uuid7(), (string) Str::uuid7(), $owner->getMorphClass(), (string) $owner->getKey());
     expect(fn () => DB::transaction(function () use ($delivery): void {
         event($delivery);
+
         throw new RuntimeException('host rollback');
     }))->toThrow(RuntimeException::class, 'host rollback');
     expect($property->events()->where('event_name', 'communication.delivery.delivered')->count())->toBe(0);

@@ -46,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
+use LogicException;
 use RuntimeException;
 
 final class DefaultRegistrationService implements RegistrationServiceInterface
@@ -203,7 +204,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             $this->nullableString($registration->getAttribute('registrant_id')),
             $this->nullableString($registration->getAttribute('owner_type')),
             $this->nullableString($registration->getAttribute('owner_id')),
-            CarbonImmutable::instance($registration->created_at),
+            CarbonImmutable::instance($registration->created_at ?? throw new LogicException('Registration creation timestamp is missing.')),
         ));
 
         return (string) $registration->getKey();
@@ -306,6 +307,9 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
                 $reason,
                 $this->nullableString($registration->getAttribute('registrant_type')),
                 $this->nullableString($registration->getAttribute('registrant_id')),
+                $this->nullableString($registration->getAttribute('owner_type')),
+                $this->nullableString($registration->getAttribute('owner_id')),
+                CarbonImmutable::instance($registration->created_at ?? throw new LogicException('Registration creation timestamp is missing.')),
             ));
         });
     }
