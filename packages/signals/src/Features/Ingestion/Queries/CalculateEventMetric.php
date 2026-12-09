@@ -42,6 +42,7 @@ final readonly class CalculateEventMetric implements EventMetricQuery
                 ->selectRaw(ReportActor::CONVERTED_VISITORS . ' as converted_visitors')
                 ->toBase()
                 ->first();
+
             return ReportActor::conversionRate((int) ($totals->converted_visitors ?? 0), (int) ($totals->visitors ?? 0));
         }
 
