@@ -13,6 +13,7 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Acqui
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ContentPerformanceReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ConversionFunnelReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DevicesReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\GoalsReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\JourneyReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveActivityReport;
@@ -35,7 +36,7 @@ it('registers the dashboard, report pages, and tracked property resource', funct
     $panel = Mockery::mock(Panel::class);
     $panel->shouldReceive('pages')
         ->once()
-        ->with(Mockery::on(fn (array $pages): bool => $pages === [SignalsDashboard::class, PageViewsReport::class, ConversionFunnelReport::class, AcquisitionReport::class, JourneyReport::class, RetentionReport::class, ContentPerformanceReport::class, LiveActivityReport::class, GoalsReport::class, DevicesReport::class]))
+        ->with(Mockery::on(fn (array $pages): bool => $pages === [SignalsDashboard::class, PageViewsReport::class, ConversionFunnelReport::class, AcquisitionReport::class, JourneyReport::class, RetentionReport::class, ContentPerformanceReport::class, LiveActivityReport::class, GoalsReport::class, DevicesReport::class, EventExplorer::class]))
         ->andReturnSelf();
     $panel->shouldReceive('resources')
         ->once()

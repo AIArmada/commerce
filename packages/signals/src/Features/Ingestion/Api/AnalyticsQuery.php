@@ -34,22 +34,22 @@ final readonly class AnalyticsQuery
         public float $percentile = 95.0,
         public int $limit = 100,
     ) {
-        if (! self::validDate($from) || ! self::validDate($until) || $from > $until
+        if (self::validDate($from) === false || self::validDate($until) === false || $from > $until
             || (new DateTimeImmutable($from))->diff(new DateTimeImmutable($until))->days > 365) {
             throw new InvalidArgumentException('Analytics requires an ordered calendar range of at most 366 days.');
         }
 
-        if (! in_array($metric, self::METRICS, true) || $limit < 1 || $limit > 500
-            || ! is_finite($percentile) || $percentile < 0 || $percentile > 100) {
+        if (in_array($metric, self::METRICS, true) === false || $limit < 1 || $limit > 500
+            || is_finite($percentile) === false || $percentile < 0 || $percentile > 100) {
             throw new InvalidArgumentException('Invalid analytics metric, percentile or result limit.');
         }
 
-        if (! array_is_list($dimensions) || count($dimensions) > 2 || count(array_unique($dimensions)) !== count($dimensions)) {
+        if (array_is_list($dimensions) === false || count($dimensions) > 2 || count(array_unique($dimensions)) !== count($dimensions)) {
             throw new InvalidArgumentException('Analytics supports at most two distinct dimensions.');
         }
 
         foreach ($dimensions as $dimension) {
-            if (! in_array($dimension, self::DIMENSIONS, true)) {
+            if (in_array($dimension, self::DIMENSIONS, true) === false) {
                 throw new InvalidArgumentException('Unsupported analytics dimension.');
             }
         }
@@ -58,7 +58,7 @@ final readonly class AnalyticsQuery
             throw new InvalidArgumentException('A daily time series requires a tracked property.');
         }
 
-        if (! array_is_list($eventNames) || count($eventNames) > 50 || ! array_is_list($conditions) || count($conditions) > 20) {
+        if (array_is_list($eventNames) === false || count($eventNames) > 50 || array_is_list($conditions) === false || count($conditions) > 20) {
             throw new InvalidArgumentException('Analytics event and condition limits exceeded.');
         }
 
@@ -69,7 +69,7 @@ final readonly class AnalyticsQuery
         }
 
         foreach ($conditions as $condition) {
-            if (! SignalCondition::isSupportedField($condition['field']) || ! SignalCondition::isSupportedOperator($condition['operator'])
+            if (SignalCondition::isSupportedField($condition['field']) === false || SignalCondition::isSupportedOperator($condition['operator']) === false
                 || mb_trim($condition['value']) === '' || mb_strlen($condition['value'], '8bit') > 1024
                 || (SignalCondition::operatorRequiresNumericComparison($condition['operator']) && (SignalCondition::fieldSupportsNumericComparison($condition['field']) === false || is_numeric($condition['value']) === false))) {
                 throw new InvalidArgumentException('Unsupported analytics filter.');
@@ -81,7 +81,7 @@ final readonly class AnalyticsQuery
         }
 
         if ($metric === 'distinct') {
-            if ($field === null || $field === 'day' || ! in_array($field, self::DIMENSIONS, true)) {
+            if ($field === null || $field === 'day' || in_array($field, self::DIMENSIONS, true) === false) {
                 throw new InvalidArgumentException('Distinct requires an allowed event dimension.');
             }
         } elseif (in_array($metric, ['sum', 'avg', 'min', 'max', 'median', 'percentile'], true)) {
@@ -90,7 +90,7 @@ final readonly class AnalyticsQuery
             }
 
             if (in_array($field, ['revenue_minor', 'refunded_minor', 'net_revenue_minor'], true)
-                && $propertyId === null && ! in_array('currency', $dimensions, true)) {
+                && $propertyId === null && in_array('currency', $dimensions, true) === false) {
                 throw new InvalidArgumentException('Monetary analytics requires a property or a currency breakdown.');
             }
         } elseif ($field !== null) {
@@ -121,19 +121,19 @@ final readonly class AnalyticsQuery
         $percentile = $settings['percentile'] ?? 95;
         $limit = filter_var($settings['limit'] ?? 100, FILTER_VALIDATE_INT);
 
-        if (! is_string($metric) || ($field !== null && ! is_string($field)) || ! is_numeric($percentile) || $limit === false) {
+        if (is_string($metric) === false || ($field !== null && is_string($field) === false) || is_numeric($percentile) === false || $limit === false) {
             throw new InvalidArgumentException('Invalid analytics settings.');
         }
 
         $conditions = $settings['conditions'] ?? [];
         $validated = [];
 
-        if (! is_array($conditions) || ! array_is_list($conditions)) {
+        if (is_array($conditions) === false || array_is_list($conditions) === false) {
             throw new InvalidArgumentException('Analytics conditions must be a list.');
         }
 
         foreach ($conditions as $condition) {
-            if (! is_array($condition) || ! is_string($condition['field'] ?? null) || ! is_string($condition['operator'] ?? null) || ! is_string($condition['value'] ?? null)) {
+            if (is_array($condition) === false || is_string($condition['field'] ?? null) === false || is_string($condition['operator'] ?? null) === false || is_string($condition['value'] ?? null) === false) {
                 throw new InvalidArgumentException('Invalid analytics condition.');
             }
 
@@ -168,14 +168,14 @@ final readonly class AnalyticsQuery
     /** @return list<string> */
     private static function strings(mixed $values): array
     {
-        if (! is_array($values) || ! array_is_list($values)) {
+        if (is_array($values) === false || array_is_list($values) === false) {
             throw new InvalidArgumentException('Analytics values must be a list.');
         }
 
         $result = [];
 
         foreach ($values as $value) {
-            if (! is_string($value)) {
+            if (is_string($value) === false) {
                 throw new InvalidArgumentException('Analytics values must be strings.');
             }
 
