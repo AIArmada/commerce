@@ -54,6 +54,11 @@ keywords:
 ## Runtime contracts
 - `ShippingManager` is container-scoped: driver instances are cached only within the application/request scope to avoid rebuilding drivers without leaking them across Octane requests. Its default-driver override is also request-scoped.
 - The manual shipping driver supports merchants handling shipment execution outside the shipping system.
+- Zone, return and shipment policies treat permission as necessary but not sufficient when owner mode is enabled: the owner boundary must also pass, preventing cross-tenant IDOR. View abilities also allow the tenant owner (customer self-service).
+- Destinations are validated against addressing profiles before zone matching. Zone matching trusts raw address fields, so a destination missing its country-required postcode would silently skip postcode zones and fall through to a default zone at the wrong rate; validation surfaces this at the commit point. When `aiarmada/addressing` is not installed the destination is unchecked (soft integration).
+- Free-shipping eligibility delegates to the policy registry; the default threshold-based policy is registered automatically and merchants can add custom policies.
+- Zone resolution is cached for the request lifetime keyed by address + owner, and batch rate-limiter keys carry an owner segment so one tenant's bulk sync cannot consume another tenant's carrier budget. Rate-shopping cache clearing flushes by tag on taggable stores and otherwise rotates a shared scope generation across instances; circuit record methods are public for concurrent child processes but callers should prefer the rate methods.
+- `OrderFulfillmentHandler` bridges the orders fulfillment contract to shipping; when the inventory package is installed it uses `FulfillmentLocationService` to pick the ship-from warehouse.
 
 ## Tracking mapper registration
 - ShippingManager owns the single scoped carrier status-mapper registry. TrackingAggregator reads that registry only when the carrier event lacks a normalized status; explicit normalized status takes precedence, and unmapped events retain the InTransit fallback. Register custom status mappers through the existing ShippingManager API before syncing tracking.

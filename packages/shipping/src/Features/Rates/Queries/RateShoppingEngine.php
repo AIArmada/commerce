@@ -136,12 +136,6 @@ class RateShoppingEngine implements ShopRates
         return $this;
     }
 
-    /**
-     * Clear cached rates.
-     *
-     * Taggable stores flush by tag. Other stores rotate a shared scope
-     * generation, invalidating cached quotes across application instances.
-     */
     public function clearCache(): void
     {
         $this->cache->clear($this->cacheTags());
@@ -237,23 +231,11 @@ class RateShoppingEngine implements ShopRates
         return $rates->sortBy('rate');
     }
 
-    /**
-     * Record a successful carrier call, closing a tripped circuit.
-     *
-     * Public so concurrent child processes can report back through the
-     * container; prefer the rate methods over calling this directly.
-     */
     public function recordCarrierSuccess(string $carrierCode): void
     {
         $this->cache->forgetFailure($this->circuitCacheKey($carrierCode));
     }
 
-    /**
-     * Record a failed carrier call, tripping the circuit past threshold.
-     *
-     * Public so concurrent child processes can report back through the
-     * container; prefer the rate methods over calling this directly.
-     */
     public function recordCarrierFailure(string $carrierCode): void
     {
         $threshold = $this->circuitFailureThreshold();

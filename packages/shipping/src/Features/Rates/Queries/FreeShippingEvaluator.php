@@ -10,13 +10,6 @@ use AIArmada\Shipping\Features\Rates\Api\FreeShippingResult;
 use AIArmada\Shipping\Features\Rates\Strategies\ThresholdFreeShippingPolicy;
 use AIArmada\Shipping\Platform\FreeShippingPolicyRegistry;
 
-/**
- * Evaluates free shipping eligibility using registered policies.
- *
- * Delegates to the FreeShippingPolicyRegistry which holds one or more
- * FreeShippingPolicyInterface implementations. The default threshold-based
- * policy is registered automatically; merchants can add custom policies.
- */
 class FreeShippingEvaluator implements EvaluateFreeShipping
 {
     protected FreeShippingPolicyRegistry $registry;

@@ -9,17 +9,6 @@ use AIArmada\Addressing\Data\AddressData as AddressingAddressData;
 use AIArmada\Shipping\Data\AddressData;
 use AIArmada\Shipping\Features\Shipments\Api\ValidateDestination;
 
-/**
- * Destination shippability check against addressing validation profiles.
- *
- * Zone matching trusts raw address fields: a destination missing its
- * country-required postcode silently skips postcode zones and falls
- * through to a default zone with the wrong rate. Validating first
- * surfaces the problem at the commit point instead.
- *
- * This is a soft integration: when aiarmada/addressing is not installed
- * the destination is unchecked and validation returns no violations.
- */
 final readonly class ValidateDestinationAddress implements ValidateDestination
 {
     /**

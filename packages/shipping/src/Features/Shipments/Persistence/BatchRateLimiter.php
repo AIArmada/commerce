@@ -11,39 +11,19 @@ use Closure;
 use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
-/**
- * Provides rate-limited batch execution for carrier API operations.
- *
- * Prevents overwhelming carrier APIs during bulk operations.
- */
 final class BatchRateLimiter
 {
-    /**
-     * Maximum operations per time window.
-     */
     protected int $maxAttempts = 10;
 
-    /**
-     * Time window in seconds.
-     */
     protected int $decaySeconds = 60;
 
-    /**
-     * Rate limiter key prefix.
-     */
     protected string $keyPrefix = 'shipping';
 
-    /**
-     * Create a new instance.
-     */
     public static function make(): static
     {
         return new static;
     }
 
-    /**
-     * Create a limiter configured for carrier operations.
-     */
     public static function forCarrier(string $carrierCode): static
     {
         return static::make()
@@ -90,9 +70,6 @@ final class BatchRateLimiter
         return $results;
     }
 
-    /**
-     * Set maximum attempts per time window.
-     */
     public function maxAttempts(int $attempts): static
     {
         $this->maxAttempts = max(1, $attempts);
@@ -100,9 +77,6 @@ final class BatchRateLimiter
         return $this;
     }
 
-    /**
-     * Set time window in seconds.
-     */
     public function decaySeconds(int $seconds): static
     {
         $this->decaySeconds = max(1, $seconds);
@@ -110,9 +84,6 @@ final class BatchRateLimiter
         return $this;
     }
 
-    /**
-     * Set rate limiter key prefix.
-     */
     public function keyPrefix(string $prefix): static
     {
         $this->keyPrefix = $prefix;
@@ -120,12 +91,6 @@ final class BatchRateLimiter
         return $this;
     }
 
-    /**
-     * Build the rate limiter key.
-     *
-     * The owner scope segment keeps one tenant's bulk sync from consuming
-     * another tenant's carrier rate budget.
-     */
     protected function buildKey(?string $operation): string
     {
         $parts = [$this->keyPrefix, 'bulk'];

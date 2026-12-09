@@ -36,12 +36,6 @@ class ShippingZoneResolver implements ZoneRateReader
         }
     }
 
-    /**
-     * Resolve the matching zone for an address.
-     *
-     * Results are cached for the request lifetime, keyed by address + owner.
-     * This ensures different addresses within the same request get correct zones.
-     */
     public function resolve(AddressData $address, ?string $ownerId = null, ?string $ownerType = null): ?ShippingZone
     {
         $cacheKey = $this->buildCacheKey($address, $ownerId, $ownerType);
@@ -53,11 +47,6 @@ class ShippingZoneResolver implements ZoneRateReader
         return $this->resolvedZones[$cacheKey] = $this->performZoneResolution($address, $ownerId, $ownerType);
     }
 
-    /**
-     * Clear the zone resolution cache.
-     *
-     * Useful for testing or when zone configuration changes mid-request.
-     */
     public function clearCache(): void
     {
         $this->resolvedZones = [];

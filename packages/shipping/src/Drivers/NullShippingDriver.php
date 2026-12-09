@@ -19,10 +19,6 @@ use AIArmada\Shipping\Data\TrackingStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-/**
- * Null driver for testing purposes.
- * All operations succeed with fake data.
- */
 class NullShippingDriver implements ShippingDriverInterface
 {
     public function getCarrierCode(): string

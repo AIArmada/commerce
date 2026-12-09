@@ -31,16 +31,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * Bridges the orders package with shipping functionality.
- *
- * This handler implements the FulfillmentHandler contract from the orders
- * package, allowing orders to create shipments and track deliveries through
- * the shipping package infrastructure.
- *
- * When the inventory package is installed, this handler will automatically
- * use FulfillmentLocationService to determine the best warehouse to ship from.
- */
 final readonly class OrderFulfillmentHandler implements FulfillmentHandler
 {
     use AssertsOrderOwnerBoundary;
@@ -587,12 +577,6 @@ final readonly class OrderFulfillmentHandler implements FulfillmentHandler
         }
     }
 
-    /**
-     * Convert a Location model to AddressData.
-     *
-     * Note: InventoryLocation stores structured address fields.
-     * If the address is missing, we fall back to the static origin config.
-     */
     private function locationToAddress(object $location): AddressData
     {
         $origin = (array) config('shipping.defaults.origin', []);
