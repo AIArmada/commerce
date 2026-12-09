@@ -11,12 +11,14 @@ use AIArmada\Shipping\Features\Rates\Actions\WriteRateConfiguration;
 use AIArmada\Shipping\Features\Rates\Api\CalculateRates;
 use AIArmada\Shipping\Features\Rates\Api\EvaluateFreeShipping;
 use AIArmada\Shipping\Features\Rates\Api\ManageRateConfiguration;
+use AIArmada\Shipping\Features\Rates\Api\RatesApi;
 use AIArmada\Shipping\Features\Rates\Api\ShopRates;
 use AIArmada\Shipping\Features\Rates\EntryPoints\Cart\ShippingConditionProvider;
 use AIArmada\Shipping\Features\Rates\Models\ShippingRate;
 use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
 use AIArmada\Shipping\Features\Rates\Policies\ShippingRatePolicy;
 use AIArmada\Shipping\Features\Rates\Policies\ShippingZonePolicy;
+use AIArmada\Shipping\Features\Rates\Queries\EloquentRatesApi;
 use AIArmada\Shipping\Features\Rates\Queries\FreeShippingEvaluator;
 use AIArmada\Shipping\Features\Rates\Queries\RateShoppingEngine;
 use AIArmada\Shipping\Features\Rates\Queries\ShippingZoneResolver;
@@ -35,6 +37,7 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->bind(CalculateRates::class, CalculateShippingRate::class);
         $app->bind(ManageRateConfiguration::class, WriteRateConfiguration::class);
+        $app->bind(RatesApi::class, EloquentRatesApi::class);
 
         $app->singleton(FreeShippingPolicyRegistry::class, function ($app): FreeShippingPolicyRegistry {
             /** @var array<string, mixed> $config */

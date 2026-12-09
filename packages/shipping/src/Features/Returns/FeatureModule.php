@@ -12,9 +12,11 @@ use AIArmada\Shipping\Features\Returns\Api\ApproveReturn;
 use AIArmada\Shipping\Features\Returns\Api\ManageReturnAuthorization;
 use AIArmada\Shipping\Features\Returns\Api\PackageReturnWorkflow;
 use AIArmada\Shipping\Features\Returns\Api\RejectReturn;
+use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
 use AIArmada\Shipping\Features\Returns\Api\ReturnStatistics;
 use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
 use AIArmada\Shipping\Features\Returns\Policies\ReturnAuthorizationPolicy;
+use AIArmada\Shipping\Features\Returns\Queries\EloquentReturnsApi;
 use AIArmada\Shipping\Features\Returns\Queries\ReadReturnStatistics;
 use AIArmada\Shipping\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
@@ -29,6 +31,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(ApproveReturn::class, ApproveReturnAuthorization::class);
         $app->bind(ManageReturnAuthorization::class, WriteReturnAuthorization::class);
         $app->bind(RejectReturn::class, RejectReturnAuthorization::class);
+        $app->bind(ReturnsApi::class, EloquentReturnsApi::class);
     }
 
     public function boot(Application $app): void

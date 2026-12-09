@@ -18,10 +18,12 @@ use AIArmada\Shipping\Features\Shipments\Api\MarkShipmentPickedUp;
 use AIArmada\Shipping\Features\Shipments\Api\PrintableLabel;
 use AIArmada\Shipping\Features\Shipments\Api\ReadReturnShipment;
 use AIArmada\Shipping\Features\Shipments\Api\ShipmentOperations;
+use AIArmada\Shipping\Features\Shipments\Api\ShipmentsApi;
 use AIArmada\Shipping\Features\Shipments\Api\ShipmentStatistics;
 use AIArmada\Shipping\Features\Shipments\Api\ValidateDestination;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use AIArmada\Shipping\Features\Shipments\Policies\ShipmentPolicy;
+use AIArmada\Shipping\Features\Shipments\Queries\EloquentShipmentsApi;
 use AIArmada\Shipping\Features\Shipments\Queries\FindReturnShipment;
 use AIArmada\Shipping\Features\Shipments\Queries\ReadShipmentStatistics;
 use AIArmada\Shipping\Platform\FeatureModule as FeatureModuleContract;
@@ -41,6 +43,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(ManageManualShipment::class, WriteManualShipment::class);
         $app->bind(MarkShipmentPickedUp::class, MarkStoredShipmentPickedUp::class);
         $app->bind(PrintableLabel::class, IssuePrintableLabel::class);
+        $app->bind(ShipmentsApi::class, EloquentShipmentsApi::class);
     }
 
     public function boot(Application $app): void
