@@ -147,6 +147,7 @@ class CartSnapshot extends Model
             updatedAt: $this->updated_at,
             checkoutStartedAt: $this->checkout_started_at,
             checkoutAbandonedAt: $this->checkout_abandoned_at,
+            savings: $this->savings,
         );
     }
 

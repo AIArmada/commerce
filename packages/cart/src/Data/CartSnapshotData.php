@@ -22,5 +22,6 @@ final readonly class CartSnapshotData
         public ?DateTimeImmutable $updatedAt,
         public ?DateTimeImmutable $checkoutStartedAt,
         public ?DateTimeImmutable $checkoutAbandonedAt,
+        public int $savings = 0,
     ) {}
 }
