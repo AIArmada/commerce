@@ -5,39 +5,36 @@ declare(strict_types=1);
 namespace AIArmada\Referrals\Drivers;
 
 use AIArmada\Referrals\Contracts\ReferralRewardFulfillment;
+use AIArmada\Referrals\Contracts\ReferralRewardsPointsPort;
 use AIArmada\Referrals\Data\ReferralFulfillmentResult;
 use AIArmada\Referrals\Data\ReferralRewardContext;
-use AIArmada\Rewards\Features\Entitlements\Api\RewardPointsEntitlementApi;
 use Throwable;
 
 final class RewardsPointsFulfillment implements ReferralRewardFulfillment
 {
+    public function __construct(private readonly ReferralRewardsPointsPort $points) {}
+
     public function fulfill(ReferralRewardContext $reward): ReferralFulfillmentResult
     {
-        $readerClass = 'AIArmada\\Rewards\\Contracts\\RewardSourceFactReader';
-        $factClass = 'AIArmada\\Rewards\\Data\\RewardSourceFact';
-        if (! $this->symbolsExist([$readerClass, $factClass, RewardPointsEntitlementApi::class]) || ! app()->bound(RewardPointsEntitlementApi::class)) {
+        if (! $this->points->sourceReaderAvailable() || ! $this->points->entitlementsAvailable()) {
             return ReferralFulfillmentResult::failed('The rewards entitlement API is unavailable.');
         }
 
-        $entitlements = app(RewardPointsEntitlementApi::class);
-
-        if ($reward->connectionName === '' || $entitlements->connectionName() !== $reward->connectionName) {
+        if ($reward->connectionName === '' || $this->points->connectionName() !== $reward->connectionName) {
             return ReferralFulfillmentResult::failed('Rewards points referral fulfilment requires a shared database connection.');
         }
 
         $businessKey = 'referrals:qualified:' . $reward->inviteId . ':' . $reward->side;
 
         try {
-            $reader = app($readerClass);
-            $fact = $reader->read($businessKey);
+            $fact = $this->points->readSourceFact($businessKey);
         } catch (Throwable $exception) {
             report($exception);
 
             return ReferralFulfillmentResult::failed('The rewards source fact could not be read.');
         }
 
-        if (! is_object($fact) || ! is_a($fact, $factClass)) {
+        if ($fact === null) {
             return ReferralFulfillmentResult::failed('The host RewardSourceFactReader does not recognize this referral business key.');
         }
 
@@ -69,7 +66,7 @@ final class RewardsPointsFulfillment implements ReferralRewardFulfillment
         }
 
         try {
-            $entitlements->evaluatePoints(
+            $this->points->evaluatePoints(
                 $businessKey,
                 (string) $reward->beneficiaryType,
                 $expectedRecipientId,
@@ -90,20 +87,18 @@ final class RewardsPointsFulfillment implements ReferralRewardFulfillment
     {
         $businessKey = 'referrals:qualified:' . $reward->inviteId . ':' . $reward->side;
 
-        if (! interface_exists(RewardPointsEntitlementApi::class) || ! app()->bound(RewardPointsEntitlementApi::class)) {
+        if (! $this->points->entitlementsAvailable()) {
             return ReferralFulfillmentResult::failed('The rewards corrections API is unavailable.');
         }
 
-        $entitlements = app(RewardPointsEntitlementApi::class);
-
-        if ($reward->connectionName === '' || $entitlements->connectionName() !== $reward->connectionName) {
+        if ($reward->connectionName === '' || $this->points->connectionName() !== $reward->connectionName) {
             return ReferralFulfillmentResult::failed('Rewards points referral reversal requires a shared database connection.');
         }
 
         $roleValue = $reward->side === 'referrer' ? 'sharer' : 'participant';
 
         try {
-            $entitlements->reversePoints(
+            $this->points->reversePoints(
                 $businessKey,
                 (string) $reward->beneficiaryType,
                 (string) $reward->beneficiaryId,
@@ -131,19 +126,5 @@ final class RewardsPointsFulfillment implements ReferralRewardFulfillment
             'rewards_reversal' => 'verified_corrections_sweep',
             'rewards_reversal_business_key' => $businessKey,
         ]);
-    }
-
-    /**
-     * @param  list<string>  $symbolNames
-     */
-    private function symbolsExist(array $symbolNames): bool
-    {
-        foreach ($symbolNames as $symbolName) {
-            if (! class_exists($symbolName) && ! interface_exists($symbolName)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

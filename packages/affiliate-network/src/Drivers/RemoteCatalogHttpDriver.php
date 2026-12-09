@@ -7,19 +7,19 @@ namespace AIArmada\AffiliateNetwork\Drivers;
 use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
 use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
 use AIArmada\AffiliateNetwork\Exceptions\OfferNotFoundException;
-use AIArmada\AffiliateNetwork\Platform\BoundedHttpResponseBody;
-use AIArmada\CommerceSupport\Drivers\Http\PinnedHttpClient;
+use AIArmada\CommerceSupport\Contracts\Http\PinnedHttpResponse;
+use AIArmada\CommerceSupport\Contracts\Http\PinnedHttpTarget;
+use AIArmada\CommerceSupport\Contracts\Http\PinnedHttpTransport;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use AIArmada\CommerceSupport\Support\ValidatedHttpTarget;
-use Illuminate\Http\Client\Response;
 use JsonException;
 use Throwable;
 
 final class RemoteCatalogHttpDriver implements CatalogReader
 {
     public function __construct(
-        private readonly PublicHttpUrlGuard $urlGuard = new PublicHttpUrlGuard,
-        private readonly PinnedHttpClient $http = new PinnedHttpClient,
+        private readonly PublicHttpUrlGuard $urlGuard,
+        private readonly PinnedHttpTransport $http,
     ) {}
 
     public function snapshot(SiteCatalogEndpoint $site, string $programId): array
@@ -93,9 +93,9 @@ final class RemoteCatalogHttpDriver implements CatalogReader
     private function get(ValidatedHttpTarget $target, ?string $token, string $label): array
     {
         try {
-            $response = $this->http->send(
+            $response = $this->http->sendBounded(
                 method: 'GET',
-                target: $target,
+                target: $this->target($target),
                 headers: array_filter([
                     'Accept' => 'application/json',
                     'Authorization' => $token !== null && $token !== '' ? 'Bearer ' . $token : null,
@@ -104,27 +104,38 @@ final class RemoteCatalogHttpDriver implements CatalogReader
                 timeout: max(1, (int) config('affiliate-network.http.timeout_seconds', 5)),
                 attempts: max(1, (int) config('affiliate-network.http.retries', 1)),
                 retrySleepMilliseconds: max(0, (int) config('affiliate-network.http.retry_sleep_ms', 150)),
+                maxResponseBytes: (int) config('affiliate-network.http.max_response_bytes', 1024 * 1024),
             );
         } catch (Throwable $exception) {
             throw new OfferNotFoundException(sprintf('%s fetch failed: %s', $label, $exception->getMessage()));
         }
 
         if (! $response->successful()) {
-            throw new OfferNotFoundException(sprintf('%s fetch failed with status %d.', $label, $response->status()));
+            throw new OfferNotFoundException(sprintf('%s fetch failed with status %d.', $label, $response->status));
         }
 
         return $this->decodePayload($response, $label);
     }
 
+    private function target(ValidatedHttpTarget $validated): PinnedHttpTarget
+    {
+        return new PinnedHttpTarget(
+            url: $validated->url,
+            scheme: $validated->scheme,
+            host: $validated->host,
+            port: $validated->port,
+            addresses: $validated->addresses,
+            selectedIp: $validated->selectedIp,
+            isIpLiteral: $validated->isIpLiteral,
+        );
+    }
+
     /**
      * @return array<string, mixed>
      */
-    private function decodePayload(Response $response, string $label): array
+    private function decodePayload(PinnedHttpResponse $response, string $label): array
     {
-        $body = BoundedHttpResponseBody::read(
-            $response,
-            (int) config('affiliate-network.http.max_response_bytes', 1024 * 1024),
-        );
+        $body = $response->body;
 
         if ($body === null) {
             throw new OfferNotFoundException(sprintf('%s response exceeded the configured size limit.', $label));

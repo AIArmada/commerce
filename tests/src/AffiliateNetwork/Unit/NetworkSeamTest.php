@@ -276,6 +276,8 @@ describe('Network seam', function (): void {
         $allowed = [
             $root . '/affiliate-network/src/AffiliateNetworkServiceProvider.php',
             $root . '/affiliate-network/src/Features/Ledger/FeatureModule.php',
+            $root . '/affiliate-network/src/Integrations/Affiliates/AffiliatesAffiliateAccessLock.php',
+            $root . '/affiliate-network/src/Integrations/Affiliates/AffiliatesMerchantProgramCatalog.php',
         ];
         sort($allowed);
 

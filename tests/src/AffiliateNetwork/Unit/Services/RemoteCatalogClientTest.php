@@ -6,6 +6,7 @@ use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
 use AIArmada\AffiliateNetwork\Exceptions\OfferNotFoundException;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\CommerceSupport\Drivers\Http\PinnedHttpClient;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use Illuminate\Support\Facades\Http;
 
@@ -25,6 +26,7 @@ beforeEach(function (): void {
 
     $this->client = new RemoteCatalogHttpDriver(
         new PublicHttpUrlGuard(dnsResolver: fn (string $host): array => ['93.184.216.34']),
+        new PinnedHttpClient,
     );
 });
 

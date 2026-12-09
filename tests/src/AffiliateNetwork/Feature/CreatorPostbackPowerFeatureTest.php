@@ -21,6 +21,7 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Drivers\Http\PinnedHttpClient;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use Illuminate\Support\Facades\Queue;
 
@@ -294,7 +295,7 @@ describe('power feature: creator S2S postbacks', function (): void {
         $guard = new PublicHttpUrlGuard(static fn (string $host): array => ['93.184.216.34']);
         app()->instance(PublicHttpUrlGuard::class, $guard);
 
-        $result = (new HttpCreatorPostbackDriver($guard))->send('GET', (string) $delivery->resolved_url);
+        $result = (new HttpCreatorPostbackDriver($guard, new PinnedHttpClient))->send('GET', (string) $delivery->resolved_url);
 
         expect($result->successful)->toBeFalse()
             ->and($result->error)->toBe('transport_failed');

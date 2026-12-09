@@ -5,29 +5,29 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 
 use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
+use AIArmada\AffiliateNetwork\Contracts\MerchantProgramCatalog;
 use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
 use AIArmada\AffiliateNetwork\Exceptions\OfferNotFoundException;
-use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 
 final class AffiliatesCatalogDriver implements CatalogReader
 {
     public function __construct(
-        private readonly MerchantCatalog $catalog,
+        private readonly MerchantProgramCatalog $catalog,
     ) {}
 
     public function snapshot(SiteCatalogEndpoint $site, string $programId): array
     {
-        $snapshot = OwnerContext::withOwner(
+        $payload = OwnerContext::withOwner(
             OwnerContext::fromTypeAndId($site->ownerType, $site->ownerId),
-            fn (): ?\AIArmada\Affiliates\Features\Programs\Api\ProgramSnapshot => $this->catalog->snapshotById($programId),
+            fn (): ?array => $this->catalog->snapshotPayload($programId),
         );
 
-        if ($snapshot === null) {
+        if ($payload === null) {
             throw new OfferNotFoundException('Program not found for catalog snapshot.');
         }
 
-        return $snapshot->payload;
+        return $payload;
     }
 
     public function programIds(SiteCatalogEndpoint $site): array

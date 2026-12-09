@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Referrals\Drivers;
 
-use AIArmada\Affiliates\Data\AwardRecipient;
-use AIArmada\Affiliates\Features\Conversions\Api\AwardPosting;
+use AIArmada\Referrals\Contracts\ReferralAffiliateAwardPort;
 use AIArmada\Referrals\Contracts\ReferralAffiliateResolver;
 use AIArmada\Referrals\Contracts\ReferralRewardFulfillment;
 use AIArmada\Referrals\Data\ReferralFulfillmentResult;
@@ -14,11 +13,14 @@ use Throwable;
 
 final class AffiliatesCashFulfillment implements ReferralRewardFulfillment
 {
-    public function __construct(private readonly ReferralAffiliateResolver $affiliateResolver) {}
+    public function __construct(
+        private readonly ReferralAffiliateResolver $affiliateResolver,
+        private readonly ReferralAffiliateAwardPort $awards,
+    ) {}
 
     public function fulfill(ReferralRewardContext $reward): ReferralFulfillmentResult
     {
-        if (! class_exists(AwardRecipient::class) || ! interface_exists(AwardPosting::class)) {
+        if (! $this->awards->available()) {
             return ReferralFulfillmentResult::failed('The affiliates award API is unavailable.');
         }
 
@@ -41,8 +43,7 @@ final class AffiliatesCashFulfillment implements ReferralRewardFulfillment
         $awardKey = 'referrals:award:' . $inviteId . ':' . $side;
 
         try {
-            $action = app(AwardPosting::class);
-            $result = $action->post(
+            $result = $this->awards->post(
                 $affiliate->id,
                 $awardKey,
                 $reward->amountMinor,
@@ -59,12 +60,11 @@ final class AffiliatesCashFulfillment implements ReferralRewardFulfillment
             return ReferralFulfillmentResult::failed('Affiliate award failed.');
         }
 
-        if (! $result->isCreated() && ! $result->isReplayed()) {
-            return ReferralFulfillmentResult::failed('Affiliate award was refused with disposition [' . $result->disposition->value . '].');
+        if (! $result->accepted) {
+            return ReferralFulfillmentResult::failed('Affiliate award was refused with disposition [' . $result->disposition . '].');
         }
 
-        $conversion = $result->conversion ?? null;
-        $conversionId = is_object($conversion) && isset($conversion->id) ? (string) $conversion->id : null;
+        $conversionId = $result->conversionId;
 
         if ($conversionId === null || $conversionId === '') {
             return ReferralFulfillmentResult::failed('The affiliates award result did not include a conversion id.');
@@ -77,19 +77,17 @@ final class AffiliatesCashFulfillment implements ReferralRewardFulfillment
     {
         $conversionId = $reward->externalReference;
 
-        if (! is_string($conversionId) || $conversionId === '' || ! interface_exists(AwardPosting::class)) {
+        if (! is_string($conversionId) || $conversionId === '' || ! $this->awards->postingAvailable()) {
             return ReferralFulfillmentResult::failed('Affiliate reversal requires the stored conversion id and affiliates package.');
         }
 
-        $conversionClass = 'AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion';
+        $connectionName = $this->awards->conversionConnectionName();
 
-        if (! class_exists($conversionClass)) {
+        if ($connectionName === null) {
             return ReferralFulfillmentResult::failed('The affiliates conversion model is unavailable.');
         }
 
-        $conversionModel = new $conversionClass;
-
-        if ($reward->connectionName === '' || $conversionModel->getConnection()->getName() !== $reward->connectionName) {
+        if ($reward->connectionName === '' || $connectionName !== $reward->connectionName) {
             return ReferralFulfillmentResult::failed('Affiliate cash referral reversal requires a shared database connection.');
         }
 
@@ -98,8 +96,7 @@ final class AffiliatesCashFulfillment implements ReferralRewardFulfillment
         $awardKey = 'referrals:award:' . $inviteId . ':' . $side;
 
         try {
-            $action = app(AwardPosting::class);
-            $action->reverse($conversionId, $awardKey, $reason);
+            $this->awards->reverse($conversionId, $awardKey, $reason);
         } catch (Throwable $exception) {
             report($exception);
 

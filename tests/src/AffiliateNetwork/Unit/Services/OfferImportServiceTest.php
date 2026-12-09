@@ -16,6 +16,7 @@ use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\CommerceSupport\Drivers\Http\PinnedHttpClient;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use Illuminate\Support\Facades\Http;
 
@@ -229,6 +230,7 @@ describe('SyncSiteOffers', function (): void {
 
         app()->instance(CatalogReader::class, new RemoteCatalogHttpDriver(
             new PublicHttpUrlGuard(dnsResolver: fn (string $host): array => ['93.184.216.34']),
+            new PinnedHttpClient,
         ));
 
         $site = AffiliateSite::factory()->verified()->create([
@@ -345,6 +347,7 @@ describe('SyncSiteOffers', function (): void {
 
         app()->instance(CatalogReader::class, new RemoteCatalogHttpDriver(
             new PublicHttpUrlGuard(dnsResolver: fn (string $host): array => ['93.184.216.34']),
+            new PinnedHttpClient,
         ));
 
         $site = AffiliateSite::factory()->verified()->create([
@@ -389,6 +392,7 @@ describe('SyncSiteOffers', function (): void {
 
         app()->instance(CatalogReader::class, new RemoteCatalogHttpDriver(
             new PublicHttpUrlGuard(dnsResolver: fn (string $host): array => ['93.184.216.34']),
+            new PinnedHttpClient,
         ));
 
         $site = AffiliateSite::factory()->verified()->create([

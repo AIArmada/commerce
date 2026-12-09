@@ -25,6 +25,7 @@ use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Drivers\Http\PinnedHttpClient;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use AIArmada\Links\Actions\GenerateLinkUrl;
@@ -211,6 +212,7 @@ test('remote catalogs mirror public asset URLs without downloading files', funct
     Http::fake(['*' => Http::response($snapshot)]);
     app()->instance(CatalogReader::class, new RemoteCatalogHttpDriver(
         new PublicHttpUrlGuard(dnsResolver: fn (string $host): array => ['93.184.216.34']),
+        new PinnedHttpClient,
     ));
     expect($this->importer->execute($this->site->toRecord(), $this->program->id)['created'])->toBe(2)
         ->and(AffiliateOfferCreative::firstOrFail()->source_asset_url)->toBe($this->creative->getAssetUrl());

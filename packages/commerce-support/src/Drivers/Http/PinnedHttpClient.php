@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Drivers\Http;
 
+use AIArmada\CommerceSupport\Contracts\Http\PinnedHttpResponse;
+use AIArmada\CommerceSupport\Contracts\Http\PinnedHttpTarget;
+use AIArmada\CommerceSupport\Contracts\Http\PinnedHttpTransport;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use AIArmada\CommerceSupport\Support\ValidatedHttpTarget;
 use GuzzleHttp\Psr7\Uri;
@@ -15,8 +18,50 @@ use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
 
-final class PinnedHttpClient
+final class PinnedHttpClient implements PinnedHttpTransport
 {
+    /**
+     * @param  array<string, mixed>  $options
+     * @param  array<string, string>  $headers
+     */
+    public function sendBounded(
+        string $method,
+        PinnedHttpTarget $target,
+        array $options = [],
+        array $headers = [],
+        int $connectTimeout = 3,
+        int $timeout = 10,
+        int $attempts = 1,
+        int $retrySleepMilliseconds = 0,
+        int $maxResponseBytes = 1048576,
+    ): PinnedHttpResponse {
+        $validated = new ValidatedHttpTarget(
+            url: $target->url,
+            scheme: $target->scheme,
+            host: $target->host,
+            port: $target->port,
+            addresses: $target->addresses,
+            selectedIp: $target->selectedIp,
+            isIpLiteral: $target->isIpLiteral,
+        );
+
+        $response = $this->send(
+            method: $method,
+            target: $validated,
+            options: $options,
+            headers: $headers,
+            connectTimeout: $connectTimeout,
+            timeout: $timeout,
+            attempts: $attempts,
+            retrySleepMilliseconds: $retrySleepMilliseconds,
+        );
+
+        return new PinnedHttpResponse(
+            status: $response->status(),
+            body: $this->readBoundedBody($response, $maxResponseBytes),
+        );
+    }
+
     /**
      * @param  array<string, mixed>  $options
      * @param  array<string, string>  $headers

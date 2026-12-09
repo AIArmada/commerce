@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork;
 
+use AIArmada\AffiliateNetwork\Contracts\AffiliateAccessLock;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
 use AIArmada\AffiliateNetwork\Contracts\CreatorPostbackTransport;
 use AIArmada\AffiliateNetwork\Contracts\DnsResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
+use AIArmada\AffiliateNetwork\Contracts\MerchantProgramCatalog;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Contracts\NotificationDispatcher;
 use AIArmada\AffiliateNetwork\Contracts\SiteContentClient;
@@ -46,6 +48,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Integrations\Affiliates\AffiliatesAffiliateAccessLock;
+use AIArmada\AffiliateNetwork\Integrations\Affiliates\AffiliatesMerchantProgramCatalog;
 use AIArmada\AffiliateNetwork\Platform\ExtensionRegistry;
 use AIArmada\AffiliateNetwork\Platform\FeatureCatalog;
 use AIArmada\AffiliateNetwork\Platform\FeatureModule;
@@ -151,6 +155,8 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
         $this->app->bind(NetworkLedger::class, AffiliatesLedgerDriver::class);
         $this->app->bind(Fulfillment::class, EnginePayoutFulfillmentDriver::class);
         $this->app->bind(self::LOCAL_READER_KEY, AffiliatesCatalogDriver::class);
+        $this->app->bind(MerchantProgramCatalog::class, AffiliatesMerchantProgramCatalog::class);
+        $this->app->bind(AffiliateAccessLock::class, AffiliatesAffiliateAccessLock::class);
         $this->app->tag([NetworkAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
     }
 

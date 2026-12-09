@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport;
 
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
+use AIArmada\CommerceSupport\Contracts\Http\PinnedHttpTransport;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectResolverInterface;
 use AIArmada\CommerceSupport\Contracts\PublicDnsResolver;
@@ -153,6 +154,7 @@ final class SupportServiceProvider extends PackageServiceProvider
         $this->app->singleton(PublicDnsResolver::class, SystemPublicDnsResolver::class);
         $this->app->singleton(PublicHttpUrlGuard::class, fn ($app): PublicHttpUrlGuard => new PublicHttpUrlGuard($app->make(PublicDnsResolver::class)));
         $this->app->singleton(PinnedHttpClient::class);
+        $this->app->bind(PinnedHttpTransport::class, PinnedHttpClient::class);
     }
 
     public function bootingPackage(): void

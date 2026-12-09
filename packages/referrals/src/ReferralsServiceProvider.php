@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace AIArmada\Referrals;
 
+use AIArmada\Referrals\Contracts\ReferralAffiliateAwardPort;
 use AIArmada\Referrals\Contracts\ReferralAffiliateResolver;
 use AIArmada\Referrals\Contracts\ReferralRewardFulfillment;
+use AIArmada\Referrals\Contracts\ReferralRewardsPointsPort;
+use AIArmada\Referrals\Contracts\ReferralVoucherPort;
 use AIArmada\Referrals\Drivers\AffiliatesCashFulfillment;
 use AIArmada\Referrals\Drivers\ManualReferralFulfillment;
 use AIArmada\Referrals\Drivers\ReferralRewardFulfillmentRouter;
 use AIArmada\Referrals\Drivers\RewardsPointsFulfillment;
 use AIArmada\Referrals\Drivers\VouchersReferralFulfillment;
 use AIArmada\Referrals\EntryPoints\Commands\ExpireReferralInvitesCommand;
+use AIArmada\Referrals\Support\AffiliatesAwardPortAdapter;
 use AIArmada\Referrals\Support\NullReferralAffiliateResolver;
+use AIArmada\Referrals\Support\RewardsPointsPortAdapter;
+use AIArmada\Referrals\Support\VouchersPortAdapter;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -77,6 +83,9 @@ final class ReferralsServiceProvider extends PackageServiceProvider
             return new ReferralRewardFulfillmentRouter($app, $drivers);
         });
         $this->app->bind(ReferralAffiliateResolver::class, NullReferralAffiliateResolver::class);
+        $this->app->bind(ReferralAffiliateAwardPort::class, AffiliatesAwardPortAdapter::class);
+        $this->app->bind(ReferralRewardsPointsPort::class, RewardsPointsPortAdapter::class);
+        $this->app->bind(ReferralVoucherPort::class, VouchersPortAdapter::class);
     }
 
     /**

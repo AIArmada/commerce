@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 
+use AIArmada\AffiliateNetwork\Contracts\AffiliateAccessLock;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Data\NetworkAffiliate;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Data\MerchantAffiliate;
-use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\CommerceSupport\Data\OwnerTableReference;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -21,6 +21,7 @@ final class AffiliatesIdentityDriver implements AffiliateIdentityResolver
     public function __construct(
         private readonly MerchantIdentity $merchants,
         private readonly UserKeyIdentityDriver $users,
+        private readonly AffiliateAccessLock $accessLock,
     ) {}
 
     public function ownerTable(): OwnerTableReference
@@ -64,7 +65,7 @@ final class AffiliatesIdentityDriver implements AffiliateIdentityResolver
     public function lockForWrite(string $affiliateId, int $connectionIdentity): void
     {
         if ($this->merchants->find($affiliateId) !== null) {
-            app(AffiliateAccessGuard::class)->lockForWrite($affiliateId, $connectionIdentity);
+            $this->accessLock->lockForWrite($affiliateId, $connectionIdentity);
 
             return;
         }
