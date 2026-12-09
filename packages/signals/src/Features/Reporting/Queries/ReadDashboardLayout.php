@@ -46,7 +46,7 @@ final readonly class ReadDashboardLayout implements DashboardLayoutRead
 
         foreach ($widgets as $widget) {
             $report = $reports->get($widget['report_id']);
-            $row = [...$widget, 'name' => $report?->name ?? 'Unavailable report', 'property_id' => null, 'segment_id' => null];
+            $row = [...$widget, 'name' => $report->name ?? 'Unavailable report', 'property_id' => null, 'segment_id' => null];
 
             if ($report === null) {
                 $result[] = [...$row, 'error' => 'The saved report is unavailable.'];

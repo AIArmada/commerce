@@ -29,7 +29,9 @@ final readonly class ReadReportExport
     {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export access requires an owner context.');
 
-        return SignalReportExport::query()->forOwner()
+        $properties = array_keys($this->telemetry->propertyOptions());
+
+        return SignalReportExport::query()->forOwner()->whereIn('tracked_property_id', $properties)
             ->where('requester_type', $requester->getMorphClass())->where('requester_id', (string) $requester->getKey())
             ->where('expires_at', '>', CarbonImmutable::now())->orderByDesc('id')->limit(10)
             ->get(['id', 'tracked_property_id', 'status', 'format', 'row_count', 'content_bytes', 'expires_at', 'failure_code'])

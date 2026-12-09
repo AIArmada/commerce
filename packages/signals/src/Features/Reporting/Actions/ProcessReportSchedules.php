@@ -45,7 +45,8 @@ final readonly class ProcessReportSchedules
                         $requester = Auth::createUserProvider()?->retrieveById($schedule->requester_id);
 
                         if (! $requester instanceof Model || $requester->getMorphClass() !== $schedule->requester_type
-                            || ! Gate::forUser($requester)->allows('signal-report.view') || ! Gate::forUser($requester)->allows('signal-report.export')) {
+                            || ! Gate::forUser($requester)->allows('signal-report.view') || ! Gate::forUser($requester)->allows('signal-report.export')
+                            || ! Gate::forUser($requester)->allows('signal-report.schedule')) {
                             throw new InvalidArgumentException('Requester authorization unavailable.');
                         }
 

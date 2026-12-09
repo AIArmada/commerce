@@ -95,6 +95,7 @@ final class SignalSegmentReportFilter
 
     /**
      * @template TModel of SignalEvent|SignalSession|SignalIdentity
+     *
      * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */

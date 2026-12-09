@@ -155,6 +155,7 @@ final readonly class ReadSubjectExplorer implements SubjectExplorerRead
 
     /**
      * @template TModel of Model
+     *
      * @param  Builder<TModel>  $query
      * @return array{rows: list<array<string, mixed>>, next: string|null}
      */

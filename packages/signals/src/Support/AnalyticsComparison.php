@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Support;
 
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
+use LogicException;
 
 final class AnalyticsComparison
 {
@@ -46,13 +47,13 @@ final class AnalyticsComparison
         $drivers = [];
 
         foreach ($groups as $key => $group) {
-            $change = $group['current'] - $group['previous'];
+            $change = self::subtract($group['current'], $group['previous']);
 
-            if (! is_int($change) || ! is_int($delta + $change)) {
+            if ($change === null || self::add($delta, $change) === null) {
                 return null;
             }
 
-            $delta += $change;
+            $delta = self::add($delta, $change) ?? throw new LogicException('Checked integer addition failed.');
 
             if ($change !== 0) {
                 $drivers[$key] = [...$group, 'delta' => $change];
@@ -64,5 +65,23 @@ final class AnalyticsComparison
         });
 
         return ['delta' => $delta, 'drivers' => array_values(array_slice($drivers, 0, 5))];
+    }
+
+    private static function subtract(int $a, int $b): ?int
+    {
+        if (($b > 0 && $a < PHP_INT_MIN + $b) || ($b < 0 && $a > PHP_INT_MAX + $b)) {
+            return null;
+        }
+
+        return $a - $b;
+    }
+
+    private static function add(int $a, int $b): ?int
+    {
+        if (($b > 0 && $a > PHP_INT_MAX - $b) || ($b < 0 && $a < PHP_INT_MIN - $b)) {
+            return null;
+        }
+
+        return $a + $b;
     }
 }

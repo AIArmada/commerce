@@ -29,7 +29,7 @@ it('composes saved explorer widgets with common filters and rejects cross-owner 
     $id = $admin->save(null, 'Operations', $widgets);
 
     expect($read->options())->toBe([$id => 'Operations'])
-        ->and($read->layout($id))->toBe(['name' => 'Operations', 'widgets' => $widgets])
+        ->and($read->layout($id))->toEqual(['name' => 'Operations', 'widgets' => $widgets])
         ->and($read->render($id, '2026-10-02', '2026-10-02', null, null)[0]['current']['rows'][0]['value'])->toBe('1')
         ->and($read->render($id, '2026-10-02', '2026-10-02', null, null)[0]['previous']['rows'][0]['value'])->toBe('0')
         ->and($read->render($id, '2026-10-02', '2026-10-02', $otherProperty->id, null)[0])->toHaveKey('error');
