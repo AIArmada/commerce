@@ -176,7 +176,7 @@ final readonly class ResolveSession
         bool $isBot,
     ): void {
         if ($session->signal_identity_id !== null && $identity !== null && $session->signal_identity_id !== $identity->id) {
-            throw new SignalConsentDenied('Session belongs to a different identity. Rotate the session identifier.');
+            throw new SignalConsentDenied;
         }
 
         $session->fill([

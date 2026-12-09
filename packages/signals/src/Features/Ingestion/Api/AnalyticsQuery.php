@@ -76,6 +76,20 @@ final readonly class AnalyticsQuery
             }
         }
 
+        if (in_array('heatmap_cell', $dimensions, true)) {
+            $required = ['path', 'properties.viewport_class', 'properties.page_version'];
+
+            foreach ($conditions as $condition) {
+                if ($condition['operator'] === 'equals') {
+                    $required = array_values(array_diff($required, [$condition['field']]));
+                }
+            }
+
+            if ($propertyId === null || $metric !== 'count' || $eventNames !== ['custom.engagement.heatmap_click'] || $dimensions !== ['heatmap_cell'] || $required !== []) {
+                throw new InvalidArgumentException('Heatmaps require one property, click counts, and exact path, viewport and page-version filters.');
+            }
+        }
+
         if ($metric === 'event_ratio' && (count($eventNames) !== 2 || count(array_unique($eventNames)) !== 2 || in_array('event_name', $dimensions, true) || in_array('event_category', $dimensions, true))) {
             throw new InvalidArgumentException('Event ratio requires two distinct ordered event names (numerator, denominator) without an event name or category breakdown.');
         }

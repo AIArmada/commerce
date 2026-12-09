@@ -48,6 +48,10 @@ final readonly class ReadAnalytics implements AnalyticsRead
         [$expression, $bindings] = $this->metric($specification);
         $base->selectRaw($expression . ' AS metric_value', $bindings);
 
+        if (in_array('heatmap_cell', $specification->dimensions, true)) {
+            $base->whereNotNull('signal_identity_id')->havingRaw('COUNT(DISTINCT signal_identity_id) >= 5');
+        }
+
         if ($specification->dimensions !== []) {
             if (in_array('day', $specification->dimensions, true)) {
                 $base->orderBy($specification->dimensions[0] === 'day' ? 'dimension_0' : 'dimension_1');

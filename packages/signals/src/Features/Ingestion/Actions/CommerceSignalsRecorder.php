@@ -17,9 +17,9 @@ use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\SignalRecorderSupport;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\VoucherSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use InvalidArgumentException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 
 /**
  * Public dispatcher for commerce integrations.

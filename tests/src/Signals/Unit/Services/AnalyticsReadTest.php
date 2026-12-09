@@ -84,3 +84,18 @@ it('calculates an explicit event ratio and equal length previous period without 
         ->and($read->query($previous)['rows'][0]['value'])->toBeNull()
         ->and(fn () => new AnalyticsQuery('2026-10-02', '2026-10-03', eventNames: ['custom.start'], metric: 'event_ratio'))->toThrow(InvalidArgumentException::class);
 });
+
+it('requires a single property and exact heatmap context before grouping clicks', function (): void {
+    expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['heatmap_cell']))
+        ->toThrow(InvalidArgumentException::class);
+
+    $property = TrackedProperty::query()->create(['name' => 'Heatmap', 'slug' => 'heatmap', 'currency' => 'MYR']);
+
+    $query = new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, eventNames: ['custom.engagement.heatmap_click'], dimensions: ['heatmap_cell'], conditions: [
+        ['field' => 'path', 'operator' => 'equals', 'value' => '/catalog'],
+        ['field' => 'properties.viewport_class', 'operator' => 'equals', 'value' => 'desktop'],
+        ['field' => 'properties.page_version', 'operator' => 'equals', 'value' => 'v1'],
+    ]);
+
+    expect(app(AnalyticsRead::class)->query($query)['rows'])->toBe([]);
+});
