@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Resources\InventorySerialResource\Schemas;
 
-use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
 use Carbon\CarbonImmutable;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -28,12 +27,12 @@ final class InventorySerialInfolist
                         TextEntry::make('status')
                             ->label('Status')
                             ->badge()
-                            ->color(fn (InventorySerial $record): string => $record->getStatusEnum()->color()),
+                            ->color(fn ($record): string => $record->getStatusEnum()->color()),
 
                         TextEntry::make('condition')
                             ->label('Condition')
                             ->badge()
-                            ->color(fn (InventorySerial $record): string => $record->getConditionEnum()->color()),
+                            ->color(fn ($record): string => $record->getConditionEnum()->color()),
                     ]),
 
                     Grid::make(2)->schema([
@@ -72,7 +71,7 @@ final class InventorySerialInfolist
                         TextEntry::make('warranty_expires_at')
                             ->label('Warranty Expires')
                             ->date()
-                            ->color(fn (InventorySerial $record): string => match (true) {
+                            ->color(fn ($record): string => match (true) {
                                 $record->warranty_expires_at === null => 'gray',
                                 $record->warranty_expires_at->isPast() => 'danger',
                                 $record->warranty_expires_at->diffInDays(CarbonImmutable::now()) <= 30 => 'warning',
@@ -82,13 +81,13 @@ final class InventorySerialInfolist
 
                         TextEntry::make('warranty_status')
                             ->label('Warranty Status')
-                            ->state(fn (InventorySerial $record): string => match (true) {
+                            ->state(fn ($record): string => match (true) {
                                 $record->warranty_expires_at === null => '—',
                                 $record->warranty_expires_at->isPast() => 'Expired',
                                 default => 'Active (' . $record->warranty_expires_at->diffForHumans() . ')',
                             })
                             ->badge()
-                            ->color(fn (InventorySerial $record): string => match (true) {
+                            ->color(fn ($record): string => match (true) {
                                 $record->warranty_expires_at === null => 'gray',
                                 $record->warranty_expires_at->isPast() => 'danger',
                                 default => 'success',
@@ -110,7 +109,7 @@ final class InventorySerialInfolist
                             ->placeholder('—'),
                     ]),
                 ])
-                ->hidden(fn (InventorySerial $record): bool => $record->order_id === null && $record->customer_id === null),
+                ->hidden(fn ($record): bool => $record->order_id === null && $record->customer_id === null),
 
             Section::make('Dates')
                 ->schema([

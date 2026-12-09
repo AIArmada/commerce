@@ -6,8 +6,7 @@ namespace AIArmada\FilamentInventory\Resources\InventorySerialResource\Tables;
 
 use AIArmada\FilamentInventory\Actions\DeleteTraceabilityBulkAction;
 use AIArmada\Inventory\Enums\SerialCondition;
-use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
+use AIArmada\Inventory\Features\Traceability\Api\TraceabilityApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
@@ -46,12 +45,12 @@ final class InventorySerialsTable
 
                 TextColumn::make('status')
                     ->badge()
-                    ->formatStateUsing(fn (InventorySerial $record): string => $record->getStatusEnum()->label())
-                    ->color(fn (InventorySerial $record): string => $record->getStatusEnum()->color()),
+                    ->formatStateUsing(fn ($record): string => $record->getStatusEnum()->label())
+                    ->color(fn ($record): string => $record->getStatusEnum()->color()),
 
                 TextColumn::make('condition')
                     ->badge()
-                    ->color(fn (InventorySerial $record): string => $record->getConditionEnum()->color()),
+                    ->color(fn ($record): string => $record->getConditionEnum()->color()),
 
                 TextColumn::make('unit_cost_minor')
                     ->label('Cost')
@@ -63,7 +62,7 @@ final class InventorySerialsTable
                     ->label('Warranty')
                     ->date()
                     ->placeholder('No warranty')
-                    ->color(fn (?InventorySerial $record): string => match (true) {
+                    ->color(fn ($record): string => match (true) {
                         $record?->warranty_expires_at === null => 'gray',
                         ! $record->isUnderWarranty() => 'danger',
                         $record->warrantyDaysRemaining() <= 30 => 'warning',
@@ -86,7 +85,7 @@ final class InventorySerialsTable
             ->defaultSort('created_at', 'desc')
             ->filters([
                 SelectFilter::make('status')
-                    ->options(SerialStatus::options()),
+                    ->options(app(TraceabilityApi::class)->serialStatusOptions()),
 
                 SelectFilter::make('condition')
                     ->options(collect(SerialCondition::cases())->mapWithKeys(

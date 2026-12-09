@@ -6,7 +6,6 @@ namespace AIArmada\FilamentInventory\Resources\InventoryBatchResource\Tables;
 
 use AIArmada\FilamentInventory\Actions\DeleteTraceabilityBulkAction;
 use AIArmada\Inventory\Enums\BatchStatus;
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
@@ -61,7 +60,7 @@ final class InventoryBatchesTable
                     ->label('Expires')
                     ->date()
                     ->sortable()
-                    ->color(fn (?InventoryBatch $record): string => match (true) {
+                    ->color(fn ($record): string => match (true) {
                         $record?->expires_at === null => 'gray',
                         $record->isExpired() => 'danger',
                         $record->daysUntilExpiry() <= 7 => 'warning',
@@ -70,7 +69,7 @@ final class InventoryBatchesTable
 
                 TextColumn::make('status')
                     ->badge()
-                    ->color(fn (InventoryBatch $record): string => $record->getStatusEnum()->color()),
+                    ->color(fn ($record): string => $record->getStatusEnum()->color()),
 
                 TextColumn::make('created_at')
                     ->label('Created')

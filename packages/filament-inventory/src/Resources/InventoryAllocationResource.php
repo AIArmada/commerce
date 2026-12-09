@@ -10,7 +10,7 @@ use AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Pages\ListI
 use AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Pages\ViewInventoryAllocation;
 use AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Schemas\InventoryAllocationInfolist;
 use AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Tables\InventoryAllocationsTable;
-use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
+use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -19,11 +19,18 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class InventoryAllocationResource extends Resource
 {
-    protected static ?string $model = InventoryAllocation::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(ReservationsApi::class)->inventoryAllocationModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'location.owner';
 
@@ -36,11 +43,11 @@ final class InventoryAllocationResource extends Resource
     protected static ?string $pluralModelLabel = 'Allocations';
 
     /**
-     * @return Builder<InventoryAllocation>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<InventoryAllocation> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return InventoryOwnerScope::applyToLocationQuery(
@@ -79,7 +86,7 @@ final class InventoryAllocationResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $expiredCount = OwnerCache::remember(
-            OwnerUiScope::resolveOwner(InventoryAllocation::class),
+            OwnerUiScope::resolveOwner(static::getModel()),
             'filament-inventory.nav-badge.allocation-expired',
             30,
             fn (): int => self::getEloquentQuery()

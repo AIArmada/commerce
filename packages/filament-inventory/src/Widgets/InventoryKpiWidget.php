@@ -6,7 +6,7 @@ namespace AIArmada\FilamentInventory\Widgets;
 
 use AIArmada\FilamentInventory\Persistence\InventoryStatsCache;
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
-use AIArmada\Inventory\Features\Reporting\Queries\InventoryKpiService;
+use AIArmada\Inventory\Features\Reporting\Api\ReportingApi;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -26,11 +26,11 @@ final class InventoryKpiWidget extends StatsOverviewWidget
     {
         /** @var array{kpis: array<string, float|int>, trends: list<array<string, float|int>>} $payload */
         $payload = app(InventoryStatsCache::class)->remember('kpi_stats', function (): array {
-            $kpiService = app(InventoryKpiService::class);
+            $kpiService = app(ReportingApi::class);
 
             return [
-                'kpis' => $kpiService->getDashboardKpis(),
-                'trends' => $kpiService->getKpiTrends(3)->values()->all(),
+                'kpis' => $kpiService->dashboardKpis(),
+                'trends' => $kpiService->kpiTrends(3),
             ];
         });
 

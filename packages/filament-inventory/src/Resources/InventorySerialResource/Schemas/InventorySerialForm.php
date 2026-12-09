@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Resources\InventorySerialResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
+use AIArmada\FilamentInventory\Resources\InventorySerialResource;
 use AIArmada\FilamentInventory\Support\TraceabilityLevelSelect;
 use AIArmada\Inventory\Enums\SerialCondition;
-use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\Features\Traceability\States\Available;
-use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
+use AIArmada\Inventory\Features\Traceability\Api\TraceabilityApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\DatePicker;
@@ -35,7 +34,7 @@ final class InventorySerialForm
                                 ->label('Serial Number')
                                 ->required()
                                 ->maxLength(255)
-                                ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, InventorySerial::class)),
+                                ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, InventorySerialResource::getModel())),
 
                             Select::make('location_id')
                                 ->label('Location')
@@ -66,9 +65,9 @@ final class InventorySerialForm
                                 ->label('Status')
                                 ->disabled()
                                 ->dehydrated(false)
-                                ->options(SerialStatus::options())
+                                ->options(app(TraceabilityApi::class)->serialStatusOptions())
                                 ->required()
-                                ->default(Available::getMorphClass()),
+                                ->default(app(TraceabilityApi::class)->availableSerialStatus()),
 
                             Select::make('condition')
                                 ->label('Condition')

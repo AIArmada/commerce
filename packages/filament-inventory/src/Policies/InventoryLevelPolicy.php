@@ -6,7 +6,7 @@ namespace AIArmada\FilamentInventory\Policies;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
+use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
 use Illuminate\Foundation\Auth\User;
 
 final class InventoryLevelPolicy
@@ -41,13 +41,17 @@ final class InventoryLevelPolicy
 
     private function canAccess(mixed $model): bool
     {
-        return $model instanceof InventoryLevel
+        $modelClass = InventoryLevelResource::getModel();
+
+        return $model instanceof $modelClass
             && OwnerUiScope::canAccessRecord($model);
     }
 
     private function canMutate(mixed $model): bool
     {
-        return $model instanceof InventoryLevel
+        $modelClass = InventoryLevelResource::getModel();
+
+        return $model instanceof $modelClass
             && OwnerUiScope::canMutateRecord($model);
     }
 }

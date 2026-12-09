@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Actions;
 
-use AIArmada\Inventory\Features\Traceability\Actions\DeleteTraceabilityRecord;
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
-use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
+use AIArmada\Inventory\Features\Traceability\Api\TraceabilityApi;
 use Filament\Actions\DeleteAction;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class DeleteTraceabilityAction
 {
     public static function make(?string $name = null): DeleteAction
     {
         return DeleteAction::make($name)
-            ->using(static fn (InventoryBatch | InventorySerial $record, DeleteTraceabilityRecord $deleteRecord): bool => $deleteRecord->execute($record));
+            ->using(static fn (Model $record): bool => app(TraceabilityApi::class)->deleteTraceabilityRecord((string) $record->getKey()));
     }
 }

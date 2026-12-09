@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Widgets;
 
-use AIArmada\Inventory\Features\Backorders\Models\InventoryBackorder;
+use AIArmada\Inventory\Features\Backorders\Api\BackordersApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
@@ -24,15 +25,25 @@ final class BackordersWidget extends TableWidget
     public static function canView(): bool
     {
         return config('filament-inventory.features.backorders_widget', true)
-            && Gate::allows('viewAny', InventoryBackorder::class);
+            && Gate::allows('viewAny', app(BackordersApi::class)->inventoryBackorderModelClass());
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function backorderModelClass(): string
+    {
+        return app(BackordersApi::class)->inventoryBackorderModelClass();
     }
 
     public function table(Table $table): Table
     {
+        $model = self::backorderModelClass();
+
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryBackorder::query()
-                ->whereIn('status', InventoryBackorder::openStatuses())
-                ->byPriority()
+            $model::query()
+                ->whereIn('status', app(BackordersApi::class)->openStatuses())
+                ->orderByRaw("CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 WHEN 'low' THEN 4 ELSE 5 END")
                 ->with(['location'])
         );
 
@@ -74,7 +85,7 @@ final class BackordersWidget extends TableWidget
 
                 TextColumn::make('quantityRemaining')
                     ->label('Remaining')
-                    ->state(fn (InventoryBackorder $record): int => $record->quantityRemaining())
+                    ->state(fn ($record): int => $record->quantityRemaining())
                     ->numeric()
                     ->alignEnd()
                     ->weight('bold'),
@@ -83,7 +94,7 @@ final class BackordersWidget extends TableWidget
                     ->label('Promised')
                     ->date()
                     ->placeholder('Not set')
-                    ->color(fn (?InventoryBackorder $record): string => match (true) {
+                    ->color(fn ($record): string => match (true) {
                         $record?->promised_at === null => 'gray',
                         $record->isOverdue() => 'danger',
                         default => 'gray',
@@ -91,18 +102,18 @@ final class BackordersWidget extends TableWidget
 
                 TextColumn::make('priority')
                     ->badge()
-                    ->color(fn (InventoryBackorder $record): string => $record->priority->color()),
+                    ->color(fn ($record): string => $record->priority->color()),
 
                 TextColumn::make('status')
                     ->badge()
-                    ->color(fn (InventoryBackorder $record): string => $record->status->color()),
+                    ->color(fn ($record): string => $record->status->color()),
             ])
             ->actions([
                 Action::make('view')
                     ->label('View')
                     ->icon('heroicon-o-eye')
                     ->visible(fn (): bool => Route::has('filament.admin.resources.inventory-backorders.view'))
-                    ->url(fn (InventoryBackorder $record): string => route('filament.admin.resources.inventory-backorders.view', $record)),
+                    ->url(fn ($record): string => route('filament.admin.resources.inventory-backorders.view', $record)),
             ])
             ->emptyStateHeading('No Open Backorders')
             ->emptyStateDescription('All orders are fully stocked.')

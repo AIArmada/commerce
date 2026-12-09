@@ -6,12 +6,14 @@ namespace AIArmada\FilamentInventory\Widgets;
 
 use AIArmada\FilamentInventory\Actions\ApproveReorderSuggestionAction;
 use AIArmada\FilamentInventory\Actions\RejectReorderSuggestionAction;
-use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
+use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
+use AIArmada\Inventory\Features\Replenishment\Api\ReplenishmentApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 final class ReorderSuggestionsWidget extends TableWidget
@@ -25,15 +27,25 @@ final class ReorderSuggestionsWidget extends TableWidget
     public static function canView(): bool
     {
         return (bool) config('filament-inventory.features.reorder_suggestions_widget', true)
-            && Gate::allows('viewAny', InventoryReorderSuggestion::class);
+            && Gate::allows('viewAny', app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass());
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function reorderSuggestionModelClass(): string
+    {
+        return app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass();
     }
 
     public function table(Table $table): Table
     {
+        $model = self::reorderSuggestionModelClass();
+
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryReorderSuggestion::query()
-                ->pending()
-                ->byUrgency()
+            $model::query()
+                ->where('status', ReorderSuggestionStatus::Pending->value)
+                ->orderByRaw("CASE urgency WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 WHEN 'low' THEN 4 ELSE 5 END")
                 ->with(['location', 'supplierLeadtime'])
         );
 
@@ -78,7 +90,7 @@ final class ReorderSuggestionsWidget extends TableWidget
                     ->label('Stockout Date')
                     ->date()
                     ->placeholder('Unknown')
-                    ->color(fn (?InventoryReorderSuggestion $record): string => match (true) {
+                    ->color(fn ($record): string => match (true) {
                         $record?->expected_stockout_date === null => 'gray',
                         $record->expected_stockout_date->isPast() => 'danger',
                         $record->expected_stockout_date->diffInDays(CarbonImmutable::now()) <= 7 => 'warning',
@@ -87,11 +99,11 @@ final class ReorderSuggestionsWidget extends TableWidget
 
                 TextColumn::make('urgency')
                     ->badge()
-                    ->color(fn (InventoryReorderSuggestion $record): string => $record->urgency->color()),
+                    ->color(fn ($record): string => $record->urgency->color()),
 
                 TextColumn::make('status')
                     ->badge()
-                    ->color(fn (InventoryReorderSuggestion $record): string => $record->status->color()),
+                    ->color(fn ($record): string => $record->status->color()),
             ])
             ->actions([
                 ApproveReorderSuggestionAction::make()

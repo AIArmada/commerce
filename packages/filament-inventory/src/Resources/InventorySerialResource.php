@@ -13,8 +13,7 @@ use AIArmada\FilamentInventory\Resources\InventorySerialResource\Pages\ViewInven
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Schemas\InventorySerialForm;
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Schemas\InventorySerialInfolist;
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Tables\InventorySerialsTable;
-use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\Features\Traceability\States\Available;
+use AIArmada\Inventory\Features\Traceability\Api\TraceabilityApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -27,7 +26,13 @@ use UnitEnum;
 
 final class InventorySerialResource extends Resource
 {
-    protected static ?string $model = InventorySerial::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TraceabilityApi::class)->inventorySerialModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'location.owner';
 
@@ -42,11 +47,11 @@ final class InventorySerialResource extends Resource
     protected static ?string $pluralModelLabel = 'Serial Numbers';
 
     /**
-     * @return Builder<InventorySerial>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<InventorySerial> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return InventoryOwnerScope::applyToLocationQuery(
@@ -64,7 +69,9 @@ final class InventorySerialResource extends Resource
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof InventorySerial
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canView($record)
             && OwnerUiScope::canAccessRecord($record);
     }
@@ -76,14 +83,18 @@ final class InventorySerialResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof InventorySerial
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canEdit($record)
             && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return $record instanceof InventorySerial
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canDelete($record)
             && OwnerUiScope::canMutateRecord($record);
     }
@@ -125,9 +136,9 @@ final class InventorySerialResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $query = self::getEloquentQuery()->where('status', Available::getMorphClass())->toBase();
+        $query = self::getEloquentQuery()->where('status', app(TraceabilityApi::class)->availableSerialStatus())->toBase();
         $count = OwnerCache::rememberQueryCount(
-            OwnerUiScope::resolveOwner(InventorySerial::class),
+            OwnerUiScope::resolveOwner(static::getModel()),
             'filament-inventory.nav-badge.serials',
             30,
             $query,

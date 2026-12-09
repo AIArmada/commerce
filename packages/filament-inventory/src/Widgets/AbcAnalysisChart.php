@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Widgets;
 
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
-use AIArmada\Inventory\Features\Stock\Queries\StockLevelReport;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Collection;
 
@@ -75,7 +75,7 @@ final class AbcAnalysisChart extends ChartWidget
     /** @return Collection<int, covariant array<string, mixed>> */
     private function analysis(): Collection
     {
-        return $this->analysis ??= app(StockLevelReport::class)->getAbcAnalysis();
+        return $this->analysis ??= collect(app(StockApi::class)->abcAnalysis());
     }
 
     protected function getOptions(): array

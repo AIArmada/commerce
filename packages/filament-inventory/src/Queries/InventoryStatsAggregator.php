@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Queries;
 
 use AIArmada\FilamentInventory\Persistence\InventoryStatsCache;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
-use AIArmada\Inventory\Features\Stock\Queries\MovementAnalysisReport;
-use AIArmada\Inventory\Features\Stock\Queries\StockLevelReport;
+use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
+use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class InventoryStatsAggregator
 {
     public function __construct(
-        private StockLevelReport $stockLevelReport,
-        private MovementAnalysisReport $movementAnalysisReport,
+        private StockApi $stock,
     ) {}
 
     /**
@@ -24,7 +24,7 @@ final readonly class InventoryStatsAggregator
      */
     public function overview(): array
     {
-        return $this->stockLevelReport->getOverview();
+        return $this->stock->overview();
     }
 
     /**
@@ -34,17 +34,17 @@ final readonly class InventoryStatsAggregator
      */
     public function movementStats(int $days = 30): array
     {
-        return $this->movementAnalysisReport->getStats($days);
+        return $this->stock->movementStats($days);
     }
 
     public function lowInventoryCount(?int $threshold = null): int
     {
-        return $this->stockLevelReport->getLowInventoryCount($threshold);
+        return $this->stock->lowInventoryCount($threshold);
     }
 
     public function outOfStockCount(): int
     {
-        return $this->stockLevelReport->getOutOfStockCount();
+        return $this->stock->outOfStockCount();
     }
 
     /**
@@ -55,7 +55,7 @@ final readonly class InventoryStatsAggregator
     public function getOverviewStats(): array
     {
         return app(InventoryStatsCache::class)->remember('overview_stats', function (): array {
-            $overview = $this->stockLevelReport->getOverview();
+            $overview = $this->stock->overview();
 
             return [
                 'active_locations' => $overview['active_locations'],
@@ -63,24 +63,34 @@ final readonly class InventoryStatsAggregator
                 'total_on_hand' => $overview['total_on_hand'],
                 'total_reserved' => $overview['total_reserved'],
                 'total_available' => $overview['total_on_hand'] - $overview['total_reserved'],
-                'low_stock_count' => $this->stockLevelReport->getLowStockCount(),
+                'low_stock_count' => $this->stock->lowStockCount(),
             ];
         });
     }
 
     public function lowStockCount(): int
     {
-        return app(InventoryStatsCache::class)->remember('low_stock_count', fn (): int => $this->stockLevelReport->getLowStockCount());
+        return app(InventoryStatsCache::class)->remember('low_stock_count', fn (): int => $this->stock->lowStockCount());
     }
 
     /**
      * Get low stock query for the widget table.
      *
-     * @return Builder<InventoryLevel>
+     * @return Builder<Model>
      */
     public function getLowStockQuery(): Builder
     {
-        return $this->stockLevelReport->getLowStockQuery();
+        $model = InventoryLevelResource::getModel();
+
+        return InventoryOwnerScope::applyToLocationQuery($model::query())
+            ->with('location')
+            ->whereHas('location', fn (Builder $query): Builder => InventoryOwnerScope::applyToLocationQuery($query)->where('is_active', true))
+            ->whereRaw('quantity_on_hand - quantity_reserved <= reorder_point')
+            ->where('reorder_point', '>', 0)
+            ->select('*')
+            ->selectRaw('(reorder_point - CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END) AS deficit')
+            ->orderByDesc('deficit')
+            ->orderBy('id');
     }
 
     public function clearCache(): void

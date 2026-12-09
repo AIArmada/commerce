@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Actions;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
-use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -36,28 +32,15 @@ final readonly class CycleCountAction
                             ->label('Location')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(function (string $search): array {
-                                $query = InventoryOwnerScope::forMutation(InventoryLocation::query());
-                                LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
-
-                                return $query
-                                    ->orderBy('name')
-                                    ->limit(50)
-                                    ->pluck('name', 'id')
-                                    ->all();
-                            })
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => InventoryOwnerScope::forMutation(InventoryLocation::query())
-                                ->whereKey($value)
-                                ->value('name'))
+                            ->getSearchResultsUsing(fn (string $search): array => app(StockApi::class)->searchLocations($search))
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => app(StockApi::class)->locationNameForMutation(is_scalar($value) ? (string) $value : null))
                             ->live()
                             ->afterStateUpdated(function ($state, callable $set, Model $record): void {
                                 if ($state === null) {
                                     return;
                                 }
 
-                                $isAllowed = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                                    ->whereKey($state)
-                                    ->exists();
+                                $isAllowed = app(StockApi::class)->locationExistsForMutation((string) $state);
 
                                 if (! $isAllowed) {
                                     $set('system_quantity', 0);
@@ -65,13 +48,11 @@ final readonly class CycleCountAction
                                     return;
                                 }
 
-                                $stockLevel = InventoryOwnerScope::forMutation(InventoryLevel::query())
-                                    ->where('inventoryable_type', $record->getMorphClass())
-                                    ->where('inventoryable_id', $record->getKey())
-                                    ->where('location_id', $state)
-                                    ->first();
-
-                                $set('system_quantity', $stockLevel->quantity_on_hand ?? 0);
+                                $set('system_quantity', app(StockApi::class)->onHandQuantity(
+                                    $record->getMorphClass(),
+                                    (string) $record->getKey(),
+                                    (string) $state,
+                                ));
                             }),
 
                         TextInput::make('system_quantity')
@@ -95,9 +76,7 @@ final readonly class CycleCountAction
             ->action(function (Model $record, array $data): void {
                 $locationId = $data['location_id'];
 
-                $isAllowed = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                    ->whereKey($locationId)
-                    ->exists();
+                $isAllowed = app(StockApi::class)->locationExistsForMutation((string) $locationId);
 
                 if (! $isAllowed) {
                     Notification::make()
@@ -112,16 +91,17 @@ final readonly class CycleCountAction
                 $countedQuantity = (int) $data['counted_quantity'];
                 $counter = isset($data['counter']) ? (string) $data['counter'] : null;
 
-                $movement = app(InventoryService::class)->adjust(
-                    model: $record,
-                    locationId: $locationId,
+                $movement = app(StockApi::class)->adjustStock(
+                    inventoryableType: $record->getMorphClass(),
+                    inventoryableId: (string) $record->getKey(),
+                    locationId: (string) $locationId,
                     newQuantity: $countedQuantity,
                     reason: 'cycle_count',
                     note: $counter !== null && $counter !== '' ? "Counted by {$counter}" : null,
                     userId: Auth::id() === null ? null : (string) Auth::id(),
                 );
 
-                $systemQuantity = (int) $movement->quantity_before;
+                $systemQuantity = $movement->quantityBefore;
                 $variance = $countedQuantity - $systemQuantity;
 
                 if ($variance === 0) {

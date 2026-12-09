@@ -6,7 +6,7 @@ namespace AIArmada\FilamentInventory\Policies;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
+use AIArmada\FilamentInventory\Resources\InventoryAllocationResource;
 use Illuminate\Foundation\Auth\User;
 
 final class InventoryAllocationPolicy
@@ -41,13 +41,17 @@ final class InventoryAllocationPolicy
 
     private function canAccess(mixed $model): bool
     {
-        return $model instanceof InventoryAllocation
+        $modelClass = InventoryAllocationResource::getModel();
+
+        return $model instanceof $modelClass
             && OwnerUiScope::canAccessRecord($model);
     }
 
     private function canMutate(mixed $model): bool
     {
-        return $model instanceof InventoryAllocation
+        $modelClass = InventoryAllocationResource::getModel();
+
+        return $model instanceof $modelClass
             && OwnerUiScope::canMutateRecord($model);
     }
 }

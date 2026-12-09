@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Resources\InventoryLocationResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\FilamentInventory\Resources\InventoryLocationResource;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -30,7 +30,7 @@ final class InventoryLocationForm
                         TextInput::make('code')
                             ->label('Code')
                             ->required()
-                            ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, InventoryLocation::class))
+                            ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, InventoryLocationResource::getModel()))
                             ->maxLength(50)
                             ->helperText('Unique identifier for this location'),
                     ]),

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Widgets;
 
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource;
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
+use AIArmada\Inventory\Enums\BatchStatus;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Route;
 
 final class ExpiringBatchesWidget extends TableWidget
@@ -29,10 +31,21 @@ final class ExpiringBatchesWidget extends TableWidget
 
     public function table(Table $table): Table
     {
+        $model = InventoryBatchResource::getModel();
+        $days = (int) config('filament-inventory.tables.expiry_warning_days', 30);
+        $now = CarbonImmutable::now();
+
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryBatch::query()
-                ->allocatable()
-                ->expiringSoon(config('filament-inventory.tables.expiry_warning_days', 30))
+            $model::query()
+                ->where('status', BatchStatus::Active->value)
+                ->where(function (Builder $query): void {
+                    $query->whereNull('expires_at')
+                        ->orWhere('expires_at', '>', CarbonImmutable::now());
+                })
+                ->whereRaw('(quantity_on_hand - quantity_reserved) > 0')
+                ->whereNotNull('expires_at')
+                ->where('expires_at', '>', $now)
+                ->where('expires_at', '<=', $now->addDays($days))
                 ->with(['location'])
                 ->orderBy('expires_at')
         );
@@ -64,7 +77,7 @@ final class ExpiringBatchesWidget extends TableWidget
                     ->label('Expires')
                     ->date()
                     ->sortable()
-                    ->color(fn (InventoryBatch $record): string => match (true) {
+                    ->color(fn ($record): string => match (true) {
                         $record->is_expired => 'danger',
                         ($record->days_until_expiry ?? 999) <= 7 => 'warning',
                         default => 'gray',
@@ -73,12 +86,12 @@ final class ExpiringBatchesWidget extends TableWidget
                 TextColumn::make('days_until_expiry')
                     ->label('Days Left')
                     ->state(
-                        fn (InventoryBatch $record): string => $record->is_expired
+                        fn ($record): string => $record->is_expired
                         ? 'Expired'
                         : ($record->days_until_expiry ?? 0) . ' days'
                     )
                     ->badge()
-                    ->color(fn (InventoryBatch $record): string => match (true) {
+                    ->color(fn ($record): string => match (true) {
                         $record->is_expired => 'danger',
                         ($record->days_until_expiry ?? 999) <= 7 => 'warning',
                         ($record->days_until_expiry ?? 999) <= 14 => 'info',
@@ -87,14 +100,14 @@ final class ExpiringBatchesWidget extends TableWidget
 
                 TextColumn::make('status')
                     ->badge()
-                    ->color(fn (InventoryBatch $record): string => $record->getStatusEnum()->color()),
+                    ->color(fn ($record): string => $record->getStatusEnum()->color()),
             ])
             ->actions([
                 Action::make('view')
                     ->label('View')
                     ->icon('heroicon-o-eye')
                     ->visible(fn (): bool => Route::has('filament.admin.resources.inventory-batches.view'))
-                    ->url(fn (InventoryBatch $record): string => route('filament.admin.resources.inventory-batches.view', $record)),
+                    ->url(fn ($record): string => route('filament.admin.resources.inventory-batches.view', $record)),
             ])
             ->emptyStateHeading('No Expiring Batches')
             ->emptyStateDescription('No batches are expiring within the warning period.')

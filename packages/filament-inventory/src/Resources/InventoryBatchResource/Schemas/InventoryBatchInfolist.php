@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Resources\InventoryBatchResource\Schemas;
 
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -32,7 +31,7 @@ final class InventoryBatchInfolist
                         TextEntry::make('status')
                             ->label('Status')
                             ->badge()
-                            ->color(fn (InventoryBatch $record): string => $record->getStatusEnum()->color()),
+                            ->color(fn ($record): string => $record->getStatusEnum()->color()),
                     ]),
 
                     Grid::make(2)->schema([
@@ -85,8 +84,8 @@ final class InventoryBatchInfolist
                             ->label('Available')
                             ->weight(FontWeight::Bold)
                             ->size('lg')
-                            ->color(fn (InventoryBatch $record): string => $record->available <= 0 ? 'danger' : 'success')
-                            ->state(fn (InventoryBatch $record): int => $record->available),
+                            ->color(fn ($record): string => $record->available <= 0 ? 'danger' : 'success')
+                            ->state(fn ($record): int => $record->available),
                     ]),
                 ]),
 
@@ -106,7 +105,7 @@ final class InventoryBatchInfolist
                         TextEntry::make('expires_at')
                             ->label('Expires')
                             ->date()
-                            ->color(fn (InventoryBatch $record): string => match (true) {
+                            ->color(fn ($record): string => match (true) {
                                 $record->is_expired => 'danger',
                                 ($record->days_until_expiry ?? 999) <= 7 => 'warning',
                                 default => 'success',
@@ -115,13 +114,13 @@ final class InventoryBatchInfolist
 
                         TextEntry::make('days_until_expiry')
                             ->label('Days Left')
-                            ->state(fn (InventoryBatch $record): string => match (true) {
+                            ->state(fn ($record): string => match (true) {
                                 $record->expires_at === null => '—',
                                 $record->is_expired => 'Expired',
                                 default => $record->days_until_expiry . ' days',
                             })
                             ->badge()
-                            ->color(fn (InventoryBatch $record): string => match (true) {
+                            ->color(fn ($record): string => match (true) {
                                 $record->expires_at === null => 'gray',
                                 $record->is_expired => 'danger',
                                 ($record->days_until_expiry ?? 999) <= 7 => 'warning',
@@ -141,7 +140,7 @@ final class InventoryBatchInfolist
                         TextEntry::make('total_value')
                             ->label('Total Value (Minor)')
                             ->state(
-                                fn (InventoryBatch $record): ?int => $record->unit_cost_minor !== null
+                                fn ($record): ?int => $record->unit_cost_minor !== null
                                 ? $record->unit_cost_minor * $record->quantity_on_hand
                                 : null
                             )
@@ -158,7 +157,7 @@ final class InventoryBatchInfolist
                         ->placeholder('No notes'),
                 ])
                 ->collapsed()
-                ->hidden(fn (InventoryBatch $record): bool => empty($record->metadata['notes'])),
+                ->hidden(fn ($record): bool => empty($record->metadata['notes'])),
 
             Section::make('Timestamps')
                 ->schema([

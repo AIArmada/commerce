@@ -9,7 +9,7 @@ use AIArmada\FilamentInventory\Resources\InventoryMovementResource\Pages\ListInv
 use AIArmada\FilamentInventory\Resources\InventoryMovementResource\Pages\ViewInventoryMovement;
 use AIArmada\FilamentInventory\Resources\InventoryMovementResource\Schemas\InventoryMovementInfolist;
 use AIArmada\FilamentInventory\Resources\InventoryMovementResource\Tables\InventoryMovementsTable;
-use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -22,7 +22,13 @@ use UnitEnum;
 
 final class InventoryMovementResource extends Resource
 {
-    protected static ?string $model = InventoryMovement::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(StockApi::class)->inventoryMovementModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'fromLocation.owner';
 
@@ -37,11 +43,11 @@ final class InventoryMovementResource extends Resource
     protected static ?string $pluralModelLabel = 'Movements';
 
     /**
-     * @return Builder<InventoryMovement>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<InventoryMovement> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery()->with(['fromLocation', 'toLocation']);
 
         return InventoryOwnerScope::applyToMovementQuery($query);
@@ -54,7 +60,9 @@ final class InventoryMovementResource extends Resource
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof InventoryMovement
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canView($record)
             && OwnerUiScope::canAccessRecord($record);
     }
@@ -66,14 +74,18 @@ final class InventoryMovementResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof InventoryMovement
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canEdit($record)
             && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return $record instanceof InventoryMovement
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canDelete($record)
             && OwnerUiScope::canMutateRecord($record);
     }

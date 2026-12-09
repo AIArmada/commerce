@@ -13,7 +13,7 @@ use AIArmada\FilamentInventory\Resources\InventoryLocationResource\Pages\ViewInv
 use AIArmada\FilamentInventory\Resources\InventoryLocationResource\Schemas\InventoryLocationForm;
 use AIArmada\FilamentInventory\Resources\InventoryLocationResource\Schemas\InventoryLocationInfolist;
 use AIArmada\FilamentInventory\Resources\InventoryLocationResource\Tables\InventoryLocationsTable;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -26,7 +26,13 @@ use UnitEnum;
 
 final class InventoryLocationResource extends Resource
 {
-    protected static ?string $model = InventoryLocation::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(StockApi::class)->inventoryLocationModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -41,11 +47,11 @@ final class InventoryLocationResource extends Resource
     protected static ?string $pluralModelLabel = 'Locations';
 
     /**
-     * @return Builder<InventoryLocation>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<InventoryLocation> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return InventoryOwnerScope::applyToLocationQuery($query);
@@ -66,7 +72,9 @@ final class InventoryLocationResource extends Resource
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof InventoryLocation
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canView($record)
             && OwnerUiScope::canAccessRecord($record);
     }
@@ -78,14 +86,18 @@ final class InventoryLocationResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof InventoryLocation
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canEdit($record)
             && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return $record instanceof InventoryLocation
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canDelete($record)
             && OwnerUiScope::canMutateRecord($record);
     }
@@ -128,10 +140,10 @@ final class InventoryLocationResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $count = OwnerCache::remember(
-            OwnerUiScope::resolveOwner(InventoryLocation::class),
+            OwnerUiScope::resolveOwner(static::getModel()),
             'filament-inventory.nav-badge.location-active',
             30,
-            fn (): int => self::getEloquentQuery()->active()->count()
+            fn (): int => self::getEloquentQuery()->where('is_active', true)->count()
         );
 
         return $count > 0 ? (string) $count : null;

@@ -9,16 +9,13 @@ use AIArmada\FilamentInventory\Policies\InventoryAllocationPolicy;
 use AIArmada\FilamentInventory\Policies\InventoryLevelPolicy;
 use AIArmada\FilamentInventory\Policies\InventoryReorderSuggestionPolicy;
 use AIArmada\FilamentInventory\Queries\InventoryStatsAggregator;
+use AIArmada\FilamentInventory\Resources\InventoryAllocationResource;
+use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
+use AIArmada\FilamentInventory\Resources\InventoryLocationResource;
 use AIArmada\FilamentInventory\Widgets\InventoryStatsWidget;
 use AIArmada\FilamentInventory\Widgets\LowInventoryAlertsWidget;
-use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
-use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
-use AIArmada\Inventory\Features\Stock\Events\InventoryAdjusted;
-use AIArmada\Inventory\Features\Stock\Events\InventoryReceived;
-use AIArmada\Inventory\Features\Stock\Events\InventoryShipped;
-use AIArmada\Inventory\Features\Stock\Events\InventoryTransferred;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Replenishment\Api\ReplenishmentApi;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -45,31 +42,29 @@ final class FilamentInventoryServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        Gate::policy(InventoryLevel::class, InventoryLevelPolicy::class);
-        Gate::policy(InventoryAllocation::class, InventoryAllocationPolicy::class);
-        Gate::policy(InventoryReorderSuggestion::class, InventoryReorderSuggestionPolicy::class);
+        Gate::policy(InventoryLevelResource::getModel(), InventoryLevelPolicy::class);
+        Gate::policy(InventoryAllocationResource::getModel(), InventoryAllocationPolicy::class);
+        Gate::policy(app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass(), InventoryReorderSuggestionPolicy::class);
 
-        foreach ([
-            InventoryAdjusted::class,
-            InventoryReceived::class,
-            InventoryShipped::class,
-            InventoryTransferred::class,
-        ] as $event) {
+        foreach (app(StockApi::class)->stockEventClasses() as $event) {
             Event::listen($event, static function (): void {
                 app(InventoryStatsCache::class)->clearCache();
             });
         }
 
-        InventoryLevel::saved(static function (): void {
+        $levelModel = InventoryLevelResource::getModel();
+        $levelModel::saved(static function (): void {
             app(InventoryStatsCache::class)->clearCache();
         });
-        InventoryLevel::deleted(static function (): void {
+        $levelModel::deleted(static function (): void {
             app(InventoryStatsCache::class)->clearCache();
         });
-        InventoryLocation::saved(static function (): void {
+
+        $locationModel = InventoryLocationResource::getModel();
+        $locationModel::saved(static function (): void {
             app(InventoryStatsCache::class)->clearCache();
         });
-        InventoryLocation::deleted(static function (): void {
+        $locationModel::deleted(static function (): void {
             app(InventoryStatsCache::class)->clearCache();
         });
 

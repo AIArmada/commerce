@@ -6,7 +6,7 @@ namespace AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Pages
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentInventory\Resources\InventoryAllocationResource;
-use AIArmada\Inventory\Features\Reservations\Facades\InventoryAllocation;
+use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -27,7 +27,7 @@ final class ListInventoryAllocations extends ListRecords
                 ->modalHeading('Cleanup Expired Allocations')
                 ->modalDescription('This will release all expired allocations and restore stock to available inventory.')
                 ->action(function (): void {
-                    $count = InventoryAllocation::cleanupExpired();
+                    $count = app(ReservationsApi::class)->cleanupExpiredAllocations();
 
                     if ($count > 0) {
                         $this->sendSuccessNotification("Released {$count} expired allocations.");

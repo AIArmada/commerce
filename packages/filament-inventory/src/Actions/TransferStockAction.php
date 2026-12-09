@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Actions;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -37,18 +35,9 @@ final readonly class TransferStockAction
                             ->label('From Location')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(function (string $search): array {
-                                $query = InventoryOwnerScope::forMutation(InventoryLocation::query());
-                                LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
-
-                                return $query
-                                    ->orderBy('name')
-                                    ->limit(50)
-                                    ->pluck('name', 'id')
-                                    ->all();
-                            })
+                            ->getSearchResultsUsing(fn (string $search): array => app(StockApi::class)->searchLocations($search))
                             ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) && Str::isUuid($value)
-                                ? InventoryOwnerScope::forMutation(InventoryLocation::query())->whereKey($value)->value('name')
+                                ? app(StockApi::class)->locationNameForMutation($value)
                                 : null)
                             ->live()
                             ->afterStateUpdated(fn (callable $set) => $set('to_location_id', null)),
@@ -58,18 +47,15 @@ final readonly class TransferStockAction
                             ->required()
                             ->searchable()
                             ->getSearchResultsUsing(function (string $search, callable $get): array {
-                                $query = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                                    ->when(is_string($get('from_location_id')) && Str::isUuid($get('from_location_id')), fn ($query) => $query->whereNot('id', $get('from_location_id')));
-                                LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
+                                $fromLocationId = $get('from_location_id');
 
-                                return $query
-                                    ->orderBy('name')
-                                    ->limit(50)
-                                    ->pluck('name', 'id')
-                                    ->all();
+                                return app(StockApi::class)->searchLocations(
+                                    $search,
+                                    is_string($fromLocationId) && Str::isUuid($fromLocationId) ? $fromLocationId : null,
+                                );
                             })
                             ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) && Str::isUuid($value)
-                                ? InventoryOwnerScope::forMutation(InventoryLocation::query())->whereKey($value)->value('name')
+                                ? app(StockApi::class)->locationNameForMutation($value)
                                 : null),
 
                         TextInput::make('quantity')
@@ -109,9 +95,7 @@ final readonly class TransferStockAction
                 }
 
                 if (InventoryOwnerScope::isEnabled()) {
-                    $allowedLocationCount = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                        ->whereKey([$fromLocationId, $toLocationId])
-                        ->count();
+                    $allowedLocationCount = app(StockApi::class)->countWritableLocations([$fromLocationId, $toLocationId]);
 
                     if ($allowedLocationCount !== 2) {
                         Notification::make()
@@ -125,8 +109,9 @@ final readonly class TransferStockAction
                 }
 
                 try {
-                    $movement = app(InventoryService::class)->transfer(
-                        model: $record,
+                    app(StockApi::class)->transferStock(
+                        inventoryableType: $record->getMorphClass(),
+                        inventoryableId: (string) $record->getKey(),
                         fromLocationId: $fromLocationId,
                         toLocationId: $toLocationId,
                         quantity: (int) $data['quantity'],
@@ -134,17 +119,12 @@ final readonly class TransferStockAction
                         userId: filament()->auth()->id() === null ? null : (string) filament()->auth()->id(),
                     );
 
-                    $fromLocation = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                        ->whereKey($fromLocationId)
-                        ->first();
-
-                    $toLocation = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                        ->whereKey($toLocationId)
-                        ->first();
+                    $fromLocationName = app(StockApi::class)->locationNameForMutation($fromLocationId);
+                    $toLocationName = app(StockApi::class)->locationNameForMutation($toLocationId);
 
                     Notification::make()
                         ->title('Stock Transferred')
-                        ->body("Transferred {$data['quantity']} units from {$fromLocation?->name} to {$toLocation?->name}.")
+                        ->body("Transferred {$data['quantity']} units from {$fromLocationName} to {$toLocationName}.")
                         ->success()
                         ->send();
                 } catch (InvalidArgumentException $e) {

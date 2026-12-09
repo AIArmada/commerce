@@ -6,8 +6,7 @@ namespace AIArmada\FilamentInventory\Resources\InventoryBatchResource\Pages;
 
 use AIArmada\FilamentInventory\Actions\DeleteTraceabilityAction;
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource;
-use AIArmada\Inventory\Features\Traceability\Actions\UpdateTraceabilityDetails;
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
+use AIArmada\Inventory\Features\Traceability\Api\TraceabilityApi;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -15,11 +14,15 @@ final class EditInventoryBatch extends EditRecord
 {
     protected static string $resource = InventoryBatchResource::class;
 
-    protected function handleRecordUpdate(Model $record, array $data): InventoryBatch
+    protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        abort_unless($record instanceof InventoryBatch, 404);
+        $modelClass = static::getResource()::getModel();
 
-        return app(UpdateTraceabilityDetails::class)->batch($record, $data);
+        abort_unless($record instanceof $modelClass, 404);
+
+        app(TraceabilityApi::class)->updateBatch((string) $record->getKey(), $data);
+
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array

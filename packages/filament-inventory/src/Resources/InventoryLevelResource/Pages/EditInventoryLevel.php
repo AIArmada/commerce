@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Resources\InventoryLevelResource\Pages;
 
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
-use AIArmada\Inventory\Features\Stock\Actions\UpdateInventoryLevel;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
@@ -16,14 +15,18 @@ final class EditInventoryLevel extends EditRecord
 {
     protected static string $resource = InventoryLevelResource::class;
 
-    protected function handleRecordUpdate(Model $record, array $data): InventoryLevel
+    protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        abort_unless($record instanceof InventoryLevel, 404);
+        $modelClass = static::getResource()::getModel();
+
+        abort_unless($record instanceof $modelClass, 404);
 
         try {
-            return app(UpdateInventoryLevel::class)->execute($record, $data);
+            app(StockApi::class)->updateLevel((string) $record->getKey(), $data);
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['data.quantity_on_hand' => $exception->getMessage()]);
         }
+
+        return $record->refresh();
     }
 }

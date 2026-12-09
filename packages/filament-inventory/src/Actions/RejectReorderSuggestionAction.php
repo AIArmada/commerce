@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Actions;
 
-use AIArmada\Inventory\Features\Replenishment\Actions\RejectReorderSuggestion;
-use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
-use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Features\Replenishment\Api\ReplenishmentApi;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class RejectReorderSuggestionAction
 {
@@ -20,8 +19,8 @@ final readonly class RejectReorderSuggestionAction
             ->color('danger')
             ->requiresConfirmation()
             ->authorize('update')
-            ->action(function (InventoryReorderSuggestion $record): void {
-                if (! InventoryOwnerScope::forMutation(InventoryReorderSuggestion::query())->whereKey($record->getKey())->exists()) {
+            ->action(function (Model $record): void {
+                if (! app(ReplenishmentApi::class)->isReorderSuggestionWritable((string) $record->getKey())) {
                     Notification::make()
                         ->title('Not allowed')
                         ->body('This record is not writable in the current owner context.')
@@ -31,7 +30,7 @@ final readonly class RejectReorderSuggestionAction
                     return;
                 }
 
-                $rejected = RejectReorderSuggestion::run($record);
+                $rejected = app(ReplenishmentApi::class)->rejectReorderSuggestion((string) $record->getKey());
 
                 if (! $rejected) {
                     Notification::make()

@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentInventory\Persistence\InventoryStatsCache;
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
 use AIArmada\Inventory\Enums\CostingMethod;
-use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
+use AIArmada\Inventory\Features\Valuation\Api\ValuationApi;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -26,13 +26,13 @@ final class InventoryValuationWidget extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $valuationService = app(ValuationService::class);
+        $valuationService = app(ValuationApi::class);
         $method = CostingMethod::tryFrom(config('filament-inventory.defaults.costing_method', 'fifo'))
             ?? CostingMethod::Fifo;
 
         $valuation = app(InventoryStatsCache::class)->remember(
             'valuation_' . $method->value,
-            fn (): array => $valuationService->getTotalValuation($method),
+            fn (): array => $valuationService->totalValuation($method->value),
         );
 
         $currency = config('inventory.defaults.currency', 'MYR');

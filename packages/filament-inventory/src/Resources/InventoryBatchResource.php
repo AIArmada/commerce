@@ -13,9 +13,11 @@ use AIArmada\FilamentInventory\Resources\InventoryBatchResource\Pages\ViewInvent
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource\Schemas\InventoryBatchForm;
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource\Schemas\InventoryBatchInfolist;
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource\Tables\InventoryBatchesTable;
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
+use AIArmada\Inventory\Enums\BatchStatus;
+use AIArmada\Inventory\Features\Traceability\Api\TraceabilityApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use BackedEnum;
+use Carbon\CarbonImmutable;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -26,7 +28,13 @@ use UnitEnum;
 
 final class InventoryBatchResource extends Resource
 {
-    protected static ?string $model = InventoryBatch::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TraceabilityApi::class)->inventoryBatchModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'location.owner';
 
@@ -41,11 +49,11 @@ final class InventoryBatchResource extends Resource
     protected static ?string $pluralModelLabel = 'Batches';
 
     /**
-     * @return Builder<InventoryBatch>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<InventoryBatch> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return InventoryOwnerScope::applyToLocationQuery(
@@ -60,7 +68,9 @@ final class InventoryBatchResource extends Resource
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof InventoryBatch
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canView($record)
             && OwnerUiScope::canAccessRecord($record);
     }
@@ -72,14 +82,18 @@ final class InventoryBatchResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof InventoryBatch
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canEdit($record)
             && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return $record instanceof InventoryBatch
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass
             && parent::canDelete($record)
             && OwnerUiScope::canMutateRecord($record);
     }
@@ -122,10 +136,20 @@ final class InventoryBatchResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $count = OwnerCache::remember(
-            OwnerUiScope::resolveOwner(InventoryBatch::class),
+            OwnerUiScope::resolveOwner(static::getModel()),
             'filament-inventory.nav-badge.batch-expiring',
             30,
-            fn (): int => self::getEloquentQuery()->allocatable()->expiringSoon(30)->count()
+            fn (): int => self::getEloquentQuery()
+                ->where('status', BatchStatus::Active->value)
+                ->where(function (Builder $query): void {
+                    $query->whereNull('expires_at')
+                        ->orWhere('expires_at', '>', CarbonImmutable::now());
+                })
+                ->whereRaw('(quantity_on_hand - quantity_reserved) > 0')
+                ->whereNotNull('expires_at')
+                ->where('expires_at', '>', $now = CarbonImmutable::now())
+                ->where('expires_at', '<=', $now->addDays(30))
+                ->count()
         );
 
         return $count > 0 ? (string) $count : null;

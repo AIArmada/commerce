@@ -6,7 +6,6 @@ namespace AIArmada\FilamentInventory\Resources\InventoryLevelResource\Tables;
 
 use AIArmada\FilamentInventory\Actions\DeleteInventoryLevelBulkAction;
 use AIArmada\Inventory\Data\AllocationStrategy;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
@@ -58,10 +57,10 @@ final class InventoryLevelsTable
 
                 TextColumn::make('available')
                     ->label('Available')
-                    ->state(fn (InventoryLevel $record): int => $record->available)
+                    ->state(fn ($record): int => $record->available)
                     ->numeric()
                     ->alignCenter()
-                    ->color(fn (int $state, InventoryLevel $record): string => match (true) {
+                    ->color(fn (int $state, $record): string => match (true) {
                         $state <= 0 => 'danger',
                         $state <= $record->reorder_point => 'warning',
                         default => 'success',

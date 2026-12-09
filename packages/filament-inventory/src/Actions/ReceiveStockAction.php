@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Actions;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
-use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -38,19 +35,8 @@ final readonly class ReceiveStockAction
                             ->label('Receiving Location')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(function (string $search): array {
-                                $query = InventoryOwnerScope::forMutation(InventoryLocation::query());
-                                LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
-
-                                return $query
-                                    ->orderBy('name')
-                                    ->limit(50)
-                                    ->pluck('name', 'id')
-                                    ->all();
-                            })
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => InventoryOwnerScope::forMutation(InventoryLocation::query())
-                                ->whereKey($value)
-                                ->value('name')),
+                            ->getSearchResultsUsing(fn (string $search): array => app(StockApi::class)->searchLocations($search))
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => app(StockApi::class)->locationNameForMutation(is_scalar($value) ? (string) $value : null)),
 
                         TextInput::make('quantity')
                             ->label('Quantity Received')
@@ -83,9 +69,7 @@ final readonly class ReceiveStockAction
             ->action(function (Model $record, array $data): void {
                 $locationId = (string) $data['location_id'];
 
-                $isAllowed = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                    ->whereKey($locationId)
-                    ->exists();
+                $isAllowed = app(StockApi::class)->locationExistsForMutation($locationId);
 
                 if (! $isAllowed) {
                     Notification::make()
@@ -106,14 +90,15 @@ final readonly class ReceiveStockAction
                     $reason = implode(' - ', $parts);
                 }
 
-                app(InventoryService::class)->receive(
-                    model: $record,
+                app(StockApi::class)->receiveStock(
+                    inventoryableType: $record->getMorphClass(),
+                    inventoryableId: (string) $record->getKey(),
                     locationId: $locationId,
                     quantity: (int) $data['quantity'],
                     reason: $reason,
                     note: $data['notes'] ?? null,
                     userId: Auth::id() === null ? null : (string) Auth::id(),
-                    occurredAt: isset($data['received_at']) ? CarbonImmutable::parse($data['received_at']) : null,
+                    occurredAt: isset($data['received_at']) ? CarbonImmutable::parse($data['received_at'])->toIso8601String() : null,
                 );
 
                 Notification::make()

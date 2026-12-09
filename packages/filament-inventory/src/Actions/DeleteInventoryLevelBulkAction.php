@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Actions;
 
-use AIArmada\Inventory\Features\Stock\Actions\DeleteInventoryLevel;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use Filament\Actions\DeleteBulkAction;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
 use Throwable;
@@ -17,13 +17,13 @@ final readonly class DeleteInventoryLevelBulkAction
     {
         return DeleteBulkAction::make($name)
             ->authorizeIndividualRecords('delete')
-            ->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records, DeleteInventoryLevel $deleteLevel): void {
+            ->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
                 $reported = false;
 
                 foreach ($records as $record) {
                     try {
-                        if (! $record instanceof InventoryLevel
-                            || ! $deleteLevel->execute($record)) {
+                        if (! $record instanceof Model
+                            || ! app(StockApi::class)->deleteLevel((string) $record->getKey())) {
                             $action->reportBulkProcessingFailure();
                         }
                     } catch (Throwable $exception) {

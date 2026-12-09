@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Resources\InventoryLocationResource\Tables;
 
 use AIArmada\FilamentInventory\Actions\DeleteInventoryLocationBulkAction;
-use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -17,6 +16,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class InventoryLocationsTable
 {
@@ -87,7 +87,7 @@ final class InventoryLocationsTable
                     ->icon(Heroicon::OutlinedPencil),
 
                 DeleteAction::make()
-                    ->using(fn (InventoryLocation $record): bool => app(SaveInventoryLocation::class)->delete($record))
+                    ->using(fn (Model $record): bool => app(StockApi::class)->deleteLocation((string) $record->getKey()))
                     ->icon(Heroicon::OutlinedTrash)
                     ->requiresConfirmation(),
             ])

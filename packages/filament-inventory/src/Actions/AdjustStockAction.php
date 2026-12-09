@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Actions;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
-use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -36,19 +33,8 @@ final readonly class AdjustStockAction
                             ->label('Location')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(function (string $search): array {
-                                $query = InventoryOwnerScope::forMutation(InventoryLocation::query());
-                                LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
-
-                                return $query
-                                    ->orderBy('name')
-                                    ->limit(50)
-                                    ->pluck('name', 'id')
-                                    ->all();
-                            })
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => InventoryOwnerScope::forMutation(InventoryLocation::query())
-                                ->whereKey($value)
-                                ->value('name')),
+                            ->getSearchResultsUsing(fn (string $search): array => app(StockApi::class)->searchLocations($search))
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => app(StockApi::class)->locationNameForMutation(is_scalar($value) ? (string) $value : null)),
 
                         TextInput::make('new_quantity')
                             ->label('New Quantity')
@@ -81,9 +67,7 @@ final readonly class AdjustStockAction
             ->action(function (Model $record, array $data): void {
                 $locationId = (string) $data['location_id'];
 
-                $isAllowed = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                    ->whereKey($locationId)
-                    ->exists();
+                $isAllowed = app(StockApi::class)->locationExistsForMutation($locationId);
 
                 if (! $isAllowed) {
                     Notification::make()
@@ -95,8 +79,9 @@ final readonly class AdjustStockAction
                     return;
                 }
 
-                $movement = app(InventoryService::class)->adjust(
-                    model: $record,
+                $movement = app(StockApi::class)->adjustStock(
+                    inventoryableType: $record->getMorphClass(),
+                    inventoryableId: (string) $record->getKey(),
                     locationId: $locationId,
                     newQuantity: (int) $data['new_quantity'],
                     reason: $data['reason'],

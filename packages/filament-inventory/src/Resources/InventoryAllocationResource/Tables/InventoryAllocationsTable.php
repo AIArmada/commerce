@@ -7,8 +7,7 @@ namespace AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Table
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentInventory\Actions\ReleaseAllocationAction;
-use AIArmada\Inventory\Features\Reservations\Facades\InventoryAllocation as InventoryAllocationFacade;
-use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
+use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Filament\Actions\BulkAction;
@@ -22,6 +21,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 final class InventoryAllocationsTable
@@ -72,11 +72,11 @@ final class InventoryAllocationsTable
                     ->label('Expires')
                     ->dateTime()
                     ->sortable()
-                    ->color(fn (InventoryAllocation $record): string => $record->isExpired() ? 'danger' : 'success'),
+                    ->color(fn ($record): string => $record->isExpired() ? 'danger' : 'success'),
 
                 TextColumn::make('status')
                     ->label('Status')
-                    ->state(fn (InventoryAllocation $record): string => $record->isExpired() ? 'Expired' : 'Active')
+                    ->state(fn ($record): string => $record->isExpired() ? 'Expired' : 'Active')
                     ->badge()
                     ->color(fn (string $state): string => $state === 'Expired' ? 'danger' : 'success'),
             ])
@@ -126,7 +126,7 @@ final class InventoryAllocationsTable
                         ->icon(Heroicon::OutlinedArrowUturnLeft)
                         ->color('danger')
                         ->authorize(fn (): bool => FilamentPermission::hasAbility('inventory-allocation.update'))
-                        ->authorizeIndividualRecords(fn (InventoryAllocation $record): bool => OwnerUiScope::canMutateRecord($record))
+                        ->authorizeIndividualRecords(fn (Model $record): bool => OwnerUiScope::canMutateRecord($record))
                         ->requiresConfirmation()
                         ->modalHeading('Release Selected Allocations')
                         ->modalDescription('This will release all selected allocations back to available stock.')
@@ -135,9 +135,8 @@ final class InventoryAllocationsTable
                             $count = $records->count();
 
                             DB::transaction(function () use ($records, &$totalReleased): void {
-                                /** @var InventoryAllocation $record */
                                 foreach ($records as $record) {
-                                    $totalReleased += InventoryAllocationFacade::releaseAllocation($record);
+                                    $totalReleased += app(ReservationsApi::class)->releaseAllocation((string) $record->getKey());
                                 }
                             });
 

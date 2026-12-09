@@ -12,7 +12,7 @@ use AIArmada\FilamentInventory\Resources\InventoryLevelResource\Pages\ViewInvent
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource\Schemas\InventoryLevelForm;
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource\Schemas\InventoryLevelInfolist;
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource\Tables\InventoryLevelsTable;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -20,11 +20,18 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class InventoryLevelResource extends Resource
 {
-    protected static ?string $model = InventoryLevel::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(StockApi::class)->inventoryLevelModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'location.owner';
 
@@ -39,11 +46,11 @@ final class InventoryLevelResource extends Resource
     protected static ?string $pluralModelLabel = 'Stock Levels';
 
     /**
-     * @return Builder<InventoryLevel>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<InventoryLevel> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return InventoryOwnerScope::applyToLocationQuery(
@@ -83,7 +90,7 @@ final class InventoryLevelResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $lowStockCount = OwnerCache::remember(
-            OwnerUiScope::resolveOwner(InventoryLevel::class),
+            OwnerUiScope::resolveOwner(static::getModel()),
             'filament-inventory.nav-badge.level-low-stock',
             30,
             fn (): int => self::getEloquentQuery()
