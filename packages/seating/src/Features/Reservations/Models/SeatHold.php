@@ -7,7 +7,7 @@ namespace AIArmada\Seating\Features\Reservations\Models;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Database\Factories\SeatHoldFactory;
-use AIArmada\Seating\Platform\ModelResolver;
+use AIArmada\Seating\Features\Maps\Models\Seat;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -54,7 +54,7 @@ class SeatHold extends Model
                 throw new InvalidArgumentException('Held-by type and id must both be present or both be null.');
             }
 
-            if (! ModelResolver::seatClass()::query()->whereKey($hold->seat_id)->exists()) {
+            if (! Seat::query()->whereKey($hold->seat_id)->exists()) {
                 throw new InvalidArgumentException('The hold references a seat that does not exist in the current scope.');
             }
         });
@@ -63,6 +63,8 @@ class SeatHold extends Model
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    protected $table = 'seat_holds';
 
     protected $fillable = [
         'held_by_type',
@@ -73,11 +75,6 @@ class SeatHold extends Model
         'converted_at',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('seating.database.tables.seat_holds', 'seat_holds');
-    }
 
     protected function casts(): array
     {
@@ -93,10 +90,10 @@ class SeatHold extends Model
         return $this->expires_at?->lessThanOrEqualTo(CarbonImmutable::now()) ?? false;
     }
 
-    /** @return BelongsTo<Model, $this> */
+    /** @return BelongsTo<Seat, $this> */
     public function seat(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::seatClass(), 'seat_id');
+        return $this->belongsTo(Seat::class, 'seat_id');
     }
 
     public function isConverted(): bool

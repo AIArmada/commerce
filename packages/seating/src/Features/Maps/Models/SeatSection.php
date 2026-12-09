@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Database\Factories\SeatSectionFactory;
 use AIArmada\Seating\Features\Maps\Actions\DeleteSeatSectionDependents;
-use AIArmada\Seating\Platform\ModelResolver;
+use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -56,6 +56,8 @@ class SeatSection extends Model
         'sort_order' => 0,
     ];
 
+    protected $table = 'seat_sections';
+
     protected $fillable = [
         'seat_map_id',
         'name',
@@ -65,11 +67,6 @@ class SeatSection extends Model
         'color',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('seating.database.tables.seat_sections', 'seat_sections');
-    }
 
     protected function casts(): array
     {
@@ -92,9 +89,9 @@ class SeatSection extends Model
         return $this->hasMany(Seat::class, 'seat_section_id');
     }
 
-    /** @return HasMany<Model, $this> */
+    /** @return HasMany<SeatAllocation, $this> */
     public function allocations(): HasMany
     {
-        return $this->hasMany(ModelResolver::seatAllocationClass(), 'seat_section_id');
+        return $this->hasMany(SeatAllocation::class, 'seat_section_id');
     }
 }

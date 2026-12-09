@@ -9,9 +9,9 @@ use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Seating\Data\SeatSnapshot;
 use AIArmada\Seating\Exceptions\InsufficientSeatsException;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
+use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
-use AIArmada\Seating\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -58,7 +58,7 @@ final readonly class EnsureSeatHoldAction
             $map = $this->maps->lockActiveMap($mapId);
 
             if ($map === null) {
-                throw (new ModelNotFoundException)->setModel(ModelResolver::seatMapClass(), [$mapId]);
+                throw (new ModelNotFoundException)->setModel(SeatMap::class, [$mapId]);
             }
 
             $ttlMinutes = max(1, (int) config('seating.holds.ttl_minutes', 15));

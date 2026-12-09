@@ -9,16 +9,6 @@ Published to `config/seating.php`.
 Keys from `config/seating.php`:
 
 ```php
-'database' => [
-    'tables' => [
-        'seat_maps' => env('SEATING_TABLE_SEAT_MAPS', 'seat_maps'),
-        'seat_sections' => env('SEATING_TABLE_SEAT_SECTIONS', 'seat_sections'),
-        'seats' => env('SEATING_TABLE_SEATS', 'seats'),
-        'seat_holds' => env('SEATING_TABLE_SEAT_HOLDS', 'seat_holds'),
-        'seat_allocations' => env('SEATING_TABLE_SEAT_ALLOCATIONS', 'seat_allocations'),
-    ],
-],
-
 'holds' => [
     'ttl_minutes' => (int) env('SEATING_HOLD_TTL_MINUTES', 15),
 ],
@@ -34,9 +24,7 @@ Keys from `config/seating.php`:
 ],
 ```
 
-## `models`
-
-`seating.models` maps the seat-map, section, seat, hold, and allocation model classes used by cross-feature relations and feature APIs. The service provider binds the package defaults; override a value only when replacing that model with a compatible subclass.
+The package owns five fixed logical tables: `seat_maps`, `seat_sections`, `seats`, `seat_holds`, and `seat_allocations`. Configure physical prefixes on the Laravel database connection.
 
 ## `holds.ttl_minutes`
 

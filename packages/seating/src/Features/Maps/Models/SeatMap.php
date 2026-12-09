@@ -57,6 +57,8 @@ class SeatMap extends Model
         'status' => 'active',
     ];
 
+    protected $table = 'seat_maps';
+
     protected $fillable = [
         'seatable_type',
         'seatable_id',
@@ -66,11 +68,6 @@ class SeatMap extends Model
         'status',
         'layout_metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('seating.database.tables.seat_maps', 'seat_maps');
-    }
 
     protected function casts(): array
     {

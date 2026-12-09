@@ -10,7 +10,8 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Database\Factories\SeatFactory;
 use AIArmada\Seating\Enums\SeatStatus;
 use AIArmada\Seating\Features\Maps\Actions\GuardSeatDeletion;
-use AIArmada\Seating\Platform\ModelResolver;
+use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
+use AIArmada\Seating\Features\Reservations\Models\SeatHold;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -60,6 +61,8 @@ class Seat extends Model
         'status' => SeatStatus::Available,
     ];
 
+    protected $table = 'seats';
+
     protected $fillable = [
         'seat_section_id',
         'row_label',
@@ -70,11 +73,6 @@ class Seat extends Model
         'status',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('seating.database.tables.seats', 'seats');
-    }
 
     protected function casts(): array
     {
@@ -97,22 +95,22 @@ class Seat extends Model
         return $this->belongsTo(SeatSection::class, 'seat_section_id');
     }
 
-    /** @return HasMany<Model, $this> */
+    /** @return HasMany<SeatHold, $this> */
     public function holds(): HasMany
     {
-        return $this->hasMany(ModelResolver::seatHoldClass(), 'seat_id');
+        return $this->hasMany(SeatHold::class, 'seat_id');
     }
 
-    /** @return HasMany<Model, $this> */
+    /** @return HasMany<SeatAllocation, $this> */
     public function allocations(): HasMany
     {
-        return $this->hasMany(ModelResolver::seatAllocationClass(), 'seat_id');
+        return $this->hasMany(SeatAllocation::class, 'seat_id');
     }
 
-    /** @return HasOne<Model, $this> */
+    /** @return HasOne<SeatAllocation, $this> */
     public function activeAllocation(): HasOne
     {
-        return $this->hasOne(ModelResolver::seatAllocationClass(), 'seat_id')
+        return $this->hasOne(SeatAllocation::class, 'seat_id')
             ->where('status', 'active');
     }
 

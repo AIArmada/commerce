@@ -11,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('seating.database.tables.seats', 'seats'), function (Blueprint $table): void {
+        Schema::create('seats', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->uuid('seat_section_id')->index();

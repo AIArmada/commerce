@@ -7,8 +7,8 @@ namespace AIArmada\Seating\Features\Reservations\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Seating\Exceptions\SectionCapacityExceededException;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
+use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
-use AIArmada\Seating\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
@@ -28,7 +28,7 @@ final readonly class EnsureSectionAllocationAction
             $section = $this->maps->lockSection($sectionId);
 
             if ($section === null) {
-                throw (new ModelNotFoundException)->setModel(ModelResolver::seatSectionClass(), [$sectionId]);
+                throw (new ModelNotFoundException)->setModel(SeatSection::class, [$sectionId]);
             }
 
             $activeCount = SeatAllocation::query()

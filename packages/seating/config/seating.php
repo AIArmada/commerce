@@ -3,25 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'database' => [
-        'tables' => [
-            'seat_maps' => env('SEATING_TABLE_SEAT_MAPS', 'seat_maps'),
-            'seat_sections' => env('SEATING_TABLE_SEAT_SECTIONS', 'seat_sections'),
-            'seats' => env('SEATING_TABLE_SEATS', 'seats'),
-            'seat_holds' => env('SEATING_TABLE_SEAT_HOLDS', 'seat_holds'),
-            'seat_allocations' => env('SEATING_TABLE_SEAT_ALLOCATIONS', 'seat_allocations'),
-        ],
-
-    ],
-
-    'models' => [
-        'seat_map' => null,
-        'seat_section' => null,
-        'seat' => null,
-        'seat_hold' => null,
-        'seat_allocation' => null,
-    ],
-
     'holds' => [
         'ttl_minutes' => (int) env('SEATING_HOLD_TTL_MINUTES', 15),
     ],

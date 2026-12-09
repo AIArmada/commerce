@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('seating.database.tables.seat_sections', 'seat_sections'), function (Blueprint $table): void {
+        Schema::create('seat_sections', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->uuid('seat_map_id')->index();

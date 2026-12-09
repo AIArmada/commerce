@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('seating.database.tables.seat_allocations', 'seat_allocations');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('seat_allocations', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->uuid('seat_id')->nullable();
@@ -42,7 +40,7 @@ return new class extends Migration
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s = \'active\'',
             $grammar->wrap('seating_allocations_active_seat_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('seat_allocations'),
             $grammar->wrap('seat_id'),
             $grammar->wrap('status'),
         ));
