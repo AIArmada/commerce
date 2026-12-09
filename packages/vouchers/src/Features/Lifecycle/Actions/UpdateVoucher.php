@@ -18,12 +18,12 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class UpdateVoucher implements VoucherUpdater
+final readonly class UpdateVoucher implements VoucherUpdater
 {
     use AsAction;
     use NormalizesVoucherCodes;
 
-    public function __construct(private readonly VoucherInputValidator $validator) {}
+    public function __construct(private VoucherInputValidator $validator) {}
 
     /** @param array<string, mixed> $data */
     public function handle(string $voucherId, array $data): VoucherData

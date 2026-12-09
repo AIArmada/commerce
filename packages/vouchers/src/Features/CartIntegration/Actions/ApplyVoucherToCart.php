@@ -19,7 +19,7 @@ use AIArmada\Vouchers\Support\VoucherRulesFactory;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
-final class ApplyVoucherToCart implements CartVoucherApplicator
+final readonly class ApplyVoucherToCart implements CartVoucherApplicator
 {
     use AsAction;
     use NormalizesVoucherCodes;

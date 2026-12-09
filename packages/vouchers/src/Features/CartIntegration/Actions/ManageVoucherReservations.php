@@ -14,9 +14,9 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 
-final class ManageVoucherReservations implements VoucherReservations
+final readonly class ManageVoucherReservations implements VoucherReservations
 {
-    public function __construct(private readonly VoucherCatalog $catalog) {}
+    public function __construct(private VoucherCatalog $catalog) {}
 
     public function reserve(string $code, string $sessionId, ?string $voucherId = null): void
     {

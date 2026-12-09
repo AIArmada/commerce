@@ -18,7 +18,7 @@ use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class ExpireVoucher implements VoucherExpiry
+final readonly class ExpireVoucher implements VoucherExpiry
 {
     use AsAction;
     use QueriesVouchers;

@@ -12,7 +12,7 @@ use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherRemoval;
 use AIArmada\Vouchers\Support\VoucherCartMetadata;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class RemoveVoucherFromCart implements CartVoucherRemoval
+final readonly class RemoveVoucherFromCart implements CartVoucherRemoval
 {
     use AsAction;
     use NormalizesVoucherCodes;

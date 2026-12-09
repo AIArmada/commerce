@@ -9,6 +9,9 @@ use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Events\VoucherRemoved;
 use AIArmada\Vouchers\Exceptions\InvalidVoucherException;
+use AIArmada\Vouchers\Features\CartIntegration\Actions\ApplyVoucherToCart;
+use AIArmada\Vouchers\Features\CartIntegration\Actions\RemoveVoucherFromCart;
+use AIArmada\Vouchers\Features\CartIntegration\Actions\ValidateVoucherCode;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartManagerWithVouchers;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher as VoucherModel;
 use AIArmada\Vouchers\Support\VoucherCartMetadata;
@@ -40,6 +43,30 @@ beforeEach(function (): void {
         'vouchers.validation.check_min_cart_value' => true,
         'vouchers.code.case_sensitive' => true,
     ]);
+});
+
+test('immutable cart voucher actions retain their native static run entry points', function (): void {
+    VoucherModel::create([
+        'name' => 'Native Action Voucher',
+        'code' => 'NATIVE10',
+        'type' => VoucherType::Fixed,
+        'value' => 10,
+        'currency' => 'MYR',
+        'status' => 'active',
+        'starts_at' => now()->subDay(),
+        'expires_at' => now()->addMonth(),
+    ]);
+
+    Cart::add('native-action-sku', 'Test Product', 100);
+    $cart = Cart::getCurrentCart();
+
+    expect(ValidateVoucherCode::run('NATIVE10', $cart)->isValid)->toBeTrue()
+        ->and(ApplyVoucherToCart::run($cart, 'NATIVE10'))->toBeInstanceOf(VoucherCondition::class)
+        ->and(Cart::hasVoucher('NATIVE10'))->toBeTrue();
+
+    RemoveVoucherFromCart::run($cart, 'NATIVE10');
+
+    expect(Cart::hasVoucher('NATIVE10'))->toBeFalse();
 });
 
 test('applying a voucher registers dynamic condition metadata', function (): void {

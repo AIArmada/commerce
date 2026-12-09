@@ -14,7 +14,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class RevokeVoucher implements VoucherRevocation
+final readonly class RevokeVoucher implements VoucherRevocation
 {
     use AsAction;
     use QueriesVouchers;

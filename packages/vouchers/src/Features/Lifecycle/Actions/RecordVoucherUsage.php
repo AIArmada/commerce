@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class RecordVoucherUsage implements VoucherUsageRecorder
+final readonly class RecordVoucherUsage implements VoucherUsageRecorder
 {
     use AsAction;
     use QueriesVouchers;

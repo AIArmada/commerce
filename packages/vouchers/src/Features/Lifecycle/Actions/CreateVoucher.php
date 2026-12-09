@@ -21,12 +21,12 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class CreateVoucher implements VoucherCreator
+final readonly class CreateVoucher implements VoucherCreator
 {
     use AsAction;
     use NormalizesVoucherCodes;
 
-    public function __construct(private readonly VoucherInputValidator $validator) {}
+    public function __construct(private VoucherInputValidator $validator) {}
 
     /**
      * Create a new voucher with the given data.

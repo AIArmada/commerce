@@ -20,11 +20,11 @@ use RuntimeException;
 /**
  * Add a voucher to the owner's wallet.
  */
-final class AddVoucherToWallet implements WalletClaim
+final readonly class AddVoucherToWallet implements WalletClaim
 {
     use AsAction;
 
-    public function __construct(private readonly VoucherCatalog $catalog) {}
+    public function __construct(private VoucherCatalog $catalog) {}
 
     /**
      * Add a voucher to the owner's wallet.
