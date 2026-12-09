@@ -467,7 +467,8 @@ jobs:
         run: vendor/bin/dune analyse
       - name: Report outstanding conformance
         if: failure()
-        run: echo 'Native Dune conformance remains outstanding under issue #116. This check reports its actual failure independently of substitution CI.' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo 'Native Dune conformance remains outstanding under issue #116. This check reports its actual failure independently of substitution CI.' >> "$GITHUB_STEP_SUMMARY"
 
   tests:
     name: Pest - Shard ${{ matrix.shard }}
