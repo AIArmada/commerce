@@ -15,13 +15,13 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class BatchCreateOccurrencesAction
+final readonly class BatchCreateOccurrencesAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly EnsureOccurrenceAction $ensureOccurrence,
-        private readonly EventTicketingDriver $ticketing,
+        private EnsureOccurrenceAction $ensureOccurrence,
+        private EventTicketingDriver $ticketing,
     ) {}
 
     /**

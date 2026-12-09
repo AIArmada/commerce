@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Actions\BatchCreateOccurrencesAction;
+use AIArmada\Events\Features\Catalog\Actions\SynchronizeEventContent;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use Carbon\CarbonImmutable;
 
@@ -11,7 +12,7 @@ it('uses template ticket codes for omitted and blank values while retaining expl
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
 
-        $created = app(BatchCreateOccurrencesAction::class)->handle(
+        $created = BatchCreateOccurrencesAction::run(
             $event,
             [
                 [
@@ -58,5 +59,19 @@ it('uses template ticket codes for omitted and blank values while retaining expl
         $codes = $created->map(fn ($occurrence): string => $occurrence->ticketTypes()->firstOrFail()->code)->all();
 
         expect($codes)->toBe(['vip-default', 'day-two-explicit', 'vip-default']);
+    });
+});
+
+it('keeps the native action run entry point for event content synchronization', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $event = Event::factory()->create();
+
+        SynchronizeEventContent::run($event, [
+            'title' => '  Updated   title  ',
+            'summary' => '<p>Updated summary</p>',
+        ]);
+
+        expect($event->fresh()->title)->toBe('Updated title')
+            ->and($event->fresh()->summary)->toBe('Updated summary');
     });
 });

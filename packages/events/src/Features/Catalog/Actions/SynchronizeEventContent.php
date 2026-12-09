@@ -9,12 +9,12 @@ use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class SynchronizeEventContent
+final readonly class SynchronizeEventContent
 {
     use AsAction;
 
     public function __construct(
-        private readonly EventContentNormalizer $contentNormalizer,
+        private EventContentNormalizer $contentNormalizer,
     ) {}
 
     /**
