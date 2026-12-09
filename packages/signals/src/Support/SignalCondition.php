@@ -8,9 +8,6 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use Illuminate\Database\Eloquent\Builder;
 use RuntimeException;
 
-/**
- * Canonical condition definition, in-memory matcher, and SQL compiler.
- */
 final class SignalCondition
 {
     /** @var list<string> */

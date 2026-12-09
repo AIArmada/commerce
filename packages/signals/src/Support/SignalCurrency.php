@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Support;
 
-/**
- * Single normalization point for Signals currency codes.
- *
- * Currency codes are stored uppercase and compared case-insensitively.
- * Missing or blank values fall back to the configured default currency.
- */
 final class SignalCurrency
 {
     public static function normalize(mixed $value): ?string

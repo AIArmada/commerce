@@ -10,13 +10,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use stdClass;
 
-/**
- * Shared currency-explicit revenue helpers for Signals reporting.
- *
- * Revenue is always presented either as a scalar amount together with the
- * reporting currency of a single tracked property, or as a map keyed by
- * currency when the scope spans multiple properties.
- */
 final class SignalReportRevenue
 {
     /**
@@ -76,12 +69,6 @@ final class SignalReportRevenue
             ->sum('revenue_minor');
     }
 
-    /**
-     * SQL aggregate summing event revenue only when the event currency
-     * matches its tracked property's reporting currency. Unexpected
-     * foreign-currency rows contribute zero instead of silently merging
-     * into the property total.
-     */
     public static function conditionalRevenueExpression(): IdentifierExpression
     {
         $tables = config('signals.database.tables', []);
