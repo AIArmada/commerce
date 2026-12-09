@@ -6,10 +6,9 @@ namespace AIArmada\Vouchers\Features\Lifecycle\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Vouchers\Features\Lifecycle\Actions\DeleteVoucher;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherLookupInvalidation;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
-use AIArmada\Vouchers\Features\Wallet\Api\DeletedVoucherWalletCleanup;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -90,15 +89,7 @@ abstract class VoucherDeletionModel extends Model
 
         $this->setKeysForSaveQuery($this->newModelQuery())->toBase()->delete();
 
-        $this->getConnection()
-            ->table((new VoucherUsage)->getTable())
-            ->where('voucher_id', $voucherId)
-            ->delete();
-
-        app(DeletedVoucherWalletCleanup::class)->purgeDeletedVoucher(
-            $voucherId,
-            $this->getConnection()->getName() ?? throw new LogicException('Voucher requires a named connection.'),
-        );
+        app(DeleteVoucher::class)->purgeDeletedReferences($voucherId, $this->getConnection());
 
         $this->exists = false;
     }

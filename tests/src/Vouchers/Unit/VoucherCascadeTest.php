@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\Vouchers\Features\Lifecycle\Actions\DeleteVoucher;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherLookupInvalidation;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -57,6 +58,10 @@ it('cleans voucher usage and wallet rows through the application lifecycle witho
         $service->recordUsage($voucher->code, Money::MYR(100), redeemedBy: $customer);
         $wallet = $service->addToWallet($voucher->code, $customer);
         $usage = $voucher->usages()->sole();
+
+        expect(fn () => DB::transaction(fn () => app(DeleteVoucher::class)->purgeDeletedReferences($voucher->id, DB::connection($connection))))
+            ->toThrow(LogicException::class)
+            ->and(VoucherUsage::query()->whereKey($usage->getKey())->exists())->toBeTrue();
 
         expect(fn () => DB::transaction(fn () => app(DeletedVoucherWalletCleanup::class)->purgeDeletedVoucher($voucher->id, $connection)))
             ->toThrow(LogicException::class)
