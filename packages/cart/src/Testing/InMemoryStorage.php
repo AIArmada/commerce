@@ -51,10 +51,6 @@ class InMemoryStorage implements StorageInterface
 
     private string | int | null $ownerId = null;
 
-    /**
-     * Maximum number of times a metadata merge re-reads fresh content before
-     * surfacing the conflict to the caller.
-     */
     private const MAX_METADATA_ATTEMPTS = 5;
 
     public function __construct(?ArrayObject $carts = null)

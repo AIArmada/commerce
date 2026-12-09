@@ -44,9 +44,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         private string | int | null $ownerId = null,
     ) {}
 
-    /**
-     * Create a new instance with the specified owner.
-     */
     public function withOwner(?Model $owner): static
     {
         return new self(
@@ -58,17 +55,11 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         );
     }
 
-    /**
-     * Get the current owner type.
-     */
     public function getOwnerType(): ?string
     {
         return $this->ownerType;
     }
 
-    /**
-     * Get the current owner ID.
-     */
     public function getOwnerId(): string | int | null
     {
         return $this->ownerId;
@@ -79,9 +70,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return spl_object_id($this->database) . ':' . $this->table;
     }
 
-    /**
-     * Resolve the identifier and instance for a cart row by its UUID.
-     */
     public function findSnapshotById(string $uuid): ?CartIdentity
     {
         $query = $this->database->table($this->table)->where('id', $uuid);
@@ -104,13 +92,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return $this->getJsonColumn($identifier, $instance, 'items');
     }
 
-    /**
-     * Read the complete cart content together with the revision it was read at.
-     *
-     * Item/condition/metadata content and the optimistic-locking revision are
-     * read in a single query so a replacement computed from them can be
-     * verified against exactly the state it was derived from.
-     */
     public function getSnapshot(string $identifier, string $instance): ?CartStorageSnapshot
     {
         /** @var stdClass|null $row */
@@ -194,26 +175,16 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         ], 'both items and conditions update', $expectedRevision);
     }
 
-    /**
-     * Check if cart exists in storage
-     */
     public function has(string $identifier, string $instance): bool
     {
         return $this->baseQuery($identifier, $instance)->exists();
     }
 
-    /**
-     * Remove cart from storage
-     */
     public function forget(string $identifier, string $instance): void
     {
         $this->baseQuery($identifier, $instance)->delete();
     }
 
-    /**
-     * Clear all carts from storage
-     * WARNING: This is a dangerous operation that should be used with extreme caution
-     */
     public function flush(): void
     {
         if (! app()->environment(['testing', 'local'])) {
@@ -240,9 +211,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return $query->pluck('instance')->toArray();
     }
 
-    /**
-     * Remove all instances for a specific identifier
-     */
     public function forgetIdentifier(string $identifier): void
     {
         $query = $this->database->table($this->table)
@@ -253,17 +221,11 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         $query->delete();
     }
 
-    /**
-     * Store cart metadata (atomic merge owned by the storage).
-     */
     public function putMetadata(string $identifier, string $instance, string $key, mixed $value): void
     {
         $this->mutateMetadata($identifier, $instance, $key, static fn (): mixed => $value);
     }
 
-    /**
-     * Atomically modify one metadata key from its fresh current value.
-     */
     public function mutateMetadata(string $identifier, string $instance, string $key, Closure $compute): mixed
     {
         $attempt = 0;
@@ -352,9 +314,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         }
     }
 
-    /**
-     * Retrieve cart metadata
-     */
     public function getMetadata(string $identifier, string $instance, string $key): mixed
     {
         $result = $this->baseQuery($identifier, $instance)->value('metadata');
@@ -384,9 +343,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return $this->decodeData($result, 'metadata', []);
     }
 
-    /**
-     * Clear all metadata for a cart (blind write keyed by identifier).
-     */
     public function clearMetadata(string $identifier, string $instance): void
     {
         $this->upsertWrite($identifier, $instance, [
@@ -394,9 +350,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         ], 'metadata clear');
     }
 
-    /**
-     * Clear all cart data (items, conditions, metadata) in a single operation.
-     */
     public function clearAll(string $identifier, string $instance): void
     {
         $this->upsertWrite($identifier, $instance, [
@@ -406,9 +359,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         ], 'clear all');
     }
 
-    /**
-     * Get cart version for change tracking
-     */
     public function getVersion(string $identifier, string $instance): ?int
     {
         $version = $this->baseQuery($identifier, $instance)->value('version');
@@ -416,23 +366,11 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return $version !== null ? (int) $version : null;
     }
 
-    /**
-     * Get cart ID (primary key) from storage
-     */
     public function getId(string $identifier, string $instance): ?string
     {
         return $this->baseQuery($identifier, $instance)->value('id');
     }
 
-    /**
-     * Swap cart identifier by directly updating the identifier column.
-     * This transfers cart ownership from old identifier to new identifier.
-     *
-     * The swap is refused (returns false, both carts untouched) when the target
-     * identifier already holds a cart: overwriting it would silently destroy the
-     * target's items, conditions, and metadata. Callers that need merge behavior
-     * must use MigrateGuestCartToUserAction instead.
-     */
     public function swapIdentifier(string $oldIdentifier, string $newIdentifier, string $instance): bool
     {
         if ($oldIdentifier === $newIdentifier) {
@@ -621,9 +559,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return $updated > 0;
     }
 
-    /**
-     * Get cart creation timestamp
-     */
     public function getCreatedAt(string $identifier, string $instance): ?string
     {
         /** @var stdClass|null $cart */
@@ -638,9 +573,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             : (string) $cart->created_at;
     }
 
-    /**
-     * Get cart last updated timestamp
-     */
     public function getUpdatedAt(string $identifier, string $instance): ?string
     {
         /** @var stdClass|null $cart */
@@ -655,9 +587,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             : (string) $cart->updated_at;
     }
 
-    /**
-     * Get cart expiration timestamp.
-     */
     public function getExpiresAt(string $identifier, string $instance): ?string
     {
         /** @var stdClass|null $cart */
@@ -672,9 +601,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             : (string) $cart->expires_at;
     }
 
-    /**
-     * Check if a cart has expired.
-     */
     public function isExpired(string $identifier, string $instance): bool
     {
         $expiresAt = $this->getExpiresAt($identifier, $instance);
@@ -686,9 +612,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return CarbonImmutable::now()->isAfter($expiresAt);
     }
 
-    /**
-     * Calculate the expiration timestamp based on TTL.
-     */
     private function calculateExpiresAt(): ?string
     {
         if ($this->ttl === null) {
@@ -698,9 +621,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return CarbonImmutable::now()->addSeconds($this->ttl)->toDateTimeString();
     }
 
-    /**
-     * Apply lockForUpdate to a query if configured
-     */
     private function applyLockForUpdate(Builder $query): Builder
     {
         if (config('cart.database.lock_for_update', false)) {
@@ -710,12 +630,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return $query;
     }
 
-    /**
-     * Create a base query with identifier, instance, and optional owner scoping.
-     *
-     * All database operations should use this method to ensure consistent
-     * query building with proper owner isolation when multi-tenancy is enabled.
-     */
     private function baseQuery(string $identifier, string $instance): Builder
     {
         $query = $this->database->table($this->table)
@@ -727,19 +641,11 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return $query;
     }
 
-    /**
-     * Apply owner constraints to a query.
-     *
-     * When no owner is set, operations are scoped to global carts only.
-     */
     private function applyOwnerConstraints(Builder $query): void
     {
         CartOwnerScope::applyForOwner($query, $this->ownerType, $this->ownerId);
     }
 
-    /**
-     * Resolve the internal uniqueness key for the current owner scope.
-     */
     private function resolveOwnerScope(): string
     {
         return OwnerScopeKey::forTypeAndId($this->ownerType, $this->ownerId);
@@ -774,9 +680,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         }
     }
 
-    /**
-     * Maximum nesting depth accepted in stored cart payloads.
-     */
     private const MAX_NESTING_DEPTH = 32;
 
     /**
@@ -908,10 +811,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         }
     }
 
-    /**
-     * Maximum number of times a storage-owned metadata merge re-reads fresh
-     * content before surfacing the conflict to the caller.
-     */
     private const MAX_METADATA_ATTEMPTS = 5;
 
     /**
@@ -946,12 +845,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             ]);
 
             try {
-                // Run the insert inside a savepoint so a unique-key violation
-                // inside a surrounding transaction (for example a migration
-                // merge) aborts only the savepoint. The connection stays
-                // usable for the conflict diagnostics below and for the
-                // caller's retry, which PostgreSQL would otherwise reject
-                // with "current transaction is aborted".
                 $this->database->transaction(function () use ($insertData): void {
                     $this->database->table($this->table)->insert($insertData);
                 });
@@ -1076,10 +969,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         return $code === '23505';
     }
 
-    /**
-     * Build a conflict exception describing the expectation and the current
-     * stored revision (0 when no cart row currently exists).
-     */
     private function buildConflictException(string $identifier, string $instance, CartRevision $expectedRevision, string $operationName): CartConflictException
     {
         $currentVersion = $this->baseQuery($identifier, $instance)->value('version');

@@ -21,9 +21,6 @@ use InvalidArgumentException;
 
 final class TransferStockAction
 {
-    /**
-     * Create the transfer stock action for a record.
-     */
     public static function make(string $name = 'transfer_stock'): Action
     {
         return Action::make($name)

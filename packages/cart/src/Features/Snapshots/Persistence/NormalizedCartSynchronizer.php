@@ -238,10 +238,6 @@ class NormalizedCartSynchronizer
         return $owner;
     }
 
-    /**
-     * Delete the normalized cart representation from database
-     * This is called when the cart is destroyed or cleared
-     */
     public function deleteNormalizedCart(
         string $identifier,
         string $instance,

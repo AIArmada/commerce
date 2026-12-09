@@ -67,9 +67,6 @@ trait ManagesConditions
         return $this;
     }
 
-    /**
-     * Get cart conditions
-     */
     public function getConditions(): CartConditionCollection
     {
         $this->syncConditionProviders();
@@ -79,12 +76,6 @@ trait ManagesConditions
         return $this->getConditionsFromStorage();
     }
 
-    /**
-     * Get cart conditions directly from storage without triggering dynamic evaluation.
-     *
-     * This should be used internally during dynamic condition evaluation to prevent
-     * infinite recursion. External callers should use getConditions() instead.
-     */
     protected function getConditionsFromStorage(): CartConditionCollection
     {
         $conditions = $this->storage->getConditions($this->getIdentifier(), $this->instance());
@@ -100,17 +91,11 @@ trait ManagesConditions
         return $collection;
     }
 
-    /**
-     * Get condition by name
-     */
     public function getCondition(string $name): mixed
     {
         return $this->getConditions()->get($name);
     }
 
-    /**
-     * Remove cart condition by name
-     */
     public function removeCondition(string $name): bool
     {
         $removedCondition = null;
@@ -140,9 +125,6 @@ trait ManagesConditions
         return true;
     }
 
-    /**
-     * Clear all cart conditions
-     */
     public function clearConditions(): bool
     {
         $this->mutateConditions(static fn (): CartConditionCollection => new CartConditionCollection);
@@ -152,17 +134,11 @@ trait ManagesConditions
         return true;
     }
 
-    /**
-     * Get conditions by type
-     */
     public function getConditionsByType(string $type): CartConditionCollection
     {
         return $this->getConditions()->filter(fn (CartCondition $condition) => $condition->getType() === $type);
     }
 
-    /**
-     * Remove conditions by type
-     */
     public function removeConditionsByType(string $type): bool
     {
         $mutated = $this->mutateConditions(function (CartConditionCollection $conditions) use ($type): ?CartConditionCollection {
@@ -188,9 +164,6 @@ trait ManagesConditions
         return true;
     }
 
-    /**
-     * Add condition to specific item
-     */
     public function addItemCondition(string $itemId, CartCondition $condition): bool
     {
         if ($condition->isDynamic()) {
@@ -225,9 +198,6 @@ trait ManagesConditions
         return true;
     }
 
-    /**
-     * Remove condition from specific item
-     */
     public function removeItemCondition(string $itemId, string $conditionName): bool
     {
         $removedCondition = null;
@@ -332,9 +302,6 @@ trait ManagesConditions
         }
     }
 
-    /**
-     * Clear all conditions from specific item
-     */
     public function clearItemConditions(string $itemId): bool
     {
         $mutated = $this->mutateItems(function (CartCollection $cartItems) use ($itemId): ?CartCollection {
@@ -359,9 +326,6 @@ trait ManagesConditions
     }
 
     /**
-     * Add a simple discount condition (shopping-cart style)
-     */
-    /**
      * @param  ConditionTarget|string|array<string, mixed>|null  $target
      */
     public function addDiscount(string $name, string $value, ConditionTarget | string | array | null $target = null): static
@@ -381,10 +345,6 @@ trait ManagesConditions
     }
 
     /**
-     * Add a simple fee condition (shopping-cart style)
-     * Fees are applied to the total (after discounts and taxes)
-     */
-    /**
      * @param  ConditionTarget|string|array<string, mixed>|null  $target
      */
     public function addFee(string $name, string $value, ConditionTarget | string | array | null $target = null): static
@@ -403,9 +363,6 @@ trait ManagesConditions
         return $this;
     }
 
-    /**
-     * Add a simple tax condition (shopping-cart style)
-     */
     /**
      * @param  ConditionTarget|string|array<string, mixed>|null  $target
      */
@@ -494,9 +451,6 @@ trait ManagesConditions
         return null;
     }
 
-    /**
-     * Get the shipping method from the cart condition
-     */
     public function getShippingMethod(): ?string
     {
         $shipping = $this->getShipping();
@@ -510,9 +464,6 @@ trait ManagesConditions
         return null;
     }
 
-    /**
-     * Get shipping condition value
-     */
     public function getShippingValue(): ?float
     {
         $shipping = $this->getShipping();
@@ -544,9 +495,6 @@ trait ManagesConditions
         return ConditionTarget::from($target ?? $fallback);
     }
 
-    /**
-     * Add a cart condition
-     */
     private function addCartCondition(CartCondition $condition): void
     {
         $this->mutateConditions(function (CartConditionCollection $conditions) use ($condition): CartConditionCollection {

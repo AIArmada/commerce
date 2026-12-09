@@ -35,6 +35,11 @@ keywords:
 - If admin UI changes too, audit `filament-vouchers`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+## Voucher read and redemption contracts
+- A past-due voucher reads as Expired even before a persisted transition, consistent with redemption validation; Expired remains terminal in the state graph.
+- Depletion checks update status after usage is recorded and do not increment usage. Redemption truth comes from voucher usage rows; `usages_count` is only a query optimization.
+- Stacking compares exclusion groups for mutual exclusivity and uses stacking priority for ordering.
+
 ## Decide fast
 - Use when: Coupons, wallets, or stacking rules.
 - Skip when: Auto discounts — see promotions.

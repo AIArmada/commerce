@@ -203,25 +203,16 @@ trait ManagesBuyables
         return $updatedItem;
     }
 
-    /**
-     * Remove a canonical buyable line.
-     */
     public function removeBuyable(Buyable $buyable, ?string $lineIdentifier = null, ?PurchaseContext $purchaseContext = null): ?CartItem
     {
         return $this->remove($this->resolveBuyableLineIdentifier($buyable, $lineIdentifier, $purchaseContext));
     }
 
-    /**
-     * Check whether a canonical buyable line exists.
-     */
     public function hasBuyable(Buyable $buyable, ?string $lineIdentifier = null, ?PurchaseContext $purchaseContext = null): bool
     {
         return $this->has($this->resolveBuyableLineIdentifier($buyable, $lineIdentifier, $purchaseContext));
     }
 
-    /**
-     * Get a canonical buyable line.
-     */
     public function getBuyable(Buyable $buyable, ?string $lineIdentifier = null, ?PurchaseContext $purchaseContext = null): ?CartItem
     {
         return $this->get($this->resolveBuyableLineIdentifier($buyable, $lineIdentifier, $purchaseContext));

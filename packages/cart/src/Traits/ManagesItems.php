@@ -171,9 +171,6 @@ trait ManagesItems
         return $updated;
     }
 
-    /**
-     * Remove item from cart
-     */
     public function remove(string | int $id): ?CartItem
     {
         $id = (string) $id;
@@ -214,9 +211,6 @@ trait ManagesItems
         return $removed;
     }
 
-    /**
-     * Get cart item by ID
-     */
     public function get(string | int $id): ?CartItem
     {
         $this->evaluateDynamicConditionsIfDirty();
@@ -226,9 +220,6 @@ trait ManagesItems
         return $this->getItems()->get($id);
     }
 
-    /**
-     * Check if cart has item with given ID
-     */
     public function has(string | int $id): bool
     {
         $id = (string) $id;
@@ -236,9 +227,6 @@ trait ManagesItems
         return $this->getItems()->has($id);
     }
 
-    /**
-     * Search cart content with callback
-     */
     public function search(callable $callback): CartCollection
     {
         $this->evaluateDynamicConditionsIfDirty();
@@ -314,21 +302,11 @@ trait ManagesItems
         return $addedItem;
     }
 
-    /**
-     * Invalidate pipeline cache if the trait is available.
-     */
     private function invalidatePipelineCacheIfEnabled(): void
     {
         $this->invalidatePipelineCache();
     }
 
-    /**
-     * Handle cart when it becomes empty based on configured behavior.
-     *
-     * The cleanup is guarded by the revision the emptying mutation committed:
-     * it only applies while that revision is still current, so it can never
-     * erase a newer write from an event listener or a concurrent request.
-     */
     private function handleEmptyCart(CartRevision $committedRevision): void
     {
         $behavior = EmptyCartBehavior::tryFrom(
@@ -463,13 +441,6 @@ trait ManagesItems
         ];
     }
 
-    /**
-     * Resolve a caller-supplied quantity to an integer.
-     *
-     * Integers pass through; validated integer numeric strings are cast. Floats,
-     * booleans, arrays, and non-numeric strings are rejected with a domain
-     * exception instead of failing later with a TypeError.
-     */
     private function resolveIntQuantity(mixed $quantity, string $context): int
     {
         if (is_int($quantity)) {
@@ -577,15 +548,6 @@ trait ManagesItems
         }
     }
 
-    /**
-     * Normalize a cart price boundary to integer minor units.
-     *
-     * Integer inputs are already minor units. Decimal float/string inputs are
-     * major units and use explicit half-up rounding at this boundary.
-     * Thousand separators (`,` or digit-grouping spaces, US-style) always imply
-     * major units, so '1,000' and '1,000.00' both mean 100000 minor units.
-     * Decimal-comma locales are not supported.
-     */
     private function normalizePrice(float | int | string | null $price): int
     {
         if ($price === null || is_int($price)) {

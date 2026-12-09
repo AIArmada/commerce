@@ -36,6 +36,22 @@ keywords:
 - If admin UI changes too, audit `filament-cart`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+## Storage and concurrency contracts
+- Database storage reads item, condition and metadata content with the optimistic-locking revision in one query. A replacement must be checked against the exact state from which it was derived.
+- Storage owns atomic metadata merges and fresh-value mutations. Database and in-memory storage allow at most five fresh-read merge attempts before surfacing a conflict. Clearing metadata is a blind identifier-keyed write; clearing all content is a single operation.
+- Identifier swaps must refuse an existing destination without changing either cart; use `MigrateGuestCartToUserAction` for merges. Cart deletion/clearing also deletes its normalized representation.
+- All cart queries must retain identifier, instance and owner constraints. With no owner, operations are scoped to global carts only. Row locks honor configuration. Storage payload nesting is limited to 32.
+- A unique-key insert conflict inside an enclosing PostgreSQL transaction must roll back only its savepoint, keeping the outer transaction usable for diagnostics and retries. Conflict diagnostics report the expected and current stored revisions (zero for a missing row).
+- Storage `flush()` is a destructive all-cart operation, subject to its environment guard.
+- Empty-cart cleanup must remain guarded by the revision committed by the emptying mutation; a newer write by a listener or concurrent request must not be erased.
+
+## Condition and input contracts
+- Restore persisted dynamic conditions once for each cart instance and rules factory. Mark modifications dirty and evaluate only when totals require it. Clear the dirty flag before evaluation to prevent recursion; use `getConditionsFromStorage()` during evaluation instead of the public `getConditions()`.
+- Built-in rules cover inventory availability, customer eligibility, time windows, cart value thresholds and product/category restrictions. Preserve the Octane boot-time preset snapshot and restore it at each request boundary.
+- Fees are applied to the total after discounts and taxes.
+- Condition fixed-value syntax: integer strings denote minor units (`+5` means 5); decimal strings denote major units with half-up rounding (`+5.00` means 500); percentages denote rates. The distinction is intentional. Rule-context normalization trims/coerces boolean strings, numeric strings, JSON documents and comma-separated lists; literal commas require arrays or JSON. Rule-context nesting is limited to 32.
+- Cart quantity boundaries accept integers or validated integer numeric strings; floats, booleans, arrays and nonnumeric strings raise a domain exception. Cart price boundaries accept integer minor units or decimal major units with half-up rounding; comma or space thousands grouping denotes major units (`1,000` means 100000 minor units). Decimal-comma locales are not supported.
+
 ## Decide fast
 - Use when: Cart CRUD, totals/conditions, guest→user migration.
 - Skip when: Checkout orchestration or order lifecycle — see checkout/orders.

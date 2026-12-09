@@ -633,18 +633,12 @@ final class ConditionPresets
         self::$rulesFactory = $factory;
     }
 
-    /**
-     * Snapshot boot-time defaults so Octane can restore them on each request.
-     */
     public static function rememberOctaneDefaults(): void
     {
         self::$hasRememberedOctaneDefaults = true;
         self::$octaneRulesFactory = self::$rulesFactory;
     }
 
-    /**
-     * Restore boot-time defaults before handling the next Octane request.
-     */
     public static function restoreOctaneDefaults(): void
     {
         if (! self::$hasRememberedOctaneDefaults) {
@@ -654,9 +648,6 @@ final class ConditionPresets
         self::$rulesFactory = self::$octaneRulesFactory;
     }
 
-    /**
-     * Reset rules factory to default.
-     */
     public static function resetRulesFactory(): void
     {
         self::$rulesFactory = null;

@@ -16,9 +16,6 @@ use Illuminate\Console\Command;
 
 final class ClearAbandonedCartsCommand extends Command
 {
-    /**
-     * The name and signature of the console command.
-     */
     protected $signature = 'cart:clear-abandoned 
                           {--days=7 : Number of days after which cart is considered abandoned}
                           {--mark-only : Mark abandoned cart snapshots without deleting live carts}
@@ -33,14 +30,8 @@ final class ClearAbandonedCartsCommand extends Command
                           {--strict-owner-tuples : Abort when encountering malformed owner tuples}
                           {--batch-size=1000 : Number of records to process in each batch}';
 
-    /**
-     * The console command description.
-     */
     protected $description = 'Clear abandoned shopping carts older than specified days';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         if ((bool) $this->option('mark-only')) {

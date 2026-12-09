@@ -24,9 +24,6 @@ use Throwable;
 
 trait ManagesDynamicConditions
 {
-    /**
-     * Initialize the dynamic conditions collection if not already done.
-     */
     protected CartConditionCollection $dynamicConditions;
 
     /**
@@ -36,10 +33,6 @@ trait ManagesDynamicConditions
      */
     protected ?RulesFactoryInterface $rulesFactory = null;
 
-    /**
-     * Flag indicating persisted dynamic conditions have already been restored
-     * for the current cart instance and rules factory.
-     */
     protected bool $dynamicConditionsRestored = false;
 
     /**
@@ -49,13 +42,6 @@ trait ManagesDynamicConditions
      */
     protected $dynamicConditionFailureHandler = null;
 
-    /**
-     * Flag indicating dynamic conditions need re-evaluation.
-     *
-     * This implements a dirty-flag pattern to debounce condition evaluation.
-     * Instead of evaluating after every cart modification, we mark conditions
-     * as dirty and evaluate only when totals are requested.
-     */
     protected bool $dynamicConditionsDirty = false;
 
     /**
@@ -138,9 +124,6 @@ trait ManagesDynamicConditions
         return $this;
     }
 
-    /**
-     * Get all registered dynamic conditions.
-     */
     public function getDynamicConditions(): CartConditionCollection
     {
         $this->initializeDynamicConditions();
@@ -194,13 +177,6 @@ trait ManagesDynamicConditions
         return $this;
     }
 
-    /**
-     * Evaluate all dynamic conditions and apply/remove them based on their rules.
-     *
-     * This method clears the dirty flag before evaluation to prevent
-     * infinite recursion when evaluation triggers getItems() which
-     * would otherwise re-trigger evaluation.
-     */
     public function evaluateDynamicConditions(): void
     {
         $this->dynamicConditionsDirty = false;
@@ -224,25 +200,12 @@ trait ManagesDynamicConditions
         }
     }
 
-    /**
-     * Mark dynamic conditions as needing re-evaluation.
-     *
-     * Call this instead of evaluateDynamicConditions() when making
-     * cart modifications. The actual evaluation will be deferred until
-     * totals are requested, avoiding N evaluations in loops.
-     */
     public function markDynamicConditionsDirty(): void
     {
         $this->dynamicConditionsDirty = true;
         $this->invalidatePipelineCache();
     }
 
-    /**
-     * Evaluate dynamic conditions only if they are dirty.
-     *
-     * This should be called before calculating totals to ensure
-     * conditions are up-to-date while avoiding unnecessary evaluations.
-     */
     public function evaluateDynamicConditionsIfDirty(): void
     {
         if ($this->dynamicConditionsDirty) {
@@ -250,17 +213,11 @@ trait ManagesDynamicConditions
         }
     }
 
-    /**
-     * Check if dynamic conditions need re-evaluation.
-     */
     public function isDynamicConditionsDirty(): bool
     {
         return $this->dynamicConditionsDirty;
     }
 
-    /**
-     * Restore dynamic conditions from metadata storage.
-     */
     public function restoreDynamicConditions(): static
     {
         if ($this->rulesFactory === null) {
@@ -332,9 +289,6 @@ trait ManagesDynamicConditions
         return $this;
     }
 
-    /**
-     * Clear all dynamic conditions and their metadata.
-     */
     public function clearDynamicConditions(): static
     {
         if (isset($this->dynamicConditions)) {
@@ -615,9 +569,6 @@ trait ManagesDynamicConditions
         return $combinedRules;
     }
 
-    /**
-     * Initialize the dynamic conditions collection if not already initialized.
-     */
     protected function initializeDynamicConditions(): void
     {
         if (! isset($this->dynamicConditions)) {
@@ -701,9 +652,6 @@ trait ManagesDynamicConditions
         );
     }
 
-    /**
-     * Handle dynamic conditions targeting cart-level scopes.
-     */
     private function evaluateCartScopedDynamicCondition(CartCondition $condition): void
     {
         try {
@@ -734,9 +682,6 @@ trait ManagesDynamicConditions
         }
     }
 
-    /**
-     * Handle dynamic conditions targeting item-level scopes.
-     */
     private function evaluateGroupedDynamicCondition(CartCondition $condition): void
     {
         $target = $condition->getTargetDefinition();
@@ -780,9 +725,6 @@ trait ManagesDynamicConditions
         }
     }
 
-    /**
-     * Handle dynamic conditions applied directly to individual lines.
-     */
     private function evaluateItemScopedDynamicCondition(CartCondition $condition): void
     {
         if ($this->matchesDynamicCondition($condition, $this->getConditionsFromStorage()->getCondition($condition->getName()))) {

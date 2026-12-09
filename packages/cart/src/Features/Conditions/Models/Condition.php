@@ -97,9 +97,6 @@ class Condition extends Model implements Auditable
         'owner_scope',
     ];
 
-    /**
-     * Indicates if the model should be timestamped.
-     */
     public $timestamps = true;
 
     /**
@@ -203,9 +200,6 @@ class Condition extends Model implements Auditable
         ];
     }
 
-    /**
-     * Get the table associated with the model.
-     */
     public function getTable(): string
     {
         return config('cart.database.conditions_table', 'conditions');
@@ -228,9 +222,6 @@ class Condition extends Model implements Auditable
         return $owner;
     }
 
-    /**
-     * Compute derived fields from the value.
-     */
     public function computeDerivedFields(): void
     {
         $value = (string) $this->value;
@@ -279,25 +270,16 @@ class Condition extends Model implements Auditable
         }
     }
 
-    /**
-     * Check if this condition is a discount type.
-     */
     public function isDiscount(): bool
     {
         return $this->is_discount;
     }
 
-    /**
-     * Check if this condition is a charge/fee.
-     */
     public function isCharge(): bool
     {
         return $this->is_charge;
     }
 
-    /**
-     * Check if the condition is a fee.
-     */
     public function isFee(): bool
     {
         return in_array($this->type, ['fee', 'surcharge']);
@@ -308,33 +290,21 @@ class Condition extends Model implements Auditable
         return 'cart';
     }
 
-    /**
-     * Check if the condition is a tax.
-     */
     public function isTax(): bool
     {
         return $this->type === 'tax';
     }
 
-    /**
-     * Check if the condition is for shipping.
-     */
     public function isShipping(): bool
     {
         return $this->type === 'shipping';
     }
 
-    /**
-     * Check if value is a percentage.
-     */
     public function isPercentage(): bool
     {
         return $this->is_percentage;
     }
 
-    /**
-     * Check if this is a dynamic condition.
-     */
     public function isDynamic(): bool
     {
         return $this->is_dynamic;
@@ -378,17 +348,11 @@ class Condition extends Model implements Auditable
         return is_array($context) ? $context : [];
     }
 
-    /**
-     * Check if this condition is global (auto-applied).
-     */
     public function isGlobal(): bool
     {
         return $this->is_global;
     }
 
-    /**
-     * Get formatted value for display.
-     */
     public function getFormattedValueAttribute(): string
     {
         if ($this->isPercentage()) {
@@ -407,18 +371,6 @@ class Condition extends Model implements Auditable
             : $formatted;
     }
 
-    /**
-     * Convert the condition's fixed-value syntax to minor units.
-     *
-     * Fixed-value syntax contract (no exceptions):
-     * - Integer strings are already minor units: '+5' = 5 minor, '-250' = -250 minor.
-     * - Decimal strings are major units with half-up rounding: '+5.00' = 500 minor.
-     * - Percentage strings ('-10%', '+8%') are rates, not money.
-     *
-     * The '+5' (5 minor) versus '+5.00' (500 minor) cliff is intentional: whole
-     * numbers are exact minor units to avoid float ambiguity. Authors who mean
-     * major units must write the decimal form.
-     */
     private function fixedValueToMinor(string $value): int
     {
         if (! str_contains($value, '.')) {
@@ -470,9 +422,6 @@ class Condition extends Model implements Auditable
         ];
     }
 
-    /**
-     * Create a CartCondition instance from this condition.
-     */
     public function createCondition(?string $customName = null): CartCondition
     {
         $target = ConditionTarget::from($this->target);
@@ -532,9 +481,6 @@ class Condition extends Model implements Auditable
         return $scoped;
     }
 
-    /**
-     * Boot the model and set up event listeners.
-     */
     protected static function booted(): void
     {
         self::saving(function (Condition $condition): void {
@@ -749,20 +695,8 @@ class Condition extends Model implements Auditable
         return is_array($rules) ? $rules : null;
     }
 
-    /**
-     * Maximum nesting depth accepted in rule-context values.
-     */
     private const MAX_CONTEXT_DEPTH = 32;
 
-    /**
-     * Normalize one rule-context value.
-     *
-     * Strings are trimmed and coerced: 'true'/'false' to booleans, JSON
-     * documents to arrays, comma-separated lists to arrays, and numeric
-     * strings to int/float. The comma-splitting is intentional (the admin UI
-     * documents comma-separated lists for multi-value parameters), so values
-     * that legitimately contain commas must be passed as arrays or JSON.
-     */
     private static function normalizeContextValue(mixed $value, int $depth = 0): mixed
     {
         if ($depth > self::MAX_CONTEXT_DEPTH) {

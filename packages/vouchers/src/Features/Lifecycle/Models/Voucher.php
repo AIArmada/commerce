@@ -169,9 +169,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
         return $this->belongsTo(Model::class, 'promotion_id');
     }
 
-    /**
-     * Check if this voucher belongs to an affiliate.
-     */
     public function belongsToAffiliate(): bool
     {
         return $this->affiliate_id !== null;
@@ -258,13 +255,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
         return $expiresAt !== null && $expiresAt->isPast();
     }
 
-    /**
-     * The status a reader should see. A past-due voucher reads as `Expired`
-     * even when nothing has written the transition, because `Expired` is a
-     * terminal state in the `VoucherStatus` graph and only this accessor keeps
-     * display honest between sweeps. Mirrors the redemption path, which
-     * `VoucherValidator` checks on `isExpired()` before it reads status.
-     */
     public function getEffectiveStatusAttribute(): VoucherStatus
     {
         $status = $this->status;
@@ -307,12 +297,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
         return max(0, $usageLimit - $this->times_used);
     }
 
-    /**
-     * Check if voucher should be marked as depleted and update status if so.
-     *
-     * Note: This does NOT increment usage - that's handled by VoucherUsage records.
-     * Call this after recording usage to auto-update status when limit is reached.
-     */
     public function checkIfDepleted(): void
     {
         app(VoucherDepletion::class)->handle((string) $this->getKey());
@@ -373,10 +357,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
         ];
     }
 
-    /**
-     * Redemption truth comes from voucher_usage rows. The usages_count value
-     * is only a query optimization populated by QueriesVouchers.
-     */
     public function getTimesUsedAttribute(): int
     {
         if (array_key_exists('usages_count', $this->attributes)) {
@@ -396,11 +376,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
             && $this->hasUsageLimitRemaining();
     }
 
-    /**
-     * Check if this voucher can stack with another voucher.
-     *
-     * Compares exclusion groups to determine if vouchers are mutually exclusive.
-     */
     public function canStackWith(self $other): bool
     {
         $myGroups = $this->exclusion_groups ?? [];
@@ -413,9 +388,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
         return empty(array_intersect($myGroups, $otherGroups));
     }
 
-    /**
-     * Get the stacking priority for ordering.
-     */
     public function getStackingPriority(): int
     {
         return $this->stacking_priority ?? 100;
@@ -463,9 +435,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
         return $this->getRemainingUses();
     }
 
-    /**
-     * Get the human-readable value label (e.g., "10.50 %" or "RM 50.00").
-     */
     public function getValueLabelAttribute(): string
     {
         $value = (int) $this->getAttribute('value');
