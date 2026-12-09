@@ -6,7 +6,7 @@ namespace AIArmada\FilamentPersons\Resources\PersonResource\Tables;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentPersons\Resources\PersonResource;
-use AIArmada\Persons\Features\Identity\Actions\DeletePersonAction;
+use AIArmada\Persons\Features\Identity\Api\IdentityApi;
 use AIArmada\Persons\Models\Person;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -61,7 +61,7 @@ class PersonsTable
                     DeleteBulkAction::make()->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
                         foreach ($records as $record) {
                             try {
-                                if (! $record instanceof Person || ! PersonResource::canDelete($record) || ! app(DeletePersonAction::class)->execute($record)) {
+                                if (! $record instanceof Person || ! PersonResource::canDelete($record) || ! app(IdentityApi::class)->deletePerson((string) $record->getKey())) {
                                     $action->reportBulkProcessingFailure();
                                 }
                             } catch (Throwable $exception) {

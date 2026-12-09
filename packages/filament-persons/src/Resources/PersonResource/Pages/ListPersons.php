@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources\PersonResource\Pages;
 
 use AIArmada\FilamentPersons\Resources\PersonResource;
-use AIArmada\Persons\Features\Identity\Actions\ReorderFeaturedPersonsAction;
+use AIArmada\Persons\Features\Identity\Api\IdentityApi;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
@@ -20,7 +20,7 @@ final class ListPersons extends ListRecords
             return;
         }
 
-        app(ReorderFeaturedPersonsAction::class)->handle(static::getResource()::getModel(), $order);
+        app(IdentityApi::class)->reorderFeaturedPersons($order);
         $this->flushCachedTableRecords();
     }
 

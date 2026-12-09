@@ -9,8 +9,7 @@ use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentPersons\Queries\LanguageOptions;
 use AIArmada\FilamentPersons\Resources\PersonResource;
 use AIArmada\Persons\Enums\PersonNameType;
-use AIArmada\Persons\Features\Identity\Actions\SavePersonName;
-use AIArmada\Persons\Features\Identity\Models\PersonName;
+use AIArmada\Persons\Features\Identity\Api\IdentityApi;
 use AIArmada\Persons\Models\Person;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -22,6 +21,8 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 
 final class NamesRelationManager extends RelationManager
@@ -79,16 +80,35 @@ final class NamesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (array $data): PersonName => app(SavePersonName::class)->create($this->person(), $data)),
+                    ->using(function (array $data): Model {
+                        $name = app(IdentityApi::class)->createPersonName((string) $this->person()->getKey(), $data);
+
+                        return $this->relatedRecord($name->id);
+                    }),
             ])
             ->actions([
                 EditAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (PersonName $record, array $data): PersonName => app(SavePersonName::class)->update($this->person(), $record, $data)),
+                    ->using(function (Model $record, array $data): Model {
+                        app(IdentityApi::class)->updatePersonName((string) $this->person()->getKey(), (string) $record->getKey(), $data);
+
+                        return $record->refresh();
+                    }),
                 DeleteAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (PersonName $record): bool => app(SavePersonName::class)->delete($this->person(), $record)),
+                    ->using(fn (Model $record): bool => app(IdentityApi::class)->deletePersonName((string) $this->person()->getKey(), (string) $record->getKey())),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 
     private function person(): Person

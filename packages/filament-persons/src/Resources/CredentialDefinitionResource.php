@@ -9,8 +9,7 @@ use AIArmada\FilamentPersons\Resources\CredentialDefinitionResource\Pages\Create
 use AIArmada\FilamentPersons\Resources\CredentialDefinitionResource\Pages\EditCredentialDefinition;
 use AIArmada\FilamentPersons\Resources\CredentialDefinitionResource\Pages\ListCredentialDefinitions;
 use AIArmada\FilamentPersons\Resources\CredentialDefinitionResource\Pages\ViewCredentialDefinition;
-use AIArmada\Persons\Features\Credentials\Actions\DeleteCredentialDefinition;
-use AIArmada\Persons\Features\Credentials\Models\CredentialDefinition;
+use AIArmada\Persons\Features\Credentials\Api\CredentialsApi;
 use BackedEnum;
 use Filament\Actions;
 use Filament\Forms\Components\Select;
@@ -29,7 +28,13 @@ use UnitEnum;
 
 class CredentialDefinitionResource extends Resource
 {
-    protected static ?string $model = CredentialDefinition::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(CredentialsApi::class)->credentialDefinitionModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-academic-cap';
 
@@ -136,7 +141,7 @@ class CredentialDefinitionResource extends Resource
                     Actions\DeleteBulkAction::make()->using(static function (Actions\DeleteBulkAction $action, Collection | LazyCollection $records): void {
                         foreach ($records as $record) {
                             try {
-                                if (! $record instanceof CredentialDefinition || ! self::canDelete($record) || ! app(DeleteCredentialDefinition::class)->execute($record)) {
+                                if (! $record instanceof Model || ! self::canDelete($record) || ! app(CredentialsApi::class)->deleteCredentialDefinition((string) $record->getKey())) {
                                     $action->reportBulkProcessingFailure();
                                 }
                             } catch (Throwable $exception) {

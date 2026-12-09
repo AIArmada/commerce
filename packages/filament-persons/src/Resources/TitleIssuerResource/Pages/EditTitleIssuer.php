@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources\TitleIssuerResource\Pages;
 
 use AIArmada\FilamentPersons\Resources\TitleIssuerResource;
-use AIArmada\Persons\Features\Titles\Actions\DeleteTitleIssuer;
-use AIArmada\Persons\Features\Titles\Actions\SaveTitleIssuer;
-use AIArmada\Persons\Features\Titles\Models\TitleIssuer;
+use AIArmada\Persons\Features\Titles\Api\TitlesApi;
 use AIArmada\Persons\Support\ModelResolver;
 use AIArmada\Persons\Support\PersonsModelReferenceGuard;
 use Filament\Actions;
@@ -23,11 +21,15 @@ final class EditTitleIssuer extends EditRecord
     /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! $record instanceof TitleIssuer) {
+        $modelClass = static::getResource()::getModel();
+
+        if (! $record instanceof $modelClass) {
             throw new InvalidArgumentException('Invalid TitleIssuer record.');
         }
 
-        return app(SaveTitleIssuer::class)->update($record, $data);
+        app(TitlesApi::class)->updateTitleIssuer((string) $record->getKey(), $data);
+
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array
@@ -35,7 +37,7 @@ final class EditTitleIssuer extends EditRecord
         return [
             Actions\ViewAction::make(),
             Actions\DeleteAction::make()
-                ->using(fn (TitleIssuer $record): bool => app(DeleteTitleIssuer::class)->execute($record)),
+                ->using(fn (Model $record): bool => app(TitlesApi::class)->deleteTitleIssuer((string) $record->getKey())),
         ];
     }
 

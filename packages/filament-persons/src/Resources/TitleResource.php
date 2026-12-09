@@ -9,8 +9,7 @@ use AIArmada\FilamentPersons\Resources\TitleResource\Pages\CreateTitle;
 use AIArmada\FilamentPersons\Resources\TitleResource\Pages\EditTitle;
 use AIArmada\FilamentPersons\Resources\TitleResource\Pages\ListTitles;
 use AIArmada\FilamentPersons\Resources\TitleResource\Pages\ViewTitle;
-use AIArmada\Persons\Features\Titles\Actions\DeleteTitle;
-use AIArmada\Persons\Features\Titles\Models\Title;
+use AIArmada\Persons\Features\Titles\Api\TitlesApi;
 use AIArmada\Persons\Support\ModelResolver;
 use BackedEnum;
 use Filament\Actions;
@@ -32,7 +31,13 @@ use UnitEnum;
 
 class TitleResource extends Resource
 {
-    protected static ?string $model = Title::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TitlesApi::class)->titleModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-tag';
 
@@ -90,11 +95,7 @@ class TitleResource extends Resource
             return __('Select a category and usage position to preview placement.');
         }
 
-        $occupied = Title::query()
-            ->where('category_id', $categoryId)
-            ->where('usage_position', $usagePosition)
-            ->where('sort_order', $position)
-            ->exists();
+        $occupied = app(TitlesApi::class)->titlePositionOccupied($categoryId, $usagePosition, $position);
 
         return $occupied
             ? __('Position :position is already occupied; saving will consolidate the order and shift the other title.', ['position' => $position])
@@ -206,7 +207,7 @@ class TitleResource extends Resource
                     Actions\DeleteBulkAction::make()->using(static function (Actions\DeleteBulkAction $action, Collection | LazyCollection $records): void {
                         foreach ($records as $record) {
                             try {
-                                if (! $record instanceof Title || ! self::canDelete($record) || ! app(DeleteTitle::class)->execute($record)) {
+                                if (! $record instanceof Model || ! self::canDelete($record) || ! app(TitlesApi::class)->deleteTitle((string) $record->getKey())) {
                                     $action->reportBulkProcessingFailure();
                                 }
                             } catch (Throwable $exception) {

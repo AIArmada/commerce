@@ -7,9 +7,7 @@ namespace AIArmada\FilamentPersons\Resources\PersonResource\RelationManagers;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentPersons\Resources\PersonResource;
-use AIArmada\Persons\Features\Credentials\Actions\AssignCredentialAction;
-use AIArmada\Persons\Features\Credentials\Models\CredentialAssignment;
-use AIArmada\Persons\Features\Credentials\Models\CredentialDefinition;
+use AIArmada\Persons\Features\Credentials\Api\CredentialsApi;
 use AIArmada\Persons\Models\Person;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -22,6 +20,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -81,14 +80,16 @@ final class CredentialAssignmentsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(function (array $data): CredentialAssignment {
+                    ->using(function (array $data): Model {
                         $id = (string) $data['credential_id'];
                         unset($data['credential_id']);
 
-                        return app(AssignCredentialAction::class)->execute($this->person(), $id, $data);
+                        $assignment = app(CredentialsApi::class)->assignCredential((string) $this->person()->getKey(), $id, $data);
+
+                        return $this->relatedRecord($assignment->id);
                     })
                     ->mutateFormDataUsing(function (array $data): array {
-                        CredentialDefinition::query()->findOrFail($data['credential_id']);
+                        app(CredentialsApi::class)->assertCredentialDefinitionExists((string) $data['credential_id']);
 
                         $this->assertAssignmentData($data);
 
@@ -98,20 +99,35 @@ final class CredentialAssignmentsRelationManager extends RelationManager
             ->actions([
                 EditAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (CredentialAssignment $record, array $data): CredentialAssignment => app(AssignCredentialAction::class)->update($this->person(), $record, $data))
+                    ->using(function (Model $record, array $data): Model {
+                        app(CredentialsApi::class)->updateCredentialAssignment((string) $this->person()->getKey(), (string) $record->getKey(), $data);
+
+                        return $record->refresh();
+                    })
                     ->mutateFormDataUsing(function (array $data, ?Model $record): array {
                         if (isset($data['credential_id'])) {
-                            CredentialDefinition::query()->findOrFail($data['credential_id']);
+                            app(CredentialsApi::class)->assertCredentialDefinitionExists((string) $data['credential_id']);
                         }
 
-                        $this->assertAssignmentData($data, $record instanceof CredentialAssignment ? $record->getKey() : null);
+                        $this->assertAssignmentData($data, $record instanceof Model ? $record->getKey() : null);
 
                         return $data;
                     }),
                 DeleteAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (CredentialAssignment $record): bool => app(AssignCredentialAction::class)->delete($this->person(), $record)),
+                    ->using(fn (Model $record): bool => app(CredentialsApi::class)->deleteCredentialAssignment((string) $this->person()->getKey(), (string) $record->getKey())),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 
     private function person(): Person
@@ -145,12 +161,11 @@ final class CredentialAssignmentsRelationManager extends RelationManager
 
         $owner = $this->getOwnerRecord();
 
-        $exists = CredentialAssignment::query()
-            ->where('credentialable_type', $owner->getMorphClass())
-            ->where('credentialable_id', $owner->getKey())
-            ->where('credential_id', (string) $data['credential_id'])
-            ->when($excludeId !== null, static fn ($query) => $query->whereKeyNot($excludeId))
-            ->exists();
+        $exists = app(CredentialsApi::class)->personHasCredentialAssignment(
+            (string) $owner->getKey(),
+            (string) $data['credential_id'],
+            $excludeId !== null && is_scalar($excludeId) ? (string) $excludeId : null,
+        );
 
         if ($exists) {
             throw ValidationException::withMessages([

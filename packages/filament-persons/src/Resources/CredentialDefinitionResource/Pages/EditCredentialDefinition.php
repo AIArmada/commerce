@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources\CredentialDefinitionResource\Pages;
 
 use AIArmada\FilamentPersons\Resources\CredentialDefinitionResource;
-use AIArmada\Persons\Features\Credentials\Actions\DeleteCredentialDefinition;
-use AIArmada\Persons\Features\Credentials\Actions\SaveCredentialDefinition;
-use AIArmada\Persons\Features\Credentials\Models\CredentialDefinition;
+use AIArmada\Persons\Features\Credentials\Api\CredentialsApi;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -20,11 +18,15 @@ final class EditCredentialDefinition extends EditRecord
     /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! $record instanceof CredentialDefinition) {
+        $modelClass = static::getResource()::getModel();
+
+        if (! $record instanceof $modelClass) {
             throw new InvalidArgumentException('Invalid CredentialDefinition record.');
         }
 
-        return app(SaveCredentialDefinition::class)->update($record, $data);
+        app(CredentialsApi::class)->updateCredentialDefinition((string) $record->getKey(), $data);
+
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array
@@ -32,7 +34,7 @@ final class EditCredentialDefinition extends EditRecord
         return [
             Actions\ViewAction::make(),
             Actions\DeleteAction::make()
-                ->using(fn (CredentialDefinition $record): bool => app(DeleteCredentialDefinition::class)->execute($record)),
+                ->using(fn (Model $record): bool => app(CredentialsApi::class)->deleteCredentialDefinition((string) $record->getKey())),
         ];
     }
 }

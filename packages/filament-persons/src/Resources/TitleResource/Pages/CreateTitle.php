@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources\TitleResource\Pages;
 
 use AIArmada\FilamentPersons\Resources\TitleResource;
-use AIArmada\Persons\Features\Titles\Actions\ReorderTitleAction;
-use AIArmada\Persons\Features\Titles\Models\Title;
+use AIArmada\Persons\Features\Titles\Api\TitlesApi;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
 
 final class CreateTitle extends CreateRecord
 {
@@ -16,8 +16,11 @@ final class CreateTitle extends CreateRecord
     /**
      * @param  array<string, mixed>  $data
      */
-    protected function handleRecordCreation(array $data): Title
+    protected function handleRecordCreation(array $data): Model
     {
-        return app(ReorderTitleAction::class)->create($data);
+        $title = app(TitlesApi::class)->createTitle($data);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($title->id);
     }
 }

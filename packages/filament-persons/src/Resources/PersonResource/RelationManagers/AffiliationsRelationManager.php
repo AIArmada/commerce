@@ -13,8 +13,7 @@ use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentPersons\Resources\PersonResource;
-use AIArmada\Persons\Features\Affiliations\Actions\SaveAffiliation;
-use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
+use AIArmada\Persons\Features\Affiliations\Api\AffiliationsApi;
 use AIArmada\Persons\Support\ModelResolver;
 use AIArmada\Persons\Support\PersonsModelReferenceGuard;
 use Filament\Actions\CreateAction;
@@ -31,6 +30,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -224,7 +224,7 @@ class AffiliationsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('institution_id')
                     ->label('Institution')
                     ->formatStateUsing(static function (string $state, ?Model $record): string {
-                        if ($record instanceof Affiliation && $record->relationLoaded('institution')) {
+                        if ($record instanceof Model && $record->relationLoaded('institution')) {
                             $institution = $record->getRelationValue('institution');
 
                             if ($institution instanceof Model) {
@@ -247,7 +247,11 @@ class AffiliationsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (array $data): Affiliation => app(SaveAffiliation::class)->create($this->getOwnerRecord(), $data))
+                    ->using(function (array $data): Model {
+                        $affiliation = app(AffiliationsApi::class)->createAffiliation((string) $this->getOwnerRecord()->getKey(), $data);
+
+                        return $this->relatedRecord($affiliation->id);
+                    })
                     ->mutateFormDataUsing(function (array $data): array {
                         $this->assertInstitutionReference($data);
 
@@ -257,7 +261,11 @@ class AffiliationsRelationManager extends RelationManager
             ->actions([
                 EditAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (Affiliation $record, array $data): Affiliation => app(SaveAffiliation::class)->update($this->getOwnerRecord(), $record, $data))
+                    ->using(function (Model $record, array $data): Model {
+                        app(AffiliationsApi::class)->updateAffiliation((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), $data);
+
+                        return $record->refresh();
+                    })
                     ->mutateFormDataUsing(function (array $data): array {
                         $this->assertInstitutionReference($data);
 
@@ -265,8 +273,19 @@ class AffiliationsRelationManager extends RelationManager
                     }),
                 DeleteAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (Affiliation $record): bool => app(SaveAffiliation::class)->delete($this->getOwnerRecord(), $record)),
+                    ->using(fn (Model $record): bool => app(AffiliationsApi::class)->deleteAffiliation((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey())),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 
     /**

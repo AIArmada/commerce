@@ -8,9 +8,7 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerConte
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentPersons\Resources\PersonResource;
 use AIArmada\Persons\Enums\AssignmentStatus;
-use AIArmada\Persons\Features\Titles\Actions\AssignTitleAction;
-use AIArmada\Persons\Features\Titles\Models\Title;
-use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
+use AIArmada\Persons\Features\Titles\Api\TitlesApi;
 use AIArmada\Persons\Models\Person;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -22,6 +20,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -88,14 +87,16 @@ final class TitleAssignmentsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(function (array $data): TitleAssignment {
+                    ->using(function (array $data): Model {
                         $id = (string) $data['title_id'];
                         unset($data['title_id']);
 
-                        return app(AssignTitleAction::class)->execute($this->person(), $id, $data);
+                        $assignment = app(TitlesApi::class)->assignTitle((string) $this->person()->getKey(), $id, $data);
+
+                        return $this->relatedRecord($assignment->id);
                     })
                     ->mutateFormDataUsing(function (array $data): array {
-                        Title::query()->findOrFail($data['title_id']);
+                        app(TitlesApi::class)->assertTitleExists((string) $data['title_id']);
 
                         $this->assertAssignmentData($data);
 
@@ -105,20 +106,35 @@ final class TitleAssignmentsRelationManager extends RelationManager
             ->actions([
                 EditAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (TitleAssignment $record, array $data): TitleAssignment => app(AssignTitleAction::class)->update($this->person(), $record, $data))
+                    ->using(function (Model $record, array $data): Model {
+                        app(TitlesApi::class)->updateTitleAssignment((string) $this->person()->getKey(), (string) $record->getKey(), $data);
+
+                        return $record->refresh();
+                    })
                     ->mutateFormDataUsing(function (array $data, ?Model $record): array {
                         if (isset($data['title_id'])) {
-                            Title::query()->findOrFail($data['title_id']);
+                            app(TitlesApi::class)->assertTitleExists((string) $data['title_id']);
                         }
 
-                        $this->assertAssignmentData($data, $record instanceof TitleAssignment ? $record->getKey() : null);
+                        $this->assertAssignmentData($data, $record instanceof Model ? $record->getKey() : null);
 
                         return $data;
                     }),
                 DeleteAction::make()
                     ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
-                    ->using(fn (TitleAssignment $record): bool => app(AssignTitleAction::class)->delete($this->person(), $record)),
+                    ->using(fn (Model $record): bool => app(TitlesApi::class)->deleteTitleAssignment((string) $this->person()->getKey(), (string) $record->getKey())),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 
     private function person(): Person
@@ -152,12 +168,11 @@ final class TitleAssignmentsRelationManager extends RelationManager
 
         $owner = $this->getOwnerRecord();
 
-        $exists = TitleAssignment::query()
-            ->where('titleable_type', $owner->getMorphClass())
-            ->where('titleable_id', $owner->getKey())
-            ->where('title_id', (string) $data['title_id'])
-            ->when($excludeId !== null, static fn ($query) => $query->whereKeyNot($excludeId))
-            ->exists();
+        $exists = app(TitlesApi::class)->personHasTitleAssignment(
+            (string) $owner->getKey(),
+            (string) $data['title_id'],
+            $excludeId !== null && is_scalar($excludeId) ? (string) $excludeId : null,
+        );
 
         if ($exists) {
             throw ValidationException::withMessages([

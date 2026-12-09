@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources\PersonResource\Pages;
 
 use AIArmada\FilamentPersons\Resources\PersonResource;
-use AIArmada\Persons\Features\Identity\Actions\DeletePersonAction;
-use AIArmada\Persons\Features\Identity\Actions\UpdatePersonAction;
+use AIArmada\Persons\Features\Identity\Api\IdentityApi;
 use AIArmada\Persons\Models\Person;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
@@ -23,7 +22,9 @@ final class EditPerson extends EditRecord
             throw new InvalidArgumentException('Invalid person record.');
         }
 
-        return app(UpdatePersonAction::class)->execute($record, $data);
+        app(IdentityApi::class)->updatePerson((string) $record->getKey(), $data);
+
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array
@@ -31,7 +32,7 @@ final class EditPerson extends EditRecord
         return [
             Actions\ViewAction::make(),
             Actions\DeleteAction::make()
-                ->using(fn (Person $record): bool => app(DeletePersonAction::class)->execute($record)),
+                ->using(fn (Person $record): bool => app(IdentityApi::class)->deletePerson((string) $record->getKey())),
         ];
     }
 }

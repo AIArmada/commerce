@@ -9,8 +9,7 @@ use AIArmada\FilamentPersons\Resources\TitleIssuerResource\Pages\CreateTitleIssu
 use AIArmada\FilamentPersons\Resources\TitleIssuerResource\Pages\EditTitleIssuer;
 use AIArmada\FilamentPersons\Resources\TitleIssuerResource\Pages\ListTitleIssuers;
 use AIArmada\FilamentPersons\Resources\TitleIssuerResource\Pages\ViewTitleIssuer;
-use AIArmada\Persons\Features\Titles\Actions\DeleteTitleIssuer;
-use AIArmada\Persons\Features\Titles\Models\TitleIssuer;
+use AIArmada\Persons\Features\Titles\Api\TitlesApi;
 use BackedEnum;
 use Filament\Actions;
 use Filament\Forms\Components\Select;
@@ -30,7 +29,13 @@ use UnitEnum;
 
 class TitleIssuerResource extends Resource
 {
-    protected static ?string $model = TitleIssuer::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TitlesApi::class)->titleIssuerModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-building-library';
 
@@ -145,7 +150,7 @@ class TitleIssuerResource extends Resource
                     Actions\DeleteBulkAction::make()->using(static function (Actions\DeleteBulkAction $action, Collection | LazyCollection $records): void {
                         foreach ($records as $record) {
                             try {
-                                if (! $record instanceof TitleIssuer || ! self::canDelete($record) || ! app(DeleteTitleIssuer::class)->execute($record)) {
+                                if (! $record instanceof Model || ! self::canDelete($record) || ! app(TitlesApi::class)->deleteTitleIssuer((string) $record->getKey())) {
                                     $action->reportBulkProcessingFailure();
                                 }
                             } catch (Throwable $exception) {
