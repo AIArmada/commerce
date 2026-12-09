@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Support;
 
-use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
 final class SavedSignalReportDefinition
@@ -126,7 +125,15 @@ final class SavedSignalReportDefinition
                 throw new InvalidArgumentException("Invalid saved report filter at index {$index}: value is required.");
             }
 
-            $normalized[$key] = CarbonImmutable::parse($value)->toDateString();
+            if (preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) !== 1 || ! checkdate((int) substr($value, 5, 2), (int) substr($value, 8, 2), (int) substr($value, 0, 4))) {
+                throw new InvalidArgumentException("Invalid saved report filter at index {$index}: an exact calendar date is required.");
+            }
+
+            if (isset($normalized[$key])) {
+                throw new InvalidArgumentException("Invalid saved report filter at index {$index}: duplicate key [{$key}].");
+            }
+
+            $normalized[$key] = $value;
         }
 
         if (isset($normalized['date_from'], $normalized['date_to']) && $normalized['date_from'] > $normalized['date_to']) {

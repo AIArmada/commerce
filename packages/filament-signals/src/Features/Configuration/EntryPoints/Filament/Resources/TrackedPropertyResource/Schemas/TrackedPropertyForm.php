@@ -45,11 +45,15 @@ final class TrackedPropertyForm
                         ->required(),
 
                     Forms\Components\TextInput::make('timezone')
+                        ->disabledOn('edit')
+                        ->helperText('Reporting timezone is fixed when the property is created.')
                         ->default(config('signals.defaults.timezone', 'UTC'))
                         ->required()
                         ->maxLength(100),
 
                     Forms\Components\TextInput::make('currency')
+                        ->disabledOn('edit')
+                        ->helperText('Reporting currency is fixed when the property is created.')
                         ->default(config('signals.defaults.currency', 'MYR'))
                         ->required(fn (): bool => (bool) config('signals.features.monetary.enabled', true))
                         ->length(3)

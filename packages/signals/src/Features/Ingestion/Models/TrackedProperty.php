@@ -151,6 +151,10 @@ final class TrackedProperty extends Model implements Auditable
         static::updating(function (TrackedProperty $trackedProperty): void {
             self::assertTimezone($trackedProperty->timezone);
 
+            if ($trackedProperty->isDirty('timezone')) {
+                throw new InvalidArgumentException('The tracked property reporting timezone is immutable once created.');
+            }
+
             if ($trackedProperty->isDirty('currency')) {
                 throw new InvalidArgumentException('The tracked property reporting currency is immutable once created.');
             }

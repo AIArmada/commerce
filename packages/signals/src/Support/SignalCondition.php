@@ -67,11 +67,7 @@ final class SignalCondition
             return null;
         }
 
-        $segments = array_values(array_filter(explode('.', mb_substr($field, mb_strlen('properties.')))));
-
-        if ($segments === []) {
-            return null;
-        }
+        $segments = explode('.', mb_substr($field, mb_strlen('properties.')));
 
         foreach ($segments as $segment) {
             if (! preg_match('/^[A-Za-z0-9_-]+$/', $segment)) {
@@ -210,7 +206,7 @@ final class SignalCondition
             if (self::isPropertyField($field)) {
                 $segments = self::propertySegments($field);
 
-                if ($segments === null || data_get($event['property_types'] ?? null, implode('.', $segments)) !== 'number') {
+                if ($segments === null || (! is_int($actualValue) && ! is_float($actualValue)) || data_get($event['property_types'] ?? null, implode('.', $segments)) !== 'number') {
                     return false;
                 }
             }
@@ -232,9 +228,9 @@ final class SignalCondition
         return match ($operator) {
             'equals' => $actualText === $value,
             'not_equals' => $actualText !== null && $actualText !== $value,
-            'contains' => $actualText !== null && str_contains($actualText, $value),
-            'starts_with' => $actualText !== null && str_starts_with($actualText, $value),
-            'ends_with' => $actualText !== null && str_ends_with($actualText, $value),
+            'contains' => $actualText !== null && str_contains(mb_strtolower($actualText), mb_strtolower($value)),
+            'starts_with' => $actualText !== null && str_starts_with(mb_strtolower($actualText), mb_strtolower($value)),
+            'ends_with' => $actualText !== null && str_ends_with(mb_strtolower($actualText), mb_strtolower($value)),
             default => false,
         };
     }

@@ -26,7 +26,7 @@ Funnel stages are calculated in PostgreSQL over the complete matching event set,
 
 ## Reporting dates
 
-Calendar report filters are inclusive local dates for each tracked property, implemented as half-open UTC timestamp ranges. A multi-property report applies the same calendar labels separately in each property's IANA timezone. Daylight-saving days may contain 23 or 25 hours. Raw report reads and daily telemetry use the same range calculation; retention observation windows use local calendar-day boundaries as well.
+Calendar report filters are inclusive local dates for each tracked property, implemented as half-open UTC timestamp ranges. A multi-property report applies the same calendar labels separately in each property's IANA timezone. Daylight-saving days may contain 23 or 25 hours. A property's reporting timezone and currency are immutable after creation so that existing daily aggregates and raw reporting retain the same calendar and monetary basis. Saved date filters require exact YYYY-MM-DD values and reject duplicate keys. Text contains, prefix and suffix conditions use case-insensitive matching; equality and membership remain case-sensitive. Raw report reads and daily telemetry use the same range calculation; retention observation windows use local calendar-day boundaries as well.
 
 ## Currency-explicit reporting
 

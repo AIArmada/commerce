@@ -356,3 +356,32 @@ it('normalizes structured saved report settings and rejects invalid funnel setti
         ],
     ]))->toThrow(InvalidArgumentException::class, 'Invalid saved report settings: funnel reports require at least two valid steps.');
 });
+
+it('requires exact unambiguous calendar dates in saved report filters', function (): void {
+    foreach (['tomorrow', '2026-02-30', '2026-2-01', '2026-02-01T23:00:00Z'] as $invalid) {
+        expect(fn () => SavedSignalReportDefinition::normalizeFilters([['key' => 'date_from', 'value' => $invalid]]))
+            ->toThrow(InvalidArgumentException::class, 'an exact calendar date is required');
+    }
+
+    expect(fn () => SavedSignalReportDefinition::normalizeFilters([
+        ['key' => 'date_from', 'value' => '2026-02-01'],
+        ['key' => 'date_from', 'value' => '2026-02-02'],
+    ]))->toThrow(InvalidArgumentException::class, 'duplicate key');
+
+    expect(SavedSignalReportDefinition::filtersToMap([['key' => 'date_from', 'value' => '2028-02-29']]))
+        ->toBe(['date_from' => '2028-02-29']);
+});
+
+it('prevents changes to the property calendar that would invalidate existing rollups', function (): void {
+    $property = TrackedProperty::query()->create([
+        'name' => 'Immutable Calendar',
+        'slug' => 'immutable-calendar',
+        'timezone' => 'Asia/Kuala_Lumpur',
+        'currency' => 'MYR',
+    ]);
+
+    expect(fn () => $property->update(['timezone' => 'UTC']))
+        ->toThrow(InvalidArgumentException::class, 'reporting timezone is immutable');
+
+    expect($property->fresh()->timezone)->toBe('Asia/Kuala_Lumpur');
+});
