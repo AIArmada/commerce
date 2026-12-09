@@ -6,11 +6,13 @@ namespace AIArmada\Signals\Features\Reporting\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Reporting\Api\DetachPropertyReports;
+use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
 
 final readonly class DetachReportsFromProperty implements DetachPropertyReports
 {
@@ -34,6 +36,8 @@ final readonly class DetachReportsFromProperty implements DetachPropertyReports
             $metrics->delete();
             SignalHourlyMetric::query()->forOwner()->where('tracked_property_id', $trackedPropertyId)->delete();
             SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $trackedPropertyId)->delete();
+            SignalReportSchedule::query()->forOwner()->where('tracked_property_id', $trackedPropertyId)->delete();
+            app(InvalidatePropertyExports::class)->invalidate($trackedPropertyId);
         });
     }
 }

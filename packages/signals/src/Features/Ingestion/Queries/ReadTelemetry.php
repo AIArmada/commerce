@@ -79,11 +79,14 @@ final readonly class ReadTelemetry implements TelemetryRead
     public function counts(?string $propertyId, CarbonImmutable $startAt, CarbonImmutable $endAt): array
     {
         $properties = TrackedProperty::query();
-        $events = ReportDateRange::apply(SignalEvent::query(), 'occurred_at', $startAt->toDateString(), $endAt->toDateString());
+        $events = SignalEvent::query()->whereNotIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']);
 
         if ($propertyId !== null) {
             $properties->whereKey($propertyId);
-            $events->where('tracked_property_id', $propertyId);
+            $property = (clone $properties)->firstOrFail();
+            $events = ReportDateRange::forProperty($events, 'occurred_at', $startAt->toDateString(), $endAt->toDateString(), $property);
+        } else {
+            $events = ReportDateRange::apply($events, 'occurred_at', $startAt->toDateString(), $endAt->toDateString());
         }
 
         $counts = $events->toBase()

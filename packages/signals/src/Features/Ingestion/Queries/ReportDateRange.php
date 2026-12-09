@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -46,5 +47,28 @@ final class ReportDateRange
                 $property->whereRaw(new IdentifierExpression('%s < timezone(%s, (?::date + 1)::timestamp)', [$column, $timezone]), [$untilDate]);
             }
         });
+    }
+
+    /**
+     * @template TModel of SignalEvent|SignalIdentity|SignalSession
+     *
+     * @param  Builder<TModel>  $query
+     * @param  'occurred_at'|'started_at'|'last_seen_at'  $timestamp
+     * @return Builder<TModel>
+     */
+    public static function forProperty(Builder $query, string $timestamp, ?string $from, ?string $until, TrackedProperty $property): Builder
+    {
+        $query->where('tracked_property_id', $property->id)
+            ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id);
+
+        if (filled($from)) {
+            $query->where($timestamp, '>=', CarbonImmutable::parse($from, $property->timezone)->startOfDay()->utc());
+        }
+
+        if (filled($until)) {
+            $query->where($timestamp, '<', CarbonImmutable::parse($until, $property->timezone)->startOfDay()->addDay()->utc());
+        }
+
+        return $query;
     }
 }

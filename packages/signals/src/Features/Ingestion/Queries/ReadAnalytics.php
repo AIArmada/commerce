@@ -59,7 +59,9 @@ final readonly class ReadAnalytics implements AnalyticsRead
             $query->whereIn('event_name', $specification->eventNames);
         }
 
-        $query = ReportDateRange::apply($query, 'occurred_at', $specification->from, $specification->until);
+        $query = $property === null
+            ? ReportDateRange::apply($query, 'occurred_at', $specification->from, $specification->until)
+            : ReportDateRange::forProperty($query, 'occurred_at', $specification->from, $specification->until, $property);
         $base = SignalCondition::applyToQuery($query, $specification->conditions)->toBase();
 
         $preciseGeography = array_intersect($specification->dimensions, AnalyticsQuery::PRECISE_GEOGRAPHY) !== [];

@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
+use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -79,6 +80,7 @@ final readonly class ManageSignalSubject
             SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalSession::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
+            app(InvalidatePropertyExports::class)->invalidate($property->id);
         });
     }
 }

@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
+use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -119,6 +120,10 @@ final readonly class ManageSignalConsent
             }
 
             if ($consent->exists) {
+                if ($status !== 'granted' || array_diff($consent->purposes ?? [], $purposes) !== []) {
+                    app(InvalidatePropertyExports::class)->invalidate($lockedProperty->id);
+                }
+
                 SignalInbox::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
                     ->where('consent_id', $consent->id)->whereIn('status', ['pending', 'quarantined'])->update([
                         'status' => 'discarded', 'payload' => null, 'failure_code' => 'consent_changed', 'processed_at' => CarbonImmutable::now(),

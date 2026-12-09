@@ -86,10 +86,12 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         $ids = $properties->pluck('id')->all();
         $day = $date->toDateString();
 
-        $events = SignalEvent::query()->forOwner()->whereIn('tracked_property_id', $ids);
+        $events = SignalEvent::query()->forOwner()->whereIn('tracked_property_id', $ids)
+            ->whereNotIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']);
+        $property = $properties->count() === 1 ? $properties->first() : null;
         $events = $hourly
             ? $events->where('occurred_at', '>=', $date)->where('occurred_at', '<', $date->addHour())
-            : ReportDateRange::apply($events, 'occurred_at', $day, $day);
+            : ($property === null ? ReportDateRange::apply($events, 'occurred_at', $day, $day) : ReportDateRange::forProperty($events, 'occurred_at', $day, $day, $property));
 
         $counts = (clone $events)
             ->select('tracked_property_id')
@@ -114,7 +116,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         $sessionQuery = SignalSession::query()->forOwner()->whereIn('tracked_property_id', $ids);
         $sessionQuery = $hourly
             ? $sessionQuery->where('started_at', '>=', $date)->where('started_at', '<', $date->addHour())
-            : ReportDateRange::apply($sessionQuery, 'started_at', $day, $day);
+            : ($property === null ? ReportDateRange::apply($sessionQuery, 'started_at', $day, $day) : ReportDateRange::forProperty($sessionQuery, 'started_at', $day, $day, $property));
         $sessions = $sessionQuery->select('tracked_property_id')
             ->selectRaw('COUNT(*) as sessions')
             ->selectRaw('SUM(CASE WHEN bounced_at IS NOT NULL THEN 1 ELSE 0 END) as bounced_sessions')

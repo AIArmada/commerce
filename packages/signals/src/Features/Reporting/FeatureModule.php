@@ -12,12 +12,14 @@ use AIArmada\Signals\Features\Reporting\Actions\AdministerSegment;
 use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Actions\AppendProjectionWork;
 use AIArmada\Signals\Features\Reporting\Actions\DetachReportsFromProperty;
+use AIArmada\Signals\Features\Reporting\Actions\InvalidateReportExports;
 use AIArmada\Signals\Features\Reporting\Actions\PruneDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Api\DashboardLayoutAdministration;
 use AIArmada\Signals\Features\Reporting\Api\DashboardLayoutRead;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use AIArmada\Signals\Features\Reporting\Api\DetachPropertyReports;
 use AIArmada\Signals\Features\Reporting\Api\GoalAdministration;
+use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use AIArmada\Signals\Features\Reporting\Api\ProjectionHealth;
 use AIArmada\Signals\Features\Reporting\Api\PruneRollups;
 use AIArmada\Signals\Features\Reporting\Api\RecordProjectionWork;
@@ -51,6 +53,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(ReportConfiguration::class, ReadReportConfiguration::class);
         $app->singleton(AggregateDailyMetrics::class);
         $app->bind(DetachPropertyReports::class, DetachReportsFromProperty::class);
+        $app->bind(InvalidatePropertyExports::class, InvalidateReportExports::class);
         $app->singleton(ReportRegistry::class, function (Application $app): ReportRegistry {
             $registry = new ReportRegistry;
 
