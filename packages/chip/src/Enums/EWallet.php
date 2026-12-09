@@ -4,17 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Enums;
 
-/**
- * E-Wallet Options for Direct Post
- *
- * These wallet codes are used when creating a direct post payment URL
- * to automatically redirect customers to a specific e-wallet.
- *
- * Usage: ?preferred={preferred}&razer_bank_code={code}
- * ShopeePay instead uses ?preferred=shopee_pay with no razer_bank_code.
- *
- * Source: https://docs.chip-in.asia/chip-collect/overview/direct-post/e-wallet
- */
 enum EWallet: string
 {
     case GRABPAY = 'GrabPay';
@@ -43,9 +32,6 @@ enum EWallet: string
         return $wallets;
     }
 
-    /**
-     * Get wallet by code (case-insensitive)
-     */
     public static function fromCode(string $code): ?self
     {
         foreach (self::cases() as $wallet) {
@@ -57,9 +43,6 @@ enum EWallet: string
         return null;
     }
 
-    /**
-     * Get wallet by preferred value (case-insensitive)
-     */
     public static function fromPreferred(string $preferred): ?self
     {
         foreach (self::cases() as $wallet) {
@@ -71,9 +54,6 @@ enum EWallet: string
         return null;
     }
 
-    /**
-     * Get the preferred parameter value for the URL
-     */
     public function preferred(): string
     {
         return match ($this) {
@@ -96,10 +76,6 @@ enum EWallet: string
         };
     }
 
-    /**
-     * Get the razer_bank_code for the URL, or null where the wallet takes
-     * none (ShopeePay).
-     */
     private function razerBankCode(): ?string
     {
         return match ($this) {

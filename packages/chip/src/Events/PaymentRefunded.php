@@ -44,9 +44,6 @@ final class PaymentRefunded
         return WebhookEventType::PaymentRefunded;
     }
 
-    /**
-     * Get the refund amount in cents.
-     */
     public function getAmount(): int
     {
         return $this->payment?->getAmountInCents() ?? 0;

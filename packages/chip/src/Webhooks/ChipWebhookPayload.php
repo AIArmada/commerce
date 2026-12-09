@@ -6,10 +6,6 @@ namespace AIArmada\Chip\Webhooks;
 
 use Illuminate\Http\Request;
 
-/**
- * Decode the exact signed bytes once per request. Do not use the mutable
- * input bag to select a brand key or identify the authenticated owner.
- */
 final class ChipWebhookPayload
 {
     /** @return array<string, mixed> */

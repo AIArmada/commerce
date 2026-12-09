@@ -84,9 +84,6 @@ class ChipCollectService
         }
 
         $filters['currency'] ??= config('chip.defaults.currency', 'MYR');
-        // CHIP documents 1000 minor units as the safe lookup amount for
-        // exposing payment methods. Callers may provide a different amount
-        // when their purchase currency or payment-method rules require it.
         $filters['amount'] ??= 1000;
 
         return $this->purchases->paymentMethods($filters);

@@ -7,25 +7,13 @@ namespace AIArmada\Chip\Testing;
 use AIArmada\Chip\Enums\WebhookEventType;
 use Illuminate\Testing\TestResponse;
 
-/**
- * Trait for simulating CHIP webhooks in PHPUnit/Pest tests.
- *
- * Provides convenient methods that delegate to WebhookSimulator.
- * Use this trait in test classes for a cleaner API.
- */
 trait SimulatesWebhooks
 {
-    /**
-     * Create a webhook simulator.
-     */
     protected function simulateWebhook(): WebhookSimulator
     {
         return WebhookSimulator::make();
     }
 
-    /**
-     * Create a paid webhook simulator.
-     */
     protected function simulatePaidWebhook(?string $url = null): WebhookSimulator
     {
         $simulator = WebhookSimulator::paid();
@@ -33,9 +21,6 @@ trait SimulatesWebhooks
         return $url ? $simulator->to($url) : $simulator;
     }
 
-    /**
-     * Create a failed webhook simulator.
-     */
     protected function simulateFailedWebhook(?string $url = null): WebhookSimulator
     {
         $simulator = WebhookSimulator::failed();
@@ -43,9 +28,6 @@ trait SimulatesWebhooks
         return $url ? $simulator->to($url) : $simulator;
     }
 
-    /**
-     * Create a cancelled webhook simulator.
-     */
     protected function simulateCancelledWebhook(?string $url = null): WebhookSimulator
     {
         $simulator = WebhookSimulator::cancelled();
@@ -53,9 +35,6 @@ trait SimulatesWebhooks
         return $url ? $simulator->to($url) : $simulator;
     }
 
-    /**
-     * Create a refunded webhook simulator.
-     */
     protected function simulateRefundedWebhook(?string $url = null): WebhookSimulator
     {
         $simulator = WebhookSimulator::refunded();
@@ -63,9 +42,6 @@ trait SimulatesWebhooks
         return $url ? $simulator->to($url) : $simulator;
     }
 
-    /**
-     * Create a webhook simulator for a specific event type.
-     */
     protected function simulateWebhookEvent(WebhookEventType $eventType, ?string $url = null): WebhookSimulator
     {
         $simulator = WebhookSimulator::forEvent($eventType);
@@ -113,9 +89,6 @@ trait SimulatesWebhooks
         WebhookSimulator::assertNotDispatched($eventClass);
     }
 
-    /**
-     * Disable webhook signature verification.
-     */
     protected function withoutWebhookSignatureVerification(): self
     {
         WebhookSimulator::withoutSignatureVerification();

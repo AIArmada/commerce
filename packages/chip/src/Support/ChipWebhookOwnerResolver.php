@@ -23,12 +23,6 @@ final class ChipWebhookOwnerResolver
         return self::resolveFromBrandId($brandId);
     }
 
-    /**
-     * Resolve the owner for CHIP Send webhooks.
-     *
-     * Send payloads carry no brand attribution, so owner-enabled hosts
-     * configure a single owning tuple via chip.owner.send_webhook_owner.
-     */
     public static function resolveSendOwner(): ?Model
     {
         $entry = config('chip.owner.send_webhook_owner', []);

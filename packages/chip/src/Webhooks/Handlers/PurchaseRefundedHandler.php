@@ -9,9 +9,6 @@ use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Events\PaymentRefunded;
 use AIArmada\Chip\Features\Collect\Api\RefundStateSynchronizer;
 
-/**
- * Handles documented CHIP refund completion webhooks.
- */
 class PurchaseRefundedHandler implements WebhookHandler
 {
     public function handle(EnrichedWebhookPayload $payload): WebhookResult

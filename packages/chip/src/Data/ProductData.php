@@ -241,9 +241,6 @@ final readonly class ProductData
         }
 
         if ($digits === '') {
-            // Zero keeps its decimal places in the denominator so
-            // precision checks see them ('0.000' is 3dp, rejected
-            // like the server's max_decimal_places).
             $denominator = '1' . str_repeat('0', max(0, -$shift));
             if (! is_numeric($denominator)) {
                 throw new InvalidArgumentException($errorMessage);

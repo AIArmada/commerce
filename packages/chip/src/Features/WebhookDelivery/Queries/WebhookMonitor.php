@@ -9,14 +9,8 @@ use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 
-/**
- * Monitors webhook health and provides statistics.
- */
 class WebhookMonitor
 {
-    /**
-     * Get webhook health metrics for the last 24 hours.
-     */
     public function getHealth(?CarbonImmutable $since = null): WebhookHealth
     {
         $since ??= CarbonImmutable::now()->subDay();

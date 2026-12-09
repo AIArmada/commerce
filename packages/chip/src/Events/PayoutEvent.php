@@ -44,9 +44,6 @@ abstract class PayoutEvent
         return $this->payout->id;
     }
 
-    /**
-     * Get the payout amount in cents.
-     */
     final public function getAmount(): int
     {
         return $this->payout->getAmountInCents();

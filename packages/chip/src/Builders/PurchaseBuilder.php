@@ -216,12 +216,6 @@ final class PurchaseBuilder
         );
     }
 
-    /**
-     * Build purchase from a CheckoutableInterface (Cart, Order, etc.).
-     *
-     * This is the recommended way to create a purchase from a cart or order
-     * as it uses the universal contract for maximum portability.
-     */
     public function fromCheckoutable(CheckoutableInterface $checkoutable): self
     {
         $currency = mb_strtoupper(mb_trim($checkoutable->getCheckoutCurrency()));
@@ -439,9 +433,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the key used to replay a previously-created purchase.
-     */
     public function idempotencyKey(string $idempotencyKey): self
     {
         $idempotencyKey = mb_trim($idempotencyKey);
@@ -505,9 +496,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Enable pre-authorization (skip capture)
-     */
     public function preAuthorize(bool $skipCapture = true): self
     {
         $this->data['skip_capture'] = $skipCapture;
@@ -571,10 +559,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the invoice-issued date (display-only; CHIP generates the
-     * current date when omitted).
-     */
     public function issued(string $date): self
     {
         if (mb_trim($date) === '') {
@@ -622,9 +606,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the invoice/payment-form language (ISO 639-1).
-     */
     public function language(string $language): self
     {
         $this->data['purchase']['language'] = $language;
@@ -632,10 +613,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set an invoice-total adjustment in cents. May be negative
-     * (subtracted from the total).
-     */
     public function debt(int $cents): self
     {
         $this->data['purchase']['debt'] = $cents;
@@ -780,9 +757,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the client bank SWIFT/BIC code.
-     */
     public function bankCode(string $bankCode): self
     {
         if (mb_trim($bankCode) === '') {
@@ -886,12 +860,6 @@ final class PurchaseBuilder
         return $normalized;
     }
 
-    /**
-     * Count decimal places in a numeric string, mirroring how a decimal
-     * field parses it: fraction digits minus the exponent, floored at 0.
-     * String-counted (not float-rounded) so precision-collapsed forms
-     * like "1.0000000000000001" cannot slip through a float cast.
-     */
     private function decimalPlaces(string $value): int
     {
         $value = mb_ltrim($value, '+-');

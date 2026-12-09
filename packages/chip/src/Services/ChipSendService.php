@@ -83,12 +83,6 @@ class ChipSendService
         return SendLimitData::from($response);
     }
 
-    /**
-     * Request an increase to the CHIP Send budget allocation.
-     *
-     * The CHIP Send API expresses this amount in major currency units (for
-     * example, 100 means RM100), not minor units.
-     */
     public function increaseBudgetAllocation(int | float $amount): SendLimitData
     {
         if ($amount <= 0) {
@@ -201,9 +195,6 @@ class ChipSendService
         return $this->client->patch("send/groups/{$id}", $data);
     }
 
-    /**
-     * Delete a group
-     */
     public function deleteGroup(int $id): void
     {
         $this->client->delete("send/groups/{$id}");
@@ -235,9 +226,6 @@ class ChipSendService
         return SendWebhookData::from($response);
     }
 
-    /**
-     * Get a CHIP Send webhook
-     */
     public function getSendWebhook(int $id): SendWebhookData
     {
         $response = $this->client->get("webhooks/{$id}");
@@ -257,9 +245,6 @@ class ChipSendService
         return SendWebhookData::from($response);
     }
 
-    /**
-     * Delete a CHIP Send webhook
-     */
     public function deleteSendWebhook(int $id): void
     {
         $this->client->delete("webhooks/{$id}");
@@ -285,9 +270,6 @@ class ChipSendService
         throw new ChipValidationException('CHIP Send webhook list response must contain a results array.');
     }
 
-    /**
-     * Delete a send instruction
-     */
     public function deleteSendInstruction(int $id): void
     {
         $this->client->delete("send/send_instructions/{$id}");

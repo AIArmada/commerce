@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Enums;
 
-/**
- * ClientDetails fields CHIP can request from the payer before payment.
- *
- * Passed under `purchase.request_client_details`. If a value is already
- * present for a field in ClientDetails, CHIP removes it from the list.
- */
 enum RequestClientDetail: string
 {
     case EMAIL = 'email';

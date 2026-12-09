@@ -4,19 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Enums;
 
-/**
- * FPX Bank Codes for Direct Post
- *
- * These bank codes are used when creating a direct post payment URL
- * to automatically redirect customers to a specific bank.
- *
- * Usage: ?preferred=fpx&fpx_bank_code={code}
- * For B2B: ?preferred=fpx_b2b1&fpx_bank_code={code}
- *
- * Source: https://docs.chip-in.asia/chip-collect/overview/direct-post/fpx
- *
- * @see FpxType for FPX type options (B2C vs B2B1)
- */
 enum FpxBank: string
 {
     case AFFIN_BANK = 'ABB0233';
@@ -67,9 +54,6 @@ enum FpxBank: string
         return $banks;
     }
 
-    /**
-     * Get bank by code (case-insensitive)
-     */
     public static function fromCode(string $code): ?self
     {
         $code = mb_strtoupper($code);
@@ -82,9 +66,6 @@ enum FpxBank: string
         return null;
     }
 
-    /**
-     * Get human-readable bank name
-     */
     public function label(): string
     {
         return match ($this) {

@@ -6,9 +6,6 @@ namespace AIArmada\Chip\Events;
 
 use AIArmada\Chip\Enums\WebhookEventType;
 
-/**
- * Event fired when a CHIP purchase is viewed.
- */
 final class PurchaseViewed extends PurchaseEvent
 {
     public function eventType(): WebhookEventType

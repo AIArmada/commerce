@@ -50,9 +50,6 @@ use Illuminate\Support\Facades\Facade;
  */
 final class Chip extends Facade
 {
-    /**
-     * Get the absolute URL for the CHIP webhook endpoint.
-     */
     public static function webhookUrl(): string
     {
         $route = config('chip.webhooks.route', '/chip/webhooks');

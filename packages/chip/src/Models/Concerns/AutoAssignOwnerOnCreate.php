@@ -7,9 +7,6 @@ namespace AIArmada\Chip\Models\Concerns;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 
-/**
- * Auto-assign the current owner on model creation when enabled.
- */
 trait AutoAssignOwnerOnCreate
 {
     protected static function bootAutoAssignOwnerOnCreate(): void

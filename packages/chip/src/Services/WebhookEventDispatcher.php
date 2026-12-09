@@ -40,12 +40,6 @@ use AIArmada\CommerceSupport\Events\PaymentRefunded as CommercePaymentRefunded;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
-/**
- * Centralized webhook event dispatcher.
- *
- * This service consolidates webhook event dispatching logic to avoid duplication
- * between WebhookController (HTTP) and ProcessChipWebhook (queue job).
- */
 class WebhookEventDispatcher
 {
     private readonly RefundStateSynchronizer $syncPurchaseRefundState;

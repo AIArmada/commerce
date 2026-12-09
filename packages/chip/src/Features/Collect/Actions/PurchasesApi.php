@@ -1134,12 +1134,6 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
         return $normalized;
     }
 
-    /**
-     * Count decimal places in a numeric string, mirroring how a decimal
-     * field parses it: fraction digits minus the exponent, floored at 0.
-     * String-counted (not float-rounded) so precision-collapsed forms
-     * like "1.0000000000000001" cannot slip through a float cast.
-     */
     private function decimalPlaces(string $value): int
     {
         $value = mb_ltrim($value, '+-');

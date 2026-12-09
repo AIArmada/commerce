@@ -6,9 +6,6 @@ namespace AIArmada\Chip\Events;
 
 use AIArmada\Chip\Enums\WebhookEventType;
 
-/**
- * Event fired when a purchase charge is pending on the acquirer side.
- */
 final class PurchasePendingCharge extends PurchaseEvent
 {
     public function eventType(): WebhookEventType

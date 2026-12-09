@@ -79,7 +79,6 @@ final readonly class PurchaseData
     public static function from(array $data): self
     {
 
-        // Sanitize UUID fields - PostgreSQL UUID columns cannot accept empty strings
         $data = self::sanitizeUuidFields($data);
 
         $created_on = $data['created_on'] ?? null;

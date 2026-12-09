@@ -9,9 +9,6 @@ use AIArmada\Chip\Features\Collect\Api\PurchaseWebhookState;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 
-/**
- * Enriches webhook payloads with local context.
- */
 class WebhookEnricher
 {
     /**

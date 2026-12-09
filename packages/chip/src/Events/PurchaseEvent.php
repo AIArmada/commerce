@@ -10,11 +10,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Base class for all CHIP purchase-related webhook events.
- *
- * Provides common functionality and accessors for purchase data.
- */
 abstract class PurchaseEvent
 {
     use Dispatchable;
@@ -64,9 +59,6 @@ abstract class PurchaseEvent
         return $this->purchase->client_id;
     }
 
-    /**
-     * Get the amount in cents.
-     */
     final public function getAmount(): int
     {
         return $this->purchase->getAmountInCents();

@@ -11,9 +11,6 @@ use AIArmada\Chip\Events\WebhookReceived;
 use AIArmada\Chip\Services\WebhookEventDispatcher;
 use AIArmada\Chip\Webhooks\Handlers\WebhookHandler;
 
-/**
- * Routes webhook events to appropriate handlers.
- */
 class WebhookRouter
 {
     public function __construct(
@@ -26,9 +23,6 @@ class WebhookRouter
     protected array $handlers = [
     ];
 
-    /**
-     * Route the webhook to the appropriate handler.
-     */
     public function route(string $event, EnrichedWebhookPayload $payload): WebhookResult
     {
         $handlerClass = $this->handlers[$event] ?? null;
@@ -71,9 +65,6 @@ class WebhookRouter
         return $this;
     }
 
-    /**
-     * Check if a handler exists for the event.
-     */
     public function hasHandler(string $event): bool
     {
         return isset($this->handlers[$event]) || WebhookEventType::fromString($event) !== null;

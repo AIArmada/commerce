@@ -193,15 +193,6 @@ abstract class BaseHttpClient
         return false;
     }
 
-    /**
-     * Mutations carry Idempotency-Key when a key is resolved, but CHIP
-     * ignores it for purchase creation (sandbox replay:
-     * identical body + key created a
-     * second purchase, so the local ledger is the only dedupe), so
-     * automatic retries stay restricted to methods that do not create
-     * or change a remote resource: a connection failure must not
-     * repeat a mutation on an assumption.
-     */
     protected function isRetryableMethod(string $method): bool
     {
         return in_array(mb_strtoupper($method), ['GET', 'HEAD', 'OPTIONS'], true);
@@ -329,11 +320,6 @@ abstract class BaseHttpClient
         throw new ChipApiException('API request failed: ' . $exception->getMessage(), 0, [], $exception);
     }
 
-    /**
-     * Delay-seconds from a server Retry-After header, which may be
-     * delay-seconds or an HTTP-date (RFC 9110 section 10.2.3). Past dates
-     * clamp to zero; absent or unparseable values default to 60.
-     */
     protected function retryAfterSeconds(Response $response): int
     {
         $retryAfter = $response->header('Retry-After');
@@ -358,13 +344,6 @@ abstract class BaseHttpClient
         return max(0, $timestamp - time());
     }
 
-    /**
-     * Strict HTTP-date parse (RFC 9110 section 5.6.7): IMF-fixdate, RFC 850,
-     * and ANSI C asctime. Anything else — including relative strings like
-     * "tomorrow" that strtotime() would accept — returns null. The weekday
-     * token is validated against the date itself: a mismatch returns null
-     * instead of silently shifting to the named weekday.
-     */
     private function parseHttpDate(string $value): ?int
     {
         $normalized = preg_replace('/\s+/', ' ', $value);
@@ -373,10 +352,6 @@ abstract class BaseHttpClient
             return null;
         }
 
-        // Two-digit RFC 850 takes its own path: the token must evidence
-        // either the rule-resolved century or the tentative one (a sender
-        // past the boundary still names the future weekday). Anything else
-        // falls through to the single-century shapes below.
         if (preg_match(self::RFC850_TWO_DIGIT_PATTERN, $normalized) === 1) {
             return $this->parseRfc850TwoDigit($normalized);
         }
@@ -416,14 +391,6 @@ abstract class BaseHttpClient
 
     private const string RFC850_TWO_DIGIT_PATTERN = '/^([A-Za-z]+, \d{2}-[A-Za-z]{3}-)(\d{2})( \d{2}:\d{2}:\d{2} GMT)$/';
 
-    /**
-     * Two-digit RFC 850: expand the year per RFC 9110 section 5.6.7 (a
-     * timestamp more than 50 years out takes the past century; PHP's `y`
-     * would use a fixed 1970-2069 window instead), then validate the
-     * weekday token against the rule-resolved date or the tentative
-     * (current century) one. Anything else is malformed or contradictory.
-     * One clock read drives both decisions.
-     */
     private function parseRfc850TwoDigit(string $normalized): ?int
     {
         if (preg_match(self::RFC850_TWO_DIGIT_PATTERN, $normalized, $matches) !== 1) {
@@ -444,10 +411,6 @@ abstract class BaseHttpClient
             return null;
         }
 
-        // Leap-day inputs move the boundary by a day: 2028-02-29 +50 years
-        // normalizes to 2078-03-01 (February has 28 days in 2078). One-day
-        // window per leap cycle; if it ever matters, normalize the
-        // threshold explicitly instead of raising the 50.
         $expanded = $candidate > $now->modify('+50 years')
             ? $matches[1] . ($full - 100) . $matches[3]
             : $tentative;
@@ -502,9 +465,6 @@ abstract class BaseHttpClient
         ];
     }
 
-    /**
-     * This method is only used for test setup - not actual API calls
-     */
     /**
      * @param  array<string, string>  $headers
      */

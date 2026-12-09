@@ -11,9 +11,6 @@ use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use Carbon\CarbonImmutable;
 
-/**
- * Local analytics service - computes metrics from local data.
- */
 class LocalAnalyticsService implements PurchaseAnalytics
 {
     /** @var array<int, string> */
@@ -26,9 +23,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
 
     private const PARTIAL_REFUND_CONDITION = "(status = 'refunded' AND refundable_amount > 0)";
 
-    /**
-     * Get comprehensive dashboard metrics from LOCAL data.
-     */
     public function getDashboardMetrics(CarbonImmutable $startDate, CarbonImmutable $endDate): DashboardMetrics
     {
         return new DashboardMetrics(
@@ -39,9 +33,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
         );
     }
 
-    /**
-     * Revenue metrics from local purchases.
-     */
     public function getRevenueMetrics(CarbonImmutable $startDate, CarbonImmutable $endDate): RevenueMetrics
     {
         $metrics = Purchase::query()
@@ -90,9 +81,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
         );
     }
 
-    /**
-     * Transaction metrics from local data.
-     */
     public function getTransactionMetrics(CarbonImmutable $startDate, CarbonImmutable $endDate): TransactionMetrics
     {
         $metrics = Purchase::query()
@@ -234,9 +222,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ->toArray();
     }
 
-    /**
-     * Format a date into a period string based on the grouping.
-     */
     private function formatPeriod(mixed $date, string $groupBy): string
     {
         $carbon = $date instanceof CarbonImmutable ? $date : CarbonImmutable::parse($date);

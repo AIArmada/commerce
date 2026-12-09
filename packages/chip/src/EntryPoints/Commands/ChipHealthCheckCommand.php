@@ -12,21 +12,12 @@ use Throwable;
 
 final class ChipHealthCheckCommand extends Command
 {
-    /**
-     * The name and signature of the console command.
-     */
     protected $signature = 'chip:health
                             {--collect : Check only CHIP Collect API}
                             {--send : Check only CHIP Send API}';
 
-    /**
-     * The console command description.
-     */
     protected $description = 'Check CHIP API connectivity and configuration';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $this->info('🔍 CHIP API Health Check');
@@ -82,9 +73,6 @@ final class ChipHealthCheckCommand extends Command
         return self::FAILURE;
     }
 
-    /**
-     * Check CHIP Collect API health
-     */
     protected function checkCollectApi(): bool
     {
         try {
@@ -118,9 +106,6 @@ final class ChipHealthCheckCommand extends Command
         return true;
     }
 
-    /**
-     * Check CHIP Send API health
-     */
     protected function checkSendApi(): bool
     {
         try {
@@ -153,9 +138,6 @@ final class ChipHealthCheckCommand extends Command
         return true;
     }
 
-    /**
-     * Display current configuration
-     */
     protected function displayConfiguration(): void
     {
         $this->line('⚙️  <fg=cyan>Configuration Status</>');

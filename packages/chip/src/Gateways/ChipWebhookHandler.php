@@ -19,9 +19,6 @@ use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * CHIP webhook handler implementing the universal WebhookHandlerInterface.
- */
 final class ChipWebhookHandler implements WebhookHandlerInterface
 {
     public function __construct(

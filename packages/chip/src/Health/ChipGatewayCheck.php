@@ -9,26 +9,14 @@ use Illuminate\Support\Facades\Http;
 use Spatie\Health\Checks\Result;
 use Throwable;
 
-/**
- * Health check for CHIP payment gateway.
- */
 class ChipGatewayCheck extends CommerceHealthCheck
 {
     public ?string $name = 'CHIP Payment Gateway';
 
-    /**
-     * The API endpoint to check.
-     */
     protected string $endpoint = 'https://gate.chip-in.asia/api/v1/';
 
-    /**
-     * Timeout in seconds.
-     */
     protected int $timeout = 10;
 
-    /**
-     * Set the endpoint to check.
-     */
     public function endpoint(string $endpoint): self
     {
         $this->endpoint = $endpoint;
@@ -36,9 +24,6 @@ class ChipGatewayCheck extends CommerceHealthCheck
         return $this;
     }
 
-    /**
-     * Set the timeout.
-     */
     public function timeout(int $seconds): self
     {
         $this->timeout = $seconds;
@@ -46,9 +31,6 @@ class ChipGatewayCheck extends CommerceHealthCheck
         return $this;
     }
 
-    /**
-     * Perform the health check.
-     */
     protected function performCheck(): Result
     {
         $apiKey = config('chip.collect.api_key');

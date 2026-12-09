@@ -9,11 +9,6 @@ use AIArmada\Chip\Enums\WebhookEventType;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-/**
- * Factory for creating CHIP webhook payloads for testing.
- *
- * Generates realistic webhook payloads that match the actual CHIP API structure.
- */
 final class WebhookFactory
 {
     /** @var array<string, mixed> */
@@ -852,9 +847,6 @@ final class WebhookFactory
         return array_replace_recursive($payload, $this->overrides);
     }
 
-    /**
-     * Generate the webhook payload as JSON string.
-     */
     public function toJson(): string
     {
         $json = json_encode($this->toArray(), JSON_PRETTY_PRINT);

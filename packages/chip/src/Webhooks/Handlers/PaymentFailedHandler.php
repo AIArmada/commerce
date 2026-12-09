@@ -10,9 +10,6 @@ use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Events\PurchasePaymentFailure;
 use AIArmada\Chip\Features\Collect\Api\PurchaseWebhookState;
 
-/**
- * Handles the documented purchase.payment_failure webhook event.
- */
 class PaymentFailedHandler implements WebhookHandler
 {
     public function handle(EnrichedWebhookPayload $payload): WebhookResult

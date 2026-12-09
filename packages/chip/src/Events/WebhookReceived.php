@@ -12,12 +12,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when a CHIP webhook is received.
- *
- * This is the generic webhook event dispatched for all incoming webhooks.
- * Specific typed events (PurchasePaid, PayoutSuccess, etc.) are also dispatched.
- */
 class WebhookReceived
 {
     use Dispatchable;
@@ -262,9 +256,6 @@ class WebhookReceived
         return $this->payload['client_id'] ?? null;
     }
 
-    /**
-     * Get the amount in cents.
-     */
     public function getAmount(): int
     {
         return $this->payment?->getAmountInCents()

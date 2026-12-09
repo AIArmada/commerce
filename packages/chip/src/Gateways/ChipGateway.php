@@ -16,24 +16,6 @@ use AIArmada\CommerceSupport\Exceptions\PaymentGatewayException;
 use Akaunting\Money\Money;
 use Throwable;
 
-/**
- * CHIP payment gateway implementation.
- *
- * This gateway implements the universal PaymentGatewayInterface, allowing
- * CHIP to be used interchangeably with other payment gateways like Stripe,
- * PayPal, SenangPay, or eGHL.
- *
- * @example
- * ```php
- * // Using with any CheckoutableInterface (Cart, Order, etc.)
- * $payment = $gateway->createPayment($cart, $customer, [
- *     'success_url' => route('payment.success'),
- *     'failure_url' => route('payment.failed'),
- * ]);
- *
- * return redirect($payment->getCheckoutUrl());
- * ```
- */
 final class ChipGateway implements PaymentGatewayInterface
 {
     public function __construct(

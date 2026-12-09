@@ -19,12 +19,6 @@ use InvalidArgumentException;
 use LogicException;
 use Override;
 
-/**
- * Base model for CHIP tables that use integer primary keys.
- *
- * Used by: BankAccountData, SendInstruction, SendLimit
- * These tables mirror the CHIP Send API which uses integer IDs.
- */
 abstract class ChipIntegerModel extends Model
 {
     use AutoAssignOwnerOnCreate;
@@ -123,11 +117,6 @@ abstract class ChipIntegerModel extends Model
         return Money::{$currency}($amount);
     }
 
-    /**
-     * Convert CHIP Send's major-unit decimal boundary to integer minor units.
-     * CHIP returns these values as decimal strings or numeric values. Half-up
-     * rounding is explicit because the package stores and exposes minor units.
-     */
     protected function convertMajorAmountToMinorUnits(string $amount, string $currency): int
     {
         $normalized = mb_trim($amount);

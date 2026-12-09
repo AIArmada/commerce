@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Enums;
 
-/**
- * CHIP Webhook Event Types
- *
- * All available event types that can be emitted by CHIP webhooks.
- *
- * @see https://docs.chip-in.asia/chip-collect/api-reference/webhooks/create
- */
 enum WebhookEventType: string
 {
     case PurchaseCreated = 'purchase.created';
@@ -44,17 +37,11 @@ enum WebhookEventType: string
     case PayoutFailed = 'payout.failed';
     case PayoutSuccess = 'payout.success';
 
-    /**
-     * Create enum from string value.
-     */
     public static function fromString(string $eventType): ?self
     {
         return self::tryFrom($eventType);
     }
 
-    /**
-     * Get human-readable label for the event type.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -88,41 +75,26 @@ enum WebhookEventType: string
         };
     }
 
-    /**
-     * Check if this is a purchase-related event.
-     */
     public function isPurchaseEvent(): bool
     {
         return str_starts_with($this->value, 'purchase.');
     }
 
-    /**
-     * Check if this is a payout-related event.
-     */
     public function isPayoutEvent(): bool
     {
         return str_starts_with($this->value, 'payout.');
     }
 
-    /**
-     * Check if this is a payment-related event.
-     */
     public function isPaymentEvent(): bool
     {
         return str_starts_with($this->value, 'payment.');
     }
 
-    /**
-     * Check if this is a pending/processing event.
-     */
     public function isPendingEvent(): bool
     {
         return str_contains($this->value, 'pending');
     }
 
-    /**
-     * Check if this is a success/completion event.
-     */
     public function isSuccessEvent(): bool
     {
         return in_array($this, [
@@ -134,9 +106,6 @@ enum WebhookEventType: string
         ], true);
     }
 
-    /**
-     * Check if this is a failure event.
-     */
     public function isFailureEvent(): bool
     {
         return in_array($this, [
@@ -149,9 +118,6 @@ enum WebhookEventType: string
         ], true);
     }
 
-    /**
-     * Get the corresponding event class name.
-     */
     public function eventClass(): string
     {
         $namespace = 'AIArmada\\Chip\\Events\\';

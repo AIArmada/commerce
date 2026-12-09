@@ -192,10 +192,6 @@ final class PurchaseIdempotencyLedger
             ->first();
     }
 
-    /**
-     * Release one expired reservation only after an operator verifies that
-     * CHIP did not create a purchase for it.
-     */
     public function releaseReconciledReservation(string $reservationId): bool
     {
         $this->assertOwnerContext();

@@ -15,9 +15,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use RuntimeException;
 
-/**
- * Synchronize local purchase refund state from a CHIP refund payment payload.
- */
 final readonly class SyncPurchaseRefundState implements RefundStateSynchronizer
 {
     public function handle(PaymentData $refundPayment, ?string $purchaseId = null): void
@@ -82,8 +79,6 @@ final readonly class SyncPurchaseRefundState implements RefundStateSynchronizer
             }
 
             if (! $locked->forceFill([
-                // CHIP uses refunded for both full and partial refunds. The
-                // local refund amount fields preserve the distinction.
                 'status' => PurchaseStatus::REFUNDED->value,
                 'refund_amount_minor' => $cumulativeRefundAmount,
                 'refundable_amount' => $purchaseTotal > 0 ? max(0, $purchaseTotal - $cumulativeRefundAmount) : 0,

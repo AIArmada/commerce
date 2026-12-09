@@ -8,11 +8,6 @@ use AIArmada\Chip\Exceptions\WebhookVerificationException;
 use AIArmada\Chip\Services\WebhookService;
 use Illuminate\Http\Request;
 
-/**
- * Public webhook validator facade.
- *
- * Signature verification is delegated to WebhookService.
- */
 final class WebhookValidator
 {
     public function validate(Request $request): bool

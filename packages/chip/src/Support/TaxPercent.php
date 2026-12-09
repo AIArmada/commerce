@@ -8,17 +8,6 @@ use AIArmada\Chip\Data\ProductData;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use InvalidArgumentException;
 
-/**
- * Shared product tax-percent rule (spec: string, 0–100).
- *
- * Accepts ints, floats, and numeric strings; returns the trimmed
- * as-given form. Payload builders should emit the return value;
- * in-place validators may discard it.
- *
- * Precision mirrors the server (sandbox-proven): at most 5
- * digits in total with no more than 2 decimal places
- * (`max_digits` / `max_decimal_places`).
- */
 final class TaxPercent
 {
     public static function normalize(mixed $value): float | int | string

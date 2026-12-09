@@ -49,7 +49,6 @@ final readonly class WebhookData
     public static function from(array $data): self
     {
 
-        // CHIP webhook deliveries use the resource object as the payload.
         if (
             isset($data['event_type'], $data['type'])
             && in_array($data['type'], ['purchase', 'payment', 'payout'], true)

@@ -10,9 +10,6 @@ use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Events\PurchasePaid;
 use AIArmada\Chip\Features\Collect\Api\PurchaseWebhookState;
 
-/**
- * Handles purchase.paid webhook events.
- */
 class PurchasePaidHandler implements WebhookHandler
 {
     public function handle(EnrichedWebhookPayload $payload): WebhookResult

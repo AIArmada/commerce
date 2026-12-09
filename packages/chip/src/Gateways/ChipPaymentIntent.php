@@ -11,12 +11,6 @@ use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus;
 use Akaunting\Money\Money;
 use DateTimeInterface;
 
-/**
- * Adapter that wraps a CHIP Purchase to implement PaymentIntentInterface.
- *
- * This allows CHIP purchases to be used interchangeably with payment intents
- * from other gateways (Stripe, PayPal, etc.).
- */
 final readonly class ChipPaymentIntent implements PaymentIntentInterface
 {
     public function __construct(
@@ -131,9 +125,6 @@ final readonly class ChipPaymentIntent implements PaymentIntentInterface
         return $this->purchase->toArray();
     }
 
-    /**
-     * Get the underlying CHIP Purchase object.
-     */
     public function getPurchase(): PurchaseData
     {
         return $this->purchase;

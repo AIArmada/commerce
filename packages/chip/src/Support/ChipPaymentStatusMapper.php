@@ -43,12 +43,6 @@ final class ChipPaymentStatusMapper
         };
     }
 
-    /**
-     * Map a webhook using its event type as the authoritative status signal.
-     *
-     * CHIP event names describe transitions more precisely than the status
-     * field on some payment payloads, so a recognised event always wins.
-     */
     public static function mapWebhook(?string $chipStatus, string $eventType): PaymentStatus
     {
         $eventStatus = match ($eventType) {

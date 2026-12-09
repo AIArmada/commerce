@@ -6,9 +6,6 @@ namespace AIArmada\Chip\Events;
 
 use AIArmada\Chip\Enums\WebhookEventType;
 
-/**
- * Event fired when funds are placed on hold (skip_capture = true).
- */
 final class PurchaseHold extends PurchaseEvent
 {
     public function eventType(): WebhookEventType

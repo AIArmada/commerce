@@ -10,9 +10,6 @@ use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Events\PurchaseCancelled;
 use AIArmada\Chip\Features\Collect\Api\PurchaseWebhookState;
 
-/**
- * Handles purchase.cancelled webhook events.
- */
 class PurchaseCancelledHandler implements WebhookHandler
 {
     public function handle(EnrichedWebhookPayload $payload): WebhookResult

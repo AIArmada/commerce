@@ -19,9 +19,6 @@ use Throwable;
 
 class WebhookService
 {
-    /**
-     * Verify webhook signature using Request object
-     */
     public function verifySignature(Request | string $payloadOrRequest, ?string $signature = null, ?string $publicKey = null): bool
     {
         if (! $this->assertSignatureVerificationEnabled()) {
@@ -38,13 +35,6 @@ class WebhookService
         );
     }
 
-    /**
-     * Verify a CHIP Collect purchase success callback.
-     *
-     * Success callbacks use the company-wide public key returned by
-     * GET /public_key/. Registered webhooks use their own Webhook.public_key
-     * and are verified by verifySignature().
-     */
     public function verifySuccessCallbackSignature(Request | string $payloadOrRequest, ?string $signature = null, ?string $publicKey = null): bool
     {
         if (! $this->assertSignatureVerificationEnabled()) {
@@ -61,12 +51,6 @@ class WebhookService
         );
     }
 
-    /**
-     * Verify a CHIP Send webhook signature.
-     *
-     * CHIP Send uses the dedicated webhook public key and SHA-512. It does not
-     * use the Collect company key or the Collect webhook event envelope.
-     */
     public function verifySendSignature(Request | string $payloadOrRequest, ?string $signature = null, ?string $publicKey = null): bool
     {
         if (! $this->assertSignatureVerificationEnabled()) {

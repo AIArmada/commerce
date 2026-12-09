@@ -22,9 +22,6 @@ use Symfony\Component\HttpFoundation\InputBag;
 
 class WebhookController extends Controller
 {
-    /**
-     * Handle incoming CHIP webhook.
-     */
     public function handle(Request $request): JsonResponse
     {
         /** @var array<string, mixed> $payload */

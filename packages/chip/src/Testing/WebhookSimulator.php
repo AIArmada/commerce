@@ -355,10 +355,6 @@ final class WebhookSimulator
         return $httpClient($this->url, $payload, $headers);
     }
 
-    /**
-     * Dispatch the webhook event directly without HTTP request.
-     * Uses the unified DispatchChipWebhookAction seam.
-     */
     public function dispatch(): void
     {
         $payload = $this->enrichPayloadForRuntime($this->factory->toArray());
