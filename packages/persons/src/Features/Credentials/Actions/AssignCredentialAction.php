@@ -19,6 +19,8 @@ use RuntimeException;
 
 final readonly class AssignCredentialAction
 {
+    public function __construct(private PersonsModelReferenceGuard $references) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -32,7 +34,7 @@ final readonly class AssignCredentialAction
         $assignment = new CredentialAssignment;
 
         return $assignment->getConnection()->transaction(function () use ($credentialable, $credentialId, $validated, $assignment): CredentialAssignment {
-            $target = app(PersonsModelReferenceGuard::class)->lockTarget($credentialable, $assignment);
+            $target = $this->references->lockTarget($credentialable, $assignment);
             $credential = CredentialDefinition::query()->whereKey($credentialId)->sharedLock()->firstOrFail();
 
             $existing = CredentialAssignment::query()
@@ -81,7 +83,7 @@ final readonly class AssignCredentialAction
     public function update(Person $person, CredentialAssignment $assignment, array $attributes): CredentialAssignment
     {
         return $person->getConnection()->transaction(function () use ($person, $assignment, $attributes): CredentialAssignment {
-            app(PersonsModelReferenceGuard::class)->lockTarget($person, new CredentialAssignment);
+            $this->references->lockTarget($person, new CredentialAssignment);
 
             if (isset($attributes['credential_id'])) {
                 $reference = $attributes['credential_id'];
@@ -118,7 +120,7 @@ final readonly class AssignCredentialAction
     public function delete(Person $person, CredentialAssignment $assignment): bool
     {
         return $person->getConnection()->transaction(function () use ($person, $assignment): bool {
-            app(PersonsModelReferenceGuard::class)->lockTarget($person, new CredentialAssignment);
+            $this->references->lockTarget($person, new CredentialAssignment);
 
             return (bool) $this->lockAssignment($person, $assignment)->delete();
         });

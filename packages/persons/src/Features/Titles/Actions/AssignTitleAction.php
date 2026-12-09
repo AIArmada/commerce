@@ -19,6 +19,8 @@ use RuntimeException;
 
 final readonly class AssignTitleAction
 {
+    public function __construct(private PersonsModelReferenceGuard $references) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -32,7 +34,7 @@ final readonly class AssignTitleAction
         $assignment = new TitleAssignment;
 
         return $assignment->getConnection()->transaction(function () use ($titleable, $titleId, $validated, $assignment): TitleAssignment {
-            $target = app(PersonsModelReferenceGuard::class)->lockTarget($titleable, $assignment);
+            $target = $this->references->lockTarget($titleable, $assignment);
             $title = Title::query()->whereKey($titleId)->sharedLock()->firstOrFail();
 
             $existing = TitleAssignment::query()
@@ -81,7 +83,7 @@ final readonly class AssignTitleAction
     public function update(Person $person, TitleAssignment $assignment, array $attributes): TitleAssignment
     {
         return $person->getConnection()->transaction(function () use ($person, $assignment, $attributes): TitleAssignment {
-            app(PersonsModelReferenceGuard::class)->lockTarget($person, new TitleAssignment);
+            $this->references->lockTarget($person, new TitleAssignment);
 
             if (isset($attributes['title_id'])) {
                 $reference = $attributes['title_id'];
@@ -118,7 +120,7 @@ final readonly class AssignTitleAction
     public function delete(Person $person, TitleAssignment $assignment): bool
     {
         return $person->getConnection()->transaction(function () use ($person, $assignment): bool {
-            app(PersonsModelReferenceGuard::class)->lockTarget($person, new TitleAssignment);
+            $this->references->lockTarget($person, new TitleAssignment);
 
             return (bool) $this->lockAssignment($person, $assignment)->delete();
         });

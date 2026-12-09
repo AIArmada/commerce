@@ -22,9 +22,11 @@ use AIArmada\Persons\Features\Credentials\Models\CredentialAssignment;
 use AIArmada\Persons\Features\Credentials\Models\CredentialDefinition;
 use AIArmada\Persons\Features\Identity\Actions\CreatePersonAction;
 use AIArmada\Persons\Features\Identity\Actions\DeletePersonAction;
+use AIArmada\Persons\Features\Identity\Actions\PersistPerson;
 use AIArmada\Persons\Features\Identity\Actions\ReorderFeaturedPersonsAction;
 use AIArmada\Persons\Features\Identity\Actions\SavePersonName;
 use AIArmada\Persons\Features\Identity\Actions\SyncPersonNamesAction;
+use AIArmada\Persons\Features\Identity\Actions\UpdatePersonAction;
 use AIArmada\Persons\Features\Identity\Data\PersonNameData;
 use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Features\Titles\Actions\AssignTitleAction;
@@ -38,6 +40,7 @@ use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use AIArmada\Persons\Features\Titles\Models\TitleIssuer;
 use AIArmada\Persons\Models\Person;
+use AIArmada\Persons\Support\PersonsModelReferenceGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -444,11 +447,16 @@ it('rejects assignment creation against a deleted polymorphic target', function 
 
     app(DeletePersonAction::class)->execute($person);
 
-    expect(fn () => app(AssignTitleAction::class)->execute($stale, $title->id))
+    $references = new PersonsModelReferenceGuard;
+    $assignTitle = new AssignTitleAction($references);
+    $assignCredential = new AssignCredentialAction($references);
+    $saveAffiliation = new SaveAffiliation($references);
+
+    expect(fn () => $assignTitle->execute($stale, $title->id))
         ->toThrow(ModelNotFoundException::class)
-        ->and(fn () => app(AssignCredentialAction::class)->execute($stale, $credential->id))
+        ->and(fn () => $assignCredential->execute($stale, $credential->id))
         ->toThrow(ModelNotFoundException::class)
-        ->and(fn () => app(SaveAffiliation::class)->create($stale, []))
+        ->and(fn () => $saveAffiliation->create($stale, []))
         ->toThrow(ModelNotFoundException::class);
 
     expect(TitleAssignment::query()->count())->toBe(0)
@@ -672,4 +680,33 @@ it('serializes competing title name and affiliation replacements in both orders'
         $race->onSecond($setAffiliations);
         expect($countAffiliations())->toBe(1);
     });
+});
+
+it('shares explicit person persistence across creation updates and name writes', function (): void {
+    $persistence = new PersistPerson;
+    $create = new CreatePersonAction($persistence);
+    $update = new UpdatePersonAction($persistence);
+    $names = new SavePersonName($persistence, new PersonsModelReferenceGuard);
+
+    $person = $create->execute(['name' => 'Original identity']);
+    $other = $create->execute(['name' => 'Separate identity']);
+    $person = $update->execute($person, ['name' => 'Updated identity']);
+    $name = $names->create($person, [
+        'name_type' => PersonNameType::Display,
+        'full_name' => 'Display identity',
+        'language_code' => 'en',
+        'is_primary' => true,
+    ]);
+
+    expect(fn () => $names->update($other, $name, ['full_name' => 'Forged']))
+        ->toThrow(AuthorizationException::class)
+        ->and($name->fresh()->full_name)->toBe('Display identity')
+        ->and($person->fresh()->name)->toBe('Updated identity')
+        ->and($other->fresh()->name)->toBe('Separate identity');
+
+    $name = $names->update($person, $name, ['full_name' => 'Revised display']);
+
+    expect($name->fresh()->full_name)->toBe('Revised display')
+        ->and($names->delete($person, $name))->toBeTrue()
+        ->and($person->names()->count())->toBe(0);
 });

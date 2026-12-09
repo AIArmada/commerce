@@ -15,6 +15,11 @@ use RuntimeException;
 
 final readonly class SavePersonName
 {
+    public function __construct(
+        private PersistPerson $personPersistence,
+        private PersonsModelReferenceGuard $references,
+    ) {}
+
     /** @param array<string, mixed> $attributes */
     public function create(Person $person, array $attributes): PersonName
     {
@@ -23,7 +28,7 @@ final readonly class SavePersonName
             $name = $locked->names()->make($this->attributes($attributes));
             $this->persist($locked, $name);
             $locked->unsetRelation('names');
-            app(PersistPerson::class)->execute($locked);
+            $this->personPersistence->execute($locked);
 
             return $name;
         });
@@ -38,7 +43,7 @@ final readonly class SavePersonName
             $record->fill($this->attributes($attributes));
             $this->persist($locked, $record);
             $locked->unsetRelation('names');
-            app(PersistPerson::class)->execute($locked);
+            $this->personPersistence->execute($locked);
 
             return $record;
         });
@@ -53,7 +58,7 @@ final readonly class SavePersonName
                 throw new RuntimeException('Person name deletion was cancelled.');
             }
             $locked->unsetRelation('names');
-            app(PersistPerson::class)->execute($locked);
+            $this->personPersistence->execute($locked);
 
             return true;
         });
@@ -84,7 +89,7 @@ final readonly class SavePersonName
         }
 
         $person->getConnection()->transaction(function () use ($person, $rows, $locale, $seen): void {
-            $locked = app(PersonsModelReferenceGuard::class)->lockTarget($person, $person->names()->getRelated());
+            $locked = $this->references->lockTarget($person, $person->names()->getRelated());
             if (! $locked instanceof Person) {
                 throw new RuntimeException('Person lock returned an invalid model.');
             }
@@ -126,7 +131,7 @@ final readonly class SavePersonName
             }
 
             $locked->unsetRelation('names');
-            app(PersistPerson::class)->execute($locked);
+            $this->personPersistence->execute($locked);
         });
     }
 

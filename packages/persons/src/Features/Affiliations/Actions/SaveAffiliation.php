@@ -12,13 +12,15 @@ use RuntimeException;
 
 final readonly class SaveAffiliation
 {
+    public function __construct(private PersonsModelReferenceGuard $references) {}
+
     /** @param array<string, mixed> $attributes */
     public function create(Model $subject, array $attributes): Affiliation
     {
         $affiliation = new Affiliation;
 
         return $affiliation->getConnection()->transaction(function () use ($subject, $attributes, $affiliation): Affiliation {
-            $locked = app(PersonsModelReferenceGuard::class)->lockTarget($subject, $affiliation);
+            $locked = $this->references->lockTarget($subject, $affiliation);
             $affiliation->fill($this->attributes($attributes));
             $affiliation->affiliatable()->associate($locked);
             $this->persist($affiliation);
@@ -31,7 +33,7 @@ final readonly class SaveAffiliation
     public function update(Model $subject, Affiliation $affiliation, array $attributes): Affiliation
     {
         return $affiliation->getConnection()->transaction(function () use ($subject, $affiliation, $attributes): Affiliation {
-            $locked = $this->lockAffiliation(app(PersonsModelReferenceGuard::class)->lockTarget($subject, $affiliation), $affiliation);
+            $locked = $this->lockAffiliation($this->references->lockTarget($subject, $affiliation), $affiliation);
             $locked->fill($this->attributes($attributes));
             $this->persist($locked);
 
@@ -42,7 +44,7 @@ final readonly class SaveAffiliation
     public function delete(Model $subject, Affiliation $affiliation): bool
     {
         return $affiliation->getConnection()->transaction(function () use ($subject, $affiliation): bool {
-            if (! $this->lockAffiliation(app(PersonsModelReferenceGuard::class)->lockTarget($subject, $affiliation), $affiliation)->delete()) {
+            if (! $this->lockAffiliation($this->references->lockTarget($subject, $affiliation), $affiliation)->delete()) {
                 throw new RuntimeException('Affiliation deletion was cancelled.');
             }
 

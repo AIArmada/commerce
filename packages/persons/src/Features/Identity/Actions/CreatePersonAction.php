@@ -12,6 +12,8 @@ use InvalidArgumentException;
 
 final readonly class CreatePersonAction
 {
+    public function __construct(private PersistPerson $persist) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -21,7 +23,7 @@ final readonly class CreatePersonAction
 
         $person = new (ModelResolver::personClass());
         $person->fill($attributes);
-        app(PersistPerson::class)->execute($person);
+        $this->persist->execute($person);
 
         return $person;
     }
