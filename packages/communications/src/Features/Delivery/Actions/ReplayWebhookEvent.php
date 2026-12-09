@@ -19,6 +19,7 @@ final readonly class ReplayWebhookEvent implements WebhookReplay
 {
     public function __construct(
         private CommunicationAuditRecorder $auditRecorder,
+        private TransitionDeliveryAction $transitions,
     ) {}
 
     public function count(bool $force, ?string $provider, ?string $communicationId, ?string $deliveryId): int
@@ -126,7 +127,7 @@ final readonly class ReplayWebhookEvent implements WebhookReplay
                 }
 
                 $target = ApplyProviderEventAction::EVENT_STATUS_MAP[$event->event];
-                app(TransitionDeliveryAction::class)->applyProviderStatus($delivery, $target);
+                $this->transitions->applyProviderStatus($delivery, $target);
 
                 $this->auditRecorder->recordWebhookReplay(
                     communicationId: $delivery->communication_id,

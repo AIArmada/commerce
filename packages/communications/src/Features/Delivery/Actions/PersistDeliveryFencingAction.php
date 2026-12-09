@@ -13,10 +13,6 @@ use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
-/**
- * Persists fenced delivery transitions inside the caller's existing row locks
- * and transaction, without placing network I/O inside a database transaction.
- */
 final readonly class PersistDeliveryFencingAction
 {
     public function __construct(private CommunicationRecorder $recorder) {}

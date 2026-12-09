@@ -37,6 +37,10 @@ keywords:
 - If admin UI changes too, audit `filament-communications`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+## Delivery fencing and provider transitions
+- GuardedDeliverySend coordinates atomic delivery claims, cancellation races and external attempt fencing for context-bound channels. PersistDeliveryFencingAction runs inside the caller's existing transaction and row locks; network I/O stays outside the transaction.
+- TransitionDeliveryAction accepts out-of-order provider status jumps but returns false without mutating a terminal delivery if a late event would regress it.
+
 ## Decide fast
 - Use when: Sending/recording messages or managing preferences/suppressions.
 - Skip when: Contact data itself (emails/phones) — see contacting.

@@ -16,10 +16,6 @@ use AIArmada\Communications\Models\Communication;
 use Illuminate\Notifications\Notification;
 use InvalidArgumentException;
 
-/**
- * Coordinates atomic delivery claiming, cancellation racing, and external
- * attempt fencing for context-bound notification channels.
- */
 final class GuardedDeliverySend
 {
     public static function deliveryIdFor(Notification $notification, string $channel): ?string

@@ -414,6 +414,34 @@ test('replayed webhook events move through the state machine', function (): void
     expect($delivery->fresh()->opened_at)->not->toBeNull();
 });
 
+test('webhook replay marks late events processed without regressing a terminal delivery', function (): void {
+    $communication = regressionCommunication();
+    $delivery = regressionDelivery($communication, [
+        'status' => DeliveryStatus::Failed,
+        'failed_at' => CarbonImmutable::now(),
+    ]);
+    $event = CommunicationEvent::create([
+        'communication_id' => $communication->id,
+        'delivery_id' => $delivery->id,
+        'source' => 'provider',
+        'event' => 'open',
+        'provider' => 'sendgrid',
+        'provider_event_id' => 'replay-terminal-late-open',
+        'occurred_at' => CarbonImmutable::now(),
+        'received_at' => CarbonImmutable::now(),
+    ]);
+    $replay = app(WebhookReplay::class);
+
+    expect($replay->replay($event->id, false))->toBe('replayed')
+        ->and($event->fresh()->processed_at)->not->toBeNull()
+        ->and($delivery->fresh()->status)->toBe(DeliveryStatus::Failed)
+        ->and($delivery->fresh()->opened_at)->toBeNull()
+        ->and($replay->replay($event->id, false))->toBe('skipped')
+        ->and($replay->replay($event->id, true))->toBe('replayed')
+        ->and($delivery->fresh()->status)->toBe(DeliveryStatus::Failed)
+        ->and($delivery->fresh()->opened_at)->toBeNull();
+});
+
 test('provider events derive the delivery owner when none is resolved', function (): void {
     $owner = User::create([
         'name' => 'Repair Owner',

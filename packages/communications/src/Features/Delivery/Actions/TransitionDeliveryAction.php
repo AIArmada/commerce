@@ -139,12 +139,6 @@ final readonly class TransitionDeliveryAction
         return $delivery;
     }
 
-    /**
-     * Apply a provider-reported status as an explicit out-of-order-tolerant jump.
-     *
-     * Returns false — leaving the delivery untouched — when the delivery is
-     * already terminal and the late provider event must not regress it.
-     */
     public function applyProviderStatus(
         CommunicationDelivery $delivery,
         DeliveryStatus $target,
