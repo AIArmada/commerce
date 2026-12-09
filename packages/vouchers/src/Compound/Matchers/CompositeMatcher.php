@@ -8,9 +8,6 @@ use AIArmada\Cart\Models\CartItem;
 use AIArmada\Vouchers\Compound\Enums\ProductMatcherType;
 use AIArmada\Vouchers\Runtime\ProductMatcherInterface;
 
-/**
- * Composite matcher that combines multiple matchers with AND/OR logic.
- */
 class CompositeMatcher extends AbstractProductMatcher
 {
     private bool $requireAll;
@@ -122,9 +119,6 @@ class CompositeMatcher extends AbstractProductMatcher
         ];
     }
 
-    /**
-     * Add a matcher to the composite.
-     */
     public function addMatcher(ProductMatcherInterface $matcher): self
     {
         $this->matchers[] = $matcher;

@@ -11,12 +11,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Rule that prevents vouchers from the same exclusion group from stacking.
- *
- * Exclusion groups are used to prevent combining incompatible promotions,
- * such as "flash_sale" and "clearance" vouchers.
- */
 final class MutualExclusionRule implements StackingRuleInterface
 {
     private const PRIORITY = 30;

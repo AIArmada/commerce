@@ -7,12 +7,6 @@ namespace AIArmada\Vouchers\Runtime;
 use AIArmada\Cart\Models\CartItem;
 use Illuminate\Support\Collection;
 
-/**
- * Interface for matching cart items based on various criteria.
- *
- * Product matchers are used by compound voucher types (BOGO, Bundle) to identify
- * which items in a cart qualify for a promotion.
- */
 interface ProductMatcherInterface
 {
     /**
@@ -22,9 +16,6 @@ interface ProductMatcherInterface
      */
     public static function fromArray(array $config): self;
 
-    /**
-     * Check if a cart item matches this matcher's criteria.
-     */
     public function matches(CartItem $item): bool;
 
     /**
@@ -43,9 +34,6 @@ interface ProductMatcherInterface
      */
     public function getMatchingItems(Collection $items, ?int $limit = null): Collection;
 
-    /**
-     * Get the matcher type identifier.
-     */
     public function getType(): string;
 
     /**

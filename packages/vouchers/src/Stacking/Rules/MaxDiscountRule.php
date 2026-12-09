@@ -12,9 +12,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Rule that limits the maximum absolute discount amount.
- */
 final class MaxDiscountRule implements StackingRuleInterface
 {
     private const PRIORITY = 20;

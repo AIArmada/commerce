@@ -14,62 +14,24 @@ use AIArmada\Vouchers\Stacking\Rules\MutualExclusionRule;
 use AIArmada\Vouchers\Stacking\Rules\TypeRestrictionRule;
 use AIArmada\Vouchers\Stacking\Rules\ValueThresholdRule;
 
-/**
- * Types of stacking rules that can be applied to voucher combinations.
- */
 enum StackingRuleType: string
 {
-    /**
-     * Limit the maximum number of vouchers per cart.
-     * Config: ['type' => 'max_vouchers', 'value' => 3]
-     */
     case MaxVouchers = 'max_vouchers';
 
-    /**
-     * Limit the maximum absolute discount amount.
-     * Config: ['type' => 'max_discount', 'value' => 10000] (in cents)
-     */
     case MaxDiscount = 'max_discount';
 
-    /**
-     * Limit the maximum discount as percentage of cart total.
-     * Config: ['type' => 'max_discount_percentage', 'value' => 50]
-     */
     case MaxDiscountPercentage = 'max_discount_percentage';
 
-    /**
-     * Prevent vouchers from same exclusion groups from stacking.
-     * Config: ['type' => 'mutual_exclusion', 'groups' => ['flash_sale', 'clearance']]
-     */
     case MutualExclusion = 'mutual_exclusion';
 
-    /**
-     * Limit number of vouchers per type (percentage, fixed, free_shipping).
-     * Config: ['type' => 'type_restriction', 'max_per_type' => ['percentage' => 1, 'fixed' => 2]]
-     */
     case TypeRestriction = 'type_restriction';
 
-    /**
-     * Prevent vouchers targeting same categories from stacking.
-     * Config: ['type' => 'category_exclusion', 'max_per_category' => 1]
-     */
     case CategoryExclusion = 'category_exclusion';
 
-    /**
-     * Prevent vouchers from same campaign from stacking.
-     * Config: ['type' => 'campaign_exclusion', 'max_per_campaign' => 1]
-     */
     case CampaignExclusion = 'campaign_exclusion';
 
-    /**
-     * Require minimum cart value for stacking.
-     * Config: ['type' => 'value_threshold', 'minimum' => 5000] (in cents)
-     */
     case ValueThreshold = 'value_threshold';
 
-    /**
-     * Get human-readable label.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -84,9 +46,6 @@ enum StackingRuleType: string
         };
     }
 
-    /**
-     * Get description for the rule type.
-     */
     public function description(): string
     {
         return match ($this) {

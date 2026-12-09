@@ -10,12 +10,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Interface for stacking policies that orchestrate voucher stacking behavior.
- *
- * A stacking policy defines the overall stacking mode and contains
- * multiple rules that determine voucher compatibility.
- */
 interface StackingPolicyInterface
 {
     /**
@@ -62,9 +56,6 @@ interface StackingPolicyInterface
         StackingContext $context
     ): Collection;
 
-    /**
-     * Get the stacking mode for this policy.
-     */
     public function getMode(): StackingMode;
 
     /**
@@ -74,13 +65,7 @@ interface StackingPolicyInterface
      */
     public function getRules(): array;
 
-    /**
-     * Check if auto-optimization is enabled.
-     */
     public function isAutoOptimizeEnabled(): bool;
 
-    /**
-     * Check if auto-replace is enabled when conflicts occur.
-     */
     public function isAutoReplaceEnabled(): bool;
 }

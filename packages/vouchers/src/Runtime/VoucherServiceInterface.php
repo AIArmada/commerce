@@ -11,27 +11,12 @@ use AIArmada\Vouchers\Data\WalletClaimData;
 use Akaunting\Money\Money;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Core voucher service contract.
- */
 interface VoucherServiceInterface
 {
-    /**
-     * Find a voucher by code.
-     */
     public function find(string $code, ?string $voucherId = null): ?VoucherData;
 
-    /**
-     * Find a voucher by code or throw exception.
-     */
     public function findOrFail(string $code): VoucherData;
 
-    /**
-     * Invalidate a cached lookup in the current owner scope.
-     *
-     * Eloquent writes invalidate automatically; call this after an out-of-band
-     * provider write.
-     */
     public function invalidate(string $code): void;
 
     /**
@@ -48,9 +33,6 @@ interface VoucherServiceInterface
      */
     public function update(string $code, array $data): VoucherData;
 
-    /**
-     * Delete a voucher.
-     */
     public function delete(string $code): bool;
 
     /**
@@ -60,9 +42,6 @@ interface VoucherServiceInterface
      */
     public function validate(string $code, mixed $cart): VoucherValidationResult;
 
-    /**
-     * Get remaining uses for a voucher.
-     */
     public function getRemainingUses(string $code): int;
 
     /**
@@ -94,14 +73,8 @@ interface VoucherServiceInterface
      */
     public function addToWallet(string $code, Model $holder, ?array $metadata = null): WalletClaimData;
 
-    /**
-     * Remove a voucher from a user's wallet.
-     */
     public function removeFromWallet(string $code, Model $holder): bool;
 
-    /**
-     * Reserve a voucher for a checkout session.
-     */
     public function reserve(string $code, string $sessionId, ?string $voucherId = null): void;
 
     /**
@@ -111,9 +84,6 @@ interface VoucherServiceInterface
      */
     public function release(string $code, ?string $sessionId = null, ?string $voucherId = null): void;
 
-    /**
-     * Redeem a voucher after successful order.
-     */
     public function redeem(
         string $code,
         string $orderId,

@@ -9,12 +9,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Interface for stacking rules that determine voucher compatibility.
- *
- * Each rule evaluates whether a new voucher can be added to a cart
- * that already has other vouchers applied.
- */
 interface StackingRuleInterface
 {
     /**
@@ -33,13 +27,7 @@ interface StackingRuleInterface
         array $config
     ): StackingDecision;
 
-    /**
-     * Get the rule type identifier.
-     */
     public function getType(): string;
 
-    /**
-     * Get the priority of this rule (lower = evaluated first).
-     */
     public function getPriority(): int;
 }

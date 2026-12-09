@@ -34,9 +34,6 @@ trait HasVoucherWallet
         return $relation;
     }
 
-    /**
-     * Add a voucher to the wallet (claimed automatically) - Coupon System.
-     */
     public function addVoucherToWallet(string $voucherCode): VoucherWallet
     {
         $holder = EloquentRecordReference::fromModel($this) ?? throw new InvalidArgumentException('Wallet holder must be persisted.');
@@ -45,9 +42,6 @@ trait HasVoucherWallet
         return $this->voucherWallets()->whereKey($claim->id)->firstOrFail();
     }
 
-    /**
-     * Remove a voucher from the wallet - Coupon System.
-     */
     public function removeVoucherFromWallet(string $voucherCode): bool
     {
         return app(WalletRemoval::class)->handle(
@@ -57,9 +51,6 @@ trait HasVoucherWallet
         );
     }
 
-    /**
-     * Check if voucher exists in wallet - Coupon System.
-     */
     public function hasVoucherInWallet(string $voucherCode): bool
     {
         $voucherId = app(VoucherCatalog::class)->resolveId($voucherCode);
@@ -141,9 +132,6 @@ trait HasVoucherWallet
         return $matches;
     }
 
-    /**
-     * Mark a wallet voucher as redeemed - Coupon System.
-     */
     public function markVoucherAsRedeemed(string $voucherCode): void
     {
         $voucherId = app(VoucherCatalog::class)->resolveId($voucherCode);

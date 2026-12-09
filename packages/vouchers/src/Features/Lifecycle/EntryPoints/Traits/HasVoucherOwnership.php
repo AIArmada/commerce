@@ -9,9 +9,6 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 trait HasVoucherOwnership
 {
-    /**
-     * Get the vouchers owned by this model.
-     */
     public function vouchers(): MorphMany
     {
         return $this->morphMany(Voucher::class, 'owner');

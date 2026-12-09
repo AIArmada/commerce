@@ -11,9 +11,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Rule that limits the maximum number of vouchers allowed per cart.
- */
 final class MaxVouchersRule implements StackingRuleInterface
 {
     private const DEFAULT_MAX = 3;

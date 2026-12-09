@@ -12,9 +12,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Fired when a voucher is successfully applied to a cart.
- */
 class VoucherApplied implements VoucherEventInterface
 {
     use Dispatchable;

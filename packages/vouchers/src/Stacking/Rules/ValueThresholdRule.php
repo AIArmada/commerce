@@ -12,9 +12,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Rule that requires minimum cart value for voucher stacking.
- */
 final class ValueThresholdRule implements StackingRuleInterface
 {
     private const PRIORITY = 5;

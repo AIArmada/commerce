@@ -12,9 +12,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Fired when a voucher is removed from a cart.
- */
 class VoucherRemoved implements VoucherEventInterface
 {
     use Dispatchable;
@@ -35,9 +32,6 @@ class VoucherRemoved implements VoucherEventInterface
         $this->initializeEventData();
     }
 
-    /**
-     * Get the event type identifier.
-     */
     public function getEventType(): string
     {
         return 'voucher.removed';

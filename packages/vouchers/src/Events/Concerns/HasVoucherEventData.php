@@ -8,69 +8,36 @@ use AIArmada\Vouchers\Data\VoucherType;
 use DateTimeImmutable;
 use Illuminate\Support\Str;
 
-/**
- * Trait providing common event data functionality for voucher events.
- *
- * Implements VoucherEventInterface methods for event sourcing and analytics.
- * Use in voucher event classes that need event store integration.
- */
 trait HasVoucherEventData
 {
-    /**
-     * Unique event identifier.
-     */
     protected string $eventId;
 
-    /**
-     * Timestamp when event occurred.
-     */
     protected DateTimeImmutable $occurredAt;
 
-    /**
-     * Whether this event should be persisted.
-     */
     protected bool $persist = true;
 
-    /**
-     * Get the event type name.
-     */
     abstract public function getEventType(): string;
 
-    /**
-     * Get the unique event identifier.
-     */
     public function getEventId(): string
     {
         return $this->eventId;
     }
 
-    /**
-     * Get when the event occurred.
-     */
     public function getOccurredAt(): DateTimeImmutable
     {
         return $this->occurredAt;
     }
 
-    /**
-     * Get the voucher code from the voucher data.
-     */
     public function getVoucherCode(): string
     {
         return $this->voucher->code;
     }
 
-    /**
-     * Get the voucher ID from the voucher data.
-     */
     public function getVoucherId(): ?string
     {
         return $this->voucher->id;
     }
 
-    /**
-     * Get the cart identifier.
-     */
     public function getCartIdentifier(): ?string
     {
         if (! property_exists($this, 'cart') || $this->cart === null) {
@@ -89,9 +56,6 @@ trait HasVoucherEventData
         return $this->cart->getInstanceName();
     }
 
-    /**
-     * Get the discount amount in cents (if applicable).
-     */
     public function getDiscountAmountCents(): ?int
     {
         if ($this->voucher->type !== VoucherType::Fixed) {
@@ -101,17 +65,11 @@ trait HasVoucherEventData
         return $this->voucher->value;
     }
 
-    /**
-     * Determine if this event should be persisted.
-     */
     public function shouldPersist(): bool
     {
         return $this->persist;
     }
 
-    /**
-     * Set whether this event should be persisted.
-     */
     public function withPersistence(bool $persist): static
     {
         $clone = clone $this;
@@ -120,9 +78,6 @@ trait HasVoucherEventData
         return $clone;
     }
 
-    /**
-     * Create an event without persistence (for replays, testing).
-     */
     public function withoutPersistence(): static
     {
         return $this->withPersistence(false);
@@ -161,9 +116,6 @@ trait HasVoucherEventData
         ];
     }
 
-    /**
-     * Initialize event data. Call in constructor.
-     */
     protected function initializeEventData(): void
     {
         $this->eventId = (string) Str::uuid();

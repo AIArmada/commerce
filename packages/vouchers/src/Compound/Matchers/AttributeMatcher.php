@@ -7,9 +7,6 @@ namespace AIArmada\Vouchers\Compound\Matchers;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Vouchers\Compound\Enums\ProductMatcherType;
 
-/**
- * Matches cart items by custom attribute.
- */
 class AttributeMatcher extends AbstractProductMatcher
 {
     private string $attribute;
@@ -90,9 +87,6 @@ class AttributeMatcher extends AbstractProductMatcher
         return $value;
     }
 
-    /**
-     * Compare values using the specified operator.
-     */
     private function compare(mixed $itemValue, string $operator, mixed $targetValue): bool
     {
         return match ($operator) {

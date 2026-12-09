@@ -8,7 +8,6 @@ use AIArmada\Cart\Cart;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\Traits\InteractsWithVouchers;
 use AIArmada\Vouchers\Support\VoucherRulesFactory;
 
-/** Wraps a cart with voucher operations. */
 class CartWithVouchers
 {
     use InteractsWithVouchers;
@@ -31,9 +30,6 @@ class CartWithVouchers
         return $this->cart->{$method}(...$arguments);
     }
 
-    /**
-     * Get the underlying cart instance
-     */
     public function getCart(): Cart
     {
         return $this->cart;

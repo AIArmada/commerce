@@ -7,9 +7,6 @@ namespace AIArmada\Vouchers\Compound\Matchers;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Vouchers\Compound\Enums\ProductMatcherType;
 
-/**
- * Matches cart items by category.
- */
 class CategoryMatcher extends AbstractProductMatcher
 {
     /** @var array<string> */

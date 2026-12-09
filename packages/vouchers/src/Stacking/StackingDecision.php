@@ -23,17 +23,11 @@ final readonly class StackingDecision
         public ?VoucherCondition $suggestedReplacement = null,
     ) {}
 
-    /**
-     * Create an allowed decision.
-     */
     public static function allow(): self
     {
         return new self(allowed: true);
     }
 
-    /**
-     * Create a denied decision.
-     */
     public static function deny(
         string $reason,
         ?VoucherCondition $conflictsWith = null,
@@ -47,41 +41,26 @@ final readonly class StackingDecision
         );
     }
 
-    /**
-     * Check if the decision allows stacking.
-     */
     public function isAllowed(): bool
     {
         return $this->allowed;
     }
 
-    /**
-     * Check if the decision denies stacking.
-     */
     public function isDenied(): bool
     {
         return ! $this->allowed;
     }
 
-    /**
-     * Check if there's a conflict with another voucher.
-     */
     public function hasConflict(): bool
     {
         return $this->conflictsWith !== null;
     }
 
-    /**
-     * Check if there's a suggested replacement.
-     */
     public function hasSuggestedReplacement(): bool
     {
         return $this->suggestedReplacement !== null;
     }
 
-    /**
-     * Get the denial reason or a default message.
-     */
     public function getReason(): string
     {
         return $this->reason ?? 'Voucher stacking not allowed';

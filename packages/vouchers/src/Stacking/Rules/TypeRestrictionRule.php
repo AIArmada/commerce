@@ -12,11 +12,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Rule that limits how many vouchers of each type can be applied.
- *
- * Example: Only allow 1 percentage voucher and 2 fixed vouchers.
- */
 final class TypeRestrictionRule implements StackingRuleInterface
 {
     private const PRIORITY = 40;

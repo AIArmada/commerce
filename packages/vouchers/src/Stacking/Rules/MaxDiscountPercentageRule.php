@@ -11,9 +11,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Rule that limits total discount as a percentage of cart value.
- */
 final class MaxDiscountPercentageRule implements StackingRuleInterface
 {
     private const DEFAULT_MAX_PERCENTAGE = 50;

@@ -11,9 +11,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Rule that prevents multiple vouchers from the same campaign from stacking.
- */
 final class CampaignExclusionRule implements StackingRuleInterface
 {
     private const DEFAULT_MAX_PER_CAMPAIGN = 1;

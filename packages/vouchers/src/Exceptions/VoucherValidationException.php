@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Vouchers\Exceptions;
 
-/**
- * Exception thrown when voucher validation fails during checkout.
- */
 class VoucherValidationException extends VoucherException
 {
     /**
@@ -14,9 +11,6 @@ class VoucherValidationException extends VoucherException
      */
     private array $invalidVouchers = [];
 
-    /**
-     * Create exception for a single invalid voucher.
-     */
     public static function invalid(string $code, string $reason): self
     {
         $exception = new self("Voucher '{$code}' is no longer valid: {$reason}");

@@ -10,12 +10,6 @@ use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Vouchers\Support\VoucherRulesFactory;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * CartManager decorator that adds voucher functionality.
- *
- * Uses composition pattern to wrap any CartManagerInterface implementation,
- * enabling stacking with other decorators (e.g., CartManagerWithAffiliates).
- */
 final class CartManagerWithVouchers implements CartManagerInterface
 {
     public function __construct(
@@ -45,9 +39,6 @@ final class CartManagerWithVouchers implements CartManagerInterface
         return new self($manager);
     }
 
-    /**
-     * Get the underlying CartManager (unwraps all decorators if needed)
-     */
     public function getBaseManager(): CartManagerInterface
     {
         if ($this->manager instanceof self) {

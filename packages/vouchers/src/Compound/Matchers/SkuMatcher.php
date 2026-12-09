@@ -7,9 +7,6 @@ namespace AIArmada\Vouchers\Compound\Matchers;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Vouchers\Compound\Enums\ProductMatcherType;
 
-/**
- * Matches cart items by SKU/product ID.
- */
 class SkuMatcher extends AbstractProductMatcher
 {
     /** @var array<string> */
@@ -60,9 +57,6 @@ class SkuMatcher extends AbstractProductMatcher
         ];
     }
 
-    /**
-     * Get the SKU from a cart item.
-     */
     private function getItemSku(CartItem $item): string
     {
         $attributes = $item->attributes->toArray();

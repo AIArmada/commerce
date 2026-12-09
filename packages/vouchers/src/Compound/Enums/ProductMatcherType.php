@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Vouchers\Compound\Enums;
 
-/**
- * Types of product matchers available for compound vouchers.
- */
 enum ProductMatcherType: string
 {
     case Sku = 'sku';
@@ -40,9 +37,6 @@ enum ProductMatcherType: string
         };
     }
 
-    /**
-     * Check if this is a composite matcher type.
-     */
     public function isComposite(): bool
     {
         return match ($this) {

@@ -15,13 +15,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-/**
- * Caches owner-scoped voucher lookups without caching negative results.
- *
- * Eloquent model writes invalidate the key through Voucher model events.
- * Integrations that write outside Eloquent must call VoucherService::invalidate()
- * after their write; until then, a cached lookup remains stale by contract.
- */
 final class VoucherLookupCache implements VoucherLookupInvalidation
 {
     use NormalizesVoucherCodes;

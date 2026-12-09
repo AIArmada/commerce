@@ -9,9 +9,6 @@ use AIArmada\Vouchers\Compound\Enums\ProductMatcherType;
 use AIArmada\Vouchers\Runtime\ProductMatcherInterface;
 use Illuminate\Support\Collection;
 
-/**
- * Abstract base class for product matchers.
- */
 abstract class AbstractProductMatcher implements ProductMatcherInterface
 {
     /**
@@ -57,9 +54,6 @@ abstract class AbstractProductMatcher implements ProductMatcherInterface
         return $matching;
     }
 
-    /**
-     * Get a config value.
-     */
     protected function getConfig(string $key, mixed $default = null): mixed
     {
         return $this->config[$key] ?? $default;

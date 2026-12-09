@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Vouchers\Compound\Enums;
 
-/**
- * Strategy for selecting items in BOGO and similar promotions.
- */
 enum ItemSelectionStrategy: string
 {
     case Cheapest = 'cheapest';

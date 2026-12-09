@@ -11,9 +11,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingDecision;
 use Illuminate\Support\Collection;
 
-/**
- * Rule that prevents multiple vouchers targeting the same category from stacking.
- */
 final class CategoryExclusionRule implements StackingRuleInterface
 {
     private const DEFAULT_MAX_PER_CATEGORY = 1;

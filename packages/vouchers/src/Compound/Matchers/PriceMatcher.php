@@ -7,9 +7,6 @@ namespace AIArmada\Vouchers\Compound\Matchers;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Vouchers\Compound\Enums\ProductMatcherType;
 
-/**
- * Matches cart items by price range.
- */
 class PriceMatcher extends AbstractProductMatcher
 {
     private ?int $minPrice;
@@ -77,9 +74,6 @@ class PriceMatcher extends AbstractProductMatcher
         ];
     }
 
-    /**
-     * Get the price from a cart item.
-     */
     private function getItemPrice(CartItem $item): int
     {
         if ($this->useUnitPrice) {
