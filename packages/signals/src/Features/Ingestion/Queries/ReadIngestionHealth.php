@@ -30,11 +30,11 @@ final readonly class ReadIngestionHealth
         $oldest = $row?->oldest === null ? null : CarbonImmutable::parse((string) $row->oldest);
 
         return [
-            'pending' => (int) ($row?->pending ?? 0),
-            'processed' => (int) ($row?->processed ?? 0),
-            'discarded' => (int) ($row?->discarded ?? 0),
-            'quarantined' => (int) ($row?->quarantined ?? 0),
-            'attempts' => (int) ($row?->attempts ?? 0),
+            'pending' => (int) ($row->pending ?? 0),
+            'processed' => (int) ($row->processed ?? 0),
+            'discarded' => (int) ($row->discarded ?? 0),
+            'quarantined' => (int) ($row->quarantined ?? 0),
+            'attempts' => (int) ($row->attempts ?? 0),
             'oldest_pending_at' => $oldest?->toIso8601String(),
             'oldest_pending_seconds' => $oldest === null ? null : max(0, (int) $oldest->diffInSeconds(CarbonImmutable::now())),
             'last_processed_at' => $row?->last_processed === null ? null : CarbonImmutable::parse((string) $row->last_processed)->toIso8601String(),
