@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Resources;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -35,7 +36,7 @@ final class VoucherResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(LifecycleApi::class)->voucherModelClass();
+        return ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTicket;

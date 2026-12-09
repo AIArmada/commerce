@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Exports;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Support\AffiliateReportingContextResolver;
 use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
@@ -20,7 +21,7 @@ final class VoucherUsageExporter extends Exporter
      */
     public static function getModel(): string
     {
-        return app(LifecycleApi::class)->voucherUsageModelClass();
+        return ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherUsageModelClass()());
     }
 
     /**
