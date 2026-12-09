@@ -14,16 +14,17 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Vouchers\Data\VoucherType;
+use AIArmada\Vouchers\Features\Lifecycle\Actions\DeleteVoucher;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDepletion;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherLookupInvalidation;
 use AIArmada\Vouchers\Features\Lifecycle\Persistence\VoucherBuilder;
-use AIArmada\Vouchers\Features\Lifecycle\Persistence\VoucherDeletionModel;
 use AIArmada\Vouchers\Features\Lifecycle\States\Active;
 use AIArmada\Vouchers\Features\Lifecycle\States\Depleted;
 use AIArmada\Vouchers\Features\Lifecycle\States\Expired;
 use AIArmada\Vouchers\Features\Lifecycle\States\Paused;
 use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -33,8 +34,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
+use RuntimeException;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\ModelStates\HasStates;
+use Throwable;
 
 /**
  * @property string $id
@@ -82,7 +85,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read string $value_label
  * @property-read Model|null $promotion
  */
-class Voucher extends VoucherDeletionModel implements Auditable
+final class Voucher extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;
@@ -97,6 +100,10 @@ class Voucher extends VoucherDeletionModel implements Auditable
     protected static string $builder = VoucherBuilder::class;
 
     protected static string $ownerScopeConfigKey = 'vouchers.owner';
+
+    private ?self $nativeDeletionLock = null;
+
+    private bool $nativeDeletionPermit = false;
 
     protected $fillable = [
         'code',
@@ -134,6 +141,86 @@ class Voucher extends VoucherDeletionModel implements Auditable
         'affiliate_commission_value',
         'affiliate_upline_levels',
     ];
+
+    public function delete(): ?bool
+    {
+        if (! $this->exists) {
+            return null;
+        }
+
+        if ($this->nativeDeletionLock !== null) {
+            throw new LogicException('Reentrant voucher deletion is not allowed.');
+        }
+
+        $action = app(DeleteVoucher::class);
+        $rejected = new RuntimeException('Voucher deletion was rejected.');
+        $completed = false;
+
+        try {
+            return $this->getConnection()->transaction(function () use ($action, $rejected, &$completed): bool {
+                $locked = $action->lockModelForDeletion($this);
+
+                if ($locked === null) {
+                    throw $rejected;
+                }
+
+                $this->nativeDeletionLock = $locked;
+                $deleted = parent::delete();
+
+                if ($deleted !== true) {
+                    throw $rejected;
+                }
+
+                $action->completeModelDeletion($this, $locked);
+                $completed = true;
+
+                return true;
+            });
+        } catch (Throwable $exception) {
+            if (! $completed) {
+                $this->exists = true;
+            }
+
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        } finally {
+            $this->nativeDeletionLock = null;
+            $this->nativeDeletionPermit = false;
+        }
+    }
+
+    public function consumeNativeDeletionPermit(): void
+    {
+        if (! $this->nativeDeletionPermit || $this->nativeDeletionLock === null) {
+            throw new LogicException('Voucher row deletion requires the native model lifecycle.');
+        }
+
+        $this->nativeDeletionPermit = false;
+    }
+
+    protected function performDeleteOnModel(): void
+    {
+        $locked = $this->nativeDeletionLock ?? throw new LogicException('Voucher deletion requires a locked model.');
+        $voucherId = $locked->getKey();
+
+        if (! is_string($voucherId) || $voucherId !== $this->getKey() || $voucherId !== $this->getRawOriginal($this->getKeyName())
+            || $locked->getConnection() !== $this->getConnection()) {
+            throw new AuthorizationException('Invalid voucher deletion identity.');
+        }
+
+        $this->nativeDeletionPermit = true;
+
+        try {
+            app(DeleteVoucher::class)->deleteNativeRow($this, $locked);
+        } finally {
+            $this->nativeDeletionPermit = false;
+        }
+
+        $this->exists = false;
+    }
 
     public function getTable(): string
     {

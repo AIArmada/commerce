@@ -384,18 +384,48 @@ it('rolls back voucher deletion and restores the model when dependent cleanup fa
     });
 });
 
-it('rejects a reported native deletion that leaves the original voucher intact', function (): void {
+it('rejects direct row deletion even when the caller has locked the voucher', function (): void {
     withVoucherDeletionConnections(function (Connection $first, Connection $second): void {
         $voucher = createVoucherForDeletionConcurrency();
+        $usage = createVoucherDeletionReference('voucher_first', $voucher->id, 'usage');
 
-        $cache = Mockery::mock(VoucherLookupInvalidation::class);
-        $cache->shouldNotReceive('forgetIdentity');
-        app()->instance(VoucherLookupInvalidation::class, $cache);
+        $first->beginTransaction();
+        $action = app(DeleteVoucher::class);
+        $locked = $action->lockModelForDeletion($voucher);
 
-        expect(fn () => app(DeleteVoucher::class)->deleteModel($voucher, static fn (): bool => true))
-            ->toThrow(LogicException::class, 'did not mark the model as deleted')
+        expect($locked)->toBeInstanceOf(Voucher::class)
+            ->and(fn () => $action->deleteNativeRow($voucher, $locked))->toThrow(LogicException::class, 'native model lifecycle')
             ->and($voucher->exists)->toBeTrue()
-            ->and($first->transactionLevel())->toBe(0)
-            ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBeTrue();
+            ->and(Voucher::on('voucher_first')->whereKey($voucher->id)->exists())->toBeTrue()
+            ->and($first->table($usage->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
+
+        $first->rollBack();
+    });
+});
+
+it('removes dependent rows before the native deleted event and retains bulk deletion protection', function (): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second): void {
+        $voucher = createVoucherForDeletionConcurrency();
+        $usage = createVoucherDeletionReference('voucher_first', $voucher->id, 'usage');
+        $wallet = createVoucherDeletionReference('voucher_first', $voucher->id, 'wallet');
+
+        expect(fn () => Voucher::query()->whereKey($voucher->id)->delete())->toThrow(LogicException::class)
+            ->and(fn () => Voucher::query()->whereKey($voucher->id)->forceDelete())->toThrow(LogicException::class)
+            ->and(fn () => Voucher::query()->truncate())->toThrow(LogicException::class);
+
+        $deleted = false;
+
+        Voucher::deleted(function (Voucher $model) use ($voucher, $usage, $wallet, $first, &$deleted): void {
+            expect($model)->toBe($voucher)
+                ->and($model->exists)->toBeFalse()
+                ->and($first->table($usage->getTable())->where('voucher_id', $voucher->id)->exists())->toBeFalse()
+                ->and($first->table($wallet->getTable())->where('voucher_id', $voucher->id)->exists())->toBeFalse();
+
+            $deleted = true;
+        });
+
+        expect($voucher->delete())->toBeTrue()
+            ->and($deleted)->toBeTrue()
+            ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBeFalse();
     });
 });

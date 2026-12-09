@@ -61,7 +61,7 @@ keywords:
 - Reservation release with no session ID clears only the effective owner's partition when owner scoping is enabled; supplying a session ID releases only that reservation.
 
 ## Deletion atomicity
-- The Lifecycle deletion Action owns the transaction, owner/connection checks, parent lock and after-commit cache invalidation. Native Eloquent deletion and quiet deletion must keep the same model instance, veto semantics and dependent cleanup. The actual native mutation remains explicitly declared until it can be represented without compromising Dune ownership proof.
+- Native Voucher deletion owns the same-model transaction around the actual Laravel parent lifecycle. DeleteVoucher owns the parent lock, owner/connection checks, exact row mutation, dependent cleanup and after-commit cache invalidation. Its native row operation requires a one-shot permit available only inside the model's protected deletion override; direct and bulk deletion cannot obtain it. Veto or failure rolls back the transaction, and dependent cleanup precedes the native deleted event.
 
 ## Decide fast
 - Use when: Coupons, wallets, or stacking rules.
