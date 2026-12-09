@@ -17,11 +17,11 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class DefaultEventSubmissionConverter implements EventSubmissionConverter
+final readonly class DefaultEventSubmissionConverter implements EventSubmissionConverter
 {
     public function __construct(
-        private readonly EventContentNormalizer $contentNormalizer,
-        private readonly CatalogApi $catalog,
+        private EventContentNormalizer $contentNormalizer,
+        private CatalogApi $catalog,
     ) {}
 
     public function convert(string $submissionId): string

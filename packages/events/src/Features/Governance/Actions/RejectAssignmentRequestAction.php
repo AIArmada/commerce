@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class RejectAssignmentRequestAction
+final readonly class RejectAssignmentRequestAction
 {
     public function handle(
         EventManagementAssignmentRequest $request,

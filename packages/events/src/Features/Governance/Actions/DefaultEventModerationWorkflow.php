@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class DefaultEventModerationWorkflow implements EventModerationWorkflow
+final readonly class DefaultEventModerationWorkflow implements EventModerationWorkflow
 {
     public function submit(string $submissionId, mixed $actor = null): void
     {

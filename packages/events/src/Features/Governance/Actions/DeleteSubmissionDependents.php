@@ -10,7 +10,7 @@ use AIArmada\Events\Features\Governance\Models\EventSubmissionLog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-final class DeleteSubmissionDependents
+final readonly class DeleteSubmissionDependents
 {
     public function handle(EventSubmission $submission): void
     {

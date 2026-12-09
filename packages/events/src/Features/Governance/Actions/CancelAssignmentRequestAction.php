@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class CancelAssignmentRequestAction
+final readonly class CancelAssignmentRequestAction
 {
     public function handle(
         EventManagementAssignmentRequest $request,

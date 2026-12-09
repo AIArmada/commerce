@@ -18,15 +18,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class RecordAgentTicketSaleAction
+final readonly class RecordAgentTicketSaleAction
 {
     public function __construct(
-        private readonly RegistrationServiceInterface $registrations,
-        private readonly RegistrationsApi $registrationsApi,
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly EventRegistrationEligibility $eligibility,
-        private readonly EventTicketingDriver $ticketing,
-        private readonly EventPassIssuanceService $passes,
+        private RegistrationServiceInterface $registrations,
+        private RegistrationsApi $registrationsApi,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private EventRegistrationEligibility $eligibility,
+        private EventTicketingDriver $ticketing,
+        private EventPassIssuanceService $passes,
     ) {}
 
     /**

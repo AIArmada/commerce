@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class DeleteGovernanceScopeDependents
+final readonly class DeleteGovernanceScopeDependents
 {
     public function deleteForScope(string $scopeType, string $scopeId, ?string $morphClass = null): void
     {

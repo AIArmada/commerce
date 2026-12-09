@@ -16,12 +16,12 @@ use Illuminate\Support\Facades\DB;
  * remains the financial source of truth, while the registration event restores
  * only the inventory represented by that registration's ticket item.
  */
-final class RestoreTicketInventoryOnRegistrationRefundedAction
+final readonly class RestoreTicketInventoryOnRegistrationRefundedAction
 {
     public function __construct(
-        private readonly RegistrationsApi $registrations,
-        private readonly EventOrderDriver $orders,
-        private readonly EventTicketingDriver $ticketing,
+        private RegistrationsApi $registrations,
+        private EventOrderDriver $orders,
+        private EventTicketingDriver $ticketing,
     ) {}
 
     public function handle(string $registrationId): void

@@ -11,11 +11,11 @@ use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\ConnectionInterface;
 use InvalidArgumentException;
 
-final class SyncEventOrderRegistrationsAction
+final readonly class SyncEventOrderRegistrationsAction
 {
     public function __construct(
-        private readonly RegistrationServiceInterface $registrationService,
-        private readonly RegistrationsApi $registrations,
+        private RegistrationServiceInterface $registrationService,
+        private RegistrationsApi $registrations,
     ) {}
 
     /**

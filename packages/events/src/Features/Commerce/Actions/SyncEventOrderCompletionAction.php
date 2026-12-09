@@ -9,12 +9,12 @@ use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\CommerceIntegration;
 use AIArmada\Events\Platform\EventWriteGuard;
 
-final class SyncEventOrderCompletionAction
+final readonly class SyncEventOrderCompletionAction
 {
     public function __construct(
-        private readonly AttendanceApi $attendance,
-        private readonly RegistrationsApi $registrations,
-        private readonly FulfillEventOrderItemAction $fulfillItem,
+        private AttendanceApi $attendance,
+        private RegistrationsApi $registrations,
+        private FulfillEventOrderItemAction $fulfillItem,
     ) {}
 
     public function handle(string $attendanceId): void

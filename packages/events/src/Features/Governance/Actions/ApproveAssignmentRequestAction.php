@@ -12,11 +12,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class ApproveAssignmentRequestAction
+final readonly class ApproveAssignmentRequestAction
 {
     public function __construct(
-        private readonly string $defaultRole = 'manager',
-        private readonly ?SyncManagementAssignmentToAuthzAction $sync = null,
+        private string $defaultRole = 'manager',
+        private ?SyncManagementAssignmentToAuthzAction $sync = null,
     ) {}
 
     public function handle(

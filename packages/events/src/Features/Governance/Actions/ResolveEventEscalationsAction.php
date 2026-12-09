@@ -7,7 +7,7 @@ namespace AIArmada\Events\Features\Governance\Actions;
 use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 
-final class ResolveEventEscalationsAction
+final readonly class ResolveEventEscalationsAction
 {
     public function handle(string $eventId): void
     {
