@@ -8,45 +8,12 @@ use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Result;
 use Throwable;
 
-/**
- * Base health check for commerce services.
- *
- * Provides common patterns for health checking external services.
- *
- * @example
- * ```php
- * class ChipGatewayCheck extends CommerceHealthCheck
- * {
- *     public string $name = 'CHIP Payment Gateway';
- *
- *     protected function performCheck(): Result
- *     {
- *         $response = Http::get('https://gate.chip-in.asia/health');
- *
- *         if ($response->successful()) {
- *             return Result::make()->ok('CHIP gateway is operational');
- *         }
- *
- *         return Result::make()->failed('CHIP gateway is down');
- *     }
- * }
- * ```
- */
 abstract class CommerceHealthCheck extends Check
 {
-    /**
-     * The name of the health check.
-     */
     public ?string $name = 'Commerce Health Check';
 
-    /**
-     * Perform the actual health check logic.
-     */
     abstract protected function performCheck(): Result;
 
-    /**
-     * Run the health check.
-     */
     final public function run(): Result
     {
         try {

@@ -9,35 +9,6 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Contract tests for models using HasOwner trait.
- *
- * Use this trait to verify your tenant-scoped models correctly
- * implement owner scoping and prevent cross-tenant data access.
- *
- * @example
- * ```php
- * class ProductOwnerScopingTest extends TestCase
- * {
- *     use OwnerScopingContractTests;
- *
- *     protected function getModelClass(): string
- *     {
- *         return Product::class;
- *     }
- *
- *     protected function createOwner(): Model
- *     {
- *         return Store::factory()->create();
- *     }
- *
- *     protected function createModelForOwner(Model $owner): Model
- *     {
- *         return Product::factory()->forOwner($owner)->create();
- *     }
- * }
- * ```
- */
 trait OwnerScopingContractTests
 {
     /**
@@ -47,19 +18,10 @@ trait OwnerScopingContractTests
      */
     abstract protected function getModelClass(): string;
 
-    /**
-     * Create an owner instance for testing.
-     */
     abstract protected function createOwner(): Model;
 
-    /**
-     * Create a model instance for a specific owner.
-     */
     abstract protected function createModelForOwner(Model $owner): Model;
 
-    /**
-     * Create a global (ownerless) model instance.
-     */
     protected function createGlobalModel(): Model
     {
         $class = $this->getModelClass();

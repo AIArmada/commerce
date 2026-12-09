@@ -25,7 +25,6 @@ final class OwnerContext
 {
     public const string CURRENT = '__commerce_support_current_owner__';
 
-    /** Request attribute key used to store owner context state for the current HTTP request. */
     public const string REQUEST_KEY = '__commerce_owner_ctx__';
 
     /**

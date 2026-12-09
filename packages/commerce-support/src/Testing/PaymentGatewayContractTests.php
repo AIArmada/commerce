@@ -12,53 +12,17 @@ use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus;
 use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 use AIArmada\CommerceSupport\Exceptions\PaymentGatewayException;
 
-/**
- * Contract tests for PaymentGatewayInterface implementations.
- *
- * Use this trait in your gateway's test class to verify it correctly
- * implements the PaymentGatewayInterface contract.
- *
- * @example
- * ```php
- * class StripeGatewayTest extends TestCase
- * {
- *     use PaymentGatewayContractTests;
- *
- *     protected function getGateway(): PaymentGatewayInterface
- *     {
- *         return new StripeGateway(config('services.stripe.secret'));
- *     }
- *
- *     protected function createCheckoutable(int $amount = 10000): CheckoutableInterface
- *     {
- *         return new TestCheckoutable($amount);
- *     }
- * }
- * ```
- */
 trait PaymentGatewayContractTests
 {
-    /**
-     * Get the gateway implementation to test.
-     */
     abstract protected function getGateway(): PaymentGatewayInterface;
 
-    /**
-     * Create a checkoutable object for testing.
-     */
     abstract protected function createCheckoutable(int $amount = 10000): CheckoutableInterface;
 
-    /**
-     * Create a customer object for testing.
-     */
     protected function createCustomer(): ?CustomerInterface
     {
         return null;
     }
 
-    /**
-     * Skip tests that require real API calls.
-     */
     protected function shouldSkipApiTests(): bool
     {
         return true;

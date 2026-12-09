@@ -6,12 +6,6 @@ namespace AIArmada\CommerceSupport\Support;
 
 use Akaunting\Money\Currency;
 
-/**
- * Shared money formatting helpers for all commerce packages.
- *
- * Monetary values should still be stored and aggregated in minor units,
- * but every user-facing money string should flow through this formatter.
- */
 final class MoneyFormatter
 {
     /**
@@ -173,11 +167,6 @@ final class MoneyFormatter
         return (int) (10 ** $precision);
     }
 
-    /**
-     * Build a grouped decimal string with exact integer math (no float
-     * division), rounding half away from zero when the display precision is
-     * lower than the minor-unit precision — matching number_format().
-     */
     private static function decimalString(int $minor, int $fromPrecision, int $displayPrecision): string
     {
         $negative = $minor < 0;

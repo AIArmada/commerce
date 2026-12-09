@@ -9,14 +9,6 @@ use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Persist canonical slugs and record redirects on change.
- *
- * Complements `spatie/laravel-sluggable` self-healing URLs (which need
- * ID-bearing URLs): for pure-slug public URLs, old slugs must keep
- * resolving, so every canonical change records a redirect from the previous
- * slug through a host-provided {@see SlugRedirectRecorder}.
- */
 final class CanonicalSlug
 {
     /**
@@ -59,9 +51,6 @@ final class CanonicalSlug
         });
     }
 
-    /**
-     * Record a redirect for a slug the caller already changed.
-     */
     public static function syncChanged(Model $model, mixed $previousSlug, SlugRedirectRecorder $recorder): bool
     {
         $reference = EloquentRecordReference::fromModel($model);

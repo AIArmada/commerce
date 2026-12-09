@@ -17,10 +17,6 @@ final readonly class ProcessWebhookCallAction
 {
     use AsAction;
 
-    /**
-     * Minutes after which a `processing` claim is considered stale (the worker
-     * died without recording an outcome) and may be reclaimed.
-     */
     private const STALE_PROCESSING_MINUTES = 30;
 
     private const MAX_COLLISION_RETRIES = 5;

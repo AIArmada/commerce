@@ -10,13 +10,6 @@ use Illuminate\Console\Command;
 use Laravel\Boost\Rules\RuleRepository;
 use Symfony\Component\Console\Attribute\AsCommand;
 
-/**
- * Boost Index Rules Command for Testbench/Monorepo environments
- *
- * The standard `boost:index-rules` command resolves `base_path()` to the
- * Testbench skeleton, so it looks for `.ai/rules` in the wrong directory.
- * This command regenerates the index from the actual project root.
- */
 #[AsCommand('commerce:boost-index-rules', 'Regenerate the project rules index from .ai/rules')]
 final class BoostIndexRulesCommand extends Command
 {

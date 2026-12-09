@@ -11,9 +11,6 @@ use AIArmada\CommerceSupport\Targeting\Exceptions\TargetingRuleEvaluationExcepti
 use Carbon\CarbonImmutable;
 use Throwable;
 
-/**
- * Evaluates date range targeting rules.
- */
 class DateRangeEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

@@ -6,16 +6,6 @@ namespace AIArmada\CommerceSupport\Targeting\Context;
 
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * User-specific context for targeting evaluation.
- *
- * Encapsulates all user-related data used in targeting rules:
- * - User segments and roles
- * - First purchase status
- * - Customer lifetime value
- * - Order history
- * - Custom attributes
- */
 readonly class UserContext
 {
     /**

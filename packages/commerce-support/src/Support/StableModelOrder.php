@@ -8,14 +8,6 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
-/**
- * Deterministic ordering for batch model processing.
- *
- * Records sort by `created_at` ascending with the primary key as the tiebreak,
- * so batch sync passes assign stable outcomes (the oldest record keeps the
- * cleanest slug, the lowest sequence number, and so on) regardless of the
- * order the records were loaded in.
- */
 final class StableModelOrder
 {
     /**

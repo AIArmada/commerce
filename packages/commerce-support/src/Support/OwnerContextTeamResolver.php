@@ -8,14 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Spatie\Permission\Contracts\PermissionsTeamResolver;
 
-/**
- * Maps Spatie team resolution onto the commerce owner context.
- *
- * HTTP contexts store the team owner on the request-scoped owner context.
- * CLI/queue contexts have no request bag: a team switch applies to the active
- * `OwnerContext::withOwner(...)` scope only, because persistent process-wide
- * owner state would leak across queued jobs.
- */
 final class OwnerContextTeamResolver implements PermissionsTeamResolver
 {
     public function getPermissionsTeamId(): int | string | null

@@ -9,12 +9,6 @@ use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectContext;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectDriverInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\ResolvedPaymentSubject;
 
-/**
- * Resolves an explicitly preferred checkout actor as the payment subject.
- *
- * This is opt-in through the checkout context so applications that maintain a
- * separate customer directory can continue to use their customer driver.
- */
 final class ActorPaymentSubjectDriver implements PaymentSubjectDriverInterface
 {
     public function getIdentifier(): string

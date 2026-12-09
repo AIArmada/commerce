@@ -39,9 +39,6 @@ abstract class CommerceWebhookProcessor extends ProcessWebhookJob
      */
     abstract protected function processEvent(string $eventType, array $payload): void;
 
-    /**
-     * Process the webhook.
-     */
     final public function handle(): void
     {
         ProcessWebhookCallAction::run(
@@ -125,9 +122,6 @@ abstract class CommerceWebhookProcessor extends ProcessWebhookJob
         return [];
     }
 
-    /**
-     * Get the webhook call model.
-     */
     protected function getWebhookCall(): WebhookCall
     {
         return $this->webhookCall;

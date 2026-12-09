@@ -8,9 +8,6 @@ use Spatie\LaravelSettings\Settings;
 
 class ExchangeRateSettings extends Settings
 {
-    /**
-     * Reporting base currency (ISO 4217 code).
-     */
     public string $base;
 
     /**

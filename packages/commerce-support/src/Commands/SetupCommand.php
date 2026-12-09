@@ -14,12 +14,6 @@ use function Laravel\Prompts\password;
 use function Laravel\Prompts\text;
 use function Laravel\Prompts\warning;
 
-/**
- * Commerce Setup Command
- *
- * Interactive setup wizard for configuring Commerce packages.
- * Prompts users for environment variables and writes to .env file.
- */
 final class SetupCommand extends Command
 {
     protected $signature = 'commerce:setup

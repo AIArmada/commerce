@@ -93,11 +93,6 @@ final readonly class UpsertEnvVariablesAction
         }
     }
 
-    /**
-     * Extract the exact variable name from an .env line, tolerating
-     * whitespace around the equals sign. Returns null for blank lines,
-     * comments, and non-assignment lines.
-     */
     private static function lineKey(string $line): ?string
     {
         $trimmed = mb_trim($line);

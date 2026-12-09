@@ -6,21 +6,6 @@ namespace AIArmada\CommerceSupport\Concerns;
 
 use Illuminate\Support\Facades\Date;
 
-/**
- * Avoid Laravel's failed grammar-format parse for timestamps carrying an
- * explicit offset or fractional seconds.
- *
- * Laravel's Eloquent date casting currently attempts the connection grammar
- * date format before falling back to Date::parse(). PostgreSQL timestamptz
- * values include an offset, so that first attempt cannot succeed.
- *
- * For values that cannot match the grammar format, this trait jumps directly
- * to Laravel's existing Date::parse() fallback. All other values retain the
- * framework's normal asDateTime() behavior.
- *
- * Re-evaluate/remove this trait if Laravel changes asDateTime() to avoid the
- * failed format attempt for offset/fractional timestamps.
- */
 trait ParsesPostgresTimestamps
 {
     private const OFFSET_OR_FRACTIONAL_SUFFIX =

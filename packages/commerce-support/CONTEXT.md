@@ -36,6 +36,10 @@ keywords:
 - Owns models, actions, services, events, calculations, and persistence rules.
 - If admin UI changes too, audit `filament-commerce-support`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
+- Pinned HTTP transport refuses custom Guzzle handler/stream options and non-default clients: they silently drop `CURLOPT_RESOLVE`, which would unenforce the DNS pin (`Drivers/Http/PinnedHttpClient`).
+- Currency conversion is reporting-only: converted totals are integer-minor-unit approximations and must never drive balances or payouts; totals return null when any leg lacks a rate. Rates are units per one base unit; unknown, zero, and negative rates resolve to null.
+- `file-upload-tabs.js` works around Filament 5 FilePond initializing only when its root is visible inside Schema Tabs; keep the shared hook at the Filament seam and re-test it on Filament upgrades.
+- Dependency migrations register without consulting live tables: providers boot before migrate:fresh/refresh/reset drop anything, so idempotent `up()` methods carry runtime safety.
 
 ## Decide fast
 - Use when: Cross-package primitives or owner-boundary questions — read first.

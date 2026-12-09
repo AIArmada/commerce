@@ -4,14 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Targeting\Contracts;
 
-/**
- * Contract for targeting rule evaluators.
- */
 interface TargetingRuleEvaluator
 {
-    /**
-     * Check if this evaluator supports the given rule type.
-     */
     public function supports(string $type): bool;
 
     /**
@@ -22,9 +16,6 @@ interface TargetingRuleEvaluator
      */
     public function evaluate(array $rule, TargetingContextInterface $context): bool;
 
-    /**
-     * Get the rule type this evaluator handles.
-     */
     public function getType(): string;
 
     /**

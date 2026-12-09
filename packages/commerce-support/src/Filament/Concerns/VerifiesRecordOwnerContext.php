@@ -78,22 +78,11 @@ trait VerifiesRecordOwnerContext
         }
     }
 
-    /**
-     * Name of the guarded model prop. Defaults to Filament's `record`
-     * convention; components holding their record under another name
-     * override this.
-     */
     protected function ownerGuardedPropName(): string
     {
         return 'record';
     }
 
-    /**
-     * Failure mode when the guarded record no longer verifies. Defaults to
-     * clearing the record (the widget renders its empty state); consumers
-     * that cannot render empty — e.g. relation managers with a non-nullable
-     * owner record — override this to abort instead.
-     */
     protected function failOwnerGuard(): void
     {
         $this->clearGuardedRecord();
@@ -165,9 +154,6 @@ trait VerifiesRecordOwnerContext
         }
     }
 
-    /**
-     * The guarded record prop, or null when the component holds no model.
-     */
     private function recordUnderOwnerGuard(): ?Model
     {
         $prop = $this->ownerGuardedPropName();
@@ -181,9 +167,6 @@ trait VerifiesRecordOwnerContext
         return $record instanceof Model ? $record : null;
     }
 
-    /**
-     * Fail closed: drop the stale record and its stamp.
-     */
     private function clearGuardedRecord(): void
     {
         $prop = $this->ownerGuardedPropName();
@@ -195,10 +178,6 @@ trait VerifiesRecordOwnerContext
         $this->recordOwnerStamp = null;
     }
 
-    /**
-     * Resolve the model's owner scope config, or null when the model is not
-     * owner-scoped.
-     */
     private static function ownerScopeConfigForRecord(Model $record): ?OwnerScopeConfig
     {
         if (! in_array(HasOwner::class, class_uses_recursive($record), true)) {
@@ -232,10 +211,6 @@ trait VerifiesRecordOwnerContext
         return ['owner' => OwnerContext::resolve(), 'explicitGlobal' => OwnerContext::isExplicitGlobal()];
     }
 
-    /**
-     * Deterministic stamp of the current owner context plus record identity.
-     * All scalars are normalized so int/string key forms compare equal.
-     */
     private static function buildRecordOwnerStamp(Model $record, OwnerScopeConfig $config): string
     {
         ['owner' => $owner, 'explicitGlobal' => $explicitGlobal] = self::effectiveOwnerContext($config);
@@ -271,12 +246,6 @@ trait VerifiesRecordOwnerContext
         return null;
     }
 
-    /**
-     * Fresh scoped visibility check for the record key in the current context.
-     * Only the owner scope is replaced (with current config); any other model
-     * scopes still apply. Missing owner context fails closed; unexpected
-     * errors propagate loudly.
-     */
     private static function recordIsVisibleInCurrentScope(Model $record, OwnerScopeConfig $config): bool
     {
         try {

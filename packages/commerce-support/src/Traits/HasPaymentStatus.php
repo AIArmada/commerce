@@ -9,44 +9,13 @@ use AIArmada\CommerceSupport\Exceptions\PaymentGatewayException;
 use AIArmada\CommerceSupport\Support\Payment\PaymentTimestampColumns;
 use Carbon\CarbonImmutable;
 
-/**
- * Trait for models with PaymentStatus to enforce valid transitions.
- *
- * Add this trait to Order, Payment, or Transaction models to prevent
- * invalid status transitions at the model level.
- *
- * @example
- * ```php
- * class Order extends Model
- * {
- *     use HasPaymentStatus;
- *
- *     protected function casts(): array
- *     {
- *         return [
- *             'payment_status' => PaymentStatus::class,
- *         ];
- *     }
- * }
- *
- * // Now transitions are enforced:
- * $order->transitionPaymentStatus(PaymentStatus::PAID); // Works if current is PENDING
- * $order->transitionPaymentStatus(PaymentStatus::REFUNDED); // Throws if current is PENDING
- * ```
- */
 trait HasPaymentStatus
 {
-    /**
-     * Get the payment status attribute name.
-     */
     protected function getPaymentStatusAttribute(): string
     {
         return 'payment_status';
     }
 
-    /**
-     * Get the current payment status.
-     */
     public function getPaymentStatus(): PaymentStatus
     {
         $attribute = $this->getPaymentStatusAttribute();
@@ -124,9 +93,6 @@ trait HasPaymentStatus
         return app(PaymentTimestampColumns::class)->has($this->getConnection(), $this->getTable(), $column);
     }
 
-    /**
-     * Check if transition to status is allowed.
-     */
     public function canTransitionTo(PaymentStatus $status): bool
     {
         return $this->getPaymentStatus()->canTransitionTo($status);
@@ -142,9 +108,6 @@ trait HasPaymentStatus
         return $this->getPaymentStatus()->getAllowedTransitions();
     }
 
-    /**
-     * Boot the trait - enforce transitions on save.
-     */
     protected static function bootHasPaymentStatus(): void
     {
         static::saving(function ($model): void {
@@ -223,33 +186,21 @@ trait HasPaymentStatus
         return $this->transitionPaymentStatus(PaymentStatus::REFUNDED);
     }
 
-    /**
-     * Check if payment is successful.
-     */
     public function isPaid(): bool
     {
         return $this->getPaymentStatus()->isSuccessful();
     }
 
-    /**
-     * Check if payment is pending.
-     */
     public function isPaymentPending(): bool
     {
         return $this->getPaymentStatus()->isPending();
     }
 
-    /**
-     * Check if payment failed.
-     */
     public function isPaymentFailed(): bool
     {
         return $this->getPaymentStatus() === PaymentStatus::FAILED;
     }
 
-    /**
-     * Check if payment is refundable.
-     */
     public function isRefundable(): bool
     {
         return $this->getPaymentStatus()->isRefundable();

@@ -7,9 +7,6 @@ namespace AIArmada\CommerceSupport\Support;
 use AIArmada\CommerceSupport\Contracts\Buyable;
 use InvalidArgumentException;
 
-/**
- * Immutable, typed snapshot of a sellable line.
- */
 final readonly class BuyableLineData
 {
     public const string ATTRIBUTE_SKU = 'sku';

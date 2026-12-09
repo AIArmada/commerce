@@ -7,26 +7,6 @@ namespace AIArmada\CommerceSupport\Targeting\Evaluators;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 
-/**
- * Evaluates targeting rules based on referral/attribution source.
- *
- * Checks UTM parameters, referrer URL, or custom attribution data.
- *
- * @example
- * ```php
- * // Only for Google Ads traffic
- * ['type' => 'referral_source', 'utm_source' => 'google', 'utm_medium' => 'cpc']
- *
- * // From specific campaign
- * ['type' => 'referral_source', 'utm_campaign' => 'black_friday_2024']
- *
- * // From referrer domain
- * ['type' => 'referral_source', 'referrer_domain' => 'instagram.com']
- *
- * // Affiliate traffic
- * ['type' => 'referral_source', 'sources' => ['affiliate', 'partner']]
- * ```
- */
 final readonly class ReferralSourceEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

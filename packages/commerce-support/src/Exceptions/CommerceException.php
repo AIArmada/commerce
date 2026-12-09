@@ -7,12 +7,6 @@ namespace AIArmada\CommerceSupport\Exceptions;
 use RuntimeException;
 use Throwable;
 
-/**
- * Base exception for all AIArmada Commerce packages.
- *
- * This exception serves as the foundation for all commerce-related exceptions,
- * providing a consistent interface and error handling across the monorepo.
- */
 class CommerceException extends RuntimeException
 {
     /**
@@ -34,9 +28,6 @@ class CommerceException extends RuntimeException
         parent::__construct($message, $code, $previous);
     }
 
-    /**
-     * Get the error code associated with this exception.
-     */
     public function getErrorCode(): ?string
     {
         return $this->errorCode;

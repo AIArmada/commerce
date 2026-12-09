@@ -8,38 +8,10 @@ use Illuminate\Http\Request;
 use Spatie\WebhookClient\SignatureValidator\SignatureValidator;
 use Spatie\WebhookClient\WebhookConfig;
 
-/**
- * Base signature validator for commerce webhooks.
- *
- * Provides common HMAC signature validation patterns.
- * Extend this class for package-specific signature validation.
- *
- * @example
- * ```php
- * class ChipSignatureValidator extends CommerceSignatureValidator
- * {
- *     protected function getSignatureHeader(): string
- *     {
- *         return 'X-Signature';
- *     }
- *
- *     protected function getHashAlgorithm(): string
- *     {
- *         return 'sha256';
- *     }
- * }
- * ```
- */
 abstract class CommerceSignatureValidator implements SignatureValidator
 {
-    /**
-     * Get the name of the header containing the signature.
-     */
     abstract protected function getSignatureHeader(): string;
 
-    /**
-     * Validate the incoming request.
-     */
     final public function isValid(Request $request, WebhookConfig $config): bool
     {
         $signature = $this->getSignatureFromRequest($request);
@@ -61,17 +33,11 @@ abstract class CommerceSignatureValidator implements SignatureValidator
         return $this->validateSignature($request, $signature, $secret);
     }
 
-    /**
-     * Get the signature from the request.
-     */
     protected function getSignatureFromRequest(Request $request): ?string
     {
         return $request->header($this->getSignatureHeader());
     }
 
-    /**
-     * Validate the signature against the payload.
-     */
     protected function validateSignature(Request $request, string $signature, string $secret): bool
     {
         $payload = $this->getPayloadForSigning($request);
@@ -80,10 +46,6 @@ abstract class CommerceSignatureValidator implements SignatureValidator
         return hash_equals($expectedSignature, $this->stripSchemePrefix($signature));
     }
 
-    /**
-     * Strip a `{algo}=` scheme prefix (e.g. `sha256=`) that providers such
-     * as GitHub prepend to hex digests.
-     */
     protected function stripSchemePrefix(string $signature): string
     {
         $prefix = mb_strtolower($this->getHashAlgorithm()) . '=';
@@ -99,19 +61,11 @@ abstract class CommerceSignatureValidator implements SignatureValidator
         return $signature;
     }
 
-    /**
-     * Header carrying the provider's Unix signing timestamp, or null to
-     * skip freshness checks. Override to opt into replay-window enforcement.
-     */
     protected function getTimestampHeader(): ?string
     {
         return null;
     }
 
-    /**
-     * Maximum age (and future clock-skew leeway), in seconds, for the
-     * provider signing timestamp.
-     */
     protected function getTimestampToleranceSeconds(): int
     {
         return 300;
@@ -138,25 +92,16 @@ abstract class CommerceSignatureValidator implements SignatureValidator
         return $timestamp >= $now - $tolerance && $timestamp <= $now + $tolerance;
     }
 
-    /**
-     * Get the payload to use for signature computation.
-     */
     protected function getPayloadForSigning(Request $request): string
     {
         return $request->getContent();
     }
 
-    /**
-     * Compute the expected signature.
-     */
     protected function computeSignature(string $payload, string $secret): string
     {
         return hash_hmac($this->getHashAlgorithm(), $payload, $secret);
     }
 
-    /**
-     * Get the hash algorithm to use.
-     */
     protected function getHashAlgorithm(): string
     {
         return 'sha256';

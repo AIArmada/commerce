@@ -8,10 +8,6 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Hydrates trusted owner references at the framework boundary. The scoped
- * lifetime avoids repeating tenant lookup on every owned query.
- */
 final class OwnerModelLookup
 {
     /** @var array<string, Model> */

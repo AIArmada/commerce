@@ -6,14 +6,6 @@ namespace AIArmada\CommerceSupport\Exceptions;
 
 use Throwable;
 
-/**
- * Exception for API integration errors across commerce packages.
- *
- * This exception is designed for external API integrations (payment gateways,
- * shipping providers, etc.) and provides detailed context about failed API calls.
- *
- * Combines patterns from CHIP and JNT packages for comprehensive error reporting.
- */
 class CommerceApiException extends CommerceException
 {
     /**
@@ -81,25 +73,16 @@ class CommerceApiException extends CommerceException
         );
     }
 
-    /**
-     * Get the HTTP status code from the API response.
-     */
     public function getStatusCode(): int
     {
         return $this->statusCode;
     }
 
-    /**
-     * Get the API endpoint that was called.
-     */
     public function getEndpoint(): ?string
     {
         return $this->endpoint;
     }
 
-    /**
-     * Get the raw API response.
-     */
     public function getApiResponse(): mixed
     {
         return $this->apiResponse;

@@ -50,9 +50,6 @@ trait HasWebhookLifecycle
         return $this;
     }
 
-    /**
-     * Mark the webhook call as permanently failed.
-     */
     public function markFailed(Throwable $exception): static
     {
         $this->setAttribute('status', 'failed');
@@ -64,9 +61,6 @@ trait HasWebhookLifecycle
         return $this;
     }
 
-    /**
-     * Mark the webhook call for retry (non-terminal failure).
-     */
     public function markForRetry(string $reason): static
     {
         $this->increment('retry_count', 1, [
@@ -78,9 +72,6 @@ trait HasWebhookLifecycle
         return $this;
     }
 
-    /**
-     * Check if the webhook call is pending processing.
-     */
     public function isPending(): bool
     {
         $status = $this->getAttribute('status');
@@ -88,17 +79,11 @@ trait HasWebhookLifecycle
         return $status === 'pending' || $status === null;
     }
 
-    /**
-     * Check if the webhook call has been successfully processed.
-     */
     public function isProcessed(): bool
     {
         return $this->getAttribute('status') === 'processed';
     }
 
-    /**
-     * Check if the webhook call has permanently failed.
-     */
     public function isFailed(): bool
     {
         return $this->getAttribute('status') === 'failed';

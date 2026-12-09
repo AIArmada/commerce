@@ -7,18 +7,6 @@ namespace AIArmada\CommerceSupport\Targeting\Evaluators;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 
-/**
- * Evaluates targeting rules based on coupon/voucher usage limits.
- *
- * @example
- * ```php
- * // Limit coupon to 3 uses per customer
- * ['type' => 'coupon_usage_limit', 'code' => 'SAVE20', 'max_uses' => 3]
- *
- * // First-time use only
- * ['type' => 'coupon_usage_limit', 'code' => 'WELCOME', 'max_uses' => 1]
- * ```
- */
 final readonly class CouponUsageLimitEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

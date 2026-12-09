@@ -9,14 +9,6 @@ use DateTimeInterface;
 use Illuminate\Contracts\Support\Arrayable;
 use UnitEnum;
 
-/**
- * Compare array payloads the way forms and audits do.
- *
- * Values normalize before comparison (enums to their value or name, dates to
- * ATOM strings, `Arrayable` to arrays, associative arrays key-sorted, numeric
- * `*_id` strings to integers), so Livewire state, audit snapshots, and
- * activity properties compare by meaning rather than by PHP type.
- */
 final class PayloadDiff
 {
     /**

@@ -7,16 +7,6 @@ namespace AIArmada\CommerceSupport\Targeting\Context;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
-/**
- * Environment-specific context for targeting evaluation.
- *
- * Encapsulates all environment/request data used in targeting rules:
- * - Channel (web, mobile, api, pos)
- * - Device type (desktop, mobile, tablet)
- * - Geographic data (country, region, city)
- * - Time and timezone
- * - Referrer and UTM parameters
- */
 readonly class EnvironmentContext
 {
     /**
@@ -288,15 +278,6 @@ readonly class EnvironmentContext
         ];
     }
 
-    /**
-     * Whether proxy/CDN-style headers (X-Channel, CF-IPCountry, X-Region,
-     * X-City, X-Timezone, ...) may steer channel/geo/timezone resolution.
-     *
-     * These headers are trivially spoofable by shoppers unless a trusted
-     * edge actually sets them, so they are ignored by default. Enable only
-     * when the deployment guarantees the headers originate from trusted
-     * infrastructure. Referer and UTM values are always untrusted hints.
-     */
     private static function trustProxyHeaders(): bool
     {
         return (bool) config('commerce-support.targeting.trust_proxy_headers', false);

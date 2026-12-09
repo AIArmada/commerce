@@ -12,44 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use RuntimeException;
 
-/**
- * Base middleware for tenant/owner identification.
- *
- * Subclasses implement `resolveOwnerFromRequest()` to extract the owner from domain,
- * header, auth context, or other request data. The middleware then sets the owner
- * context before request processing continues.
- *
- * This middleware should run early in the stack (before any tenant-scoped queries).
- *
- * @example
- * ```php
- * class IdentifyOwnerFromDomain extends OwnerIdentificationMiddleware
- * {
- *     protected function resolveOwnerFromRequest(Request $request): ?Model
- *     {
- *         $subdomain = explode('.', $request->getHost())[0];
- *
- *         if ($subdomain === 'app' || $subdomain === 'www') {
- *             return null; // Global/multi-tenant admin area
- *         }
- *
- *         $owner = Store::where('subdomain', $subdomain)->first();
- *
- *         if (! $owner) {
- *             throw new RuntimeException("Store '{$subdomain}' not found.");
- *         }
- *
- *         return $owner;
- *     }
- * }
- *
- * // In middleware stack (e.g., app/Http/Kernel.php)
- * protected $middleware = [
- *     IdentifyOwnerFromDomain::class,
- *     // ... other middleware
- * ];
- * ```
- */
 abstract class OwnerIdentificationMiddleware
 {
     /**

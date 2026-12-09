@@ -9,9 +9,6 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 
-/**
- * Evaluates currency targeting rules.
- */
 class CurrencyEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

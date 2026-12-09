@@ -9,9 +9,6 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 
-/**
- * Evaluates item constraint targeting rules (quantity, price, total).
- */
 class ItemConstraintEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

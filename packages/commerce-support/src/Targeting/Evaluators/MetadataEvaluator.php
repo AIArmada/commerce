@@ -9,9 +9,6 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 
-/**
- * Evaluates cart metadata targeting rules.
- */
 class MetadataEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

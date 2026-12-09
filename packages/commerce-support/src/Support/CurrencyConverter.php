@@ -8,14 +8,6 @@ use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
 use DateTimeImmutable;
 use DateTimeInterface;
 
-/**
- * Reporting-only currency conversion in integer minor units.
- *
- * Converted totals are approximations for display and aggregation; they must
- * never drive balances, payouts, or any other money movement. Totals refuse
- * partial conversion: when any leg lacks a rate the whole total is null so
- * callers show a per-currency breakdown instead of a misleading number.
- */
 final class CurrencyConverter
 {
     public function __construct(private readonly ExchangeRateProvider $rates) {}

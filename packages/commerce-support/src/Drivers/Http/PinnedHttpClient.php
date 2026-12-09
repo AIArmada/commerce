@@ -67,8 +67,6 @@ final class PinnedHttpClient
                 throw new RuntimeException('The cURL extension with CURLOPT_RESOLVE is required for pinned HTTP transport.');
             }
 
-            // Guzzle request options that swap the handler (e.g. stream)
-            // would silently drop CURLOPT_RESOLVE, so refuse them loudly.
             if (array_key_exists('stream', $options) || array_key_exists('handler', $options)) {
                 throw new RuntimeException('Pinned HTTP transport cannot combine DNS pinning with custom handler options (stream/handler).');
             }
@@ -309,12 +307,6 @@ final class PinnedHttpClient
         return (string) UriResolver::resolve(new Uri($baseUrl), new Uri($location));
     }
 
-    /**
-     * Refuse to send a pinned request when the effective transport cannot be
-     * the default cURL-backed client (e.g. a custom Guzzle handler stack was
-     * configured globally), because CURLOPT_RESOLVE would be silently ignored
-     * and the DNS pin unenforced.
-     */
     private static function assertCurlTransport(PendingRequest $pending): void
     {
         if (array_key_exists('handler', $pending->getOptions()) || ! empty($pending->getOptions()['stream'])) {

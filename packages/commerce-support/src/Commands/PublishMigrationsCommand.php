@@ -93,9 +93,6 @@ final class PublishMigrationsCommand extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Copy a single migration file preserving its original filename.
-     */
     private function copyMigrationFile(
         Filesystem $files,
         string $sourceFile,

@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Exceptions;
 
-/**
- * Exception thrown when webhook signature verification fails.
- */
 class WebhookVerificationException extends CommerceException
 {
     public function __construct(
@@ -20,9 +17,6 @@ class WebhookVerificationException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for missing signature.
-     */
     public static function missingSignature(string $gatewayName): self
     {
         return new self(
@@ -31,9 +25,6 @@ class WebhookVerificationException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for invalid signature.
-     */
     public static function invalidSignature(string $gatewayName): self
     {
         return new self(
@@ -42,9 +33,6 @@ class WebhookVerificationException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for missing public key.
-     */
     public static function missingPublicKey(string $gatewayName): self
     {
         return new self(
@@ -53,9 +41,6 @@ class WebhookVerificationException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for invalid payload.
-     */
     public static function invalidPayload(string $gatewayName, string $reason): self
     {
         return new self(

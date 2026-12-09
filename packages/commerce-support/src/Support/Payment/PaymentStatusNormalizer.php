@@ -6,14 +6,6 @@ namespace AIArmada\CommerceSupport\Support\Payment;
 
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus;
 
-/**
- * Normalizes gateway-specific payment status strings into the canonical PaymentStatus enum.
- *
- * Gateway packages can use this directly or register additional mappings for
- * gateway-specific status strings via `registerMapping()`.
- *
- * Default mappings cover common patterns across Stripe, Chip, and similar gateways.
- */
 final class PaymentStatusNormalizer
 {
     /** @var array<string, PaymentStatus> */
@@ -72,9 +64,6 @@ final class PaymentStatusNormalizer
         ];
     }
 
-    /**
-     * Register or override a mapping from gateway status string to PaymentStatus.
-     */
     public function registerMapping(string $gatewayStatus, PaymentStatus $status): self
     {
         $this->mappings[$gatewayStatus] = $status;
@@ -96,11 +85,6 @@ final class PaymentStatusNormalizer
         return $this;
     }
 
-    /**
-     * Normalize a gateway status string to a PaymentStatus.
-     *
-     * Falls back to PaymentStatus::PENDING for unknown status strings.
-     */
     public function normalize(string $gatewayStatus): PaymentStatus
     {
         $key = mb_strtolower(mb_trim($gatewayStatus));
@@ -108,9 +92,6 @@ final class PaymentStatusNormalizer
         return $this->mappings[$key] ?? PaymentStatus::PENDING;
     }
 
-    /**
-     * Alias for normalize().
-     */
     public function map(string $gatewayStatus): PaymentStatus
     {
         return $this->normalize($gatewayStatus);

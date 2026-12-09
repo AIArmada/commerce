@@ -8,9 +8,6 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 
-/**
- * Evaluates channel targeting rules.
- */
 class ChannelEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

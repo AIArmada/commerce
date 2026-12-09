@@ -8,9 +8,6 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 
-/**
- * Evaluates first purchase targeting rules.
- */
 class FirstPurchaseEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

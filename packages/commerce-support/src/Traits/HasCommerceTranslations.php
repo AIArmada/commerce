@@ -10,10 +10,6 @@ trait HasCommerceTranslations
 {
     use HasTranslations;
 
-    /**
-     * Get a translation for the current app locale, falling back to the
-     * first available translation if the locale is not set.
-     */
     public function translate(string $field, ?string $locale = null): ?string
     {
         $locale ??= app()->getLocale();
@@ -35,9 +31,6 @@ trait HasCommerceTranslations
         return $firstLocale === null ? null : $translations[$firstLocale];
     }
 
-    /**
-     * Set a translation for a specific locale.
-     */
     public function translateIn(string $field, string $value, string $locale): void
     {
         $translations = $this->getTranslations($field);
@@ -45,9 +38,6 @@ trait HasCommerceTranslations
         $this->$field = $translations;
     }
 
-    /**
-     * Check if a field has a translation for the given locale.
-     */
     public function hasTranslation(string $field, string $locale): bool
     {
         $translations = $this->getTranslations($field);

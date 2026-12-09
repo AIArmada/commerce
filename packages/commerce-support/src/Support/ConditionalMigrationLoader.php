@@ -152,12 +152,6 @@ final class ConditionalMigrationLoader
         return $runtimePath;
     }
 
-    /**
-     * Wrap a vendor stub so re-running it against an existing table is a no-op.
-     *
-     * The installed vendor file stays the source of truth for the schema; the
-     * wrapper only guards and delegates.
-     */
     private static function wrapWithTableGuard(string $migrationPath, string $table): string
     {
         $stub = var_export($migrationPath, true);

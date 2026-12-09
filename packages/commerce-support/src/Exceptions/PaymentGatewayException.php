@@ -7,9 +7,6 @@ namespace AIArmada\CommerceSupport\Exceptions;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus;
 use Throwable;
 
-/**
- * Exception thrown when a payment gateway operation fails.
- */
 class PaymentGatewayException extends CommerceException
 {
     /**
@@ -53,9 +50,6 @@ class PaymentGatewayException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for payment not found.
-     */
     public static function notFound(string $gatewayName, string $paymentId): self
     {
         return new self(
@@ -87,9 +81,6 @@ class PaymentGatewayException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for capture failure.
-     */
     public static function captureFailed(
         string $gatewayName,
         string $paymentId,
@@ -105,9 +96,6 @@ class PaymentGatewayException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for cancellation failure.
-     */
     public static function cancellationFailed(
         string $gatewayName,
         string $paymentId,
@@ -123,9 +111,6 @@ class PaymentGatewayException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for invalid configuration.
-     */
     public static function invalidConfiguration(string $gatewayName, string $message): self
     {
         return new self(
@@ -135,9 +120,6 @@ class PaymentGatewayException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for unsupported operation.
-     */
     public static function unsupportedOperation(string $gatewayName, string $operation): self
     {
         return new self(
@@ -148,9 +130,6 @@ class PaymentGatewayException extends CommerceException
         );
     }
 
-    /**
-     * Create exception for currency mismatch.
-     */
     public static function currencyMismatch(
         string $gatewayName,
         string $expected,

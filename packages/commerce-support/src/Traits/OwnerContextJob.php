@@ -11,7 +11,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Queue\SerializesModels;
 use RuntimeException;
 
-/** Restore the explicit owner context before executing queued work. */
 trait OwnerContextJob
 {
     use SerializesModels;
@@ -58,9 +57,6 @@ trait OwnerContextJob
         });
     }
 
-    /**
-     * Perform the actual job logic within owner context.
-     */
     abstract protected function performJob(): void;
 
     abstract public function ownerContext(): OwnerJobContext;

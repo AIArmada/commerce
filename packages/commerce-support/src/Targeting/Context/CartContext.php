@@ -8,15 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use ReflectionMethod;
 
-/**
- * Cart-specific context for targeting evaluation.
- *
- * Encapsulates all cart-related data used in targeting rules:
- * - Cart value and quantity
- * - Product identifiers (SKUs)
- * - Product categories
- * - Cart items and metadata
- */
 readonly class CartContext
 {
     /**
@@ -36,9 +27,6 @@ readonly class CartContext
         public ?Collection $items = null,
     ) {}
 
-    /**
-     * Create context from a cart instance.
-     */
     public static function fromCart(mixed $cart): self
     {
         if ($cart === null) {
@@ -75,9 +63,6 @@ readonly class CartContext
         return $this->metadata[$key] ?? $default;
     }
 
-    /**
-     * Get quantity of a specific product in cart.
-     */
     public function getProductQuantity(string $identifier): int
     {
         if ($this->items === null) {

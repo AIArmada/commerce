@@ -9,18 +9,8 @@ use Brick\Math\RoundingMode;
 use NumberFormatter;
 use RuntimeException;
 
-/**
- * Centralized money normalization for all commerce packages.
- *
- * All monetary values are stored as integer minor units to avoid floating-point
- * precision issues. This class keeps already-normalized minor-unit values typed
- * as integers.
- */
 final class MoneyNormalizer
 {
-    /**
-     * Assert that a value is already represented as integer minor units.
-     */
     public static function toCents(int $price): int
     {
         return $price;

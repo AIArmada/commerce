@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Targeting\Enums;
 
-/**
- * Types of targeting rules for eligibility evaluation.
- */
 enum TargetingRuleType: string
 {
     case UserSegment = 'user_segment';
@@ -90,9 +87,6 @@ enum TargetingRuleType: string
         ];
     }
 
-    /**
-     * Get human-readable label.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -199,9 +193,6 @@ enum TargetingRuleType: string
         };
     }
 
-    /**
-     * Check if this rule type requires an array of values.
-     */
     public function requiresArrayValues(): bool
     {
         return match ($this) {

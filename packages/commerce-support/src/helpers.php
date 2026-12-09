@@ -8,9 +8,6 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Schema;
 
 if (! function_exists('commerce_morph_key')) {
-    /**
-     * Add a nullable morph ID using Laravel's configured default morph key type.
-     */
     function commerce_morph_key(Blueprint $table, string $prefix): void
     {
         $column = "{$prefix}_id";

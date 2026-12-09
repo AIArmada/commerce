@@ -7,18 +7,6 @@ namespace AIArmada\CommerceSupport\Targeting\Evaluators;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 
-/**
- * Evaluates targeting rules based on payment method.
- *
- * @example
- * ```php
- * // Only for credit card payments
- * ['type' => 'payment_method', 'methods' => ['credit_card', 'debit_card']]
- *
- * // Exclude cash on delivery
- * ['type' => 'payment_method', 'exclude' => ['cod', 'cash_on_delivery']]
- * ```
- */
 final readonly class PaymentMethodEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

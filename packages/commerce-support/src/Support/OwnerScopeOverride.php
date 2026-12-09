@@ -7,28 +7,12 @@ namespace AIArmada\CommerceSupport\Support;
 use Illuminate\Http\Request;
 use Throwable;
 
-/**
- * Request-scoped override for owner-scope behavior.
- *
- * Lets scoped operations (e.g. per-owner batch iteration) suppress
- * include-global matching without mutating global config — config flips are
- * Octane-fragile (a killed worker leaks the flipped value into later
- * requests) and miss models whose scope snapshot was taken at boot.
- *
- * State lives on the current HTTP request attributes bag when available and
- * falls back to guarded static storage otherwise; flushState() resets the
- * fallback at Octane lifecycle boundaries.
- */
 final class OwnerScopeOverride
 {
     private const string REQUEST_KEY = '__commerce_owner_scope_override__';
 
     private static bool $fallbackSuppressIncludeGlobal = false;
 
-    /**
-     * Run the callback with include-global matching suppressed on every
-     * owner scope, restoring the previous state afterwards.
-     */
     public static function withoutIncludeGlobal(callable $callback): mixed
     {
         $previous = self::read();

@@ -7,21 +7,6 @@ namespace AIArmada\CommerceSupport\Targeting\Evaluators;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 
-/**
- * Evaluates targeting rules based on specific product quantity in cart.
- *
- * Unlike CartQuantityEvaluator which checks total quantity,
- * this evaluator checks quantity of specific products.
- *
- * @example
- * ```php
- * // Require at least 3 of SKU-001
- * ['type' => 'product_quantity', 'product' => 'SKU-001', 'operator' => 'gte', 'value' => 3]
- *
- * // Require between 2-5 of any product in list
- * ['type' => 'product_quantity', 'products' => ['SKU-001', 'SKU-002'], 'operator' => 'between', 'min' => 2, 'max' => 5]
- * ```
- */
 final readonly class ProductQuantityEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool

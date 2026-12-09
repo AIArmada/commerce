@@ -52,12 +52,6 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Spatie\MediaLibrary\MediaLibraryServiceProvider;
 use Spatie\WebhookClient\WebhookClientServiceProvider;
 
-/**
- * Support Service Provider
- *
- * Foundation service provider for all AIArmada Commerce packages.
- * Provides core helper methods, utilities, and base functionality.
- */
 final class SupportServiceProvider extends PackageServiceProvider
 {
     /** @var array<string, FeatureModule>|null */
@@ -177,13 +171,6 @@ final class SupportServiceProvider extends PackageServiceProvider
             return;
         }
 
-        // Filament 5's FileUpload initializes FilePond only after its root is visible.
-        // Schema Tabs hide inactive panels with visibility/position CSS, and activating
-        // a tab may not change dimensions, so Filament's observers can miss the change.
-        // A later browser resize then triggers initialization, which explains the bug.
-        // Keep this shared hook at the Filament integration seam so every
-        // AIArmada Filament adapter receives the fix without modifying vendor files.
-        // Re-test it against Filament upgrades before removing it.
         FilamentAsset::register([
             Js::make('file-upload-tabs', __DIR__ . '/../resources/js/file-upload-tabs.js'),
         ], 'aiarmada/commerce-support');
@@ -211,10 +198,6 @@ final class SupportServiceProvider extends PackageServiceProvider
 
     private function loadDependencyMigrations(): void
     {
-        // Registration must not consult live tables: providers boot before
-        // migrate:fresh, migrate:refresh and migrate:reset drop anything, so a
-        // table-exists check would wrongly skip registration. Run-time safety
-        // lives in the migrations themselves (idempotent up methods).
 
         $settingsMigrationPath = __DIR__ . '/../database/migrations/1970_01_01_000001_create_settings_table.php';
 
@@ -367,14 +350,6 @@ final class SupportServiceProvider extends PackageServiceProvider
         Schema::defaultMorphKeyType($morphKeyType);
     }
 
-    /**
-     * Ensure owner mode is not enabled with the no-op resolver.
-     *
-     * NullOwnerResolver always returns null for the current owner, which means:
-     * - Multi-tenancy is effectively disabled
-     * - All data is treated as "global" (no tenant isolation)
-     * - Owner scopes will not filter data
-     */
     private function ensureOwnerResolverIsConfiguredWhenOwnerModeEnabled(): void
     {
         $ownerModeEnabled = OwnerScopeConfigFactory::fromGlobal()->enabled;

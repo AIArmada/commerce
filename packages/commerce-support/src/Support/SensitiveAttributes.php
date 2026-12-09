@@ -4,15 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Support;
 
-/**
- * Shared sensitive-attribute list for activity logging and auditing.
- *
- * Attributes matching this list are excluded from default loggable
- * attributes and redacted from audit payloads. Matching is exact on the
- * full attribute name, plus substring matching on unambiguous credential
- * fragments (password/secret/token/...). Models with explicit per-model
- * allowlists are unaffected.
- */
 final class SensitiveAttributes
 {
     /**

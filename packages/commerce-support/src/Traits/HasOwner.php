@@ -179,9 +179,6 @@ trait HasOwner
         throw new AuthorizationException(sprintf('Explicit global owner context is required to %s global %s records.', $operation, $model::class));
     }
 
-    /**
-     * Get the owner model (polymorphic relationship).
-     */
     public function owner(): MorphTo
     {
         $config = static::resolveOwnerScopeConfig();
@@ -260,9 +257,6 @@ trait HasOwner
         return $query->withoutGlobalScope(OwnerScope::class);
     }
 
-    /**
-     * Check if this model has an owner assigned.
-     */
     public function hasOwner(): bool
     {
         $config = static::resolveOwnerScopeConfig();
@@ -271,17 +265,11 @@ trait HasOwner
             && $this->getAttribute($config->ownerIdColumn) !== null;
     }
 
-    /**
-     * Check if this model is global (no owner).
-     */
     public function isGlobal(): bool
     {
         return ! $this->hasOwner();
     }
 
-    /**
-     * Check if this model belongs to the given owner.
-     */
     public function belongsToOwner(Model $owner): bool
     {
         $config = static::resolveOwnerScopeConfig();
@@ -290,9 +278,6 @@ trait HasOwner
             && (string) $this->getAttribute($config->ownerIdColumn) === (string) $owner->getKey();
     }
 
-    /**
-     * Assign an owner to this model.
-     */
     public function assignOwner(Model $owner): static
     {
         $config = static::resolveOwnerScopeConfig();
@@ -303,12 +288,6 @@ trait HasOwner
         return $this;
     }
 
-    /**
-     * Remove the owner from this model (make it global).
-     *
-     * Only valid on unsaved (new) model instances. Persisted owned records
-     * are strictly immutable — use a privileged TransferOwnerAction instead.
-     */
     public function removeOwner(): static
     {
         $config = static::resolveOwnerScopeConfig();
@@ -326,9 +305,6 @@ trait HasOwner
         return $this;
     }
 
-    /**
-     * Get the human-readable display name for the owner.
-     */
     public function getOwnerDisplayNameAttribute(): ?string
     {
         $owner = $this->owner;

@@ -10,9 +10,6 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 
 final class OwnerQuery
 {
-    /**
-     * Qualify an Eloquent column (table.column) when not already qualified.
-     */
     private static function qualifyEloquentColumn(EloquentBuilder $query, string $column): string
     {
         if (str_contains($column, '.')) {

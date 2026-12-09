@@ -13,14 +13,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
-/**
- * Context object containing all information needed for targeting evaluation.
- *
- * This class now delegates to focused context classes for better organization:
- * - CartContext: Cart value, quantity, products, categories
- * - UserContext: Segments, lifetime value, order count
- * - EnvironmentContext: Channel, device, geographic, UTM
- */
 readonly class TargetingContext implements TargetingContextInterface
 {
     public CartContext $cartContext;
@@ -197,9 +189,6 @@ readonly class TargetingContext implements TargetingContextInterface
         return $this->metadata[$key] ?? $default;
     }
 
-    /**
-     * Check if cart has metadata key.
-     */
     public function hasCartMetadata(string $key): bool
     {
         if (! is_object($this->cart) || ! method_exists($this->cart, 'hasMetadata')) {
@@ -209,9 +198,6 @@ readonly class TargetingContext implements TargetingContextInterface
         return $this->cart->hasMetadata($key);
     }
 
-    /**
-     * Get cart metadata value.
-     */
     public function getCartMetadata(string $key, mixed $default = null): mixed
     {
         if (! is_object($this->cart) || ! method_exists($this->cart, 'getMetadata')) {
@@ -221,9 +207,6 @@ readonly class TargetingContext implements TargetingContextInterface
         return $this->cart->getMetadata($key) ?? $default;
     }
 
-    /**
-     * Get the currency code.
-     */
     public function getCurrency(): string
     {
         if (isset($this->metadata['currency'])) {
@@ -253,9 +236,6 @@ readonly class TargetingContext implements TargetingContextInterface
         return $items instanceof Collection ? $items : collect();
     }
 
-    /**
-     * Check if cart has a specific item.
-     */
     public function hasCartItem(string $itemId): bool
     {
         if (! is_object($this->cart) || ! method_exists($this->cart, 'has')) {
@@ -265,25 +245,16 @@ readonly class TargetingContext implements TargetingContextInterface
         return $this->cart->has($itemId);
     }
 
-    /**
-     * Get the quantity of a specific product in the cart.
-     */
     public function getProductQuantity(string $identifier): int
     {
         return $this->cartContext->getProductQuantity($identifier);
     }
 
-    /**
-     * Get user order count.
-     */
     public function getOrderCount(): int
     {
         return $this->userContext->orderCount;
     }
 
-    /**
-     * Check if user has a specific segment.
-     */
     public function hasUserSegment(string $segment): bool
     {
         return $this->userContext->hasSegment($segment);
@@ -297,106 +268,67 @@ readonly class TargetingContext implements TargetingContextInterface
         return $this->userContext->hasAnySegment($segments);
     }
 
-    /**
-     * Get UTM source.
-     */
     public function getUtmSource(): ?string
     {
         return $this->environmentContext->getUtmSource();
     }
 
-    /**
-     * Get UTM medium.
-     */
     public function getUtmMedium(): ?string
     {
         return $this->environmentContext->getUtmMedium();
     }
 
-    /**
-     * Get UTM campaign.
-     */
     public function getUtmCampaign(): ?string
     {
         return $this->environmentContext->getUtmCampaign();
     }
 
-    /**
-     * Check if request has UTM source.
-     */
     public function hasUtmSource(): bool
     {
         return $this->environmentContext->hasUtmSource();
     }
 
-    /**
-     * Get the region (state/province).
-     */
     public function getRegion(): ?string
     {
         return $this->environmentContext->region;
     }
 
-    /**
-     * Get the city.
-     */
     public function getCity(): ?string
     {
         return $this->environmentContext->city;
     }
 
-    /**
-     * Check if request is from mobile device.
-     */
     public function isMobile(): bool
     {
         return $this->environmentContext->isMobile();
     }
 
-    /**
-     * Check if request is from desktop.
-     */
     public function isDesktop(): bool
     {
         return $this->environmentContext->isDesktop();
     }
 
-    /**
-     * Check if user is authenticated.
-     */
     public function isAuthenticated(): bool
     {
         return $this->userContext->isAuthenticated();
     }
 
-    /**
-     * Check if user is a guest.
-     */
     public function isGuest(): bool
     {
         return $this->userContext->isGuest();
     }
 
-    /**
-     * Get the payment method (if set in metadata).
-     */
     public function getPaymentMethod(): ?string
     {
         return $this->metadata['payment_method'] ?? null;
     }
 
-    /**
-     * Get the coupon code (if set in metadata).
-     */
     public function getCouponCode(): ?string
     {
         return $this->metadata['coupon_code']
             ?? $this->getCartMetadata('coupon_code');
     }
 
-    /**
-     * Get coupon usage count for current user/context.
-     */
     public function getCouponUsageCount(string $couponCode): int
     {
         $usageKey = "coupon_usage_{$couponCode}";

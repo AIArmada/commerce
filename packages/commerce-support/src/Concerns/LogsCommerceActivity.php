@@ -8,39 +8,10 @@ use AIArmada\CommerceSupport\Support\SensitiveAttributes;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
-/**
- * Shared trait for logging commerce activity across all packages.
- *
- * This trait provides a standardized way to log model changes using
- * spatie/laravel-activitylog with consistent defaults for commerce operations.
- *
- * @example
- * ```php
- * use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
- *
- * class Order extends Model
- * {
- *     use LogsCommerceActivity;
- *
- *     protected function getLoggableAttributes(): array
- *     {
- *         return ['status', 'total', 'customer_id'];
- *     }
- *
- *     protected function getActivityLogName(): string
- *     {
- *         return 'orders';
- *     }
- * }
- * ```
- */
 trait LogsCommerceActivity
 {
     use LogsActivity;
 
-    /**
-     * Configure activity logging options.
-     */
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -50,9 +21,6 @@ trait LogsCommerceActivity
             ->useLogName($this->getActivityLogName());
     }
 
-    /**
-     * Get a description of the activity for display.
-     */
     public function getDescriptionForEvent(string $eventName): string
     {
         $modelName = class_basename($this);
@@ -80,11 +48,6 @@ trait LogsCommerceActivity
         return SensitiveAttributes::exclude($this->fillable);
     }
 
-    /**
-     * Get the activity log name for this model.
-     *
-     * Override this method to categorize logs by domain.
-     */
     protected function getActivityLogName(): string
     {
         return 'commerce';

@@ -8,32 +8,8 @@ use AIArmada\CommerceSupport\Contracts\Payment\CheckoutableInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
 use Akaunting\Money\Money;
 
-/**
- * Contract tests for CheckoutableInterface implementations.
- *
- * Use this trait to verify your Cart, Order, or Invoice correctly
- * implements the CheckoutableInterface contract.
- *
- * @example
- * ```php
- * class CartCheckoutTest extends TestCase
- * {
- *     use CheckoutableContractTests;
- *
- *     protected function createCheckoutable(): CheckoutableInterface
- *     {
- *         $cart = Cart::factory()->create();
- *         $cart->addItem(Product::factory()->create(), 2);
- *         return $cart;
- *     }
- * }
- * ```
- */
 trait CheckoutableContractTests
 {
-    /**
-     * Create a checkoutable instance for testing.
-     */
     abstract protected function createCheckoutable(): CheckoutableInterface;
 
     public function test_checkoutable_has_line_items(): void

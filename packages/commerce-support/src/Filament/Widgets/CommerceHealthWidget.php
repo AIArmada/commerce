@@ -11,15 +11,6 @@ use Spatie\Health\Facades\Health;
 use Spatie\Health\ResultStores\ResultStore;
 use Throwable;
 
-/**
- * Filament widget displaying the health status of commerce services.
- *
- * Shows the current status of all registered health checks including:
- * - CHIP Payment Gateway
- * - J&T Shipping
- * - Low Stock alerts
- * - Order Processing status
- */
 class CommerceHealthWidget extends Widget
 {
     /** @var view-string */
@@ -156,9 +147,6 @@ class CommerceHealthWidget extends Widget
         ];
     }
 
-    /**
-     * Get color for a status.
-     */
     public function getStatusColor(string $status): string
     {
         return match ($status) {
@@ -170,9 +158,6 @@ class CommerceHealthWidget extends Widget
         };
     }
 
-    /**
-     * Get icon for a status.
-     */
     public function getStatusIcon(string $status): string
     {
         return match ($status) {
@@ -184,9 +169,6 @@ class CommerceHealthWidget extends Widget
         };
     }
 
-    /**
-     * Format check class name to human-readable label.
-     */
     protected function formatCheckName(string $checkName): string
     {
         $name = class_basename($checkName);
@@ -197,9 +179,6 @@ class CommerceHealthWidget extends Widget
         return implode(' ', $parts === false ? [$name] : $parts);
     }
 
-    /**
-     * Map Spatie Health status to simple string.
-     */
     protected function mapStatus(string $status): string
     {
         return match ($status) {

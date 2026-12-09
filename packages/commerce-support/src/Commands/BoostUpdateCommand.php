@@ -18,20 +18,6 @@ use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Process\Process;
 
-/**
- * Boost Update Command for Testbench/Monorepo environments
- *
- * This command updates Laravel Boost guidelines correctly in Orchestra Testbench
- * environments where `base_path()` points to the testbench skeleton directory
- * instead of the actual project root.
- *
- * The standard `boost:update` command fails in testbench because:
- * - It reads boost.json from vendor/orchestra/testbench-core/laravel/
- * - It writes guideline files (CLAUDE.md, AGENTS.md, etc.) to the wrong location
- *
- * This command manually reads the config from and writes guidelines to the actual
- * project root directory.
- */
 #[AsCommand('commerce:boost-update', 'Update Laravel Boost guidelines for the monorepo project')]
 final class BoostUpdateCommand extends Command
 {
@@ -160,9 +146,6 @@ final class BoostUpdateCommand extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Write the guideline file with proper structure.
-     */
     private function writeGuidelineFile(string $projectRoot, string $filePath, string $guidelines, bool $frontmatter): void
     {
         $directory = dirname($filePath);
@@ -232,9 +215,6 @@ final class BoostUpdateCommand extends Command
         }
     }
 
-    /**
-     * Check if the project has minimum test coverage.
-     */
     private function hasMinimumTests(string $projectRoot): bool
     {
         if (! file_exists($projectRoot . '/vendor/bin/phpunit')) {

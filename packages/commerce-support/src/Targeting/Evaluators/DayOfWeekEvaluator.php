@@ -9,9 +9,6 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 use Carbon\CarbonInterface;
 
-/**
- * Evaluates day of week targeting rules.
- */
 class DayOfWeekEvaluator implements TargetingRuleEvaluator
 {
     private const DAY_MAP = [

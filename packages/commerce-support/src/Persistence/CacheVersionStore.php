@@ -7,10 +7,6 @@ namespace AIArmada\CommerceSupport\Persistence;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
-/**
- * Stores opaque cache-busting versions so a namespace can invalidate all of
- * its derived entries without flushing the shared cache store.
- */
 final class CacheVersionStore
 {
     public function version(string $key): string

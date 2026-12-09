@@ -11,24 +11,10 @@ use AIArmada\CommerceSupport\Targeting\Enums\TargetingMode;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 use AIArmada\CommerceSupport\Targeting\Exceptions\TargetingRuleEvaluationException;
 
-/**
- * Engine for evaluating targeting rules.
- *
- * Supports three evaluation modes:
- * - all: All rules must match (AND logic)
- * - any: Any rule must match (OR logic)
- * - custom: Boolean expression with AND, OR, NOT operators
- */
 class TargetingEngine implements TargetingEngineInterface
 {
-    /**
-     * Maximum nesting depth for custom and/or/not expressions.
-     */
     public const MAX_EXPRESSION_DEPTH = 10;
 
-    /**
-     * Maximum total nodes in one custom expression.
-     */
     public const MAX_EXPRESSION_NODES = 200;
 
     /**
@@ -460,9 +446,6 @@ class TargetingEngine implements TargetingEngineInterface
         return $errors;
     }
 
-    /**
-     * Register default evaluators for all rule types.
-     */
     private function registerDefaultEvaluators(): void
     {
         $evaluatorClasses = [

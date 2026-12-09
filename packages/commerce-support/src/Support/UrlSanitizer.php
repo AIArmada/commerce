@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Support;
 
-/**
- * Normalizes user-supplied link URLs so dangerous schemes (including entity- or
- * percent-obfuscated javascript:/data:) and protocol-relative URLs never render.
- */
 final class UrlSanitizer
 {
     public static function sanitize(?string $url): ?string

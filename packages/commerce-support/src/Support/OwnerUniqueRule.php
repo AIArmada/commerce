@@ -10,17 +10,6 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rules\Unique;
 use InvalidArgumentException;
 
-/**
- * Scope validation uniqueness rules to the current owner.
- *
- * Filament `TextInput::make(...)->unique(...)` checks are global by default:
- * on owner-scoped models that both blocks owners from reusing each other's
- * slugs/codes and leaks cross-owner existence through validation errors.
- * This helper constrains the rule to the model's owner scope, honoring the
- * model's own scope config (enabled flag, include-global behavior, and any
- * customized owner column names), and fails closed when neither an owner nor
- * explicit global context is active.
- */
 final class OwnerUniqueRule
 {
     /**

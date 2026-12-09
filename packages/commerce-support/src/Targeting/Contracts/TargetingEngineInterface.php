@@ -4,14 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Targeting\Contracts;
 
-/**
- * Contract for the targeting evaluation engine.
- */
 interface TargetingEngineInterface
 {
-    /**
-     * Register a targeting rule evaluator.
-     */
     public function registerEvaluator(TargetingRuleEvaluator $evaluator): self;
 
     /**
@@ -21,9 +15,6 @@ interface TargetingEngineInterface
      */
     public function registerEvaluatorsFromContainer(iterable $taggedEvaluators): self;
 
-    /**
-     * Get a registered evaluator by type.
-     */
     public function getEvaluator(string $type): ?TargetingRuleEvaluator;
 
     /**

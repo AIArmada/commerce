@@ -6,13 +6,6 @@ namespace AIArmada\CommerceSupport\Support;
 
 use InvalidArgumentException;
 
-/**
- * Immutable application-defined purchase selection.
- *
- * Associative keys are sorted recursively to give equivalent selections the
- * same fingerprint; list order is meaningful. Values are JSON-safe primitives
- * and arrays, not domain objects or floating-point quantities.
- */
 final readonly class PurchaseContext
 {
     public const string ATTRIBUTE_CONTEXT = 'purchase_context';

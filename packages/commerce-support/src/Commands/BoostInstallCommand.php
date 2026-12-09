@@ -10,12 +10,6 @@ use Illuminate\Console\Command;
 use ReflectionProperty;
 use Symfony\Component\Console\Attribute\AsCommand;
 
-/**
- * Boost Install Command for Testbench/Monorepo environments
- *
- * Runs the standard boost:install command from the actual project root
- * so boost.json and guideline files are written to the correct location.
- */
 #[AsCommand('commerce:boost-install', 'Install Laravel Boost guidelines for the monorepo project')]
 final class BoostInstallCommand extends Command
 {

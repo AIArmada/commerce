@@ -10,31 +10,6 @@ use OwenIt\Auditing\Auditable;
 use OwenIt\Auditing\Events\AuditCustom;
 use OwenIt\Auditing\Models\Audit;
 
-/**
- * Shared trait for compliance-grade auditing across commerce packages.
- *
- * This trait provides a standardized way to audit model changes using
- * owen-it/laravel-auditing with PII protection and comprehensive tracking.
- *
- * Key differences from activity logging:
- * - Separate old/new value columns for compliance queries
- * - Built-in IP/User-Agent tracking
- * - State restoration capability with transitionTo()
- * - PII redaction support
- *
- * @example
- * ```php
- * use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
- * use OwenIt\Auditing\Contracts\Auditable;
- *
- * class Order extends Model implements Auditable
- * {
- *     use HasCommerceAudit;
- *
- *     protected $auditInclude = ['status', 'total', 'customer_id'];
- * }
- * ```
- */
 trait HasCommerceAudit
 {
     use Auditable;
@@ -53,9 +28,6 @@ trait HasCommerceAudit
      */
     protected $auditExclude = [];
 
-    /**
-     * Maximum number of audit records to keep per model.
-     */
     protected int $auditThreshold = 100;
 
     /**
@@ -197,17 +169,11 @@ trait HasCommerceAudit
         return array_merge($this->auditExclude, $this->getSensitiveFields());
     }
 
-    /**
-     * Get the maximum number of audit records to keep.
-     */
     public function getAuditThreshold(): int
     {
         return $this->auditThreshold;
     }
 
-    /**
-     * Check if a specific attribute change should be audited.
-     */
     public function isAuditableAttribute(string $attribute): bool
     {
         if (! empty($this->auditInclude)) {

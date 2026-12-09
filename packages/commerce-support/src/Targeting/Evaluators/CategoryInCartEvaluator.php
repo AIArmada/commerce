@@ -8,9 +8,6 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 
-/**
- * Evaluates category in cart targeting rules.
- */
 class CategoryInCartEvaluator implements TargetingRuleEvaluator
 {
     public function supports(string $type): bool
