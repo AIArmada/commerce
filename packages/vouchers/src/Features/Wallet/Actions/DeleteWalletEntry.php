@@ -14,9 +14,11 @@ use RuntimeException;
 
 final readonly class DeleteWalletEntry implements DeletedVoucherWalletCleanup, WalletEntryDeletion
 {
+    public function __construct(private VoucherReferenceLock $referenceLock) {}
+
     public function purgeDeletedVoucher(string $voucherId, string $connectionName): void
     {
-        app(VoucherReferenceLock::class)->assertAbsent($voucherId, $connectionName);
+        $this->referenceLock->assertAbsent($voucherId, $connectionName);
 
         $wallet = (new VoucherWallet)->setConnection($connectionName);
         $wallet->getConnection()->table($wallet->getTable())

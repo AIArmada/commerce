@@ -275,3 +275,60 @@ it('invalidates deleted voucher identity only after the outer transaction commit
             ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBe(! $commit);
     });
 })->with([true, false]);
+
+it('protects quiet dependent saves with the same reference lock and connection as ordinary saves', function (string $kind): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second) use ($kind): void {
+        $voucher = createVoucherForDeletionConcurrency();
+        $reference = $kind === 'usage'
+            ? new VoucherUsage([
+                'voucher_id' => $voucher->id,
+                'discount_amount' => 100,
+                'currency' => 'MYR',
+                'used_at' => now(),
+            ])
+            : new VoucherWallet([
+                'voucher_id' => $voucher->id,
+                'holder_type' => 'user',
+                'holder_id' => (string) Str::uuid(),
+                'claimed_at' => now(),
+            ]);
+        $reference->setConnection('voucher_second');
+
+        $first->beginTransaction();
+        expect($voucher->deleteQuietly())->toBeTrue();
+
+        expect(fn () => $reference->saveQuietly())->toThrow(QueryException::class, '55P03')
+            ->and($second->transactionLevel())->toBe(0)
+            ->and($reference->exists)->toBeFalse();
+
+        $first->rollBack();
+
+        expect($reference->saveQuietly())->toBeTrue()
+            ->and($second->table($reference->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
+
+        $reference->voucher_id = (string) Str::uuid();
+        expect(fn () => $reference->saveQuietly())->toThrow(InvalidArgumentException::class)
+            ->and($second->table($reference->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
+    });
+})->with(['usage', 'wallet']);
+
+it('rolls back a voucher deletion veto without removing dependent records or invalidating the cache', function (): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second): void {
+        $voucher = createVoucherForDeletionConcurrency();
+        $usage = createVoucherDeletionReference('voucher_first', $voucher->id, 'usage');
+        $wallet = createVoucherDeletionReference('voucher_first', $voucher->id, 'wallet');
+
+        $cache = Mockery::mock(VoucherLookupInvalidation::class);
+        $cache->shouldNotReceive('forgetIdentity');
+        app()->instance(VoucherLookupInvalidation::class, $cache);
+
+        Voucher::deleting(static fn (): bool => false);
+
+        expect($voucher->delete())->toBeFalse()
+            ->and($voucher->exists)->toBeTrue()
+            ->and($first->transactionLevel())->toBe(0)
+            ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBeTrue()
+            ->and($second->table($usage->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1)
+            ->and($second->table($wallet->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
+    });
+});

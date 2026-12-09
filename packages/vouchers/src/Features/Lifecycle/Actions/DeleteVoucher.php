@@ -10,7 +10,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDeletion;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use RuntimeException;
 
-final class DeleteVoucher implements VoucherDeletion
+final readonly class DeleteVoucher implements VoucherDeletion
 {
     public function handle(string $voucherId): bool
     {
