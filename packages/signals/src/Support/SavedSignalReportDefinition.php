@@ -19,6 +19,12 @@ final class SavedSignalReportDefinition
 
     public const ATTRIBUTION_MODEL_LAST_NON_DIRECT = 'last_non_direct';
 
+    public const ATTRIBUTION_MODEL_LINEAR = 'linear';
+
+    public const ATTRIBUTION_MODEL_TIME_DECAY = 'time_decay';
+
+    public const ATTRIBUTION_MODEL_POSITION = 'position';
+
     /** @var array<string, string> */
     private const REPORT_TYPES = [
         'page_view' => 'Page Views',
@@ -45,6 +51,9 @@ final class SavedSignalReportDefinition
         self::ATTRIBUTION_MODEL_FIRST_TOUCH => 'First Touch',
         self::ATTRIBUTION_MODEL_LAST_TOUCH => 'Last Touch',
         self::ATTRIBUTION_MODEL_LAST_NON_DIRECT => 'Last Non-Direct Touch',
+        self::ATTRIBUTION_MODEL_LINEAR => 'Linear',
+        self::ATTRIBUTION_MODEL_TIME_DECAY => 'Time Decay',
+        self::ATTRIBUTION_MODEL_POSITION => 'Position Based',
     ];
 
     /** @var array<string, string> */
@@ -91,6 +100,11 @@ final class SavedSignalReportDefinition
     public static function attributionModelOptions(): array
     {
         return self::ATTRIBUTION_MODELS;
+    }
+
+    public static function usesWeightedAttribution(string $model): bool
+    {
+        return in_array($model, [self::ATTRIBUTION_MODEL_LINEAR, self::ATTRIBUTION_MODEL_TIME_DECAY, self::ATTRIBUTION_MODEL_POSITION], true);
     }
 
     /** @return array<string, string> */

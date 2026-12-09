@@ -110,14 +110,14 @@ final class AcquisitionReport extends ReportPage implements HasTable
                     ->limit(50)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('events')
-                    ->numeric(decimalPlaces: 0)
+                    ->formatStateUsing(fn (mixed $state): string => $this->formatCredit($state))
                     ->sortable(),
                 TextColumn::make('visitors')
                     ->numeric(decimalPlaces: 0)
                     ->sortable(),
                 TextColumn::make('conversions')
                     ->label($this->outcomesLabel())
-                    ->numeric(decimalPlaces: 0)
+                    ->formatStateUsing(fn (mixed $state): string => $this->formatCredit($state))
                     ->sortable(),
                 TextColumn::make('revenue_minor')
                     ->label($this->monetaryValueLabel())
@@ -142,6 +142,11 @@ final class AcquisitionReport extends ReportPage implements HasTable
             ->emptyStateDescription('Source, campaign, medium, and referrer data will appear here once traffic events are being collected.');
     }
 
+    private function formatCredit(mixed $state): string
+    {
+        return mb_rtrim(mb_rtrim(number_format((float) $state, 6, '.', ','), '0'), '.');
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -162,6 +167,18 @@ final class AcquisitionReport extends ReportPage implements HasTable
                 ->label('Last Non-Direct Touch')
                 ->outlined()
                 ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_NON_DIRECT),
+            Action::make('linear')
+                ->label('Linear')
+                ->outlined()
+                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LINEAR),
+            Action::make('timeDecay')
+                ->label('Time Decay')
+                ->outlined()
+                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_TIME_DECAY),
+            Action::make('positionBased')
+                ->label('Position Based')
+                ->outlined()
+                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_POSITION),
         ];
     }
 }

@@ -475,3 +475,47 @@ it('includes direct conversions and bounds eligible touches to the configured lo
         ->and((int) $last->revenue_minor)->toBe(1234)
         ->and((int) $nonDirect->revenue_minor)->toBe(1234);
 });
+
+it('allocates weighted conversion and integer revenue credits without multiplying outcomes', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Weighted attribution', 'slug' => 'weighted-attribution', 'currency' => 'MYR']);
+    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'weighted-visitor']);
+
+    foreach ([
+        ['occurred_at' => '2026-03-01 10:00:00', 'event_name' => 'page_view', 'source' => 'first'],
+        ['occurred_at' => '2026-03-08 10:00:00', 'event_name' => 'page_view', 'source' => 'middle'],
+        ['occurred_at' => '2026-03-15 10:00:00', 'event_name' => 'page_view', 'source' => 'last'],
+        ['occurred_at' => '2026-03-15 11:00:00', 'event_name' => 'conversion.completed', 'revenue_minor' => 1001],
+    ] as $attributes) {
+        SignalEvent::query()->create($attributes + [
+            'tracked_property_id' => $property->id,
+            'signal_identity_id' => $identity->id,
+            'event_category' => $attributes['event_name'] === 'conversion.completed' ? 'conversion' : 'page_view',
+        ]);
+    }
+
+    $service = app(AcquisitionReportService::class);
+
+    foreach (['linear', 'time_decay', 'position'] as $model) {
+        $rows = $service->getTableQuery($property->id, '2026-03-15', '2026-03-15', attributionModel: $model)->get()->keyBy('acquisition_source');
+        $summary = $service->summary($property->id, '2026-03-15', '2026-03-15', attributionModel: $model);
+        expect($rows)->toHaveCount(3)
+            ->and($summary['attributed_events'])->toBe(1)
+            ->and($summary['conversions'])->toBe(1)
+            ->and($summary['visitors'])->toBe(1)
+            ->and($summary['revenue_minor'])->toBe(1001)
+            ->and((int) $rows->sum('revenue_minor'))->toBe(1001)
+            ->and(round((float) $rows->sum('conversions'), 6))->toBe(1.0);
+
+        $first = (float) $rows['first']->conversions;
+        $middle = (float) $rows['middle']->conversions;
+        $last = (float) $rows['last']->conversions;
+
+        if ($model === 'linear') {
+            expect($first)->toBe(0.333333)->and($middle)->toBe(0.333334)->and($last)->toBe(0.333333);
+        } elseif ($model === 'time_decay') {
+            expect($first)->toBeLessThan($middle)->and($middle)->toBeLessThan($last);
+        } else {
+            expect($first)->toBe(0.4)->and($middle)->toBe(0.2)->and($last)->toBe(0.4);
+        }
+    }
+});

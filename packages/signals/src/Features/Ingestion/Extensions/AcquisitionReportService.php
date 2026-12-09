@@ -54,9 +54,9 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         $campaignExpression = $this->dimensionExpression('campaign', $context['attribution_model']);
 
         $totals = (clone $query)->toBase()
-            ->selectRaw('COUNT(*) as attributed_events')
+            ->selectRaw('COUNT(DISTINCT id) as attributed_events')
             ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as visitors')
-            ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
+            ->selectRaw("COUNT(DISTINCT id) FILTER (WHERE event_category = 'conversion') as conversions")
             ->addSelect(new IdentifierExpression('COUNT(DISTINCT %s) as campaigns', [$campaignExpression]))
             ->first();
 
@@ -65,7 +65,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             'visitors' => (int) ($totals->visitors ?? 0),
             'conversions' => (int) ($totals->conversions ?? 0),
             'campaigns' => (int) ($totals->campaigns ?? 0),
-            ...SignalReportRevenue::shape($context['tracked_property_id'], SignalReportRevenue::byCurrency(clone $query)),
+            ...SignalReportRevenue::shape($context['tracked_property_id'], SignalReportRevenue::byCurrency(clone $query, $this->revenueColumn($context['attribution_model']))),
         ];
     }
 
@@ -106,19 +106,21 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         $termExpression = $this->dimensionExpression('term', $context['attribution_model']);
         $referrerExpression = $this->dimensionExpression('referrer', $context['attribution_model']);
 
+        $attributed = $context['attribution_model'] !== SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT;
+
         return $query
             ->select('tracked_property_id')
-            ->selectRaw('MIN(CAST(id AS text)) as id')
+            ->selectRaw($attributed ? 'MIN(CAST(attribution_touch_id AS text)) as id' : 'MIN(CAST(id AS text)) as id')
             ->addSelect(new IdentifierExpression("COALESCE(%s, 'direct') as acquisition_source", [$sourceExpression]))
             ->addSelect(new IdentifierExpression("COALESCE(%s, 'direct') as acquisition_medium", [$mediumExpression]))
             ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_campaign", [$campaignExpression]))
             ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_content", [$contentExpression]))
             ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_term", [$termExpression]))
             ->addSelect(new IdentifierExpression("COALESCE(%s, '(direct)') as acquisition_referrer", [$referrerExpression]))
-            ->selectRaw('COUNT(*) as events')
+            ->selectRaw($attributed ? 'SUM(attribution_credit) as events' : 'COUNT(*) as events')
             ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as visitors')
-            ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
-            ->addSelect(new IdentifierExpression('%s as revenue_minor', [SignalReportRevenue::conditionalRevenueExpression()]))
+            ->selectRaw($attributed ? "COALESCE(SUM(attribution_credit) FILTER (WHERE event_category = 'conversion'), 0) as conversions" : "COUNT(*) FILTER (WHERE event_category = 'conversion') as conversions")
+            ->addSelect(new IdentifierExpression('%s as revenue_minor', [SignalReportRevenue::conditionalRevenueExpression($this->revenueColumn($context['attribution_model']))]))
             ->selectRaw('MAX(occurred_at) as last_seen_at')
             ->with('trackedProperty')
             ->groupBy('tracked_property_id')
@@ -180,7 +182,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             ->toBase();
 
         $direction = $attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH ? 'asc' : 'desc';
-        $touch = SignalEvent::query()->select(['id', ...self::DIMENSIONS])
+        $touch = SignalEvent::query()->select(['id', 'occurred_at', ...self::DIMENSIONS])
             ->whereColumn('tracked_property_id', 'outcome.tracked_property_id')
             ->whereRaw('owner_type IS NOT DISTINCT FROM outcome.owner_type')
             ->whereRaw('owner_id IS NOT DISTINCT FROM outcome.owner_id')
@@ -199,18 +201,40 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             }))
             ->orderBy('occurred_at', $direction)
             ->orderBy('id', $direction)
-            ->limit(1)
+            ->when(! SavedSignalReportDefinition::usesWeightedAttribution($attributionModel), fn (Builder $touch): Builder => $touch->limit(1))
             ->toBase();
 
+        $ranked = $touch->newQuery()->fromSub($touch, 'candidate')->select('candidate.*')
+            ->selectRaw('ROW_NUMBER() OVER (ORDER BY occurred_at, id) AS touch_position')
+            ->selectRaw('COUNT(*) OVER () AS touch_count');
+        $weight = match ($attributionModel) {
+            SavedSignalReportDefinition::ATTRIBUTION_MODEL_TIME_DECAY => 'POWER(0.5::numeric, EXTRACT(EPOCH FROM (outcome.occurred_at - ranked.occurred_at)) / 604800)',
+            SavedSignalReportDefinition::ATTRIBUTION_MODEL_POSITION => 'CASE WHEN touch_count <= 2 THEN 1::numeric WHEN touch_position IN (1, touch_count) THEN 0.4::numeric ELSE 0.2::numeric / (touch_count - 2) END',
+            default => '1::numeric',
+        };
+        $weighted = $ranked->newQuery()->fromSub($ranked, 'ranked')->select('ranked.*')
+            ->selectRaw($weight . ' AS raw_weight');
+        $credits = $weighted->newQuery()->fromSub($weighted, 'weighted')->select('weighted.*')
+            ->selectRaw('SUM(raw_weight) OVER () AS total_weight')
+            ->selectRaw('SUM(raw_weight) OVER (ORDER BY touch_position ROWS UNBOUNDED PRECEDING) AS cumulative_weight');
+
         $attributed = $outcomes->newQuery()->fromSub($outcomes, 'outcome')
-            ->leftJoinLateral($touch, 'touch')
-            ->select('outcome.*');
+            ->leftJoinLateral($credits, 'touch')
+            ->select('outcome.*')
+            ->selectRaw('COALESCE(touch.id, outcome.id) AS attribution_touch_id')
+            ->selectRaw('CASE WHEN touch.id IS NULL THEN 1::numeric ELSE (CASE WHEN touch.touch_position = touch.touch_count THEN 1::numeric ELSE ROUND(touch.cumulative_weight / touch.total_weight, 6) END) - ROUND((touch.cumulative_weight - touch.raw_weight) / touch.total_weight, 6) END AS attribution_credit')
+            ->selectRaw('CASE WHEN touch.id IS NULL THEN outcome.revenue_minor ELSE (CASE WHEN touch.touch_position = touch.touch_count THEN outcome.revenue_minor ELSE FLOOR(outcome.revenue_minor::numeric * touch.cumulative_weight / touch.total_weight) END) - FLOOR(outcome.revenue_minor::numeric * (touch.cumulative_weight - touch.raw_weight) / touch.total_weight) END AS attributed_revenue_minor');
 
         foreach (self::DIMENSIONS as $field) {
             $attributed->addSelect(new IdentifierExpression('CASE WHEN touch.id IS NOT NULL THEN %s ELSE %s END AS %s', ['touch.' . $field, 'outcome.' . $field, 'attributed_' . $field]));
         }
 
         return $query->fromSub($attributed, $table);
+    }
+
+    private function revenueColumn(string $attributionModel): string
+    {
+        return $attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT ? 'revenue_minor' : 'attributed_revenue_minor';
     }
 
     private function dimensionExpression(string $field, string $attributionModel): string
