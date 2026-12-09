@@ -50,13 +50,11 @@ use Spatie\EloquentSortable\SortableTrait;
  * @property string|null $verified_by
  * @property CarbonImmutable|null $rejected_at
  * @property CarbonImmutable|null $last_state_change_at
- * @property-read EloquentCollection<int, RelatedPersonName> $names
+ * @property-read EloquentCollection<int, Model> $names
  * @property-read string $formatted_name
  *
  * Person is the shared, global human-identity root. It deliberately has no
  * owner scope; tenant-owned profiles link to it without changing that rule.
- *
- * @phpstan-type RelatedPersonName \AIArmada\Persons\Features\Identity\Models\PersonName
  */
 class Person extends Model implements Sortable
 {
@@ -147,7 +145,7 @@ class Person extends Model implements Sortable
     }
 
     /**
-     * @return HasMany<RelatedPersonName, $this>
+     * @return HasMany<Model, $this>
      */
     public function names(): HasMany
     {
@@ -248,16 +246,16 @@ class Person extends Model implements Sortable
     private function primaryNameValues(): array
     {
         if ($this->relationLoaded('names')) {
-            /** @var EloquentCollection<int, RelatedPersonName> $names */
+            /** @var EloquentCollection<int, Model> $names */
             $names = $this->getRelation('names');
         } else {
-            /** @var EloquentCollection<int, RelatedPersonName> $names */
+            /** @var EloquentCollection<int, Model> $names */
             $names = $this->names()->where('is_primary', true)->get();
         }
 
         return array_values($names
-            ->filter(static fn ($name): bool => $name->is_primary)
-            ->map(static fn ($name): string => mb_trim($name->full_name))
+            ->filter(static fn (Model $name): bool => (bool) $name->getAttribute('is_primary'))
+            ->map(static fn (Model $name): string => mb_trim((string) $name->getAttribute('full_name')))
             ->filter(static fn (string $name): bool => $name !== '')
             ->all());
     }
