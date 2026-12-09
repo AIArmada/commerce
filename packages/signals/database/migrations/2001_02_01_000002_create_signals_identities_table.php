@@ -29,6 +29,7 @@ return new class extends Migration
             $table->index('anonymous_id');
             $table->index(['auth_user_type', 'auth_user_id']);
             $table->unique(['tracked_property_id', 'external_id']);
+            $table->unique(['tracked_property_id', 'consent_id', 'anonymous_id'], 'signal_identity_consent_anon_unique');
         });
     }
 };

@@ -479,3 +479,7 @@ php artisan signals:process-alerts
 php artisan signals:process-alerts --rule=<alert-rule-id>
 php artisan signals:process-alerts --dry-run
 ```
+
+### Account switching and anonymous identity collisions
+
+Anonymous identifiers are unique within a tracked property and consent grant. Concurrent observations converge on the same identity. An already claimed anonymous identifier cannot be reassigned to another external account or authenticated user; the ingestion transaction fails closed. At logout or account switch, the host must rotate anonymous and session identifiers and issue the appropriate consent context before sending new observations. Explicit cross-device alias linking is not implicit in this collision guard.

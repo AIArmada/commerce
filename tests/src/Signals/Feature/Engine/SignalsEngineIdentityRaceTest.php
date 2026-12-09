@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
@@ -210,4 +211,28 @@ it('recovers duplicate identity creation inside an outer transaction after a con
             ->where('tracked_property_id', $property->id)
             ->where('external_id', $secondExternalId)
             ->count())->toBe(1);
+});
+
+it('conserves one anonymous identity under concurrent observations and refuses account reassignment', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Anonymous account switch');
+    $propertyId = $property->id;
+    $anonymous = 'shared-anonymous';
+
+    $results = EngineRace::run([
+        'first' => static fn (): string => app(IdentifySignalIdentity::class)->handle(TrackedProperty::query()->findOrFail($propertyId), ['anonymous_id' => $anonymous])->id,
+        'second' => static fn (): string => app(IdentifySignalIdentity::class)->handle(TrackedProperty::query()->findOrFail($propertyId), ['anonymous_id' => $anonymous])->id,
+    ]);
+
+    $identify = app(IdentifySignalIdentity::class);
+    $linked = $identify->handle($property, ['anonymous_id' => $anonymous, 'external_id' => 'account-a']);
+    $other = $identify->handle($property, ['anonymous_id' => 'new-anonymous', 'external_id' => 'account-b']);
+
+    expect($results['first'])->toBe($results['second'])
+        ->and($linked->id)->toBe($results['first'])
+        ->and(fn () => $identify->handle($property, ['anonymous_id' => $anonymous, 'external_id' => 'account-b']))->toThrow(SignalConsentDenied::class)
+        ->and(fn () => $identify->handle($property, ['anonymous_id' => $anonymous, 'external_id' => 'account-c']))->toThrow(SignalConsentDenied::class)
+        ->and($linked->fresh()->external_id)->toBe('account-a')
+        ->and($other->fresh()->anonymous_id)->toBe('new-anonymous')
+        ->and($property->identities()->count())->toBe(2);
 });

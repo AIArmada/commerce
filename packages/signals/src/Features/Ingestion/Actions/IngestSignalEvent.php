@@ -18,7 +18,6 @@ use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventPropertyTypeInferrer;
-use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Features\Reporting\Api\RecordProjectionWork;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
@@ -33,7 +32,6 @@ final readonly class IngestSignalEvent
     public function __construct(
         private SignalEventPropertyTypeInferrer $propertyTypeInferrer,
         private ResolveSession $resolveSession,
-        private SignalPropertyFilter $propertyFilter,
         private PrepareSignalEvent $prepare,
         private AlertEventEvaluation $alertEvaluation,
         private ReadSignalConsent $consent,

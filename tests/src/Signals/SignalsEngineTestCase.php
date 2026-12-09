@@ -13,6 +13,7 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
@@ -218,6 +219,7 @@ abstract class SignalsEngineTestCase extends Orchestra
             if (! Schema::connection($this->engineConnection)->hasTable((new SignalProjectionWork)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalInbox)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalConsent)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasIndex((new SignalIdentity)->getTable(), 'signal_identity_consent_anon_unique')
                 || ! Schema::connection($this->engineConnection)->hasColumn($eventsTable, 'consent_id')
                 || ! Schema::connection($this->engineConnection)->hasColumn((new TrackedProperty)->getTable(), 'raw_pruned_before')
                 || ! Schema::connection($this->engineConnection)->hasTable('activity_log')) {

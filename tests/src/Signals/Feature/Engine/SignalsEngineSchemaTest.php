@@ -93,6 +93,10 @@ it('keeps every signals index name within the engine identifier bound', function
         ->and($sessionIndexes->first(static fn (array $index): bool => ($index['unique'] ?? false)
         && collect($index['columns'] ?? [])->sort()->values()->all() === ['session_identifier', 'tracked_property_id']))->not->toBeNull();
 
+    $anonymousIndex = $identityIndexes->firstWhere('name', 'signal_identity_consent_anon_unique');
+    expect($anonymousIndex['columns'] ?? [])->toBe(['tracked_property_id', 'consent_id', 'anonymous_id'])
+        ->and($anonymousIndex['unique'] ?? false)->toBeTrue();
+
     $trackedMatch = collect(Schema::getIndexes((new TrackedProperty)->getTable()))
         ->firstWhere('name', 'sig_tracked_props_scope_type_idx');
 
