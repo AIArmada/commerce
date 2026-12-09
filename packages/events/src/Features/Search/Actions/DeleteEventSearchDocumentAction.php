@@ -7,7 +7,7 @@ namespace AIArmada\Events\Features\Search\Actions;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 
-final class DeleteEventSearchDocumentAction
+final readonly class DeleteEventSearchDocumentAction
 {
     public function handle(string $targetType, string $targetId): void
     {

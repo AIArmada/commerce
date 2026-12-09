@@ -14,12 +14,12 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-final class SyncEventClassificationsAction
+final readonly class SyncEventClassificationsAction
 {
     public function __construct(
-        private readonly EventSearchIndexer $indexer,
-        private readonly EnsureEventTaxonomyTermAction $terms,
-        private readonly EventScopeWriteLock $scopeLock,
+        private EventSearchIndexer $indexer,
+        private EnsureEventTaxonomyTermAction $terms,
+        private EventScopeWriteLock $scopeLock,
     ) {}
 
     /**

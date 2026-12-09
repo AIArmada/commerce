@@ -11,10 +11,10 @@ use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
 use InvalidArgumentException;
 
-final class UpdateEventRegistrationQuestionAction
+final readonly class UpdateEventRegistrationQuestionAction
 {
     public function __construct(
-        private readonly EventContentNormalizer $contentNormalizer,
+        private EventContentNormalizer $contentNormalizer,
     ) {}
 
     /**

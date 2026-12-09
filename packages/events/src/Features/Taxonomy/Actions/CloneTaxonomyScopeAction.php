@@ -11,9 +11,9 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class CloneTaxonomyScopeAction
+final readonly class CloneTaxonomyScopeAction
 {
-    public function __construct(private readonly CatalogApi $catalog) {}
+    public function __construct(private CatalogApi $catalog) {}
 
     /**
      * @param  array<string, mixed>  $options

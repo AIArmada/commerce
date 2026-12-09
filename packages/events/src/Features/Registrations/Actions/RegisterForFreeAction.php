@@ -24,14 +24,14 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class RegisterForFreeAction
+final readonly class RegisterForFreeAction
 {
     public function __construct(
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly EventRegistrationEligibility $eligibility,
-        private readonly RegistrationServiceInterface $registrations,
-        private readonly LockEventRegistrationScopeAction $lockScope,
-        private readonly RegistrationCapacityQuery $capacity,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private EventRegistrationEligibility $eligibility,
+        private RegistrationServiceInterface $registrations,
+        private LockEventRegistrationScopeAction $lockScope,
+        private RegistrationCapacityQuery $capacity,
     ) {}
 
     /**

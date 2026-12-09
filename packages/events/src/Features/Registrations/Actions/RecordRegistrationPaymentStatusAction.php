@@ -7,7 +7,7 @@ namespace AIArmada\Events\Features\Registrations\Actions;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\ModelResolver;
 
-final class RecordRegistrationPaymentStatusAction
+final readonly class RecordRegistrationPaymentStatusAction
 {
     public function handle(string $registrationId, string $paymentStatus): void
     {

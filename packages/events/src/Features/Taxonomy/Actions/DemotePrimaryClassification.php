@@ -7,7 +7,7 @@ namespace AIArmada\Events\Features\Taxonomy\Actions;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use Illuminate\Database\Eloquent\Builder;
 
-final class DemotePrimaryClassification
+final readonly class DemotePrimaryClassification
 {
     public function handle(EventClassification $classification): void
     {

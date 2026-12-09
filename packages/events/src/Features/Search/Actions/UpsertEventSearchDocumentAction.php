@@ -9,11 +9,11 @@ use AIArmada\Events\Features\Search\Queries\EventSearchDocumentBuilder;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 
-final class UpsertEventSearchDocumentAction
+final readonly class UpsertEventSearchDocumentAction
 {
     public function __construct(
-        private readonly EventSearchDocumentBuilder $builder,
-        private readonly EventSearchRelationProvider $relations,
+        private EventSearchDocumentBuilder $builder,
+        private EventSearchRelationProvider $relations,
     ) {}
 
     public function handle(string $targetType, string $targetId): void

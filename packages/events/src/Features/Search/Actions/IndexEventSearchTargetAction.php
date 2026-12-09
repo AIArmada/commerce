@@ -9,7 +9,7 @@ use AIArmada\Events\Features\Search\EntryPoints\Jobs\BuildEventSearchDocumentJob
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 
-final class IndexEventSearchTargetAction implements EventSearchIndexer
+final readonly class IndexEventSearchTargetAction implements EventSearchIndexer
 {
     public function index(mixed $target): void
     {

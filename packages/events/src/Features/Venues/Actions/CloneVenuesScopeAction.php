@@ -10,9 +10,9 @@ use AIArmada\Events\Features\Venues\Models\EventLocation;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class CloneVenuesScopeAction
+final readonly class CloneVenuesScopeAction
 {
-    public function __construct(private readonly CatalogApi $catalog) {}
+    public function __construct(private CatalogApi $catalog) {}
 
     /**
      * @param  array<string, mixed>  $options

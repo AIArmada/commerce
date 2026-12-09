@@ -8,7 +8,7 @@ use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class DeleteTaxonomyScopeDependents
+final readonly class DeleteTaxonomyScopeDependents
 {
     public function deleteForScope(string $scopeType, string $scopeId): void
     {
