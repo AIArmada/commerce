@@ -375,3 +375,19 @@ it('rolls back voucher deletion and restores the model when dependent cleanup fa
             ->and($second->table($wallet->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
     });
 });
+
+it('rejects a reported native deletion that leaves the original voucher intact', function (): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second): void {
+        $voucher = createVoucherForDeletionConcurrency();
+
+        $cache = Mockery::mock(VoucherLookupInvalidation::class);
+        $cache->shouldNotReceive('forgetIdentity');
+        app()->instance(VoucherLookupInvalidation::class, $cache);
+
+        expect(fn () => app(DeleteVoucher::class)->deleteModel($voucher, static fn (): bool => true))
+            ->toThrow(LogicException::class, 'did not mark the model as deleted')
+            ->and($voucher->exists)->toBeTrue()
+            ->and($first->transactionLevel())->toBe(0)
+            ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBeTrue();
+    });
+});

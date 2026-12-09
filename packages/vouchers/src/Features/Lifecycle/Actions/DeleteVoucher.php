@@ -86,6 +86,13 @@ final readonly class DeleteVoucher implements VoucherDeletion
             }
 
             $connectionName = $connection->getName() ?? throw new LogicException('Voucher requires a named connection.');
+
+            if ($voucher->exists) {
+                throw new LogicException('Native voucher deletion did not mark the model as deleted.');
+            }
+
+            $this->referenceLock->assertAbsent($voucherId, $connectionName);
+
             $code = $locked->code;
             $ownerType = $locked->owner_type;
             $ownerId = $locked->owner_id === null ? null : (string) $locked->owner_id;
