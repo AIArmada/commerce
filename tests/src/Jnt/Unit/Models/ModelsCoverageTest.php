@@ -14,20 +14,10 @@ use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
-beforeEach(function (): void {
-    config(['jnt.database.table_prefix' => 'jnt_']);
-});
-
 describe('JntOrder model', function (): void {
-    it('gets table name from config', function (): void {
+    it('uses the canonical logical table name', function (): void {
         $order = new JntOrder;
         expect($order->getTable())->toBe('jnt_orders');
-    });
-
-    it('gets table name from custom tables config', function (): void {
-        config(['jnt.database.tables.orders' => 'custom_jnt_orders']);
-        $order = new JntOrder;
-        expect($order->getTable())->toBe('custom_jnt_orders');
     });
 
     it('has correct fillable attributes', function (): void {
@@ -101,15 +91,9 @@ describe('JntOrder model', function (): void {
 });
 
 describe('JntOrderItem model', function (): void {
-    it('gets table name from config', function (): void {
+    it('uses the canonical logical table name', function (): void {
         $item = new JntOrderItem;
         expect($item->getTable())->toBe('jnt_order_items');
-    });
-
-    it('gets table name from custom tables config', function (): void {
-        config(['jnt.database.tables.order_items' => 'custom_jnt_items']);
-        $item = new JntOrderItem;
-        expect($item->getTable())->toBe('custom_jnt_items');
     });
 
     it('has correct fillable attributes', function (): void {
@@ -161,15 +145,9 @@ describe('JntOrderItem model', function (): void {
 });
 
 describe('JntOrderParcel model', function (): void {
-    it('gets table name from config', function (): void {
+    it('uses the canonical logical table name', function (): void {
         $parcel = new JntOrderParcel;
         expect($parcel->getTable())->toBe('jnt_order_parcels');
-    });
-
-    it('gets table name from custom tables config', function (): void {
-        config(['jnt.database.tables.order_parcels' => 'custom_jnt_parcels']);
-        $parcel = new JntOrderParcel;
-        expect($parcel->getTable())->toBe('custom_jnt_parcels');
     });
 
     it('has correct fillable attributes', function (): void {
@@ -216,15 +194,9 @@ describe('JntOrderParcel model', function (): void {
 });
 
 describe('JntTrackingEvent model', function (): void {
-    it('gets table name from config', function (): void {
+    it('uses the canonical logical table name', function (): void {
         $event = new JntTrackingEvent;
         expect($event->getTable())->toBe('jnt_tracking_events');
-    });
-
-    it('gets table name from custom tables config', function (): void {
-        config(['jnt.database.tables.tracking_events' => 'custom_jnt_tracking']);
-        $event = new JntTrackingEvent;
-        expect($event->getTable())->toBe('custom_jnt_tracking');
     });
 
     it('has correct fillable attributes', function (): void {
@@ -306,7 +278,7 @@ describe('JntTrackingEvent model', function (): void {
 });
 
 describe('JntWebhookLog model', function (): void {
-    it('gets table name from config', function (): void {
+    it('uses the canonical logical table name', function (): void {
         $log = new JntWebhookLog;
         expect($log->getTable())->toBe('webhook_calls');
     });

@@ -74,6 +74,8 @@ final class JntOrderParcel extends Model implements Auditable
         });
     }
 
+    protected $table = 'jnt_order_parcels';
+
     /**
      * @var list<string>
      */
@@ -89,14 +91,6 @@ final class JntOrderParcel extends Model implements Auditable
         'owner_type',
         'owner_id',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('jnt.database.tables', []);
-        $prefix = config('jnt.database.table_prefix', 'jnt_');
-
-        return $tables['order_parcels'] ?? $prefix . 'order_parcels';
-    }
 
     /**
      * Get the order that owns this parcel.

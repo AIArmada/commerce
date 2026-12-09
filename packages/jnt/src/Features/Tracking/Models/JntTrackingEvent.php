@@ -108,6 +108,8 @@ final class JntTrackingEvent extends Model
         });
     }
 
+    protected $table = 'jnt_tracking_events';
+
     /**
      * @var list<string>
      */
@@ -154,14 +156,6 @@ final class JntTrackingEvent extends Model
         'owner_type',
         'owner_id',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('jnt.database.tables', []);
-        $prefix = config('jnt.database.table_prefix', 'jnt_');
-
-        return $tables['tracking_events'] ?? $prefix . 'tracking_events';
-    }
 
     public function isDelivered(): bool
     {

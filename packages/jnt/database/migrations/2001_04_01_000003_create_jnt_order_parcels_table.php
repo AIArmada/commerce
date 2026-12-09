@@ -10,10 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tables = config('jnt.database.tables', []);
-        $prefix = config('jnt.database.table_prefix', 'jnt_');
-        $orderParcelsTable = $tables['order_parcels'] ?? $prefix . 'order_parcels';
-        Schema::create($orderParcelsTable, function (Blueprint $table): void {
+        Schema::create('jnt_order_parcels', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('order_id')->index();
             $table->unsignedInteger('sequence')->default(0)->index();

@@ -53,7 +53,8 @@ keywords:
 ## Key surfaces
 - Models: `JntOrder`, `JntOrderItem`, `JntOrderParcel`, `JntTrackingEvent`, `JntWebhookLog`
 - Actions/Services: `Features/Orders/Actions/{CreateOrder,CancelStoredJntOrder,SyncOrderTracking}`, `Features/Tracking/Actions/{TrackParcel,ProcessTrackingWebhook,JntTrackingService}`, `Features/Tracking/Support/{JntStatusMapper,WebhookService}`, `Features/Waybills/Actions/{PrintWaybill,IssuePrintableWaybill}`, `Services/JntExpressService`
-- Config `jnt.php`: `orders`, `order_items`, `order_parcels`, `tracking_events`, `database`, `table_prefix`, `tables`, `environment`, `api_account`
+- Config `jnt.php`: `environment`, `api_account`, `owner`, `tracking`, `notifications`, `batch`, `shipping`, `http`, `webhooks`, `logging`
+- Database identity: models own fixed logical tables `jnt_orders`, `jnt_order_items`, `jnt_order_parcels`, `jnt_tracking_events`; `JntWebhookLog` reads the shared `webhook_calls` table owned by Commerce Support. Physical prefixes come from the Laravel connection.
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

@@ -2,22 +2,7 @@
 
 declare(strict_types=1);
 
-$tablePrefix = env('JNT_TABLE_PREFIX', 'jnt_');
-
-$tables = [
-    'orders' => env('JNT_ORDERS_TABLE', $tablePrefix . 'orders'),
-    'order_items' => env('JNT_ORDER_ITEMS_TABLE', $tablePrefix . 'order_items'),
-    'order_parcels' => env('JNT_ORDER_PARCELS_TABLE', $tablePrefix . 'order_parcels'),
-    'tracking_events' => env('JNT_TRACKING_EVENTS_TABLE', $tablePrefix . 'tracking_events'),
-];
-
 return [
-    'database' => [
-        'table_prefix' => $tablePrefix,
-
-        'tables' => $tables,
-    ],
-
     'environment' => env('JNT_ENVIRONMENT', 'testing'),
     'api_account' => env('JNT_API_ACCOUNT'),
     'private_key' => env('JNT_PRIVATE_KEY'),

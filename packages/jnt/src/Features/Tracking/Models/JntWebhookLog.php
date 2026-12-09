@@ -95,6 +95,8 @@ final class JntWebhookLog extends Model
 
     public const STATUS_FAILED = 'failed';
 
+    protected $table = 'webhook_calls';
+
     /**
      * @var list<string>
      */
@@ -113,11 +115,6 @@ final class JntWebhookLog extends Model
         'owner_type',
         'owner_id',
     ];
-
-    public function getTable(): string
-    {
-        return 'webhook_calls';
-    }
 
     public function isProcessed(): bool
     {

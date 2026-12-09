@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('jnt.database.tables.orders', config('jnt.database.table_prefix', 'jnt_') . 'orders');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('jnt_orders', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('order_id', 50)->unique();
             $table->string('tracking_number', 30)->nullable()->unique();

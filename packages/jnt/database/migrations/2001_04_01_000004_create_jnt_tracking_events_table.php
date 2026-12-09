@@ -10,10 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tables = config('jnt.database.tables', []);
-        $prefix = config('jnt.database.table_prefix', 'jnt_');
-        $trackingEventsTable = $tables['tracking_events'] ?? $prefix . 'tracking_events';
-        Schema::create($trackingEventsTable, function (Blueprint $table): void {
+        Schema::create('jnt_tracking_events', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('event_hash', 64)->nullable();
             $table->foreignUuid('order_id')->nullable()->index();

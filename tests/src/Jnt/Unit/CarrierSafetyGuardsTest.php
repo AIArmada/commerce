@@ -170,7 +170,7 @@ describe('carrier safety guards', function (): void {
 
     it('uses the shared webhook table', function (): void {
         expect((new JntWebhookLog)->getTable())->toBe('webhook_calls')
-            ->and(config('jnt.database.tables'))->not->toHaveKey('webhook_calls');
+            ->and(config('jnt.database.tables'))->toBeNull();
     });
 
     it('deletes orders with their children atomically', function (): void {

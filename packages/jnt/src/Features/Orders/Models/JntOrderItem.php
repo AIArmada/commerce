@@ -75,6 +75,8 @@ final class JntOrderItem extends Model implements Auditable
         });
     }
 
+    protected $table = 'jnt_order_items';
+
     /**
      * @var list<string>
      */
@@ -91,14 +93,6 @@ final class JntOrderItem extends Model implements Auditable
         'owner_type',
         'owner_id',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('jnt.database.tables', []);
-        $prefix = config('jnt.database.table_prefix', 'jnt_');
-
-        return $tables['order_items'] ?? $prefix . 'order_items';
-    }
 
     /**
      * Get the order that owns this item.

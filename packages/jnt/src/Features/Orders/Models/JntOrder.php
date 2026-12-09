@@ -85,6 +85,8 @@ final class JntOrder extends Model implements Auditable
 
     protected static string $ownerScopeConfigKey = 'jnt.owner';
 
+    protected $table = 'jnt_orders';
+
     /**
      * @var list<string>
      */
@@ -137,14 +139,6 @@ final class JntOrder extends Model implements Auditable
         'owner_type',
         'owner_id',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('jnt.database.tables', []);
-        $prefix = config('jnt.database.table_prefix', 'jnt_');
-
-        return $tables['orders'] ?? $prefix . 'orders';
-    }
 
     /**
      * Get the items for this order.

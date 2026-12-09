@@ -10,10 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tables = config('jnt.database.tables', []);
-        $prefix = config('jnt.database.table_prefix', 'jnt_');
-        $orderItemsTable = $tables['order_items'] ?? $prefix . 'order_items';
-        Schema::create($orderItemsTable, function (Blueprint $table): void {
+        Schema::create('jnt_order_items', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('order_id')->index();
             $table->string('name', 200);
