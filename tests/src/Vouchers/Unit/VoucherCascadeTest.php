@@ -335,13 +335,19 @@ it('rolls back a voucher deletion veto without removing dependent records or inv
         $cache->shouldNotReceive('forgetIdentity');
         app()->instance(VoucherLookupInvalidation::class, $cache);
 
-        Voucher::deleting(static fn (): bool => false);
+        Voucher::deleting(static function () use ($usage): bool {
+            $usage->metadata = ['veto' => true];
+            $usage->save();
+
+            return false;
+        });
 
         expect($voucher->delete())->toBeFalse()
             ->and($voucher->exists)->toBeTrue()
             ->and($first->transactionLevel())->toBe(0)
             ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBeTrue()
             ->and($second->table($usage->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1)
+            ->and($usage->fresh()?->metadata)->not->toBe(['veto' => true])
             ->and($second->table($wallet->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
     });
 });
@@ -391,7 +397,7 @@ it('rejects direct row deletion even when the caller has locked the voucher', fu
 
         $first->beginTransaction();
         $action = app(DeleteVoucher::class);
-        $locked = $action->lockModelForDeletion($voucher);
+        $locked = $action->lockModelForDeletion($voucher) ?? throw new LogicException('Expected a locked voucher.');
 
         expect($locked)->toBeInstanceOf(Voucher::class)
             ->and(fn () => $action->deleteNativeRow($voucher, $locked))->toThrow(LogicException::class, 'native model lifecycle')

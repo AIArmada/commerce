@@ -67,7 +67,7 @@ final readonly class DeleteVoucher implements VoucherDeletion
 
     public function deleteNativeRow(Voucher $voucher, Voucher $locked): void
     {
-        $voucher->consumeNativeDeletionPermit();
+        $voucher->consumeNativeDeletionPermit($locked);
         $connection = $voucher->getConnection();
         $voucherId = $voucher->getKey();
 

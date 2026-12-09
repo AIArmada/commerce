@@ -25,6 +25,7 @@ use AIArmada\Vouchers\Features\Lifecycle\States\Paused;
 use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -105,6 +106,10 @@ final class Voucher extends Model implements Auditable
 
     private bool $nativeDeletionPermit = false;
 
+    private ?Connection $nativeDeletionConnection = null;
+
+    private ?string $nativeDeletionTable = null;
+
     protected $fillable = [
         'code',
         'name',
@@ -155,6 +160,8 @@ final class Voucher extends Model implements Auditable
         $action = app(DeleteVoucher::class);
         $rejected = new RuntimeException('Voucher deletion was rejected.');
         $completed = false;
+        $this->nativeDeletionConnection = $this->getConnection();
+        $this->nativeDeletionTable = $this->getTable();
 
         try {
             return $this->getConnection()->transaction(function () use ($action, $rejected, &$completed): bool {
@@ -171,6 +178,7 @@ final class Voucher extends Model implements Auditable
                     throw $rejected;
                 }
 
+                $this->assertNativeDeletionIdentity($locked);
                 $action->completeModelDeletion($this, $locked);
                 $completed = true;
 
@@ -189,16 +197,29 @@ final class Voucher extends Model implements Auditable
         } finally {
             $this->nativeDeletionLock = null;
             $this->nativeDeletionPermit = false;
+            $this->nativeDeletionConnection = null;
+            $this->nativeDeletionTable = null;
         }
     }
 
-    public function consumeNativeDeletionPermit(): void
+    public function consumeNativeDeletionPermit(self $locked): void
     {
-        if (! $this->nativeDeletionPermit || $this->nativeDeletionLock === null) {
+        if (! $this->nativeDeletionPermit || $this->nativeDeletionLock !== $locked) {
             throw new LogicException('Voucher row deletion requires the native model lifecycle.');
         }
 
         $this->nativeDeletionPermit = false;
+        $this->assertNativeDeletionIdentity($locked);
+    }
+
+    private function assertNativeDeletionIdentity(self $locked): void
+    {
+        if ($this->nativeDeletionConnection !== $this->getConnection()
+            || $this->nativeDeletionConnection !== $locked->getConnection()
+            || $this->nativeDeletionTable !== $this->getTable()
+            || $this->nativeDeletionTable !== $locked->getTable()) {
+            throw new AuthorizationException('Voucher deletion target changed during the native lifecycle.');
+        }
     }
 
     protected function performDeleteOnModel(): void
@@ -211,10 +232,12 @@ final class Voucher extends Model implements Auditable
             throw new AuthorizationException('Invalid voucher deletion identity.');
         }
 
+        $action = app(DeleteVoucher::class);
+        $this->assertNativeDeletionIdentity($locked);
         $this->nativeDeletionPermit = true;
 
         try {
-            app(DeleteVoucher::class)->deleteNativeRow($this, $locked);
+            $action->deleteNativeRow($this, $locked);
         } finally {
             $this->nativeDeletionPermit = false;
         }
