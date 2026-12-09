@@ -28,14 +28,14 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class InviteMemberAction
+final readonly class InviteMemberAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly InvitationChannelManager $channels,
-        private readonly MembershipSubjectGuard $subjectGuard,
-        private readonly MembershipRequestConflictGuard $conflicts,
+        private InvitationChannelManager $channels,
+        private MembershipSubjectGuard $subjectGuard,
+        private MembershipRequestConflictGuard $conflicts,
     ) {}
 
     public function handle(

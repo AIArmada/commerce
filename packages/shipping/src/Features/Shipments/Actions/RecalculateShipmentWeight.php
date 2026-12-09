@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class RecalculateShipmentWeight
+final readonly class RecalculateShipmentWeight
 {
     use AsAction;
 

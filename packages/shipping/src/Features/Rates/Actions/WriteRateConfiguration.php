@@ -15,7 +15,7 @@ use AIArmada\Shipping\Features\Rates\Queries\ShippingZoneResolver;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
-final class WriteRateConfiguration implements ManageRateConfiguration
+final readonly class WriteRateConfiguration implements ManageRateConfiguration
 {
     public function createZone(array $data): string
     {

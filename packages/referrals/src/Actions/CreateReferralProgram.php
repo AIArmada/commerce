@@ -11,7 +11,7 @@ use AIArmada\Referrals\Support\ReferralProgramAttributeNormalizer;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CreateReferralProgram
+final readonly class CreateReferralProgram
 {
     use AsAction;
 

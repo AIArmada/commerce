@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class UpdateLink
+final readonly class UpdateLink
 {
     use AsAction;
 

@@ -10,7 +10,7 @@ use AIArmada\Links\Persistence\LockOwnedLink;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class ReactivateLink
+final readonly class ReactivateLink
 {
     use AsAction;
 

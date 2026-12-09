@@ -8,9 +8,9 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final class OrderSignalRecorder
+final readonly class OrderSignalRecorder
 {
-    public function __construct(private readonly SignalRecorderSupport $support) {}
+    public function __construct(private SignalRecorderSupport $support) {}
 
     public function recordPaid(Model $order, string $transactionId, string $gateway, int $amount): ?SignalEvent
     {

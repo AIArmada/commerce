@@ -20,7 +20,7 @@ use InvalidArgumentException;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CreateReferralInvite
+final readonly class CreateReferralInvite
 {
     use AsAction;
 

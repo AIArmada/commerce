@@ -12,7 +12,7 @@ use Carbon\CarbonImmutable;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class RevokeReferralInvite
+final readonly class RevokeReferralInvite
 {
     use AsAction;
 

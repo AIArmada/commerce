@@ -15,7 +15,7 @@ use AIArmada\Shipping\Features\Returns\States\RmaPending;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
-final class WriteReturnAuthorization implements ManageReturnAuthorization
+final readonly class WriteReturnAuthorization implements ManageReturnAuthorization
 {
     private const array FIELDS = ['order_reference', 'type', 'reason', 'reason_details', 'expires_at'];
 

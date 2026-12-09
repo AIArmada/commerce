@@ -10,7 +10,7 @@ use AIArmada\Persons\Models\Person;
 use AIArmada\Persons\Support\ModelResolver;
 use InvalidArgumentException;
 
-final class CreatePersonAction
+final readonly class CreatePersonAction
 {
     /**
      * @param  array<string, mixed>  $attributes

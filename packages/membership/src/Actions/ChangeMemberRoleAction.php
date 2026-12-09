@@ -9,12 +9,12 @@ use AIArmada\Membership\Support\LockedMembershipSubject;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class ChangeMemberRoleAction
+final readonly class ChangeMemberRoleAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly AddMemberAction $addMember,
+        private AddMemberAction $addMember,
     ) {}
 
     public function handle(Model | LockedMembershipSubject $subject, Model $user, MemberRole $role, bool $protectOwner = false): void

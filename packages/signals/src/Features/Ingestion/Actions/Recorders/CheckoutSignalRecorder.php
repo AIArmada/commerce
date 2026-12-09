@@ -7,9 +7,9 @@ namespace AIArmada\Signals\Features\Ingestion\Actions\Recorders;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use Illuminate\Database\Eloquent\Model;
 
-final class CheckoutSignalRecorder
+final readonly class CheckoutSignalRecorder
 {
-    public function __construct(private readonly SignalRecorderSupport $support) {}
+    public function __construct(private SignalRecorderSupport $support) {}
 
     public function recordStarted(Model $session): ?SignalEvent
     {

@@ -21,7 +21,7 @@ use InvalidArgumentException;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class QualifyReferral
+final readonly class QualifyReferral
 {
     use AsAction;
 

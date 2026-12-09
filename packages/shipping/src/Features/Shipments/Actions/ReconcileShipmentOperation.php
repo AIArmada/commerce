@@ -12,7 +12,7 @@ use AIArmada\Shipping\ShippingManager;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
-final class ReconcileShipmentOperation
+final readonly class ReconcileShipmentOperation
 {
     use AsAction;
 

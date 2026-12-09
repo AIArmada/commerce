@@ -8,7 +8,7 @@ use AIArmada\Docs\Data\DocType;
 use AIArmada\Orders\Enums\PaymentStatus;
 use AIArmada\Orders\Models\Order;
 
-final class DetermineOrderDocumentType
+final readonly class DetermineOrderDocumentType
 {
     public function execute(Order $order): DocType
     {

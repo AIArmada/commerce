@@ -11,12 +11,12 @@ use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class GenerateLabel
+final readonly class GenerateLabel
 {
     use AsAction;
 
     public function __construct(
-        protected readonly ShippingManager $shippingManager,
+        protected ShippingManager $shippingManager,
     ) {}
 
     /** @param array<string, mixed> $options */

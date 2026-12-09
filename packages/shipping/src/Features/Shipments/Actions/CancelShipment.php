@@ -21,12 +21,12 @@ use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 use Throwable;
 
-final class CancelShipment
+final readonly class CancelShipment
 {
     use AsAction;
 
     public function __construct(
-        protected readonly ShippingManager $shippingManager,
+        protected ShippingManager $shippingManager,
     ) {}
 
     public function handle(Shipment $shipment, ?string $reason = null): Shipment

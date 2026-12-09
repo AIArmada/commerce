@@ -25,7 +25,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * normalizer applies exactly the creation rules, and already-frozen reward
  * rows are untouched — a qualified invite keeps the promise it was made.
  */
-final class UpdateReferralProgram
+final readonly class UpdateReferralProgram
 {
     use AsAction;
 

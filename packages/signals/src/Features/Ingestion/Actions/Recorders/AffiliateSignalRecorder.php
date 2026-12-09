@@ -16,9 +16,9 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramJoinReference;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use InvalidArgumentException;
 
-final class AffiliateSignalRecorder
+final readonly class AffiliateSignalRecorder
 {
-    public function __construct(private readonly SignalRecorderSupport $support) {}
+    public function __construct(private SignalRecorderSupport $support) {}
 
     public function recordAttributed(object $attribution): ?SignalEvent
     {

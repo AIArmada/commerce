@@ -11,12 +11,12 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * Track a parcel via JNT Express.
  */
-final class TrackParcel
+final readonly class TrackParcel
 {
     use AsAction;
 
     public function __construct(
-        private readonly JntExpressService $jntService,
+        private JntExpressService $jntService,
     ) {}
 
     /**

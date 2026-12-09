@@ -18,7 +18,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CreateShipment
+final readonly class CreateShipment
 {
     use AsAction;
 

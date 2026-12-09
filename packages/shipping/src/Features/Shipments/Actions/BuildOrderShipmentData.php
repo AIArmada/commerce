@@ -9,7 +9,7 @@ use AIArmada\Shipping\Data\ShipmentData;
 use AIArmada\Shipping\Data\ShipmentItemData;
 use AIArmada\Shipping\Features\Shipments\Api\BuildShipmentFromOrder;
 
-final class BuildOrderShipmentData implements BuildShipmentFromOrder
+final readonly class BuildOrderShipmentData implements BuildShipmentFromOrder
 {
     /** @param array<string, mixed> $orderData */
     public function build(array $orderData): ShipmentData

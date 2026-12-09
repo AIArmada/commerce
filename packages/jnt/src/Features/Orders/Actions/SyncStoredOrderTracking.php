@@ -10,7 +10,7 @@ use AIArmada\Jnt\Features\Orders\Api\SyncStoredTracking;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use DomainException;
 
-final class SyncStoredOrderTracking implements SyncStoredTracking
+final readonly class SyncStoredOrderTracking implements SyncStoredTracking
 {
     public function execute(string $orderId): void
     {

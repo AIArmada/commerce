@@ -14,12 +14,12 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class DiscardMembershipApplicationAction
+final readonly class DiscardMembershipApplicationAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly MembershipSubjectGuard $guard,
+        private MembershipSubjectGuard $guard,
     ) {}
 
     /** @param Closure(MembershipApplication): void|null $beforeDelete */

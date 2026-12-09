@@ -8,7 +8,7 @@ use AIArmada\Persons\Models\Person;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-final class ReorderFeaturedPersonsAction
+final readonly class ReorderFeaturedPersonsAction
 {
     /**
      * @param  class-string<Person>  $model

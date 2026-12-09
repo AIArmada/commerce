@@ -20,12 +20,12 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class ApproveMembershipApplicationAction
+final readonly class ApproveMembershipApplicationAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly MembershipSubjectGuard $guard,
+        private MembershipSubjectGuard $guard,
     ) {}
 
     public function handle(MembershipApplication $application, Model $reviewer, MemberRole $role, ?string $note = null): void

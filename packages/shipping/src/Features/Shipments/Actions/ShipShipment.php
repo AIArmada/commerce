@@ -27,13 +27,13 @@ use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 use Throwable;
 
-final class ShipShipment
+final readonly class ShipShipment
 {
     use AsAction;
 
     public function __construct(
-        protected readonly ShippingManager $shippingManager,
-        protected readonly ?GenerateLabel $generateLabel = null,
+        protected ShippingManager $shippingManager,
+        protected ?GenerateLabel $generateLabel = null,
     ) {}
 
     public function handle(Shipment $shipment): Shipment

@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class UpdateShipmentStatus
+final readonly class UpdateShipmentStatus
 {
     use AsAction;
 

@@ -19,11 +19,11 @@ use InvalidArgumentException;
  * Source recorders own the field mapping. This class only provides the
  * explicit conversions and common persistence/enrichment boundary they share.
  */
-final class SignalRecorderSupport
+final readonly class SignalRecorderSupport
 {
     public function __construct(
-        private readonly ResolveTrackedProperty $trackedPropertyResolver,
-        private readonly IngestSignalEvent $ingestSignalEvent,
+        private ResolveTrackedProperty $trackedPropertyResolver,
+        private IngestSignalEvent $ingestSignalEvent,
     ) {}
 
     /** @param array<string, mixed> $payload */

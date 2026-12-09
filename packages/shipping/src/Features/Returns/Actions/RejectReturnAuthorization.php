@@ -12,7 +12,7 @@ use AIArmada\Shipping\Features\Returns\States\RmaRejected;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
-final class RejectReturnAuthorization implements RejectReturn
+final readonly class RejectReturnAuthorization implements RejectReturn
 {
     public function execute(string $authorizationId, string $reason, ?string $actorId = null): string
     {

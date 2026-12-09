@@ -10,7 +10,7 @@ use AIArmada\Shipping\Features\Shipments\Api\ShipmentOperations;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use DomainException;
 
-final class OperateStoredShipment implements ShipmentOperations
+final readonly class OperateStoredShipment implements ShipmentOperations
 {
     public function ship(string $shipmentId): void
     {

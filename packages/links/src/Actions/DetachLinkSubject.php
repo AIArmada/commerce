@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class DetachLinkSubject
+final readonly class DetachLinkSubject
 {
     use AsAction;
 

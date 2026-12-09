@@ -19,7 +19,7 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
-final class FulfillReferralReward
+final readonly class FulfillReferralReward
 {
     use AsAction;
 

@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class AssignTitleAction
+final readonly class AssignTitleAction
 {
     /**
      * @param  array<string, mixed>  $attributes

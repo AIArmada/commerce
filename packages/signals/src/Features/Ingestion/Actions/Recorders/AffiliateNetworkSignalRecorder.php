@@ -8,9 +8,9 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
 
-final class AffiliateNetworkSignalRecorder
+final readonly class AffiliateNetworkSignalRecorder
 {
-    public function __construct(private readonly SignalRecorderSupport $support) {}
+    public function __construct(private SignalRecorderSupport $support) {}
 
     public function recordOfferCreated(object $subject, int $revenueMinor = 0): ?SignalEvent
     {

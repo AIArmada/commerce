@@ -13,12 +13,12 @@ use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class RevokeInvitationAction
+final readonly class RevokeInvitationAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly MembershipSubjectGuard $guard,
+        private MembershipSubjectGuard $guard,
     ) {}
 
     public function handle(MembershipInvitation $invitation, Model $actor): void

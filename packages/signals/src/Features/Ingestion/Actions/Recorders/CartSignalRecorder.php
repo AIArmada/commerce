@@ -6,9 +6,9 @@ namespace AIArmada\Signals\Features\Ingestion\Actions\Recorders;
 
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 
-final class CartSignalRecorder
+final readonly class CartSignalRecorder
 {
-    public function __construct(private readonly SignalRecorderSupport $support) {}
+    public function __construct(private SignalRecorderSupport $support) {}
 
     public function recordItemAdded(object $cart, object $item): ?SignalEvent
     {

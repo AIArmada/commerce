@@ -21,7 +21,7 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class IssueVouchersFromPromotion
+final readonly class IssueVouchersFromPromotion
 {
     use AsAction;
 

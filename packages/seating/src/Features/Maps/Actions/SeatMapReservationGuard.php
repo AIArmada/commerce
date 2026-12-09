@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
-final class SeatMapReservationGuard
+final readonly class SeatMapReservationGuard
 {
     public function assertSeatUnused(Seat $seat): void
     {

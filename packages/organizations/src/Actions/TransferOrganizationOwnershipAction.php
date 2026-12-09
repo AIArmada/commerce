@@ -12,14 +12,14 @@ use AIArmada\Organizations\Models\Organization;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class TransferOrganizationOwnershipAction
+final readonly class TransferOrganizationOwnershipAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly OrganizationAuthorization $authorization,
-        private readonly OrganizationLifecycleHook $lifecycleHook,
-        private readonly TransferOwnershipAction $transferOwnership,
+        private OrganizationAuthorization $authorization,
+        private OrganizationLifecycleHook $lifecycleHook,
+        private TransferOwnershipAction $transferOwnership,
     ) {}
 
     public function handle(Organization $organization, Model $actor, Model $newOwner): Organization

@@ -10,12 +10,12 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * Print a waybill via JNT Express.
  */
-final class PrintWaybill
+final readonly class PrintWaybill
 {
     use AsAction;
 
     public function __construct(
-        private readonly JntExpressService $jntService,
+        private JntExpressService $jntService,
     ) {}
 
     /**

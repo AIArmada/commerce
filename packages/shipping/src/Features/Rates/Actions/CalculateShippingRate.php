@@ -11,10 +11,10 @@ use AIArmada\Shipping\Features\Rates\Api\CalculateRates;
 use AIArmada\Shipping\ShippingManager;
 use Throwable;
 
-final class CalculateShippingRate implements CalculateRates
+final readonly class CalculateShippingRate implements CalculateRates
 {
     public function __construct(
-        private readonly ShippingManager $shippingManager,
+        private ShippingManager $shippingManager,
     ) {}
 
     /**

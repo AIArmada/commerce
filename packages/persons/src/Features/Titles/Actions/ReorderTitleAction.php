@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 use LogicException;
 use RuntimeException;
 
-final class ReorderTitleAction
+final readonly class ReorderTitleAction
 {
     /**
      * @param  array<string, mixed>  $attributes

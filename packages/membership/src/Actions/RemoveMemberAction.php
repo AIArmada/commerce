@@ -16,14 +16,14 @@ use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class RemoveMemberAction
+final readonly class RemoveMemberAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly MembershipMembersQuery $members,
-        private readonly MembershipSubjectGuard $subjectGuard,
-        private readonly SyncMembershipRolesAction $roleSync,
+        private MembershipMembersQuery $members,
+        private MembershipSubjectGuard $subjectGuard,
+        private SyncMembershipRolesAction $roleSync,
     ) {}
 
     public function handle(Model | LockedMembershipSubject $subject, Model $user, bool $protectOwner = false): void

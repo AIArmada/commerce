@@ -17,7 +17,7 @@ use Carbon\CarbonImmutable;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class ReverseReferralReward
+final readonly class ReverseReferralReward
 {
     use AsAction;
 

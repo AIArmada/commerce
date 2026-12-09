@@ -25,13 +25,13 @@ use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class RecordTrackingEvent
+final readonly class RecordTrackingEvent
 {
     use AsAction;
 
     public function __construct(
-        protected readonly ShippingManager $shippingManager,
-        protected readonly ?StatusMapperInterface $statusMapper = null,
+        protected ShippingManager $shippingManager,
+        protected ?StatusMapperInterface $statusMapper = null,
     ) {}
 
     public function handle(Shipment $shipment, TrackingEventData $eventData, ?StatusMapperInterface $mapper = null): ?ShipmentEvent

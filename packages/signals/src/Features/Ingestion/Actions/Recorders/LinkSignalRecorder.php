@@ -8,9 +8,9 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
-final class LinkSignalRecorder
+final readonly class LinkSignalRecorder
 {
-    public function __construct(private readonly SignalRecorderSupport $support) {}
+    public function __construct(private SignalRecorderSupport $support) {}
 
     public function recordClicked(Model $link, Model $click): ?SignalEvent
     {

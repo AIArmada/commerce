@@ -9,7 +9,7 @@ use AIArmada\Products\Models\Variant;
 use AIArmada\Products\Persistence\CustomAttributeValues;
 use Illuminate\Support\Facades\DB;
 
-final class ApplyAttributeChanges
+final readonly class ApplyAttributeChanges
 {
     /**
      * @param  array<string, mixed>  $attributes

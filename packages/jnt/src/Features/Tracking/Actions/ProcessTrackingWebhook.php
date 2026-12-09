@@ -27,9 +27,9 @@ use InvalidArgumentException;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Throwable;
 
-final class ProcessTrackingWebhook
+final readonly class ProcessTrackingWebhook
 {
-    public function __construct(private readonly WebhookCall $webhookCall) {}
+    public function __construct(private WebhookCall $webhookCall) {}
 
     /**
      * Process the webhook event.

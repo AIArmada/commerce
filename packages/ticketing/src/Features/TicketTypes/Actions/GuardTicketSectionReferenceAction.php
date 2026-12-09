@@ -8,7 +8,7 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketTypeSeatingOption;
 use Illuminate\Auth\Access\AuthorizationException;
 use LogicException;
 
-final class GuardTicketSectionReferenceAction
+final readonly class GuardTicketSectionReferenceAction
 {
     public function handle(TicketTypeSeatingOption $option): void
     {

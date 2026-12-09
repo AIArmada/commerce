@@ -16,7 +16,7 @@ use DomainException;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
-final class WriteManualShipment implements ManageManualShipment
+final readonly class WriteManualShipment implements ManageManualShipment
 {
     private const array FIELDS = ['reference', 'carrier_code', 'service_code', 'origin_address', 'destination_address', 'package_count', 'total_weight', 'declared_value', 'shipping_cost'];
 

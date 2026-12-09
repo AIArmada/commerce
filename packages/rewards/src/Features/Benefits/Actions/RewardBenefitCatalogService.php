@@ -29,7 +29,7 @@ use InvalidArgumentException;
  * reserves one stock unit and issues the direct grant — no points move,
  * because direct entitlements are granted, not bought.
  */
-final class RewardBenefitCatalogService implements RewardBenefitCatalog
+final readonly class RewardBenefitCatalogService implements RewardBenefitCatalog
 {
     public function coversProgram(string $programId, ?RewardVersionSnapshot $version): bool
     {

@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class AssignCredentialAction
+final readonly class AssignCredentialAction
 {
     /**
      * @param  array<string, mixed>  $attributes

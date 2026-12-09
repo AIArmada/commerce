@@ -20,7 +20,7 @@ use AIArmada\Shipping\Features\Shipments\Api\ValidateDestination;
  * This is a soft integration: when aiarmada/addressing is not installed
  * the destination is unchecked and validation returns no violations.
  */
-final class ValidateDestinationAddress implements ValidateDestination
+final readonly class ValidateDestinationAddress implements ValidateDestination
 {
     /**
      * @return array<string, string> Field name to violation message; empty when shippable or unchecked.

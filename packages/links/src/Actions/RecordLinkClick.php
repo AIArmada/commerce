@@ -18,13 +18,13 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class RecordLinkClick
+final readonly class RecordLinkClick
 {
     use AsAction;
 
     public function __construct(
-        private readonly UserAgentParserInterface $userAgentParser,
-        private readonly BotDetectorInterface $botDetector,
+        private UserAgentParserInterface $userAgentParser,
+        private BotDetectorInterface $botDetector,
     ) {}
 
     /**

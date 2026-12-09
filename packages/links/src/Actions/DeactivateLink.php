@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class DeactivateLink
+final readonly class DeactivateLink
 {
     use AsAction;
 

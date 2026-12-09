@@ -15,12 +15,12 @@ use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class CancelMembershipApplicationAction
+final readonly class CancelMembershipApplicationAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly MembershipSubjectGuard $guard,
+        private MembershipSubjectGuard $guard,
     ) {}
 
     public function handle(MembershipApplication $application, ?Model $actor = null): void

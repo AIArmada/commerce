@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-final class ManageSeatMapAttachment
+final readonly class ManageSeatMapAttachment
 {
     public function attach(Model $host, string $mapId): void
     {

@@ -19,13 +19,13 @@ use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class AcceptInvitationAction
+final readonly class AcceptInvitationAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly InvitationChannelManager $channels,
-        private readonly MembershipSubjectGuard $guard,
+        private InvitationChannelManager $channels,
+        private MembershipSubjectGuard $guard,
     ) {}
 
     public function handle(MembershipInvitation $invitation, Model $user, string $token): void

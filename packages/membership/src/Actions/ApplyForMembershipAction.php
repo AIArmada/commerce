@@ -24,15 +24,15 @@ use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 use ValueError;
 
-final class ApplyForMembershipAction
+final readonly class ApplyForMembershipAction
 {
     private const string UNIQUE_INDEX = 'membership_applications_pending_unique';
 
     use AsAction;
 
     public function __construct(
-        private readonly MembershipSubjectGuard $subjectGuard,
-        private readonly MembershipRequestConflictGuard $conflicts,
+        private MembershipSubjectGuard $subjectGuard,
+        private MembershipRequestConflictGuard $conflicts,
     ) {}
 
     /** @param array<string, mixed> $meta */

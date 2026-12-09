@@ -14,11 +14,11 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class CreatePublicLink
+final readonly class CreatePublicLink
 {
     use AsAction;
 
-    public function __construct(private readonly SlugGeneratorInterface $slugs) {}
+    public function __construct(private SlugGeneratorInterface $slugs) {}
 
     /**
      * @param  array<string, mixed>  $attributes

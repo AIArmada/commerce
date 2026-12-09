@@ -12,7 +12,7 @@ use AIArmada\Shipping\Features\Shipments\States\Shipped;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
-final class MarkStoredShipmentPickedUp implements MarkShipmentPickedUp
+final readonly class MarkStoredShipmentPickedUp implements MarkShipmentPickedUp
 {
     public function execute(string $shipmentId): bool
     {

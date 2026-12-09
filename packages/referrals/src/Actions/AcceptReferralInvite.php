@@ -11,13 +11,13 @@ use AIArmada\Referrals\Support\ReferralContactNormalizer;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class AcceptReferralInvite
+final readonly class AcceptReferralInvite
 {
     use AsAction;
 
     public function __construct(
-        private readonly ResolveReferralInviteLandingAction $landing,
-        private readonly ReferralContactNormalizer $normalizer,
+        private ResolveReferralInviteLandingAction $landing,
+        private ReferralContactNormalizer $normalizer,
     ) {}
 
     public function handle(string $token, Model $invitee, string $inviteeContact): ReferralInvite

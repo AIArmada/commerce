@@ -7,7 +7,7 @@ namespace AIArmada\Seating\Features\Maps\Actions;
 use AIArmada\Seating\Features\Maps\Api\SeatSectionReferenceGuard;
 use LogicException;
 
-final class AssertSeatSectionsUnreferenced
+final readonly class AssertSeatSectionsUnreferenced
 {
     /** @param list<string> $sectionIds */
     public function handle(array $sectionIds): void

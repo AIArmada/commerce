@@ -14,12 +14,12 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * Create a shipping order via JNT Express.
  */
-final class CreateOrder
+final readonly class CreateOrder
 {
     use AsAction;
 
     public function __construct(
-        private readonly JntExpressService $jntService,
+        private JntExpressService $jntService,
     ) {}
 
     /**
