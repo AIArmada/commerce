@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Signals\Features\Ingestion\Actions;
+
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
+use Carbon\CarbonImmutable;
+use InvalidArgumentException;
+
+final readonly class ManageSignalConsent
+{
+    public const array PURPOSES = ['analytics', 'identity_linkage', 'marketing', 'precise_location', 'experience_recording'];
+
+    /** @param list<string> $purposes */
+    public function grant(string $propertyId, string $subject, array $purposes, CarbonImmutable $expiresAt): string
+    {
+        $now = CarbonImmutable::now();
+
+        if ($expiresAt->lessThanOrEqualTo($now) || $expiresAt->greaterThan($now->addYear())
+            || ! in_array('analytics', $purposes, true) || array_diff($purposes, self::PURPOSES) !== []) {
+            throw new InvalidArgumentException('Invalid Signals consent purposes or expiry.');
+        }
+
+        $token = bin2hex(random_bytes(32));
+        $this->decide($propertyId, $subject, 'granted', array_values(array_unique($purposes)), $expiresAt, hash('sha256', $token));
+
+        return $token;
+    }
+
+    public function reject(string $propertyId, string $subject): void
+    {
+        $this->decide($propertyId, $subject, 'rejected', [], null, null);
+    }
+
+    public function withdraw(string $propertyId, string $subject): void
+    {
+        $this->decide($propertyId, $subject, 'withdrawn', [], null, null);
+    }
+
+    public function expire(string $propertyId, string $subject): void
+    {
+        $this->decide($propertyId, $subject, 'expired', [], null, null);
+    }
+
+    public function subjectHash(string $propertyId, string $subject): string
+    {
+        if ($subject === '' || mb_strlen($subject, '8bit') > 255) {
+            throw new InvalidArgumentException('Signals consent requires a stable opaque subject identifier.');
+        }
+
+        $key = config('app.key');
+
+        if (! is_string($key) || $key === '') {
+            throw new InvalidArgumentException('Signals consent requires an application key.');
+        }
+
+        return hash_hmac('sha256', $propertyId . ':' . $subject, $key);
+    }
+
+    /** @param list<string> $purposes */
+    private function decide(string $propertyId, string $subject, string $status, array $purposes, ?CarbonImmutable $expiresAt, ?string $tokenHash): void
+    {
+        $owner = SignalOwnershipGuard::resolveOwnerOrFail('manage signal consent');
+        $property = SignalOwnershipGuard::findPropertyOrFail($propertyId, $owner);
+
+        $property->getConnection()->transaction(function () use ($property, $subject, $status, $purposes, $expiresAt, $tokenHash): void {
+            $lockedProperty = TrackedProperty::query()->forOwner()->whereKey($property->id)->lockForUpdate()->firstOrFail();
+            $hash = $this->subjectHash((string) $lockedProperty->id, $subject);
+            $consent = SignalConsent::query()->forOwner()
+                ->where('tracked_property_id', $lockedProperty->id)
+                ->where('subject_hash', $hash)
+                ->lockForUpdate()->first() ?? new SignalConsent;
+
+            $consent->fill([
+                'tracked_property_id' => $lockedProperty->id,
+                'owner_type' => $lockedProperty->owner_type,
+                'owner_id' => $lockedProperty->owner_id,
+                'subject_hash' => $hash,
+                'token_hash' => $tokenHash,
+                'status' => $status,
+                'purposes' => $purposes,
+                'decided_at' => CarbonImmutable::now(),
+                'expires_at' => $expiresAt,
+            ])->save();
+        });
+    }
+}

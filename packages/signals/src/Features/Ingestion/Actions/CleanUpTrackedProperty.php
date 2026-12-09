@@ -9,6 +9,7 @@ use AIArmada\Signals\Features\Alerts\Api\DetachPropertyAlerts;
 use AIArmada\Signals\Features\Ingestion\Api\TrackedPropertyDeleting;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\DetachPropertyReports;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use Illuminate\Auth\Access\AuthorizationException;
 
 final readonly class CleanUpTrackedProperty
@@ -40,6 +41,7 @@ final readonly class CleanUpTrackedProperty
             $property->interactionRules()->delete();
             $property->sessions()->delete();
             $property->identities()->delete();
+            SignalConsent::query()->where('tracked_property_id', $id)->delete();
         });
     }
 }

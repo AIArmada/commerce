@@ -9,6 +9,7 @@ return [
         'table_prefix' => $tablePrefix,
         'tables' => [
             'tracked_properties' => $tablePrefix . 'tracked_properties',
+            'consents' => $tablePrefix . 'consents',
             'identities' => $tablePrefix . 'identities',
             'sessions' => $tablePrefix . 'sessions',
             'events' => $tablePrefix . 'events',

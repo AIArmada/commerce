@@ -29,6 +29,10 @@
     ],
     "store:signals:trusted:signature": [
       "AIArmada\\Signals\\Features\\Ingestion\\Persistence\\TrustedSignatureReplayStore"
+    ],
+    "table:signal_consents": [
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty"
     ]
   },
   "extensions": {
