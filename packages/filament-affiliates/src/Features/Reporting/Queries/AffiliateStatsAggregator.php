@@ -46,8 +46,8 @@ final class AffiliateStatsAggregator
         $activeStatus = AffiliateStatus::normalize(Active::class);
         $pendingStatus = AffiliateStatus::normalize(Pending::class);
 
-        $affiliateRow = $this->affiliateQuery($owner)
-            ->toBase()
+        $affiliateRow = (new Affiliate)->getConnection()->query()
+            ->fromSub($this->affiliateQuery($owner), 'affiliate_rows')
             ->selectRaw('COUNT(*) as total')
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as active', [$activeStatus])
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as pending', [$pendingStatus])
@@ -57,8 +57,8 @@ final class AffiliateStatsAggregator
         $paidConversion = PaidConversion::value();
         $approvedConversion = ApprovedConversion::value();
 
-        $conversionRows = $this->conversionQuery($owner)
-            ->toBase()
+        $conversionRows = (new AffiliateConversion)->getConnection()->query()
+            ->fromSub($this->conversionQuery($owner), 'conversion_rows')
             ->selectRaw('commission_currency as currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as total')
             ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN commission_minor ELSE 0 END), 0) as pending_commission', [$pendingConversion])
             ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN commission_minor ELSE 0 END), 0) as paid_commission', [$paidConversion])

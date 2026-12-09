@@ -80,9 +80,11 @@ final class SubscriptionDistributionWidget extends ChartWidget
                 SubscriptionStatus::Incomplete->value => 'Incomplete',
             ];
 
-            $grouped = $this->subscriptionQuery()
-                ->whereIn('chip_status', array_keys($statuses))
-                ->toBase()
+            $subscriptions = $this->subscriptionQuery()
+                ->whereIn('chip_status', array_keys($statuses));
+
+            $grouped = $subscriptions->getModel()->getConnection()->query()
+                ->fromSub($subscriptions, 'subscription_rows')
                 ->selectRaw('chip_status, COUNT(*) AS aggregate')
                 ->groupBy('chip_status')
                 ->pluck('aggregate', 'chip_status');

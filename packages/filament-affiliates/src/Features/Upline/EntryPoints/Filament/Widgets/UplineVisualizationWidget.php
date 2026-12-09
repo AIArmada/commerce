@@ -16,7 +16,6 @@ use AIArmada\FilamentAffiliates\Support\ConversionCountProjection;
 use AIArmada\FilamentAffiliates\Support\RankLabelProjection;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 final class UplineVisualizationWidget extends Widget
 {
@@ -67,10 +66,7 @@ final class UplineVisualizationWidget extends Widget
 
         if (! $this->affiliateId) {
             $roots = Affiliate::query()
-                ->when(
-                    OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
-                    fn ($query) => $query->forOwner($owner),
-                )
+                ->forOwner($owner)
                 ->whereNull('parent_affiliate_id')
                 ->where('status', AffiliateStatus::normalize(Active::class))
                 ->addSelect(['rank_name' => RankLabelProjection::query()])
@@ -82,10 +78,7 @@ final class UplineVisualizationWidget extends Widget
         }
 
         $affiliate = Affiliate::query()
-            ->when(
-                OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
-                fn ($query) => $query->forOwner($owner),
-            )
+            ->forOwner($owner)
             ->whereKey($this->affiliateId)
             ->addSelect(['rank_name' => RankLabelProjection::query()])
             ->withCount('children')->addSelect(['conversions_count' => ConversionCountProjection::query()])
@@ -108,16 +101,10 @@ final class UplineVisualizationWidget extends Widget
 
         return [
             'total_affiliates' => Affiliate::query()
-                ->when(
-                    OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
-                    fn ($query) => $query->forOwner($owner),
-                )
+                ->forOwner($owner)
                 ->count(),
             'active_affiliates' => Affiliate::query()
-                ->when(
-                    OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
-                    fn ($query) => $query->forOwner($owner),
-                )
+                ->forOwner($owner)
                 ->where('status', AffiliateStatus::normalize(Active::class))
                 ->count(),
             'max_depth' => $this->calculateMaxDepth(),
@@ -174,14 +161,11 @@ final class UplineVisualizationWidget extends Widget
             : null;
 
         $counted = Affiliate::query()
-            ->when(
-                OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
-                fn ($query) => $query->forOwner($owner),
-            )
+            ->forOwner($owner)
             ->whereHas('children')
             ->withCount('children');
 
-        $average = DB::query()->fromSub($counted->getQuery(), 'counted')->avg('children_count');
+        $average = $counted->getModel()->getConnection()->query()->fromSub($counted, 'counted')->avg('children_count');
 
         return round((float) $average, 1);
     }

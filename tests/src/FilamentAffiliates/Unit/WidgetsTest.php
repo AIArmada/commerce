@@ -8,6 +8,8 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Widgets\PayoutQueueWidget;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Widgets\UplineVisualizationWidget;
 use Illuminate\Support\Str;
@@ -106,4 +108,50 @@ it('UplineVisualizationWidget returns root affiliates when no affiliate_id', fun
 
     expect($data)->toBeArray()
         ->and(count($data))->toBeGreaterThanOrEqual(1);
+});
+
+it('UplineVisualizationWidget aggregates child counts within the current owner', function (): void {
+    config()->set('affiliates.owner.enabled', true);
+    config()->set('affiliates.owner.include_global', false);
+    config()->set('affiliates.owner.auto_assign_on_create', true);
+
+    $firstOwner = User::factory()->create();
+    $secondOwner = User::factory()->create();
+
+    $createNetwork = static function (User $owner, int $children): void {
+        OwnerContext::withOwner($owner, static function () use ($children): void {
+            $attributes = [
+                'status' => Active::class,
+                'commission_type' => 'percentage',
+                'commission_rate' => 500,
+                'currency' => 'USD',
+            ];
+
+            $parent = Affiliate::create([
+                ...$attributes,
+                'code' => 'PARENT-' . Str::uuid(),
+                'name' => 'Parent Affiliate',
+            ]);
+
+            for ($i = 0; $i < $children; $i++) {
+                Affiliate::create([
+                    ...$attributes,
+                    'code' => 'CHILD-' . Str::uuid(),
+                    'name' => 'Child Affiliate',
+                    'parent_affiliate_id' => $parent->getKey(),
+                ]);
+            }
+        });
+    };
+
+    $createNetwork($firstOwner, 2);
+    $createNetwork($secondOwner, 1);
+
+    $first = OwnerContext::withOwner($firstOwner, fn (): array => (new UplineVisualizationWidget)->getUplineStats());
+    $second = OwnerContext::withOwner($secondOwner, fn (): array => (new UplineVisualizationWidget)->getUplineStats());
+
+    expect($first['total_affiliates'])->toBe(3)
+        ->and($first['avg_children'])->toBe(2.0)
+        ->and($second['total_affiliates'])->toBe(2)
+        ->and($second['avg_children'])->toBe(1.0);
 });
