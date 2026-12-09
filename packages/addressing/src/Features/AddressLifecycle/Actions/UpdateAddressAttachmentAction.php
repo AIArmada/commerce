@@ -7,7 +7,6 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Actions;
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +18,7 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
     /** @param array{type: string, label?: string|null, is_primary: bool} $data */
     public function execute(string $pivotId, array $data): string
     {
-        return (new (ModelResolver::addressableClass()))->getConnection()->transaction(function () use ($pivotId, $data): string {
+        return (new Addressable)->getConnection()->transaction(function () use ($pivotId, $data): string {
             $candidate = $this->writablePivots()->whereKey($pivotId)->firstOrFail();
             $this->lockAddressable($candidate->address_id, $candidate->addressable_type, $candidate->addressable_id);
 
@@ -75,7 +74,7 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
 
     public function detach(string $pivotId): void
     {
-        (new (ModelResolver::addressableClass()))->getConnection()->transaction(function () use ($pivotId): void {
+        (new Addressable)->getConnection()->transaction(function () use ($pivotId): void {
             $candidate = $this->writablePivots()->whereKey($pivotId)->firstOrFail();
             $this->lockAddressable($candidate->address_id, $candidate->addressable_type, $candidate->addressable_id);
 
@@ -95,7 +94,7 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
 
     public function detachAll(string $addressableType, string $addressableId): void
     {
-        $pivotClass = ModelResolver::addressableClass();
+        $pivotClass = Addressable::class;
 
         (new $pivotClass)->getConnection()->transaction(function () use ($addressableType, $addressableId): void {
             AddressOwnerGuard::lockAddressableForWrite($addressableType, $addressableId);
@@ -116,7 +115,7 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
 
     public function attach(string $addressId, string $addressableType, string $addressableId, string $type = 'primary', bool $isPrimary = false, ?string $label = null): string
     {
-        $pivotClass = ModelResolver::addressableClass();
+        $pivotClass = Addressable::class;
 
         return (new $pivotClass)->getConnection()->transaction(function () use ($pivotClass, $addressId, $addressableType, $addressableId, $type, $isPrimary, $label): string {
             $this->lockAddressable($addressId, $addressableType, $addressableId);
@@ -181,7 +180,7 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
 
     public function setPrimary(string $addressId, string $addressableType, string $addressableId, string $type = 'primary'): string
     {
-        $pivotClass = ModelResolver::addressableClass();
+        $pivotClass = Addressable::class;
 
         return (new $pivotClass)->getConnection()->transaction(function () use ($addressId, $addressableType, $addressableId, $type): string {
             $this->lockAddressable($addressId, $addressableType, $addressableId);
@@ -223,7 +222,7 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
     /** @return Builder<Addressable> */
     private function writablePivots(): Builder
     {
-        return ModelResolver::addressableClass()::query()->forOwner()
+        return Addressable::query()->forOwner()
             ->whereHas('address', static fn ($query) => $query->forOwner());
     }
 

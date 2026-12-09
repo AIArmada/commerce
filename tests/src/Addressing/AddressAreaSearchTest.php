@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Addressing\Contracts\AddressAreaSearch;
-use AIArmada\Addressing\Data\AddressAreaMatchData;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
@@ -298,24 +297,4 @@ it('resolves full Argentine CPA codes through their base code', function (): voi
 
     expect(array_column($action->execute(query: 'Comuna 10', countryCode: 'AR', postalCode: 'C1406DOB'), 'name'))
         ->toContain('Comuna 10');
-});
-
-it('respects the configured area subclass and its global scopes', function (): void {
-    $scopedArea = new class extends AddressArea
-    {
-        protected static function booted(): void
-        {
-            parent::booted();
-
-            static::addGlobalScope('test-hide-district', fn ($query) => $query->where('name', '!=', 'Johor Bahru'));
-        }
-    };
-
-    config()->set('addressing.models.area', $scopedArea::class);
-
-    $results = app(AddressAreaSearch::class)->execute(query: 'Johor', countryCode: 'MY');
-
-    expect(array_column($results, 'name'))->toContain('Johor')
-        ->not->toContain('Johor Bahru')
-        ->and($results[0])->toBeInstanceOf(AddressAreaMatchData::class);
 });

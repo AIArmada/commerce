@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\AddressLifecycle\Actions;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressDeletionCleanup;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressSnapshot;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
-use AIArmada\Addressing\Support\ModelResolver;
 use RuntimeException;
 
 final readonly class DeleteAddressReferencesAction implements AddressDeletionCleanup
 {
     public function execute(string $addressId): void
     {
-        $addressClass = ModelResolver::addressClass();
+        $addressClass = Address::class;
 
         (new $addressClass)->getConnection()->transaction(function () use ($addressId): void {
             $address = AddressOwnerGuard::lockAddressForWrite($addressId);
@@ -31,7 +31,7 @@ final readonly class DeleteAddressReferencesAction implements AddressDeletionCle
                 }
             }
 
-            AddressSnapshot::configuredClass()::query()->forOwner()->where('address_id', $addressId)->update(['address_id' => null]);
+            AddressSnapshot::query()->forOwner()->where('address_id', $addressId)->update(['address_id' => null]);
         });
     }
 }

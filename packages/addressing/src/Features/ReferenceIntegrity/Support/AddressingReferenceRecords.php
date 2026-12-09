@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Features\ReferenceIntegrity\Support;
 
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaRole;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
+use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
 use Generator;
 use Illuminate\Database\Connection;
@@ -20,18 +28,18 @@ final class AddressingReferenceRecords
 {
     public function connection(): Connection
     {
-        $countryClass = ModelResolver::countryClass();
+        $countryClass = AddressCountry::class;
         $connection = (new $countryClass)->getConnection();
         $modelClasses = [
-            ModelResolver::stateClass(),
-            ModelResolver::cityClass(),
-            ModelResolver::areaClass(),
-            ModelResolver::areaNameClass(),
-            ModelResolver::areaRoleClass(),
-            ModelResolver::areaRelationshipClass(),
-            ModelResolver::areaStateLinkClass(),
-            ModelResolver::postalCodeClass(),
-            ModelResolver::areaPostalCodeClass(),
+            State::class,
+            City::class,
+            AddressArea::class,
+            AddressAreaName::class,
+            AddressAreaRole::class,
+            AddressAreaRelationship::class,
+            AddressAreaStateLink::class,
+            PostalCode::class,
+            AddressAreaPostalCode::class,
         ];
 
         foreach ($modelClasses as $modelClass) {
@@ -71,7 +79,7 @@ final class AddressingReferenceRecords
     {
         switch ($type) {
             case 'countries':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('countries') . ' as c')
+                $query = $this->connection()->table('countries' . ' as c')
                     ->select(['c.iso2', 'c.iso3', 'c.numeric_code', 'c.name', 'c.phone_code', 'c.native', 'c.capital', 'c.region', 'c.subregion', 'c.tld', 'c.latitude', 'c.longitude', 'c.emoji', 'c.emojiU', 'c.translations']);
                 foreach ($this->chunked($query, 'c.id') as $row) {
                     $code = (string) $row->iso2;
@@ -97,8 +105,8 @@ final class AddressingReferenceRecords
                 return;
 
             case 'states':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('states') . ' as s')
-                    ->leftJoin(AddressingTableResolver::resolve('countries') . ' as c', 'c.id', '=', 's.country_id')
+                $query = $this->connection()->table('states' . ' as s')
+                    ->leftJoin('countries' . ' as c', 'c.id', '=', 's.country_id')
                     ->select(['s.country_id', 'c.id as resolved_country_id', 'c.iso2 as country_code', 's.code', 's.name', 's.latitude', 's.longitude']);
                 foreach ($this->chunked($query, 's.id') as $row) {
                     $this->assertReference($row->country_id ?? null, $row->resolved_country_id ?? null, 'state country');
@@ -116,9 +124,9 @@ final class AddressingReferenceRecords
                 return;
 
             case 'cities':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('cities') . ' as ci')
-                    ->leftJoin(AddressingTableResolver::resolve('countries') . ' as c', 'c.id', '=', 'ci.country_id')
-                    ->leftJoin(AddressingTableResolver::resolve('states') . ' as s', 's.id', '=', 'ci.state_id')
+                $query = $this->connection()->table('cities' . ' as ci')
+                    ->leftJoin('countries' . ' as c', 'c.id', '=', 'ci.country_id')
+                    ->leftJoin('states' . ' as s', 's.id', '=', 'ci.state_id')
                     ->select(['c.iso2 as country_code', 'c.id as resolved_country_id', 'ci.country_id', 'ci.state_id', 's.id as resolved_state_id', 's.code as state_code', 's.name as state_name', 'ci.name', 'ci.latitude', 'ci.longitude']);
                 foreach ($this->chunked($query, 'ci.id') as $row) {
                     $this->assertReference($row->country_id, $row->resolved_country_id, 'city country');
@@ -137,9 +145,9 @@ final class AddressingReferenceRecords
                 return;
 
             case 'areas':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('areas') . ' as a')
-                    ->leftJoin(AddressingTableResolver::resolve('countries') . ' as c', 'c.id', '=', 'a.country_id')
-                    ->leftJoin(AddressingTableResolver::resolve('areas') . ' as p', 'p.id', '=', 'a.parent_id')
+                $query = $this->connection()->table('address_areas' . ' as a')
+                    ->leftJoin('countries' . ' as c', 'c.id', '=', 'a.country_id')
+                    ->leftJoin('address_areas' . ' as p', 'p.id', '=', 'a.parent_id')
                     ->select(['a.parent_id', 'p.id as resolved_parent_id', 'a.country_id', 'c.id as resolved_country_id', 'c.iso2 as resolved_country_code', 'a.country_code', 'a.source', 'a.source_id', 'a.type', 'a.level', 'a.name', 'a.native_name', 'a.code', 'a.is_active', 'a.latitude', 'a.longitude', 'p.country_code as parent_country_code', 'p.source as parent_source', 'p.source_id as parent_source_id']);
                 foreach ($this->chunked($query, 'a.id') as $row) {
                     $this->assertOptionalReference($row->parent_id, $row->resolved_parent_id, 'area parent');
@@ -170,8 +178,8 @@ final class AddressingReferenceRecords
                 return;
 
             case 'area_names':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('area_names') . ' as n')
-                    ->leftJoin(AddressingTableResolver::resolve('areas') . ' as a', 'a.id', '=', 'n.address_area_id')
+                $query = $this->connection()->table('address_area_names' . ' as n')
+                    ->leftJoin('address_areas' . ' as a', 'a.id', '=', 'n.address_area_id')
                     ->select(['n.address_area_id', 'a.id as resolved_area_id', 'a.country_code', 'a.source', 'a.source_id', 'n.name', 'n.source as name_source', 'n.name_type', 'n.is_preferred']);
                 foreach ($this->chunked($query, 'n.id') as $row) {
                     $this->assertReference($row->address_area_id, $row->resolved_area_id, 'area name');
@@ -188,8 +196,8 @@ final class AddressingReferenceRecords
                 return;
 
             case 'area_roles':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('area_roles') . ' as r')
-                    ->leftJoin(AddressingTableResolver::resolve('areas') . ' as a', 'a.id', '=', 'r.address_area_id')
+                $query = $this->connection()->table('address_area_roles' . ' as r')
+                    ->leftJoin('address_areas' . ' as a', 'a.id', '=', 'r.address_area_id')
                     ->select(['r.address_area_id', 'a.id as resolved_area_id', 'a.country_code', 'a.source', 'a.source_id', 'r.role', 'r.source as role_source', 'r.country_code as role_country_code', 'r.is_primary']);
                 foreach ($this->chunked($query, 'r.id') as $row) {
                     $this->assertReference($row->address_area_id, $row->resolved_area_id, 'area role');
@@ -211,9 +219,9 @@ final class AddressingReferenceRecords
                 return;
 
             case 'area_relationships':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('area_relationships') . ' as rel')
-                    ->leftJoin(AddressingTableResolver::resolve('areas') . ' as p', 'p.id', '=', 'rel.parent_address_area_id')
-                    ->leftJoin(AddressingTableResolver::resolve('areas') . ' as c', 'c.id', '=', 'rel.child_address_area_id')
+                $query = $this->connection()->table('address_area_relationships' . ' as rel')
+                    ->leftJoin('address_areas' . ' as p', 'p.id', '=', 'rel.parent_address_area_id')
+                    ->leftJoin('address_areas' . ' as c', 'c.id', '=', 'rel.child_address_area_id')
                     ->select(['rel.parent_address_area_id', 'p.id as resolved_parent_id', 'rel.child_address_area_id', 'c.id as resolved_child_id', 'p.country_code as parent_country_code', 'p.source as parent_source', 'p.source_id as parent_source_id', 'c.country_code as child_country_code', 'c.source as child_source', 'c.source_id as child_source_id', 'rel.relationship_type', 'rel.hierarchy_type', 'rel.source', 'rel.valid_from', 'rel.valid_until']);
                 foreach ($this->chunked($query, 'rel.id') as $row) {
                     $this->assertReference($row->parent_address_area_id, $row->resolved_parent_id, 'relationship parent area');
@@ -234,10 +242,10 @@ final class AddressingReferenceRecords
                 return;
 
             case 'area_state_links':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('area_state_links') . ' as l')
-                    ->leftJoin(AddressingTableResolver::resolve('areas') . ' as a', 'a.id', '=', 'l.address_area_id')
-                    ->leftJoin(AddressingTableResolver::resolve('states') . ' as s', 's.id', '=', 'l.state_id')
-                    ->leftJoin(AddressingTableResolver::resolve('countries') . ' as c', 'c.id', '=', 's.country_id')
+                $query = $this->connection()->table('address_area_state_links' . ' as l')
+                    ->leftJoin('address_areas' . ' as a', 'a.id', '=', 'l.address_area_id')
+                    ->leftJoin('states' . ' as s', 's.id', '=', 'l.state_id')
+                    ->leftJoin('countries' . ' as c', 'c.id', '=', 's.country_id')
                     ->select(['l.address_area_id', 'a.id as resolved_area_id', 'l.state_id', 's.id as resolved_state_id', 's.country_id as state_country_id', 'c.id as resolved_country_id', 'a.country_code as area_country', 'a.source as area_source', 'a.source_id as area_source_id', 'c.iso2 as state_country', 's.code as state_code', 's.name as state_name', 'l.hierarchy_type']);
                 foreach ($this->chunked($query, 'l.id') as $row) {
                     $this->assertReference($row->address_area_id, $row->resolved_area_id, 'state link area');
@@ -255,7 +263,7 @@ final class AddressingReferenceRecords
                 return;
 
             case 'postal_codes':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('postal_codes') . ' as pc')
+                $query = $this->connection()->table('postal_codes' . ' as pc')
                     ->select(['pc.country_code', 'pc.code', 'pc.is_active']);
                 foreach ($this->chunked($query, 'pc.id') as $row) {
                     $country = (string) $row->country_code;
@@ -265,9 +273,9 @@ final class AddressingReferenceRecords
                 return;
 
             case 'area_postal_codes':
-                $query = $this->connection()->table(AddressingTableResolver::resolve('area_postal_codes') . ' as ap')
-                    ->leftJoin(AddressingTableResolver::resolve('areas') . ' as a', 'a.id', '=', 'ap.address_area_id')
-                    ->leftJoin(AddressingTableResolver::resolve('postal_codes') . ' as pc', 'pc.id', '=', 'ap.postal_code_id')
+                $query = $this->connection()->table('address_area_postal_codes' . ' as ap')
+                    ->leftJoin('address_areas' . ' as a', 'a.id', '=', 'ap.address_area_id')
+                    ->leftJoin('postal_codes' . ' as pc', 'pc.id', '=', 'ap.postal_code_id')
                     ->select(['ap.address_area_id', 'a.id as resolved_area_id', 'ap.postal_code_id', 'pc.id as resolved_postal_id', 'a.country_code as area_country', 'a.source as area_source', 'a.source_id as area_source_id', 'pc.country_code as postal_country', 'pc.code as postal_code', 'ap.source', 'ap.source_id', 'ap.relationship_type', 'ap.is_primary']);
                 foreach ($this->chunked($query, 'ap.id') as $row) {
                     $this->assertReference($row->address_area_id, $row->resolved_area_id, 'postcode area');
@@ -293,8 +301,8 @@ final class AddressingReferenceRecords
 
             case 'country_currency_links':
                 $currencyCodes = array_flip(app(ReferenceDataApi::class)->currencyIdsByCode());
-                $query = $this->connection()->table(AddressingTableResolver::resolve('country_currency_links') . ' as l')
-                    ->leftJoin(AddressingTableResolver::resolve('countries') . ' as c', 'c.id', '=', 'l.country_id')
+                $query = $this->connection()->table('country_currency_links' . ' as l')
+                    ->leftJoin('countries' . ' as c', 'c.id', '=', 'l.country_id')
                     ->select(['l.country_id', 'c.id as resolved_country_id', 'l.currency_id', 'c.iso2 as country_code']);
                 foreach ($this->chunked($query, 'l.id') as $row) {
                     $this->assertReference($row->country_id, $row->resolved_country_id, 'currency link country');
@@ -308,8 +316,8 @@ final class AddressingReferenceRecords
 
             case 'country_timezone_links':
                 $timezoneNames = array_flip(app(ReferenceDataApi::class)->timezoneIdsByName());
-                $query = $this->connection()->table(AddressingTableResolver::resolve('country_timezone_links') . ' as l')
-                    ->leftJoin(AddressingTableResolver::resolve('countries') . ' as c', 'c.id', '=', 'l.country_id')
+                $query = $this->connection()->table('country_timezone_links' . ' as l')
+                    ->leftJoin('countries' . ' as c', 'c.id', '=', 'l.country_id')
                     ->select(['l.country_id', 'c.id as resolved_country_id', 'l.timezone_id', 'c.iso2 as country_code']);
                 foreach ($this->chunked($query, 'l.id') as $row) {
                     $this->assertReference($row->country_id, $row->resolved_country_id, 'timezone link country');

@@ -93,7 +93,7 @@ it('falls back to all states for provider-less countries', function (): void {
         ->and($resolver->stateOptionsQuery('XX'))->toBeNull();
 });
 
-it('respects the configured state subclass and its global scopes', function (): void {
+it('returns GB state options from the canonical State model', function (): void {
     $country = $this->seedCountry('GB');
 
     $states = array_values(array_filter(
@@ -104,24 +104,12 @@ it('respects the configured state subclass and its global scopes', function (): 
     app(StateDatasetSeeder::class)->execute($states);
     app(CountryStateSeeder::class)->execute((string) $country->getKey(), app(UnitedKingdomGeographyProvider::class)->stateSeedData());
 
-    $scopedState = new class extends State
-    {
-        protected static function booted(): void
-        {
-            parent::booted();
-
-            static::addGlobalScope('test-hide-england', fn ($query) => $query->where('code', '!=', 'ENG'));
-        }
-    };
-
-    config()->set('addressing.models.state', $scopedState::class);
-
     $resolver = app(CountryAddressProfileResolver::class);
     $query = $resolver->stateOptionsQuery('GB');
 
     expect($query)->not->toBeNull()
-        ->and($query->pluck('code')->all())->toEqualCanonicalizing(['NIR', 'SCT', 'WLS'])
-        ->and($query->first())->toBeInstanceOf($scopedState::class);
+        ->and($query->pluck('code')->all())->toEqualCanonicalizing(['ENG', 'NIR', 'SCT', 'WLS'])
+        ->and($query->first())->toBeInstanceOf(State::class);
 });
 
 it('excludes mapping area codes and stringifies numeric state keys', function (): void {

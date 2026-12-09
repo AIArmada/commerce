@@ -10,6 +10,9 @@ use AIArmada\Addressing\Contracts\CountryHierarchyProvider;
 use AIArmada\Addressing\Data\AddressHierarchyDefinition;
 use AIArmada\Addressing\Data\AddressLevelDefinition;
 use AIArmada\Addressing\Features\Geography\Api\AreaStateLookup;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
@@ -36,7 +39,7 @@ final class CountryAddressProfileResolver
             return $this->resolveProfile($country);
         }
 
-        $countryClass = ModelResolver::countryClass();
+        $countryClass = AddressCountry::class;
         $scopeKey = $cacheKey . '|' . serialize(config('addressing.geography.providers', []));
         $profile = RequestCache::remember(
             self::CACHE_BUCKET,
@@ -52,7 +55,7 @@ final class CountryAddressProfileResolver
     {
         $resolvedCountry = $this->countryResolver->resolve($country);
 
-        if (! $resolvedCountry instanceof (ModelResolver::countryClass())) {
+        if (! $resolvedCountry instanceof AddressCountry) {
             return null;
         }
 
@@ -142,7 +145,7 @@ final class CountryAddressProfileResolver
      * State options query for the provider's state-kind roots.
      *
      * Returns null when the country cannot be resolved. Otherwise returns a
-     * ModelResolver-aware State query scoped to the country and, when the
+     * State query scoped to the country and, when the
      * provider defines state-kind roots, to those codes. Provider-less
      * countries fall back to all states.
      *
@@ -152,11 +155,11 @@ final class CountryAddressProfileResolver
     {
         $resolved = $this->countryResolver->resolve($country);
 
-        if (! $resolved instanceof (ModelResolver::countryClass())) {
+        if (! $resolved instanceof AddressCountry) {
             return null;
         }
 
-        $stateClass = ModelResolver::stateClass();
+        $stateClass = State::class;
         $query = $stateClass::query()
             ->where('country_id', $resolved->getKey())
             ->orderBy('name');
@@ -624,7 +627,7 @@ final class CountryAddressProfileResolver
             return false;
         }
 
-        $areaClass = ModelResolver::areaClass();
+        $areaClass = AddressArea::class;
         $areaTypes = self::areaTypesForLevel($definition['level']);
         $areaLevels = self::areaLevelsForLevel($definition['level']);
         $hierarchyType = self::hierarchyType($definition['hierarchy'], $definition['level']);
@@ -655,8 +658,8 @@ final class CountryAddressProfileResolver
             return false;
         }
 
-        $areaClass = ModelResolver::areaClass();
-        $pivot = AddressingTableResolver::resolve('area_relationships');
+        $areaClass = AddressArea::class;
+        $pivot = 'address_area_relationships';
         $areaTypes = self::areaTypesForLevel($definition['level']);
         $areaLevels = self::areaLevelsForLevel($definition['level']);
         $hierarchyType = self::hierarchyType($definition['hierarchy'], $definition['level']);
@@ -673,7 +676,7 @@ final class CountryAddressProfileResolver
 
         return $query
             ->whereExists(function (QueryBuilder $exists) use ($pivot, $keyName, $hierarchyType, $stateAreaId, $ancestorTypes, $ancestorLevels, $ancestorHierarchyType): void {
-                $ancestorClass = ModelResolver::areaClass();
+                $ancestorClass = AddressArea::class;
 
                 $exists->selectRaw('1')
                     ->from($pivot)
@@ -793,7 +796,7 @@ final class CountryAddressProfileResolver
      */
     private function scopeTypes(array $definition, string $parentId): array
     {
-        $areaClass = ModelResolver::areaClass();
+        $areaClass = AddressArea::class;
         $areaTypes = self::areaTypesForLevel($definition['level']);
         $areaLevels = self::areaLevelsForLevel($definition['level']);
         $hierarchyType = self::hierarchyType($definition['hierarchy'], $definition['level']);
@@ -855,7 +858,7 @@ final class CountryAddressProfileResolver
 
     private function stateCode(string $stateId): ?string
     {
-        $stateClass = ModelResolver::stateClass();
+        $stateClass = State::class;
         $model = new $stateClass;
         $code = RequestCache::remember(
             self::CACHE_BUCKET,
@@ -873,7 +876,7 @@ final class CountryAddressProfileResolver
 
     private function cacheKey(mixed $country): ?string
     {
-        if ($country instanceof (ModelResolver::countryClass())) {
+        if ($country instanceof AddressCountry) {
             return 'id:' . (string) $country->getKey();
         }
 

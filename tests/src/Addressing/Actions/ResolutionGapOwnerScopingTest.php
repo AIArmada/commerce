@@ -16,8 +16,6 @@ use AIArmada\Addressing\Features\ResolutionGaps\Actions\ExportResolutionGapAlias
 use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
 use AIArmada\Addressing\Support\ArrayAddressAreaSource;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
-use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Artisan;
@@ -70,19 +68,6 @@ final class GapScopingFakeGeographyProvider implements CountryAddressAreaMetadat
     public function areaRelationships(): array
     {
         return [];
-    }
-}
-
-final class FixedOwnerResolutionGap extends ResolutionGap
-{
-    public static ?string $ownerId = null;
-
-    public static function ownerScopeConfig(): OwnerScopeConfig
-    {
-        return new OwnerScopeConfig(
-            enabled: true,
-            owner: self::$ownerId !== null ? new RecordReference(User::class, self::$ownerId) : null,
-        );
     }
 }
 
@@ -248,23 +233,4 @@ it('dedupes global gaps when owner scoping is disabled', function (): void {
         ->and($first->fresh()?->owner_type)->toBeNull()
         ->and((int) $first->fresh()?->hits)->toBe(2)
         ->and(ResolutionGap::query()->count())->toBe(1);
-});
-
-it('uses a configured fixed owner for dedupe, scope, and insert', function (): void {
-    $owner = User::factory()->create();
-    FixedOwnerResolutionGap::$ownerId = (string) $owner->getKey();
-    config()->set('addressing.models.resolution_gap', FixedOwnerResolutionGap::class);
-
-    try {
-        $first = app(ResolutionGapReporter::class)->report('google-picker', 'MY', 'postal_locality', 'Fixed Owner');
-        $second = app(ResolutionGapReporter::class)->report('google-picker', 'MY', 'postal_locality', 'Fixed Owner');
-        $gap = FixedOwnerResolutionGap::query()->findOrFail($first);
-
-        expect($second)->toBe($first)
-            ->and($gap->owner_type)->toBe($owner->getMorphClass())
-            ->and((string) $gap->owner_id)->toBe((string) $owner->getKey())
-            ->and((int) $gap->hits)->toBe(2);
-    } finally {
-        FixedOwnerResolutionGap::$ownerId = null;
-    }
 });

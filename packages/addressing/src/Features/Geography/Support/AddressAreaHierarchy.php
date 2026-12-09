@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Support;
 
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use Illuminate\Support\Collection;
 
@@ -24,7 +23,7 @@ final class AddressAreaHierarchy
             return [];
         }
 
-        $query = ModelResolver::areaClass()::query()
+        $query = AddressArea::query()
             ->where('country_id', $countryId)
             ->orderBy('name');
 
@@ -114,7 +113,7 @@ final class AddressAreaHierarchy
             if (array_key_exists($currentId, $parentById)) {
                 $nextId = $parentById[$currentId];
             } else {
-                $nextId = ModelResolver::areaClass()::query()->select(['id', 'parent_id'])->find($currentId)?->parent_id;
+                $nextId = AddressArea::query()->select(['id', 'parent_id'])->find($currentId)?->parent_id;
                 $nextId = $nextId !== null ? (string) $nextId : null;
             }
 
@@ -163,7 +162,7 @@ final class AddressAreaHierarchy
                 return false;
             }
 
-            $current = ModelResolver::areaClass()::query()
+            $current = AddressArea::query()
                 ->select(['id', 'parent_id'])
                 ->find($parentId);
 

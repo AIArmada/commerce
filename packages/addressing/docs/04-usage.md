@@ -117,8 +117,7 @@ $resolver = app(CountryAddressProfileResolver::class);
 // for LT. Lower-tier rows stay in the database for City references.
 $codes = $resolver->stateSelectionCodes('GB');
 
-// ModelResolver-aware query scoped to the country and, when applicable,
-// to those codes.
+// Query scoped to the country and, when applicable, to those codes.
 $options = $resolver->stateOptionsQuery('GB')?->pluck('name', 'id')->all() ?? [];
 ```
 
@@ -551,8 +550,8 @@ $areas = app(AddressAreaSearch::class)->execute(
 ~~~
 
 Search supports canonical names, aliases, place type, address role, parent
-area and postcode filters. It queries the configured `addressing.models.area`
-subclass through `ModelResolver`, so custom global scopes apply. Results are a list of immutable `AddressAreaMatchData` values; use `id` to select an area and `name` to display it.
+area and postcode filters. It queries the canonical `AddressArea` model.
+Results are a list of immutable `AddressAreaMatchData` values; use `id` to select an area and `name` to display it.
 
 For incomplete external place-provider results, use the package hierarchy
 resolver to locate a named area below a known state root and recover its typed
@@ -799,7 +798,7 @@ $postcodeId = app(PostalCodeWriter::class)->execute([
         ],
     ],
 ]);
-$postcode = \AIArmada\Addressing\Support\ModelResolver::postalCodeClass()::query()->findOrFail($postcodeId);
+$postcode = \AIArmada\Addressing\Features\PostalCodes\Models\PostalCode::query()->findOrFail($postcodeId);
 ```
 
 For grouped import rows, `PostalCodeAdminImporter` returns the persisted postcode ID and accepts one postcode
@@ -868,7 +867,7 @@ $areaId = app(AddressAreaWriter::class)->handle([
     'type' => 'mukim',
     'name' => 'Mukim Baru',
 ]);
-$area = \AIArmada\Addressing\Support\ModelResolver::areaClass()::query()->findOrFail($areaId);
+$area = \AIArmada\Addressing\Features\Geography\Models\AddressArea::query()->findOrFail($areaId);
 
 // Pass an existing record ID as the second argument to update it.
 ```
@@ -982,10 +981,9 @@ owner columns abandons the cache and runs a fresh scoped query instead of
 trusting a null-looking tuple; full eager loads still hit the cache with no
 query.
 
-Assignment visibility follows the parent address through the configured
-`address` relation, so custom address tables, keys, and extra visibility
-scopes apply. Deleting a reference area still clears its assignments
-cross-owner by design.
+Assignment visibility follows the parent address through the `address`
+relation to the canonical `Address` model. Deleting a reference area still
+clears its assignments cross-owner by design.
 
 The customers package uses the shared `addresses()` relation for checkout
 hydration and typed billing/shipping defaults. Attach and resolve addresses

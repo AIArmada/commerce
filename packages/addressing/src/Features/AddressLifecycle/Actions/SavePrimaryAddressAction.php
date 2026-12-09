@@ -9,7 +9,6 @@ use AIArmada\Addressing\Contracts\AddressWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -92,8 +91,8 @@ final readonly class SavePrimaryAddressAction
         }
 
         $subject = new $subjectClass;
-        $address = new (ModelResolver::addressClass());
-        $pivot = new (ModelResolver::addressableClass());
+        $address = new Address;
+        $pivot = new Addressable;
         $connection = $address->getConnection();
 
         if ($subject->getMorphClass() !== $subjectType || $subject->getConnection() !== $connection || $pivot->getConnection() !== $connection) {
@@ -114,7 +113,7 @@ final readonly class SavePrimaryAddressAction
     /** @return Builder<Addressable> */
     private function primaryAttachments(string $subjectType, string $subjectId, ?string $type): Builder
     {
-        return ModelResolver::addressableClass()::query()
+        return Addressable::query()
             ->forOwner()
             ->where('addressable_type', $subjectType)
             ->where('addressable_id', $subjectId)
@@ -126,7 +125,7 @@ final readonly class SavePrimaryAddressAction
     /** @return Builder<Addressable> */
     private function otherAttachments(Address $address, Addressable $pivot): Builder
     {
-        return (new (ModelResolver::addressableClass()))->newQueryWithoutScopes()
+        return (new Addressable)->newQueryWithoutScopes()
             ->where('address_id', $address->getKey())
             ->whereKeyNot($pivot->getKey());
     }

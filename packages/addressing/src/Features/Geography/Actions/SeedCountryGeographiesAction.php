@@ -10,10 +10,10 @@ use AIArmada\Addressing\Contracts\CountryGeographyProvider;
 use AIArmada\Addressing\Contracts\CountryGeographySeeder;
 use AIArmada\Addressing\Contracts\CountryHierarchyProvider;
 use AIArmada\Addressing\Contracts\CountryStateSeeder;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionInterface;
@@ -62,7 +62,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
                 continue;
             }
 
-            $country = ModelResolver::countryClass()::query()->where('iso2', $providerCode)->first();
+            $country = AddressCountry::query()->where('iso2', $providerCode)->first();
 
             if (! $country instanceof AddressCountry) {
                 throw new InvalidArgumentException(sprintf(
@@ -133,7 +133,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
     private function syncAreaMetadata(AddressCountry $country, CountryAddressAreaMetadataProvider $provider, string $providerKey, ?callable $progress = null): void
     {
         $this->connection()->transaction(function () use ($country, $provider, $providerKey, $progress): void {
-            $providerAreas = ModelResolver::areaClass()::query()
+            $providerAreas = AddressArea::query()
                 ->where('country_id', $country->getKey())
                 ->where('metadata->provider', $providerKey)
                 ->lockForUpdate()
@@ -171,7 +171,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
                     ];
                 }
             }
-            $this->syncSourceRows(AddressingTableResolver::resolve('area_roles'), $providerKey, $roles, ['address_area_id', 'role', 'country_code'], ['is_primary'], (string) $country->getKey(), $providerKey, 'address_area_id');
+            $this->syncSourceRows('address_area_roles', $providerKey, $roles, ['address_area_id', 'role', 'country_code'], ['is_primary'], (string) $country->getKey(), $providerKey, 'address_area_id');
 
             $namesBySource = $provider->areaNames();
             $namesTotal = count($namesBySource);
@@ -201,7 +201,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
                     ];
                 }
             }
-            $this->syncSourceRows(AddressingTableResolver::resolve('area_names'), $providerKey, $names, ['address_area_id', 'name', 'name_type'], ['is_preferred'], (string) $country->getKey(), $providerKey, 'address_area_id');
+            $this->syncSourceRows('address_area_names', $providerKey, $names, ['address_area_id', 'name', 'name_type'], ['is_preferred'], (string) $country->getKey(), $providerKey, 'address_area_id');
 
             $relationshipsBySource = $provider->areaRelationships();
             $relationshipsTotal = count($relationshipsBySource);
@@ -237,7 +237,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
                     ];
                 }
             }
-            $this->syncSourceRows(AddressingTableResolver::resolve('area_relationships'), $providerKey, $relationships, ['parent_address_area_id', 'child_address_area_id', 'relationship_type', 'hierarchy_type'], [], (string) $country->getKey(), $providerKey, 'child_address_area_id');
+            $this->syncSourceRows('address_area_relationships', $providerKey, $relationships, ['parent_address_area_id', 'child_address_area_id', 'relationship_type', 'hierarchy_type'], [], (string) $country->getKey(), $providerKey, 'child_address_area_id');
         });
     }
 
@@ -248,7 +248,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
      */
     private function syncSourceRows(string $table, string $source, array $desired, array $keyFields, array $mutableFields, string $countryId, string $providerKey, string $scopeField): void
     {
-        $areaIds = ModelResolver::areaClass()::query()
+        $areaIds = AddressArea::query()
             ->where('country_id', $countryId)
             ->where('metadata->provider', $providerKey)
             ->select('id');
@@ -324,7 +324,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
      */
     private function linkStateAreas(AddressCountry $country, array $mappings, string $providerKey, ?callable $progress = null): void
     {
-        $stateClass = ModelResolver::stateClass();
+        $stateClass = State::class;
 
         $this->connection()->transaction(function () use ($country, $mappings, $providerKey, $stateClass, $progress): void {
             $mappingsTotal = count($mappings);
@@ -343,7 +343,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
                     ->where('code', (string) $stateCode)
                     ->firstOrFail();
 
-                $area = ModelResolver::areaClass()::query()
+                $area = AddressArea::query()
                     ->where('country_id', $country->getKey())
                     ->where('source', $mapping['source'])
                     ->where('level', $mapping['area_level'])
@@ -363,9 +363,9 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
                 }
             }
 
-            $table = AddressingTableResolver::resolve('area_state_links');
+            $table = 'address_area_state_links';
             $existing = $this->connection()->table($table)
-                ->whereIn('address_area_id', ModelResolver::areaClass()::query()->where('country_id', $country->getKey())->select('id'))
+                ->whereIn('address_area_id', AddressArea::query()->where('country_id', $country->getKey())->select('id'))
                 ->where('metadata->provider', $providerKey)
                 ->lockForUpdate()
                 ->get();
@@ -410,6 +410,6 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
 
     private function connection(): ConnectionInterface
     {
-        return ModelResolver::countryClass()::query()->getConnection();
+        return AddressCountry::query()->getConnection();
     }
 }

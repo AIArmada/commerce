@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\AddressLifecycle\Support;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -21,7 +21,7 @@ final class AddressOwnerGuard
 {
     public static function applyToRelation(MorphToMany $relation): MorphToMany
     {
-        $config = ModelResolver::addressableClass()::ownerScopeConfig();
+        $config = Addressable::ownerScopeConfig();
 
         if (! $config->enabled) {
             return $relation;
@@ -31,7 +31,7 @@ final class AddressOwnerGuard
 
         OwnerContext::assertResolvedOrExplicitGlobal(
             $owner,
-            sprintf('%s requires an owner context or explicit global context.', ModelResolver::addressClass()),
+            sprintf('%s requires an owner context or explicit global context.', Address::class),
         );
 
         OwnerQuery::applyToQueryBuilder(
@@ -47,13 +47,13 @@ final class AddressOwnerGuard
 
     public static function assertAddressIsWritable(mixed $addressId): void
     {
-        self::findWritableAddress($addressId, ModelResolver::addressClass(), false);
+        self::findWritableAddress($addressId, Address::class, false);
     }
 
     /** @param class-string<Address>|null $modelClass */
     public static function lockAddressForWrite(string $addressId, ?string $modelClass = null): Address
     {
-        return self::findWritableAddress($addressId, $modelClass ?? ModelResolver::addressClass(), true);
+        return self::findWritableAddress($addressId, $modelClass ?? Address::class, true);
     }
 
     /** @param class-string<Address> $modelClass */
@@ -99,7 +99,7 @@ final class AddressOwnerGuard
 
     public static function assertAddressableIsWritable(mixed $addressableType, mixed $addressableId): void
     {
-        if (! ModelResolver::addressableClass()::ownerScopeConfig()->enabled) {
+        if (! Addressable::ownerScopeConfig()->enabled) {
             return;
         }
 

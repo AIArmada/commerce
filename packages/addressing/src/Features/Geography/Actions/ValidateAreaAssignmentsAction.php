@@ -11,7 +11,6 @@ use AIArmada\Addressing\Features\Geography\Api\AreaReferenceReader;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -57,7 +56,7 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
         }
 
         $areaIds = array_values(array_unique($selectedAssignments));
-        $areas = ModelResolver::areaClass()::query()
+        $areas = AddressArea::query()
             ->whereIn('id', $areaIds)
             ->where('country_code', $countryCode)
             ->where('is_active', true)
@@ -166,7 +165,7 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
     {
         $countryCode = mb_strtoupper(mb_trim((string) $countryCode));
 
-        $usable = ModelResolver::areaClass()::query()
+        $usable = AddressArea::query()
             ->whereIn('id', array_values($assignments))
             ->where('country_code', $countryCode)
             ->where('is_active', true)

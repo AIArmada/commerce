@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAreaAliasDeleter;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
 use DomainException;
 use Illuminate\Validation\ValidationException;
 
@@ -13,10 +14,10 @@ final readonly class DeleteAddressAreaAliasAction implements AddressAreaAliasDel
 {
     public function execute(string $areaId, string $aliasId): void
     {
-        ModelResolver::areaClass()::query()->getConnection()->transaction(function () use ($areaId, $aliasId): void {
-            $areaClass = ModelResolver::areaClass();
+        AddressArea::query()->getConnection()->transaction(function () use ($areaId, $aliasId): void {
+            $areaClass = AddressArea::class;
             $persistedArea = $areaClass::query()->lockForUpdate()->findOrFail($areaId);
-            $aliasClass = ModelResolver::areaNameClass();
+            $aliasClass = AddressAreaName::class;
             $persistedAlias = $aliasClass::query()->lockForUpdate()->findOrFail($aliasId);
 
             if ($persistedAlias->source !== 'manual') {

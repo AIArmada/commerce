@@ -51,9 +51,8 @@ global. Global address work must enter explicit global context in the owning
 application.
 
 Resource enablement and read-only checks stay in this adapter because they
-describe Filament UI policy. Core model-class resolution belongs to
-`addressing\Support\ModelResolver`; the adapter does not duplicate that
-domain resolver.
+describe Filament UI policy. The adapter uses the canonical addressing
+feature models directly.
 
 ## Manage Areas
 

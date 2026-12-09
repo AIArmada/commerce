@@ -8,8 +8,6 @@ use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -25,7 +23,7 @@ trait HasAddresses
     /** @return MorphMany<Addressable, $this> */
     public function addressAttachments(): MorphMany
     {
-        return $this->morphMany(ModelResolver::addressableClass(), 'addressable')
+        return $this->morphMany(Addressable::class, 'addressable')
             ->whereHas('address');
     }
 
@@ -34,14 +32,14 @@ trait HasAddresses
      */
     public function addresses(): MorphToMany
     {
-        $pivotTable = AddressingTableResolver::resolve('addressables');
+        $pivotTable = 'addressables';
 
         $relation = $this->morphToMany(
-            ModelResolver::addressClass(),
+            Address::class,
             'addressable',
-            AddressingTableResolver::resolve('addressables'),
+            'addressables',
         )
-            ->using(ModelResolver::addressableClass())
+            ->using(Addressable::class)
             ->withPivot(['id', 'type', 'label', 'is_primary', 'valid_from', 'valid_until', 'owner_type', 'owner_id'])
             ->withTimestamps()
             ->orderBy("{$pivotTable}.is_primary", 'desc')
@@ -60,7 +58,7 @@ trait HasAddresses
             }
         }
 
-        $pivotTable = AddressingTableResolver::resolve('addressables');
+        $pivotTable = 'addressables';
         $query = $this->validAddressQuery(
             $this->addresses()->where("{$pivotTable}.is_primary", true),
         );
@@ -107,7 +105,7 @@ trait HasAddresses
      */
     private function authorizeLoadedAddresses(Collection $addresses): Collection
     {
-        $addressClass = ModelResolver::addressClass();
+        $addressClass = Address::class;
         $config = $addressClass::ownerScopeConfig();
 
         if (! $config->enabled) {
@@ -122,7 +120,7 @@ trait HasAddresses
         );
 
         $includeGlobal = OwnerScopeOverride::suppressIncludeGlobal() ? false : $config->includeGlobal;
-        $pivotConfig = ModelResolver::addressableClass()::ownerScopeConfig();
+        $pivotConfig = Addressable::ownerScopeConfig();
         $pivotIncludeGlobal = OwnerScopeOverride::suppressIncludeGlobal() ? false : $pivotConfig->includeGlobal;
 
         foreach ($addresses as $address) {
@@ -237,7 +235,7 @@ trait HasAddresses
         /** @var Collection<int, Address> */
         return $this->validAddressQuery(
             $this->addresses()->where(
-                AddressingTableResolver::resolve('addressables') . '.type',
+                'addressables' . '.type',
                 $type,
             ),
         )->get();
@@ -261,7 +259,7 @@ trait HasAddresses
         $this->unsetRelation('addresses');
         $this->unsetRelation('addressAttachments');
 
-        return ModelResolver::addressableClass()::query()->findOrFail($id);
+        return Addressable::query()->findOrFail($id);
     }
 
     public function setPrimaryAddress(Address $address, string $type = 'primary'): Addressable
@@ -276,7 +274,7 @@ trait HasAddresses
         $this->unsetRelation('addresses');
         $this->unsetRelation('addressAttachments');
 
-        return ModelResolver::addressableClass()::query()->findOrFail($id);
+        return Addressable::query()->findOrFail($id);
     }
 
     /**
@@ -285,7 +283,7 @@ trait HasAddresses
     public function scopeWithPrimaryAddress(Builder $query, ?string $type = null): void
     {
         $query->with(['addresses' => function (MorphToMany $q) use ($type): void {
-            $pivotTable = AddressingTableResolver::resolve('addressables');
+            $pivotTable = 'addressables';
             $this->validAddressQuery(
                 $q->where("{$pivotTable}.is_primary", true),
             );
@@ -308,12 +306,12 @@ trait HasAddresses
 
         $query
             ->where(function (Builder $q) use ($now): void {
-                $pivotTable = AddressingTableResolver::resolve('addressables');
+                $pivotTable = 'addressables';
                 $q->whereNull("{$pivotTable}.valid_from")
                     ->orWhere("{$pivotTable}.valid_from", '<=', $now);
             })
             ->where(function (Builder $q) use ($now): void {
-                $pivotTable = AddressingTableResolver::resolve('addressables');
+                $pivotTable = 'addressables';
                 $q->whereNull("{$pivotTable}.valid_until")
                     ->orWhere("{$pivotTable}.valid_until", '>=', $now);
             });

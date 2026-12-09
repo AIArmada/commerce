@@ -6,9 +6,9 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAssignmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
 use AIArmada\Addressing\Features\Geography\Api\AreaAssignmentValidator;
-use AIArmada\Addressing\Support\ModelResolver;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -30,7 +30,7 @@ final readonly class SyncAddressAreaAssignmentsAction implements AddressAssignme
         array $metadata = [],
         ?string $addressModelClass = null,
     ): void {
-        $addressClass = $addressModelClass ?? ModelResolver::addressClass();
+        $addressClass = $addressModelClass ?? Address::class;
 
         if (! is_a($addressClass, Address::class, true)) {
             throw new InvalidArgumentException('Address assignment model must extend Address.');
@@ -39,11 +39,11 @@ final readonly class SyncAddressAreaAssignmentsAction implements AddressAssignme
         (new $addressClass)->getConnection()->transaction(function () use ($addressId, $assignments, $stateId, $metadata, $addressClass): void {
             $address = AddressOwnerGuard::lockAddressForWrite($addressId, $addressClass);
             $selectedAssignments = $assignments === [] ? [] : $this->validate($address->country_code, $address->state_id, $assignments, $stateId);
-            ModelResolver::areaAssignmentClass()::query()
+            AddressAreaAssignment::query()
                 ->where('address_id', $address->getKey())
                 ->delete();
 
-            $assignmentClass = ModelResolver::areaAssignmentClass();
+            $assignmentClass = AddressAreaAssignment::class;
 
             foreach ($selectedAssignments as $role => $areaId) {
                 $assignment = new $assignmentClass;
@@ -76,13 +76,13 @@ final readonly class SyncAddressAreaAssignmentsAction implements AddressAssignme
      */
     public function pruneIncompatibleAssignments(string $addressId): void
     {
-        $addressClass = ModelResolver::addressClass();
+        $addressClass = Address::class;
 
         (new $addressClass)->getConnection()->transaction(function () use ($addressId): void {
             $persisted = AddressOwnerGuard::lockAddressForWrite($addressId);
 
             /** @var array<string, string> $current */
-            $current = ModelResolver::areaAssignmentClass()::query()
+            $current = AddressAreaAssignment::query()
                 ->where('address_id', $addressId)
                 ->pluck('address_area_id', 'role')
                 ->map(static fn (mixed $areaId): string => (string) $areaId)
@@ -101,7 +101,7 @@ final readonly class SyncAddressAreaAssignmentsAction implements AddressAssignme
                 return;
             }
 
-            ModelResolver::areaAssignmentClass()::query()
+            AddressAreaAssignment::query()
                 ->where('address_id', $addressId)
                 ->whereIn('role', $removedRoles)
                 ->delete();

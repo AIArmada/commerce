@@ -6,7 +6,7 @@ namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAreaDeletionGuard;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceReader;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use Illuminate\Validation\ValidationException;
 
 final readonly class GuardAddressAreaDeletionAction implements AddressAreaDeletionGuard
@@ -15,7 +15,7 @@ final readonly class GuardAddressAreaDeletionAction implements AddressAreaDeleti
 
     public function handle(string $key): void
     {
-        if (ModelResolver::areaClass()::query()
+        if (AddressArea::query()
             ->where('parent_id', $key)
             ->exists()) {
             throw ValidationException::withMessages([

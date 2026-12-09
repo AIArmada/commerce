@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Support;
 
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -11,7 +12,7 @@ final class AddressCountryResolver
 {
     public function resolve(mixed $country): ?Model
     {
-        $countryClass = ModelResolver::countryClass();
+        $countryClass = AddressCountry::class;
 
         if ($country instanceof $countryClass) {
             return $country;
@@ -27,7 +28,6 @@ final class AddressCountryResolver
             return null;
         }
 
-        /** @var Model $countryModel */
         $countryModel = new $countryClass;
 
         if (! SchemaTableCache::exists($countryModel)) {

@@ -6,8 +6,9 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAssignmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceMaintenance;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressAreaAssignmentOwnerScope;
-use AIArmada\Addressing\Support\ModelResolver;
 
 final readonly class ClearAddressGeographyReferencesAction implements AddressReferenceMaintenance
 {
@@ -17,10 +18,10 @@ final readonly class ClearAddressGeographyReferencesAction implements AddressRef
 
     public function clearState(string $stateId): void
     {
-        $addressClass = ModelResolver::addressClass();
+        $addressClass = Address::class;
 
         (new $addressClass)->getConnection()->transaction(function () use ($stateId, $addressClass): void {
-            $assignmentClass = ModelResolver::areaAssignmentClass();
+            $assignmentClass = AddressAreaAssignment::class;
             $assignmentKeyName = (new $assignmentClass)->getKeyName();
             $lastId = null;
 
@@ -97,14 +98,14 @@ final readonly class ClearAddressGeographyReferencesAction implements AddressRef
 
     public function clearCity(string $cityId): void
     {
-        ModelResolver::addressClass()::query()->withoutOwnerScope()
+        Address::query()->withoutOwnerScope()
             ->where('city_id', $cityId)
             ->update(['city_id' => null]);
     }
 
     public function clearArea(string $areaId): void
     {
-        ModelResolver::areaAssignmentClass()::query()
+        AddressAreaAssignment::query()
             ->withoutGlobalScope(AddressAreaAssignmentOwnerScope::class)
             ->where('address_area_id', $areaId)
             ->delete();

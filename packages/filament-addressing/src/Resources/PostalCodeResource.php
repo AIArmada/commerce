@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Resources;
 
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Addressing\Rules\ValidPostalCode;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\CreatePostalCode;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\EditPostalCode;
@@ -81,7 +81,7 @@ final class PostalCodeResource extends Resource
                 ->schema([
                     Select::make('country_code')
                         ->label('Country')
-                        ->options(ModelResolver::countryClass()::query()->orderBy('name')->pluck('name', 'iso2')->toArray())
+                        ->options(AddressCountry::query()->orderBy('name')->pluck('name', 'iso2')->toArray())
                         ->searchable()
                         ->required()
                         ->live()
@@ -155,7 +155,7 @@ final class PostalCodeResource extends Resource
                                         return [];
                                     }
 
-                                    $query = ModelResolver::areaClass()::query()
+                                    $query = AddressArea::query()
                                         ->where('country_code', mb_strtoupper(mb_trim($countryCode)))
                                         ->where('is_active', true);
                                     LikeSearch::whereLike($query, 'name', LikeSearch::contains(mb_trim($search)));
@@ -174,7 +174,7 @@ final class PostalCodeResource extends Resource
                                         return null;
                                     }
 
-                                    return ModelResolver::areaClass()::query()
+                                    return AddressArea::query()
                                         ->whereKey($value)
                                         ->where('country_code', mb_strtoupper(mb_trim($countryCode)))
                                         ->value('name');

@@ -7,7 +7,6 @@ namespace AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages;
 use AIArmada\Addressing\Contracts\PostalCodeWriter;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -30,7 +29,7 @@ final class EditPostalCode extends EditRecord
             return $data;
         }
 
-        $data['manual_coverage'] = ModelResolver::areaPostalCodeClass()::query()
+        $data['manual_coverage'] = AddressAreaPostalCode::query()
             ->where('postal_code_id', $record->getKey())
             ->where('source', 'manual')
             ->whereNull('source_id')

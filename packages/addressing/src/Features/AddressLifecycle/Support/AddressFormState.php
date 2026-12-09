@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\AddressLifecycle\Support;
 
 use AIArmada\Addressing\Contracts\GoogleMapsInputNormalizer;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -123,7 +126,7 @@ final class AddressFormState
     {
         $countryId = self::normalizeLocationId($data['country_id'] ?? null);
 
-        if ($countryId !== null && ModelResolver::countryClass()::query()->whereKey($countryId)->exists()) {
+        if ($countryId !== null && AddressCountry::query()->whereKey($countryId)->exists()) {
             return $countryId;
         }
 
@@ -187,7 +190,7 @@ final class AddressFormState
             ?? self::normalizeCountrySelection($original);
 
         if ($cityId !== null) {
-            $cityQuery = ModelResolver::cityClass()::query()->whereKey($cityId);
+            $cityQuery = City::query()->whereKey($cityId);
 
             if ($stateId !== null) {
                 $cityQuery->where('state_id', $stateId);
@@ -205,7 +208,7 @@ final class AddressFormState
         }
 
         if ($assignments !== []) {
-            $areaQuery = ModelResolver::areaClass()::query()
+            $areaQuery = AddressArea::query()
                 ->whereIn('id', array_values($assignments));
 
             if ($countryId !== null) {
@@ -224,7 +227,7 @@ final class AddressFormState
         }
 
         if ($stateId !== null) {
-            $stateQuery = ModelResolver::stateClass()::query()->whereKey($stateId);
+            $stateQuery = State::query()->whereKey($stateId);
 
             if ($countryId !== null) {
                 $stateQuery->where('country_id', $countryId);
@@ -257,35 +260,35 @@ final class AddressFormState
     private static function hydrateAddressAreaLabels(array $payload): array
     {
         $country = isset($payload['country_id']) && is_string($payload['country_id'])
-            ? ModelResolver::countryClass()::query()->find($payload['country_id'])
+            ? AddressCountry::query()->find($payload['country_id'])
             : null;
         $state = isset($payload['state_id']) && is_string($payload['state_id'])
-            ? ModelResolver::stateClass()::query()->find($payload['state_id'])
+            ? State::query()->find($payload['state_id'])
             : null;
         $city = isset($payload['city_id']) && is_string($payload['city_id'])
-            ? ModelResolver::cityClass()::query()->find($payload['city_id'])
+            ? City::query()->find($payload['city_id'])
             : null;
 
-        if ($country instanceof (ModelResolver::countryClass())) {
+        if ($country instanceof AddressCountry) {
             $payload['country'] = $country->name;
             $payload['country_code'] = $country->iso2;
         }
 
-        if ($state instanceof (ModelResolver::stateClass())) {
+        if ($state instanceof State) {
             $payload['state'] = $state->name;
         }
 
-        if ($city instanceof (ModelResolver::cityClass())) {
+        if ($city instanceof City) {
             $payload['city'] = $city->name;
         } elseif (empty($payload['city'])) {
             $assignments = AddressAssignments::normalize((array) ($payload['area_assignments'] ?? []));
             $areas = $assignments === []
                 ? collect()
-                : ModelResolver::areaClass()::query()->whereIn('id', array_values($assignments))->get()->keyBy('id');
+                : AddressArea::query()->whereIn('id', array_values($assignments))->get()->keyBy('id');
 
             foreach (array_reverse($assignments) as $areaId) {
                 $area = $areas->get($areaId);
-                if ($area instanceof (ModelResolver::areaClass())) {
+                if ($area instanceof AddressArea) {
                     $payload['city'] = $area->name;
 
                     break;

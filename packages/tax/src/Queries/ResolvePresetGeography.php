@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Queries;
 
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use InvalidArgumentException;
 
 final readonly class ResolvePresetGeography
@@ -31,7 +33,7 @@ final readonly class ResolvePresetGeography
             return [];
         }
 
-        $countries = ModelResolver::countryClass()::query()
+        $countries = AddressCountry::query()
             ->whereIn('iso2', array_unique(array_column($definitions, 'country_code')))
             ->get(['id', 'iso2'])
             ->keyBy('iso2');
@@ -59,7 +61,7 @@ final readonly class ResolvePresetGeography
         $states = [];
 
         if ($stateCodes !== []) {
-            foreach (ModelResolver::stateClass()::query()->whereIn('country_id', array_values($stateCountries))->whereIn('code', array_values($stateCodes))->get(['id', 'country_id', 'code']) as $state) {
+            foreach (State::query()->whereIn('country_id', array_values($stateCountries))->whereIn('code', array_values($stateCodes))->get(['id', 'country_id', 'code']) as $state) {
                 if ($state->code !== null) {
                     $states[$state->country_id][$state->code][] = $state->id;
                 }
@@ -70,7 +72,7 @@ final readonly class ResolvePresetGeography
 
         foreach ($references as $countryId => $sources) {
             foreach ($sources as $source => $sourceIds) {
-                foreach (ModelResolver::areaClass()::query()
+                foreach (AddressArea::query()
                     ->where('country_id', $countryId)
                     ->where('source', $source)
                     ->whereIn('source_id', array_unique($sourceIds))

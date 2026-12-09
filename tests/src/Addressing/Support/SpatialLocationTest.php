@@ -46,8 +46,6 @@ it('enables indexed spatial queries on existing rows and preserves address owner
         $this->assertEqualsCanonicalizing(['h3', 'postgis'], $extensions, 'The PostgreSQL test database must have the PostGIS and h3 extensions installed.');
 
         DB::setDefaultConnection('addressing_spatial');
-        config()->set('addressing.database.tables.addresses', 'custom_addresses');
-        config()->set('addressing.database.tables.areas', 'custom_areas');
         $options = [
             '--path' => realpath(__DIR__ . '/../../../../packages/addressing/database/migrations'),
             '--realpath' => true,
@@ -55,7 +53,7 @@ it('enables indexed spatial queries on existing rows and preserves address owner
         ];
 
         expect(Artisan::call('migrate', $options))->toBe(0);
-        expect(Schema::hasColumn('custom_addresses', 'location'))->toBeFalse();
+        expect(Schema::hasColumn('addresses', 'location'))->toBeFalse();
 
         $ownerA = new User(['name' => 'Owner A']);
         $ownerA->id = (string) Str::uuid();
@@ -77,13 +75,13 @@ it('enables indexed spatial queries on existing rows and preserves address owner
 
         config()->set('addressing.features.spatial.geohash', true);
         expect(Artisan::call('migrate', $options))->toBe(0);
-        expect(Schema::hasColumn('custom_addresses', 'location'))->toBeFalse()
+        expect(Schema::hasColumn('addresses', 'location'))->toBeFalse()
             ->and($area->refresh()->getAttribute('geohash'))->toBe('c0w3hf1s70w3');
 
         config()->set('addressing.features.spatial.postgis', true);
         config()->set('addressing.features.spatial.h3', true);
         expect(Artisan::call('migrate', $options))->toBe(0);
-        expect(Schema::hasColumn('custom_areas', 'boundary'))->toBeTrue()
+        expect(Schema::hasColumn('address_areas', 'boundary'))->toBeTrue()
             ->and($area->refresh()->getAttribute('h3_cell'))->toBe('8928c3badd3ffff');
 
         OwnerContext::withOwner($ownerA, function () use ($address): void {

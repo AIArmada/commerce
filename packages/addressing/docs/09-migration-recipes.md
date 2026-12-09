@@ -6,10 +6,10 @@ title: Migration Recipes
 
 ## Current identity and lineage rules
 
-`addressing.database.tables.*` is the only table-name configuration source.
-Every runtime surface and migration resolves names through
-`AddressingTableResolver`, so a customized map is applied consistently from
-initial schema creation through later migrations.
+Table names are canonical literals. Models declare literal `protected $table`
+values and migrations create the same names; there is no table-name
+configuration map. A database connection `prefix` still applies physically
+through Laravel's native connection handling.
 
 Customer address adoption is complete: reads and writes use canonical
 `addresses` and `addressables`, with no copy migration, backfill, or

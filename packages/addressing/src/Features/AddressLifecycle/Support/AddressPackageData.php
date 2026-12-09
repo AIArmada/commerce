@@ -7,8 +7,10 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Support;
 use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Geography\Malaysia\MalaysiaAddressComponents;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -91,8 +93,8 @@ final class AddressPackageData
             return null;
         }
 
-        $country = ModelResolver::countryClass()::query()->find($countryId);
-        $code = $country instanceof (ModelResolver::countryClass()) ? self::clean($country->getAttribute('iso2')) : null;
+        $country = AddressCountry::query()->find($countryId);
+        $code = $country instanceof AddressCountry ? self::clean($country->getAttribute('iso2')) : null;
 
         return $code === null ? null : mb_strtoupper($code);
     }
@@ -121,9 +123,9 @@ final class AddressPackageData
             return null;
         }
 
-        $state = ModelResolver::stateClass()::query()->find($stateId);
+        $state = State::query()->find($stateId);
 
-        return $state instanceof (ModelResolver::stateClass()) ? self::clean($state->getAttribute('name')) : null;
+        return $state instanceof State ? self::clean($state->getAttribute('name')) : null;
     }
 
     /**
@@ -136,7 +138,7 @@ final class AddressPackageData
         if ($assignment instanceof AddressAreaAssignment) {
             $area = $assignment->relationLoaded('area') ? $assignment->getRelation('area') : null;
 
-            if ($area instanceof (ModelResolver::areaClass())) {
+            if ($area instanceof AddressArea) {
                 return self::clean($area->getAttribute('name'));
             }
 
@@ -170,7 +172,7 @@ final class AddressPackageData
         if ($assignment instanceof AddressAreaAssignment) {
             $area = $assignment->relationLoaded('area') ? $assignment->getRelation('area') : null;
 
-            if ($area instanceof (ModelResolver::areaClass())) {
+            if ($area instanceof AddressArea) {
                 return [
                     'name' => self::clean($area->getAttribute('name')),
                     'type' => self::clean($area->getAttribute('type')),
@@ -230,9 +232,9 @@ final class AddressPackageData
             return null;
         }
 
-        $area = ModelResolver::areaClass()::query()->find($id);
+        $area = AddressArea::query()->find($id);
 
-        return $area instanceof (ModelResolver::areaClass()) ? $area : null;
+        return $area instanceof AddressArea ? $area : null;
     }
 
     private static function idString(mixed $id): ?string

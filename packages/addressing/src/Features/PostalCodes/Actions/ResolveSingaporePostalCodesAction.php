@@ -8,7 +8,7 @@ use AIArmada\Addressing\Contracts\PostalAddressLookup;
 use AIArmada\Addressing\Contracts\PostalCodeImporter;
 use AIArmada\Addressing\Contracts\SingaporePostalCodeResolver;
 use AIArmada\Addressing\Data\ResolveSingaporePostalCodesResultData;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Addressing\Support\OneMapPostalCodeSource;
 use InvalidArgumentException;
 
@@ -39,7 +39,7 @@ final readonly class ResolveSingaporePostalCodesAction implements SingaporePosta
         }
 
         if ($missing !== []) {
-            $cached = ModelResolver::postalCodeClass()::query()
+            $cached = PostalCode::query()
                 ->where('country_code', 'SG')
                 ->whereIn('code', $missing)
                 ->where('is_active', true)
@@ -68,7 +68,7 @@ final readonly class ResolveSingaporePostalCodesAction implements SingaporePosta
                 ));
             }
 
-            $imported = ModelResolver::postalCodeClass()::query()
+            $imported = PostalCode::query()
                 ->where('country_code', 'SG')
                 ->whereIn('code', $missing)
                 ->where('is_active', true)

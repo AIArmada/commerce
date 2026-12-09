@@ -71,7 +71,7 @@ return [
         'resolution_gaps' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => null, // Defaults to the Addressing feature's configured model.
+            'model' => null, // Defaults to the ResolutionGaps feature model.
         ],
 
         'addresses' => [
@@ -82,7 +82,7 @@ return [
 
         'snapshots' => [
             'enabled' => false,
-            'model' => null, // Defaults to the configured AddressLifecycle snapshot model.
+            'model' => null, // Defaults to the AddressLifecycle snapshot model.
         ],
     ],
 ];

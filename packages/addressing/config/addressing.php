@@ -458,31 +458,8 @@ use AIArmada\Addressing\Geography\Zambia\ZambiaAddressFormatter;
 use AIArmada\Addressing\Geography\Zambia\ZambiaGeographyProvider;
 use AIArmada\Addressing\Geography\Zimbabwe\ZimbabweAddressFormatter;
 use AIArmada\Addressing\Geography\Zimbabwe\ZimbabweGeographyProvider;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 
 return [
-    'database' => [
-        'tables' => AddressingTableResolver::defaults(),
-    ],
-
-    'models' => [
-        'country' => null,
-        'state' => null,
-        'city' => null,
-        'area' => null,
-        'address' => null, // Defaults to the AddressLifecycle feature model.
-        'snapshot' => null, // Defaults to the AddressLifecycle feature model.
-        'addressable' => null, // Defaults to the AddressLifecycle feature model.
-        'postal_code' => null, // Defaults to the PostalCodes feature model.
-        'resolution_gap' => null, // Uses the owning feature's model unless overridden.
-        'area_assignment' => null, // Defaults to the AddressLifecycle feature model.
-        'area_name' => null, // Defaults to the Geography feature model.
-        'area_role' => null, // Defaults to the Geography feature model.
-        'area_state_link' => null, // Defaults to the Geography feature model.
-        'area_postal_code' => null, // Defaults to the PostalCodes feature model.
-        'area_relationship' => null, // Defaults to the Geography feature model.
-    ],
-
     'owner' => [
         'enabled' => env('ADDRESSING_OWNER_ENABLED'),
         'include_global' => env('ADDRESSING_OWNER_INCLUDE_GLOBAL'),

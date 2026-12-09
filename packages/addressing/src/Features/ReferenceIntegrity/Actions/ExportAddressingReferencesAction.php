@@ -9,7 +9,6 @@ use AIArmada\Addressing\Features\ReferenceIntegrity\Support\AddressingReferenceR
 use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportContract;
 use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportSorter;
 use AIArmada\Addressing\Persistence\ReadOnlyReferenceSnapshot;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use Illuminate\Database\Connection;
 use InvalidArgumentException;
 use RuntimeException;
@@ -96,7 +95,7 @@ final readonly class ExportAddressingReferencesAction
     {
         return ReadOnlyReferenceSnapshot::run($connection, function () use ($connection, $stream, $directory, $requestedCountries, $seedRevision): array {
 
-            $countryQuery = $connection->table(AddressingTableResolver::resolve('countries'))->select('iso2')->orderBy('iso2');
+            $countryQuery = $connection->table('countries')->select('iso2')->orderBy('iso2');
 
             if ($requestedCountries !== []) {
                 $countryQuery->whereIn('iso2', $requestedCountries);

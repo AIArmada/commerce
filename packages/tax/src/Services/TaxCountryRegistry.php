@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services;
 
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\EuCountryTaxSystem;
@@ -120,7 +120,7 @@ final class TaxCountryRegistry
     {
         $rows = [];
 
-        foreach (ModelResolver::countryClass()::query()->orderBy('iso2')->get(['iso2', 'name']) as $country) {
+        foreach (AddressCountry::query()->orderBy('iso2')->get(['iso2', 'name']) as $country) {
             $code = $country->iso2;
             $review = $this->bundledReview($code);
             $rows[] = [

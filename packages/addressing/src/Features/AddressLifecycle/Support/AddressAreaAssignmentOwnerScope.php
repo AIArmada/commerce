@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Features\AddressLifecycle\Support;
 
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,16 +18,16 @@ use Illuminate\Database\Eloquent\Scope;
  * owner-scoped parent Address row. Reads require a resolved owner or explicit
  * global context, mirroring the Address boundary.
  *
- * Visibility is resolved through the configured `address` relation so custom
- * address tables, keys, and additional visibility scopes apply. The booted
- * owner snapshot is discarded in favour of the current config, which also
- * keeps runtime `enabled`/`include_global` flips effective.
+ * Visibility is resolved through the `address` relation to the canonical
+ * Address model. The booted owner snapshot is discarded in favour of the
+ * current config, which also keeps runtime `enabled`/`include_global`
+ * flips effective.
  */
 final class AddressAreaAssignmentOwnerScope implements Scope
 {
     public function apply(Builder $builder, Model $model): void
     {
-        $addressClass = ModelResolver::addressClass();
+        $addressClass = Address::class;
         $config = $addressClass::ownerScopeConfig();
 
         if (! $config->enabled) {

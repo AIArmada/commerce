@@ -9,7 +9,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 
 beforeEach(function (): void {
     $this->ownerA = User::factory()->create();
@@ -127,42 +126,4 @@ it('lifts assignment isolation when owner enforcement is disabled', function ():
     ]));
 
     expect($assignment->exists)->toBeTrue();
-});
-
-it('respects additional visibility scopes on the configured address model', function (): void {
-    $hiddenAddress = OwnerContext::withOwner($this->ownerA, fn (): Address => Address::query()->create([
-        'line1' => 'Hidden',
-        'country_code' => 'MY',
-    ]));
-
-    $hiddenAssignment = OwnerContext::withOwner($this->ownerA, fn (): AddressAreaAssignment => AddressAreaAssignment::query()->create([
-        'address_id' => $hiddenAddress->getKey(),
-        'address_area_id' => $this->area->getKey(),
-        'role' => 'administrative_district',
-        'is_primary' => true,
-    ]));
-
-    $scopedAddress = new class extends Address
-    {
-        protected static function booted(): void
-        {
-            parent::booted();
-
-            static::addGlobalScope('test_visibility', function (Builder $query): void {
-                $query->where('line1', '!=', 'Hidden');
-            });
-        }
-    };
-
-    config()->set('addressing.models.address', $scopedAddress::class);
-
-    $visibleKeys = OwnerContext::withOwner($this->ownerA, fn (): array => AddressAreaAssignment::query()->pluck('id')->all());
-
-    expect($visibleKeys)->toContain($this->assignmentA->getKey())
-        ->and($visibleKeys)->not->toContain($hiddenAssignment->getKey());
-
-    $addressKeys = OwnerContext::withOwner($this->ownerA, fn () => $scopedAddress::query()->pluck('id')->all());
-
-    expect($addressKeys)->toContain($this->addressA->getKey())
-        ->and($addressKeys)->not->toContain($hiddenAddress->getKey());
 });

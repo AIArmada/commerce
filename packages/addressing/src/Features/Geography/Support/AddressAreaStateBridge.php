@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Support;
 
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Addressing\Features\Geography\Models\State;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Support\RequestCache;
 use Carbon\CarbonImmutable;
 
@@ -33,11 +34,11 @@ final class AddressAreaStateBridge
             return self::resolveAreaIdForState($state, $hierarchyType);
         }
 
-        $linkClass = ModelResolver::areaStateLinkClass();
+        $linkClass = AddressAreaStateLink::class;
         $scopeKey = implode('|', [
             $cacheKey,
-            ModelResolver::stateClass(),
-            ModelResolver::areaClass(),
+            State::class,
+            AddressArea::class,
         ]);
 
         $areaId = RequestCache::remember(
@@ -58,7 +59,7 @@ final class AddressAreaStateBridge
             return null;
         }
 
-        $areaId = ModelResolver::areaStateLinkClass()::query()
+        $areaId = AddressAreaStateLink::query()
             ->where('state_id', $state->getKey())
             ->whereHas('addressArea', fn ($query) => $query->where('is_active', true)->where('country_id', $state->country_id))
             ->when($hierarchyType !== null, function ($query) use ($hierarchyType): void {
@@ -103,12 +104,12 @@ final class AddressAreaStateBridge
             return self::resolveStateIdForArea($area);
         }
 
-        $areaClass = ModelResolver::areaClass();
+        $areaClass = AddressArea::class;
         $scopeKey = implode('|', [
             $cacheKey,
-            ModelResolver::stateClass(),
-            ModelResolver::areaStateLinkClass(),
-            ModelResolver::areaRelationshipClass(),
+            State::class,
+            AddressAreaStateLink::class,
+            AddressAreaRelationship::class,
         ]);
 
         $stateId = RequestCache::remember(
@@ -151,7 +152,7 @@ final class AddressAreaStateBridge
                 $visited[$areaId] = true;
             }
 
-            $stateId = ModelResolver::areaStateLinkClass()::query()
+            $stateId = AddressAreaStateLink::query()
                 ->whereIn('address_area_id', $frontier)
                 ->whereHas('state', fn ($query) => $query->where('country_id', $area->country_id))
                 ->whereHas('addressArea', fn ($query) => $query->where('is_active', true)->where('country_id', $area->country_id))
@@ -163,7 +164,7 @@ final class AddressAreaStateBridge
                 return $stateId;
             }
 
-            $parentIds = ModelResolver::areaRelationshipClass()::query()
+            $parentIds = AddressAreaRelationship::query()
                 ->whereIn('child_address_area_id', $frontier)
                 ->where('relationship_type', 'contains')
                 ->where(function ($query): void {
@@ -199,7 +200,7 @@ final class AddressAreaStateBridge
             return null;
         }
 
-        $stateClass = ModelResolver::stateClass();
+        $stateClass = State::class;
         $found = $stateClass::query()->find($state);
 
         return $found instanceof State ? $found : null;
@@ -233,7 +234,7 @@ final class AddressAreaStateBridge
             return null;
         }
 
-        $found = ModelResolver::areaClass()::query()->find($area);
+        $found = AddressArea::query()->find($area);
 
         return $found instanceof AddressArea ? $found : null;
     }

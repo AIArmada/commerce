@@ -7,7 +7,6 @@ namespace AIArmada\FilamentCustomers\Resources\CustomerResource\RelationManagers
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Addressing\Contracts\AddressWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
@@ -227,7 +226,7 @@ class AddressesRelationManager extends RelationManager
     {
         $customer = $this->authorizedCustomer();
 
-        $model = ModelResolver::addressClass();
+        $model = Address::class;
         Gate::forUser(Filament::auth()->user())->authorize('viewAny', $model);
 
         return OwnerUiScope::applyForRecordOwner($model::query(), $customer);

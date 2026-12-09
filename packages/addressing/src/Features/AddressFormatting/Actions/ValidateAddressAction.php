@@ -6,9 +6,9 @@ namespace AIArmada\Addressing\Features\AddressFormatting\Actions;
 
 use AIArmada\Addressing\Contracts\AddressValidator;
 use AIArmada\Addressing\Data\AddressData;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Support\AddressCountryResolver;
 use AIArmada\Addressing\Support\AddressValidationProfiles;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Support\SchemaTableCache;
 use InvalidArgumentException;
 
@@ -89,7 +89,7 @@ final readonly class ValidateAddressAction implements AddressValidator
 
     private function countriesSeeded(): bool
     {
-        $countryClass = ModelResolver::countryClass();
+        $countryClass = AddressCountry::class;
         $model = new $countryClass;
 
         return SchemaTableCache::exists($model) && $countryClass::query()->exists();

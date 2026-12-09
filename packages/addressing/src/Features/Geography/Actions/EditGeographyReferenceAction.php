@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\GeographyReferenceEditor;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -13,7 +15,7 @@ final readonly class EditGeographyReferenceAction implements GeographyReferenceE
 {
     public function country(string $id, array $attributes): void
     {
-        $class = ModelResolver::countryClass();
+        $class = AddressCountry::class;
         $class::query()->getConnection()->transaction(function () use ($class, $id, $attributes): void {
             $record = $class::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             $record->fill(array_intersect_key($attributes, array_flip(['name', 'native', 'phone_code', 'region', 'subregion'])));
@@ -30,7 +32,7 @@ final readonly class EditGeographyReferenceAction implements GeographyReferenceE
 
     public function state(string $id, array $attributes): void
     {
-        $class = ModelResolver::stateClass();
+        $class = State::class;
         $class::query()->getConnection()->transaction(function () use ($class, $id, $attributes): void {
             $record = $class::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             $data = $this->coordinates($attributes);
@@ -51,7 +53,7 @@ final readonly class EditGeographyReferenceAction implements GeographyReferenceE
 
     public function city(string $id, array $attributes): void
     {
-        $class = ModelResolver::cityClass();
+        $class = City::class;
         $class::query()->getConnection()->transaction(function () use ($class, $id, $attributes): void {
             $record = $class::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             if (! $record->fill($this->coordinates($attributes))->saveOrFail()) {

@@ -10,9 +10,9 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Rules\ValidPostalCode;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentAddressing\Rules\AddressAreasBelongToCountry;
 use AIArmada\FilamentAddressing\Rules\CityBelongsToCountryAndState;
@@ -363,7 +363,7 @@ class AddressFormSchema
             return false;
         }
 
-        return ModelResolver::stateClass()::query()
+        return State::query()
             ->whereHas('country', fn ($query) => $query->where('iso2', mb_strtoupper($countryCode)))
             ->exists();
     }

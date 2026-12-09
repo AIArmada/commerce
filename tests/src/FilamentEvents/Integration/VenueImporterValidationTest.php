@@ -69,7 +69,7 @@ it('attaches only shared addresses and manages global contacts idempotently', fu
 
         $venue = $action->handle(null, [...$data, 'address_id' => $sharedAddress->id], $actor);
 
-        $pivot = DB::table(config('addressing.database.tables.addressables'))->first();
+        $pivot = DB::table('addressables')->first();
 
         expect($pivot->addressable_id)->toBe((string) $venue->getKey())
             ->and($pivot->addressable_type)->toBe($venue->getMorphClass())

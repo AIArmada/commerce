@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAreaAliasWriter;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
 use DomainException;
 use Illuminate\Validation\ValidationException;
 
@@ -30,10 +31,10 @@ final readonly class SaveAddressAreaAliasAction implements AddressAreaAliasWrite
             ]);
         }
 
-        return ModelResolver::areaClass()::query()->getConnection()->transaction(function () use ($areaId, $attributes, $name, $aliasId): string {
-            $areaClass = ModelResolver::areaClass();
+        return AddressArea::query()->getConnection()->transaction(function () use ($areaId, $attributes, $name, $aliasId): string {
+            $areaClass = AddressArea::class;
             $persistedArea = $areaClass::query()->lockForUpdate()->findOrFail($areaId);
-            $aliasClass = ModelResolver::areaNameClass();
+            $aliasClass = AddressAreaName::class;
 
             if ($aliasId !== null) {
                 $persistedAlias = $aliasClass::query()->lockForUpdate()->findOrFail($aliasId);

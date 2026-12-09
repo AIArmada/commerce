@@ -8,8 +8,9 @@ use AIArmada\Addressing\Contracts\AddressAreaAliasWriter;
 use AIArmada\Addressing\Data\AddressLevelDefinition;
 use AIArmada\Addressing\Features\Geography\Api\AreaAliasMatcher;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
@@ -22,8 +23,8 @@ final readonly class MatchAreaAliasAction implements AreaAliasMatcher
 
     public function match(string $areaId, string $countryCode, string $role, string $value, string $normalized): void
     {
-        ModelResolver::countryClass()::query()->where('iso2', $countryCode)->lockForUpdate()->first();
-        $area = ModelResolver::areaClass()::query()->whereKey($areaId)->lockForUpdate()->firstOrFail();
+        AddressCountry::query()->where('iso2', $countryCode)->lockForUpdate()->first();
+        $area = AddressArea::query()->whereKey($areaId)->lockForUpdate()->firstOrFail();
 
         if (! $area->is_active) {
             throw ValidationException::withMessages(['area' => __('The selected area is inactive.')]);
@@ -84,7 +85,7 @@ final readonly class MatchAreaAliasAction implements AreaAliasMatcher
     {
         $countryCode = mb_strtoupper(mb_trim((string) $countryCode));
 
-        $primaryConflict = ModelResolver::areaClass()::query()
+        $primaryConflict = AddressArea::query()
             ->where('country_code', $countryCode)
             ->whereKeyNot($area->getKey())
             ->whereRaw('LOWER(name) = ?', [$normalized])
@@ -96,7 +97,7 @@ final readonly class MatchAreaAliasAction implements AreaAliasMatcher
             ]);
         }
 
-        $aliasConflict = ModelResolver::areaClass()::query()
+        $aliasConflict = AddressArea::query()
             ->where('country_code', $countryCode)
             ->whereKeyNot($area->getKey())
             ->whereHas('names', fn (Builder $names): Builder => $names->whereRaw('LOWER(name) = ?', [$normalized]))
@@ -116,7 +117,7 @@ final readonly class MatchAreaAliasAction implements AreaAliasMatcher
             return true;
         }
 
-        return ModelResolver::areaNameClass()::query()
+        return AddressAreaName::query()
             ->where('address_area_id', $area->getKey())
             ->whereRaw('LOWER(name) = ?', [$normalized])
             ->exists();

@@ -10,7 +10,7 @@ use AIArmada\Addressing\Data\ImportPostalCodeFailureData;
 use AIArmada\Addressing\Data\ImportPostalCodesResultData;
 use AIArmada\Addressing\Features\Geography\Api\AreaReferenceReader;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 
 final readonly class ImportPostalCodesAction implements PostalCodeImporter
 {
@@ -20,7 +20,7 @@ final readonly class ImportPostalCodesAction implements PostalCodeImporter
     {
         $countryCodes = array_fill_keys($this->references->countryCodes(), true);
 
-        return ModelResolver::postalCodeClass()::query()->getConnection()->transaction(function () use ($source, $countryCodes): ImportPostalCodesResultData {
+        return PostalCode::query()->getConnection()->transaction(function () use ($source, $countryCodes): ImportPostalCodesResultData {
             $created = 0;
             $updated = 0;
             $skipped = 0;
@@ -72,12 +72,12 @@ final readonly class ImportPostalCodesAction implements PostalCodeImporter
                     'source_id' => $item->sourceId,
                 ]);
 
-                $postalCode = ModelResolver::postalCodeClass()::query()->updateOrCreate(
+                $postalCode = PostalCode::query()->updateOrCreate(
                     ['country_code' => $countryCode, 'code' => $code],
                     ['is_active' => true, 'metadata' => $metadata],
                 );
 
-                $existingCoverage = ModelResolver::areaPostalCodeClass()::query()
+                $existingCoverage = AddressAreaPostalCode::query()
                     ->where('source', $item->source)
                     ->where('source_id', $item->sourceId)
                     ->whereHas('postalCode', fn ($query) => $query->where('country_code', $countryCode))
@@ -92,14 +92,14 @@ final readonly class ImportPostalCodesAction implements PostalCodeImporter
                     ->values()
                     ->all();
 
-                ModelResolver::areaPostalCodeClass()::query()
+                AddressAreaPostalCode::query()
                     ->where('source', $item->source)
                     ->where('source_id', $item->sourceId)
                     ->whereHas('postalCode', fn ($query) => $query->where('country_code', $countryCode))
                     ->delete();
 
                 if (is_string($area)) {
-                    ModelResolver::areaPostalCodeClass()::query()->updateOrCreate(
+                    AddressAreaPostalCode::query()->updateOrCreate(
                         [
                             'address_area_id' => $area,
                             'postal_code_id' => $postalCode->getKey(),

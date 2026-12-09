@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\AddressLifecycle\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -50,17 +49,7 @@ class AddressSnapshot extends Model
 
     protected static string $ownerScopeConfigKey = 'addressing.owner';
 
-    /** @return class-string<AddressSnapshot> */
-    public static function configuredClass(): string
-    {
-        $modelClass = config('addressing.models.snapshot') ?? self::class;
-
-        if (! is_string($modelClass) || ! is_a($modelClass, self::class, true)) {
-            throw new LogicException('The configured address snapshot model must extend AddressSnapshot.');
-        }
-
-        return $modelClass;
-    }
+    protected $table = 'address_snapshots';
 
     protected $fillable = [
         'address_id',
@@ -90,11 +79,6 @@ class AddressSnapshot extends Model
         'waze_url',
         'navigation_links',
     ];
-
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('snapshots');
-    }
 
     /**
      * @return MorphTo<Model, $this>

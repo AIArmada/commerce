@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -11,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(AddressingTableResolver::resolve('country_timezone_links'), function (Blueprint $table): void {
+        Schema::create('country_timezone_links', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('country_id')->index();
             $table->foreignUuid('timezone_id')->index();

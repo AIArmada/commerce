@@ -8,7 +8,6 @@ use AIArmada\Addressing\Contracts\AddressAssignmentWriter;
 use AIArmada\Addressing\Contracts\AddressWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
-use AIArmada\Addressing\Support\ModelResolver;
 use LogicException;
 
 final readonly class SaveAddressAction implements AddressWriter
@@ -28,7 +27,7 @@ final readonly class SaveAddressAction implements AddressWriter
         ?string $modelClass = null,
         array $assignmentMetadata = [],
     ): string {
-        $modelClass ??= ModelResolver::addressClass();
+        $modelClass ??= Address::class;
         if (! is_a($modelClass, Address::class, true)) {
             throw new LogicException('Configured address model must extend Address.');
         }

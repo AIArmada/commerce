@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAreaBoundaryWriter;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Support\SpatialLocation;
 use InvalidArgumentException;
 use RuntimeException;
@@ -14,7 +14,7 @@ final readonly class SetAddressAreaBoundaryAction implements AddressAreaBoundary
 {
     public function execute(string $areaId, ?string $wkt): void
     {
-        $area = ModelResolver::areaClass()::query()->findOrFail($areaId);
+        $area = AddressArea::query()->findOrFail($areaId);
 
         $connection = $area->getConnection();
         SpatialLocation::requireEnabled('postgis');

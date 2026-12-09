@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\PostalCodes\Models;
 
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -27,6 +25,8 @@ final class AddressAreaPostalCode extends Pivot
 
     protected $keyType = 'string';
 
+    protected $table = 'address_area_postal_codes';
+
     protected $fillable = [
         'address_area_id',
         'postal_code_id',
@@ -36,21 +36,16 @@ final class AddressAreaPostalCode extends Pivot
         'is_primary',
     ];
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('area_postal_codes');
-    }
-
     /** @return BelongsTo<AddressArea, $this> */
     public function area(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::areaClass(), 'address_area_id');
+        return $this->belongsTo(AddressArea::class, 'address_area_id');
     }
 
     /** @return BelongsTo<PostalCode, $this> */
     public function postalCode(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::postalCodeClass(), 'postal_code_id');
+        return $this->belongsTo(PostalCode::class, 'postal_code_id');
     }
 
     protected function casts(): array

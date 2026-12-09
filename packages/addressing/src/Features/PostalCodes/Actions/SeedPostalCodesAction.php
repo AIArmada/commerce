@@ -9,9 +9,10 @@ use AIArmada\Addressing\Contracts\CountryHierarchyProvider;
 use AIArmada\Addressing\Contracts\PostalCodeSeeder;
 use AIArmada\Addressing\Data\PostalCodeData;
 use AIArmada\Addressing\Features\Geography\Api\AreaReferenceReader;
+use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
+use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Addressing\Support\BundledPostalDatasets;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
-use AIArmada\Addressing\Support\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Str;
@@ -79,7 +80,7 @@ final readonly class SeedPostalCodesAction implements PostalCodeSeeder
             $areaSource = $provider->addressAreaSource()->key();
             $source = new CsvPostalCodeSource($code, $codesPath, $linksPath, $areaSource);
 
-            $codes[$code] = ModelResolver::postalCodeClass()::query()->getConnection()->transaction(
+            $codes[$code] = PostalCode::query()->getConnection()->transaction(
                 fn (): array => $this->importCountry($code, $areaSource, $source, $report),
             );
             $seeded[] = $code;
@@ -146,7 +147,7 @@ final readonly class SeedPostalCodesAction implements PostalCodeSeeder
      */
     private function syncCodes(string $code, array $wantedCodes, string $now, ?callable $progress): array
     {
-        $existing = ModelResolver::postalCodeClass()::query()
+        $existing = PostalCode::query()
             ->where('country_code', $code)
             ->lockForUpdate()
             ->get(['id', 'country_code', 'code', 'is_active', 'metadata'])
@@ -206,7 +207,7 @@ final readonly class SeedPostalCodesAction implements PostalCodeSeeder
         $total = count($inserts) + count($updates);
 
         foreach (array_chunk($inserts, self::CHUNK_SIZE) as $index => $chunk) {
-            ModelResolver::postalCodeClass()::query()->insert($chunk);
+            PostalCode::query()->insert($chunk);
 
             if ($progress !== null) {
                 $progress('codes', min(($index + 1) * self::CHUNK_SIZE, $total), $total);
@@ -214,7 +215,7 @@ final readonly class SeedPostalCodesAction implements PostalCodeSeeder
         }
 
         foreach (array_chunk($updates, self::CHUNK_SIZE) as $index => $chunk) {
-            ModelResolver::postalCodeClass()::query()->upsert($chunk, ['country_code', 'code'], ['is_active', 'metadata', 'updated_at']);
+            PostalCode::query()->upsert($chunk, ['country_code', 'code'], ['is_active', 'metadata', 'updated_at']);
 
             if ($progress !== null) {
                 $progress('codes', min(count($inserts) + (($index + 1) * self::CHUNK_SIZE), $total), $total);
@@ -234,7 +235,7 @@ final readonly class SeedPostalCodesAction implements PostalCodeSeeder
      */
     private function syncLinks(string $code, string $linkSource, array $wantedLinks, array $areaIds, string $now, ?callable $progress): int
     {
-        $postalIds = ModelResolver::postalCodeClass()::query()
+        $postalIds = PostalCode::query()
             ->where('country_code', $code)
             ->pluck('id', 'code')
             ->all();
@@ -256,7 +257,7 @@ final readonly class SeedPostalCodesAction implements PostalCodeSeeder
         $stale = [];
         $upserts = [];
 
-        $existingLinks = ModelResolver::areaPostalCodeClass()::query()
+        $existingLinks = AddressAreaPostalCode::query()
             ->where('source', $linkSource)
             ->whereHas('postalCode', fn ($query) => $query->where('country_code', $code))
             ->lockForUpdate()
@@ -284,13 +285,13 @@ final readonly class SeedPostalCodesAction implements PostalCodeSeeder
         }
 
         foreach (array_chunk($stale, self::CHUNK_SIZE) as $chunk) {
-            ModelResolver::areaPostalCodeClass()::query()->whereIn('id', $chunk)->delete();
+            AddressAreaPostalCode::query()->whereIn('id', $chunk)->delete();
         }
 
         $total = count($upserts);
 
         foreach (array_chunk($upserts, self::CHUNK_SIZE) as $index => $chunk) {
-            ModelResolver::areaPostalCodeClass()::query()->upsert(
+            AddressAreaPostalCode::query()->upsert(
                 $chunk,
                 ['address_area_id', 'postal_code_id', 'relationship_type', 'source'],
                 ['source_id', 'is_primary', 'updated_at'],

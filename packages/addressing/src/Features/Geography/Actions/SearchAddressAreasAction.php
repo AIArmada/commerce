@@ -9,7 +9,6 @@ use AIArmada\Addressing\Contracts\ResolutionGapReporter;
 use AIArmada\Addressing\Data\AddressAreaMatchData;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Queries\PostalCodeLookupKeys;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -51,7 +50,7 @@ final readonly class SearchAddressAreasAction implements AddressAreaSearch
             return [];
         }
 
-        $areaClass = ModelResolver::areaClass();
+        $areaClass = AddressArea::class;
         $escapeClause = LikeSearch::escapeClause();
 
         $results = $areaClass::query()

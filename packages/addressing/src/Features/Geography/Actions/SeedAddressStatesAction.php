@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\StateDatasetSeeder;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -19,7 +20,7 @@ final readonly class SeedAddressStatesAction implements StateDatasetSeeder
      */
     public function execute(?array $states = null, ?callable $progress = null): array
     {
-        return ModelResolver::stateClass()::query()->getConnection()->transaction(fn (): array => $this->seed($states, $progress));
+        return State::query()->getConnection()->transaction(fn (): array => $this->seed($states, $progress));
     }
 
     /**
@@ -45,9 +46,9 @@ final readonly class SeedAddressStatesAction implements StateDatasetSeeder
             throw new RuntimeException('State data must be an array.');
         }
 
-        $stateClass = ModelResolver::stateClass();
+        $stateClass = State::class;
 
-        $countryIds = ModelResolver::countryClass()::query()->pluck('id', 'iso2')->all();
+        $countryIds = AddressCountry::query()->pluck('id', 'iso2')->all();
 
         $created = 0;
         $updated = 0;

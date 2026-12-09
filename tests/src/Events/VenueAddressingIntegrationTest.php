@@ -9,50 +9,26 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-test('venue uses the configured addressables table throughout the shared address relation', function (): void {
-    $pivotTable = 'events_custom_addressables';
-    $originalPivotTable = config('addressing.database.tables.addressables');
+test('venue uses the canonical addressables table throughout the shared address relation', function (): void {
+    $venue = Venue::factory()->create();
+    $address = Address::create([
+        'line1' => '123 Jalan Ampang',
+        'city' => 'Kuala Lumpur',
+        'country_code' => 'MY',
+    ]);
 
-    try {
-        config()->set('addressing.database.tables.addressables', $pivotTable);
-        Schema::create($pivotTable, function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('address_id')->index();
-            $table->uuidMorphs('addressable');
-            $table->string('type')->default('primary')->index();
-            $table->string('label')->nullable();
-            $table->boolean('is_primary')->default(false)->index();
-            $table->timestampTz('valid_from')->nullable();
-            $table->timestampTz('valid_until')->nullable();
-            $table->nullableUuidMorphs('owner');
-            $table->timestamps();
-        });
+    $venue->addresses()->attach($address->id, [
+        'id' => (string) Str::orderedUuid(),
+        'type' => 'primary',
+        'is_primary' => true,
+    ]);
 
-        $venue = Venue::factory()->create();
-        $address = Address::create([
-            'line1' => '123 Jalan Ampang',
-            'city' => 'Kuala Lumpur',
-            'country_code' => 'MY',
-        ]);
-
-        $venue->addresses()->attach($address->id, [
-            'id' => (string) Str::orderedUuid(),
-            'type' => 'primary',
-            'is_primary' => true,
-        ]);
-
-        expect($venue->primaryAddress()?->line1)->toBe('123 Jalan Ampang')
-            ->and(DB::table($pivotTable)->where('address_id', $address->id)->value('is_primary'))
-            ->toBeTrue();
-    } finally {
-        Schema::dropIfExists($pivotTable);
-        config()->set('addressing.database.tables.addressables', $originalPivotTable);
-    }
+    expect($venue->primaryAddress()?->line1)->toBe('123 Jalan Ampang')
+        ->and(DB::table('addressables')->where('address_id', $address->id)->value('is_primary'))
+        ->toBeTrue();
 });
 
 test('event locations keep shared addresses isolated by their event owner', function (): void {

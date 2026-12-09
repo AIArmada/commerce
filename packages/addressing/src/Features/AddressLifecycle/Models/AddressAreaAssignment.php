@@ -7,8 +7,6 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Models;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressAreaAssignmentOwnerScope;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AddressAreaAssignment extends Model
 {
     use HasUuids;
+
+    protected $table = 'address_area_assignments';
 
     protected $fillable = ['address_id', 'address_area_id', 'role', 'is_primary', 'metadata'];
 
@@ -43,21 +43,16 @@ class AddressAreaAssignment extends Model
         });
     }
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('address_area_assignments');
-    }
-
     /** @return BelongsTo<Address, $this> */
     public function address(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::addressClass());
+        return $this->belongsTo(Address::class);
     }
 
     /** @return BelongsTo<AddressArea, $this> */
     public function area(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::areaClass(), 'address_area_id');
+        return $this->belongsTo(AddressArea::class, 'address_area_id');
     }
 
     protected function casts(): array

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Rules;
 
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +32,7 @@ final class StateBelongsToCountry implements ValidationRule
             return;
         }
 
-        $stateClass = ModelResolver::stateClass();
+        $stateClass = State::class;
         $valid = $stateClass::query()
             ->whereKey($value)
             ->whereHas('country', fn (Builder $query): Builder => $query->where('iso2', mb_strtoupper(mb_trim($this->countryCode))))

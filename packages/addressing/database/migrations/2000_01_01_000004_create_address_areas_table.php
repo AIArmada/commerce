@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Addressing\Database\Migrations\LowerIndex;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -12,9 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = AddressingTableResolver::resolve('areas');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('address_areas', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('country_id')->nullable()->index();
             $table->foreignUuid('parent_id')->nullable()->index();
@@ -40,7 +37,7 @@ return new class extends Migration
             $table->index(['country_code', 'type', 'name']);
         });
 
-        LowerIndex::create($tableName, 'name', 'address_areas_name_lower_index');
-        LowerIndex::create($tableName, 'slug', 'address_areas_slug_lower_index');
+        LowerIndex::create('address_areas', 'name', 'address_areas_name_lower_index');
+        LowerIndex::create('address_areas', 'slug', 'address_areas_slug_lower_index');
     }
 };

@@ -6,9 +6,10 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Support;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Support\AddressFormatRenderer;
 use AIArmada\Addressing\Support\LocationLevelLabels;
-use AIArmada\Addressing\Support\ModelResolver;
 use InvalidArgumentException;
 
 final class AddressHierarchyFormatter
@@ -229,7 +230,7 @@ final class AddressHierarchyFormatter
         }
 
         if ($missing !== []) {
-            $areaClass = ModelResolver::areaClass();
+            $areaClass = AddressArea::class;
             $areaNames = $areaClass::query()
                 ->whereKey(array_values(array_unique($missing)))
                 ->pluck('name', 'id')
@@ -311,9 +312,9 @@ final class AddressHierarchyFormatter
             return null;
         }
 
-        $country = ModelResolver::countryClass()::query()->find($countryId);
+        $country = AddressCountry::query()->find($countryId);
 
-        return $country instanceof (ModelResolver::countryClass()) ? self::clean($country->getAttribute('name')) : null;
+        return $country instanceof AddressCountry ? self::clean($country->getAttribute('name')) : null;
     }
 
     private static function clean(mixed $value): ?string

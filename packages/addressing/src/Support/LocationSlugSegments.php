@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Support;
 
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use Illuminate\Support\Str;
 
 /**
@@ -67,7 +71,7 @@ final class LocationSlugSegments
             return null;
         }
 
-        $resolved = ModelResolver::areaClass()::query()->whereKey($areaId)->value('name');
+        $resolved = AddressArea::query()->whereKey($areaId)->value('name');
 
         return is_string($resolved) && mb_trim($resolved) !== '' ? $resolved : null;
     }
@@ -80,7 +84,7 @@ final class LocationSlugSegments
             return null;
         }
 
-        $resolved = ModelResolver::cityClass()::query()->whereKey($cityId)->value('name');
+        $resolved = City::query()->whereKey($cityId)->value('name');
 
         return is_string($resolved) && mb_trim($resolved) !== '' ? $resolved : null;
     }
@@ -93,7 +97,7 @@ final class LocationSlugSegments
             return null;
         }
 
-        $resolved = ModelResolver::stateClass()::query()->whereKey($stateId)->value('name');
+        $resolved = State::query()->whereKey($stateId)->value('name');
 
         return is_string($resolved) && mb_trim($resolved) !== '' ? $resolved : null;
     }
@@ -120,7 +124,7 @@ final class LocationSlugSegments
         $countryId = self::uuidValue($address['country_id'] ?? null);
 
         if ($countryId !== null) {
-            $resolved = ModelResolver::countryClass()::query()->whereKey($countryId)->value('iso2');
+            $resolved = AddressCountry::query()->whereKey($countryId)->value('iso2');
 
             if (is_string($resolved) && mb_trim($resolved) !== '') {
                 return mb_trim($resolved);

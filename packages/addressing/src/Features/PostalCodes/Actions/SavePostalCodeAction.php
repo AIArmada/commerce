@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\PostalCodes\Actions;
 
 use AIArmada\Addressing\Contracts\PostalCodeWriter;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
-use AIArmada\Addressing\Support\ModelResolver;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +22,7 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
      */
     public function execute(array $attributes, ?string $recordId = null, ?string $modelClass = null): string
     {
-        $modelClass ??= ModelResolver::postalCodeClass();
+        $modelClass ??= PostalCode::class;
 
         if (! is_a($modelClass, PostalCode::class, true)) {
             throw new LogicException('Configured postcode model must extend PostalCode.');
@@ -36,7 +37,7 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
                 ? (string) $postalCode->code
                 : $this->stringAttribute($attributes, 'code', null);
 
-            if (mb_strlen($countryCode) !== 2 || ! ModelResolver::countryClass()::query()->where('iso2', $countryCode)->exists()) {
+            if (mb_strlen($countryCode) !== 2 || ! AddressCountry::query()->where('iso2', $countryCode)->exists()) {
                 throw ValidationException::withMessages([
                     'country_code' => 'The selected country is invalid.',
                 ]);
@@ -109,7 +110,7 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
      */
     private function lockManualCoverage(string $postalCodeId): Collection
     {
-        $pivotClass = ModelResolver::areaPostalCodeClass();
+        $pivotClass = AddressAreaPostalCode::class;
 
         /** @var Collection<int, AddressAreaPostalCode> $edges */
         $edges = $pivotClass::query()
@@ -188,7 +189,7 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
         }
 
         if ($areaIds !== []) {
-            $areaClass = ModelResolver::areaClass();
+            $areaClass = AddressArea::class;
             $areaKeyName = (new $areaClass)->getKeyName();
             $areas = $areaClass::query()
                 ->whereKey(array_values($areaIds))
@@ -236,7 +237,7 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
                     throw new DomainException('Manual postcode coverage could not be saved.');
                 }
             } else {
-                $pivotClass = ModelResolver::areaPostalCodeClass();
+                $pivotClass = AddressAreaPostalCode::class;
                 $edge = new $pivotClass;
                 $edge->fill([
                     'postal_code_id' => $postalCode->getKey(),

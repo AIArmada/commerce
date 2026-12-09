@@ -7,8 +7,6 @@ namespace AIArmada\Addressing\Features\Geography\Models;
 use AIArmada\Addressing\Database\Factories\StateFactory;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Persistence\GeographyDeletionModel;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,10 +29,12 @@ class State extends GeographyDeletionModel
 
     protected function performDeleteOnModel(): void
     {
-        app(GeographyReferenceMaintenance::class)->clearState($this->referenceDeletionKey(ModelResolver::stateClass()));
+        app(GeographyReferenceMaintenance::class)->clearState($this->referenceDeletionKey(State::class));
 
         parent::performDeleteOnModel();
     }
+
+    protected $table = 'states';
 
     protected $fillable = [
         'country_id',
@@ -45,17 +45,12 @@ class State extends GeographyDeletionModel
         'longitude',
     ];
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('states');
-    }
-
     /**
      * @return BelongsTo<AddressCountry, $this>
      */
     public function country(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::countryClass(), 'country_id');
+        return $this->belongsTo(AddressCountry::class, 'country_id');
     }
 
     /**
@@ -63,7 +58,7 @@ class State extends GeographyDeletionModel
      */
     public function cities(): HasMany
     {
-        return $this->hasMany(ModelResolver::cityClass(), 'state_id');
+        return $this->hasMany(City::class, 'state_id');
     }
 
     /**
@@ -71,7 +66,7 @@ class State extends GeographyDeletionModel
      */
     public function addressAreaLinks(): HasMany
     {
-        return $this->hasMany(ModelResolver::areaStateLinkClass(), 'state_id');
+        return $this->hasMany(AddressAreaStateLink::class, 'state_id');
     }
 
     protected function casts(): array

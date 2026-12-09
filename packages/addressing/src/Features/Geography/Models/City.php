@@ -7,8 +7,6 @@ namespace AIArmada\Addressing\Features\Geography\Models;
 use AIArmada\Addressing\Database\Factories\CityFactory;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Persistence\TransactionalDeletionModel;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -36,6 +34,8 @@ class City extends TransactionalDeletionModel
         });
     }
 
+    protected $table = 'cities';
+
     protected $fillable = [
         'country_id',
         'state_id',
@@ -46,17 +46,12 @@ class City extends TransactionalDeletionModel
         'longitude',
     ];
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('cities');
-    }
-
     /**
      * @return BelongsTo<State, $this>
      */
     public function state(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::stateClass(), 'state_id');
+        return $this->belongsTo(State::class, 'state_id');
     }
 
     /**
@@ -64,7 +59,7 @@ class City extends TransactionalDeletionModel
      */
     public function country(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::countryClass(), 'country_id');
+        return $this->belongsTo(AddressCountry::class, 'country_id');
     }
 
     protected function casts(): array

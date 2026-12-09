@@ -7,8 +7,6 @@ namespace AIArmada\Addressing\Features\Geography\Models;
 use AIArmada\Addressing\Database\Factories\AddressCountryFactory;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Persistence\GeographyDeletionModel;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -41,10 +39,12 @@ class AddressCountry extends GeographyDeletionModel
 
     protected function performDeleteOnModel(): void
     {
-        app(GeographyReferenceMaintenance::class)->clearCountry($this->referenceDeletionKey(ModelResolver::countryClass()));
+        app(GeographyReferenceMaintenance::class)->clearCountry($this->referenceDeletionKey(AddressCountry::class));
 
         parent::performDeleteOnModel();
     }
+
+    protected $table = 'countries';
 
     protected $fillable = [
         'iso2',
@@ -64,11 +64,6 @@ class AddressCountry extends GeographyDeletionModel
         'translations',
     ];
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('countries');
-    }
-
     protected function casts(): array
     {
         return [
@@ -83,7 +78,7 @@ class AddressCountry extends GeographyDeletionModel
      */
     public function currencies(): BelongsToMany
     {
-        return $this->belongsToMany(Currency::class, AddressingTableResolver::resolve('country_currency_links'), 'country_id', 'currency_id');
+        return $this->belongsToMany(Currency::class, 'country_currency_links', 'country_id', 'currency_id');
     }
 
     /**
@@ -91,7 +86,7 @@ class AddressCountry extends GeographyDeletionModel
      */
     public function timezones(): BelongsToMany
     {
-        return $this->belongsToMany(Timezone::class, AddressingTableResolver::resolve('country_timezone_links'), 'country_id', 'timezone_id');
+        return $this->belongsToMany(Timezone::class, 'country_timezone_links', 'country_id', 'timezone_id');
     }
 
     /**
@@ -99,7 +94,7 @@ class AddressCountry extends GeographyDeletionModel
      */
     public function states(): HasMany
     {
-        return $this->hasMany(ModelResolver::stateClass(), 'country_id');
+        return $this->hasMany(State::class, 'country_id');
     }
 
     protected static function newFactory(): AddressCountryFactory

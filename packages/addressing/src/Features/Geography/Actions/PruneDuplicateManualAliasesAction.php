@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Features\Geography\Api\ResolutionAliasMaintenance;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
 
 final readonly class PruneDuplicateManualAliasesAction implements ResolutionAliasMaintenance
 {
     public function pruneDuplicates(string $countryCode): int
     {
-        $aliasClass = ModelResolver::areaNameClass();
+        $aliasClass = AddressAreaName::class;
         $model = new $aliasClass;
         $table = $model->getTable();
 

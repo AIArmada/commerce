@@ -84,7 +84,7 @@ final readonly class ExportResolutionGapAliasesAction
         $skippedDuplicates = 0;
         $emitted = [];
 
-        $gaps = ResolutionGap::configuredClass()::query()
+        $gaps = ResolutionGap::query()
             ->when($allOwners, fn ($query) => $query->withoutOwnerScope())
             ->where('country_code', $countryCode)
             ->where('status', 'matched')

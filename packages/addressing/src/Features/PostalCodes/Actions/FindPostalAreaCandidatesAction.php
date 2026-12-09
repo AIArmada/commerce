@@ -6,14 +6,13 @@ namespace AIArmada\Addressing\Features\PostalCodes\Actions;
 
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalAreaLookup;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 
 final readonly class FindPostalAreaCandidatesAction implements PostalAreaLookup
 {
     public function candidateAreaIds(string $countryCode, string $code, ?string $countryId = null): array
     {
-        $areas = ModelResolver::postalCodeClass()::query()
+        $areas = PostalCode::query()
             ->where('country_code', $countryCode)
             ->where('code', $code)
             ->where('is_active', true)

@@ -9,7 +9,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -115,7 +114,7 @@ it('creates functional lower indexes for name lookups', function (): void {
 });
 
 it('no longer persists dropped address columns', function (): void {
-    $table = AddressingTableResolver::resolve('addresses');
+    $table = 'addresses';
 
     expect(Schema::hasColumn($table, 'validation_status'))->toBeFalse()
         ->and(Schema::hasColumn($table, 'validated_at'))->toBeFalse()

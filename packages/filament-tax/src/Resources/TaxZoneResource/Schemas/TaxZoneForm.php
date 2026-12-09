@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxZoneResource\Schemas;
 
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -84,8 +86,8 @@ final class TaxZoneForm
                             ->schema([
                                 Select::make('country_id')
                                     ->label('Country')
-                                    ->getSearchResultsUsing(fn (string $search): array => LikeSearch::whereLike(ModelResolver::countryClass()::query(), 'name', LikeSearch::contains($search))->orderBy('name')->limit(50)->pluck('name', 'id')->all())
-                                    ->getOptionLabelUsing(fn (string $value): ?string => ModelResolver::countryClass()::query()->whereKey($value)->first(['name'])?->name)
+                                    ->getSearchResultsUsing(fn (string $search): array => LikeSearch::whereLike(AddressCountry::query(), 'name', LikeSearch::contains($search))->orderBy('name')->limit(50)->pluck('name', 'id')->all())
+                                    ->getOptionLabelUsing(fn (string $value): ?string => AddressCountry::query()->whereKey($value)->first(['name'])?->name)
                                     ->searchable()
                                     ->live()
                                     ->afterStateUpdated(function (Set $set): void {
@@ -96,7 +98,7 @@ final class TaxZoneForm
 
                                 Select::make('state_id')
                                     ->label('State / province')
-                                    ->options(fn (Get $get): array => ModelResolver::stateClass()::query()->where('country_id', $get('country_id'))->orderBy('name')->pluck('name', 'id')->all())
+                                    ->options(fn (Get $get): array => State::query()->where('country_id', $get('country_id'))->orderBy('name')->pluck('name', 'id')->all())
                                     ->searchable()
                                     ->disabled(fn (Get $get): bool => blank($get('country_id'))),
 
@@ -104,11 +106,11 @@ final class TaxZoneForm
                                     ->label('Addressing coverage areas')
                                     ->multiple()
                                     ->searchable()
-                                    ->getSearchResultsUsing(fn (string $search, Get $get): array => LikeSearch::whereLike(ModelResolver::areaClass()::query()
+                                    ->getSearchResultsUsing(fn (string $search, Get $get): array => LikeSearch::whereLike(AddressArea::query()
                                         ->where('country_id', $get('country_id'))
                                         ->where('is_active', true), 'name', LikeSearch::contains($search))
                                         ->orderBy('name')->limit(50)->pluck('name', 'id')->all())
-                                    ->getOptionLabelsUsing(fn (array $values): array => ModelResolver::areaClass()::query()->whereIn('id', $values)->pluck('name', 'id')->all())
+                                    ->getOptionLabelsUsing(fn (array $values): array => AddressArea::query()->whereIn('id', $values)->pluck('name', 'id')->all())
                                     ->disabled(fn (Get $get): bool => blank($get('country_id')))
                                     ->helperText('Select canonical geographic areas. Empty means the entire selected country or state.'),
                             ])

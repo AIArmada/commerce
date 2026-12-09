@@ -10,8 +10,6 @@ use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Addressing\Persistence\GeographyDeletionModel;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Support\SpatialLocation;
 use AIArmada\Addressing\Traits\HasSpatialLocation;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
@@ -77,10 +75,12 @@ class AddressArea extends GeographyDeletionModel
 
     protected function performDeleteOnModel(): void
     {
-        app(GeographyReferenceMaintenance::class)->clearArea($this->referenceDeletionKey(ModelResolver::areaClass()));
+        app(GeographyReferenceMaintenance::class)->clearArea($this->referenceDeletionKey(AddressArea::class));
 
         parent::performDeleteOnModel();
     }
+
+    protected $table = 'address_areas';
 
     protected $fillable = [
         'country_id',
@@ -104,25 +104,11 @@ class AddressArea extends GeographyDeletionModel
     ];
 
     /**
-     * Resolve the configured table name, honoring per-instance overrides.
-     *
-     * The $this->table fallback is load-bearing, not a convenience: Laravel
-     * assigns the inner table an alias via setTable() for self-join existence
-     * queries, and ignoring it makes the generated SQL join the outer table
-     * instead of the alias. Hydrated instances also retain the resolved name
-     * here, matching stock Eloquent behavior.
-     */
-    public function getTable(): string
-    {
-        return $this->table ?? AddressingTableResolver::resolve('areas');
-    }
-
-    /**
      * @return BelongsTo<AddressCountry, $this>
      */
     public function country(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::countryClass(), 'country_id');
+        return $this->belongsTo(AddressCountry::class, 'country_id');
     }
 
     /**
@@ -130,7 +116,7 @@ class AddressArea extends GeographyDeletionModel
      */
     public function parent(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::areaClass(), 'parent_id');
+        return $this->belongsTo(AddressArea::class, 'parent_id');
     }
 
     /**
@@ -138,7 +124,7 @@ class AddressArea extends GeographyDeletionModel
      */
     public function children(): HasMany
     {
-        return $this->hasMany(ModelResolver::areaClass(), 'parent_id');
+        return $this->hasMany(AddressArea::class, 'parent_id');
     }
 
     /**
@@ -146,37 +132,37 @@ class AddressArea extends GeographyDeletionModel
      */
     public function stateLinks(): HasMany
     {
-        return $this->hasMany(ModelResolver::areaStateLinkClass(), 'address_area_id');
+        return $this->hasMany(AddressAreaStateLink::class, 'address_area_id');
     }
 
     /** @return HasMany<AddressAreaRelationship, $this> */
     public function incomingAreaRelationships(): HasMany
     {
-        return $this->hasMany(ModelResolver::areaRelationshipClass(), 'child_address_area_id');
+        return $this->hasMany(AddressAreaRelationship::class, 'child_address_area_id');
     }
 
     /** @return HasMany<AddressAreaRelationship, $this> */
     public function outgoingAreaRelationships(): HasMany
     {
-        return $this->hasMany(ModelResolver::areaRelationshipClass(), 'parent_address_area_id');
+        return $this->hasMany(AddressAreaRelationship::class, 'parent_address_area_id');
     }
 
     /** @return HasMany<AddressAreaPostalCode, $this> */
     public function postalCodeCoverage(): HasMany
     {
-        return $this->hasMany(ModelResolver::areaPostalCodeClass(), 'address_area_id');
+        return $this->hasMany(AddressAreaPostalCode::class, 'address_area_id');
     }
 
     /** @return HasMany<AddressAreaName, $this> */
     public function names(): HasMany
     {
-        return $this->hasMany(ModelResolver::areaNameClass(), 'address_area_id');
+        return $this->hasMany(AddressAreaName::class, 'address_area_id');
     }
 
     /** @return HasMany<AddressAreaRole, $this> */
     public function roles(): HasMany
     {
-        return $this->hasMany(ModelResolver::areaRoleClass(), 'address_area_id');
+        return $this->hasMany(AddressAreaRole::class, 'address_area_id');
     }
 
     /** @return BelongsToMany<AddressArea, $this> */
@@ -195,8 +181,8 @@ class AddressArea extends GeographyDeletionModel
     private function newSelfAreaLink(string $foreignPivotKey, string $relatedPivotKey, string $relation): BelongsToMany
     {
         return $this->belongsToMany(
-            ModelResolver::areaClass(),
-            AddressingTableResolver::resolve('area_relationships'),
+            AddressArea::class,
+            'address_area_relationships',
             $foreignPivotKey,
             $relatedPivotKey,
             relation: $relation,
@@ -207,12 +193,12 @@ class AddressArea extends GeographyDeletionModel
     public function postalCodes(): BelongsToMany
     {
         return $this->belongsToMany(
-            ModelResolver::postalCodeClass(),
-            AddressingTableResolver::resolve('area_postal_codes'),
+            PostalCode::class,
+            'address_area_postal_codes',
             'address_area_id',
             'postal_code_id',
         )
-            ->using(ModelResolver::areaPostalCodeClass())
+            ->using(AddressAreaPostalCode::class)
             ->withPivot(['source', 'source_id', 'relationship_type', 'is_primary'])
             ->withTimestamps();
     }
@@ -240,7 +226,7 @@ class AddressArea extends GeographyDeletionModel
         ?string $hierarchyType = null,
         string $relationshipType = 'contains',
     ): Builder {
-        $pivot = AddressingTableResolver::resolve('area_relationships');
+        $pivot = 'address_area_relationships';
 
         return $query->whereExists(function (QueryBuilder $exists) use ($query, $pivot, $parentId, $hierarchyType, $relationshipType): void {
             $exists->selectRaw('1')
@@ -266,7 +252,7 @@ class AddressArea extends GeographyDeletionModel
      */
     public function scopeWhereAncestorLinkMissing(Builder $query): Builder
     {
-        $pivot = AddressingTableResolver::resolve('area_relationships');
+        $pivot = 'address_area_relationships';
 
         return $query->whereNotExists(function (QueryBuilder $exists) use ($query, $pivot): void {
             $exists->selectRaw('1')

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 function createLinkedAreaPair(): array
@@ -52,7 +51,7 @@ it('honors per-instance table overrides', function (): void {
     $area->setTable('laravel_reserved_9');
 
     expect($area->getTable())->toBe('laravel_reserved_9')
-        ->and((new AddressArea)->getTable())->toBe(AddressingTableResolver::resolve('areas'));
+        ->and((new AddressArea)->getTable())->toBe('address_areas');
 });
 
 it('filters and loads ancestors with direct and existence queries', function (): void {

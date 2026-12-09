@@ -6,8 +6,10 @@ namespace AIArmada\Addressing\Features\AddressFormatting\Actions;
 
 use AIArmada\Addressing\Contracts\AddressNormalizer;
 use AIArmada\Addressing\Data\AddressData;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Support\AddressCountryResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Support\RequestCache;
 use AIArmada\Addressing\Support\SchemaTableCache;
 use Illuminate\Database\Eloquent\Builder;
@@ -66,7 +68,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
     {
         if ($address->countryId !== null) {
             return $this->findExplicitReference(
-                ModelResolver::countryClass(),
+                AddressCountry::class,
                 $address->countryId,
                 'country',
             );
@@ -78,7 +80,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
             return $country;
         }
 
-        $countryClass = ModelResolver::countryClass();
+        $countryClass = AddressCountry::class;
 
         if (! $this->modelTableExists($countryClass)) {
             return null;
@@ -96,7 +98,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
 
     private function resolveState(AddressData $address, ?string $countryId): ?Model
     {
-        $stateClass = ModelResolver::stateClass();
+        $stateClass = State::class;
 
         if (! $this->modelTableExists($stateClass)) {
             return null;
@@ -128,7 +130,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
 
     private function resolveCity(AddressData $address, ?string $countryId, ?string $stateId): ?Model
     {
-        $cityClass = ModelResolver::cityClass();
+        $cityClass = City::class;
 
         if (! $this->modelTableExists($cityClass)) {
             return null;

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Queries;
 
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -13,12 +15,12 @@ final class TaxGeographyReferenceLock
     public static function lockCountryAndState(?string $countryId, ?string $stateId, ?string $connection): void
     {
         if ($countryId !== null && (! Str::isUuid($countryId)
-            || ModelResolver::countryClass()::on($connection)->whereKey($countryId)->sharedLock()->first(['id']) === null)) {
+            || AddressCountry::on($connection)->whereKey($countryId)->sharedLock()->first(['id']) === null)) {
             throw ValidationException::withMessages(['country_id' => 'Select an existing addressing country.']);
         }
 
         if ($stateId !== null && ($countryId === null || ! Str::isUuid($stateId)
-            || ModelResolver::stateClass()::on($connection)->whereKey($stateId)->where('country_id', $countryId)->sharedLock()->first(['id']) === null)) {
+            || State::on($connection)->whereKey($stateId)->where('country_id', $countryId)->sharedLock()->first(['id']) === null)) {
             throw ValidationException::withMessages(['state_id' => 'The state must belong to the selected addressing country.']);
         }
     }
@@ -38,7 +40,7 @@ final class TaxGeographyReferenceLock
 
         $lockedIds = $countryId === null
             ? []
-            : ModelResolver::areaClass()::on($connection)
+            : AddressArea::on($connection)
                 ->whereKey($areaIds)
                 ->where('country_id', $countryId)
                 ->where('is_active', true)

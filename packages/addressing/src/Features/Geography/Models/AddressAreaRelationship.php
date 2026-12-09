@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Models;
 
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +28,8 @@ class AddressAreaRelationship extends Model
         static::deleted(static fn () => AddressAreaStateBridge::forgetAll());
     }
 
+    protected $table = 'address_area_relationships';
+
     protected $fillable = [
         'parent_address_area_id',
         'child_address_area_id',
@@ -41,21 +41,16 @@ class AddressAreaRelationship extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('area_relationships');
-    }
-
     /** @return BelongsTo<AddressArea, $this> */
     public function parent(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::areaClass(), 'parent_address_area_id');
+        return $this->belongsTo(AddressArea::class, 'parent_address_area_id');
     }
 
     /** @return BelongsTo<AddressArea, $this> */
     public function child(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::areaClass(), 'child_address_area_id');
+        return $this->belongsTo(AddressArea::class, 'child_address_area_id');
     }
 
     protected function casts(): array

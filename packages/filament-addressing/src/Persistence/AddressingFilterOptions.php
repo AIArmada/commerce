@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Persistence;
 
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaRole;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use Illuminate\Database\Eloquent\Model;
@@ -72,9 +72,9 @@ final class AddressingFilterOptions
     public static function areaRoles(): array
     {
         return Cache::remember(
-            self::key('area-roles', ModelResolver::areaRoleClass()),
+            self::key('area-roles', AddressAreaRole::class),
             self::TTL_SECONDS,
-            static fn (): array => ModelResolver::areaRoleClass()::query()
+            static fn (): array => AddressAreaRole::query()
                 ->distinct()
                 ->orderBy('role')
                 ->pluck('role', 'role')
@@ -86,7 +86,7 @@ final class AddressingFilterOptions
     /** @return array<string, string> */
     public static function gapRoles(): array
     {
-        $gapClass = (config('filament-addressing.resources.resolution_gaps.model') ?? ResolutionGap::configuredClass());
+        $gapClass = (config('filament-addressing.resources.resolution_gaps.model') ?? ResolutionGap::class);
         $owner = OwnerUiScope::resolveOwner($gapClass);
 
         return OwnerCache::remember(
@@ -142,7 +142,7 @@ final class AddressingFilterOptions
         Cache::forget(self::key('area-types', $areaClass));
         Cache::forget(self::key('area-levels', $areaClass));
         Cache::forget(self::key('area-sources', $areaClass));
-        Cache::forget(self::key('area-roles', ModelResolver::areaRoleClass()));
+        Cache::forget(self::key('area-roles', AddressAreaRole::class));
     }
 
     public static function forgetCountryOptions(): void

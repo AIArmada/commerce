@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\PostalCodes\Actions;
 
 use AIArmada\Addressing\Contracts\PostalCodeAdminImporter;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
-use AIArmada\Addressing\Support\ModelResolver;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
@@ -43,14 +44,14 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
             ]);
         }
 
-        return ModelResolver::postalCodeClass()::query()->getConnection()->transaction(function () use ($code, $countryCode, $isActive, $metadata, $coverage): string {
-            if (ModelResolver::countryClass()::query()->where('iso2', $countryCode)->lockForUpdate()->first() === null) {
+        return PostalCode::query()->getConnection()->transaction(function () use ($code, $countryCode, $isActive, $metadata, $coverage): string {
+            if (AddressCountry::query()->where('iso2', $countryCode)->lockForUpdate()->first() === null) {
                 throw ValidationException::withMessages([
                     'country_code' => 'The selected country is invalid.',
                 ]);
             }
 
-            $postalCodeClass = ModelResolver::postalCodeClass();
+            $postalCodeClass = PostalCode::class;
             $postalCode = $postalCodeClass::query()
                 ->where('country_code', $countryCode)
                 ->where('code', $code)
@@ -83,7 +84,7 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
                 }
 
                 foreach ($validatedCoverage as $item) {
-                    $pivotClass = ModelResolver::areaPostalCodeClass();
+                    $pivotClass = AddressAreaPostalCode::class;
                     $link = new $pivotClass;
                     $link->fill([
                         'postal_code_id' => $postalCode->getKey(),
@@ -177,7 +178,7 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
             ->sort()
             ->values()
             ->all();
-        $pivotClass = ModelResolver::areaPostalCodeClass();
+        $pivotClass = AddressAreaPostalCode::class;
 
         return $pivotClass::query()
             ->where('postal_code_id', $postalCode->getKey())
@@ -261,7 +262,7 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
             ->unique(static fn (array $scope): string => $scope[0] . "\0" . $scope[1])
             ->sortBy(static fn (array $scope): string => $scope[0] . "\0" . $scope[1])
             ->values();
-        $areaClass = ModelResolver::areaClass();
+        $areaClass = AddressArea::class;
         $areaKeyName = (new $areaClass)->getKeyName();
         $areas = $areaClass::query()
             ->where('country_code', $countryCode)

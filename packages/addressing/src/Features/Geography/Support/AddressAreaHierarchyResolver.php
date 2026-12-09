@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Support;
 
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
 use AIArmada\Addressing\Support\RequestCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +32,7 @@ final class AddressAreaHierarchyResolver
         $normalizedName = mb_strtolower(mb_trim($name));
 
         /** @var Collection<int, AddressArea> $matches */
-        $matches = ModelResolver::areaClass()::query()
+        $matches = AddressArea::query()
             ->where('is_active', true)
             ->when($countryId !== null, fn (Builder $query): Builder => $query->where('country_id', $countryId))
             ->whereIn('type', $types)
@@ -63,7 +63,7 @@ final class AddressAreaHierarchyResolver
         $normalizedName = mb_strtolower(mb_trim($name));
 
         /** @var Collection<int, AddressArea> $matches */
-        $matches = ModelResolver::areaClass()::query()
+        $matches = AddressArea::query()
             ->where('is_active', true)
             ->when($countryId !== null, fn (Builder $query): Builder => $query->where('country_id', $countryId))
             ->whereRaw('LOWER(name) = ?', [$normalizedName])
@@ -103,7 +103,7 @@ final class AddressAreaHierarchyResolver
         /** @var Collection<int, AddressArea> */
         return RequestCache::remember(
             'hierarchy-ancestors',
-            new (ModelResolver::areaClass()),
+            new AddressArea,
             (string) $area->getKey() . ':' . $hierarchyType,
             fn (): Collection => $this->resolveAncestors($area, $hierarchyType),
         );
@@ -119,7 +119,7 @@ final class AddressAreaHierarchyResolver
         $visited = [(string) $area->getKey() => true];
 
         while ($pending !== []) {
-            $relationships = ModelResolver::areaRelationshipClass()::query()
+            $relationships = AddressAreaRelationship::query()
                 ->whereIn('child_address_area_id', $pending)
                 ->where('relationship_type', 'contains')
                 ->where('hierarchy_type', $hierarchyType)
@@ -144,7 +144,7 @@ final class AddressAreaHierarchyResolver
                 break;
             }
 
-            $parents = ModelResolver::areaClass()::query()
+            $parents = AddressArea::query()
                 ->whereIn('id', $parentIds->all())
                 ->where('is_active', true)
                 ->get()

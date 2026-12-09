@@ -5,7 +5,6 @@ declare(strict_types=1);
 use AIArmada\Addressing\Contracts\CountryDatasetSeeder;
 use AIArmada\Addressing\Contracts\CountryLinkSeeder;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Features\ReferenceData\Actions\SeedCurrenciesAction;
 use AIArmada\CommerceSupport\Features\ReferenceData\Actions\SeedTimezonesAction;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
@@ -112,7 +111,7 @@ it('rebuilds bundled country reference links without retaining stale rows', func
     $my = AddressCountry::where('iso2', 'MY')->firstOrFail();
     $tokyo = Timezone::where('name', 'Asia/Tokyo')->firstOrFail();
 
-    DB::table(AddressingTableResolver::resolve('country_timezone_links'))->insert([
+    DB::table('country_timezone_links')->insert([
         'id' => (string) str()->uuid(),
         'country_id' => $my->id,
         'timezone_id' => $tokyo->id,
@@ -135,8 +134,8 @@ it('batches country currency and timezone reference inserts', function (): void 
         app(CountryLinkSeeder::class)->execute();
         app(CountryLinkSeeder::class)->execute();
         $queries = collect(DB::getQueryLog())->pluck('query');
-        $currencyTable = AddressingTableResolver::resolve('country_currency_links');
-        $timezoneTable = AddressingTableResolver::resolve('country_timezone_links');
+        $currencyTable = 'country_currency_links';
+        $timezoneTable = 'country_timezone_links';
         $linkInserts = $queries->filter(static fn (string $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query)), 'insert')
             && (str_contains($query, $currencyTable) || str_contains($query, $timezoneTable)));
     } finally {

@@ -10,7 +10,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
@@ -30,7 +29,7 @@ final class GooglePlaceGeographyMatcher
         $shortCode = $this->stringValue($countryComponent['shortText'] ?? null);
 
         if (is_string($shortCode) && mb_strlen($shortCode) === 2) {
-            $country = ModelResolver::countryClass()::query()
+            $country = AddressCountry::query()
                 ->where('iso2', Str::upper($shortCode))
                 ->first();
 
@@ -49,7 +48,7 @@ final class GooglePlaceGeographyMatcher
         }
 
         /** @var Collection<int, AddressCountry> $matches */
-        $matches = ModelResolver::countryClass()::query()
+        $matches = AddressCountry::query()
             ->get()
             ->filter(fn (AddressCountry $country): bool => $this->normalizeLocationName((string) $country->name) === $this->normalizeLocationName($countryName))
             ->values();
@@ -69,7 +68,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $stored = ModelResolver::countryClass()::query()->whereKey($countryId)->value('iso2');
+        $stored = AddressCountry::query()->whereKey($countryId)->value('iso2');
 
         return is_string($stored) && $stored !== '' ? mb_strtoupper($stored) : null;
     }
@@ -122,7 +121,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $area = ModelResolver::areaClass()::query()->find($matched->first());
+        $area = AddressArea::query()->find($matched->first());
 
         return $area instanceof AddressArea ? $area : null;
     }
@@ -181,7 +180,7 @@ final class GooglePlaceGeographyMatcher
      */
     public function scopedAreaQuery(?string $countryId, ?string $parentId, ?array $types, ?array $levels): Builder
     {
-        $query = ModelResolver::areaClass()::query();
+        $query = AddressArea::query();
 
         if ($countryId !== null) {
             $query->where('country_id', $countryId);
@@ -217,7 +216,7 @@ final class GooglePlaceGeographyMatcher
         }
 
         /** @var Collection<int, State> $matches */
-        $matches = ModelResolver::stateClass()::query()
+        $matches = State::query()
             ->where('country_id', $countryId)
             ->get()
             ->filter(function (State $state) use ($stateName, $countryCode): bool {
@@ -238,7 +237,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $query = ModelResolver::cityClass()::query();
+        $query = City::query();
 
         if ($stateId !== null) {
             $query->where('state_id', $stateId);

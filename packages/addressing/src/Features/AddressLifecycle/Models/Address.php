@@ -14,8 +14,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Persistence\TransactionalDeletionModel;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Traits\HasSpatialLocation;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -137,6 +135,8 @@ class Address extends TransactionalDeletionModel
         return ['formatted_address' => $formatted, 'formatted_lines' => explode("\n", $formatted)];
     }
 
+    protected $table = 'addresses';
+
     protected $fillable = [
         'country_id',
         'state_id',
@@ -191,17 +191,12 @@ class Address extends TransactionalDeletionModel
         };
     }
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('addresses');
-    }
-
     /**
      * @return BelongsTo<AddressCountry, $this>
      */
     public function country(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::countryClass(), 'country_id');
+        return $this->belongsTo(AddressCountry::class, 'country_id');
     }
 
     /**
@@ -209,7 +204,7 @@ class Address extends TransactionalDeletionModel
      */
     public function state(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::stateClass(), 'state_id');
+        return $this->belongsTo(State::class, 'state_id');
     }
 
     /**
@@ -217,13 +212,13 @@ class Address extends TransactionalDeletionModel
      */
     public function city(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::cityClass(), 'city_id');
+        return $this->belongsTo(City::class, 'city_id');
     }
 
     /** @return HasMany<AddressAreaAssignment, $this> */
     public function areaAssignments(): HasMany
     {
-        return $this->hasMany(ModelResolver::areaAssignmentClass(), 'address_id');
+        return $this->hasMany(AddressAreaAssignment::class, 'address_id');
     }
 
     public function toAddressData(): AddressData
@@ -236,7 +231,7 @@ class Address extends TransactionalDeletionModel
      */
     public function addressableLinks(): HasMany
     {
-        return $this->hasMany(ModelResolver::addressableClass(), 'address_id');
+        return $this->hasMany(Addressable::class, 'address_id');
     }
 
     protected function casts(): array

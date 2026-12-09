@@ -12,7 +12,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalAreaLookup;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 
 final readonly class GooglePlaceGeographyResolver implements PlaceGeographyResolver
 {
@@ -60,7 +59,7 @@ final readonly class GooglePlaceGeographyResolver implements PlaceGeographyResol
         $stateId = $this->matcher->resolveStateId($stateName, $countryId, $areaTreeRoot, $countryCode);
         $areaTreeRootId = AddressAreaStateBridge::areaIdForState($stateId, 'administrative');
         $areaTreeRoot = $areaTreeRootId !== null
-            ? ModelResolver::areaClass()::query()->find($areaTreeRootId)
+            ? AddressArea::query()->find($areaTreeRootId)
             : $areaTreeRoot;
 
         if (! $areaTreeRoot instanceof AddressArea) {
@@ -491,7 +490,7 @@ final readonly class GooglePlaceGeographyResolver implements PlaceGeographyResol
         }
 
         $candidateIds = $this->postalAreas->candidateAreaIds($countryCode, $code, $countryId);
-        $candidates = ModelResolver::areaClass()::query()
+        $candidates = AddressArea::query()
             ->whereIn('id', $candidateIds)
             ->get();
 

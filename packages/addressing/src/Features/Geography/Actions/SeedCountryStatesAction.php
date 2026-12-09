@@ -6,15 +6,16 @@ namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\CountryStateSeeder;
 use AIArmada\Addressing\Data\CountryStateSeedData;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use InvalidArgumentException;
 
 final readonly class SeedCountryStatesAction implements CountryStateSeeder
 {
     public function execute(string $countryId, CountryStateSeedData $data): void
     {
-        $stateClass = ModelResolver::stateClass();
-        $countryClass = ModelResolver::countryClass();
+        $stateClass = State::class;
+        $countryClass = AddressCountry::class;
         (new $countryClass)->getConnection()->transaction(function () use ($countryId, $countryClass, $stateClass, $data): void {
             $persisted = $countryClass::query()->whereKey($countryId)->lockForUpdate()->firstOrFail();
             $existing = $stateClass::query()->where('country_id', $persisted->getKey())->whereIn('code', array_column($data->states, 'code'))->lockForUpdate()->get()->keyBy('code');

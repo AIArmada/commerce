@@ -13,7 +13,6 @@ use AIArmada\Addressing\Features\Geography\Api\AreaStateLookup;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Support\SpatialLocation;
 use Illuminate\Validation\ValidationException;
 
@@ -32,7 +31,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
         $code = $address->countryCode ?? $address->country;
         $code = $code === null ? null : mb_strtoupper(mb_trim($code));
 
-        $countryQuery = ModelResolver::countryClass()::query();
+        $countryQuery = AddressCountry::query();
 
         if ($address->countryId !== null) {
             $countryQuery->whereKey($address->countryId);
@@ -60,7 +59,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
 
         if ($address->latitude !== null && $address->longitude !== null && config('addressing.features.spatial.postgis') === true) {
             SpatialLocation::validateCoordinates($address->latitude, $address->longitude);
-            $covered = ModelResolver::areaClass()::query()
+            $covered = AddressArea::query()
                 ->where('country_id', $country->id)
                 ->where('is_active', true)
                 ->coveringPoint($address->latitude, $address->longitude)
@@ -80,7 +79,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
                 throw ValidationException::withMessages(['address_areas' => 'Address area containment exceeds the supported depth.']);
             }
 
-            $frontier = ModelResolver::areaClass()::query()
+            $frontier = AddressArea::query()
                 ->whereIn('id', $pending)
                 ->where('country_id', $country->id)
                 ->where('is_active', true)
@@ -115,7 +114,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
 
     private function resolveState(AddressData $address, AddressCountry $country): ?State
     {
-        $query = ModelResolver::stateClass()::query()->where('country_id', $country->id);
+        $query = State::query()->where('country_id', $country->id);
 
         if ($address->stateId !== null) {
             $query->whereKey($address->stateId);

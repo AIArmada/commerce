@@ -8,41 +8,38 @@ The package publishes a `config/addressing.php` file with these sections:
 
 ## Database
 
-```php
-'database' => [
-    'tables' => AddressingTableResolver::defaults(),
-],
-```
+Table names are canonical literals owned by the package features. They are
+not configurable: there is no `addressing.database.tables` map and no table
+resolver. Models declare literal `protected $table` values and migrations
+create the same names. A database connection `prefix` still applies
+physically through Laravel's native connection handling.
 
-`addressing.database.tables.*` is the only table-name configuration source.
-Runtime models, integrations, and migrations resolve names through
-`AddressingTableResolver`; configure this map (via the published config file)
-before deploying. Table names have no `env()` overrides. The map configures
-the default physical table; per-instance names (e.g. self-join aliases) take
-precedence when set.
+> **warning**
+> Breaking change: custom table names configured through the former
+> `addressing.database.tables.*` map are no longer honored. Deployments
+> using custom names must rename their tables (or recreate the schema) to
+> the canonical logical names below before upgrading.
 
-The default map is:
+The canonical logical tables are:
 
-```php
-[
-    'countries' => 'countries',
-    'areas' => 'address_areas',
-    'addresses' => 'addresses',
-    'addressables' => 'addressables',
-    'snapshots' => 'address_snapshots',
-    'states' => 'states',
-    'cities' => 'cities',
-    'country_currency_links' => 'country_currency_links',
-    'country_timezone_links' => 'country_timezone_links',
-    'area_state_links' => 'address_area_state_links',
-    'area_names' => 'address_area_names',
-    'area_roles' => 'address_area_roles',
-    'area_relationships' => 'address_area_relationships',
-    'postal_codes' => 'postal_codes',
-    'area_postal_codes' => 'address_area_postal_codes',
-    'address_area_assignments' => 'address_area_assignments',
-    'resolution_gaps' => 'address_resolution_gaps',
-],
+```text
+countries
+states
+cities
+address_areas
+addresses
+addressables
+address_snapshots
+address_area_state_links
+country_currency_links
+country_timezone_links
+address_area_names
+address_area_roles
+address_area_relationships
+postal_codes
+address_area_postal_codes
+address_area_assignments
+address_resolution_gaps
 ```
 
 - `states` and `cities` back the first-class `State` and `City` models
@@ -94,24 +91,15 @@ or when the two gates differ for the selected state.
 
 ## Models and Geography Providers
 
+Model classes are the canonical feature models; they are used directly and
+are not configurable through an `addressing.models` map or a model resolver.
+
+> **warning**
+> Breaking change: host subclasses configured through the former
+> `addressing.models.*` keys are no longer honored. Remove those keys and
+> use the canonical feature models directly.
+
 ```php
-'models' => [
-    'country' => AIArmada\Addressing\Features\Geography\Models\AddressCountry::class,
-    'state' => AIArmada\Addressing\Features\Geography\Models\State::class,
-    'city' => AIArmada\Addressing\Features\Geography\Models\City::class,
-    'area' => AIArmada\Addressing\Features\Geography\Models\AddressArea::class,
-    'address' => null, // AddressLifecycle feature default; override with a subclass.
-    'snapshot' => null, // Defaults to the AddressLifecycle feature model.
-    'addressable' => null, // AddressLifecycle feature default; override with a subclass.
-    'postal_code' => null, // PostalCodes feature default; override with a configured model.
-    'resolution_gap' => null, // Defaults to the ResolutionGaps feature model.
-    'area_assignment' => null, // AddressLifecycle feature default; override with a subclass.
-    'area_name' => null, // Geography feature default; override with a subclass.
-    'area_role' => null, // Geography feature default; override with a subclass.
-    'area_state_link' => null, // Geography feature default; override with a subclass.
-    'area_postal_code' => null, // PostalCodes feature default; override with a configured model.
-    'area_relationship' => null, // Geography feature default; override with a subclass.
-],
 'geography' => [
     'providers' => [
         AIArmada\Addressing\Geography\Malaysia\MalaysiaGeographyProvider::class,
@@ -199,10 +187,9 @@ Typed relationships have their own `source`. A manual relationship and a provide
 When configured, `ADDRESS_DEFAULT_COUNTRY_CODE` is trimmed and normalized to
 uppercase during package boot. Invalid or blank values are treated as unset.
 
-The configured model classes must extend the corresponding core model. Core
-relations and normalization use `ModelResolver`, so host subclasses are
-applied consistently. Resolution gap persistence is owned by its feature; set
-`models.resolution_gap` to a subclass of `AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap` only when an override is required.
+Core relations and normalization use the canonical feature models directly.
+Resolution gap persistence is owned by the ResolutionGaps feature and uses
+`AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap`.
 
 ## Seed
 

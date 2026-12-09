@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\AddressLifecycle\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Carbon\CarbonImmutable;
@@ -38,6 +36,8 @@ class Addressable extends MorphPivot
     use HasUuids;
 
     protected static string $ownerScopeConfigKey = 'addressing.owner';
+
+    protected $table = 'addressables';
 
     protected $fillable = [
         'id',
@@ -82,17 +82,12 @@ class Addressable extends MorphPivot
             });
     }
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('addressables');
-    }
-
     /**
      * @return BelongsTo<Address, $this>
      */
     public function address(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::addressClass(), 'address_id');
+        return $this->belongsTo(Address::class, 'address_id');
     }
 
     /**

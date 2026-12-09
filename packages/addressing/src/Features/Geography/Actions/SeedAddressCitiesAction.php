@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\CityDatasetSeeder;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Support\CitySeedRowReader;
-use AIArmada\Addressing\Support\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
@@ -19,7 +21,7 @@ final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
      */
     public function execute(?array $cities = null, ?callable $progress = null): array
     {
-        return ModelResolver::cityClass()::query()->getConnection()->transaction(fn (): array => $this->seed($cities, $progress));
+        return City::query()->getConnection()->transaction(fn (): array => $this->seed($cities, $progress));
     }
 
     /**
@@ -34,10 +36,10 @@ final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
             : array_chunk($cities, 2000);
         $total = $cities === null ? 0 : count($cities);
 
-        $cityClass = ModelResolver::cityClass();
-        $stateClass = ModelResolver::stateClass();
+        $cityClass = City::class;
+        $stateClass = State::class;
 
-        $countryIds = ModelResolver::countryClass()::query()->pluck('id', 'iso2')->all();
+        $countryIds = AddressCountry::query()->pluck('id', 'iso2')->all();
         $stateIds = $stateClass::query()
             ->get(['id', 'country_id', 'code'])
             ->mapWithKeys(fn ($state) => [$state->country_id . '|' . $state->code => $state->id])

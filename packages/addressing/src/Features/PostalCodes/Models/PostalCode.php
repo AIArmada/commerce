@@ -8,8 +8,6 @@ use AIArmada\Addressing\Database\Factories\PostalCodeFactory;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\PostalCodes\Api\AreaCoverageMaintenance;
 use AIArmada\Addressing\Persistence\TransactionalDeletionModel;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -33,6 +31,8 @@ class PostalCode extends TransactionalDeletionModel
         });
     }
 
+    protected $table = 'postal_codes';
+
     protected $fillable = [
         'country_code',
         'code',
@@ -40,21 +40,16 @@ class PostalCode extends TransactionalDeletionModel
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('postal_codes');
-    }
-
     /** @return BelongsToMany<AddressArea, $this, AddressAreaPostalCode, 'pivot'> */
     public function areas(): BelongsToMany
     {
         return $this->belongsToMany(
-            ModelResolver::areaClass(),
-            AddressingTableResolver::resolve('area_postal_codes'),
+            AddressArea::class,
+            'address_area_postal_codes',
             'postal_code_id',
             'address_area_id',
         )
-            ->using(ModelResolver::areaPostalCodeClass())
+            ->using(AddressAreaPostalCode::class)
             ->withPivot(['source', 'source_id', 'relationship_type', 'is_primary'])
             ->withTimestamps();
     }

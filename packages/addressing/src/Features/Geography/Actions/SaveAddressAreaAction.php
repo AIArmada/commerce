@@ -6,10 +6,10 @@ namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAreaWriter;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaHierarchy;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -22,7 +22,7 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
      */
     public function handle(array $attributes, ?string $recordId = null, ?string $modelClass = null): string
     {
-        $modelClass ??= ModelResolver::areaClass();
+        $modelClass ??= AddressArea::class;
 
         if (! is_a($modelClass, AddressArea::class, true)) {
             throw new LogicException('Configured area model must extend AddressArea.');
@@ -32,7 +32,7 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
             $record = $recordId === null ? new $modelClass : $modelClass::query()->lockForUpdate()->findOrFail($recordId);
 
             $countryId = $this->resolveCountryId($attributes, $record);
-            $country = ModelResolver::countryClass()::query()->lockForUpdate()->findOrFail($countryId);
+            $country = AddressCountry::query()->lockForUpdate()->findOrFail($countryId);
             $parent = $this->resolveParent($attributes, $record, $modelClass);
 
             if ($parent instanceof AddressArea && (string) $parent->country_id !== $countryId) {
@@ -126,7 +126,7 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
                     static fn (?string $source): bool => $source !== null && $source !== '',
                 ));
 
-                $ownedLinks = static fn () => ModelResolver::areaRelationshipClass()::query()
+                $ownedLinks = static fn () => AddressAreaRelationship::query()
                     ->where('child_address_area_id', $record->getKey())
                     ->where('relationship_type', 'contains')
                     ->whereIn('source', $sources);
@@ -138,7 +138,7 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
                     AddressAreaStateBridge::forgetAll();
 
                     if ($hierarchyType !== null && $parent instanceof AddressArea) {
-                        ModelResolver::areaRelationshipClass()::query()->create([
+                        AddressAreaRelationship::query()->create([
                             'parent_address_area_id' => $parent->getKey(),
                             'child_address_area_id' => $record->getKey(),
                             'relationship_type' => 'contains',

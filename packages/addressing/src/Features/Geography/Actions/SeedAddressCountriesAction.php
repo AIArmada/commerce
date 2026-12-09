@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\CountryDatasetSeeder;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use RuntimeException;
 
 final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
@@ -15,7 +15,7 @@ final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
      */
     public function execute(?callable $progress = null): array
     {
-        return ModelResolver::countryClass()::query()->getConnection()->transaction(fn (): array => $this->seed($progress));
+        return AddressCountry::query()->getConnection()->transaction(fn (): array => $this->seed($progress));
     }
 
     /**
@@ -43,7 +43,7 @@ final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
         $skipped = 0;
         $total = count($raw);
 
-        $countryClass = ModelResolver::countryClass();
+        $countryClass = AddressCountry::class;
         $existingByIso2 = $countryClass::query()->lockForUpdate()->get()->keyBy('iso2');
 
         foreach ($raw as $index => $row) {

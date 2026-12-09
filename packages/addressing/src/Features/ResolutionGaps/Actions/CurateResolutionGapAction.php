@@ -35,7 +35,7 @@ final readonly class CurateResolutionGapAction implements ResolutionGapCuration
         }
 
         $attempt = function () use ($gapId, $areaId, $matchedBy): void {
-            ResolutionGap::configuredClass()::query()->getConnection()->transaction(function () use ($gapId, $areaId, $matchedBy): void {
+            ResolutionGap::query()->getConnection()->transaction(function () use ($gapId, $areaId, $matchedBy): void {
                 $this->persistMatch($gapId, $areaId, $matchedBy);
             });
         };
@@ -49,7 +49,7 @@ final readonly class CurateResolutionGapAction implements ResolutionGapCuration
 
     public function ignore(string $gapId): void
     {
-        $gapClass = ResolutionGap::configuredClass();
+        $gapClass = ResolutionGap::class;
 
         $gapClass::query()->getConnection()->transaction(function () use ($gapId, $gapClass): void {
             if ($gapClass::ownerScopeConfig()->enabled) {
@@ -72,7 +72,7 @@ final readonly class CurateResolutionGapAction implements ResolutionGapCuration
 
     private function persistMatch(string $gapId, string $areaId, ?string $matchedBy): void
     {
-        $gapClass = ResolutionGap::configuredClass();
+        $gapClass = ResolutionGap::class;
 
         if ($gapClass::ownerScopeConfig()->enabled) {
             OwnerWriteGuard::findOrFailForOwner($gapClass, $gapId);

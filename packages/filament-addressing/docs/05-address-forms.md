@@ -80,7 +80,6 @@ declare(strict_types=1);
 namespace App\Filament\Resources\VenueResource\Pages;
 
 use AIArmada\Addressing\Contracts\AddressWriter;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\FilamentAddressing\Schemas\AddressFormSchema;
 use Filament\Resources\Pages\CreateRecord;
@@ -97,7 +96,7 @@ final class CreateVenueAddress extends CreateRecord
             AddressFormSchema::extractAreaAssignments($state),
         );
 
-        return ModelResolver::addressClass()::query()->findOrFail($id);
+        return Address::query()->findOrFail($id);
     }
 }
 ```

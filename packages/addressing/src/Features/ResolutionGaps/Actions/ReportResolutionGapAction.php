@@ -94,7 +94,7 @@ final readonly class ReportResolutionGapAction implements ResolutionGapReporter
             ]);
         }
 
-        $gapClass = ResolutionGap::configuredClass();
+        $gapClass = ResolutionGap::class;
         $config = $gapClass::ownerScopeConfig();
         $owner = $config->enabled ? OwnerContext::resolveConfigured($config) : null;
         $effectiveOwner = $config->enabled && $config->autoAssignOnCreate ? $owner : null;
@@ -144,7 +144,7 @@ final readonly class ReportResolutionGapAction implements ResolutionGapReporter
         string $normalized,
         ?array $context,
     ): ResolutionGap {
-        $gapClass = ResolutionGap::configuredClass();
+        $gapClass = ResolutionGap::class;
         $dedupeHash = $gapClass::dedupeHashFor(
             $owner?->getMorphClass(),
             $owner?->getKey(),

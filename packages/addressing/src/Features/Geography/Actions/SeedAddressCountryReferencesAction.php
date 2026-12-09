@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\CountryLinkSeeder;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
@@ -77,7 +76,7 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
             return;
         }
 
-        $countryIds = ModelResolver::countryClass()::query()
+        $countryIds = AddressCountry::query()
             ->whereIn('iso2', $countryCodes)
             ->pluck('id');
 
@@ -85,8 +84,8 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
             return;
         }
 
-        foreach (['country_currency_links', 'country_timezone_links'] as $configKey) {
-            $this->connection()->table(AddressingTableResolver::resolve($configKey))
+        foreach (['country_currency_links', 'country_timezone_links'] as $table) {
+            $this->connection()->table($table)
                 ->whereIn('country_id', $countryIds)
                 ->delete();
         }
@@ -99,7 +98,7 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
     private function syncCurrencies(array $countries, ?callable $progress = null, int $total = 0, int $offset = 0): int
     {
         $currencyIds = $this->referenceData->currencyIdsByCode();
-        $countryIds = ModelResolver::countryClass()::query()->pluck('id', 'iso2');
+        $countryIds = AddressCountry::query()->pluck('id', 'iso2');
         $links = [];
 
         foreach ($countries as $index => $country) {
@@ -122,7 +121,7 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
         }
 
         return $this->syncLinks(
-            AddressingTableResolver::resolve('country_currency_links'),
+            'country_currency_links',
             $links,
             'currency_id',
         );
@@ -135,7 +134,7 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
     private function syncTimezones(array $countries, ?callable $progress = null, int $total = 0, int $offset = 0): int
     {
         $timezoneIds = $this->referenceData->timezoneIdsByName();
-        $countryIds = ModelResolver::countryClass()::query()->pluck('id', 'iso2');
+        $countryIds = AddressCountry::query()->pluck('id', 'iso2');
         $links = [];
 
         foreach ($countries as $index => $country) {
@@ -166,7 +165,7 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
         }
 
         return $this->syncLinks(
-            AddressingTableResolver::resolve('country_timezone_links'),
+            'country_timezone_links',
             $links,
             'timezone_id',
         );
@@ -199,6 +198,6 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
 
     private function connection(): ConnectionInterface
     {
-        return ModelResolver::countryClass()::query()->getConnection();
+        return AddressCountry::query()->getConnection();
     }
 }

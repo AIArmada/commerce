@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Features\Geography\Api\AreaReferenceReader;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
-use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use Carbon\CarbonImmutable;
 
 final readonly class ReadAreaReferencesAction implements AreaReferenceReader
@@ -18,7 +19,7 @@ final readonly class ReadAreaReferencesAction implements AreaReferenceReader
             return [];
         }
 
-        return array_values(ModelResolver::areaNameClass()::query()
+        return array_values(AddressAreaName::query()
             ->whereIn('address_area_id', $areaIds)
             ->when($source !== null, static fn ($query) => $query->where('source', $source))
             ->get(['address_area_id', 'name', 'name_type', 'is_preferred'])
@@ -39,7 +40,7 @@ final readonly class ReadAreaReferencesAction implements AreaReferenceReader
 
         $today = CarbonImmutable::now();
 
-        return array_values(ModelResolver::areaRelationshipClass()::query()
+        return array_values(AddressAreaRelationship::query()
             ->whereIn('child_address_area_id', $childIds)
             ->where('relationship_type', 'contains')
             ->whereHas('parent', static fn ($query) => $query->where('is_active', true))
@@ -56,18 +57,18 @@ final readonly class ReadAreaReferencesAction implements AreaReferenceReader
 
     public function countryExists(string $countryCode): bool
     {
-        return ModelResolver::countryClass()::query()->where('iso2', $countryCode)->exists();
+        return AddressCountry::query()->where('iso2', $countryCode)->exists();
     }
 
     public function countryCodes(): array
     {
-        return array_values(ModelResolver::countryClass()::query()->pluck('iso2')
+        return array_values(AddressCountry::query()->pluck('iso2')
             ->map(static fn ($code): string => mb_strtoupper((string) $code))->all());
     }
 
     public function areaIdForSource(string $countryCode, string $source, string $sourceId): ?string
     {
-        $id = ModelResolver::areaClass()::query()->where('country_code', $countryCode)
+        $id = AddressArea::query()->where('country_code', $countryCode)
             ->where('source', $source)->where('source_id', $sourceId)->value('id');
 
         return is_string($id) ? $id : null;
@@ -75,13 +76,13 @@ final readonly class ReadAreaReferencesAction implements AreaReferenceReader
 
     public function areaIdsForSource(string $countryCode, string $source): array
     {
-        return ModelResolver::areaClass()::query()->where('country_code', $countryCode)
+        return AddressArea::query()->where('country_code', $countryCode)
             ->where('source', $source)->pluck('id', 'source_id')->all();
     }
 
     public function areaMetadata(array $areaIds): array
     {
-        return ModelResolver::areaClass()::query()->whereIn('id', $areaIds)
+        return AddressArea::query()->whereIn('id', $areaIds)
             ->get(['id', 'source_id', 'name'])
             ->mapWithKeys(static fn ($area): array => [(string) $area->getKey() => [
                 'source_id' => (string) $area->source_id,

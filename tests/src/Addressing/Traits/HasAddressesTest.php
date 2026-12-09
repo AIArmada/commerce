@@ -5,7 +5,6 @@ declare(strict_types=1);
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -105,7 +104,7 @@ it('sets the primary pivot for the requested type when an address has multiple a
 
     $this->model->setPrimaryAddress($this->address1, type: 'billing');
 
-    $addressablesTable = AddressingTableResolver::resolve('addressables');
+    $addressablesTable = 'addressables';
     expect(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'shipping')->value('is_primary'))->toBeTrue()
         ->and(DB::table($addressablesTable)->where('address_id', $this->address1->id)->where('type', 'billing')->value('is_primary'))->toBeTrue();
 });
@@ -129,7 +128,7 @@ it('lists addresses of type', function (): void {
 });
 
 it('filters current primary addresses and valid pivots using validity windows', function (): void {
-    $addressablesTable = AddressingTableResolver::resolve('addressables');
+    $addressablesTable = 'addressables';
     $now = CarbonImmutable::now();
 
     $this->model->attachAddress($this->address1, type: 'shipping', isPrimary: true);

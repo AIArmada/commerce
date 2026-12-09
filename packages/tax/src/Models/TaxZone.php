@@ -8,7 +8,6 @@ use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
@@ -137,19 +136,19 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
     /** @return BelongsTo<AddressCountry, $this> */
     public function country(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::countryClass(), 'country_id');
+        return $this->belongsTo(AddressCountry::class, 'country_id');
     }
 
     /** @return BelongsTo<State, $this> */
     public function state(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::stateClass(), 'state_id');
+        return $this->belongsTo(State::class, 'state_id');
     }
 
     /** @return BelongsToMany<AddressArea, $this, TaxZoneAreaPivot, 'pivot'> */
     public function areas(): BelongsToMany
     {
-        return $this->belongsToMany(ModelResolver::areaClass(), (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'), 'tax_zone_id', 'address_area_id')->using(TaxZoneAreaPivot::class);
+        return $this->belongsToMany(AddressArea::class, (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'), 'tax_zone_id', 'address_area_id')->using(TaxZoneAreaPivot::class);
     }
 
     /**

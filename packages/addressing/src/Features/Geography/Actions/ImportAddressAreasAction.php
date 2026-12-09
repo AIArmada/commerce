@@ -10,9 +10,10 @@ use AIArmada\Addressing\Data\AddressAreaData;
 use AIArmada\Addressing\Data\ImportAddressAreaFailureData;
 use AIArmada\Addressing\Data\ImportAddressAreasResultData;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaHierarchy;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
-use AIArmada\Addressing\Support\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -33,18 +34,18 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
             throw new InvalidArgumentException('Address-area provider keys cannot be empty.');
         }
 
-        return ModelResolver::areaClass()::query()->getConnection()->transaction(function () use ($source, $dryRun, $providerKey, $reactivate, $progress): ImportAddressAreasResultData {
+        return AddressArea::query()->getConnection()->transaction(function () use ($source, $dryRun, $providerKey, $reactivate, $progress): ImportAddressAreasResultData {
             $created = 0;
             $updated = 0;
             $skipped = 0;
             $failures = [];
 
-            $countryIds = ModelResolver::countryClass()::query()->pluck('id', 'iso2')->all();
+            $countryIds = AddressCountry::query()->pluck('id', 'iso2')->all();
             $now = CarbonImmutable::now();
 
             $rows = array_values($source->areas()->all());
 
-            if ($providerKey !== null && $rows === [] && ModelResolver::areaClass()::query()
+            if ($providerKey !== null && $rows === [] && AddressArea::query()
                 ->where('source', $source->key())
                 ->where('metadata->provider', $providerKey)
                 ->exists()) {
@@ -451,7 +452,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
             return $areasByKey;
         }
 
-        $stored = ModelResolver::areaClass()::query()->toBase()
+        $stored = AddressArea::query()->toBase()
             ->whereIn('source', array_keys($sources))
             ->lockForUpdate()
             ->get();
@@ -469,7 +470,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
      */
     private function hydrateArea(array $attributes): AddressArea
     {
-        $areaClass = ModelResolver::areaClass();
+        $areaClass = AddressArea::class;
         $area = new $areaClass;
         $area->setRawAttributes($attributes, true);
         $area->exists = true;
@@ -663,7 +664,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
         }
 
         foreach (array_keys($countryIds) as $countryId) {
-            $activeAreas = ModelResolver::areaClass()::query()
+            $activeAreas = AddressArea::query()
                 ->where('metadata->provider', $providerKey)
                 ->where('country_id', $countryId)
                 ->where('is_active', true)
@@ -729,7 +730,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
         }
 
         foreach (array_chunk(array_values($inserts), 500) as $chunk) {
-            ModelResolver::areaClass()::query()->insert($chunk);
+            AddressArea::query()->insert($chunk);
         }
     }
 
@@ -759,7 +760,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
         $existing = [];
         foreach ($childrenBySource as $relSource => $childIds) {
             foreach (array_chunk(array_values(array_unique($childIds)), 500) as $chunk) {
-                foreach (ModelResolver::areaRelationshipClass()::query()
+                foreach (AddressAreaRelationship::query()
                     ->where('source', $relSource)
                     ->whereIn('child_address_area_id', $chunk)
                     ->lockForUpdate()
@@ -816,11 +817,11 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
         }
 
         foreach (array_chunk($deletes, 500) as $chunk) {
-            ModelResolver::areaRelationshipClass()::query()->whereIn('id', $chunk)->delete();
+            AddressAreaRelationship::query()->whereIn('id', $chunk)->delete();
         }
 
         foreach (array_chunk($updates, 500) as $chunk) {
-            ModelResolver::areaRelationshipClass()::query()->upsert($chunk, ['id'], [
+            AddressAreaRelationship::query()->upsert($chunk, ['id'], [
                 'parent_address_area_id',
                 'relationship_type',
                 'hierarchy_type',
@@ -829,7 +830,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
         }
 
         foreach (array_chunk($inserts, 500) as $chunk) {
-            ModelResolver::areaRelationshipClass()::query()->insert($chunk);
+            AddressAreaRelationship::query()->insert($chunk);
         }
     }
 }

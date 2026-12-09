@@ -7,7 +7,6 @@ use AIArmada\Addressing\Features\AddressLifecycle\Actions\SavePrimaryAddressActi
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -78,7 +77,7 @@ it('resolves a requested type missing from a constrained preload', function (): 
     $this->host->attachAddress($shipping, type: 'shipping', isPrimary: true);
     $this->host->attachAddress($billing, type: 'billing', isPrimary: true);
 
-    $pivotTable = AddressingTableResolver::resolve('addressables');
+    $pivotTable = 'addressables';
     $this->host->load(['addresses' => fn ($query): mixed => $query->where("{$pivotTable}.type", 'billing')]);
 
     expect($this->host->getRelation('addresses'))->toHaveCount(1);
@@ -220,7 +219,7 @@ it('rejects cached rows when the pivot owner is not visible', function (): void 
 
     OwnerContext::withOwner(null, fn (): mixed => $this->host->attachAddress($global, type: 'shipping', isPrimary: true));
 
-    DB::table(AddressingTableResolver::resolve('addressables'))
+    DB::table('addressables')
         ->where('address_id', $global->getKey())
         ->update(['owner_type' => $ownerA->getMorphClass(), 'owner_id' => $ownerA->getKey()]);
 

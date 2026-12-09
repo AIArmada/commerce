@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Models;
 
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,6 +27,8 @@ class AddressAreaStateLink extends Model
         });
     }
 
+    protected $table = 'address_area_state_links';
+
     protected $fillable = [
         'address_area_id',
         'state_id',
@@ -36,17 +36,12 @@ class AddressAreaStateLink extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return AddressingTableResolver::resolve('area_state_links');
-    }
-
     /**
      * @return BelongsTo<AddressArea, $this>
      */
     public function addressArea(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::areaClass(), 'address_area_id');
+        return $this->belongsTo(AddressArea::class, 'address_area_id');
     }
 
     /**
@@ -54,7 +49,7 @@ class AddressAreaStateLink extends Model
      */
     public function state(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::stateClass(), 'state_id');
+        return $this->belongsTo(State::class, 'state_id');
     }
 
     protected function casts(): array

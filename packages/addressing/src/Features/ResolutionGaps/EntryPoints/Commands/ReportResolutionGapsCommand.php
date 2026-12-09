@@ -56,7 +56,7 @@ class ReportResolutionGapsCommand extends Command
         $limit = max(1, (int) $this->option('limit'));
 
         return OwnerContext::withOwner(null, function () use ($export, $country, $reason, $status, $days, $limit): int {
-            $gaps = ResolutionGap::configuredClass()::query()
+            $gaps = ResolutionGap::query()
                 ->withoutOwnerScope()
                 ->when($country !== null, fn ($query) => $query->where('country_code', $country))
                 ->when($reason !== null, fn ($query) => $query->where('reason', $reason))
@@ -97,7 +97,7 @@ class ReportResolutionGapsCommand extends Command
     {
         $countries = $country !== null
             ? [$country]
-            : ResolutionGap::configuredClass()::query()
+            : ResolutionGap::query()
                 ->withoutOwnerScope()
                 ->where('status', 'matched')
                 ->distinct()

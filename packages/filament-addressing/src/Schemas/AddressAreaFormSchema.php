@@ -7,10 +7,10 @@ namespace AIArmada\FilamentAddressing\Schemas;
 use AIArmada\Addressing\Contracts\CountryAddressProfile;
 use AIArmada\Addressing\Data\AddressHierarchyDefinition;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaHierarchy;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
-use AIArmada\Addressing\Support\ModelResolver;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -256,7 +256,7 @@ class AddressAreaFormSchema
             return null;
         }
 
-        $hierarchyTypes = ModelResolver::areaRelationshipClass()::query()
+        $hierarchyTypes = AddressAreaRelationship::query()
             ->where('child_address_area_id', $area->getKey())
             ->where('relationship_type', 'contains')
             ->pluck('hierarchy_type')

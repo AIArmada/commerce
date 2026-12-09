@@ -6,7 +6,6 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Queries;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
-use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -28,7 +27,7 @@ final readonly class PrimaryAddressReader
             return null;
         }
 
-        return ModelResolver::addressableClass()::query()
+        return Addressable::query()
             ->forOwner()
             ->where('addressable_type', $subjectType)
             ->where('addressable_id', $subjectId)

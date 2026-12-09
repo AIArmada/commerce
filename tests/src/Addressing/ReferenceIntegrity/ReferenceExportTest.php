@@ -17,7 +17,6 @@ use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportContr
 use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportFile;
 use AIArmada\Addressing\Geography\Malaysia\MalaysiaGeographyProvider;
 use AIArmada\Addressing\Persistence\ReadOnlyReferenceSnapshot;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
 use Illuminate\Support\Facades\DB;
@@ -158,11 +157,6 @@ function referenceExportPath(): string
 function useOneReferenceProviderScope(): void
 {
     config()->set('addressing.geography.providers', [MalaysiaGeographyProvider::class]);
-}
-
-final class ReferenceExportAlternateConnectionState extends State
-{
-    protected $connection = 'reference_export_alternate';
 }
 
 /** @param list<array<string, mixed>> $records */
@@ -338,25 +332,6 @@ it('preserves the previous complete output when export scope validation fails', 
     }
 });
 
-it('validates every resolved reference model connection before creating export files', function (): void {
-    $defaultConnection = config('database.default');
-    config()->set('database.connections.reference_export_alternate', config("database.connections.{$defaultConnection}"));
-    config()->set('addressing.models.state', ReferenceExportAlternateConnectionState::class);
-    $directory = sys_get_temp_dir() . '/addressing-reference-connection-' . Str::uuid();
-    mkdir($directory, 0700);
-    $output = $directory . '/references.ndjson';
-
-    try {
-        expect(fn () => app(ExportAddressingReferencesAction::class)->execute($output))
-            ->toThrow(InvalidArgumentException::class, 'must share the country database connection');
-        expect(glob($directory . '/.addressing-reference-export-*'))->toBe([])
-            ->and(file_exists($output))->toBeFalse();
-    } finally {
-        @unlink($output);
-        @rmdir($directory);
-    }
-});
-
 it('opens a repeatable read-only PostgreSQL snapshot without leaking a transaction', function (): void {
     $connection = DB::connection();
 
@@ -434,10 +409,10 @@ it('keyset-exports over one thousand rows and ignores physical postcode UUIDs in
     };
 
     try {
-        DB::table(AddressingTableResolver::resolve('postal_codes'))->insert($makeRows());
+        DB::table('postal_codes')->insert($makeRows());
         $first = app(ExportAddressingReferencesAction::class)->execute($path, ['MY']);
-        DB::table(AddressingTableResolver::resolve('postal_codes'))->delete();
-        DB::table(AddressingTableResolver::resolve('postal_codes'))->insert($makeRows());
+        DB::table('postal_codes')->delete();
+        DB::table('postal_codes')->insert($makeRows());
         $second = app(ExportAddressingReferencesAction::class)->execute($secondPath, ['MY']);
 
         expect($first['counts']['postal_codes'])->toBe(1_001)
@@ -445,7 +420,7 @@ it('keyset-exports over one thousand rows and ignores physical postcode UUIDs in
             ->and($first['sha256'])->toBe($second['sha256'])
             ->and(app(CompareAddressingReferenceExportsAction::class)->execute($path, $secondPath)['counts']['unchanged']['postal_codes'])->toBe(1_001);
     } finally {
-        DB::table(AddressingTableResolver::resolve('postal_codes'))->delete();
+        DB::table('postal_codes')->delete();
         @unlink($path);
         @unlink($secondPath);
     }
