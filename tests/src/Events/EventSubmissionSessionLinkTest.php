@@ -263,7 +263,7 @@ it('allows deleting an orphaned submission without blocking on the missing paren
 
         $submissionId = $submission->id;
 
-        DB::table(config('events.database.tables.events', 'events'))
+        DB::table('events')
             ->where('id', $this->event->id)
             ->delete();
 
@@ -281,7 +281,7 @@ it('allows deleting an ownerless orphaned submission in explicit global context'
             'event_session_id' => $this->session->id,
         ]);
 
-        DB::table(config('events.database.tables.events', 'events'))
+        DB::table('events')
             ->where('id', $this->event->id)
             ->delete();
 
@@ -304,7 +304,7 @@ it('rejects deleting an ownerless orphaned submission outside explicit global co
             'event_session_id' => $this->session->id,
         ]);
 
-        DB::table(config('events.database.tables.events', 'events'))
+        DB::table('events')
             ->where('id', $this->event->id)
             ->delete();
 
@@ -322,7 +322,7 @@ it('rejects deleting a foreign-target orphaned submission', function (): void {
             'event_session_id' => $this->session->id,
         ]);
 
-        DB::table(config('events.database.tables.events', 'events'))
+        DB::table('events')
             ->where('id', $this->event->id)
             ->delete();
 

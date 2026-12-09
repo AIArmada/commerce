@@ -2,15 +2,15 @@
     "schema": 1,
     "name": "Venues",
     "owns": {
-        "table:event_venues": [
+        "table:venues": [
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteVenueDependents",
             "AIArmada\\Events\\Features\\Venues\\Actions\\ImportVenueAction"
         ],
-        "table:event_venue_spaces": [
+        "table:venue_spaces": [
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteVenueSpaceDependents",
             "AIArmada\\Events\\Features\\Venues\\Actions\\ManageVenueSpaceAction"
         ],
-        "table:event_venue_space_types": [
+        "table:venue_space_types": [
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteVenueSpaceDependents"
         ],
         "table:event_locations": [
@@ -19,11 +19,11 @@
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteVenuesScopeDependents",
             "AIArmada\\Events\\Features\\Venues\\Actions\\SyncEventLocationsAction"
         ],
-        "table:event_facility_types": [
+        "table:facility_types": [
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteFacilityTypeDependents",
             "AIArmada\\Events\\Features\\Venues\\Actions\\SeedFacilityTypesAction"
         ],
-        "table:event_venue_facilities": [
+        "table:venue_facilities": [
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteFacilityTypeDependents",
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteVenueDependents",
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteVenueSpaceDependents",

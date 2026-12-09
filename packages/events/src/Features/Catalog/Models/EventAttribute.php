@@ -40,10 +40,7 @@ final class EventAttribute extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_attributes', 'event_attributes');
-    }
+    protected $table = 'event_attributes';
 
     protected function casts(): array
     {

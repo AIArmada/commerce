@@ -58,10 +58,7 @@ final class EventRegistrationItem extends Model
         'status' => 'pending',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_registration_items', 'event_registration_items');
-    }
+    protected $table = 'event_registration_items';
 
     protected function casts(): array
     {

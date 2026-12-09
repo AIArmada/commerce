@@ -43,10 +43,7 @@ final class EventAttendanceLog extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_attendance_logs', 'event_attendance_logs');
-    }
+    protected $table = 'event_attendance_logs';
 
     protected function casts(): array
     {

@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_revisions', 'event_revisions'), function (Blueprint $table): void {
+        Schema::create('event_revisions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('revisable_type')->index();
             $table->string('revisable_id')->index();

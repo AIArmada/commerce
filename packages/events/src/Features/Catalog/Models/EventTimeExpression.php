@@ -53,10 +53,7 @@ final class EventTimeExpression extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_time_expressions', 'event_time_expressions');
-    }
+    protected $table = 'event_time_expressions';
 
     protected function casts(): array
     {

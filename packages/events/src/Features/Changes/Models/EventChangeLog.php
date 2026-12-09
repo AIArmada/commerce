@@ -66,10 +66,7 @@ final class EventChangeLog extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_change_logs', 'event_change_logs');
-    }
+    protected $table = 'event_change_logs';
 
     protected function casts(): array
     {

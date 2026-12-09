@@ -61,10 +61,7 @@ final class EventReport extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_reports', 'event_reports');
-    }
+    protected $table = 'event_reports';
 
     protected function casts(): array
     {

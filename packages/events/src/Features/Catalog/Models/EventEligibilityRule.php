@@ -41,10 +41,7 @@ final class EventEligibilityRule extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_eligibility_rules', 'event_eligibility_rules');
-    }
+    protected $table = 'event_eligibility_rules';
 
     protected function casts(): array
     {

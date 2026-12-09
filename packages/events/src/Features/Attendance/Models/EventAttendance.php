@@ -63,10 +63,7 @@ class EventAttendance extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_attendances', 'event_attendances');
-    }
+    protected $table = 'event_attendances';
 
     protected static function booted(): void
     {

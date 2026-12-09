@@ -70,10 +70,7 @@ class EventRegistrationQuestion extends Model implements Sortable
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_registration_questions', 'event_registration_questions');
-    }
+    protected $table = 'event_registration_questions';
 
     protected function casts(): array
     {

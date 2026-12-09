@@ -44,10 +44,7 @@ final class EventMaterial extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_materials', 'event_materials');
-    }
+    protected $table = 'event_materials';
 
     protected function casts(): array
     {

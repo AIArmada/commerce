@@ -48,10 +48,7 @@ class EventSeries extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_series', 'event_series');
-    }
+    protected $table = 'event_series';
 
     protected static function booted(): void
     {

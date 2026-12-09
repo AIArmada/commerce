@@ -53,10 +53,7 @@ class EventModerationAction extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_moderation_actions', 'event_moderation_actions');
-    }
+    protected $table = 'event_moderation_actions';
 
     protected function casts(): array
     {

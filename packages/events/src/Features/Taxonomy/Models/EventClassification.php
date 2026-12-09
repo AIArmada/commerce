@@ -51,10 +51,7 @@ final class EventClassification extends Model
         });
     }
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_classifications', 'event_classifications');
-    }
+    protected $table = 'event_classifications';
 
     protected function casts(): array
     {

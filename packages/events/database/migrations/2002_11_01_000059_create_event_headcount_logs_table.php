@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_headcount_logs', 'event_headcount_logs'), function (Blueprint $table): void {
+        Schema::create('event_headcount_logs', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_id')->index();
             $table->uuid('event_occurrence_id')->nullable()->index();

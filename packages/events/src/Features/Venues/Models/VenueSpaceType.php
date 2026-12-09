@@ -39,10 +39,7 @@ final class VenueSpaceType extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.venue_space_types', 'venue_space_types');
-    }
+    protected $table = 'venue_space_types';
 
     protected function casts(): array
     {

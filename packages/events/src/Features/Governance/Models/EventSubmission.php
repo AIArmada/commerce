@@ -59,10 +59,7 @@ class EventSubmission extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_submissions', 'event_submissions');
-    }
+    protected $table = 'event_submissions';
 
     protected static function booted(): void
     {

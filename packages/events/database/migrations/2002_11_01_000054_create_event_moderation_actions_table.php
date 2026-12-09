@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_moderation_actions', 'event_moderation_actions'), function (Blueprint $table): void {
+        Schema::create('event_moderation_actions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('event_report_id')->nullable()->index();
             $table->string('actionable_type')->index();

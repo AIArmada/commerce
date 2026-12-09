@@ -11,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_search_documents', 'event_search_documents'), function (Blueprint $table): void {
+        Schema::create('event_search_documents', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('searchable_type')->index();
             $table->string('searchable_id')->index();
@@ -36,7 +36,9 @@ return new class extends Migration
             );
         });
 
-        $searchTable = config('events.database.tables.event_search_documents', 'event_search_documents');
-        DB::statement("CREATE INDEX {$searchTable}_facets_gin_default_idx ON {$searchTable} USING GIN (facets)");
+        $connection = DB::connection();
+        $searchTable = $connection->getQueryGrammar()->wrapTable('event_search_documents');
+        $searchIndex = $connection->getTablePrefix() . 'event_search_documents_facets_gin_default_idx';
+        DB::statement("CREATE INDEX {$searchIndex} ON {$searchTable} USING GIN (facets)");
     }
 };

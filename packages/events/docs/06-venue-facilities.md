@@ -287,22 +287,12 @@ keys:
 Spaces themselves survive venue deletion; only their facility values are
 removed.
 
-## Configurable tables
+## Canonical tables
 
-Each model resolves its table from `events.database.tables.*`, so hosts can
-prefix or remap tables without touching the package:
-
-```php
-// config/events.php
-'database' => [
-    'tables' => [
-        'venues' => env('EVENTS_TABLE_VENUES', 'venues'),
-        'venue_spaces' => 'venue_spaces',
-        'facility_types' => env('EVENTS_TABLE_FACILITY_TYPES', 'facility_types'),
-        'venue_facilities' => env('EVENTS_TABLE_VENUE_FACILITIES', 'venue_facilities'),
-    ],
-],
-```
+Each model declares its fixed logical table name: `venues`, `venue_spaces`,
+`facility_types`, and `venue_facilities` for this catalog. Names are not
+configurable via `events.php`; deployment-wide physical prefixes belong to
+the database connection prefix.
 
 > **warning**
 >

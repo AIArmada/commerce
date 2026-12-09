@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('events.database.tables.event_escalations', 'event_escalations');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('event_escalations', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_id')->index();
             $table->string('type');

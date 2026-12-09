@@ -60,10 +60,7 @@ final class EventAvailabilityBlock extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_availability_blocks', 'event_availability_blocks');
-    }
+    protected $table = 'event_availability_blocks';
 
     protected function casts(): array
     {

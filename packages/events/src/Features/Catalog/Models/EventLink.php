@@ -45,10 +45,7 @@ final class EventLink extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_links', 'event_links');
-    }
+    protected $table = 'event_links';
 
     protected function casts(): array
     {

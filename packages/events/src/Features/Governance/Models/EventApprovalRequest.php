@@ -49,10 +49,7 @@ final class EventApprovalRequest extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_approval_requests', 'event_approval_requests');
-    }
+    protected $table = 'event_approval_requests';
 
     protected function casts(): array
     {

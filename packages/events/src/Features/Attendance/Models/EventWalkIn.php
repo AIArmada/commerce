@@ -52,10 +52,7 @@ final class EventWalkIn extends Model
         'notes',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_walk_ins', 'event_walk_ins');
-    }
+    protected $table = 'event_walk_ins';
 
     protected function casts(): array
     {

@@ -11,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.venue_spaces', 'venue_spaces'), function (Blueprint $table): void {
+        Schema::create('venue_spaces', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('venue_id')->nullable()->index();
             $table->string('name');
@@ -36,10 +36,10 @@ return new class extends Migration
         });
 
         $grammar = DB::connection()->getQueryGrammar();
-        $tableName = (string) config('events.database.tables.venue_spaces', 'venue_spaces');
-        $wrappedTable = $grammar->wrapTable($tableName);
-        $catalogIndex = $grammar->wrap($tableName . '_catalog_slug_unique');
-        $venueIndex = $grammar->wrap($tableName . '_venue_slug_unique');
+        $prefix = DB::connection()->getTablePrefix();
+        $wrappedTable = $grammar->wrapTable('venue_spaces');
+        $catalogIndex = $grammar->wrap($prefix . 'venue_spaces_catalog_slug_unique');
+        $venueIndex = $grammar->wrap($prefix . 'venue_spaces_venue_slug_unique');
 
         DB::statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s IS NULL',

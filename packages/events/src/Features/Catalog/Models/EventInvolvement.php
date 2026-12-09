@@ -72,10 +72,7 @@ class EventInvolvement extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_involvements', 'event_involvements');
-    }
+    protected $table = 'event_involvements';
 
     protected function casts(): array
     {

@@ -47,10 +47,7 @@ final class EventReference extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_references', 'event_references');
-    }
+    protected $table = 'event_references';
 
     protected function casts(): array
     {

@@ -52,10 +52,7 @@ final class EventItineraryItem extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_itinerary_items', 'event_itinerary_items');
-    }
+    protected $table = 'event_itinerary_items';
 
     protected function casts(): array
     {

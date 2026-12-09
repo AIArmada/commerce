@@ -33,10 +33,7 @@ final class EventTermPolicy extends Model
         'is_enabled',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_term_policies', 'event_term_policies');
-    }
+    protected $table = 'event_term_policies';
 
     protected function casts(): array
     {

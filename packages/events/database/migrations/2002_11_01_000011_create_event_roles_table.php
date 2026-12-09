@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_roles', 'event_roles'), function (Blueprint $table): void {
+        Schema::create('event_roles', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('code')->unique();
             $table->string('name');

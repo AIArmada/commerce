@@ -69,10 +69,7 @@ final class EventRevision extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_revisions', 'event_revisions');
-    }
+    protected $table = 'event_revisions';
 
     protected function casts(): array
     {

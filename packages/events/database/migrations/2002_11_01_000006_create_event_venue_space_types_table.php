@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.venue_space_types', 'venue_space_types'), function (Blueprint $table): void {
+        Schema::create('venue_space_types', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('code')->unique();
             $table->string('name');

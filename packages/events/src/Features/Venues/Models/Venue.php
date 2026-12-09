@@ -87,10 +87,7 @@ class Venue extends Model implements HasMedia
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.venues', 'venues');
-    }
+    protected $table = 'venues';
 
     protected static function booted(): void
     {

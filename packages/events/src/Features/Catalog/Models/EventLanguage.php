@@ -39,10 +39,7 @@ final class EventLanguage extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_languages', 'event_languages');
-    }
+    protected $table = 'event_languages';
 
     protected function casts(): array
     {

@@ -141,10 +141,7 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_occurrences', 'event_occurrences');
-    }
+    protected $table = 'event_occurrences';
 
     protected static function booted(): void
     {

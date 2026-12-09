@@ -45,10 +45,7 @@ final class EventItinerary extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_itineraries', 'event_itineraries');
-    }
+    protected $table = 'event_itineraries';
 
     protected static function booted(): void
     {

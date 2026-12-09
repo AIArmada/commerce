@@ -64,10 +64,7 @@ final class EventOrganizer extends Model implements CanBeInvolvedInEvents, HasMe
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_organizers', 'event_organizers');
-    }
+    protected $table = 'event_organizers';
 
     protected function casts(): array
     {

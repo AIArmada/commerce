@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_management_assignment_requests', 'event_management_assignment_requests'), function (Blueprint $table): void {
+        Schema::create('event_management_assignment_requests', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('manageable_type')->index();
             $table->uuid('manageable_id')->index();

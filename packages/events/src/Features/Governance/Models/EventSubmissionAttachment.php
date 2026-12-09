@@ -37,10 +37,7 @@ final class EventSubmissionAttachment extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_submission_attachments', 'event_submission_attachments');
-    }
+    protected $table = 'event_submission_attachments';
 
     protected function casts(): array
     {

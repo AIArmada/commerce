@@ -71,10 +71,7 @@ final class EventRegistrationParticipant extends Model
         'status' => 'active',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_registration_participants', 'event_registration_participants');
-    }
+    protected $table = 'event_registration_participants';
 
     protected function casts(): array
     {

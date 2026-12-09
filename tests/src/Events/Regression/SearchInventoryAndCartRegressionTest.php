@@ -109,7 +109,7 @@ it('caches the taxonomy model lookup once per request and flushes it after a mut
 
     $taxonomySelects = array_filter(
         DB::getQueryLog(),
-        static fn (array $query): bool => str_contains($query['query'], 'from "' . config('events.database.tables.event_taxonomies') . '"'),
+        static fn (array $query): bool => str_contains($query['query'], 'from "event_taxonomies"'),
     );
 
     DB::disableQueryLog();

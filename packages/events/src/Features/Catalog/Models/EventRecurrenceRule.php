@@ -80,10 +80,7 @@ final class EventRecurrenceRule extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_recurrence_rules', 'event_recurrence_rules');
-    }
+    protected $table = 'event_recurrence_rules';
 
     protected function casts(): array
     {

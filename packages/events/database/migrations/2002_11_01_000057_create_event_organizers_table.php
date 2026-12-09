@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('events.database.tables.event_organizers', 'event_organizers');
-
-        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
+        Schema::create('event_organizers', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('owner_type')->nullable()->index();
             $table->string('owner_id')->nullable()->index();
@@ -25,7 +23,7 @@ return new class extends Migration
             $table->unsignedInteger('sort_order')->default(0);
             $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
-            $table->unique(['owner_scope', 'slug'], $tableName . '_owner_slug_unique');
+            $table->unique(['owner_scope', 'slug'], 'event_organizers_owner_slug_unique');
         });
     }
 };

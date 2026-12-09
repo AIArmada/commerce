@@ -457,35 +457,11 @@ it('removes only the deleted type place values when no event uses the type', fun
         ->and(Venue::query()->whereKey($venueB)->exists())->toBeTrue();
 });
 
-it('runs facility crud against remapped tables without hardcoded leaks', function (): void {
-    $defaults = [
-        'venues' => config('events.database.tables.venues'),
-        'venue_spaces' => config('events.database.tables.venue_spaces'),
-        'facility_types' => config('events.database.tables.facility_types'),
-        'venue_facilities' => config('events.database.tables.venue_facilities'),
-    ];
-
-    config()->set('events.database.tables.venues', 'remap_venues');
-    config()->set('events.database.tables.venue_spaces', 'remap_venue_spaces');
-    config()->set('events.database.tables.facility_types', 'remap_facility_types');
-    config()->set('events.database.tables.venue_facilities', 'remap_venue_facilities');
-
-    expect((new Venue)->getTable())->toBe('remap_venues')
-        ->and((new VenueSpace)->getTable())->toBe('remap_venue_spaces')
-        ->and((new FacilityType)->getTable())->toBe('remap_facility_types')
-        ->and((new VenueFacility)->getTable())->toBe('remap_venue_facilities');
-
-    $migrations = __DIR__ . '/../../../packages/events/database/migrations';
-
-    foreach ([
-        '2002_11_01_000004_create_event_venues_table.php',
-        '2002_11_01_000005_create_event_venue_spaces_table.php',
-        '2002_11_01_000008_create_event_facility_types_table.php',
-        '2002_11_01_000009_create_event_venue_facilities_table.php',
-    ] as $file) {
-        $migration = require $migrations . '/' . $file;
-        $migration->up();
-    }
+it('runs facility crud against canonical manifest-owned tables', function (): void {
+    expect((new Venue)->getTable())->toBe('venues')
+        ->and((new VenueSpace)->getTable())->toBe('venue_spaces')
+        ->and((new FacilityType)->getTable())->toBe('facility_types')
+        ->and((new VenueFacility)->getTable())->toBe('venue_facilities');
 
     [$venue, $space, $type] = createVenueFacilityCatalog();
 
@@ -517,10 +493,10 @@ it('runs facility crud against remapped tables without hardcoded leaks', functio
     expect(VenueFacility::query()->count())->toBe(0)
         ->and(FacilityType::query()->whereKey($type)->exists())->toBeTrue();
 
-    expect(DB::table($defaults['venues'])->count())->toBe(0)
-        ->and(DB::table($defaults['venue_spaces'])->count())->toBe(0)
-        ->and(DB::table($defaults['facility_types'])->count())->toBe(0)
-        ->and(DB::table($defaults['venue_facilities'])->count())->toBe(0);
+    expect(DB::table('venues')->count())->toBe(0)
+        ->and(DB::table('venue_spaces')->count())->toBe(0)
+        ->and(DB::table('facility_types')->count())->toBe(1)
+        ->and(DB::table('venue_facilities')->count())->toBe(0);
 });
 
 it('keeps place facilities separate from event attributes and event facilities', function (): void {

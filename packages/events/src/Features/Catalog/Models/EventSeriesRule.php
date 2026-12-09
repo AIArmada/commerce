@@ -35,10 +35,7 @@ final class EventSeriesRule extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_series_rules', 'event_series_rules');
-    }
+    protected $table = 'event_series_rules';
 
     protected function casts(): array
     {

@@ -40,10 +40,7 @@ final class EventSubmissionLog extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_submission_logs', 'event_submission_logs');
-    }
+    protected $table = 'event_submission_logs';
 
     protected function casts(): array
     {

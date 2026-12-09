@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_occurrences', 'event_occurrences'), function (Blueprint $table): void {
+        Schema::create('event_occurrences', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_id');
             $table->index(['event_id', 'starts_at', 'created_at', 'id']);

@@ -58,10 +58,7 @@ final class VenueFacility extends Model
         'availability' => 'available',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.venue_facilities', 'venue_facilities');
-    }
+    protected $table = 'venue_facilities';
 
     protected function casts(): array
     {

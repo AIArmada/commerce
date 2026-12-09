@@ -33,6 +33,7 @@ keywords:
 
 ## Guardrails
 - Modular Dune layout: every durable `table:*` resource has exactly one owning feature listed in `src/Features/<Feature>/feature.json`; only that feature's `Actions`/`Persistence` classes may write it.
+- Events models and base migrations own fixed logical tables (61 names, e.g. `events`, `venues`, `event_series_items`); there is no `events.database.tables` remapping. Native connection prefixes determine physical names, including raw partial/GIN index names.
 - Public surface is scalar-ID based: `Contracts` interfaces (`RegistrationServiceInterface`, `EventLifecycleWorkflow`, `EventCheckInService`, …), feature `Api` contracts (`CatalogApi`, `RegistrationsApi`, `AttendanceApi`, `ChangesApi`, `GovernanceApi`), and immutable `Data` DTOs/enums. Never return Eloquent models from `Api`/`Contracts`.
 - `src/Platform` owns `ModelResolver`, `ExtensionRegistry` (slots `events.cascade-delete`, `events.clone-scope`), `EventWriteGuard`, `FeatureCatalog`, and the ownership scoping traits; `Platform` must never import concrete `Features` or `Drivers`.
 - `EventOrganizer` is an event-scoped organizer role/profile, not a tenant organization or a replacement for shared `persons.Person`.
@@ -62,7 +63,7 @@ keywords:
 - Api contracts: `Features\Catalog\Api\CatalogApi`, `Features\Registrations\Api\RegistrationsApi` (+ `RegistrationSummary`, `EventRegistrationParticipantData`, `EventRegistrationOrderItemRef`), `Features\Attendance\Api\AttendanceApi`, `Features\Changes\Api\ChangesApi`, `Features\Governance\Api\GovernanceApi`.
 - Contracts: `RegistrationServiceInterface`, `EventLifecycleWorkflow`, `EventCheckInService`, `EventCloneService`, `EventTemplateService`, `EventModerationWorkflow`, `EventSubmissionConverter`, `EventTaxonomyHierarchy`, `EventPassIssuanceService`, plus resolver/driver seams.
 - Drivers: `TicketingDriver`, `SeatingDriver`, `OrdersDriver`, `CartCheckoutDriver`, `AuthzDriver`, `EventChangeNoticeNotificationDriver`, `DefaultEventDisplayTimezoneDriver`, `DefaultEventSearchPayloadDriver`, and null-object fallbacks.
-- Config `events.php`: `models` (all `null`, per-app overrides via `events.models.*`), `database.tables`, `features` (`owner`, `free_only`, `auto_allocate_seats`, …), `defaults`, `media`, `lifecycle`, `sync`, `attribute_sync`, `search`, `change_notices`, `integrations`, `notifications`.
+- Config `events.php`: `models` (all `null`, per-app overrides via `events.models.*`), `features` (`owner`, `free_only`, `auto_allocate_seats`, …), `defaults`, `media`, `lifecycle`, `sync`, `attribute_sync`, `search`, `change_notices`, `integrations`, `notifications`.
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

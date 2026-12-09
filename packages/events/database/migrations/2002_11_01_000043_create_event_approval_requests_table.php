@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_approval_requests', 'event_approval_requests'), function (Blueprint $table): void {
+        Schema::create('event_approval_requests', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('approvable_type')->index();
             $table->uuid('approvable_id')->index();

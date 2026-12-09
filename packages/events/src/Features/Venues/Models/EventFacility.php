@@ -56,10 +56,7 @@ final class EventFacility extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_facilities', 'event_facilities');
-    }
+    protected $table = 'event_facilities';
 
     protected function casts(): array
     {

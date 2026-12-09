@@ -113,10 +113,7 @@ class EventRegistration extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_registrations', 'event_registrations');
-    }
+    protected $table = 'event_registrations';
 
     protected static function booted(): void
     {

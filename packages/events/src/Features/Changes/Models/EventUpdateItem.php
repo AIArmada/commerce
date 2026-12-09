@@ -38,10 +38,7 @@ final class EventUpdateItem extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_update_items', 'event_update_items');
-    }
+    protected $table = 'event_update_items';
 
     protected function casts(): array
     {

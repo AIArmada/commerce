@@ -53,10 +53,7 @@ final class EventHeadcountLog extends Model
         'notes',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_headcount_logs', 'event_headcount_logs');
-    }
+    protected $table = 'event_headcount_logs';
 
     protected function casts(): array
     {

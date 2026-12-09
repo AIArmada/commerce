@@ -59,10 +59,7 @@ final class EventVerification extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_verifications', 'event_verifications');
-    }
+    protected $table = 'event_verifications';
 
     protected function casts(): array
     {

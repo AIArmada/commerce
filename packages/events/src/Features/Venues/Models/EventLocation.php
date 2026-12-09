@@ -88,10 +88,7 @@ final class EventLocation extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_locations', 'event_locations');
-    }
+    protected $table = 'event_locations';
 
     protected function casts(): array
     {

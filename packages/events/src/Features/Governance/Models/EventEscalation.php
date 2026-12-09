@@ -41,10 +41,7 @@ final class EventEscalation extends Model
         'resolved_at',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_escalations', 'event_escalations');
-    }
+    protected $table = 'event_escalations';
 
     protected function casts(): array
     {

@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_verifications', 'event_verifications'), function (Blueprint $table): void {
+        Schema::create('event_verifications', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('verifiable_type')->index();
             $table->string('verifiable_id')->index();

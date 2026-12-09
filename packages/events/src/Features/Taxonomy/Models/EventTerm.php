@@ -41,10 +41,7 @@ final class EventTerm extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_terms', 'event_terms');
-    }
+    protected $table = 'event_terms';
 
     protected function casts(): array
     {

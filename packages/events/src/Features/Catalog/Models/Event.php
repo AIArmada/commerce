@@ -174,10 +174,7 @@ class Event extends Model implements HasMedia, TicketableInterface
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.events', 'events');
-    }
+    protected $table = 'events';
 
     protected static function booted(): void
     {

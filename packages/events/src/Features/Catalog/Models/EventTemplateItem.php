@@ -39,10 +39,7 @@ final class EventTemplateItem extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_template_items', 'event_template_items');
-    }
+    protected $table = 'event_template_items';
 
     protected function casts(): array
     {

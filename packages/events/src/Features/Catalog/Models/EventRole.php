@@ -35,10 +35,7 @@ final class EventRole extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_roles', 'event_roles');
-    }
+    protected $table = 'event_roles';
 
     protected function casts(): array
     {

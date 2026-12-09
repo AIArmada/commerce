@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_availability_blocks', 'event_availability_blocks'), function (Blueprint $table): void {
+        Schema::create('event_availability_blocks', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('blockable_type')->index();
             $table->string('blockable_id')->index();

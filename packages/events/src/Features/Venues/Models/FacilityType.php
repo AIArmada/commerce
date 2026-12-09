@@ -41,10 +41,7 @@ final class FacilityType extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.facility_types', 'facility_types');
-    }
+    protected $table = 'facility_types';
 
     protected static function booted(): void
     {

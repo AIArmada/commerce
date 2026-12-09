@@ -137,10 +137,7 @@ class EventSession extends Model implements HasMedia, InheritsOwnerScope
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_sessions', 'event_sessions');
-    }
+    protected $table = 'event_sessions';
 
     protected static function booted(): void
     {

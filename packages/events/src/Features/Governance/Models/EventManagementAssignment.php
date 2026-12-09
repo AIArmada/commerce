@@ -51,10 +51,7 @@ final class EventManagementAssignment extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_management_assignments', 'event_management_assignments');
-    }
+    protected $table = 'event_management_assignments';
 
     protected function casts(): array
     {

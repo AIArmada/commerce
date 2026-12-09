@@ -69,10 +69,7 @@ class EventUpdate extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_updates', 'event_updates');
-    }
+    protected $table = 'event_updates';
 
     protected static function booted(): void
     {

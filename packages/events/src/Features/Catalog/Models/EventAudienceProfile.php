@@ -39,10 +39,7 @@ final class EventAudienceProfile extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_audience_profiles', 'event_audience_profiles');
-    }
+    protected $table = 'event_audience_profiles';
 
     protected function casts(): array
     {

@@ -25,20 +25,16 @@ php artisan vendor:publish --provider="AIArmada\Events\EventsServiceProvider" --
 
 | Variable | Default | Description |
 |---|---|---|
-| `EVENTS_TABLE_PREFIX` | (empty) | Prefix for all events tables |
 | `EVENTS_OWNER_ENABLED` | `true` | Enable owner/multi-tenancy scoping |
 | `EVENTS_OWNER_INCLUDE_GLOBAL` | `false` | Include global records in owner-scoped queries |
 | `EVENTS_OWNER_AUTO_ASSIGN` | `true` | Auto-assign owner on creation |
 | `EVENTS_TIMEZONE` | `APP_TIMEZONE` | Default display/scheduling timezone |
 | `EVENTS_DEFAULT_CURRENCY` | `TICKETING_CURRENCY`, `COMMERCE_CURRENCY`, or `MYR` | Currency used when issuing passes without an explicit registration currency |
 | `EVENTS_REGISTRATION_PREFIX` | `REG` | Prefix for auto-generated registration numbers |
-| `EVENTS_TABLE_EVENTS` | `{prefix}events` | Custom events table name |
-| `EVENTS_TABLE_OCCURRENCES` | `{prefix}event_occurrences` | Custom occurrences table name |
-| `EVENTS_TABLE_SESSIONS` | `{prefix}event_sessions` | Custom sessions table name |
-| `EVENTS_TABLE_REGISTRATIONS` | `{prefix}event_registrations` | Custom registrations table name |
-| `EVENTS_TABLE_REGISTRATION_PARTICIPANTS` | `{prefix}event_registration_participants` | Custom participants table name |
 
-Every table is individually configurable; see [Configuration](03-configuration.md#database).
+Table names are fixed logical names owned by each feature manifest; they are
+not configurable via `events.php`. Deployment-wide physical prefixes belong
+to the database connection prefix. See [Configuration](03-configuration.md#database).
 
 ## Seed the place-facility catalog (optional)
 

@@ -57,10 +57,7 @@ final class EventSearchDocument extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_search_documents', 'event_search_documents');
-    }
+    protected $table = 'event_search_documents';
 
     protected function casts(): array
     {

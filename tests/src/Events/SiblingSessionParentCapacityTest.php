@@ -328,9 +328,9 @@ it('locks event then occurrence then session in one order', function (): void {
         DB::transaction(fn () => app(LockEventRegistrationScopeAction::class)->handle($scope));
 
         expect($lockedTables)->toBe([
-            config('events.database.tables.events', 'events'),
-            config('events.database.tables.event_occurrences', 'event_occurrences'),
-            config('events.database.tables.event_sessions', 'event_sessions'),
+            'events',
+            'event_occurrences',
+            'event_sessions',
         ]);
     });
 });

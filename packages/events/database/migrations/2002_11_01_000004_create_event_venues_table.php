@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.venues', 'venues'), function (Blueprint $table): void {
+        Schema::create('venues', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('parent_venue_id')->nullable()->index();
             $table->string('name');

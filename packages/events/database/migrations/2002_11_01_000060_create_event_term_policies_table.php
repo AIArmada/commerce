@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('events.database.tables.event_term_policies', 'event_term_policies');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('event_term_policies', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_term_id')->index();
             $table->string('policy_code', 64);

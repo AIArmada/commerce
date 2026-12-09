@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('events.database.tables.event_series_rules', 'event_series_rules'), function (Blueprint $table): void {
+        Schema::create('event_series_rules', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('event_series_id')->index();
             $table->string('rule_type')->index();

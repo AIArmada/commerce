@@ -45,10 +45,7 @@ final class EventSeriesItem extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_series_items', 'event_series_items');
-    }
+    protected $table = 'event_series_items';
 
     protected function casts(): array
     {

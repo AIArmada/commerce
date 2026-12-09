@@ -34,10 +34,7 @@ final class EventTaxonomy extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_taxonomies', 'event_taxonomies');
-    }
+    protected $table = 'event_taxonomies';
 
     protected function casts(): array
     {

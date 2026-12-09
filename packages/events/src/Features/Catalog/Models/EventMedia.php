@@ -45,10 +45,7 @@ final class EventMedia extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_media', 'event_media');
-    }
+    protected $table = 'event_media';
 
     protected function casts(): array
     {

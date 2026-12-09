@@ -45,10 +45,7 @@ final class EventRegistrationAnswer extends Model
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('events.database.tables.event_registration_answers', 'event_registration_answers');
-    }
+    protected $table = 'event_registration_answers';
 
     protected function casts(): array
     {

@@ -88,20 +88,11 @@ domain workflows.
 
 ### Database
 
-```php
-$tablePrefix = env('EVENTS_TABLE_PREFIX', '');
-
-'database' => [
-    'tables' => [
-        'events' => env('EVENTS_TABLE_EVENTS', $tablePrefix . 'events'),
-        'event_occurrences' => env('EVENTS_TABLE_OCCURRENCES', $tablePrefix . 'event_occurrences'),
-        // ... every table name is configurable via env
-    ],
-]
-```
-
-Every table name is individually configurable via environment variables,
-allowing collision-free coexistence with other packages. All database JSON columns use PostgreSQL JSONB.
+There is no `database.tables` config. Every Events model declares its fixed
+logical table name (for example `events`, `event_occurrences`,
+`event_registrations`, `venues`), and each feature manifest owns exactly those
+logical tables. Deployment-wide physical prefixes belong to the database
+connection prefix, not package config. All database JSON columns use PostgreSQL JSONB.
 
 ### Media profiles
 
