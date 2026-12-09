@@ -8,6 +8,7 @@ use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -27,6 +28,12 @@ final readonly class BatchSignalController
 
     private function collect(Request $request, bool $trusted): JsonResponse
     {
+        $startedAt = hrtime(true);
+
+        if (! $request->isJson()) {
+            throw ValidationException::withMessages(['payload' => 'Signals batches require a JSON body.']);
+        }
+
         $maxEvents = max(1, min(1000, (int) config('signals.ingestion.batch.max_events', 100)));
         $envelope = $request->validate([
             'write_key' => ['required', 'string', 'max:255'],
@@ -56,6 +63,14 @@ final readonly class BatchSignalController
                 $receipts[] = ['index' => $index, 'status' => 'rejected', 'code' => 'invalid_event'];
             }
         }
+
+        $rejected = count(array_filter($receipts, static fn (array $receipt): bool => $receipt['status'] === 'rejected'));
+        $duplicates = count(array_filter($receipts, static fn (array $receipt): bool => ($receipt['duplicate'] ?? false) === true));
+        Log::info('signals.ingestion.batch', [
+            'property_id' => $property->id, 'source' => $trusted ? 'trusted' : 'browser',
+            'accepted' => count($receipts) - $rejected - $duplicates, 'rejected' => $rejected, 'duplicates' => $duplicates,
+            'elapsed_ms' => (hrtime(true) - $startedAt) / 1000000,
+        ]);
 
         return response()->json(['receipts' => $receipts], 202);
     }

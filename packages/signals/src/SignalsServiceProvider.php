@@ -16,6 +16,7 @@ use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\ProcessSignalInboxCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\PruneSignalsCommand;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\SignalsHealthCommand;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
@@ -51,7 +52,8 @@ final class SignalsServiceProvider extends PackageServiceProvider
             ->hasCommand(ProcessSignalAlertsCommand::class)
             ->hasCommand(PruneSignalsCommand::class)
             ->hasCommand(ProcessSignalInboxCommand::class)
-            ->hasCommand(ProcessSignalProjectionsCommand::class);
+            ->hasCommand(ProcessSignalProjectionsCommand::class)
+            ->hasCommand(SignalsHealthCommand::class);
     }
 
     public function packageRegistered(): void

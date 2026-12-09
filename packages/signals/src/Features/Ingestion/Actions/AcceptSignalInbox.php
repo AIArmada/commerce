@@ -49,6 +49,17 @@ final readonly class AcceptSignalInbox
             }
 
             $source = $prepared['ingestionSource'];
+            $receipt = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)
+                ->where('ingestion_source', $source)->where('idempotency_key', $key)->first();
+
+            if ($receipt !== null) {
+                if ($receipt->consent_id !== $grant->id || $receipt->owner_type !== $property->owner_type || $receipt->owner_id !== $property->owner_id) {
+                    throw new SignalConsentDenied;
+                }
+
+                return ['receipt_id' => $receipt->id, 'event_id' => $receipt->event_id, 'status' => $receipt->status, 'duplicate' => true];
+            }
+
             $existing = CrossTenantQuery::findExistingEvent($property, $source, $key);
 
             if ($existing !== null) {

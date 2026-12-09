@@ -52,6 +52,10 @@ final readonly class PruneSignalTelemetry
             ]);
             $count = $consents->whereIn('id', $ids)->update(['status' => 'expired', 'token_hash' => null, 'purposes' => '[]', 'decided_at' => $now]);
 
+            $stale = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('status', 'pending')->where('created_at', '<', $cutoff('events'));
+            $staleIds = (clone $stale)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            $stale->whereIn('id', $staleIds)->update(['status' => 'discarded', 'payload' => null, 'processed_at' => $now, 'failure_code' => 'retention_expired']);
+
             $receipts = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('status', '!=', 'pending')->where('processed_at', '<', $cutoff('events'));
             $receiptIds = (clone $receipts)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
             $receipts->whereIn('id', $receiptIds)->delete();
@@ -85,7 +89,7 @@ final readonly class PruneSignalTelemetry
         });
 
         return $count
-            + $this->rollups->prune($property->id, $cutoff('rollups'), $limit)
+            + $this->rollups->prune($property->id, $cutoff('rollups')->setTimezone($property->timezone), $limit)
             + $this->alerts->prune($property->id, $cutoff('logs'), $cutoff('deliveries'), $limit);
     }
 }

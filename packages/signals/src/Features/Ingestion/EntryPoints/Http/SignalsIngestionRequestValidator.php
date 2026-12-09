@@ -50,7 +50,7 @@ final class SignalsIngestionRequestValidator
         }
 
         $this->assertRateLimit(
-            key: 'signals:browser:ip:' . ($request->ip() ?? 'unknown'),
+            key: 'signals:browser:ip:' . hash('sha256', $request->ip() ?? 'unknown'),
             attempts: max(1, (int) config('signals.ingestion.browser.rate_limit_per_minute', 120)),
         );
         $this->assertRateLimit(
@@ -64,7 +64,7 @@ final class SignalsIngestionRequestValidator
         $this->assertWriteKeyNotInQueryString($request);
         $this->assertPayloadWithinLimits($request, 'trusted');
         $this->assertRateLimit(
-            key: 'signals:trusted:' . ($request->ip() ?? 'unknown'),
+            key: 'signals:trusted:ip:' . hash('sha256', $request->ip() ?? 'unknown'),
             attempts: max(1, (int) config('signals.ingestion.trusted.rate_limit_per_minute', 60)),
         );
     }
@@ -84,8 +84,8 @@ final class SignalsIngestionRequestValidator
         }
 
         $boundary = $trusted ? 'trusted' : 'browser';
-        $this->assertRateLimit('signals:' . $boundary . ':batch:ip:' . hash('sha256', $request->ip() ?? 'unknown'), max(1, (int) config("signals.ingestion.{$boundary}.rate_limit_per_minute", $trusted ? 60 : 120)), $eventCount);
-        $this->assertRateLimit('signals:' . $boundary . ':batch:property:' . hash('sha256', $writeKey), max(1, (int) config("signals.ingestion.{$boundary}.property_rate_limit_per_minute", 120)), $eventCount);
+        $this->assertRateLimit('signals:' . $boundary . ':ip:' . hash('sha256', $request->ip() ?? 'unknown'), max(1, (int) config("signals.ingestion.{$boundary}.rate_limit_per_minute", $trusted ? 60 : 120)), $eventCount);
+        $this->assertRateLimit('signals:' . $boundary . ':property:' . hash('sha256', $writeKey), max(1, (int) config("signals.ingestion.{$boundary}.property_rate_limit_per_minute", 120)), $eventCount);
     }
 
     /** @param array<string, mixed> $event */
@@ -100,7 +100,13 @@ final class SignalsIngestionRequestValidator
         }
 
         if (! $trusted) {
-            $this->payloadPolicy->assertEvent((string) ($event['event_name'] ?? ''), $event);
+            $name = $event['event_name'] ?? null;
+
+            if (! is_string($name)) {
+                throw ValidationException::withMessages(['event_name' => 'An event name is required.']);
+            }
+
+            $this->payloadPolicy->assertEvent($name, $event);
         }
     }
 

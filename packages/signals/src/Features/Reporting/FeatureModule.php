@@ -15,12 +15,14 @@ use AIArmada\Signals\Features\Reporting\Actions\PruneDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use AIArmada\Signals\Features\Reporting\Api\DetachPropertyReports;
 use AIArmada\Signals\Features\Reporting\Api\GoalAdministration;
+use AIArmada\Signals\Features\Reporting\Api\ProjectionHealth;
 use AIArmada\Signals\Features\Reporting\Api\PruneRollups;
 use AIArmada\Signals\Features\Reporting\Api\RecordProjectionWork;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\SavedReportAdministration;
 use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
+use AIArmada\Signals\Features\Reporting\Queries\ReadProjectionHealth;
 use AIArmada\Signals\Features\Reporting\Queries\ReadReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Queries\ReportRegistry;
 use AIArmada\Signals\Features\Reporting\Queries\SignalsDashboardService;
@@ -32,6 +34,7 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $app->bind(ProjectionHealth::class, ReadProjectionHealth::class);
         $app->bind(RecordProjectionWork::class, AppendProjectionWork::class);
         $app->bind(PruneRollups::class, PruneDailyMetrics::class);
         $app->bind(SavedReportAdministration::class, AdministerSavedReport::class);

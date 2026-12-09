@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('signals.database.tables.events', 'signal_events'), function (Blueprint $table): void {
+        $tableName = (string) config('signals.database.tables.events', 'signal_events');
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('tracked_property_id');
             $table->uuid('consent_id')->nullable()->index();
@@ -40,6 +42,7 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index(['tracked_property_id', 'occurred_at', 'id']);
+            $table->index(['tracked_property_id', 'created_at', 'id']);
             $table->index(['event_category', 'occurred_at']);
             $table->index(['event_name', 'occurred_at']);
             $table->index(['signal_session_id', 'id']);
@@ -48,5 +51,11 @@ return new class extends Migration
             $table->index(['tracked_property_id', 'source_event_id']);
             $table->index(['source', 'campaign']);
         });
+
+        $grammar = DB::connection()->getQueryGrammar();
+        $table = $grammar->wrapTable($tableName);
+        $suffix = substr(hash('sha256', $tableName), 0, 12);
+        DB::statement('CREATE INDEX ' . $grammar->wrap('signals_event_received_brin_' . $suffix) . ' ON ' . $table . ' USING BRIN (created_at)');
+        DB::statement('CREATE INDEX ' . $grammar->wrap('signals_event_properties_gin_' . $suffix) . ' ON ' . $table . ' USING GIN (properties jsonb_path_ops)');
     }
 };

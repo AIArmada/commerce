@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Support\RetentionPolicy;
 use AIArmada\Signals\Support\SignalCurrency;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -32,12 +33,12 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         return $this->readChunk($hour->utc()->startOfHour(), collect([$property]), hourly: true)[0];
     }
 
-    public function lockProjectionProperty(string $propertyId): string
+    public function lockProjectionProperty(string $propertyId): array
     {
         $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->sharedLock()->firstOrFail();
         $this->lockProperties(collect([$property]));
 
-        return $property->timezone;
+        return ['timezone' => $property->timezone, 'cutoff' => CarbonImmutable::now()->subDays(RetentionPolicy::days('rollups', $property->owner_type, $property->owner_id, $property->settings))];
     }
 
     public function forRange(CarbonImmutable $from, CarbonImmutable $to): iterable

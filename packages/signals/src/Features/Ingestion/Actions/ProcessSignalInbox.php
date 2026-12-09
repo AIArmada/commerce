@@ -8,6 +8,7 @@ use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -37,6 +38,36 @@ final readonly class ProcessSignalInbox
         }
 
         return $counts;
+    }
+
+    public function requeue(string $receiptId): int
+    {
+        $candidate = SignalInbox::query()->forOwner()->whereKey($receiptId)->where('status', 'quarantined')->first();
+
+        if ($candidate === null) {
+            return 0;
+        }
+
+        return $candidate->getConnection()->transaction(function () use ($candidate): int {
+            $property = TrackedProperty::query()->forOwner()->whereKey($candidate->tracked_property_id)->sharedLock()->firstOrFail();
+            $row = SignalInbox::query()->forOwner()->whereKey($candidate->id)->where('status', 'quarantined')->lockForUpdate()->first();
+
+            if ($row === null || $row->payload === null) {
+                return 0;
+            }
+
+            try {
+                app(ReadSignalConsent::class)->lock($property, [], proof: new ConsentProof($row->consent_id, $row->consent_revision));
+            } catch (SignalConsentDenied) {
+                $this->finish($row, 'discarded', null, 'consent_unavailable');
+
+                return 0;
+            }
+
+            $row->update(['status' => 'pending', 'attempts' => 0, 'available_at' => CarbonImmutable::now(), 'processed_at' => null, 'failure_code' => null]);
+
+            return 1;
+        });
     }
 
     /** @return 'processed'|'discarded'|'quarantined'|'skipped' */
@@ -81,7 +112,7 @@ final readonly class ProcessSignalInbox
     private function finish(SignalInbox $row, string $status, ?string $eventId, ?string $failure): void
     {
         $row->update([
-            'status' => $status, 'event_id' => $eventId, 'payload' => null,
+            'status' => $status, 'event_id' => $eventId, 'payload' => $status === 'quarantined' ? $row->payload : null,
             'failure_code' => $failure, 'processed_at' => CarbonImmutable::now(),
             'attempts' => $row->attempts + 1,
         ]);

@@ -48,7 +48,7 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
     {
         return $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
             ->with(['trackedProperty', 'identity', 'session'])
-            ->orderByDesc('occurred_at');
+            ->orderByDesc('occurred_at')->orderByDesc('id');
     }
 
     /**

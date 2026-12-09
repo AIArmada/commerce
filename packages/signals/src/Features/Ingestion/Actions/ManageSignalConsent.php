@@ -113,7 +113,7 @@ final readonly class ManageSignalConsent
 
             if ($consent->exists) {
                 SignalInbox::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
-                    ->where('consent_id', $consent->id)->where('status', 'pending')->update([
+                    ->where('consent_id', $consent->id)->whereIn('status', ['pending', 'quarantined'])->update([
                         'status' => 'discarded', 'payload' => null, 'failure_code' => 'consent_changed', 'processed_at' => CarbonImmutable::now(),
                     ]);
             }

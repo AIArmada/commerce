@@ -20,7 +20,7 @@ final readonly class ProcessSignalProjections
 
         foreach ($rows->groupBy('tracked_property_id') as $propertyId => $candidates) {
             $result = (new SignalProjectionWork)->getConnection()->transaction(function () use ($propertyId, $candidates): array {
-                $timezone = $this->telemetry->lockProjectionProperty((string) $propertyId);
+                ['timezone' => $timezone, 'cutoff' => $cutoff] = $this->telemetry->lockProjectionProperty((string) $propertyId);
                 $work = SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $propertyId)
                     ->whereKey($candidates->modelKeys())->orderBy('id')->lock('FOR UPDATE SKIP LOCKED')->get();
                 $days = [];
@@ -34,8 +34,13 @@ final readonly class ProcessSignalProjections
 
                         $day = $at->setTimezone($timezone)->startOfDay();
                         $hour = $at->utc()->startOfHour();
-                        $days[$day->toDateString()] = $day;
-                        $hours[$hour->toIso8601String()] = $hour;
+                        if ($day->toDateString() >= $cutoff->setTimezone($timezone)->toDateString()) {
+                            $days[$day->toDateString()] = $day;
+                        }
+
+                        if ($hour->greaterThanOrEqualTo($cutoff)) {
+                            $hours[$hour->toIso8601String()] = $hour;
+                        }
                     }
                 }
 
