@@ -115,3 +115,18 @@ it('rejects raw heatmap dimension counts and unbounded property paths', function
             ['field' => 'properties.a.b.c.d.e.f.g.h.i', 'operator' => 'equals', 'value' => 'x'],
         ]))->toThrow(InvalidArgumentException::class);
 });
+
+it('does not expose heatmap observations through generic numeric or dimension queries', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Private map', 'slug' => 'private-map']);
+    SignalEvent::query()->create([
+        'tracked_property_id' => $property->id, 'event_name' => 'custom.engagement.heatmap_click',
+        'event_category' => 'engagement', 'occurred_at' => '2026-10-01T10:00:00Z',
+        'properties' => ['heatmap_cell' => 34, 'page_version' => 'v1', 'viewport_class' => 'desktop'],
+    ]);
+
+    $read = app(AnalyticsRead::class);
+    $name = ['custom.engagement.heatmap_click'];
+
+    expect($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, metric: 'sum', field: 'properties.heatmap_cell'))['rows'][0]['value'])->toBeNull()
+        ->and($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, dimensions: ['page_version']))['rows'])->toBe([]);
+});

@@ -30,6 +30,12 @@ final readonly class ReadAnalytics implements AnalyticsRead
             $query->where('tracked_property_id', $property->id);
         }
 
+        $heatmap = in_array('heatmap_cell', $specification->dimensions, true) || in_array('scroll_depth', $specification->dimensions, true);
+
+        if (! $heatmap) {
+            $query->whereNotIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']);
+        }
+
         if ($specification->eventNames !== []) {
             $query->whereIn('event_name', $specification->eventNames);
         }
@@ -52,7 +58,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
         [$expression, $bindings] = $this->metric($specification);
         $base->selectRaw($expression . ' AS metric_value', $bindings);
 
-        if (in_array('heatmap_cell', $specification->dimensions, true) || in_array('scroll_depth', $specification->dimensions, true)) {
+        if ($heatmap) {
             $base->whereNotNull('signal_identity_id')
                 ->whereRaw(in_array('heatmap_cell', $specification->dimensions, true) ? "properties->>'heatmap_cell' IS NOT NULL" : "properties->>'depth_percent' IS NOT NULL")
                 ->havingRaw('COUNT(DISTINCT signal_identity_id) >= 5');

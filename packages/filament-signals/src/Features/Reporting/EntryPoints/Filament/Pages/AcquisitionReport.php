@@ -158,6 +158,10 @@ final class AcquisitionReport extends ReportPage implements HasTable
                 ->label('Last Touch')
                 ->outlined()
                 ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH),
+            Action::make('lastNonDirect')
+                ->label('Last Non-Direct Touch')
+                ->outlined()
+                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_NON_DIRECT),
         ];
     }
 }

@@ -17,6 +17,8 @@ final class SavedSignalReportDefinition
 
     public const ATTRIBUTION_MODEL_LAST_TOUCH = 'last_touch';
 
+    public const ATTRIBUTION_MODEL_LAST_NON_DIRECT = 'last_non_direct';
+
     /** @var array<string, string> */
     private const REPORT_TYPES = [
         'page_view' => 'Page Views',
@@ -42,6 +44,7 @@ final class SavedSignalReportDefinition
         self::ATTRIBUTION_MODEL_EVENT => 'Event Touch',
         self::ATTRIBUTION_MODEL_FIRST_TOUCH => 'First Touch',
         self::ATTRIBUTION_MODEL_LAST_TOUCH => 'Last Touch',
+        self::ATTRIBUTION_MODEL_LAST_NON_DIRECT => 'Last Non-Direct Touch',
     ];
 
     /** @var array<string, string> */
@@ -361,6 +364,21 @@ final class SavedSignalReportDefinition
         return array_key_exists($model, self::ATTRIBUTION_MODELS)
             ? $model
             : self::ATTRIBUTION_MODEL_EVENT;
+    }
+
+    /**
+     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     */
+    public static function attributionLookbackDays(?array $settings): int
+    {
+        $structuredSettings = self::normalizeSettingsShape($settings);
+        $days = filter_var($structuredSettings['lookback_days'] ?? 30, FILTER_VALIDATE_INT);
+
+        if ($days === false || $days < 1 || $days > 90) {
+            throw new \InvalidArgumentException('Attribution lookback must be between one and 90 days.');
+        }
+
+        return $days;
     }
 
     /**
@@ -713,6 +731,7 @@ final class SavedSignalReportDefinition
 
         return [
             'attribution_model' => $attributionModel,
+            'lookback_days' => self::attributionLookbackDays($settings),
             'conversion_event_name' => $conversionEventName,
         ];
     }

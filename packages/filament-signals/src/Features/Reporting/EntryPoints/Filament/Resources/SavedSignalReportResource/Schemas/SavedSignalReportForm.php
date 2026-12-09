@@ -277,6 +277,9 @@ final class SavedSignalReportForm
                                 ->options(SavedSignalReportDefinition::attributionModelOptions())
                                 ->default(SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT)
                                 ->required(),
+                            Forms\Components\TextInput::make('settings.lookback_days')
+                                ->label('Attribution lookback (days)')
+                                ->integer()->minValue(1)->maxValue(90)->default(30)->required(),
                             Forms\Components\TextInput::make('settings.conversion_event_name')
                                 ->default(SavedSignalReportDefinition::conversionEventName(null))
                                 ->required()

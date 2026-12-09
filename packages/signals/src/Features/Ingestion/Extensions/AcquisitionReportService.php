@@ -49,6 +49,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             $context['signal_segment_id'],
             $context['attribution_model'],
             $context['conversion_event_name'],
+            $context['lookback_days'],
         );
         $campaignExpression = $this->dimensionExpression('campaign', $context['attribution_model']);
 
@@ -96,6 +97,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             $context['signal_segment_id'],
             $context['attribution_model'],
             $context['conversion_event_name'],
+            $context['lookback_days'],
         );
         $sourceExpression = $this->dimensionExpression('source', $context['attribution_model']);
         $mediumExpression = $this->dimensionExpression('medium', $context['attribution_model']);
@@ -131,12 +133,12 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
     /**
      * @return Builder<SignalEvent>
      */
-    private function baseQuery(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, string $attributionModel, string $conversionEventName): Builder
+    private function baseQuery(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, string $attributionModel, string $conversionEventName, int $lookbackDays): Builder
     {
         $query = SignalEvent::query();
 
         if ($attributionModel !== SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT) {
-            $query = $this->withAttributionDimensions($query, $trackedPropertyId, $until, $attributionModel);
+            $query = $this->withAttributionDimensions($query, $trackedPropertyId, $from, $until, $attributionModel, $conversionEventName, $lookbackDays);
         }
 
         return $this->segmentReportFilter->applyToEventQuery($query, $signalSegmentId)
@@ -144,7 +146,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
                 $attributionModel !== SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT,
                 fn (Builder $query): Builder => $query->where('event_name', $conversionEventName)
             )
-            ->where(function (Builder $query): void {
+            ->when($attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT, fn (Builder $query): Builder => $query->where(function (Builder $query): void {
                 $query
                     ->whereNotNull('source')
                     ->orWhereNotNull('medium')
@@ -152,8 +154,8 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
                     ->orWhereNotNull('content')
                     ->orWhereNotNull('term')
                     ->orWhereNotNull('referrer')
-                    ->orWhere('event_category', 'page_view');
-            })
+                    ->orWhereIn('event_category', ['page_view', 'screen_view']);
+            }))
             ->when(
                 filled($trackedPropertyId),
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $trackedPropertyId)
@@ -168,41 +170,44 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
      * @param  Builder<SignalEvent>  $query
      * @return Builder<SignalEvent>
      */
-    private function withAttributionDimensions(Builder $query, ?string $trackedPropertyId, ?string $until, string $attributionModel): Builder
+    private function withAttributionDimensions(Builder $query, ?string $trackedPropertyId, ?string $from, ?string $until, string $attributionModel, string $conversionEventName, int $lookbackDays): Builder
     {
         $table = $query->getModel()->getTable();
-        $partition = 'owner_type, owner_id, ' . ReportActor::EVENT_KEY;
-        $history = SignalEvent::query()
+        $outcomes = SignalEvent::query()->where('event_name', $conversionEventName)
             ->when(filled($trackedPropertyId), fn (Builder $history): Builder => $history->where('tracked_property_id', $trackedPropertyId))
-            ->when(filled($until), fn (Builder $history): Builder => ReportDateRange::apply($history, 'occurred_at', null, $until))
+            ->when(filled($from) || filled($until), fn (Builder $history): Builder => ReportDateRange::apply($history, 'occurred_at', $from, $until))
             ->select($table . '.*')
             ->toBase();
 
-        if ($attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH) {
-            foreach (self::DIMENSIONS as $field) {
-                $history->addSelect(new IdentifierExpression(
-                    'CASE WHEN MIN(CASE WHEN %1$s IS NOT NULL THEN occurred_at END) OVER (PARTITION BY ' . $partition . ') <= occurred_at THEN FIRST_VALUE(%1$s) OVER (PARTITION BY ' . $partition . ' ORDER BY CASE WHEN %1$s IS NULL THEN 1 ELSE 0 END, occurred_at, id) END AS %2$s',
-                    [$field, 'attributed_' . $field],
-                ));
-            }
+        $direction = $attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH ? 'asc' : 'desc';
+        $touch = SignalEvent::query()->select(['id', ...self::DIMENSIONS])
+            ->whereColumn('tracked_property_id', 'outcome.tracked_property_id')
+            ->whereRaw('owner_type IS NOT DISTINCT FROM outcome.owner_type')
+            ->whereRaw('owner_id IS NOT DISTINCT FROM outcome.owner_id')
+            ->whereRaw('consent_id IS NOT DISTINCT FROM outcome.consent_id')
+            ->where(fn (Builder $actor): Builder => $actor->whereColumn('signal_identity_id', 'outcome.signal_identity_id')
+                ->orWhere(fn (Builder $session): Builder => $session->whereNull('signal_identity_id')
+                    ->whereNull('outcome.signal_identity_id')->whereColumn('signal_session_id', 'outcome.signal_session_id')))
+            ->whereIn('event_category', ['page_view', 'screen_view'])
+            ->whereRaw("(occurred_at, id) < (outcome.occurred_at, outcome.id)")
+            ->whereRaw("occurred_at >= outcome.occurred_at - CAST(? AS integer) * INTERVAL '1 day'", [$lookbackDays])
+            ->when($attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_NON_DIRECT, fn (Builder $touch): Builder => $touch->where(function (Builder $nonDirect): void {
+                $nonDirect->whereRaw("NULLIF(LOWER(source), 'direct') IS NOT NULL AND source <> ''")
+                    ->orWhereRaw("LOWER(medium) NOT IN ('direct', '(none)', 'none', '')")
+                    ->orWhereNotNull('campaign')
+                    ->orWhereNotNull('referrer');
+            }))
+            ->orderBy('occurred_at', $direction)
+            ->orderBy('id', $direction)
+            ->limit(1)
+            ->toBase();
 
-            return $query->fromSub($history, $table);
-        }
+        $attributed = $outcomes->newQuery()->fromSub($outcomes, 'outcome')
+            ->leftJoinLateral($touch, 'touch')
+            ->select('outcome.*');
 
         foreach (self::DIMENSIONS as $field) {
-            $history->addSelect(new IdentifierExpression(
-                'COUNT(%1$s) OVER (PARTITION BY ' . $partition . ' ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS %2$s',
-                [$field, 'touch_group_' . $field],
-            ));
-        }
-
-        $attributed = $history->newQuery()->fromSub($history, 'attribution_history')->select('attribution_history.*');
-
-        foreach (self::DIMENSIONS as $field) {
-            $attributed->addSelect(new IdentifierExpression(
-                'FIRST_VALUE(%1$s) OVER (PARTITION BY ' . $partition . ', %2$s ORDER BY CASE WHEN %1$s IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) AS %3$s',
-                [$field, 'touch_group_' . $field, 'attributed_' . $field],
-            ));
+            $attributed->addSelect(new IdentifierExpression('CASE WHEN touch.id IS NOT NULL THEN %s ELSE %s END AS %s', ['touch.' . $field, 'outcome.' . $field, 'attributed_' . $field]));
         }
 
         return $query->fromSub($attributed, $table);
@@ -216,7 +221,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
     }
 
     /**
-     * @return array{tracked_property_id:string|null,from:string|null,until:string|null,signal_segment_id:string|null,attribution_model:string,conversion_event_name:string}
+     * @return array{tracked_property_id:string|null,from:string|null,until:string|null,signal_segment_id:string|null,attribution_model:string,conversion_event_name:string,lookback_days:int}
      */
     private function resolveReportContext(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, ?string $attributionModel, ?string $savedReportId): array
     {
@@ -230,9 +235,10 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             'until' => $until ?? ($filters['date_to'] ?? null),
             'signal_segment_id' => $signalSegmentId ?? $savedReport?->segmentId,
             'attribution_model' => filled($attributionModel)
-                ? $attributionModel
+                ? SavedSignalReportDefinition::attributionModel(['attribution_model' => $attributionModel])
                 : SavedSignalReportDefinition::attributionModel($settings),
             'conversion_event_name' => SavedSignalReportDefinition::conversionEventName($settings),
+            'lookback_days' => SavedSignalReportDefinition::attributionLookbackDays($settings),
         ];
     }
 }
