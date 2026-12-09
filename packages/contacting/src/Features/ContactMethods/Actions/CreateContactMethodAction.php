@@ -18,6 +18,8 @@ final readonly class CreateContactMethodAction
 {
     public function __construct(
         private ContactMethodNormalizer $normalizer,
+        private ValidateContactMethodData $validate,
+        private SynchronizePrimaryContactMethodAction $synchronize,
     ) {}
 
     private static function toImmutable(DateTimeInterface | string | null $value): ?CarbonImmutable
@@ -36,7 +38,7 @@ final readonly class CreateContactMethodAction
             throw new InvalidArgumentException('The contact target must be persisted.');
         }
 
-        $data = app(ValidateContactMethodData::class)->execute($data);
+        $data = $this->validate->execute($data);
 
         $countryCode = $data->countryCode instanceof MissingValue ? null : $data->countryCode;
 
@@ -75,7 +77,7 @@ final readonly class CreateContactMethodAction
         }
 
         $contactMethod->getConnection()->transaction(function () use ($contactMethod): void {
-            if (! app(SynchronizePrimaryContactMethodAction::class)->execute($contactMethod)) {
+            if (! $this->synchronize->execute($contactMethod)) {
                 throw new RuntimeException('The contact write was cancelled.');
             }
         });

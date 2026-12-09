@@ -10,6 +10,8 @@ use RuntimeException;
 
 final readonly class SetPrimaryContactMethodAction
 {
+    public function __construct(private SynchronizePrimaryContactMethodAction $synchronize) {}
+
     public function execute(ContactMethod $contactMethod): ContactMethod
     {
         return $contactMethod->getConnection()->transaction(function () use ($contactMethod): ContactMethod {
@@ -29,7 +31,7 @@ final readonly class SetPrimaryContactMethodAction
             }
 
             $contactMethod->is_primary = true;
-            if (! app(SynchronizePrimaryContactMethodAction::class)->execute($contactMethod)) {
+            if (! $this->synchronize->execute($contactMethod)) {
                 throw new RuntimeException('The contact write was cancelled.');
             }
 

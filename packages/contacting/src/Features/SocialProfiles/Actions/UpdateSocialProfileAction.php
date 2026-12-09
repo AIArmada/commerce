@@ -17,6 +17,8 @@ final readonly class UpdateSocialProfileAction
 {
     public function __construct(
         private SocialProfileNormalizer $normalizer,
+        private ValidateSocialProfileData $validate,
+        private SynchronizePrimarySocialProfileAction $synchronize,
     ) {}
 
     private static function toImmutable(DateTimeInterface | string | null $value): ?CarbonImmutable
@@ -31,7 +33,7 @@ final readonly class UpdateSocialProfileAction
     /** @param SocialProfileData|array<array-key, mixed> $data */
     public function execute(SocialProfile $profile, SocialProfileData | array $data): SocialProfile
     {
-        $data = app(ValidateSocialProfileData::class)->execute($data);
+        $data = $this->validate->execute($data);
 
         return $profile->getConnection()->transaction(function () use ($profile, $data): SocialProfile {
             $ownerEnabled = SocialProfile::ownerScopeConfig()->enabled;
@@ -107,7 +109,7 @@ final readonly class UpdateSocialProfileAction
                 $profile->metadata = $data->metadata;
             }
 
-            if (! app(SynchronizePrimarySocialProfileAction::class)->execute($profile)) {
+            if (! $this->synchronize->execute($profile)) {
                 throw new RuntimeException('The contact write was cancelled.');
             }
 

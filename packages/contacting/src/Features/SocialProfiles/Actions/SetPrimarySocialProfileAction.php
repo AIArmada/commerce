@@ -10,6 +10,8 @@ use RuntimeException;
 
 final readonly class SetPrimarySocialProfileAction
 {
+    public function __construct(private SynchronizePrimarySocialProfileAction $synchronize) {}
+
     public function execute(SocialProfile $profile): SocialProfile
     {
         return $profile->getConnection()->transaction(function () use ($profile): SocialProfile {
@@ -28,7 +30,7 @@ final readonly class SetPrimarySocialProfileAction
                 throw new RuntimeException('The social profile parent changed while locking.');
             }
             $profile->is_primary = true;
-            if (! app(SynchronizePrimarySocialProfileAction::class)->execute($profile)) {
+            if (! $this->synchronize->execute($profile)) {
                 throw new RuntimeException('The contact write was cancelled.');
             }
 

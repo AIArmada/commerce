@@ -17,6 +17,8 @@ final readonly class UpdateContactMethodAction
 {
     public function __construct(
         private ContactMethodNormalizer $normalizer,
+        private ValidateContactMethodData $validate,
+        private SynchronizePrimaryContactMethodAction $synchronize,
     ) {}
 
     private static function toImmutable(DateTimeInterface | string | null $value): ?CarbonImmutable
@@ -31,7 +33,7 @@ final readonly class UpdateContactMethodAction
     /** @param ContactMethodData|array<array-key, mixed> $data */
     public function execute(ContactMethod $contactMethod, ContactMethodData | array $data): ContactMethod
     {
-        $data = app(ValidateContactMethodData::class)->execute($data);
+        $data = $this->validate->execute($data);
 
         return $contactMethod->getConnection()->transaction(function () use ($contactMethod, $data): ContactMethod {
             $ownerEnabled = ContactMethod::ownerScopeConfig()->enabled;
@@ -106,7 +108,7 @@ final readonly class UpdateContactMethodAction
                 $contactMethod->metadata = $data->metadata;
             }
 
-            if (! app(SynchronizePrimaryContactMethodAction::class)->execute($contactMethod)) {
+            if (! $this->synchronize->execute($contactMethod)) {
                 throw new RuntimeException('The contact write was cancelled.');
             }
 

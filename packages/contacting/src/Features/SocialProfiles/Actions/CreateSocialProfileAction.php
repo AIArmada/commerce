@@ -18,6 +18,8 @@ final readonly class CreateSocialProfileAction
 {
     public function __construct(
         private SocialProfileNormalizer $normalizer,
+        private ValidateSocialProfileData $validate,
+        private SynchronizePrimarySocialProfileAction $synchronize,
     ) {}
 
     private static function toImmutable(DateTimeInterface | string | null $value): ?CarbonImmutable
@@ -36,7 +38,7 @@ final readonly class CreateSocialProfileAction
             throw new InvalidArgumentException('The contact target must be persisted.');
         }
 
-        $data = app(ValidateSocialProfileData::class)->execute($data);
+        $data = $this->validate->execute($data);
 
         $result = $this->normalizer->normalize(
             $data->platform,
@@ -69,7 +71,7 @@ final readonly class CreateSocialProfileAction
         }
 
         $profile->getConnection()->transaction(function () use ($profile): void {
-            if (! app(SynchronizePrimarySocialProfileAction::class)->execute($profile)) {
+            if (! $this->synchronize->execute($profile)) {
                 throw new RuntimeException('The contact write was cancelled.');
             }
         });

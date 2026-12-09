@@ -8,14 +8,18 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Data\SocialProfileData;
 use AIArmada\Contacting\Features\ContactMethods\Actions\BuildContactLinksAction;
+use AIArmada\Contacting\Features\ContactMethods\Actions\CreateContactMethodAction;
 use AIArmada\Contacting\Features\ContactMethods\Actions\MoveContactMethodAction;
 use AIArmada\Contacting\Features\ContactMethods\Actions\ReplaceGeneralContactMethods;
+use AIArmada\Contacting\Features\ContactMethods\Actions\SetPrimaryContactMethodAction;
 use AIArmada\Contacting\Features\ContactMethods\Actions\UpdateContactMethodAction;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Contacting\Features\Snapshots\Actions\CreateContactSnapshotAction;
 use AIArmada\Contacting\Features\Snapshots\Models\ContactSnapshot;
+use AIArmada\Contacting\Features\SocialProfiles\Actions\CreateSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Actions\MoveSocialProfileAction;
+use AIArmada\Contacting\Features\SocialProfiles\Actions\SetPrimarySocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Actions\UpdateSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
@@ -24,6 +28,7 @@ use AIArmada\Contacting\Support\SocialProfileConfig;
 use AIArmada\Customers\Models\Customer;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -713,3 +718,43 @@ it('applies verification defaults consistently to action and direct model creati
             ->and($record->verified_at !== null)->toBe($verified);
     }
 })->with([true, false]);
+
+it('reuses injected contact actions while keeping validation and primary writes owner scoped', function (): void {
+    $parent = RepairCascadeParent::query()->create([]);
+    $ownerA = User::factory()->create();
+    $ownerB = User::factory()->create();
+    $createContact = app(CreateContactMethodAction::class);
+    $updateContact = app(UpdateContactMethodAction::class);
+    $primaryContact = app(SetPrimaryContactMethodAction::class);
+    $createProfile = app(CreateSocialProfileAction::class);
+    $updateProfile = app(UpdateSocialProfileAction::class);
+    $primaryProfile = app(SetPrimarySocialProfileAction::class);
+
+    [$contactA, $profileA] = OwnerContext::withOwner($ownerA, function () use ($parent, $createContact, $createProfile): array {
+        return [
+            $createContact->execute($parent, new ContactMethodData(type: 'email', value: 'owner-a@example.com', isPrimary: true)),
+            $createProfile->execute($parent, new SocialProfileData(platform: 'facebook', handle: 'owner-a', isPrimary: true)),
+        ];
+    });
+
+    OwnerContext::withOwner($ownerB, function () use ($parent, $contactA, $profileA, $createContact, $updateContact, $primaryContact, $createProfile, $updateProfile, $primaryProfile): void {
+        expect(fn () => $updateContact->execute($contactA, ContactMethodData::email('forged@example.com')))->toThrow(ModelNotFoundException::class)
+            ->and(fn () => $primaryContact->execute($contactA))->toThrow(ModelNotFoundException::class)
+            ->and(fn () => $updateProfile->execute($profileA, new SocialProfileData(platform: 'facebook', handle: 'forged')))->toThrow(ModelNotFoundException::class)
+            ->and(fn () => $primaryProfile->execute($profileA))->toThrow(ModelNotFoundException::class)
+            ->and(fn () => $createContact->execute($parent, ContactMethodData::email('invalid-email')))->toThrow(ValidationException::class);
+
+        $contactB = $createContact->execute($parent, ContactMethodData::email('owner-b@example.com'));
+        $profileB = $createProfile->execute($parent, new SocialProfileData(platform: 'facebook', handle: 'owner-b'));
+
+        expect($primaryContact->execute($contactB)->is_primary)->toBeTrue()
+            ->and($primaryProfile->execute($profileB)->is_primary)->toBeTrue();
+    });
+
+    OwnerContext::withOwner($ownerA, function () use ($contactA, $profileA): void {
+        expect($contactA->fresh()->value)->toBe('owner-a@example.com')
+            ->and($contactA->fresh()->is_primary)->toBeTrue()
+            ->and($profileA->fresh()->handle)->toBe('owner-a')
+            ->and($profileA->fresh()->is_primary)->toBeTrue();
+    });
+});
