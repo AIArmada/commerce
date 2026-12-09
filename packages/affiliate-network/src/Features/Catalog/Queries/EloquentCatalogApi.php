@@ -269,14 +269,18 @@ final class EloquentCatalogApi implements CatalogApi
         return $this->createCreative->execute($this->offer($offerId), $data)->toRecord();
     }
 
-    public function updateCreative(string $creativeId, array $data): CreativeRecord
+    public function updateCreative(string $offerId, string $creativeId, array $data): CreativeRecord
     {
-        return $this->updateCreative->execute($this->creative($creativeId), $data)->toRecord();
+        $creative = $this->offer($offerId)->creatives()->whereKey($creativeId)->firstOrFail();
+
+        return $this->updateCreative->execute($creative, $data)->toRecord();
     }
 
-    public function deleteCreative(string $creativeId): bool
+    public function deleteCreative(string $offerId, string $creativeId): bool
     {
-        return $this->deleteCreative->execute($this->creative($creativeId));
+        $creative = $this->offer($offerId)->creatives()->whereKey($creativeId)->firstOrFail();
+
+        return $this->deleteCreative->execute($creative);
     }
 
     public function creativeAssetUrl(string $creativeId): ?string
@@ -380,10 +384,5 @@ final class EloquentCatalogApi implements CatalogApi
     private function category(string $categoryId): AffiliateOfferCategory
     {
         return AffiliateOfferCategory::query()->findOrFail($categoryId);
-    }
-
-    private function creative(string $creativeId): AffiliateOfferCreative
-    {
-        return AffiliateOfferCreative::query()->findOrFail($creativeId);
     }
 }

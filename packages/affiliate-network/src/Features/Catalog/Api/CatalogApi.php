@@ -71,9 +71,9 @@ interface CatalogApi
     public function createCreative(string $offerId, array $data): CreativeRecord;
 
     /** @param array<string, mixed> $data */
-    public function updateCreative(string $creativeId, array $data): CreativeRecord;
+    public function updateCreative(string $offerId, string $creativeId, array $data): CreativeRecord;
 
-    public function deleteCreative(string $creativeId): bool;
+    public function deleteCreative(string $offerId, string $creativeId): bool;
 
     public function creativeAssetUrl(string $creativeId): ?string;
 

@@ -110,7 +110,7 @@ final class CreativesRelationManager extends RelationManager
             $api = app(CatalogApi::class);
 
             if ($record !== null) {
-                $creative = $api->updateCreative((string) $record->getKey(), $data);
+                $creative = $api->updateCreative($offerId, (string) $record->getKey(), $data);
 
                 return $this->relatedRecord($creative->id);
             }
@@ -123,7 +123,11 @@ final class CreativesRelationManager extends RelationManager
 
     private function deleteCreative(Model $record): bool
     {
-        return $this->withOfferOwner(fn (): bool => app(CatalogApi::class)->deleteCreative((string) $record->getKey()));
+        return $this->withOfferOwner(function () use ($record): bool {
+            $offerId = (string) $this->getOwnerRecord()->getKey();
+
+            return app(CatalogApi::class)->deleteCreative($offerId, (string) $record->getKey());
+        });
     }
 
     private function relatedRecord(string $id): Model
