@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Gate;
 
 uses(SignalsTestCase::class);
 
-afterEach(static fn () => CarbonImmutable::setTestNow());
+afterEach(fn () => CarbonImmutable::setTestNow());
 
 it('delivers a scheduled local-calendar report once and stops when permission is revoked', function (): void {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-01T12:00:00Z'));
