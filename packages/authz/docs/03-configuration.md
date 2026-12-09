@@ -6,18 +6,9 @@ title: Authz Configuration
 
 The shipped `config/authz.php` top-level keys, with their default values:
 
+The package owns the fixed logical tables `roles`, `permissions`, `model_has_permissions`, `model_has_roles`, `role_has_permissions`, and `authz_scopes`. The Spatie permission tables follow the published `permission.table_names` configuration; configure physical prefixes on the Laravel database connection.
+
 ```php
-'database' => [
-    'table_prefix' => '',
-    'tables' => [
-        'roles' => 'roles',
-        'permissions' => 'permissions',
-        'model_has_permissions' => 'model_has_permissions',
-        'model_has_roles' => 'model_has_roles',
-        'role_has_permissions' => 'role_has_permissions',
-        'scopes' => 'authz_scopes',
-    ],
-],
 'super_admin_role' => 'super_admin',
 'guards' => ['web'],
 'users' => [

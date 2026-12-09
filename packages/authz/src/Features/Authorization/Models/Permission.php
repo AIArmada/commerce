@@ -30,6 +30,8 @@ final class Permission extends SpatiePermission
 {
     use HasUuids;
 
+    protected $table = 'permissions';
+
     /**
      * @param  array<string, mixed>  $attributes
      *
@@ -62,16 +64,5 @@ final class Permission extends SpatiePermission
         }
 
         return $permission;
-    }
-
-    public function getTable(): string
-    {
-        $table = config('permission.table_names.permissions');
-
-        if (is_string($table) && $table !== '') {
-            return $table;
-        }
-
-        return parent::getTable();
     }
 }

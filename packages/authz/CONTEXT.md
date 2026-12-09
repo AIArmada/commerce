@@ -53,7 +53,8 @@ keywords:
 
 ## Key surfaces
 - Actions/Services: `Features/Impersonation/Actions/ImpersonateManager`, `Services/PermissionKeyBuilder`, `Services/WildcardPermissionResolver`, `Features/Authorization/Support/AuthzScopeContext`, `Features/Authorization/Support/AuthzScopeResolver`, `Features/Authorization/Support/AuthzScopeTeamResolver`, `Support/CommandProhibitor`, `Features/Impersonation/Queries/ImpersonationScopeGuard`
-- Config `authz.php`: `database`, `super_admin_role`, `guards`, `users`, `wildcard_permissions`, `permissions`, `custom_permissions`, `sync`, `scopes`, `impersonate`
+- Config `authz.php`: `super_admin_role`, `guards`, `users`, `wildcard_permissions`, `permissions`, `custom_permissions`, `sync`, `scopes`, `impersonate`
+- Database identity: `AuthzScope` owns the fixed logical table `authz_scopes`; `Role` and `Permission` declare fixed logical tables `roles` and `permissions` while the Spatie permission tables (including pivots) continue to follow the published `permission.table_names` configuration and Spatie teams semantics (no `HasOwner`). Physical prefixes come from the Laravel connection.
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

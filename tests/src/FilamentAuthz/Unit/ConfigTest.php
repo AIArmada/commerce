@@ -22,14 +22,11 @@ describe('config', function (): void {
     it('configures UUID permission models and authz table names', function (): void {
         expect(config('permission.models.permission'))->toBe(Permission::class)
             ->and(config('permission.models.role'))->toBe(Role::class)
-            ->and(config('permission.table_names.roles'))->toBe(AIArmada\Authz\authz_table('roles'))
-            ->and(config('permission.table_names.permissions'))->toBe(AIArmada\Authz\authz_table('permissions'));
+            ->and(config('permission.table_names.roles'))->toBe('roles')
+            ->and(config('permission.table_names.permissions'))->toBe('permissions');
     });
 
-    it('resolves the Authz scope table from core config', function (): void {
-        config()->set('authz.database.table_prefix', 'tenant_');
-        config()->set('authz.database.tables.scopes', 'scopes');
-
-        expect((new AuthzScope)->getTable())->toBe('tenant_scopes');
+    it('uses the canonical logical table name for the Authz scope model', function (): void {
+        expect((new AuthzScope)->getTable())->toBe('authz_scopes');
     });
 });

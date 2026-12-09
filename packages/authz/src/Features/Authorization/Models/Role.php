@@ -35,6 +35,8 @@ final class Role extends SpatieRole
 {
     use HasUuids;
 
+    protected $table = 'roles';
+
     /**
      * @return BelongsToMany<Permission, $this>
      */
@@ -58,17 +60,6 @@ final class Role extends SpatieRole
         $teamsKey = app(PermissionRegistrar::class)->teamsKey;
 
         return $this->belongsTo(AuthzScope::class, $teamsKey);
-    }
-
-    public function getTable(): string
-    {
-        $table = config('permission.table_names.roles');
-
-        if (is_string($table) && $table !== '') {
-            return $table;
-        }
-
-        return parent::getTable();
     }
 
     /**

@@ -18,6 +18,8 @@ final class AuthzScope extends Model
 {
     use HasUuids;
 
+    protected $table = 'authz_scopes';
+
     /**
      * @var list<string>
      */
@@ -26,14 +28,6 @@ final class AuthzScope extends Model
         'scopeable_id',
         'label',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('authz.database.tables', []);
-        $prefix = config('authz.database.table_prefix', '');
-
-        return $prefix . ($tables['scopes'] ?? 'authz_scopes');
-    }
 
     public function scopeable(): MorphTo
     {

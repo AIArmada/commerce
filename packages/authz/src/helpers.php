@@ -96,15 +96,3 @@ if (! function_exists('AIArmada\Authz\get_impersonator')) {
         return app(ImpersonationApi::class)->getImpersonator();
     }
 }
-
-if (! function_exists('AIArmada\Authz\authz_table')) {
-    function authz_table(string $key): string
-    {
-        $tables = (array) config('authz.database.tables', []);
-        $prefix = (string) config('authz.database.table_prefix', '');
-
-        $table = $tables[$key] ?? $key;
-
-        return $prefix . $table;
-    }
-}

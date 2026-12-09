@@ -231,24 +231,6 @@ final class AuthzServiceProvider extends PackageServiceProvider
         ) {
             config()->set('permission.models.role', AuthzRole::class);
         }
-
-        $defaultTables = [
-            'roles' => 'roles',
-            'permissions' => 'permissions',
-            'model_has_permissions' => 'model_has_permissions',
-            'model_has_roles' => 'model_has_roles',
-            'role_has_permissions' => 'role_has_permissions',
-        ];
-
-        foreach ($defaultTables as $key => $defaultTable) {
-            $configuredTable = config("permission.table_names.{$key}");
-
-            if ($configuredTable !== null && $configuredTable !== $defaultTable) {
-                continue;
-            }
-
-            config()->set("permission.table_names.{$key}", authz_table($key));
-        }
     }
 
     private function registerOctaneListeners(): void
