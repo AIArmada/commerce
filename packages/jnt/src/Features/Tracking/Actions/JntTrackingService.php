@@ -15,11 +15,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-class JntTrackingService implements ReadTrackingStatus, TrackingReader
+final readonly class JntTrackingService implements ReadTrackingStatus, TrackingReader
 {
     public function __construct(
-        private readonly JntExpressService $expressService,
-        private readonly JntStatusMapper $statusMapper,
+        private JntExpressService $expressService,
+        private JntStatusMapper $statusMapper,
     ) {}
 
     /**

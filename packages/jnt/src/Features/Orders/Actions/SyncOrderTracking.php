@@ -28,11 +28,11 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
-class SyncOrderTracking
+final readonly class SyncOrderTracking
 {
     public function __construct(
-        private readonly JntExpressService $expressService,
-        private readonly ReadTrackingStatus $trackingStatus,
+        private JntExpressService $expressService,
+        private ReadTrackingStatus $trackingStatus,
     ) {}
 
     /**

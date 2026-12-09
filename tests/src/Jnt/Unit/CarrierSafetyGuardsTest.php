@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Jnt\Contracts\CarrierTransportFactory;
+use AIArmada\Jnt\Contracts\TrackingReader;
 use AIArmada\Jnt\Data\OrderData;
 use AIArmada\Jnt\Data\TrackingData;
 use AIArmada\Jnt\Data\TrackingDetailData;
@@ -254,7 +255,7 @@ describe('carrier safety guards', function (): void {
     it('skips notifications for malformed stored email', function (): void {
         config()->set('jnt.owner.enabled', false);
 
-        $trackingService = Mockery::mock(JntTrackingService::class);
+        $trackingService = Mockery::mock(TrackingReader::class);
         $listener = new NotifyShipmentStatusChanged($trackingService);
         $method = new ReflectionMethod($listener, 'resolveNotifiable');
 
@@ -371,7 +372,7 @@ describe('carrier safety guards', function (): void {
             'metadata' => ['notification_email' => 'ops-notify@example.com'],
         ]);
 
-        $trackingService = Mockery::mock(JntTrackingService::class);
+        $trackingService = Mockery::mock(TrackingReader::class);
         $trackingService->shouldReceive('track')->andReturn([
             'tracking_number' => 'JNTNOTIFY1',
             'order_id' => 'ORD-NOTIFY-1',

@@ -175,9 +175,9 @@ it('rejects synchronization without a tracking number at the domain boundary', f
         'tracking_number' => null,
     ]);
 
-    $service = Mockery::mock(SyncOrderTracking::class);
-    $service->shouldNotReceive('syncOrderTracking');
-    app()->instance(SyncOrderTracking::class, $service);
+    app()->bind(SyncOrderTracking::class, static function (): never {
+        throw new LogicException('Tracking synchronization must not resolve without a tracking number.');
+    });
 
     expect(fn () => app(SyncStoredTracking::class)->execute($order->id))
         ->toThrow(DomainException::class);

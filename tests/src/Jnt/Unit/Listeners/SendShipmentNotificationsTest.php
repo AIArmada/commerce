@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Jnt\Contracts\TrackingReader;
 use AIArmada\Jnt\Data\TrackingStatus;
 use AIArmada\Jnt\Events\JntOrderStatusChanged;
 use AIArmada\Jnt\Features\Notifications\Actions\NotifyShipmentStatusChanged;
 use AIArmada\Jnt\Features\Notifications\EntryPoints\Listeners\SendShipmentNotifications;
 use AIArmada\Jnt\Features\Orders\Api\NotificationOrder;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
-use AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService;
 use Illuminate\Support\Facades\Notification;
 
 describe('SendShipmentNotifications listener', function (): void {
@@ -18,7 +18,7 @@ describe('SendShipmentNotifications listener', function (): void {
     });
 
     it('should queue based on config', function (): void {
-        $trackingService = Mockery::mock(JntTrackingService::class);
+        $trackingService = Mockery::mock(TrackingReader::class);
         $listener = new SendShipmentNotifications(new NotifyShipmentStatusChanged($trackingService));
 
         $order = new JntOrder;
@@ -37,7 +37,7 @@ describe('SendShipmentNotifications listener', function (): void {
         Notification::fake();
         config(['jnt.notifications.enabled' => false]);
 
-        $trackingService = Mockery::mock(JntTrackingService::class);
+        $trackingService = Mockery::mock(TrackingReader::class);
         $listener = new SendShipmentNotifications(new NotifyShipmentStatusChanged($trackingService));
 
         $order = new JntOrder;
@@ -53,7 +53,7 @@ describe('SendShipmentNotifications listener', function (): void {
     it('does not query carrier tracking for pending status notifications', function (): void {
         Notification::fake();
 
-        $trackingService = Mockery::mock(JntTrackingService::class);
+        $trackingService = Mockery::mock(TrackingReader::class);
         $trackingService->shouldNotReceive('track');
         $listener = new SendShipmentNotifications(new NotifyShipmentStatusChanged($trackingService));
 
@@ -71,7 +71,7 @@ describe('SendShipmentNotifications listener', function (): void {
     it('skips processing when notifiable cannot be resolved', function (): void {
         Notification::fake();
 
-        $trackingService = Mockery::mock(JntTrackingService::class);
+        $trackingService = Mockery::mock(TrackingReader::class);
         $listener = new SendShipmentNotifications(new NotifyShipmentStatusChanged($trackingService));
 
         $order = JntOrder::query()->create([
@@ -88,7 +88,7 @@ describe('SendShipmentNotifications listener', function (): void {
     });
 
     it('resolves notifiable from metadata email', function (): void {
-        $trackingService = Mockery::mock(JntTrackingService::class);
+        $trackingService = Mockery::mock(TrackingReader::class);
         $listener = new NotifyShipmentStatusChanged($trackingService);
 
         $reflection = new ReflectionClass($listener);
@@ -109,7 +109,7 @@ describe('SendShipmentNotifications listener', function (): void {
     });
 
     it('returns null notification when tracking fails', function (): void {
-        $trackingService = Mockery::mock(JntTrackingService::class);
+        $trackingService = Mockery::mock(TrackingReader::class);
         $trackingService->shouldReceive('track')
             ->andThrow(new Exception('Not found'));
 
@@ -132,7 +132,7 @@ describe('SendShipmentNotifications listener', function (): void {
     });
 
     it('calculates estimated delivery from config', function (): void {
-        $trackingService = Mockery::mock(JntTrackingService::class);
+        $trackingService = Mockery::mock(TrackingReader::class);
         $listener = new NotifyShipmentStatusChanged($trackingService);
 
         $reflection = new ReflectionClass($listener);

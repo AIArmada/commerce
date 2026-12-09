@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Testing\InMemoryStorage;
+use AIArmada\Jnt\Contracts\TrackingReader;
 use AIArmada\Jnt\Data\AddressData as JntAddressData;
 use AIArmada\Jnt\Drivers\JntShippingDriver;
 use AIArmada\Jnt\EntryPoints\Cart\JntShippingCalculator;
-use AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService;
 use AIArmada\Jnt\Services\JntExpressService;
 use AIArmada\Shipping\Data\AddressData;
 use AIArmada\Shipping\Data\PackageData;
@@ -40,7 +40,7 @@ it('keeps driver and cart quotes identical for the same weight and destination',
 
     $driver = new JntShippingDriver(
         Mockery::mock(JntExpressService::class),
-        Mockery::mock(JntTrackingService::class),
+        Mockery::mock(TrackingReader::class),
     );
 
     $driverRate = $driver->getRates(
