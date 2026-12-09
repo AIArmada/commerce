@@ -16,7 +16,10 @@ use LogicException;
 
 final readonly class AdministerRank implements RankAdministration
 {
-    public function __construct(private AffiliateRankMaintenance $affiliates) {}
+    public function __construct(
+        private AffiliateRankMaintenance $affiliates,
+        private AffiliateAccessGuard $accessGuard,
+    ) {}
 
     public function create(array $data): string
     {
@@ -33,7 +36,7 @@ final readonly class AdministerRank implements RankAdministration
     public function delete(string $rankId): bool
     {
         $connection = (new AffiliateRank)->getConnection();
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         if ($connection !== (new AffiliateRankHistory)->getConnection()) {
             throw new LogicException('Rank removal requires a shared database connection.');

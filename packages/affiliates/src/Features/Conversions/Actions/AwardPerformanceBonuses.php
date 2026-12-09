@@ -14,19 +14,24 @@ use Carbon\CarbonImmutable;
 
 final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
 {
-    public function __construct(private ApplyConversionAccounting $accounting) {}
+    public function __construct(
+        private ApplyConversionAccounting $accounting,
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateProfileReader $profiles,
+        private CommissionPricing $pricing,
+    ) {}
 
     public function award(array $bonuses): int
     {
         $connection = (new AffiliateConversion)->getConnection();
 
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         return $connection->transaction(function () use ($bonuses, $connection): int {
             $awarded = 0;
 
             foreach ($bonuses as $bonus) {
-                $affiliate = app(AffiliateProfileReader::class)->lock($bonus['affiliate_id'], spl_object_id($connection));
+                $affiliate = $this->profiles->lock($bonus['affiliate_id'], spl_object_id($connection));
 
                 if (! $affiliate || ! $affiliate->active || ! $affiliate->commercial) {
                     continue;
@@ -50,7 +55,7 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
                         'external_reference' => 'BONUS-' . $period . '-' . mb_strtoupper(mb_substr(md5($performanceBonusKey), 0, 8)),
                         'performance_bonus_key' => $performanceBonusKey,
                         'subtotal_minor' => 0,
-                        'commission_minor' => app(CommissionPricing::class)->clamp((int) $bonus['amount_minor']),
+                        'commission_minor' => $this->pricing->clamp((int) $bonus['amount_minor']),
                         'commission_currency' => $currency,
                         'status' => ApprovedConversion::class,
                         'occurred_at' => CarbonImmutable::now(),

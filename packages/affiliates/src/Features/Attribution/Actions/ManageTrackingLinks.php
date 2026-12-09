@@ -11,7 +11,6 @@ use AIArmada\Affiliates\Features\Conversions\Api\LinkConversionReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Links\Actions\DeleteLink;
 use AIArmada\Links\Actions\DetachLinkSubject;
-use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Links\Models\Link;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
@@ -23,6 +22,9 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         private CreateTrackingLink $creator,
         private UpdateTrackingLink $updater,
         private LinkConversionReader $conversions,
+        private AffiliateAccessGuard $accessGuard,
+        private ?DetachLinkSubject $detachLinkSubject = null,
+        private ?DeleteLink $deleteLink = null,
     ) {}
 
     public function create(string $affiliateId, string $destinationUrl, array $attributes = []): TrackingLinkData
@@ -42,7 +44,7 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         $this->assertSharedConnection($link);
 
         return $connection->transaction(function () use ($linkId, $link): bool {
-            app(AffiliateAccessGuard::class)->lockForWrite($link->affiliate_id, spl_object_id($link->getConnection()));
+            $this->accessGuard->lockForWrite($link->affiliate_id, spl_object_id($link->getConnection()));
             $locked = AffiliateLink::query()->where('affiliate_id', $link->affiliate_id)->lockForUpdate()->findOrFail($linkId);
 
             return $this->remove($locked);
@@ -56,7 +58,7 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         $this->assertSharedConnection($model);
 
         $model->getConnection()->transaction(function () use ($affiliateId, $preservePublicLinks, $retainedLinkIds): void {
-            app(AffiliateAccessGuard::class)->lockForWrite($affiliateId, spl_object_id((new AffiliateLink)->getConnection()));
+            $this->accessGuard->lockForWrite($affiliateId, spl_object_id((new AffiliateLink)->getConnection()));
 
             AffiliateLink::query()->where('affiliate_id', $affiliateId)->whereNotIn('id', $retainedLinkIds)->lockForUpdate()->chunkById(100, function ($links) use ($preservePublicLinks): void {
                 foreach ($links as $link) {
@@ -72,15 +74,18 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
             throw ValidationException::withMessages(['link' => 'A link with recorded conversions cannot be deleted.']);
         }
 
-        if (class_exists(Link::class) && app()->providerIsLoaded(LinksServiceProvider::class)) {
+        $detachLinkSubject = $this->detachLinkSubject;
+        $deleteLink = $this->deleteLink;
+
+        if ($detachLinkSubject !== null && $deleteLink !== null) {
             foreach ($link->trackedLink()->get() as $tracked) {
                 if ($preservePublicLinks) {
-                    app(DetachLinkSubject::class)->handle($tracked, $link->getMorphClass(), (string) $link->getKey());
+                    $detachLinkSubject->handle($tracked, $link->getMorphClass(), (string) $link->getKey());
 
                     continue;
                 }
 
-                if (! app(DeleteLink::class)->handle($tracked)) {
+                if (! $deleteLink->handle($tracked)) {
                     throw new LogicException('The associated public link could not be deleted.');
                 }
             }
@@ -97,9 +102,9 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
     {
         $connection = $link->getConnection();
 
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
-        if (class_exists(Link::class) && app()->providerIsLoaded(LinksServiceProvider::class) && $connection !== (new Link)->getConnection()) {
+        if ($this->detachLinkSubject !== null && $connection !== (new Link)->getConnection()) {
             throw new LogicException('Tracking link removal requires a shared database connection.');
         }
     }
@@ -111,7 +116,7 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         $this->assertSharedConnection($reference);
 
         $connection->transaction(function () use ($reference, $linkId, $enabled): void {
-            app(AffiliateAccessGuard::class)->lockForWrite($reference->affiliate_id, spl_object_id($reference->getConnection()));
+            $this->accessGuard->lockForWrite($reference->affiliate_id, spl_object_id($reference->getConnection()));
             $link = AffiliateLink::query()->where('affiliate_id', $reference->affiliate_id)->lockForUpdate()->findOrFail($linkId);
             if ($link->isEnabled() !== $enabled) {
                 $link->update(['deactivated_at' => $enabled ? null : CarbonImmutable::now()]);

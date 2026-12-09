@@ -24,6 +24,9 @@ final readonly class AllocateUplineCommissions
         private Dispatcher $events,
         private WebhookApi $webhooks,
         private ApplyConversionAccounting $accounting,
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateProfileReader $profiles,
+        private CommissionPricing $pricing,
     ) {}
 
     /** @param array<AffiliateConversionData> $baseConversions */
@@ -43,8 +46,8 @@ final readonly class AllocateUplineCommissions
 
         $connection = (new AffiliateConversion)->getConnection();
         $connectionIdentity = spl_object_id($connection);
-        app(AffiliateAccessGuard::class)->assertConnection($connectionIdentity);
-        $profiles = app(AffiliateProfileReader::class);
+        $this->accessGuard->assertConnection($connectionIdentity);
+        $profiles = $this->profiles;
 
         $connection->transaction(function () use ($baseConversions, $autoApprove, $statusEnum, $attributionId, $levels, $connectionIdentity, $profiles, $connection): void {
             foreach ($baseConversions as $conversionData) {
@@ -98,7 +101,7 @@ final readonly class AllocateUplineCommissions
                             continue;
                         }
 
-                        $portion = app(CommissionPricing::class)->clamp(self::resolvePortion($conversionData->commissionMinor, $levelConfig));
+                        $portion = $this->pricing->clamp(self::resolvePortion($conversionData->commissionMinor, $levelConfig));
 
                         if ($portion > 0) {
                             $uplineOwner = OwnerContext::fromTypeAndId(

@@ -19,6 +19,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -30,6 +31,8 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         private AffiliateDirectory $affiliateLookup,
         private ReadAttributions $attributions,
         private FraudApi $fraud,
+        private AffiliateProfileReader $profiles,
+        private ?Request $request = null,
     ) {}
 
     public function track(string $code, array $context = [], ?string $cookieValue = null): ?AffiliateAttributionData
@@ -41,7 +44,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         }
 
         $connection = (new AffiliateAttribution)->getConnection();
-        $profiles = app(AffiliateProfileReader::class);
+        $profiles = $this->profiles;
         $affiliate = $profiles->find($identity->id, spl_object_id($connection));
 
         if ($affiliate === null || ! $affiliate->canBeAttributed) {
@@ -226,11 +229,11 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
 
     private function resolveUserId(): ?string
     {
-        if (! app()->bound('request')) {
+        if ($this->request === null) {
             return null;
         }
 
-        $user = request()->user();
+        $user = $this->request->user();
 
         if ($user && method_exists($user, 'getAuthIdentifier')) {
             $id = $user->getAuthIdentifier();
@@ -250,7 +253,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
             return false;
         }
 
-        $ip = $context['ip_address'] ?? (app()->bound('request') ? request()->ip() : null);
+        $ip = $context['ip_address'] ?? $this->request?->ip();
 
         if (! is_string($ip) || $ip === '') {
             return false;
@@ -335,8 +338,8 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
             return null;
         }
 
-        $ua = $context['user_agent'] ?? (app()->bound('request') ? request()->userAgent() : null);
-        $ip = $context['ip_address'] ?? (app()->bound('request') ? request()->ip() : null);
+        $ua = $context['user_agent'] ?? $this->request?->userAgent();
+        $ip = $context['ip_address'] ?? $this->request?->ip();
 
         if (! $ua && ! $ip) {
             return null;

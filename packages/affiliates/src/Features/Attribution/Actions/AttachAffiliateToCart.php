@@ -26,6 +26,7 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use LogicException;
@@ -37,19 +38,22 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         private WebhookApi $webhooks,
         private ReadAttributions $affiliateLookup,
         private DeleteAttributions $removal,
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateProfileReader $profiles,
+        private ?Request $request = null,
     ) {}
 
     public function attach(string $affiliateId, Cart $cart, array $context = []): ?AffiliateAttributionData
     {
         $connection = (new AffiliateAttribution)->getConnection();
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         if ($connection !== (new AffiliateTouchpoint)->getConnection()) {
             throw new LogicException('Cart attribution requires a shared database connection.');
         }
 
         return $connection->transaction(function () use ($affiliateId, $cart, $context, $connection): ?AffiliateAttributionData {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
 
             return $this->attachLocked($affiliate, $cart, $context);
@@ -64,7 +68,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
             return null;
         }
 
-        $affiliate = app(AffiliateProfileReader::class)->find($attribution->affiliate_id, spl_object_id($attribution->getConnection()));
+        $affiliate = $this->profiles->find($attribution->affiliate_id, spl_object_id($attribution->getConnection()));
 
         if ($affiliate === null || ! $affiliate->canBeAttributed
             || $affiliate->reference->ownerType !== $attribution->owner_type
@@ -420,11 +424,11 @@ final readonly class AttachAffiliateToCart implements CartAttribution
 
     private function resolveUserId(): ?string
     {
-        if (! app()->bound('request')) {
+        if ($this->request === null) {
             return null;
         }
 
-        $user = request()->user();
+        $user = $this->request->user();
 
         if ($user && method_exists($user, 'getAuthIdentifier')) {
             $id = $user->getAuthIdentifier();

@@ -26,7 +26,14 @@ use LogicException;
 
 final readonly class QualifyAffiliateRank implements RankQualificationApi
 {
-    public function __construct(private RankQualificationQuery $query, private Dispatcher $events) {}
+    public function __construct(
+        private RankQualificationQuery $query,
+        private Dispatcher $events,
+        private AffiliateReportingReader $reporting,
+        private AffiliateProfileReader $profiles,
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateRankMaintenance $rankMaintenance,
+    ) {}
 
     public function evaluate(string $affiliateId): ?QualifiedRank
     {
@@ -39,7 +46,7 @@ final readonly class QualifyAffiliateRank implements RankQualificationApi
     {
         $changed = 0;
 
-        foreach (app(AffiliateReportingReader::class)->scopedIds(spl_object_id($this->connection()), commercialOnly: true) as $id) {
+        foreach ($this->reporting->scopedIds(spl_object_id($this->connection()), commercialOnly: true) as $id) {
             $changed += (int) $this->process($id, $dryRun);
         }
 
@@ -105,7 +112,7 @@ final readonly class QualifyAffiliateRank implements RankQualificationApi
 
     private function profile(string $affiliateId, bool $lock = false): AffiliateProfile
     {
-        $profiles = app(AffiliateProfileReader::class);
+        $profiles = $this->profiles;
         $identity = spl_object_id($this->connection());
 
         return ($lock ? $profiles->lock($affiliateId, $identity) : $profiles->find($affiliateId, $identity))
@@ -115,7 +122,7 @@ final readonly class QualifyAffiliateRank implements RankQualificationApi
     private function connection(): Connection
     {
         $connection = (new AffiliateRank)->getConnection();
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         if ($connection !== (new AffiliateRankHistory)->getConnection()) {
             throw new LogicException('Rank assignment requires a shared database connection.');
@@ -139,7 +146,7 @@ final readonly class QualifyAffiliateRank implements RankQualificationApi
             'qualified_at' => CarbonImmutable::now(),
         ]);
 
-        app(AffiliateRankMaintenance::class)->assignRank($affiliate->reference->id, $rank?->id, spl_object_id($this->connection()));
+        $this->rankMaintenance->assignRank($affiliate->reference->id, $rank?->id, spl_object_id($this->connection()));
 
         $this->events->dispatch(new AffiliateRankChanged(
             affiliateId: $affiliate->reference->id,

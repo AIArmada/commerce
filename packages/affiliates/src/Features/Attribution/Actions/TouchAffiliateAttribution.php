@@ -19,6 +19,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
 {
     public function __construct(
         private ReadAttributions $affiliateLookup,
+        private AffiliateProfileReader $profiles,
     ) {}
 
     public function touch(string $cookieValue, array $context = []): ?AffiliateAttributionData
@@ -30,7 +31,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
         }
 
         return $attribution->getConnection()->transaction(function () use ($attribution, $context): ?AffiliateAttributionData {
-            $affiliate = app(AffiliateProfileReader::class)->lock($attribution->affiliate_id, spl_object_id($attribution->getConnection()));
+            $affiliate = $this->profiles->lock($attribution->affiliate_id, spl_object_id($attribution->getConnection()));
 
             if ($affiliate === null || ! $affiliate->canBeAttributed) {
                 return null;

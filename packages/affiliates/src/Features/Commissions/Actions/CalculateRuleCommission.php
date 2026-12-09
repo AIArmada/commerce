@@ -31,6 +31,10 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         private CommissionPricing $pricing,
         private ConsumePromotionUsage $promotionUsage,
         private ConversionStatisticsReader $statistics,
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateProfileReader $profiles,
+        private TrackingLinkReader $trackingLinks,
+        private CurrencyConverter $currencyConverter,
     ) {}
 
     /**
@@ -44,7 +48,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         array $context = []
     ): CommissionCalculationResult {
         $connection = (new AffiliateCommissionPromotion)->getConnection();
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         if ($connection !== (new AffiliateCommissionPromotion)->getConnection()
             || $connection !== (new AffiliateCommissionRule)->getConnection()
@@ -55,7 +59,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         $this->statistics->assertConnection(spl_object_id($connection));
 
         return $connection->transaction(function () use ($affiliateId, $orderAmountMinor, $context, $connection): CommissionCalculationResult {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
 
             return $this->calculateForAffiliate($affiliate, $orderAmountMinor, $context);
@@ -157,7 +161,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 throw new LogicException('A program ID must be a UUID string.');
             }
 
-            $folded = app(TrackingLinkReader::class)->programVolume($affiliate->reference->id, $programId, $reference, $since)->byCurrency;
+            $folded = $this->trackingLinks->programVolume($affiliate->reference->id, $programId, $reference, $since)->byCurrency;
         } else {
             $folded = [];
 
@@ -175,7 +179,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         $tier = $this->volumeTiersForProgram($programId)
             ->filter(fn (AffiliateVolumeTier $candidate): bool => $candidate->containsVolume($volumeFor($candidate->currencyCode())))
             ->sort(function (AffiliateVolumeTier $left, AffiliateVolumeTier $right) use ($reference): int {
-                $converter = app(CurrencyConverter::class);
+                $converter = $this->currencyConverter;
                 $leftMin = $converter->convertMinor($left->min_volume_minor, $left->currencyCode(), $reference);
                 $rightMin = $converter->convertMinor($right->min_volume_minor, $right->currencyCode(), $reference);
 

@@ -16,6 +16,10 @@ use InvalidArgumentException;
 
 final readonly class DispatchAffiliateNotification
 {
+    public function __construct(
+        private ?CommunicationManager $communications = null,
+    ) {}
+
     public function enabled(): bool
     {
         return $this->dispatcher() !== null;
@@ -53,9 +57,6 @@ final readonly class DispatchAffiliateNotification
             return null;
         }
 
-        $bound = app()->bound(CommunicationManager::class);
-        $loaded = isset(app()->getLoadedProviders()['AIArmada\Communications\CommunicationsServiceProvider']);
-
-        return $bound || $loaded ? app(CommunicationManager::class) : null;
+        return $this->communications;
     }
 }

@@ -46,6 +46,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         private FraudApi $fraud,
         private TouchpointReader $touchpoints,
         private AttributionConversionReader $attributions,
+        private ConversionBeneficiaryReader $beneficiaries,
     ) {}
 
     public function record(Cart $cart, array $payload = []): ?AffiliateConversionData
@@ -84,7 +85,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         AttributionConversionRecord $attribution,
         array $payload = [],
     ): ?AffiliateConversionData {
-        $affiliate = app(ConversionBeneficiaryReader::class)->find($attribution->affiliateId, $this->connectionIdentity(), includeGlobal: true);
+        $affiliate = $this->beneficiaries->find($attribution->affiliateId, $this->connectionIdentity(), includeGlobal: true);
 
         if ($affiliate === null || ! $affiliate->commercial) {
             throw new InvalidArgumentException('Frozen commission attribution must belong to a commercial-purpose affiliate.');
@@ -146,7 +147,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $connection = (new AffiliateConversion)->getConnection();
 
         $ids = array_values(array_unique([$affiliate->reference->id, ...array_map('strval', array_keys($weights))]));
-        $locked = app(ConversionBeneficiaryReader::class)->lock($ids, spl_object_id($connection), includeGlobal: true);
+        $locked = $this->beneficiaries->lock($ids, spl_object_id($connection), includeGlobal: true);
         $affiliate = $locked[$affiliate->reference->id];
 
         $explicitIdempotencyKey = $payload['idempotency_key'] ?? null;
@@ -429,7 +430,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
     /** @param array<string, mixed> $payload */
     private function resolveAffiliate(array $payload, ?AttributionConversionRecord $attribution): ?ConversionBeneficiary
     {
-        $reader = app(ConversionBeneficiaryReader::class);
+        $reader = $this->beneficiaries;
         $connectionIdentity = $this->connectionIdentity();
 
         if (isset($payload['affiliate_id'])) {

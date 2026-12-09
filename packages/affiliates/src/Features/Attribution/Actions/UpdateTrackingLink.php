@@ -22,7 +22,10 @@ use RuntimeException;
 
 final readonly class UpdateTrackingLink
 {
-    public function __construct(private TrackingProgramGuard $programs) {}
+    public function __construct(
+        private TrackingProgramGuard $programs,
+        private AffiliateProfileReader $profiles,
+    ) {}
 
     /** @param array<string, mixed> $attributes */
     public function handle(string $linkId, array $attributes): AffiliateLink
@@ -37,7 +40,7 @@ final readonly class UpdateTrackingLink
 
         return $connection->transaction(function () use ($linkId, $attributes, $updates, $connection): AffiliateLink {
             $reference = AffiliateLink::query()->findOrFail($linkId);
-            $affiliate = app(AffiliateProfileReader::class)->lock($reference->affiliate_id, spl_object_id($connection))
+            $affiliate = $this->profiles->lock($reference->affiliate_id, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             $link = AffiliateLink::query()->where('affiliate_id', $affiliate->reference->id)->lockForUpdate()->findOrFail($linkId);
             if (array_key_exists('affiliate_id', $attributes) && $attributes['affiliate_id'] !== $link->affiliate_id) {
@@ -70,7 +73,7 @@ final readonly class UpdateTrackingLink
         }
 
         return $connection->transaction(function () use ($affiliateId, $linkId, $data, $connection): AffiliateLink {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
 
             if ($affiliate->commercial || ! $affiliate->canBeAttributed) {

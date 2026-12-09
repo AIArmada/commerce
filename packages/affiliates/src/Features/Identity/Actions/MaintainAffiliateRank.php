@@ -13,9 +13,14 @@ use LogicException;
 
 final readonly class MaintainAffiliateRank implements AffiliateRankMaintenance
 {
+    public function __construct(
+        private GuardAffiliateAccess $accessGuard,
+        private RankAssignmentGuard $rankGuard,
+    ) {}
+
     public function assignRank(string $affiliateId, ?string $rankId, int $connectionIdentity): void
     {
-        $guard = app(GuardAffiliateAccess::class);
+        $guard = $this->accessGuard;
         $guard->assertConnection($connectionIdentity);
         $affiliate = $guard->lockedAffiliate($affiliateId);
 
@@ -24,7 +29,7 @@ final readonly class MaintainAffiliateRank implements AffiliateRankMaintenance
         }
 
         if ($rankId !== null) {
-            app(RankAssignmentGuard::class)->assertAssignable($rankId);
+            $this->rankGuard->assertAssignable($rankId);
         }
 
         if ($affiliate->rank_id !== $rankId) {

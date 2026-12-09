@@ -18,7 +18,10 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 final readonly class ReviewProgramMembership implements MembershipReviewApi
 {
-    public function __construct(private Dispatcher $events) {}
+    public function __construct(
+        private Dispatcher $events,
+        private AffiliateProfileReader $profiles,
+    ) {}
 
     public function approve(string $membershipId, ?string $approvedBy = null): bool
     {
@@ -36,7 +39,7 @@ final readonly class ReviewProgramMembership implements MembershipReviewApi
 
         return $connection->transaction(function () use ($membershipId, $status, $approvedBy, $connection): bool {
             $preview = AffiliateProgramMembership::query()->findOrFail($membershipId);
-            $affiliate = app(AffiliateProfileReader::class)->lock($preview->affiliate_id, spl_object_id($connection))
+            $affiliate = $this->profiles->lock($preview->affiliate_id, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             $program = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                 ? OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $preview->program_id, includeGlobal: true)

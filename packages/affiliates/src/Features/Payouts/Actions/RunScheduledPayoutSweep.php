@@ -14,14 +14,19 @@ use Throwable;
 
 final readonly class RunScheduledPayoutSweep implements ScheduledPayoutSweep
 {
-    public function __construct(private ClaimScheduledPayout $claim, private BalanceReader $balances) {}
+    public function __construct(
+        private ClaimScheduledPayout $claim,
+        private BalanceReader $balances,
+        private AffiliateAccessGuard $accessGuard,
+        private MerchantIdentity $identities,
+    ) {}
 
     public function sweep(bool $dryRun = true, ?string $affiliateId = null, int $minimum = 0): array
     {
         $affiliateId = $affiliateId !== null && mb_trim($affiliateId) !== '' ? mb_trim($affiliateId) : null;
 
         if ($affiliateId !== null && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
-            app(AffiliateAccessGuard::class)->assertCanWrite($affiliateId, app(MerchantIdentity::class)->ownerTable()->connectionIdentity);
+            $this->accessGuard->assertCanWrite($affiliateId, $this->identities->ownerTable()->connectionIdentity);
         }
 
         return $this->run($dryRun, $affiliateId, $minimum);

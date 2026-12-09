@@ -25,6 +25,7 @@ final readonly class AnalyzeFraud implements FraudApi
     public function __construct(
         private FraudEvidenceQuery $evidence,
         private ConversionInspectionReader $conversions,
+        private AffiliateReferenceReader $affiliateReferences,
         #[Tag('affiliates.fraud_rule')]
         iterable $rules = [],
         private CountFraudClick $counter = new CountFraudClick,
@@ -40,7 +41,7 @@ final readonly class AnalyzeFraud implements FraudApi
             return new FraudAssessment(true, 0, []);
         }
 
-        if (! app(AffiliateReferenceReader::class)->exists($affiliateId)) {
+        if (! $this->affiliateReferences->exists($affiliateId)) {
             throw new ModelNotFoundException('Affiliate not found.');
         }
 

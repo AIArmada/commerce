@@ -25,7 +25,10 @@ use LogicException;
  */
 final readonly class AssertPayoutCompletable
 {
-    public function __construct(private PayoutConversionIntegrity $conversions) {}
+    public function __construct(
+        private PayoutConversionIntegrity $conversions,
+        private AffiliateProfileReader $profiles,
+    ) {}
 
     /**
      * @return string|null The override reason when this completion rides a creation-time override.
@@ -80,7 +83,7 @@ final readonly class AssertPayoutCompletable
             }
         }
 
-        $affiliate = app(AffiliateProfileReader::class)->lock((string) $affiliateId, spl_object_id($payout->getConnection()));
+        $affiliate = $this->profiles->lock((string) $affiliateId, spl_object_id($payout->getConnection()));
 
         if ($affiliate === null) {
             throw new PayoutCompletionBlockedException(sprintf(
@@ -156,7 +159,7 @@ final readonly class AssertPayoutCompletable
             return null;
         }
 
-        $profiles = app(AffiliateProfileReader::class);
+        $profiles = $this->profiles;
 
         if (! $profiles->matchesMorphType($payout->payee_type)) {
             return null;

@@ -14,12 +14,15 @@ use LogicException;
 
 final readonly class RemoveUnusedAffiliateBalances implements UnusedAffiliateBalanceRemoval
 {
-    public function __construct(private ConversionHistoryReader $history) {}
+    public function __construct(
+        private ConversionHistoryReader $history,
+        private AffiliateAccessGuard $accessGuard,
+    ) {}
 
     public function remove(string $affiliateId): void
     {
         $connection = (new AffiliateBalance)->getConnection();
-        $guard = app(AffiliateAccessGuard::class);
+        $guard = $this->accessGuard;
         $identity = spl_object_id($connection);
         $guard->assertConnection($identity);
 

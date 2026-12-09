@@ -30,12 +30,14 @@ final readonly class ClaimScheduledPayout
         private PayoutReservation $reservation,
         private BalanceReader $balances,
         private PayoutConversionSelection $selection,
+        private readonly AffiliateAccessGuard $accessGuard,
+        private readonly AffiliateProfileReader $profiles,
     ) {}
 
     public function isEligibleSnapshot(string $affiliateId, int $minimumAmountMinor, ?string $currency = null): bool
     {
         $connectionIdentity = spl_object_id((new AffiliatePayout)->getConnection());
-        $affiliate = app(AffiliateProfileReader::class)->find(
+        $affiliate = $this->profiles->find(
             $affiliateId,
             $connectionIdentity,
             includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
@@ -79,7 +81,7 @@ final readonly class ClaimScheduledPayout
     {
         $connection = (new AffiliatePayout)->getConnection();
         $connectionIdentity = spl_object_id($connection);
-        app(AffiliateAccessGuard::class)->assertConnection($connectionIdentity);
+        $this->accessGuard->assertConnection($connectionIdentity);
 
         foreach ([new AffiliatePayout, new AffiliatePayoutOperation, new AffiliatePayoutEvent, new AffiliatePayoutHold] as $model) {
             if ($model->getConnection() !== $connection) {
@@ -88,7 +90,7 @@ final readonly class ClaimScheduledPayout
         }
 
         return $connection->transaction(function () use ($affiliateId, $minimumAmountMinor, $currency, $connectionIdentity): ?AffiliatePayoutOperation {
-            $preview = app(AffiliateProfileReader::class)->find(
+            $preview = $this->profiles->find(
                 $affiliateId,
                 $connectionIdentity,
                 includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
@@ -101,7 +103,7 @@ final readonly class ClaimScheduledPayout
             $owner = OwnerContext::fromTypeAndId($preview->reference->ownerType, $preview->reference->ownerId);
 
             return OwnerContext::withOwner($owner, function () use ($affiliateId, $minimumAmountMinor, $currency, $connectionIdentity, $owner): ?AffiliatePayoutOperation {
-                $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, $connectionIdentity, includeGlobal: $owner === null);
+                $affiliate = $this->profiles->lock($affiliateId, $connectionIdentity, includeGlobal: $owner === null);
                 $currency = mb_strtoupper($currency ?? $affiliate->currency ?? (string) config('affiliates.currency.default', 'MYR'));
 
                 if ($affiliate === null || ! $affiliate->commercial || ! $affiliate->canReceivePayout) {

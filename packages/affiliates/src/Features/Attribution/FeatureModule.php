@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Attribution;
 
 use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
+use AIArmada\Links\Actions\CreatePublicLink;
+use AIArmada\Links\Actions\DeleteLink;
+use AIArmada\Links\Actions\DetachLinkSubject;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\LinksServiceProvider;
@@ -39,6 +42,12 @@ final class FeatureModule implements FeatureModuleContract
         if (class_exists(LinksServiceProvider::class)) {
             $app->tag([Extensions\AffiliateLinkGate::class], LinkGateInterface::class);
             Event::listen(LinkClicked::class, EntryPoints\Listeners\IncrementAffiliateLinkClicks::class);
+        }
+
+        if ($app->providerIsLoaded(LinksServiceProvider::class)) {
+            $app->bind(CreatePublicLink::class);
+            $app->bind(DeleteLink::class);
+            $app->bind(DetachLinkSubject::class);
         }
     }
 }

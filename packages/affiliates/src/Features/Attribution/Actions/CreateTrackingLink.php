@@ -12,7 +12,6 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Links\Actions\CreatePublicLink;
 use AIArmada\Links\Actions\GenerateLinkUrl;
-use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Links\Models\Link;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
@@ -23,7 +22,11 @@ use RuntimeException;
 
 final readonly class CreateTrackingLink
 {
-    public function __construct(private TrackingProgramGuard $programs) {}
+    public function __construct(
+        private TrackingProgramGuard $programs,
+        private AffiliateProfileReader $profiles,
+        private ?CreatePublicLink $createPublicLink = null,
+    ) {}
 
     /** @param array<string, mixed> $attributes */
     public function handle(string $affiliateId, string $destinationUrl, array $attributes = []): AffiliateLink
@@ -44,7 +47,7 @@ final readonly class CreateTrackingLink
             $subjectMetadata = TrackingLinkSubjectData::sanitizeMetadata($subjectMetadata);
         }
 
-        if (! class_exists(CreatePublicLink::class) || ! app()->providerIsLoaded(LinksServiceProvider::class)) {
+        if ($this->createPublicLink === null) {
             throw new LogicException('Install and enable aiarmada/links to create affiliate tracking links.');
         }
 
@@ -67,7 +70,7 @@ final readonly class CreateTrackingLink
         }
 
         return $connection->transaction(function () use ($affiliateId, $connection, $destinationUrl, $attributes, $programId, $params, $subjectMetadata, $allowedHosts): AffiliateLink {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             if (! $affiliate->canBeAttributed) {
                 throw new AffiliateNotFoundException("Affiliate {$affiliate->code} cannot receive attribution.");

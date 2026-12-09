@@ -57,6 +57,11 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         private ApplyConversionAccounting $accounting,
         private FraudApi $fraud,
         private AttributionConversionReader $attributions,
+        private ConversionBeneficiaryReader $beneficiaries,
+        private CommissionPricing $pricing,
+        private TrackingLinkReader $trackingLinks,
+        private ProgramReferenceReader $programs,
+        private FraudSignalMaintenance $fraudMaintenance,
     ) {}
 
     public function post(?string $attributionId, string $conversionType, string $businessKey, array $payload = [], ?string $affiliateId = null, array $provenance = []): AffiliateOutcomeResult
@@ -89,7 +94,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $affiliateId = $attribution->affiliateId;
         }
 
-        $affiliate = $affiliateId === null ? null : app(ConversionBeneficiaryReader::class)->find($affiliateId, spl_object_id($connection));
+        $affiliate = $affiliateId === null ? null : $this->beneficiaries->find($affiliateId, spl_object_id($connection));
 
         if ($affiliate === null) {
             return new AffiliateOutcomeResult(AffiliateOutcomeDisposition::NoAffiliate, null);
@@ -165,7 +170,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $sharerUserId,
             $actorUserId
         ): array {
-            $locked = app(ConversionBeneficiaryReader::class)->lock([$affiliate->reference->id], spl_object_id($connection));
+            $locked = $this->beneficiaries->lock([$affiliate->reference->id], spl_object_id($connection));
             $affiliate = $locked[$affiliate->reference->id];
 
             if ($attribution !== null) {
@@ -191,7 +196,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 'subtotal_minor' => (int) Arr::get($payload, 'subtotal_minor', 0),
                 'value_minor' => (int) Arr::get($payload, 'value_minor', 0),
                 'commission_minor' => $affiliate->commercial
-                    ? app(CommissionPricing::class)->clamp((int) Arr::get($payload, 'commission_minor', 0))
+                    ? $this->pricing->clamp((int) Arr::get($payload, 'commission_minor', 0))
                     : 0,
                 'commission_currency' => (string) Arr::get($payload, 'commission_currency', config('affiliates.currency.default', 'MYR')),
                 'status' => Arr::get($payload, 'status', config('affiliates.commissions.default_status', 'pending')),
@@ -329,12 +334,12 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         }
 
         if ($attribution->affiliateLinkId !== null
-            && ! app(TrackingLinkReader::class)->belongsTo($attribution->affiliateLinkId, (string) $affiliate->reference->id)) {
+            && ! $this->trackingLinks->belongsTo($attribution->affiliateLinkId, (string) $affiliate->reference->id)) {
             throw new InvalidArgumentException('The attribution link does not belong to its affiliate.');
         }
 
         if ($attribution->affiliateProgramId !== null
-            && ! app(ProgramReferenceReader::class)->existsForOwner(
+            && ! $this->programs->existsForOwner(
                 $attribution->affiliateProgramId,
                 $affiliate->reference->ownerType,
                 $affiliate->reference->ownerId,
@@ -359,11 +364,11 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         $linkId = $this->mergedValue($provenance, $payload, null, 'affiliate_link_id');
         $programId = $this->mergedValue($provenance, $payload, null, 'affiliate_program_id');
 
-        if ($linkId !== null && (! is_string($linkId) || ! app(TrackingLinkReader::class)->belongsTo($linkId, (string) $affiliate->reference->id))) {
+        if ($linkId !== null && (! is_string($linkId) || ! $this->trackingLinks->belongsTo($linkId, (string) $affiliate->reference->id))) {
             throw new InvalidArgumentException('The outcome link does not belong to its affiliate.');
         }
 
-        if ($programId !== null && (! is_string($programId) || ! app(ProgramReferenceReader::class)->existsForOwner(
+        if ($programId !== null && (! is_string($programId) || ! $this->programs->existsForOwner(
             $programId,
             $affiliate->reference->ownerType,
             $affiliate->reference->ownerId,
@@ -382,7 +387,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             throw new LogicException('Affiliate outcome recording requires one shared connection instance for atomicity.');
         }
 
-        app(FraudSignalMaintenance::class)->assertConnection($connection->getName(), spl_object_id($connection));
+        $this->fraudMaintenance->assertConnection($connection->getName(), spl_object_id($connection));
     }
 
     private function isUniqueViolation(QueryException $exception): bool

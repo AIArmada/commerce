@@ -18,7 +18,14 @@ use Illuminate\Support\Str;
 
 final readonly class AggregateDailyStats implements DailyStatsWriter
 {
-    public function __construct(private DeleteAffiliateDailyStats $delete, private TouchpointReader $touchpoints, private AttributionReportingReader $attributions, private ConversionStatisticsReader $conversions) {}
+    public function __construct(
+        private DeleteAffiliateDailyStats $delete,
+        private TouchpointReader $touchpoints,
+        private AttributionReportingReader $attributions,
+        private ConversionStatisticsReader $conversions,
+        private AffiliateReportingReader $reporting,
+        private AffiliateProfileReader $profiles,
+    ) {}
 
     /**
      * Aggregate statistics for all affiliates on a given date.
@@ -29,7 +36,7 @@ final readonly class AggregateDailyStats implements DailyStatsWriter
 
         $connectionIdentity = spl_object_id((new AffiliateDailyStat)->getConnection());
 
-        foreach (app(AffiliateReportingReader::class)->scopedIds($connectionIdentity) as $id) {
+        foreach ($this->reporting->scopedIds($connectionIdentity) as $id) {
             $this->aggregateForAffiliate($id, $date);
             $affiliateCount++;
         }
@@ -51,7 +58,7 @@ final readonly class AggregateDailyStats implements DailyStatsWriter
         $connection = (new AffiliateDailyStat)->getConnection();
 
         return $connection->transaction(function () use ($affiliateId, $date, $connection): array {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             $dayStart = $date->startOfDay();
             $dayEnd = $date->endOfDay();

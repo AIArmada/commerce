@@ -48,6 +48,9 @@ final readonly class ExternalConversionLedger implements MerchantLedger
         private FraudApi $fraud,
         private Dispatcher $events,
         private VoidAffiliateConversion $void,
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateProfileReader $profiles,
+        private AffiliateLifecycleReader $lifecycleReader,
     ) {}
 
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion
@@ -64,7 +67,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
         $connection = (new AffiliateConversion)->getConnection();
 
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         if ((new AffiliateBalance)->getConnection() !== $connection) {
             throw new RuntimeException('External conversion accounting requires a shared database connection.');
@@ -107,7 +110,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
         ];
 
         $conversion = OwnerContext::withOwner($owner, fn (): AffiliateConversion => $connection->transaction(function () use ($attributes, $connection, $reference): AffiliateConversion {
-            $current = app(AffiliateProfileReader::class)->lock($reference->id, spl_object_id($connection));
+            $current = $this->profiles->lock($reference->id, spl_object_id($connection));
 
             if ($current === null || ! $current->reference->matches($reference)) {
                 throw new RuntimeException('External conversion affiliate identity or owner changed.');
@@ -310,7 +313,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
     private function resolveAffiliate(ExternalConversion $draft): ?AffiliateLifecycleRecord
     {
-        $reader = app(AffiliateLifecycleReader::class);
+        $reader = $this->lifecycleReader;
         $affiliate = $reader->findById($draft->affiliateId);
 
         if ($affiliate !== null) {

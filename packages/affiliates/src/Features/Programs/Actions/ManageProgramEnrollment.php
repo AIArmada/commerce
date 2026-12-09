@@ -25,14 +25,19 @@ use RuntimeException;
 
 final readonly class ManageProgramEnrollment implements ProgramEnrollment
 {
-    public function __construct(private ProgramMembershipQuery $memberships, private ProgramEligibilityQuery $eligibility, private Dispatcher $events) {}
+    public function __construct(
+        private ProgramMembershipQuery $memberships,
+        private ProgramEligibilityQuery $eligibility,
+        private Dispatcher $events,
+        private AffiliateProfileReader $profiles,
+    ) {}
 
     public function join(string $affiliateId, string $programId): MembershipRecord
     {
         $connection = (new AffiliateProgramMembership)->getConnection();
 
         return $connection->transaction(function () use ($affiliateId, $programId, $connection): MembershipRecord {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             $program = $this->resolveProgram($programId);
             $this->assertSharedConnection($program);
@@ -85,7 +90,7 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
         $connection = (new AffiliateProgramMembership)->getConnection();
 
         return $connection->transaction(function () use ($affiliateId, $programId, $connection): bool {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             $program = $this->resolveProgram($programId);
             $this->assertSharedConnection($program);

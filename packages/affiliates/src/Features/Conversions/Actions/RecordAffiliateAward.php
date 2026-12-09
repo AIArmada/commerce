@@ -115,6 +115,9 @@ final readonly class RecordAffiliateAward implements AwardPosting
         private Dispatcher $events,
         private ApplyConversionAccounting $accounting,
         private ReverseAffiliateConversion $reverser,
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateProfileReader $profiles,
+        private ?AffiliateAwardPolicy $awardPolicy = null,
     ) {}
 
     public function reverse(string $conversionId, string $awardKey, string $reason): void
@@ -209,7 +212,7 @@ final readonly class RecordAffiliateAward implements AwardPosting
                 ->lockForUpdate()
                 ->first();
 
-            $recipient = app(AffiliateProfileReader::class)->lock($requestedAffiliateId, spl_object_id($connection));
+            $recipient = $this->profiles->lock($requestedAffiliateId, spl_object_id($connection));
 
             if ($existing instanceof AffiliateConversion) {
                 if ($recipient === null) {
@@ -472,11 +475,7 @@ final readonly class RecordAffiliateAward implements AwardPosting
 
     private function resolvePolicy(): AffiliateAwardPolicy
     {
-        if (app()->bound(AffiliateAwardPolicy::class)) {
-            return app(AffiliateAwardPolicy::class);
-        }
-
-        return new NullAffiliateAwardPolicy;
+        return $this->awardPolicy ?? new NullAffiliateAwardPolicy;
     }
 
     private function assertWithinPolicyLimits(int $amountMinor, string $currency, AffiliateAwardDecision $decision): void
@@ -496,7 +495,7 @@ final readonly class RecordAffiliateAward implements AwardPosting
     private function assertSameConnection(): void
     {
         $connection = (new AffiliateConversion)->getConnection();
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         if ((new AffiliateBalance)->getConnection() !== $connection) {
             throw new LogicException('Affiliate award posting requires one shared connection instance for atomicity.');

@@ -20,7 +20,10 @@ use RuntimeException;
 
 final readonly class AdministerProgramCommissions implements ProgramCommissionAdministration
 {
-    public function __construct(private ProgramReferenceReader $programs) {}
+    public function __construct(
+        private ProgramReferenceReader $programs,
+        private AffiliateAccessGuard $accessGuard,
+    ) {}
 
     public function createRule(string $programId, array $data): string
     {
@@ -93,7 +96,7 @@ final readonly class AdministerProgramCommissions implements ProgramCommissionAd
     {
         $connection = (new AffiliateCommissionRule)->getConnection();
 
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         foreach ([new AffiliateCommissionRule, new AffiliateCommissionPromotion] as $model) {
             if ($model->getConnection() !== $connection) {
@@ -157,7 +160,7 @@ final readonly class AdministerProgramCommissions implements ProgramCommissionAd
         $ids = array_values(array_unique($attributes['affiliate_ids'] ?? []));
         sort($ids, SORT_STRING);
         $connectionIdentity = spl_object_id((new AffiliateCommissionPromotion)->getConnection());
-        $guard = app(AffiliateAccessGuard::class);
+        $guard = $this->accessGuard;
 
         foreach ($ids as $id) {
             try {

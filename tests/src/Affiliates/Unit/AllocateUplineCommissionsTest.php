@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Conversions\Actions\AllocateUplineCommissions;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -32,6 +35,9 @@ test('allocates upline commissions from voucher share overrides', function (): v
         app(Dispatcher::class),
         app(WebhookApi::class),
         app(ApplyConversionAccounting::class),
+        app(AffiliateAccessGuard::class),
+        app(AffiliateProfileReader::class),
+        app(CommissionPricing::class),
     );
 
     $status = ConversionStatus::fromString(PendingConversion::class);

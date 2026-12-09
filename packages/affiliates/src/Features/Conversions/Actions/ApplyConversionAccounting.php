@@ -27,10 +27,15 @@ use LogicException;
 
 final readonly class ApplyConversionAccounting
 {
+    public function __construct(
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateProfileReader $profiles,
+    ) {}
+
     public function handle(AffiliateConversion $conversion, ?ConversionStatus $previousStatus = null): void
     {
         $connection = $conversion->getConnection();
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         if ($connection !== (new AffiliateBalance)->getConnection()) {
             throw new LogicException('Conversion accounting requires a shared database connection.');
@@ -42,7 +47,7 @@ final readonly class ApplyConversionAccounting
 
         $connection->transaction(function () use ($connection, $conversion, $previousStatus, $owner, $ownerType, $ownerId): void {
             OwnerContext::withOwner($owner, function () use ($connection, $conversion, $previousStatus, $owner, $ownerType, $ownerId): void {
-                $lockedAffiliate = app(AffiliateProfileReader::class)->lock(
+                $lockedAffiliate = $this->profiles->lock(
                     $conversion->affiliate_id,
                     spl_object_id($connection),
                     includeGlobal: $owner === null,

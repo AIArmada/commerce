@@ -28,12 +28,13 @@ final readonly class UpgradeProgramTier implements ProgramTierManagement
         private ProgramMembershipQuery $memberships,
         private ProgramTierQualificationQuery $qualification,
         private Dispatcher $events,
+        private AffiliateProfileReader $profiles,
     ) {}
 
     public function upgrade(string $affiliateId, string $programId, string $tierId): MembershipRecord
     {
         return (new AffiliateProgramMembership)->getConnection()->transaction(function () use ($affiliateId, $programId, $tierId): MembershipRecord {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             $program = $this->resolveProgram($programId);
             $tier = AffiliateProgramTier::query()->where('program_id', $program->getKey())->orderBy('level')->withoutGlobalScope('program_owner')->whereKey($tierId)->first();
@@ -81,7 +82,7 @@ final readonly class UpgradeProgramTier implements ProgramTierManagement
     private function processMembership(string $membershipId, string $affiliateId, AffiliateProgram $program, Collection $tiers): bool
     {
         return (new AffiliateProgramMembership)->getConnection()->transaction(function () use ($membershipId, $affiliateId, $program, $tiers): bool {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()));
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()));
             $membership = AffiliateProgramMembership::query()
                 ->where('program_id', $program->id)
                 ->where('affiliate_id', $affiliateId)

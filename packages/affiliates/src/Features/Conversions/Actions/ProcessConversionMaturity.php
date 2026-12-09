@@ -16,7 +16,11 @@ use Illuminate\Support\Str;
 
 final readonly class ProcessConversionMaturity implements ConversionMaturity
 {
-    public function __construct(private ApplyConversionAccounting $accounting) {}
+    public function __construct(
+        private ApplyConversionAccounting $accounting,
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateProfileReader $profiles,
+    ) {}
 
     public function mature(string $conversionId): bool
     {
@@ -25,7 +29,7 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
         }
 
         $connection = (new AffiliateConversion)->getConnection();
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         return $connection->transaction(function () use ($conversionId, $connection): bool {
             $conversion = AffiliateConversion::query()->lockForUpdate()->find($conversionId);
@@ -36,7 +40,7 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
                 return false;
             }
 
-            $affiliate = app(AffiliateProfileReader::class)->lock($conversion->affiliate_id, spl_object_id($connection));
+            $affiliate = $this->profiles->lock($conversion->affiliate_id, spl_object_id($connection));
 
             if ($affiliate === null || ! $affiliate->commercial || ! $affiliate->canReceivePayout) {
                 return false;

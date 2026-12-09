@@ -19,11 +19,16 @@ use AIArmada\Affiliates\Features\Programs\Api\MembershipRemovalGuard;
 use AIArmada\Affiliates\Features\Reporting\Api\DailyStatsWriter;
 use AIArmada\Affiliates\Features\Upline\Api\RankHistoryRemovalGuard;
 use AIArmada\Affiliates\Features\Upline\Api\UplineApi;
+use Illuminate\Container\Attributes\Tag;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
 final readonly class DeleteAffiliate implements AffiliateRemoval
 {
+    /** @var list<AffiliateRemovalGuard> */
+    private array $removalGuards;
+
+    /** @param iterable<AffiliateRemovalGuard> $removalGuards */
     public function __construct(
         private UnusedAffiliateBalanceRemoval $balances,
         private PayoutRemoval $payouts,
@@ -34,7 +39,11 @@ final readonly class DeleteAffiliate implements AffiliateRemoval
         private UplineApi $upline,
         private RankHistoryRemovalGuard $rankHistory,
         private MembershipRemovalGuard $memberships,
-    ) {}
+        #[Tag(AffiliateRemovalGuard::class)]
+        iterable $removalGuards = [],
+    ) {
+        $this->removalGuards = array_values(is_array($removalGuards) ? $removalGuards : iterator_to_array($removalGuards, false));
+    }
 
     public function delete(string $affiliateId, bool $preservePublicLinks = false): bool
     {
@@ -59,7 +68,7 @@ final readonly class DeleteAffiliate implements AffiliateRemoval
             $this->rankHistory->assertCanRemove($affiliateId, spl_object_id($affiliate->getConnection()));
             $this->memberships->assertCanRemove($affiliateId, spl_object_id($affiliate->getConnection()));
 
-            foreach (app()->tagged(AffiliateRemovalGuard::class) as $guard) {
+            foreach ($this->removalGuards as $guard) {
                 $guard->assertCanRemove($affiliateId, spl_object_id($affiliate->getConnection()));
             }
 

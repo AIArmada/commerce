@@ -33,6 +33,8 @@ final readonly class CreatePayout
         private PayoutReservation $reservation,
         private BalanceReader $balances,
         private PayoutConversionSelection $selection,
+        private AffiliateAccessGuard $accessGuard,
+        private AffiliateProfileReader $profiles,
     ) {}
 
     /**
@@ -58,7 +60,7 @@ final readonly class CreatePayout
         }
 
         $connection = (new AffiliatePayout)->getConnection();
-        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->accessGuard->assertConnection(spl_object_id($connection));
 
         foreach ([new AffiliatePayout, new AffiliatePayoutOperation, new AffiliatePayoutHold] as $model) {
             if ($model->getConnection() !== $connection) {
@@ -71,7 +73,7 @@ final readonly class CreatePayout
             $owner = OwnerContext::fromTypeAndId($preview->ownerType, $preview->ownerId);
 
             return OwnerContext::withOwner($owner, function () use ($preview, $conversionIds, $attributes, $expectedAffiliateId, $connection, $owner): AffiliatePayout {
-                $affiliate = app(AffiliateProfileReader::class)->lock($preview->affiliateId, spl_object_id($connection), includeGlobal: $owner === null)
+                $affiliate = $this->profiles->lock($preview->affiliateId, spl_object_id($connection), includeGlobal: $owner === null)
                     ?? throw new InvalidArgumentException('The selected affiliate is missing or inaccessible.');
 
                 if (! $affiliate->commercial
@@ -261,7 +263,7 @@ final readonly class CreatePayout
         $id = $attributes['payee_id'] ?? $affiliate->reference->id;
 
         if (! is_string($type)
-            || ! app(AffiliateProfileReader::class)->matchesMorphType($type)
+            || ! $this->profiles->matchesMorphType($type)
             || ! is_string($id)
             || $id !== $affiliate->reference->id) {
             throw new InvalidArgumentException('Payout payee must match the affiliate whose conversions are reserved.');

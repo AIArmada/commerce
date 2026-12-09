@@ -17,7 +17,11 @@ use LogicException;
 
 final readonly class DeleteAttributions implements AttributionRemoval
 {
-    public function __construct(private ConversionAttributionMaintenance $conversions, private AffiliateAccessGuard $affiliates) {}
+    public function __construct(
+        private ConversionAttributionMaintenance $conversions,
+        private AffiliateAccessGuard $affiliates,
+        private AffiliateProfileReader $profiles,
+    ) {}
 
     public function deleteMany(array $attributionIds): void
     {
@@ -47,7 +51,7 @@ final readonly class DeleteAttributions implements AttributionRemoval
         }
 
         $connection->transaction(function () use ($reference, $retainedAttributionIds, $retainedLinkIds, $connection): void {
-            $profile = app(AffiliateProfileReader::class)->lock($reference->id, spl_object_id($connection));
+            $profile = $this->profiles->lock($reference->id, spl_object_id($connection));
 
             if ($profile === null || ! $reference->matches($profile->reference)) {
                 throw new AuthorizationException('Affiliate reference is outside the authorized identity.');

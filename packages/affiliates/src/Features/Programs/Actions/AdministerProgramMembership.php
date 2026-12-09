@@ -27,12 +27,16 @@ use RuntimeException;
 
 final readonly class AdministerProgramMembership implements MembershipAdministration
 {
-    public function __construct(private ProgramMembershipQuery $memberships, private Dispatcher $events) {}
+    public function __construct(
+        private ProgramMembershipQuery $memberships,
+        private Dispatcher $events,
+        private AffiliateProfileReader $profiles,
+    ) {}
 
     public function create(string $affiliateId, string $programId, array $data): MembershipRecord
     {
         return (new AffiliateProgramMembership)->getConnection()->transaction(function () use ($affiliateId, $programId, $data): MembershipRecord {
-            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
+            $affiliate = $this->profiles->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             $program = $this->program($programId);
             $this->assertSharedConnection($program);
@@ -57,7 +61,7 @@ final readonly class AdministerProgramMembership implements MembershipAdministra
 
         return $connection->transaction(function () use ($membershipId, $data, $connection): MembershipRecord {
             $preview = AffiliateProgramMembership::query()->findOrFail($membershipId);
-            $affiliate = app(AffiliateProfileReader::class)->lock($preview->affiliate_id, spl_object_id($connection))
+            $affiliate = $this->profiles->lock($preview->affiliate_id, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             $program = $this->program($preview->program_id);
             $this->assertSharedConnection($program);
@@ -79,7 +83,7 @@ final readonly class AdministerProgramMembership implements MembershipAdministra
 
         $connection->transaction(function () use ($membershipId, $connection): void {
             $preview = AffiliateProgramMembership::query()->findOrFail($membershipId);
-            $affiliate = app(AffiliateProfileReader::class)->lock($preview->affiliate_id, spl_object_id($connection))
+            $affiliate = $this->profiles->lock($preview->affiliate_id, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             $program = $this->program($preview->program_id);
             $this->assertSharedConnection($program);
@@ -103,7 +107,7 @@ final readonly class AdministerProgramMembership implements MembershipAdministra
 
         return $connection->transaction(function () use ($membershipId, $connection): bool {
             $preview = AffiliateProgramMembership::query()->findOrFail($membershipId);
-            app(AffiliateProfileReader::class)->lock($preview->affiliate_id, spl_object_id($connection)) ?? throw new ModelNotFoundException('Affiliate not found.');
+            $this->profiles->lock($preview->affiliate_id, spl_object_id($connection)) ?? throw new ModelNotFoundException('Affiliate not found.');
             $this->program($preview->program_id);
             $membership = AffiliateProgramMembership::query()->lockForUpdate()->findOrFail($membershipId);
 
