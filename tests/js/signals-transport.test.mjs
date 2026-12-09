@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
+import { createSignalsTransport as create } from '../../packages/signals/resources/js/transport.js';
 
 const source = readFileSync(new URL('../../packages/signals/resources/js/transport.js', import.meta.url), 'utf8');
 const tracker = readFileSync(new URL('../../packages/signals/resources/js/tracker.js', import.meta.url), 'utf8');
-const create = runInNewContext(source + '\ncreateSignalsTransport', { TextEncoder, AbortController });
 
 test('retains the same event key through an ambiguous failure and partial receipt response', async () => {
     let sequence = 0;
@@ -51,6 +50,25 @@ test('drops expired events and stops accepting after consent withdrawal', async 
 });
 
 test('composed browser asset is valid JavaScript', () => {
-    const composed = tracker.replace('__SIGNALS_TRANSPORT__', source).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
+    const composed = tracker.replace('__SIGNALS_TRANSPORT__', source.replace('export function createSignalsTransport', 'function createSignalsTransport')).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
     assert.doesNotThrow(() => new Function(composed));
+});
+
+test('restores unacknowledged mobile events without storing consent credentials', async () => {
+    let snapshot = [];
+    const requests = [];
+    const options = { writeKey: 'property', consentRevision: 'revision', endpoint: '/batch', now: () => 1000,
+        schedule: () => 1, cancel: () => {}, identifier: () => 'stable-id',
+        consentToken: () => 'fresh-token', onQueueChanged: items => { snapshot = items; },
+        fetch: async (url, init) => { requests.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ receipts: [{ index: 0, status: 'processed' }] }) }; } };
+    const first = create(options);
+    assert.equal(first.enqueue({ event_name: 'custom.mobile.launch', consent_token: 'old-token' }), true);
+    assert.equal(snapshot[0].event.consent_token, undefined);
+    const restored = create({ ...options, initialQueue: snapshot });
+    await restored.flush();
+    assert.equal(requests[0].events[0].idempotency_key, 'stable-id');
+    assert.equal(requests[0].events[0].consent_token, 'fresh-token');
+    assert.deepEqual(snapshot, []);
+    restored.clear();
+    assert.deepEqual(snapshot, []);
 });

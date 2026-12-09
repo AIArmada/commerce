@@ -1,11 +1,20 @@
-function createSignalsTransport(options) {
+export function createSignalsTransport(options) {
   var queue = [];
   var timer = null;
   var controller = null;
   var running = null;
   var inFlight = 0;
   var closed = false;
-  var encoder = new TextEncoder();
+  var selected = [];
+  function byteLength(value) { return encodeURIComponent(value).replace(/%[A-Fa-f0-9]{2}/g, 'x').length; }
+  function notify() {
+    if (typeof options.onQueueChanged === 'function') options.onQueueChanged(closed ? [] : JSON.parse(JSON.stringify(selected.concat(queue))));
+  }
+  if (Array.isArray(options.initialQueue)) {
+    queue = options.initialQueue.slice(0, 200).filter(function (item) {
+      return item && item.event && typeof item.event.event_name === 'string' && typeof item.event.idempotency_key === 'string' && item.event.idempotency_key.length <= 255 && item.event.consent_revision === options.consentRevision && !('consent_token' in item.event) && !('write_key' in item.event) && Number.isInteger(item.attempts) && item.attempts >= 0 && item.attempts < 6 && Number.isFinite(item.expiresAt) && item.expiresAt > options.now() && item.expiresAt <= options.now() + 300000 && byteLength(JSON.stringify(item.event)) <= 24000;
+    });
+  }
   var terminal = new Set(['pending', 'processed', 'discarded', 'quarantined', 'rejected']);
 
   function schedule(delay) {
@@ -17,7 +26,8 @@ function createSignalsTransport(options) {
   }
 
   function envelope(items) {
-    return JSON.stringify({ write_key: options.writeKey, events: items.map(function (item) { return item.event; }) });
+    var token = typeof options.consentToken === 'function' ? options.consentToken() : null;
+    return JSON.stringify({ write_key: options.writeKey, events: items.map(function (item) { return token ? Object.assign({}, item.event, { consent_token: token }) : item.event; }) });
   }
 
   function enqueue(data) {
@@ -30,8 +40,9 @@ function createSignalsTransport(options) {
       delete event.consent_token;
       event.consent_revision = options.consentRevision;
       event.idempotency_key = key;
-      if (encoder.encode(JSON.stringify(event)).length > 24000) return false;
+      if (byteLength(JSON.stringify(event)) > 24000) return false;
       queue.push({ event: event, expiresAt: options.now() + 300000, attempts: 0 });
+      notify();
       schedule(500);
       return true;
     } catch (error) {
@@ -43,15 +54,17 @@ function createSignalsTransport(options) {
     if (timer !== null) { options.cancel(timer); timer = null; }
     if (closed || running) return running || Promise.resolve();
     queue = queue.filter(function (item) { return item.expiresAt > options.now() && item.attempts < 6; });
-    if (!queue.length) return Promise.resolve();
-    var selected = [];
+    if (!queue.length) { notify(); return Promise.resolve(); }
+    selected = [];
+    notify();
     while (queue.length && selected.length < 20) {
-      if (encoder.encode(envelope(selected.concat(queue[0]))).length > 60000) break;
+      if (byteLength(envelope(selected.concat(queue[0]))) > 60000) break;
       selected.push(queue.shift());
     }
-    if (!selected.length) { queue.shift(); schedule(500); return Promise.resolve(); }
+    if (!selected.length) { queue.shift(); notify(); schedule(500); return Promise.resolve(); }
     selected.forEach(function (item) { item.attempts++; });
     inFlight = selected.length;
+    notify();
     controller = new AbortController();
     var retry = selected;
     running = Promise.resolve().then(function () {
@@ -88,11 +101,13 @@ function createSignalsTransport(options) {
       });
     }).catch(function () {}).finally(function () {
       inFlight = 0;
+      selected = [];
       controller = null;
       running = null;
       if (closed) return;
       retry = retry.filter(function (item) { return item.expiresAt > options.now() && item.attempts < 6; });
       queue = retry.concat(queue);
+      notify();
       var delay = retry.length ? Math.min(30000, 1000 * Math.pow(2, retry[0].attempts - 1)) : 500;
       schedule(delay);
     });
@@ -104,7 +119,10 @@ function createSignalsTransport(options) {
     queue = [];
     if (timer !== null) { options.cancel(timer); timer = null; }
     if (controller) controller.abort();
+    notify();
   }
 
+  notify();
+  schedule(500);
   return Object.freeze({ enqueue: enqueue, flush: flush, clear: clear });
 }
