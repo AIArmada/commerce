@@ -44,7 +44,7 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
     }
 
     /**
-     * @return array{paths:int,views:int,conversions:int,avg_conversion_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
+     * @return array{paths:int,views:int,conversions:int,visitors:int,converted_visitors:int,conversion_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
      */
     public function getSummary(): array
     {
