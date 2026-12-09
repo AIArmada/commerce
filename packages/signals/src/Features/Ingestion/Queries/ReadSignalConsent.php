@@ -44,33 +44,47 @@ final readonly class ReadSignalConsent implements ConsentRead
         return $this->query($property, [])->first();
     }
 
-    /** @param array<string, mixed> $payload */
+    /** @param  array<string, mixed>  $payload */
     public function lock(TrackedProperty $property, array $payload, string $purpose = 'analytics', ?ConsentProof $proof = null): SignalConsent
     {
+        return $this->lockEventContext($property, $payload, $purpose, $proof)['grant'];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{property: TrackedProperty, grant: SignalConsent}
+     */
+    public function lockEventContext(TrackedProperty $property, array $payload, string $purpose = 'analytics', ?ConsentProof $proof = null): array
+    {
+        $current = $this->lockProperty($property);
+
         if ($proof !== null) {
-            $grant = $this->lockById($property, $proof->consentId, $purpose);
+            $grant = $this->lockGrantById($current, $proof->consentId, $purpose);
             $revision = $grant->revision();
 
             if ($revision === null || ! hash_equals($revision, $proof->revision)) {
                 throw new SignalConsentDenied;
             }
 
-            return $grant;
+            return ['property' => $current, 'grant' => $grant];
         }
 
-        $this->lockProperty($property);
-        $consent = $this->query($property, $payload)->sharedLock()->first();
+        $grant = $this->query($current, $payload)->sharedLock()->first();
 
-        if ($consent === null || ! $consent->allows($purpose, CarbonImmutable::now())) {
+        if ($grant === null || ! $grant->allows($purpose, CarbonImmutable::now())) {
             throw new SignalConsentDenied;
         }
 
-        return $consent;
+        return ['property' => $current, 'grant' => $grant];
     }
 
     public function lockById(TrackedProperty $property, string $consentId, string $purpose): SignalConsent
     {
-        $this->lockProperty($property);
+        return $this->lockGrantById($this->lockProperty($property), $consentId, $purpose);
+    }
+
+    private function lockGrantById(TrackedProperty $property, string $consentId, string $purpose): SignalConsent
+    {
         $consent = SignalConsent::query()->withoutOwnerScope()
             ->where('tracked_property_id', $property->id)
             ->where('owner_type', $property->owner_type)
@@ -84,7 +98,7 @@ final readonly class ReadSignalConsent implements ConsentRead
         return $consent;
     }
 
-    private function lockProperty(TrackedProperty $property): void
+    private function lockProperty(TrackedProperty $property): TrackedProperty
     {
         $locked = TrackedProperty::query()->withoutOwnerScope()->whereKey($property->id)
             ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id)
@@ -93,6 +107,8 @@ final readonly class ReadSignalConsent implements ConsentRead
         if ($locked === null) {
             throw new SignalConsentDenied;
         }
+
+        return $locked;
     }
 
     /** @param array<string, mixed> $payload

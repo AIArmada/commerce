@@ -68,7 +68,7 @@ final readonly class IngestSignalEvent
                 $currency,
                 $proof
             ): SignalEvent {
-                $grant = $this->consent->lock($trackedProperty, $payload, proof: $proof);
+                ['property' => $lockedProperty, 'grant' => $grant] = $this->consent->lockEventContext($trackedProperty, $payload, proof: $proof);
 
                 if ($idempotencyKey !== null) {
                     CrossTenantQuery::lockEventKey($trackedProperty, $ingestionSource, $idempotencyKey);
@@ -96,7 +96,7 @@ final readonly class IngestSignalEvent
                     }
                 }
 
-                CrossTenantQuery::assertOpenEvent($trackedProperty, $occurredAt);
+                CrossTenantQuery::assertOpenLockedEvent($lockedProperty, $occurredAt);
                 $payload = PrepareSignalEvent::restrict($payload, $grant);
                 $properties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
                 $properties = $properties === [] ? null : $properties;

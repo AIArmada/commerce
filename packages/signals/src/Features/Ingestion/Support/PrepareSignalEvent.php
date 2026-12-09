@@ -37,6 +37,10 @@ final readonly class PrepareSignalEvent
         $idempotencyKey = $this->stringValue($payload['idempotency_key'] ?? null)
             ?? ($trusted ? $sourceEventId : null);
 
+        if ($idempotencyKey !== null && SignalIdentifier::normalize($idempotencyKey) !== $idempotencyKey) {
+            throw new InvalidArgumentException('Invalid Signals idempotency key.');
+        }
+
         $revenueMinor = $trusted ? $this->normalizeRevenueMinor($payload['revenue_minor'] ?? 0) : 0;
         $refundedMinor = $trusted ? $this->normalizeRevenueMinor($payload['refunded_minor'] ?? 0) : 0;
         if ($refundedMinor > 0 && (($payload['event_category'] ?? null) !== 'refund' || $revenueMinor !== 0)) {

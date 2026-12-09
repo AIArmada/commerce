@@ -22,13 +22,9 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class CrossTenantQuery
 {
-    public static function assertOpenEvent(TrackedProperty $property, CarbonImmutable $occurredAt): void
+    public static function assertOpenLockedEvent(TrackedProperty $lockedProperty, CarbonImmutable $occurredAt): void
     {
-        $current = TrackedProperty::query()->withoutOwnerScope()->whereKey($property->id)
-            ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id)
-            ->sharedLock()->firstOrFail();
-
-        if (! ProjectionWindow::eventIsOpen($occurredAt, $current->timezone, $current->raw_pruned_before)) {
+        if (! ProjectionWindow::eventIsOpen($occurredAt, $lockedProperty->timezone, $lockedProperty->raw_pruned_before)) {
             throw new SignalRetentionExpired;
         }
     }

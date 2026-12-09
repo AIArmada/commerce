@@ -41,7 +41,7 @@ final readonly class AcceptSignalInbox
         }
 
         return OwnerContext::withOwner($owner, fn (): array => $property->getConnection()->transaction(function () use ($property, $prepared, $payload, $key, $trusted): array {
-            $grant = $this->consent->lock($property, $payload);
+            ['property' => $lockedProperty, 'grant' => $grant] = $this->consent->lockEventContext($property, $payload);
             $revision = $grant->revision();
 
             if ($revision === null) {
@@ -71,7 +71,7 @@ final readonly class AcceptSignalInbox
                 return ['receipt_id' => null, 'event_id' => $existing->id, 'status' => 'processed', 'duplicate' => true];
             }
 
-            CrossTenantQuery::assertOpenEvent($property, $prepared['occurredAt']);
+            CrossTenantQuery::assertOpenLockedEvent($lockedProperty, $prepared['occurredAt']);
             $safe = PrepareSignalEvent::restrict($prepared['payload'], $grant);
             $safe = array_intersect_key($safe, array_flip([
                 'event_name', 'event_category', 'external_id', 'anonymous_id', 'email', 'traits',
