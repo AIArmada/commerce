@@ -42,6 +42,11 @@ keywords:
 - If admin UI changes too, audit `filament-events`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+## Event lifecycle contracts
+- Clone media only after the outer database transaction commits; storage is not transactional.
+- Language and involvement synchronization replaces rows only in the persisted event/occurrence/session scope. Preserve organizers unless explicitly included in the role filter; reject roles outside it. Resolve scope from persisted identity, not dirty attributes.
+- Primary occurrence schedule changes for published, postponed, delayed and rescheduled occurrences use the lifecycle workflow, including open-ended schedules. Live or terminal occurrences refuse schedule changes; identical schedules are no-ops while non-schedule attributes can change.
+
 ## Decide fast
 - Use when: Event scheduling, venues, registrations, attendance, governance, search indexing.
 - Skip when: Ticket inventory/pricing — see ticketing; seat maps — see seating; shared human identity — see persons.

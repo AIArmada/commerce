@@ -15,15 +15,6 @@ use DateTimeInterface;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Create or update the primary occurrence of an event.
- *
- * Published, postponed, delayed, and rescheduled occurrences are rescheduled
- * through the lifecycle workflow so the transition is recorded, including
- * open-ended schedules with an unknown end. Terminal occurrences (cancelled,
- * completed, archived) and live occurrences refuse schedule changes.
- * Identical re-syncs are no-ops that still apply non-schedule attributes.
- */
 final readonly class SyncPrimaryEventOccurrenceAction
 {
     public function __construct(

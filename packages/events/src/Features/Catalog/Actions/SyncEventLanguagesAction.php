@@ -12,11 +12,6 @@ use AIArmada\Events\Platform\EventScopeResolver;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Replace the language rows owned by one event, occurrence, or session scope.
- *
- * Rows outside the given scope are never touched.
- */
 final readonly class SyncEventLanguagesAction
 {
     /**

@@ -17,14 +17,6 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Replace the involvement rows owned by one event, occurrence, or session scope.
- *
- * Rows outside the given scope are never touched. Organizer rows are preserved
- * unless 'organizer' is explicitly included in the role filter, and rows may
- * only use roles inside the explicit filter. The scope is re-resolved from
- * persisted storage, so dirty in-memory attributes cannot redirect writes.
- */
 final readonly class SyncEventInvolvementsAction
 {
     /**

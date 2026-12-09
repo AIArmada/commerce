@@ -224,8 +224,6 @@ final readonly class CloneEventContentsAction
             return;
         }
 
-        // Storage is not transactional. Never copy files for a clone that
-        // might still be rolled back by an enclosing database transaction.
         DB::afterCommit(static function () use ($mediaRecords, $target): void {
             foreach ($mediaRecords as $media) {
                 if (! $media instanceof Media) {
