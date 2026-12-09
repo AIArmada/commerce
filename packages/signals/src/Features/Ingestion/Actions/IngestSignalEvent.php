@@ -14,17 +14,15 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
+use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventPropertyTypeInferrer;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
-use AIArmada\Signals\Support\SignalCurrency;
-use AIArmada\Signals\Support\SignalIdentifier;
 use Carbon\CarbonImmutable;
-use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
 use Throwable;
 
 final readonly class IngestSignalEvent
@@ -40,48 +38,20 @@ final readonly class IngestSignalEvent
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function handle(TrackedProperty $trackedProperty, array $payload, bool $trusted): SignalEvent
+    public function handle(TrackedProperty $trackedProperty, array $payload, bool $trusted, ?ConsentProof $proof = null): SignalEvent
     {
-        $ingestionSource = $trusted
-            ? SignalEvent::INGESTION_SOURCE_TRUSTED
-            : SignalEvent::INGESTION_SOURCE_BROWSER;
-        $sourceEventId = $trusted ? $this->stringValue($payload['source_event_id'] ?? null) : null;
-        $idempotencyKey = $this->stringValue($payload['idempotency_key'] ?? null)
-            ?? ($trusted ? $sourceEventId : null);
-
-        $revenueMinor = $trusted ? $this->normalizeRevenueMinor($payload['revenue_minor'] ?? 0) : 0;
-        $refundedMinor = $trusted ? $this->normalizeRevenueMinor($payload['refunded_minor'] ?? 0) : 0;
-        if ($refundedMinor > 0 && (($payload['event_category'] ?? null) !== 'refund' || $revenueMinor !== 0)) {
-            throw new InvalidArgumentException('Refund amounts require a refund event with zero gross revenue.');
-        }
-
-        $activeDuration = $this->normalizeActiveDuration($payload['active_duration_milliseconds'] ?? 0, $payload['session_identifier'] ?? null, $idempotencyKey);
-        $propertyCurrency = SignalCurrency::code($trackedProperty->currency);
-        $payloadCurrency = $trusted ? SignalCurrency::normalize($payload['currency'] ?? null) : null;
-
-        if ($payloadCurrency !== null && $payloadCurrency !== $propertyCurrency && ($revenueMinor > 0 || $refundedMinor > 0)) {
-            throw new InvalidArgumentException(sprintf(
-                'Cannot record [%s] revenue on a tracked property reporting in [%s].',
-                $payloadCurrency,
-                $propertyCurrency,
-            ));
-        }
-
-        $currency = $propertyCurrency;
-
-        $occurredAt = $this->resolveOccurredAt($payload);
-        $rawProperties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
-        $properties = $this->propertyFilter->filter($rawProperties, $trusted);
-        $payload['path'] = $this->propertyFilter->safePath($payload['path'] ?? null);
-        $payload['url'] = $this->propertyFilter->safeUrl($payload['url'] ?? null);
-        $payload['referrer'] = $this->propertyFilter->safeUrl($payload['referrer'] ?? null);
-
-        foreach (['source', 'medium', 'campaign', 'content', 'term', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'device_type', 'device_brand', 'device_model', 'browser', 'browser_version', 'os', 'os_version'] as $field) {
-            if (isset($payload[$field])) {
-                $value = $this->propertyFilter->safeText($payload[$field]);
-                $payload[$field] = $value === null ? null : mb_substr($value, 0, 255);
-            }
-        }
+        [
+            'payload' => $payload,
+            'ingestionSource' => $ingestionSource,
+            'sourceEventId' => $sourceEventId,
+            'idempotencyKey' => $idempotencyKey,
+            'occurredAt' => $occurredAt,
+            'properties' => $properties,
+            'revenueMinor' => $revenueMinor,
+            'refundedMinor' => $refundedMinor,
+            'activeDuration' => $activeDuration,
+            'currency' => $currency,
+        ] = app(PrepareSignalEvent::class)->prepare($trackedProperty, $payload, $trusted);
 
         $propertyTypes = $this->propertyTypeInferrer->infer($properties);
 
@@ -98,9 +68,10 @@ final readonly class IngestSignalEvent
                 $revenueMinor,
                 $refundedMinor,
                 $activeDuration,
-                $currency
+                $currency,
+                $proof
             ): SignalEvent {
-                $grant = $this->consent->lock($trackedProperty, $payload);
+                $grant = $this->consent->lock($trackedProperty, $payload, proof: $proof);
 
                 if ($idempotencyKey !== null) {
                     $existing = CrossTenantQuery::findExistingEvent($trackedProperty, $ingestionSource, $idempotencyKey);
@@ -126,8 +97,8 @@ final readonly class IngestSignalEvent
                     }
                 }
 
-                $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt);
-                $session = $this->resolveSession->handle($trackedProperty, $identity, $payload);
+                $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt, $proof);
+                $session = $this->resolveSession->handle($trackedProperty, $identity, $payload, $proof);
 
                 $event = new SignalEvent([
                     'tracked_property_id' => $trackedProperty->id,
@@ -184,8 +155,8 @@ final readonly class IngestSignalEvent
                 throw $e;
             }
 
-            return $this->withTrackedPropertyOwner($trackedProperty, fn (): SignalEvent => RecordingTransaction::run(function () use ($trackedProperty, $payload, $ingestionSource, $idempotencyKey, $e): SignalEvent {
-                $grant = $this->consent->lock($trackedProperty, $payload);
+            return $this->withTrackedPropertyOwner($trackedProperty, fn (): SignalEvent => RecordingTransaction::run(function () use ($trackedProperty, $payload, $ingestionSource, $idempotencyKey, $e, $proof): SignalEvent {
+                $grant = $this->consent->lock($trackedProperty, $payload, proof: $proof);
                 $existing = CrossTenantQuery::findExistingEvent($trackedProperty, $ingestionSource, $idempotencyKey);
 
                 if (! $existing instanceof SignalEvent) {
@@ -226,29 +197,13 @@ final readonly class IngestSignalEvent
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function resolveIdentity(TrackedProperty $trackedProperty, array $payload, CarbonImmutable $observedAt): ?SignalIdentity
+    private function resolveIdentity(TrackedProperty $trackedProperty, array $payload, CarbonImmutable $observedAt, ?ConsentProof $proof): ?SignalIdentity
     {
         if (($payload['external_id'] ?? null) === null && ($payload['anonymous_id'] ?? null) === null) {
             return null;
         }
 
-        return app(IdentifySignalIdentity::class)->handle($trackedProperty, $payload, $observedAt);
-    }
-
-    /** @param array<string, mixed> $payload */
-    private function resolveOccurredAt(array $payload): CarbonImmutable
-    {
-        $occurredAt = $payload['occurred_at'] ?? null;
-
-        if (! is_string($occurredAt) || mb_trim($occurredAt) === '') {
-            return CarbonImmutable::now();
-        }
-
-        try {
-            return CarbonImmutable::parse($occurredAt);
-        } catch (InvalidFormatException) {
-            return CarbonImmutable::now();
-        }
+        return app(IdentifySignalIdentity::class)->handle($trackedProperty, $payload, $observedAt, $proof);
     }
 
     private function syncOwnerFromProperty(SignalEvent $model, TrackedProperty $trackedProperty): void
@@ -267,59 +222,5 @@ final readonly class IngestSignalEvent
     private function evaluateAlertsAfterIngest(SignalEvent $event): void
     {
         $this->alertEvaluation->afterIngest((string) $event->getKey(), (string) $event->tracked_property_id, $event->owner_type, $event->owner_id);
-    }
-
-    private function stringValue(mixed $value): ?string
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        return is_scalar($value) ? (string) $value : null;
-    }
-
-    private function normalizeActiveDuration(mixed $value, mixed $sessionIdentifier, ?string $idempotencyKey): int
-    {
-        if (! is_int($value) || $value < 0 || $value > 60000) {
-            throw new InvalidArgumentException('Active duration must be an integer between 0 and 60000 milliseconds.');
-        }
-
-        if ($value > 0 && (SignalIdentifier::normalize($sessionIdentifier) === null || SignalIdentifier::normalize($idempotencyKey) === null)) {
-            throw new InvalidArgumentException('Active duration requires a session identifier and idempotency key.');
-        }
-
-        return $value;
-    }
-
-    private function normalizeRevenueMinor(mixed $value): int
-    {
-        if (is_int($value)) {
-            return max(0, $value);
-        }
-
-        if (! is_string($value)) {
-            throw new InvalidArgumentException('Revenue must be a base-10 integer minor-unit amount.');
-        }
-
-        $normalized = mb_trim($value);
-
-        if ($normalized === '' || preg_match('/\A[+-]?\d+\z/', $normalized) !== 1) {
-            throw new InvalidArgumentException('Revenue must be a base-10 integer minor-unit amount.');
-        }
-
-        $negative = str_starts_with($normalized, '-');
-        $digits = mb_ltrim(mb_ltrim($normalized, '+-'), '0');
-
-        if ($digits === '' || $negative) {
-            return 0;
-        }
-
-        $max = (string) PHP_INT_MAX;
-
-        if (mb_strlen($digits) > mb_strlen($max) || (mb_strlen($digits) === mb_strlen($max) && strcmp($digits, $max) > 0)) {
-            throw new InvalidArgumentException('Revenue exceeds the supported minor-unit range.');
-        }
-
-        return (int) $digits;
     }
 }

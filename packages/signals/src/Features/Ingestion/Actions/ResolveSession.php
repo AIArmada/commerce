@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
@@ -31,7 +32,7 @@ final readonly class ResolveSession
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function handle(TrackedProperty $trackedProperty, ?SignalIdentity $identity, array $payload): ?SignalSession
+    public function handle(TrackedProperty $trackedProperty, ?SignalIdentity $identity, array $payload, ?ConsentProof $proof = null): ?SignalSession
     {
         $sessionIdentifier = SignalIdentifier::normalize($payload['session_identifier'] ?? null);
 
@@ -47,7 +48,7 @@ final readonly class ResolveSession
         $capturedIp = null;
         $request = null;
 
-        if (! app()->runningInConsole() && app()->bound('request')) {
+        if ($proof === null && ! app()->runningInConsole() && app()->bound('request')) {
             $request = request();
 
             if (config('signals.features.ua_parsing.enabled', true)) {
@@ -77,8 +78,9 @@ final readonly class ResolveSession
                 $parsed,
                 $capturedIp,
                 $isBot,
+                $proof,
             ): SignalSession {
-                $grant = $this->consent->lock($trackedProperty, $payload);
+                $grant = $this->consent->lock($trackedProperty, $payload, proof: $proof);
                 $payload = $this->sanitize($payload, $grant->allows('marketing', CarbonImmutable::now()));
                 $knownId = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)->where('consent_id', $grant->id)->value('id');
 
@@ -125,8 +127,9 @@ final readonly class ResolveSession
             $parsed,
             $capturedIp,
             $isBot,
+            $proof,
         ): SignalSession {
-            $grant = $this->consent->lock($trackedProperty, $payload);
+            $grant = $this->consent->lock($trackedProperty, $payload, proof: $proof);
             $payload = $this->sanitize($payload, $grant->allows('marketing', CarbonImmutable::now()));
             $session = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)
                 ->where('consent_id', $grant->id)

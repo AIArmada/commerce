@@ -57,6 +57,11 @@ final class SignalConsent extends Model
         return config('signals.database.tables.consents', config('signals.database.table_prefix', 'signal_') . 'consents');
     }
 
+    public function revision(): ?string
+    {
+        return $this->token_hash === null ? null : hash('sha256', 'signals-browser-revision:' . $this->token_hash);
+    }
+
     public function allows(string $purpose, CarbonImmutable $now): bool
     {
         return $this->status === 'granted'

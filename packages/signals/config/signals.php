@@ -10,6 +10,7 @@ return [
         'tables' => [
             'tracked_properties' => $tablePrefix . 'tracked_properties',
             'consents' => $tablePrefix . 'consents',
+            'inbox' => $tablePrefix . 'inbox',
             'identities' => $tablePrefix . 'identities',
             'sessions' => $tablePrefix . 'sessions',
             'events' => $tablePrefix . 'events',
@@ -309,6 +310,7 @@ return [
     ],
 
     'ingestion' => [
+        'batch' => ['max_events' => 100, 'max_bytes' => 262144, 'worker_limit' => 100, 'max_attempts' => 8],
         'browser' => [
             'event_allowlist' => [
                 'page_view',

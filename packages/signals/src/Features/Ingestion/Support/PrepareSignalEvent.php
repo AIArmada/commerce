@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Signals\Features\Ingestion\Support;
+
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Support\SignalCurrency;
+use AIArmada\Signals\Support\SignalIdentifier;
+use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
+use InvalidArgumentException;
+
+final readonly class PrepareSignalEvent
+{
+    public function __construct(private SignalPropertyFilter $propertyFilter) {}
+
+    /** @param array<string, mixed> $payload
+     * @return array{payload: array<string,mixed>, ingestionSource: string, sourceEventId: ?string, idempotencyKey: ?string, occurredAt: CarbonImmutable, properties: array<string,mixed>|null, revenueMinor: int, refundedMinor: int, activeDuration: int, currency: string}
+     */
+    public function prepare(TrackedProperty $trackedProperty, array $payload, bool $trusted): array
+    {
+        $ingestionSource = $trusted
+            ? SignalEvent::INGESTION_SOURCE_TRUSTED
+            : SignalEvent::INGESTION_SOURCE_BROWSER;
+        $sourceEventId = $trusted ? $this->stringValue($payload['source_event_id'] ?? null) : null;
+        $idempotencyKey = $this->stringValue($payload['idempotency_key'] ?? null)
+            ?? ($trusted ? $sourceEventId : null);
+
+        $revenueMinor = $trusted ? $this->normalizeRevenueMinor($payload['revenue_minor'] ?? 0) : 0;
+        $refundedMinor = $trusted ? $this->normalizeRevenueMinor($payload['refunded_minor'] ?? 0) : 0;
+        if ($refundedMinor > 0 && (($payload['event_category'] ?? null) !== 'refund' || $revenueMinor !== 0)) {
+            throw new InvalidArgumentException('Refund amounts require a refund event with zero gross revenue.');
+        }
+
+        $activeDuration = $this->normalizeActiveDuration($payload['active_duration_milliseconds'] ?? 0, $payload['session_identifier'] ?? null, $idempotencyKey);
+        $propertyCurrency = SignalCurrency::code($trackedProperty->currency);
+        $payloadCurrency = $trusted ? SignalCurrency::normalize($payload['currency'] ?? null) : null;
+
+        if ($payloadCurrency !== null && $payloadCurrency !== $propertyCurrency && ($revenueMinor > 0 || $refundedMinor > 0)) {
+            throw new InvalidArgumentException(sprintf(
+                'Cannot record [%s] revenue on a tracked property reporting in [%s].',
+                $payloadCurrency,
+                $propertyCurrency,
+            ));
+        }
+
+        $currency = $propertyCurrency;
+
+        $occurredAt = $this->resolveOccurredAt($payload);
+        $rawProperties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
+        $properties = $this->propertyFilter->filter($rawProperties, $trusted);
+        $payload['path'] = $this->propertyFilter->safePath($payload['path'] ?? null);
+        $payload['url'] = $this->propertyFilter->safeUrl($payload['url'] ?? null);
+        $payload['referrer'] = $this->propertyFilter->safeUrl($payload['referrer'] ?? null);
+
+        foreach (['source', 'medium', 'campaign', 'content', 'term', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'device_type', 'device_brand', 'device_model', 'browser', 'browser_version', 'os', 'os_version'] as $field) {
+            if (isset($payload[$field])) {
+                $value = $this->propertyFilter->safeText($payload[$field]);
+                $payload[$field] = $value === null ? null : mb_substr($value, 0, 255);
+            }
+        }
+
+
+        $payload['occurred_at'] = $occurredAt->toIso8601String();
+        $payload['properties'] = $properties;
+
+        return compact('payload', 'ingestionSource', 'sourceEventId', 'idempotencyKey', 'occurredAt', 'properties', 'revenueMinor', 'refundedMinor', 'activeDuration', 'currency');
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function resolveOccurredAt(array $payload): CarbonImmutable
+    {
+        $occurredAt = $payload['occurred_at'] ?? null;
+
+        if (! is_string($occurredAt) || mb_trim($occurredAt) === '') {
+            return CarbonImmutable::now();
+        }
+
+        try {
+            return CarbonImmutable::parse($occurredAt);
+        } catch (InvalidFormatException) {
+            return CarbonImmutable::now();
+        }
+    }
+
+    private function stringValue(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return is_scalar($value) ? (string) $value : null;
+    }
+
+    private function normalizeActiveDuration(mixed $value, mixed $sessionIdentifier, ?string $idempotencyKey): int
+    {
+        if (! is_int($value) || $value < 0 || $value > 60000) {
+            throw new InvalidArgumentException('Active duration must be an integer between 0 and 60000 milliseconds.');
+        }
+
+        if ($value > 0 && (SignalIdentifier::normalize($sessionIdentifier) === null || SignalIdentifier::normalize($idempotencyKey) === null)) {
+            throw new InvalidArgumentException('Active duration requires a session identifier and idempotency key.');
+        }
+
+        return $value;
+    }
+
+    private function normalizeRevenueMinor(mixed $value): int
+    {
+        if (is_int($value)) {
+            return max(0, $value);
+        }
+
+        if (! is_string($value)) {
+            throw new InvalidArgumentException('Revenue must be a base-10 integer minor-unit amount.');
+        }
+
+        $normalized = mb_trim($value);
+
+        if ($normalized === '' || preg_match('/\A[+-]?\d+\z/', $normalized) !== 1) {
+            throw new InvalidArgumentException('Revenue must be a base-10 integer minor-unit amount.');
+        }
+
+        $negative = str_starts_with($normalized, '-');
+        $digits = mb_ltrim(mb_ltrim($normalized, '+-'), '0');
+
+        if ($digits === '' || $negative) {
+            return 0;
+        }
+
+        $max = (string) PHP_INT_MAX;
+
+        if (mb_strlen($digits) > mb_strlen($max) || (mb_strlen($digits) === mb_strlen($max) && strcmp($digits, $max) > 0)) {
+            throw new InvalidArgumentException('Revenue exceeds the supported minor-unit range.');
+        }
+
+        return (int) $digits;
+    }
+}

@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
@@ -36,7 +37,7 @@ final readonly class IdentifySignalIdentity
      *
      * @param  array<string, mixed>  $payload
      */
-    public function handle(TrackedProperty $trackedProperty, array $payload, ?CarbonImmutable $observedAt = null): SignalIdentity
+    public function handle(TrackedProperty $trackedProperty, array $payload, ?CarbonImmutable $observedAt = null, ?ConsentProof $proof = null): SignalIdentity
     {
         $seenAt = $this->resolveSeenAt($payload, $observedAt);
 
@@ -44,7 +45,7 @@ final readonly class IdentifySignalIdentity
             is_array($payload['traits'] ?? null) ? $payload['traits'] : null
         );
 
-        [$authUserType, $authUserId] = $this->resolveAuthUser();
+        [$authUserType, $authUserId] = $proof === null ? $this->resolveAuthUser() : [null, null];
         $owner = OwnerContext::fromTypeAndId($trackedProperty->owner_type, $trackedProperty->owner_id);
 
         try {
@@ -54,9 +55,10 @@ final readonly class IdentifySignalIdentity
                 $traits,
                 $seenAt,
                 $authUserType,
-                $authUserId
+                $authUserId,
+                $proof
             ): SignalIdentity {
-                $grant = $this->requireGrant($trackedProperty, $payload);
+                $grant = $this->requireGrant($trackedProperty, $payload, $proof);
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $grant);
 
                 if ($identity->exists) {
@@ -100,9 +102,10 @@ final readonly class IdentifySignalIdentity
             $traits,
             $seenAt,
             $authUserType,
-            $authUserId
+            $authUserId,
+            $proof
         ): SignalIdentity {
-            $grant = $this->requireGrant($trackedProperty, $payload);
+            $grant = $this->requireGrant($trackedProperty, $payload, $proof);
             $winner = CrossTenantQuery::identityQuery($trackedProperty, $externalId)
                 ->where('consent_id', $grant->id)
                 ->lockForUpdate()
@@ -182,9 +185,9 @@ final readonly class IdentifySignalIdentity
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function requireGrant(TrackedProperty $property, array $payload): SignalConsent
+    private function requireGrant(TrackedProperty $property, array $payload, ?ConsentProof $proof): SignalConsent
     {
-        $grant = $this->consent->lock($property, $payload);
+        $grant = $this->consent->lock($property, $payload, proof: $proof);
 
         if ((isset($payload['external_id']) || isset($payload['email']) || isset($payload['traits']))
             && ! $grant->allows('identity_linkage', CarbonImmutable::now())) {

@@ -9,6 +9,7 @@ use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -20,8 +21,8 @@ final readonly class ReadSignalConsent implements ConsentRead
     {
         $consent = $this->current($propertyId);
 
-        return $consent !== null && $consent->allows('analytics', CarbonImmutable::now()) && $consent->token_hash !== null
-            ? hash('sha256', 'signals-browser-revision:' . $consent->token_hash)
+        return $consent !== null && $consent->allows('analytics', CarbonImmutable::now()) && $consent->revision() !== null
+            ? $consent->revision()
             : null;
     }
 
@@ -44,8 +45,19 @@ final readonly class ReadSignalConsent implements ConsentRead
     }
 
     /** @param array<string, mixed> $payload */
-    public function lock(TrackedProperty $property, array $payload, string $purpose = 'analytics'): SignalConsent
+    public function lock(TrackedProperty $property, array $payload, string $purpose = 'analytics', ?ConsentProof $proof = null): SignalConsent
     {
+        if ($proof !== null) {
+            $grant = $this->lockById($property, $proof->consentId, $purpose);
+            $revision = $grant->revision();
+
+            if ($revision === null || ! hash_equals($revision, $proof->revision)) {
+                throw new SignalConsentDenied;
+            }
+
+            return $grant;
+        }
+
         $this->lockProperty($property);
         $consent = $this->query($property, $payload)->sharedLock()->first();
 
