@@ -9,19 +9,12 @@ use AIArmada\Chip\Exceptions\ChipValidationException;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-abstract class CollectApi
+abstract readonly class CollectApi
 {
     public function __construct(
         protected ChipCollectTransport $client
     ) {}
 
-    /**
-     * Reject path segments that could escape the intended endpoint.
-     *
-     * CHIP identifiers are UUIDs; the accepted alphabet stays wider so test
-     * doubles and future id shapes keep working, but slashes, dots, and
-     * whitespace never reach the outbound URL.
-     */
     protected function assertSafePathSegment(string $value, string $field): void
     {
         if ($value !== '' && preg_match('/\A[A-Za-z0-9_-]+\z/', $value) === 1) {

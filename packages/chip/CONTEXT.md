@@ -50,3 +50,6 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: `05-multitenancy.md`, `06-payment-gateway.md`, `07-chip-collect.md`, `08-chip-send.md`, `09-webhooks.md`, `10-api-reference.md`
+
+## Collect transport contract
+- Resource identifiers accept only nonempty ASCII letters, digits, underscores and hyphens before endpoint construction; slashes, dots, encoded slashes and whitespace fail before transport. This intentionally allows non-UUID identifiers while preserving endpoint isolation. Collect API actions share one immutable transport dependency and retain their existing request and response contracts.

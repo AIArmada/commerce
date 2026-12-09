@@ -17,6 +17,24 @@ afterEach(function (): void {
 });
 
 describe('Collect Clients API', function (): void {
+    it('keeps immutable transport instances independent', function (): void {
+        $secondClient = Mockery::mock(ChipCollectClient::class);
+        $secondApi = new ClientsApi($secondClient);
+
+        $this->client->shouldReceive('get')
+            ->once()
+            ->with('clients/first/')
+            ->andReturn(['id' => 'first', 'email' => 'first@example.com']);
+
+        $secondClient->shouldReceive('get')
+            ->once()
+            ->with('clients/second/')
+            ->andReturn(['id' => 'second', 'email' => 'second@example.com']);
+
+        expect($this->api->find('first')->id)->toBe('first')
+            ->and($secondApi->find('second')->id)->toBe('second');
+    });
+
     it('creates and retrieves clients', function (): void {
         $clientPayload = [
             'id' => 'client_123',

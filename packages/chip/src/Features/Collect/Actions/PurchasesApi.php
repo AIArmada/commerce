@@ -21,7 +21,7 @@ use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use InvalidArgumentException;
 
-final class PurchasesApi extends CollectApi implements PurchaseOperations
+final readonly class PurchasesApi extends CollectApi implements PurchaseOperations
 {
     /**
      * Mutation operations safe to replay from cache.

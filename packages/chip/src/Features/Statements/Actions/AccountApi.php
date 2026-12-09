@@ -7,7 +7,7 @@ namespace AIArmada\Chip\Features\Statements\Actions;
 use AIArmada\Chip\Features\Statements\Api\AccountOperations;
 use AIArmada\Chip\Support\CollectApi;
 
-final class AccountApi extends CollectApi implements AccountOperations
+final readonly class AccountApi extends CollectApi implements AccountOperations
 {
     /**
      * @param  array<string, mixed>  $filters

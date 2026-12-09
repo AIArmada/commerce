@@ -7,7 +7,7 @@ namespace AIArmada\Chip\Features\WebhookDelivery\Actions;
 use AIArmada\Chip\Features\WebhookDelivery\Api\WebhookRegistrationOperations;
 use AIArmada\Chip\Support\CollectApi;
 
-final class WebhooksApi extends CollectApi implements WebhookRegistrationOperations
+final readonly class WebhooksApi extends CollectApi implements WebhookRegistrationOperations
 {
     /**
      * @param  array<string, mixed>  $data

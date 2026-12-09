@@ -8,7 +8,7 @@ use AIArmada\Chip\Data\ClientData;
 use AIArmada\Chip\Features\Collect\Api\ClientOperations;
 use AIArmada\Chip\Support\CollectApi;
 
-final class ClientsApi extends CollectApi implements ClientOperations
+final readonly class ClientsApi extends CollectApi implements ClientOperations
 {
     /**
      * @param  array<string, mixed>  $data
