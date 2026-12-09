@@ -147,13 +147,8 @@ test('scopeArchived returns only archived notifications', function (): void {
     expect(NotificationInbox::archived()->first()->title)->toBe('Archived');
 });
 
-test('resolves default and configured table names', function (): void {
+test('uses the canonical logical table name', function (): void {
     expect((new NotificationInbox)->getTable())->toBe('notification_inboxes');
-
-    config()->set('communications.database.tables.notification_inboxes', 'custom_notification_inboxes');
-
-    $inbox = new NotificationInbox;
-    expect($inbox->getTable())->toBe('custom_notification_inboxes');
 });
 
 test('inbox component only reads and mutates the authenticated recipient notifications', function (): void {

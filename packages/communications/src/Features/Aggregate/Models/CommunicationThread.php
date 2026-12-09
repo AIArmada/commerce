@@ -49,6 +49,8 @@ final class CommunicationThread extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communication_threads';
+
     protected $fillable = [
         'subject_id',
         'external_thread_id',
@@ -62,11 +64,6 @@ final class CommunicationThread extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.threads', 'communication_threads');
-    }
 
     protected function casts(): array
     {

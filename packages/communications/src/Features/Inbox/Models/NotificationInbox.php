@@ -49,6 +49,8 @@ final class NotificationInbox extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'notification_inboxes';
+
     protected $fillable = [
         'recipient_id',
         'communication_id',
@@ -64,11 +66,6 @@ final class NotificationInbox extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.notification_inboxes', 'notification_inboxes');
-    }
 
     protected function casts(): array
     {

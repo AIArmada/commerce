@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\Schema;
 
 final class CommunicationThreadIdentityIndexes
 {
-    public static function install(string $tableName): void
+    public static function install(): void
     {
+        $tableName = 'communication_threads';
         $base = str_replace(['.', '-', ' '], '_', $tableName);
 
         self::create(

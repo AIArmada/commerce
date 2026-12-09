@@ -11,9 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('communications.database.tables.threads', 'communication_threads');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('communication_threads', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('subject_type')->nullable();
@@ -33,6 +31,6 @@ return new class extends Migration
             $table->index(['subject_type', 'subject_id']);
         });
 
-        CommunicationThreadIdentityIndexes::install($tableName);
+        CommunicationThreadIdentityIndexes::install();
     }
 };

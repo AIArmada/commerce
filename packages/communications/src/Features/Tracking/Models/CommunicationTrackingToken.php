@@ -43,6 +43,8 @@ final class CommunicationTrackingToken extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communication_tracking_tokens';
+
     protected $fillable = [
         'delivery_id',
         'kind',
@@ -59,11 +61,6 @@ final class CommunicationTrackingToken extends Model
     protected $hidden = ['token_hash', 'target_url_ciphertext', 'metadata'];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.tracking_tokens', 'communication_tracking_tokens');
-    }
 
     protected function casts(): array
     {

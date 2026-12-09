@@ -48,6 +48,8 @@ final class CommunicationPreference extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communication_preferences';
+
     protected $fillable = [
         'recipient_id',
         'channel',
@@ -69,11 +71,6 @@ final class CommunicationPreference extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.preferences', 'communication_preferences');
-    }
 
     protected function casts(): array
     {

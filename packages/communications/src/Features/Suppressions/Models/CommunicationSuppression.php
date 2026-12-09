@@ -45,6 +45,8 @@ final class CommunicationSuppression extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communication_suppressions';
+
     protected $fillable = [
         'recipient_id',
         'destination_hash',
@@ -63,11 +65,6 @@ final class CommunicationSuppression extends Model
     protected $hidden = ['destination_hash', 'metadata'];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.suppressions', 'communication_suppressions');
-    }
 
     protected function casts(): array
     {

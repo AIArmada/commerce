@@ -57,13 +57,6 @@ test('manager notify creates communication record', function (): void {
     expect(Communication::query()->findOrFail($result)->purpose)->toBe('manager-test');
 });
 
-test('config driven table names support prefix', function (): void {
-    config()->set('communications.database.table_prefix', 'test_');
-    config()->set('communications.database.tables.batches', 'test_communication_batches');
-
-    $batch = new CommunicationBatch;
-    expect($batch->getTable())->toBe('test_communication_batches');
-
-    config()->set('communications.database.table_prefix', '');
-    config()->set('communications.database.tables.batches', 'communication_batches');
+test('uses the canonical logical table name', function (): void {
+    expect((new CommunicationBatch)->getTable())->toBe('communication_batches');
 });

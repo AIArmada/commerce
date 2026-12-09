@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('communications.database.tables.batches', 'communication_batches'), function (Blueprint $table): void {
+        Schema::create('communication_batches', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('name')->nullable();

@@ -17,7 +17,8 @@
     "table:communication_recipients": [
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\AddCommunicationRecipientAction",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\CaptureRecipientContent",
-      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\CleanupCommunicationDependents"
+      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\CleanupCommunicationDependents",
+      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\ReceiveInboundCommunicationAction"
     ],
     "table:communication_references": [
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\AttachCommunicationReferenceAction",
@@ -36,7 +37,8 @@
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\RenderCommunicationContentAction",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\CaptureRecipientContent",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\CleanupCommunicationDependents",
-      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\RedactCommunicationPayloadAction"
+      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\RedactCommunicationPayloadAction",
+      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\ReceiveInboundCommunicationAction"
     ],
     "table:communication_attachments": [
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\DeleteCommunicationAggregateAction",

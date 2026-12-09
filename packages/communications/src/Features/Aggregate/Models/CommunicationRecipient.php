@@ -50,6 +50,8 @@ final class CommunicationRecipient extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communication_recipients';
+
     protected $fillable = [
         'communication_id',
         'recipient_id',
@@ -63,11 +65,6 @@ final class CommunicationRecipient extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.recipients', 'communication_recipients');
-    }
 
     protected function casts(): array
     {

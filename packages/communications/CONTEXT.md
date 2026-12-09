@@ -49,7 +49,8 @@ keywords:
 ## Key surfaces
 - Models: `Communication`, `CommunicationAttachment`, `CommunicationAttempt`, `CommunicationBatch`, `CommunicationContent`, `CommunicationDelivery`, `CommunicationDestination`, `CommunicationEvent`, `CommunicationPreference`, `CommunicationRecipient`, `CommunicationReference`, `CommunicationSuppression`, `CommunicationTemplate`, `CommunicationTemplateVersion`, `CommunicationThread`, `CommunicationTrackingToken`, `NotificationInbox`
 - Actions/Services: `Features/Aggregate/Actions/{AddCommunicationRecipientAction,AttachCommunicationReferenceAction,CancelCommunicationAction,CreateCommunicationAction,CreateCommunicationBatchAction}`, `Features/Delivery/Actions/{ApplyProviderEventAction,CancelCommunicationDeliveryAction,CompleteDeliveryAttemptAction}`, `Features/{Inbox,Suppressions,Templates,Tracking}`
-- Config `communications.php`: `database`, `table_prefix`, `tables`, `batches`, `threads`, `communications`, `recipients`, `contents`, `deliveries`
+- Config `communications.php`: `defaults`, `planning`, `tracking`, `attachments`, `owner`, `features`, `integrations`, `http`, `webhooks`, `cache`, `logging`, `redaction`, `fencing`
+- Database identity: models own fixed logical tables (`communications`, `communication_batches`, `communication_threads`, `communication_recipients`, `communication_contents`, `communication_deliveries`, `communication_attempts`, `communication_events`, `communication_templates`, `communication_template_versions`, `communication_preferences`, `communication_suppressions`, `communication_attachments`, `communication_references`, `communication_tracking_tokens`, `communication_destinations`, `notification_inboxes`). All model and migration access follows the Laravel connection prefix; no package-level table remapping.
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

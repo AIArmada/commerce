@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('communications.database.tables.notification_inboxes', 'notification_inboxes'), function (Blueprint $table): void {
+        Schema::create('notification_inboxes', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->nullableUuidMorphs('recipient');

@@ -4,32 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Communications\EntryPoints\Http\Middleware\VerifyWebhookSignature;
 
-$tablePrefix = env('COMMUNICATIONS_TABLE_PREFIX', '');
-
 return [
-
-    'database' => [
-        'table_prefix' => $tablePrefix,
-        'tables' => [
-            'batches' => env('COMMUNICATIONS_TABLE_BATCHES', $tablePrefix . 'communication_batches'),
-            'threads' => env('COMMUNICATIONS_TABLE_THREADS', $tablePrefix . 'communication_threads'),
-            'communications' => env('COMMUNICATIONS_TABLE_COMMUNICATIONS', $tablePrefix . 'communications'),
-            'recipients' => env('COMMUNICATIONS_TABLE_RECIPIENTS', $tablePrefix . 'communication_recipients'),
-            'contents' => env('COMMUNICATIONS_TABLE_CONTENTS', $tablePrefix . 'communication_contents'),
-            'deliveries' => env('COMMUNICATIONS_TABLE_DELIVERIES', $tablePrefix . 'communication_deliveries'),
-            'attempts' => env('COMMUNICATIONS_TABLE_ATTEMPTS', $tablePrefix . 'communication_attempts'),
-            'events' => env('COMMUNICATIONS_TABLE_EVENTS', $tablePrefix . 'communication_events'),
-            'templates' => env('COMMUNICATIONS_TABLE_TEMPLATES', $tablePrefix . 'communication_templates'),
-            'template_versions' => env('COMMUNICATIONS_TABLE_TEMPLATE_VERSIONS', $tablePrefix . 'communication_template_versions'),
-            'preferences' => env('COMMUNICATIONS_TABLE_PREFERENCES', $tablePrefix . 'communication_preferences'),
-            'suppressions' => env('COMMUNICATIONS_TABLE_SUPPRESSIONS', $tablePrefix . 'communication_suppressions'),
-            'attachments' => env('COMMUNICATIONS_TABLE_ATTACHMENTS', $tablePrefix . 'communication_attachments'),
-            'references' => env('COMMUNICATIONS_TABLE_REFERENCES', $tablePrefix . 'communication_references'),
-            'tracking_tokens' => env('COMMUNICATIONS_TABLE_TRACKING_TOKENS', $tablePrefix . 'communication_tracking_tokens'),
-            'destinations' => env('COMMUNICATIONS_TABLE_DESTINATIONS', $tablePrefix . 'communication_destinations'),
-            'notification_inboxes' => env('COMMUNICATIONS_TABLE_NOTIFICATION_INBOXES', $tablePrefix . 'notification_inboxes'),
-        ],
-    ],
 
     'defaults' => [
         'priority' => env('COMMUNICATIONS_DEFAULT_PRIORITY', 'normal'),

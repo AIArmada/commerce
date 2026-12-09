@@ -53,6 +53,8 @@ final class CommunicationBatch extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communication_batches';
+
     protected $fillable = [
         'name',
         'purpose',
@@ -74,11 +76,6 @@ final class CommunicationBatch extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.batches', 'communication_batches');
-    }
 
     protected function casts(): array
     {

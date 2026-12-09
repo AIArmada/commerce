@@ -44,6 +44,8 @@ final class CommunicationTemplate extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communication_templates';
+
     protected $fillable = [
         'key',
         'name',
@@ -56,11 +58,6 @@ final class CommunicationTemplate extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.templates', 'communication_templates');
-    }
 
     protected function casts(): array
     {

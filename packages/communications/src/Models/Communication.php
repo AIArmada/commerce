@@ -85,6 +85,8 @@ final class Communication extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communications';
+
     protected $fillable = [
         'batch_id',
         'thread_id',
@@ -109,11 +111,6 @@ final class Communication extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.communications', 'communications');
-    }
 
     protected function casts(): array
     {

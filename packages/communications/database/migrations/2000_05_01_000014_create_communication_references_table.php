@@ -10,12 +10,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('communications.database.tables.references', 'communication_references');
-
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
 
-        $schema->create($tableName, function (Blueprint $table): void {
+        $schema->create('communication_references', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('communication_id')->index();
@@ -33,13 +31,13 @@ return new class extends Migration
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (communication_id, reference_type, reference_id) WHERE role IS NULL',
             $grammar->wrap('communication_references_null_role_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('communication_references'),
         ));
 
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (communication_id, reference_type, reference_id, role) WHERE role IS NOT NULL',
             $grammar->wrap('communication_references_role_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('communication_references'),
         ));
     }
 };

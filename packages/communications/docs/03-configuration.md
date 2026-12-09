@@ -6,34 +6,10 @@ title: Configuration
 
 ## Database
 
-```php
-'database' => [
-    'table_prefix' => '',
-    'tables' => [
-        'batches' => 'communication_batches',
-        'threads' => 'communication_threads',
-        'communications' => 'communications',
-        'recipients' => 'communication_recipients',
-        'contents' => 'communication_contents',
-        'deliveries' => 'communication_deliveries',
-        'attempts' => 'communication_attempts',
-        'events' => 'communication_events',
-        'templates' => 'communication_templates',
-        'template_versions' => 'communication_template_versions',
-        'preferences' => 'communication_preferences',
-        'suppressions' => 'communication_suppressions',
-        'attachments' => 'communication_attachments',
-        'references' => 'communication_references',
-        'tracking_tokens' => 'communication_tracking_tokens',
-        'destinations' => 'communication_destinations',
-        'notification_inboxes' => 'notification_inboxes',
-    ],
-],
-```
+The package owns fixed logical tables: `communication_batches`, `communication_threads`, `communications`, `communication_recipients`, `communication_contents`, `communication_deliveries`, `communication_attempts`, `communication_events`, `communication_templates`, `communication_template_versions`, `communication_preferences`, `communication_suppressions`, `communication_attachments`, `communication_references`, `communication_tracking_tokens`, `communication_destinations`, and `notification_inboxes`. Configure physical prefixes on the Laravel database connection.
 
-- `database.table_prefix` - prepended to every default table name
-- `database.tables.destinations` - stores per-recipient channel addresses used by `CommunicationDestinationResolver`
-- `database.tables.notification_inboxes` - stores the inbox rows used by `HasInbox`, `DispatchInboxNotificationAction`, and the inbox Livewire screen
+- `communication_destinations` - stores per-recipient channel addresses used by `CommunicationDestinationResolver`
+- `notification_inboxes` - stores the inbox rows used by `HasInbox`, `DispatchInboxNotificationAction`, and the inbox Livewire screen
 
 ## Defaults
 
@@ -118,7 +94,7 @@ Consent, preferences, quiet hours and rate limits default to `Drivers\Eligibilit
 
 ## Destinations
 
-Configured under `database.tables.destinations` — see the Database section for the full table map.
+Stored in the `communication_destinations` table — see the Database section for the full table map.
 
 - `CommunicationDestination` rows are owner-scoped polymorphic records (`recipient_type` / `recipient_id`) with `channel`, optional `address` / `external_id`, `status`, `is_primary`, and `verified_at`
 - The default `DestinationResolver` binding is `CommunicationDestinationResolver`: it prefers an active primary destination for the channel, then falls back to Laravel notifiable routing (`routeNotificationFor` / `routeNotificationFor{Driver}`)
@@ -137,7 +113,7 @@ Use these columns when a recipient should opt in or out for a narrower surface t
 
 ## Inbox
 
-Configured under `database.tables.notification_inboxes` — see the Database section for the full table map. Inbox rows are created by `HasInbox`, `DispatchInboxNotificationAction`, and the inbox Livewire screen.
+Stored in the `notification_inboxes` table — see the Database section for the full table map. Inbox rows are created by `HasInbox`, `DispatchInboxNotificationAction`, and the inbox Livewire screen.
 
 ## Integrations
 

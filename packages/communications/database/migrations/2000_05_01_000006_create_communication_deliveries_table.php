@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('communications.database.tables.deliveries', 'communication_deliveries'), function (Blueprint $table): void {
+        Schema::create('communication_deliveries', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('communication_id')->index();

@@ -45,6 +45,8 @@ final class CommunicationDestination extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communication_destinations';
+
     protected $fillable = [
         'recipient_id',
         'channel',
@@ -64,11 +66,6 @@ final class CommunicationDestination extends Model
     protected $hidden = ['address', 'external_id'];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.destinations', 'communication_destinations');
-    }
 
     protected function casts(): array
     {

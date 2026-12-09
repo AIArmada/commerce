@@ -10,12 +10,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('communications.database.tables.communications', 'communications');
-
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
 
-        $schema->create($tableName, function (Blueprint $table): void {
+        $schema->create('communications', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('batch_id')->nullable()->index();
@@ -55,13 +53,13 @@ return new class extends Migration
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (idempotency_key) WHERE idempotency_key IS NOT NULL AND owner_type IS NULL AND owner_id IS NULL',
             $grammar->wrap('communications_global_idempotency_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('communications'),
         ));
 
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (owner_type, owner_id, idempotency_key) WHERE idempotency_key IS NOT NULL AND owner_type IS NOT NULL AND owner_id IS NOT NULL',
             $grammar->wrap('communications_owner_idempotency_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('communications'),
         ));
     }
 };

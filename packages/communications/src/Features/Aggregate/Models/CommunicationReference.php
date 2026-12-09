@@ -35,6 +35,8 @@ final class CommunicationReference extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'communication_references';
+
     protected $fillable = [
         'communication_id',
         'reference_id',
@@ -43,11 +45,6 @@ final class CommunicationReference extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'communications.owner';
-
-    public function getTable(): string
-    {
-        return config('communications.database.tables.references', 'communication_references');
-    }
 
     protected function casts(): array
     {
