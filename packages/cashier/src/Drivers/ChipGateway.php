@@ -49,7 +49,6 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use SensitiveParameter;
-use Symfony\Component\HttpFoundation\HeaderBag;
 use Throwable;
 
 class ChipGateway extends AbstractGateway
@@ -375,9 +374,9 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    public function subscriptions(BillableContract $billable, ?int $limit = null): Collection
+    public function subscriptions(BillableContract $billable, ?int $limit = null): array
     {
         ActionGuard::assertBillableInScope($billable);
 
@@ -385,7 +384,7 @@ class ChipGateway extends AbstractGateway
         $subscriptionsRelation = $this->nativeSubscriptionsRelation($billable, CashierChip::$subscriptionModel);
 
         if ($subscriptionsRelation === null) {
-            return collect();
+            return [];
         }
 
         $subscriptions = $subscriptionsRelation
@@ -396,26 +395,26 @@ class ChipGateway extends AbstractGateway
             ->values();
 
         /** @var Collection<int, SubscriptionContract> $subscriptions */
-        return $subscriptions;
+        return $subscriptions->all();
     }
 
     /**
      * @param  bool|array<string, mixed>  $parameters  Either includePending bool or parameters array
-     * @return Collection<int, InvoiceContract>
+     * @return list<InvoiceContract>
      */
-    public function invoices(BillableContract $billable, bool | array $parameters = false): Collection
+    public function invoices(BillableContract $billable, bool | array $parameters = false): array
     {
         ActionGuard::assertBillableInScope($billable);
 
         if (! $this->nativeReadSupported($billable, 'invoices')) {
-            return collect();
+            return [];
         }
 
         $limit = min(201, max(1, (int) (is_array($parameters) ? ($parameters['limit'] ?? self::DEFAULT_LIST_LIMIT) : self::DEFAULT_LIST_LIMIT)));
         $rawInvoices = $this->callBillableMethod($billable, 'invoices', [$limit]);
 
         if (! is_iterable($rawInvoices)) {
-            return collect();
+            return [];
         }
 
         /** @var iterable<int, mixed> $rawInvoices */
@@ -425,25 +424,25 @@ class ChipGateway extends AbstractGateway
             ->values();
 
         /** @var Collection<int, InvoiceContract> $invoices */
-        return $invoices;
+        return $invoices->all();
     }
 
     /**
      * @param  string|null  $type  Filter by payment method type (e.g., 'card')
-     * @return Collection<int, PaymentMethodContract>
+     * @return list<PaymentMethodContract>
      */
-    public function paymentMethods(BillableContract $billable, ?string $type = null): Collection
+    public function paymentMethods(BillableContract $billable, ?string $type = null): array
     {
         ActionGuard::assertBillableInScope($billable);
 
         if (! $this->nativeReadSupported($billable, 'payment_methods')) {
-            return collect();
+            return [];
         }
 
         $rawPaymentMethods = $this->callBillableMethod($billable, 'paymentMethods');
 
         if (! is_iterable($rawPaymentMethods)) {
-            return collect();
+            return [];
         }
 
         /** @var iterable<int, mixed> $rawPaymentMethods */
@@ -452,7 +451,7 @@ class ChipGateway extends AbstractGateway
             ->values();
 
         /** @var Collection<int, PaymentMethodContract> $paymentMethods */
-        return $paymentMethods;
+        return $paymentMethods->all();
     }
 
     public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract
@@ -514,9 +513,9 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * @param  array<string, mixed>|HeaderBag  $headers
+     * @param  array<string, mixed>  $headers
      */
-    public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool
+    public function verifyWebhookSignature(string $payload, array $headers): bool
     {
         $signature = WebhookHeaders::from($headers)->single('X-Signature');
 
@@ -540,15 +539,15 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * @param  array<string, mixed>|HeaderBag  $headers
+     * @param  array<string, mixed>  $headers
      */
-    public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed
+    public function handleWebhook(string $payload, array $headers = []): mixed
     {
         return VerifiedWebhookHandler::handle(
             $this->name(),
             $payload,
             $headers,
-            fn (string $rawPayload, array | HeaderBag $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders),
+            fn (string $rawPayload, array $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders),
             fn (array $verifiedPayload): mixed => $this->dispatchVerifiedWebhook($verifiedPayload),
         );
     }

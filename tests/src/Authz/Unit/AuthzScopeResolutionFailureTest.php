@@ -191,3 +191,11 @@ it('rejects an authz scope whose creation is vetoed', function (): void {
         AuthzScope::clearBootedModels();
     }
 });
+
+it('rejects a subject object without an ability check instead of evaluating it', function (): void {
+    expect(fn () => app(Authz::class)->userCanInScope(new stdClass, 'orders.view', null))
+        ->toThrow(InvalidArgumentException::class, 'authorizable object');
+
+    expect(fn () => app(Authz::class)->userHasPermissionAcrossScopes(new stdClass, 'orders.view'))
+        ->toThrow(InvalidArgumentException::class, 'authorizable object');
+});

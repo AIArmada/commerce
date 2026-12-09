@@ -78,7 +78,9 @@ final readonly class ImpersonateAction
             return false;
         }
 
-        return $manager->canAccessTarget($targetUser);
+        $targetId = $targetUser->getAuthIdentifier();
+
+        return (is_string($targetId) || is_int($targetId)) && $manager->canAccessTarget($targetId);
     }
 
     private static function isActorAuthorizedToImpersonate(Authenticatable $actor, ImpersonationActorAuth $actorAuth): bool
@@ -111,7 +113,9 @@ final readonly class ImpersonateAction
             return false;
         }
 
-        if (! $manager->canAccessTarget($targetUser)) {
+        $impersonateTargetId = $targetUser->getAuthIdentifier();
+
+        if (! ((is_string($impersonateTargetId) || is_int($impersonateTargetId)) && $manager->canAccessTarget($impersonateTargetId))) {
             return false;
         }
 
@@ -125,7 +129,10 @@ final readonly class ImpersonateAction
 
         $backTo = request()->header('referer') ?? Filament::getUrl();
 
-        if (! $manager->take($currentUser, $targetUser, $guard, $backTo)) {
+        $fromId = $currentUser->getAuthIdentifier();
+        $toId = $targetUser->getAuthIdentifier();
+
+        if (! ((is_string($fromId) || is_int($fromId)) && (is_string($toId) || is_int($toId)) && $manager->take($fromId, $toId, $guard, $backTo))) {
             self::notifyImpersonationFailed();
 
             return false;

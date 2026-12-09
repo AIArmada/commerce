@@ -33,7 +33,7 @@ it('refuses impersonation for actors without authorization', function (): void {
 
     $manager = app(ImpersonateManager::class);
 
-    expect($manager->take($actor, $target))->toBeFalse()
+    expect($manager->take($actor->getAuthIdentifier(), $target->getAuthIdentifier()))->toBeFalse()
         ->and($manager->isImpersonating())->toBeFalse();
 });
 
@@ -43,7 +43,7 @@ it('refuses self impersonation across int and string identifiers', function (): 
     $from = new GenericUser(['id' => 5]);
     $to = new GenericUser(['id' => '5']);
 
-    expect($manager->take($from, $to))->toBeFalse()
+    expect($manager->take($from->getAuthIdentifier(), $to->getAuthIdentifier()))->toBeFalse()
         ->and($manager->isImpersonating())->toBeFalse();
 });
 
@@ -65,7 +65,7 @@ it('refuses impersonation when the target opts out', function (): void {
 
     $manager = app(ImpersonateManager::class);
 
-    expect($manager->take($actor, $target))->toBeFalse()
+    expect($manager->take($actor->getAuthIdentifier(), $target->getAuthIdentifier()))->toBeFalse()
         ->and($manager->isImpersonating())->toBeFalse();
 });
 
@@ -88,7 +88,7 @@ it('takes and leaves impersonation as an authorized current user', function (): 
 
     $manager = app(ImpersonateManager::class);
 
-    expect($manager->take($actor, $target, 'web'))->toBeTrue()
+    expect($manager->take($actor->getAuthIdentifier(), $target->getAuthIdentifier(), 'web'))->toBeTrue()
         ->and($manager->isImpersonating())->toBeTrue()
         ->and(auth()->guard('web')->user()?->is($target))->toBeTrue();
 
@@ -147,7 +147,7 @@ it('refuses impersonation when the supplied privileged actor is not authenticate
 
     $manager = app(ImpersonateManager::class);
 
-    expect($manager->take($actor, $target, 'web'))->toBeFalse()
+    expect($manager->take($actor->getAuthIdentifier(), $target->getAuthIdentifier(), 'web'))->toBeFalse()
         ->and($manager->isImpersonating())->toBeFalse()
         ->and(auth()->guard('web')->user()?->is($current))->toBeTrue();
 });
@@ -170,7 +170,7 @@ it('rejects a non-participating target guard without switching the actor', funct
     $actor->assignRole(Role::findOrCreate((string) config('authz.super_admin_role'), 'web'));
     $this->be($actor);
 
-    expect(app(ImpersonateManager::class)->take($actor, $target, 'standard'))->toBeFalse()
+    expect(app(ImpersonateManager::class)->take($actor->getAuthIdentifier(), $target->getAuthIdentifier(), 'standard'))->toBeFalse()
         ->and(auth()->guard('web')->user()?->is($actor))->toBeTrue()
         ->and(session()->has(ImpersonateManager::SESSION_IMPERSONATOR_ID))->toBeFalse();
 });
@@ -183,7 +183,7 @@ it('preserves the restored password hash for same-guard impersonation', function
     $this->be($actor);
 
     $manager = app(ImpersonateManager::class);
-    expect($manager->take($actor, $target, 'web'))->toBeTrue()
+    expect($manager->take($actor->getAuthIdentifier(), $target->getAuthIdentifier(), 'web'))->toBeTrue()
         ->and($manager->leave())->toBeTrue()
         ->and(session()->has('password_hash_web'))->toBeTrue()
         ->and(auth()->guard('web')->user()?->is($actor))->toBeTrue();
@@ -197,7 +197,7 @@ it('logs out the impersonated account if the original account was removed', func
     $this->be($actor);
 
     $manager = app(ImpersonateManager::class);
-    expect($manager->take($actor, $target, 'web'))->toBeTrue();
+    expect($manager->take($actor->getAuthIdentifier(), $target->getAuthIdentifier(), 'web'))->toBeTrue();
     $actor->delete();
 
     expect($manager->leave())->toBeFalse()
@@ -231,7 +231,7 @@ it('allows a cross-guard take for distinct authenticatables sharing an identifie
 
     $manager = app(ImpersonateManager::class);
 
-    expect($manager->take($actor, $target, 'admin', '/admin'))->toBeTrue()
+    expect($manager->take($actor->getAuthIdentifier(), $target->getAuthIdentifier(), 'admin', '/admin'))->toBeTrue()
         ->and($manager->isImpersonating())->toBeTrue()
         ->and(session()->has('password_hash_web'))->toBeFalse()
         ->and(session()->has('password_hash_admin'))->toBeTrue()
@@ -246,7 +246,7 @@ it('terminates the switched identity if impersonation guard metadata is corrupte
     $this->be($actor);
 
     $manager = app(ImpersonateManager::class);
-    expect($manager->take($actor, $target, 'web'))->toBeTrue();
+    expect($manager->take($actor->getAuthIdentifier(), $target->getAuthIdentifier(), 'web'))->toBeTrue();
     session()->put(ImpersonateManager::SESSION_IMPERSONATED_GUARD, $guard);
 
     expect($manager->leave())->toBeFalse()

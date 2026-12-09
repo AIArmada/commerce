@@ -61,8 +61,8 @@ it('loads more than 100 paid invoices using bounded Stripe cursor pages', functi
     $invoices = (new StripeGateway)->invoices($user, ['limit' => 201]);
 
     expect($invoices)->toHaveCount(201)
-        ->and($invoices->first()->id())->toBe('in_1')
-        ->and($invoices->last()->id())->toBe('in_201')
+        ->and($invoices[0]->id())->toBe('in_1')
+        ->and($invoices[array_key_last($invoices)]->id())->toBe('in_201')
         ->and($user->requests)->toBe([
             ['limit' => 100, 'status' => 'paid'],
             ['limit' => 100, 'status' => 'paid', 'starting_after' => 'in_100'],

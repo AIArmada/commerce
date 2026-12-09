@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Contracts;
 
-use Illuminate\Support\Collection;
-
 /**
  * Contract for billable bridge models used by unified cashier features.
  *
@@ -82,16 +80,16 @@ interface BillableContract
     /**
      * Get all subscriptions across supported gateways.
      *
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    public function allGatewaySubscriptions(): Collection;
+    public function allGatewaySubscriptions(): array;
 
     /**
      * Get subscriptions for a single gateway.
      *
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    public function gatewaySubscriptions(?string $gateway = null): Collection;
+    public function gatewaySubscriptions(?string $gateway = null): array;
 
     public function gatewaySubscription(string $type, ?string $gateway = null): ?SubscriptionContract;
 
@@ -100,16 +98,16 @@ interface BillableContract
     /**
      * Get all payment methods across supported gateways.
      *
-     * @return Collection<int, PaymentMethodContract>
+     * @return list<PaymentMethodContract>
      */
-    public function allGatewayPaymentMethods(): Collection;
+    public function allGatewayPaymentMethods(): array;
 
     /**
      * Get payment methods for a single gateway.
      *
-     * @return Collection<int, PaymentMethodContract>
+     * @return list<PaymentMethodContract>
      */
-    public function gatewayPaymentMethods(?string $gateway = null, ?string $type = null): Collection;
+    public function gatewayPaymentMethods(?string $gateway = null, ?string $type = null): array;
 
     public function defaultGatewayPaymentMethod(?string $gateway = null): ?PaymentMethodContract;
 
@@ -124,17 +122,17 @@ interface BillableContract
      * Get all invoices across supported gateways.
      *
      * @param  array<string, mixed>  $parameters
-     * @return Collection<int, InvoiceContract>
+     * @return list<InvoiceContract>
      */
-    public function allGatewayInvoices(array $parameters = []): Collection;
+    public function allGatewayInvoices(array $parameters = []): array;
 
     /**
      * Get invoices for a single gateway.
      *
      * @param  array<string, mixed>  $parameters
-     * @return Collection<int, InvoiceContract>
+     * @return list<InvoiceContract>
      */
-    public function gatewayInvoices(?string $gateway = null, array $parameters = []): Collection;
+    public function gatewayInvoices(?string $gateway = null, array $parameters = []): array;
 
     /**
      * Get the customer billing portal URL for a gateway when supported.
@@ -146,9 +144,9 @@ interface BillableContract
     /**
      * Get all subscriptions across all available gateways.
      *
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    public function allSubscriptions(): Collection;
+    public function allSubscriptions(): array;
 
     /**
      * Find the first matching subscription across all available gateways.

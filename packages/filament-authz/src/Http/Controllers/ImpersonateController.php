@@ -57,7 +57,10 @@ class ImpersonateController
         $backTo = BackToUrlSanitizer::sanitize(request()->header('referer') ?? Filament::getUrl());
         $impersonateManager = app(ImpersonationApi::class);
 
-        if (! $impersonateManager->take($currentUser, $targetUser, $guard, $backTo)) {
+        $fromId = $currentUser->getAuthIdentifier();
+        $toId = $targetUser->getAuthIdentifier();
+
+        if (! ((is_string($fromId) || is_int($fromId)) && (is_string($toId) || is_int($toId)) && $impersonateManager->take($fromId, $toId, $guard, $backTo))) {
             abort(500, 'Unable to start impersonation');
         }
 

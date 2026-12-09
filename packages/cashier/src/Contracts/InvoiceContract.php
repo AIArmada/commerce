@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Contracts;
 
-use Carbon\CarbonInterface;
-use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Contracts\Support\Jsonable;
-use Illuminate\Support\Collection;
+use Carbon\CarbonImmutable;
 
 /**
  * Contract for invoice representations.
  */
-interface InvoiceContract extends Arrayable, Jsonable
+interface InvoiceContract
 {
     public function id(): string;
 
@@ -20,9 +17,9 @@ interface InvoiceContract extends Arrayable, Jsonable
 
     public function number(): ?string;
 
-    public function date(): CarbonInterface;
+    public function date(): CarbonImmutable;
 
-    public function dueDate(): ?CarbonInterface;
+    public function dueDate(): ?CarbonImmutable;
 
     public function status(): string;
 
@@ -52,9 +49,9 @@ interface InvoiceContract extends Arrayable, Jsonable
     /**
      * Get the invoice line items.
      *
-     * @return Collection<int, InvoiceLineItemContract>
+     * @return list<InvoiceLineItemContract>
      */
-    public function items(): Collection;
+    public function items(): array;
 
     public function isPaid(): bool;
 
@@ -76,4 +73,9 @@ interface InvoiceContract extends Arrayable, Jsonable
     public function pdfUrl(): ?string;
 
     public function asGatewayInvoice(): mixed;
+
+    /** @return array<string, mixed> */
+    public function toArray(): array;
+
+    public function toJson(int $options = 0): string;
 }

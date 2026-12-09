@@ -149,7 +149,9 @@ class UserResource extends Resource
         }
 
         if ($record instanceof Authenticatable) {
-            return app(ImpersonationApi::class)->canAccessTarget($record);
+            $recordId = $record->getAuthIdentifier();
+
+            return (is_string($recordId) || is_int($recordId)) && app(ImpersonationApi::class)->canAccessTarget($recordId);
         }
 
         return static::getEloquentQuery()->whereKey($record->getKey())->exists();

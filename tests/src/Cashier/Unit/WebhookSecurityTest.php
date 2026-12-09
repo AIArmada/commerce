@@ -25,7 +25,6 @@ use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Laravel\Cashier\Http\Controllers\WebhookController;
-use Symfony\Component\HttpFoundation\HeaderBag;
 
 uses(CashierTestCase::class);
 
@@ -146,14 +145,14 @@ describe('Webhook signature enforcement', function (): void {
         ))->toThrow(WebhookVerificationException::class);
     });
 
-    it('accepts mixed-case single-value HeaderBag signatures', function (): void {
+    it('accepts mixed-case single-value array signatures', function (): void {
         $raw = '{"id":"evt_test"}';
         $secret = 'whsec_test';
         $signature = stripeSignature($raw, $secret);
 
         $gateway = new StripeGateway(['webhook_secret' => $secret]);
 
-        expect($gateway->verifyWebhookSignature($raw, new HeaderBag(['stripe-signature' => [$signature]])))->toBeTrue()
+        expect($gateway->verifyWebhookSignature($raw, ['stripe-signature' => [$signature]]))->toBeTrue()
             ->and($gateway->verifyWebhookSignature($raw, ['STRIPE-SIGNATURE' => [$signature]]))->toBeTrue();
     });
 
@@ -162,9 +161,9 @@ describe('Webhook signature enforcement', function (): void {
 
         $gateway = new StripeGateway(['webhook_secret' => 'whsec_test']);
 
-        expect($gateway->verifyWebhookSignature($raw, new HeaderBag([
+        expect($gateway->verifyWebhookSignature($raw, [
             'Stripe-Signature' => ['t=1,v1=first', 't=1,v1=second'],
-        ])))->toBeFalse();
+        ]))->toBeFalse();
     });
 
     it('rejects malformed signature values without throwing', function (): void {
@@ -173,7 +172,7 @@ describe('Webhook signature enforcement', function (): void {
         $signature = stripeSignature($raw, $secret);
         $gateway = new StripeGateway(['webhook_secret' => $secret]);
 
-        expect($gateway->verifyWebhookSignature($raw, new HeaderBag(['Stripe-Signature' => '123'])))->toBeFalse()
+        expect($gateway->verifyWebhookSignature($raw, ['Stripe-Signature' => '123']))->toBeFalse()
             ->and($gateway->verifyWebhookSignature($raw, ['Stripe-Signature' => true]))->toBeFalse()
             ->and($gateway->verifyWebhookSignature($raw, ['Stripe-Signature' => ['', $signature]]))->toBeFalse()
             ->and($gateway->verifyWebhookSignature($raw, ['Stripe-Signature' => [$signature, null]]))->toBeFalse()

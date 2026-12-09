@@ -6,9 +6,8 @@ namespace AIArmada\Cashier\Data;
 
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
+use AIArmada\Cashier\Contracts\SubscriptionItemContract;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
-use Illuminate\Support\Collection;
 use LogicException;
 
 /**
@@ -145,22 +144,22 @@ final readonly class SnapshotSubscription implements SubscriptionContract
         return false;
     }
 
-    public function trialEndsAt(): ?CarbonInterface
+    public function trialEndsAt(): ?CarbonImmutable
     {
         return self::fromIso($this->snapshot['trial_ends_at'] ?? null);
     }
 
-    public function endsAt(): ?CarbonInterface
+    public function endsAt(): ?CarbonImmutable
     {
         return self::fromIso($this->snapshot['ends_at'] ?? null);
     }
 
-    public function currentPeriodStart(): ?CarbonInterface
+    public function currentPeriodStart(): ?CarbonImmutable
     {
         return self::fromIso($this->snapshot['current_period_start'] ?? null);
     }
 
-    public function currentPeriodEnd(): ?CarbonInterface
+    public function currentPeriodEnd(): ?CarbonImmutable
     {
         return self::fromIso($this->snapshot['current_period_end'] ?? null);
     }
@@ -172,9 +171,12 @@ final readonly class SnapshotSubscription implements SubscriptionContract
         return is_numeric($quantity) ? (int) $quantity : null;
     }
 
-    public function items(): Collection
+    /**
+     * @return list<SubscriptionItemContract>
+     */
+    public function items(): array
     {
-        return collect();
+        return [];
     }
 
     public function owner(): BillableContract
@@ -243,12 +245,12 @@ final readonly class SnapshotSubscription implements SubscriptionContract
         ];
     }
 
-    public function toJson($options = 0): string
+    public function toJson(int $options = 0): string
     {
         return (string) json_encode($this->toArray(), $options);
     }
 
-    private static function toIso(?CarbonInterface $date): ?string
+    private static function toIso(?CarbonImmutable $date): ?string
     {
         return $date?->toIso8601String();
     }

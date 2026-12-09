@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\Communications\Contracts;
 
 use AIArmada\Communications\Data\CommunicationContextData;
-use Illuminate\Notifications\Notification;
 
 interface CommunicationManager
 {
+    /**
+     * @param  object  $notification  Laravel notification object to dispatch through the managed pipeline.
+     */
     public function notify(
         mixed $notifiable,
-        Notification $notification,
+        object $notification,
         ?CommunicationContextData $context = null,
     ): string;
 }

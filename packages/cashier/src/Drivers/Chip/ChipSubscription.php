@@ -10,9 +10,9 @@ use AIArmada\Cashier\Contracts\SubscriptionItemContract;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 class ChipSubscription implements SubscriptionContract
@@ -105,24 +105,24 @@ class ChipSubscription implements SubscriptionContract
         return $this->subscription->hasIncompletePayment();
     }
 
-    public function trialEndsAt(): ?CarbonInterface
+    public function trialEndsAt(): ?CarbonImmutable
     {
-        return $this->subscription->trial_ends_at;
+        return self::immutable($this->subscription->trial_ends_at);
     }
 
-    public function endsAt(): ?CarbonInterface
+    public function endsAt(): ?CarbonImmutable
     {
-        return $this->subscription->ends_at;
+        return self::immutable($this->subscription->ends_at);
     }
 
-    public function currentPeriodStart(): ?CarbonInterface
+    public function currentPeriodStart(): ?CarbonImmutable
     {
-        return $this->subscription->currentPeriodStart();
+        return self::immutable($this->subscription->currentPeriodStart());
     }
 
-    public function currentPeriodEnd(): ?CarbonInterface
+    public function currentPeriodEnd(): ?CarbonImmutable
     {
-        return $this->subscription->currentPeriodEnd();
+        return self::immutable($this->subscription->currentPeriodEnd());
     }
 
     public function nextBillingAt(): ?CarbonInterface
@@ -133,12 +133,14 @@ class ChipSubscription implements SubscriptionContract
     /**
      * Get the subscription items.
      *
-     * @return Collection<int, SubscriptionItemContract>
+     * @return list<SubscriptionItemContract>
      */
-    public function items(): Collection
+    public function items(): array
     {
-        /** @var Collection<int, SubscriptionItemContract> $items */
-        $items = $this->subscription->items->map(fn ($item) => new ChipSubscriptionItem($item));
+        $items = $this->subscription->items
+            ->map(fn ($item) => new ChipSubscriptionItem($item))
+            ->values()
+            ->all();
 
         return $items;
     }
@@ -296,8 +298,13 @@ class ChipSubscription implements SubscriptionContract
         ];
     }
 
-    public function toJson($options = 0): string
+    public function toJson(int $options = 0): string
     {
         return json_encode($this->toArray(), $options | JSON_THROW_ON_ERROR);
+    }
+
+    private static function immutable(mixed $date): ?CarbonImmutable
+    {
+        return $date instanceof CarbonInterface ? CarbonImmutable::createFromInterface($date) : null;
     }
 }

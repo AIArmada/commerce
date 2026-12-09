@@ -17,8 +17,6 @@ use AIArmada\Commerce\Tests\Cashier\Fixtures\OwnerScopedBillableUser;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\Tenant;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use Illuminate\Support\Collection;
-use Symfony\Component\HttpFoundation\HeaderBag;
 
 uses(CashierTestCase::class);
 
@@ -32,12 +30,12 @@ class TestableGateway extends AbstractGateway
         return 'testable';
     }
 
-    public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool
+    public function verifyWebhookSignature(string $payload, array $headers): bool
     {
         return true;
     }
 
-    public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed
+    public function handleWebhook(string $payload, array $headers = []): mixed
     {
         return ['handled' => true];
     }
@@ -77,19 +75,19 @@ class TestableGateway extends AbstractGateway
         return null;
     }
 
-    public function subscriptions(BillableContract $billable, ?int $limit = null): Collection
+    public function subscriptions(BillableContract $billable, ?int $limit = null): array
     {
-        return collect();
+        return [];
     }
 
-    public function invoices(BillableContract $billable, bool | array $parameters = false): Collection
+    public function invoices(BillableContract $billable, bool | array $parameters = false): array
     {
-        return collect();
+        return [];
     }
 
-    public function paymentMethods(BillableContract $billable, ?string $type = null): Collection
+    public function paymentMethods(BillableContract $billable, ?string $type = null): array
     {
-        return collect();
+        return [];
     }
 
     public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract

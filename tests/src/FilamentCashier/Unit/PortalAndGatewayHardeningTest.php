@@ -163,7 +163,7 @@ it('restricts invoice access checks to the owning user', function (): void {
 it('passes the bounded lookahead to the gateway for portal subscription queries', function (): void {
     $user = createPortalUser('subscription-lookahead@example.com');
     $gateway = Mockery::mock(GatewayContract::class);
-    $gateway->shouldReceive('subscriptions')->once()->with($user, 201)->andReturn(collect());
+    $gateway->shouldReceive('subscriptions')->once()->with($user, 201)->andReturn([]);
 
     $manager = app(GatewayManager::class);
     $manager->forgetDrivers();
@@ -219,7 +219,7 @@ it('does not request an invoice lookahead beyond the portal maximum', function (
     Auth::guard()->setUser($user);
 
     $gateway = Mockery::mock(GatewayContract::class);
-    $gateway->shouldReceive('invoices')->once()->with($user, ['limit' => 200])->andReturn(collect());
+    $gateway->shouldReceive('invoices')->once()->with($user, ['limit' => 200])->andReturn([]);
 
     $manager = app(GatewayManager::class);
     $manager->forgetDrivers();

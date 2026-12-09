@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Contracts;
 
-use Illuminate\Support\Collection;
-use Symfony\Component\HttpFoundation\HeaderBag;
-
 /**
  * Contract for payment gateway implementations.
  *
@@ -76,17 +73,17 @@ interface GatewayContract
     /**
      * Get all subscriptions for a billable entity.
      *
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    public function subscriptions(BillableContract $billable, ?int $limit = null): Collection;
+    public function subscriptions(BillableContract $billable, ?int $limit = null): array;
 
     /**
      * Get payment methods for a billable entity.
      *
      * @param  string|null  $type  Filter by payment method type (e.g., 'card')
-     * @return Collection<int, PaymentMethodContract>
+     * @return list<PaymentMethodContract>
      */
-    public function paymentMethods(BillableContract $billable, ?string $type = null): Collection;
+    public function paymentMethods(BillableContract $billable, ?string $type = null): array;
 
     public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract;
 
@@ -127,9 +124,9 @@ interface GatewayContract
      * Get invoices for a billable entity.
      *
      * @param  bool|array<string, mixed>  $parameters  Either includePending bool or parameters array
-     * @return Collection<int, InvoiceContract>
+     * @return list<InvoiceContract>
      */
-    public function invoices(BillableContract $billable, bool | array $parameters = false): Collection;
+    public function invoices(BillableContract $billable, bool | array $parameters = false): array;
 
     public function findInvoice(BillableContract $billable, string $invoiceId): ?InvoiceContract;
 
@@ -139,16 +136,16 @@ interface GatewayContract
      * The raw request body is mandatory. Implementations must verify the
      * signature against it before decoding or dispatching anything.
      *
-     * @param  array<string, mixed>|HeaderBag  $headers
+     * @param  array<string, mixed>  $headers
      */
-    public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed;
+    public function handleWebhook(string $payload, array $headers = []): mixed;
 
     /**
      * Verify a webhook signature.
      *
-     * @param  array<string, mixed>|HeaderBag  $headers
+     * @param  array<string, mixed>  $headers
      */
-    public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool;
+    public function verifyWebhookSignature(string $payload, array $headers): bool;
 
     public function webhookSecret(): ?string;
 

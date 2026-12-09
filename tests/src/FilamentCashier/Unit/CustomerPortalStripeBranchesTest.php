@@ -11,6 +11,7 @@ use AIArmada\FilamentCashier\CustomerPortal\Pages\ManagePaymentMethods;
 use AIArmada\FilamentCashier\CustomerPortal\Pages\ViewInvoices;
 use AIArmada\FilamentCashier\CustomerPortal\Widgets\PaymentMethodsPreviewWidget;
 use AIArmada\FilamentCashier\CustomerPortal\Widgets\RecentInvoicesWidget;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Auth\User as AuthenticatableUser;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -149,14 +150,14 @@ it('sorts customer portal invoices from the gateway contract by actual date desc
         $invoice->shouldReceive('gateway')->andReturn('stripe');
         $invoice->shouldReceive('number')->andReturn($id);
         $invoice->shouldReceive('total')->andReturn('$10.00');
-        $invoice->shouldReceive('date')->andReturn(Carbon::parse($date));
+        $invoice->shouldReceive('date')->andReturn(CarbonImmutable::parse($date));
         $invoice->shouldReceive('status')->andReturn('paid');
         $invoice->shouldReceive('pdfUrl')->andReturn(null);
         $invoice->shouldReceive('hostedUrl')->andReturn(null);
     }
 
     $gateway = Mockery::mock(GatewayContract::class);
-    $gateway->shouldReceive('invoices')->once()->with($user, ['limit' => 51])->andReturn(collect([$old, $new]));
+    $gateway->shouldReceive('invoices')->once()->with($user, ['limit' => 51])->andReturn([$old, $new]);
     Cashier::shouldReceive('supportedGateways')->andReturn(['stripe']);
     Cashier::shouldReceive('gateway')->once()->with('stripe')->andReturn($gateway);
 

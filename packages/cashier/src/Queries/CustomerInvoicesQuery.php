@@ -31,7 +31,7 @@ final class CustomerInvoicesQuery
         foreach (app(GatewayDetector::class)->availableGateways() as $gateway) {
             try {
                 $records = Cashier::gateway($gateway)->invoices($user, ['limit' => $limit]);
-                $invoices = $invoices->merge($records->take($limit));
+                $invoices = $invoices->merge(collect($records)->take($limit));
             } catch (Throwable $e) {
                 Log::debug('Failed to retrieve customer invoices.', ['gateway' => $gateway, 'exception' => $e::class]);
             }

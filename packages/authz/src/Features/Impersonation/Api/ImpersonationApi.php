@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Impersonation\Api;
 
-use Illuminate\Contracts\Auth\Authenticatable;
-
 interface ImpersonationApi
 {
     public function isImpersonating(): bool;
@@ -18,9 +16,9 @@ interface ImpersonationApi
 
     public function getBackTo(): ?string;
 
-    public function getImpersonator(): ?Authenticatable;
+    public function getImpersonator(): ?string;
 
-    public function take(Authenticatable $from, Authenticatable $to, ?string $guardName = null, ?string $backTo = null): bool;
+    public function take(string | int $fromId, string | int $toId, ?string $guardName = null, ?string $backTo = null): bool;
 
     public function leave(): bool;
 
@@ -28,5 +26,5 @@ interface ImpersonationApi
 
     public function getCurrentAuthGuardName(): ?string;
 
-    public function canAccessTarget(Authenticatable $target): bool;
+    public function canAccessTarget(string | int $targetId): bool;
 }

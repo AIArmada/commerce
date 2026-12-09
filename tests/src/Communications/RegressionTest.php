@@ -480,6 +480,13 @@ test('duplicate idempotency keys are rejected atomically', function (): void {
         ->toThrow(RuntimeException::class, 'Duplicate communication detected');
 });
 
+test('notify rejects objects that are not Laravel notifications', function (): void {
+    $manager = app(CommunicationManager::class);
+
+    expect(fn () => $manager->notify(new RepairQueueNotifiable, new stdClass))
+        ->toThrow(InvalidArgumentException::class, 'Laravel notification object');
+});
+
 test('managed idempotency keys are isolated by tenant and global scope', function (): void {
     Config::set('communications.owner.enabled', true);
     Config::set('communications.owner.auto_assign_on_create', true);

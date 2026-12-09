@@ -10,7 +10,7 @@ use AIArmada\Chip\Contracts\PurchaseStatus;
 use AIArmada\Chip\Data\ProductData;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use Carbon\CarbonInterface;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 class ChipInvoice implements InvoiceContract
@@ -34,14 +34,16 @@ class ChipInvoice implements InvoiceContract
         return $this->purchase->purchase->notes ?? $this->purchase->notes ?? $this->purchase->id;
     }
 
-    public function date(): CarbonInterface
+    public function date(): CarbonImmutable
     {
-        return $this->purchase->getCreatedAt();
+        return CarbonImmutable::createFromInterface($this->purchase->getCreatedAt());
     }
 
-    public function dueDate(): ?CarbonInterface
+    public function dueDate(): ?CarbonImmutable
     {
-        return $this->purchase->getDueDate();
+        $dueDate = $this->purchase->getDueDate();
+
+        return $dueDate === null ? null : CarbonImmutable::createFromInterface($dueDate);
     }
 
     public function status(): string
@@ -93,9 +95,9 @@ class ChipInvoice implements InvoiceContract
     /**
      * Get the invoice line items.
      *
-     * @return Collection<int, InvoiceLineItemContract>
+     * @return list<InvoiceLineItemContract>
      */
-    public function items(): Collection
+    public function items(): array
     {
         $products = $this->purchase->purchase->products;
 
@@ -106,7 +108,7 @@ class ChipInvoice implements InvoiceContract
             });
 
         /** @var Collection<int, InvoiceLineItemContract> $items */
-        return $items;
+        return $items->all();
     }
 
     public function isPaid(): bool
@@ -202,7 +204,7 @@ class ChipInvoice implements InvoiceContract
         ];
     }
 
-    public function toJson($options = 0): string
+    public function toJson(int $options = 0): string
     {
         return json_encode($this->toArray(), $options | JSON_THROW_ON_ERROR);
     }

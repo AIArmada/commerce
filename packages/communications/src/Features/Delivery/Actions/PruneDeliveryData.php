@@ -7,14 +7,14 @@ namespace AIArmada\Communications\Features\Delivery\Actions;
 use AIArmada\Communications\Features\Delivery\Api\DeliveryRetention;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationEvent;
-use DateTimeInterface;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 final readonly class PruneDeliveryData implements DeliveryRetention
 {
-    public function prune(DateTimeInterface $before, bool $dryRun): array
+    public function prune(CarbonImmutable $before, bool $dryRun): array
     {
         $attempts = CommunicationAttempt::query()->where('created_at', '<', $before);
         $events = CommunicationEvent::query()->where('created_at', '<', $before);

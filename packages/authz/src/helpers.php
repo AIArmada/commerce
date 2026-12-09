@@ -76,12 +76,18 @@ if (! function_exists('AIArmada\Authz\can_be_impersonated')) {
             return false;
         }
 
-        return app(ImpersonationApi::class)->canAccessTarget($user);
+        $userId = $user->getAuthIdentifier();
+
+        if (! is_string($userId) && ! is_int($userId)) {
+            return false;
+        }
+
+        return app(ImpersonationApi::class)->canAccessTarget($userId);
     }
 }
 
 if (! function_exists('AIArmada\Authz\get_impersonator')) {
-    function get_impersonator(): ?Authenticatable
+    function get_impersonator(): ?string
     {
         if (! app()->bound(ImpersonationApi::class)) {
             return null;

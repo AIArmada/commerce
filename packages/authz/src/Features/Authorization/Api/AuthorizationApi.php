@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Authz\Features\Authorization\Api;
 
 use Closure;
-use Illuminate\Contracts\Auth\Access\Authorizable;
 
 interface AuthorizationApi
 {
@@ -18,11 +17,20 @@ interface AuthorizationApi
 
     public function resolveScopeId(mixed $scope): string | int | null;
 
-    public function withScope(mixed $scope, callable $callback, ?Authorizable $user = null): mixed;
+    /**
+     * @param  object|null  $user  Authorizable user object whose cached permission state resets around the callback.
+     */
+    public function withScope(mixed $scope, callable $callback, ?object $user = null): mixed;
 
-    public function userCanInScope(Authorizable $user, string $ability, mixed $scope): bool;
+    /**
+     * @param  object  $user  Authorizable user object checked against the ability.
+     */
+    public function userCanInScope(object $user, string $ability, mixed $scope): bool;
 
-    public function userHasPermissionAcrossScopes(Authorizable $user, string $ability): bool;
+    /**
+     * @param  object  $user  Authorizable user object checked against the ability.
+     */
+    public function userHasPermissionAcrossScopes(object $user, string $ability): bool;
 
     public function clearCache(): void;
 }

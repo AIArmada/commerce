@@ -179,7 +179,7 @@ final readonly class SnapshotPayment implements PaymentContract
         ];
     }
 
-    public function toJson($options = 0): string
+    public function toJson(int $options = 0): string
     {
         return (string) json_encode($this->toArray(), $options);
     }

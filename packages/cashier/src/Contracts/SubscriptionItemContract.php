@@ -4,17 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Contracts;
 
-use Illuminate\Contracts\Support\Arrayable;
-
 /**
  * Contract for subscription item wrappers.
  *
  * This contract defines the interface for subscription item wrappers that adapt
  * underlying gateway subscription items to a unified interface.
- *
- * @extends Arrayable<string, mixed>
  */
-interface SubscriptionItemContract extends Arrayable
+interface SubscriptionItemContract
 {
     /**
      * Get the item's local ID.
@@ -45,4 +41,7 @@ interface SubscriptionItemContract extends Arrayable
     public function swap(string $price, array $options = []): static;
 
     public function asGatewayItem(): mixed;
+
+    /** @return array<string, mixed> */
+    public function toArray(): array;
 }

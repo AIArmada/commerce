@@ -9,7 +9,7 @@ use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Features\Delivery\Api\ScheduledDeliveryLifecycle;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
-use DateTimeInterface;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use RuntimeException;
 
@@ -17,7 +17,7 @@ final readonly class ManageScheduledDeliveries implements ScheduledDeliveryLifec
 {
     public function __construct(private TransitionDeliveryAction $transitions) {}
 
-    public function queueDue(string $communicationId, DateTimeInterface $now): void
+    public function queueDue(string $communicationId, CarbonImmutable $now): void
     {
         (new Communication)->getConnection()->transaction(function () use ($communicationId, $now): void {
             $communication = $this->lockActiveCommunication($communicationId);
@@ -74,7 +74,7 @@ final readonly class ManageScheduledDeliveries implements ScheduledDeliveryLifec
         return $transitioned;
     }
 
-    public function cancel(string $communicationId, DateTimeInterface $now): void
+    public function cancel(string $communicationId, CarbonImmutable $now): void
     {
         $connection = (new Communication)->getConnection();
 

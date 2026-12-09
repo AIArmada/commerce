@@ -27,12 +27,10 @@ use Akaunting\Money\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Collection;
 use Laravel\Cashier\Concerns\ManagesInvoices as StripeManagesInvoices;
 use Laravel\Cashier\Concerns\ManagesPaymentMethods as StripeManagesPaymentMethods;
 use Laravel\Cashier\Concerns\ManagesSubscriptions as StripeManagesSubscriptions;
 use RuntimeException;
-use Symfony\Component\HttpFoundation\HeaderBag;
 
 abstract class AbstractGateway implements GatewayContract
 {
@@ -72,14 +70,14 @@ abstract class AbstractGateway implements GatewayContract
     abstract public function name(): string;
 
     /**
-     * @param  array<string, mixed>|HeaderBag  $headers
+     * @param  array<string, mixed>  $headers
      */
-    abstract public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool;
+    abstract public function verifyWebhookSignature(string $payload, array $headers): bool;
 
     /**
-     * @param  array<string, mixed>|HeaderBag  $headers
+     * @param  array<string, mixed>  $headers
      */
-    abstract public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed;
+    abstract public function handleWebhook(string $payload, array $headers = []): mixed;
 
     abstract public function subscription(BillableContract $billable, string $type, string | array $prices = []): SubscriptionBuilderContract;
 
@@ -96,21 +94,21 @@ abstract class AbstractGateway implements GatewayContract
     abstract public function retrieveInvoice(string $invoiceId): ?InvoiceContract;
 
     /**
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    abstract public function subscriptions(BillableContract $billable, ?int $limit = null): Collection;
+    abstract public function subscriptions(BillableContract $billable, ?int $limit = null): array;
 
     /**
      * @param  bool|array<string, mixed>  $parameters  Either includePending bool or parameters array
-     * @return Collection<int, InvoiceContract>
+     * @return list<InvoiceContract>
      */
-    abstract public function invoices(BillableContract $billable, bool | array $parameters = false): Collection;
+    abstract public function invoices(BillableContract $billable, bool | array $parameters = false): array;
 
     /**
      * @param  string|null  $type  Filter by payment method type (e.g., 'card')
-     * @return Collection<int, PaymentMethodContract>
+     * @return list<PaymentMethodContract>
      */
-    abstract public function paymentMethods(BillableContract $billable, ?string $type = null): Collection;
+    abstract public function paymentMethods(BillableContract $billable, ?string $type = null): array;
 
     abstract public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract;
 

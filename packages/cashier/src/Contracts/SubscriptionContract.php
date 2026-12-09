@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Contracts;
 
-use Carbon\CarbonInterface;
-use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Contracts\Support\Jsonable;
-use Illuminate\Support\Collection;
+use Carbon\CarbonImmutable;
 
 /**
  * Contract for subscription wrappers.
@@ -15,10 +12,8 @@ use Illuminate\Support\Collection;
  * This contract defines the interface for subscription wrappers that adapt
  * underlying gateway subscriptions (Laravel Cashier, CashierChip) to a
  * unified interface.
- *
- * @extends Arrayable<string, mixed>
  */
-interface SubscriptionContract extends Arrayable, Jsonable
+interface SubscriptionContract
 {
     /**
      * Get the subscription ID (local database ID).
@@ -61,22 +56,22 @@ interface SubscriptionContract extends Arrayable, Jsonable
 
     public function hasPrice(string $price): bool;
 
-    public function trialEndsAt(): ?CarbonInterface;
+    public function trialEndsAt(): ?CarbonImmutable;
 
-    public function endsAt(): ?CarbonInterface;
+    public function endsAt(): ?CarbonImmutable;
 
-    public function currentPeriodStart(): ?CarbonInterface;
+    public function currentPeriodStart(): ?CarbonImmutable;
 
-    public function currentPeriodEnd(): ?CarbonInterface;
+    public function currentPeriodEnd(): ?CarbonImmutable;
 
     public function quantity(): ?int;
 
     /**
      * Get the subscription items.
      *
-     * @return Collection<int, SubscriptionItemContract>
+     * @return list<SubscriptionItemContract>
      */
-    public function items(): Collection;
+    public function items(): array;
 
     public function owner(): BillableContract;
 
@@ -106,4 +101,9 @@ interface SubscriptionContract extends Arrayable, Jsonable
     public function decrementQuantity(int $count = 1, ?string $price = null): static;
 
     public function asGatewaySubscription(): mixed;
+
+    /** @return array<string, mixed> */
+    public function toArray(): array;
+
+    public function toJson(int $options = 0): string;
 }

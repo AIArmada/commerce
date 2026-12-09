@@ -8,6 +8,7 @@ use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Contracts\SubscriptionItemContract;
 use AIArmada\Cashier\Support\ActionGuard;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
@@ -103,36 +104,36 @@ class StripeSubscription implements SubscriptionContract
         return $this->subscription->hasIncompletePayment();
     }
 
-    public function trialEndsAt(): ?CarbonInterface
+    public function trialEndsAt(): ?CarbonImmutable
     {
         $trialEndsAt = $this->subscription->getAttribute('trial_ends_at');
 
-        return $trialEndsAt instanceof CarbonInterface ? $trialEndsAt : null;
+        return $trialEndsAt instanceof CarbonInterface ? CarbonImmutable::createFromInterface($trialEndsAt) : null;
     }
 
-    public function endsAt(): ?CarbonInterface
+    public function endsAt(): ?CarbonImmutable
     {
         $endsAt = $this->subscription->getAttribute('ends_at');
 
-        return $endsAt instanceof CarbonInterface ? $endsAt : null;
+        return $endsAt instanceof CarbonInterface ? CarbonImmutable::createFromInterface($endsAt) : null;
     }
 
-    public function currentPeriodStart(): ?CarbonInterface
+    public function currentPeriodStart(): ?CarbonImmutable
     {
-        return $this->subscription->currentPeriodStart();
+        return self::immutable($this->subscription->currentPeriodStart());
     }
 
-    public function currentPeriodEnd(): ?CarbonInterface
+    public function currentPeriodEnd(): ?CarbonImmutable
     {
-        return $this->subscription->currentPeriodEnd();
+        return self::immutable($this->subscription->currentPeriodEnd());
     }
 
     /**
      * Get the subscription items.
      *
-     * @return Collection<int, SubscriptionItemContract>
+     * @return list<SubscriptionItemContract>
      */
-    public function items(): Collection
+    public function items(): array
     {
         $items = $this->subscription->items
             ->filter(fn ($item) => $item instanceof SubscriptionItem)
@@ -140,7 +141,7 @@ class StripeSubscription implements SubscriptionContract
             ->values();
 
         /** @var Collection<int, SubscriptionItemContract> $items */
-        return $items;
+        return $items->all();
     }
 
     public function owner(): BillableContract
@@ -270,8 +271,13 @@ class StripeSubscription implements SubscriptionContract
         ];
     }
 
-    public function toJson($options = 0): string
+    public function toJson(int $options = 0): string
     {
         return json_encode($this->toArray(), $options | JSON_THROW_ON_ERROR);
+    }
+
+    private static function immutable(mixed $date): ?CarbonImmutable
+    {
+        return $date instanceof CarbonInterface ? CarbonImmutable::createFromInterface($date) : null;
     }
 }

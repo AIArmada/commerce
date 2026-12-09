@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Contracts;
 
-use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Contracts\Support\Jsonable;
-
 /**
  * Contract for payment method representations.
  *
  * @property-read string $id The payment method ID (via id() method)
  */
-interface PaymentMethodContract extends Arrayable, Jsonable
+interface PaymentMethodContract
 {
     public function id(): string;
 
@@ -43,4 +40,9 @@ interface PaymentMethodContract extends Arrayable, Jsonable
     public function owner(): mixed;
 
     public function asGatewayPaymentMethod(): mixed;
+
+    /** @return array<string, mixed> */
+    public function toArray(): array;
+
+    public function toJson(int $options = 0): string;
 }

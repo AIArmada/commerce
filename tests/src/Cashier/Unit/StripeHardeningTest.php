@@ -336,7 +336,7 @@ it('filters listed stripe payment methods to the canonical customer attachment',
     $methods = app(StripeGateway::class)->paymentMethods($billable);
 
     expect($methods)->toHaveCount(1)
-        ->and($methods->first()?->id())->toBe('pm_listed_ok');
+        ->and(($methods[0] ?? null)?->id())->toBe('pm_listed_ok');
 });
 
 it('fails closed before stripe transport when a frozen customer belongs to another owner', function (): void {

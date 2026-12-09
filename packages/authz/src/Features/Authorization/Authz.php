@@ -16,7 +16,6 @@ use AIArmada\Authz\Support\UserWildcardPermissions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use Closure;
-use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
@@ -85,7 +84,7 @@ class Authz implements AuthorizationApi
      *
      * @throws ScopeResolutionException when a non-null scope cannot resolve.
      */
-    public function withScope(mixed $scope, callable $callback, ?Authorizable $user = null): mixed
+    public function withScope(mixed $scope, callable $callback, ?object $user = null): mixed
     {
         return match ($this->teamResolverMode()) {
             'owner-context' => $this->runWithOwnerContextScope($this->resolveOwnerContextScope($scope), $callback, $user),
@@ -94,8 +93,12 @@ class Authz implements AuthorizationApi
         };
     }
 
-    public function userCanInScope(Authorizable $user, string $ability, mixed $scope): bool
+    public function userCanInScope(object $user, string $ability, mixed $scope): bool
     {
+        if (! method_exists($user, 'can')) {
+            throw new InvalidArgumentException('User must be an authorizable object exposing can().');
+        }
+
         $mode = $this->teamResolverMode();
 
         if ($mode === 'owner-context') {
@@ -137,8 +140,12 @@ class Authz implements AuthorizationApi
         return $result;
     }
 
-    public function userHasPermissionAcrossScopes(Authorizable $user, string $ability): bool
+    public function userHasPermissionAcrossScopes(object $user, string $ability): bool
     {
+        if (! method_exists($user, 'can')) {
+            throw new InvalidArgumentException('User must be an authorizable object exposing can().');
+        }
+
         return (bool) $this->withoutTeams(fn (): bool => $user->can($ability), $user);
     }
 
@@ -150,7 +157,7 @@ class Authz implements AuthorizationApi
         $this->resetScopeState();
     }
 
-    protected function runWithAuthzScope(string | int | null $scopeId, callable $callback, ?Authorizable $user): mixed
+    protected function runWithAuthzScope(string | int | null $scopeId, callable $callback, ?object $user): mixed
     {
         $this->resetScopeState($user);
 
@@ -161,7 +168,7 @@ class Authz implements AuthorizationApi
         }
     }
 
-    protected function runWithOwnerContextScope(?Model $owner, callable $callback, ?Authorizable $user): mixed
+    protected function runWithOwnerContextScope(?Model $owner, callable $callback, ?object $user): mixed
     {
         $this->resetScopeState($user);
 
@@ -172,7 +179,7 @@ class Authz implements AuthorizationApi
         }
     }
 
-    protected function runWithGenericTeamResolver(string | int | null $teamId, callable $callback, ?Authorizable $user): mixed
+    protected function runWithGenericTeamResolver(string | int | null $teamId, callable $callback, ?object $user): mixed
     {
         $restore = $this->applyGenericTeamScope($teamId, $user);
 
@@ -209,7 +216,7 @@ class Authz implements AuthorizationApi
      * @throws ScopeResolutionException when the resolver cannot honor the team.
      * @throws ScopeRestorationException when a failed switch cannot be rolled back.
      */
-    protected function applyGenericTeamScope(string | int | null $teamId, ?Authorizable $user): Closure
+    protected function applyGenericTeamScope(string | int | null $teamId, ?object $user): Closure
     {
         $this->resetScopeState($user);
 
@@ -385,7 +392,7 @@ class Authz implements AuthorizationApi
         return 'generic';
     }
 
-    protected function resetScopeState(?Authorizable $user = null): void
+    protected function resetScopeState(?object $user = null): void
     {
         $authUser = $user ?? Auth::user();
 
@@ -394,7 +401,7 @@ class Authz implements AuthorizationApi
         }
     }
 
-    protected function withoutTeams(callable $callback, ?Authorizable $user = null): mixed
+    protected function withoutTeams(callable $callback, ?object $user = null): mixed
     {
         $registrar = app(PermissionRegistrar::class);
         $teams = $registrar->teams;

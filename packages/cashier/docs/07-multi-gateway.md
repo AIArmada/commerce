@@ -119,11 +119,15 @@ $chipSubscriptions = $user->gatewaySubscriptions('chip');
 $streaming = $user->findSubscription('streaming');
 $gymOnChip = $user->gatewaySubscription('gym', 'chip');
 
-$activeStripe = $user->gatewaySubscriptions('stripe')
-    ->filter(fn ($subscription) => $subscription->active());
+$activeStripe = array_filter(
+    $user->gatewaySubscriptions('stripe'),
+    fn ($subscription) => $subscription->active(),
+);
 
-$canceledChip = $user->gatewaySubscriptions('chip')
-    ->filter(fn ($subscription) => $subscription->canceled());
+$canceledChip = array_filter(
+    $user->gatewaySubscriptions('chip'),
+    fn ($subscription) => $subscription->canceled(),
+);
 ```
 
 ### Checking Status

@@ -11,9 +11,7 @@ use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
 use Closure;
-use DateTimeInterface;
 use Laravel\Cashier\SubscriptionBuilder;
 
 class StripeSubscriptionBuilder implements SubscriptionBuilderContract
@@ -39,7 +37,7 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
      */
     protected array $metadata = [];
 
-    protected ?CarbonInterface $trialEnd = null;
+    protected ?CarbonImmutable $trialEnd = null;
 
     /**
      * Create a new Stripe subscription builder.
@@ -94,7 +92,7 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    public function trialUntil(CarbonInterface $trialUntil): self
+    public function trialUntil(CarbonImmutable $trialUntil): self
     {
         $this->builder->trialUntil($trialUntil);
         $this->trialEnd = $trialUntil;
@@ -135,12 +133,8 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this->billingInterval('day', $count);
     }
 
-    public function anchorBillingCycleOn(DateTimeInterface | CarbonInterface $date): self
+    public function anchorBillingCycleOn(CarbonImmutable $date): self
     {
-        if (! $date instanceof CarbonInterface) {
-            $date = CarbonImmutable::instance($date);
-        }
-
         $this->builder->anchorBillingCycleOn($date);
 
         return $this;
@@ -259,7 +253,7 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this->items;
     }
 
-    public function getTrialEnd(): ?CarbonInterface
+    public function getTrialEnd(): ?CarbonImmutable
     {
         return $this->trialEnd;
     }

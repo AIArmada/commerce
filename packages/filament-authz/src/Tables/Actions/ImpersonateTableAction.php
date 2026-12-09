@@ -96,7 +96,9 @@ class ImpersonateTableAction extends Action
             return false;
         }
 
-        return $manager->canAccessTarget($record);
+        $recordId = $record->getAuthIdentifier();
+
+        return (is_string($recordId) || is_int($recordId)) && $manager->canAccessTarget($recordId);
     }
 
     private function isActorAuthorizedToImpersonate(Authenticatable $actor): bool
@@ -128,7 +130,9 @@ class ImpersonateTableAction extends Action
             return false;
         }
 
-        if (! $manager->canAccessTarget($record)) {
+        $targetId = $record->getAuthIdentifier();
+
+        if (! ((is_string($targetId) || is_int($targetId)) && $manager->canAccessTarget($targetId))) {
             return false;
         }
 
@@ -149,7 +153,12 @@ class ImpersonateTableAction extends Action
 
         $backTo = request()->header('referer') ?? Filament::getUrl();
 
-        $success = $manager->take($currentUser, $record, $guard, $backTo);
+        $fromId = $currentUser->getAuthIdentifier();
+        $toId = $record->getAuthIdentifier();
+
+        $success = (is_string($fromId) || is_int($fromId)) && (is_string($toId) || is_int($toId))
+            ? $manager->take($fromId, $toId, $guard, $backTo)
+            : false;
 
         if ($success) {
             $sanitizedRedirectTo = $this->sanitizeRedirectPath($redirectTo);

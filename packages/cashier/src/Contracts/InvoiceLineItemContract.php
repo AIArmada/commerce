@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Contracts;
 
-use Illuminate\Contracts\Support\Arrayable;
-
 /**
  * Contract for invoice line items.
  */
-interface InvoiceLineItemContract extends Arrayable
+interface InvoiceLineItemContract
 {
     public function id(): string;
 
@@ -36,4 +34,7 @@ interface InvoiceLineItemContract extends Arrayable
     public function isProration(): bool;
 
     public function priceId(): ?string;
+
+    /** @return array<string, mixed> */
+    public function toArray(): array;
 }

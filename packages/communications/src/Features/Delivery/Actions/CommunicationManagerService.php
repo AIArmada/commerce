@@ -13,6 +13,7 @@ use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use AIArmada\Communications\Models\Communication;
 use AIArmada\Communications\Support\EventReferenceNormalizer;
 use Illuminate\Notifications\Notification;
+use InvalidArgumentException;
 use RuntimeException;
 use stdClass;
 use Throwable;
@@ -28,9 +29,13 @@ final readonly class CommunicationManagerService implements CommunicationManager
 
     public function notify(
         mixed $notifiable,
-        Notification $notification,
+        object $notification,
         ?CommunicationContextData $context = null,
     ): string {
+        if (! $notification instanceof Notification) {
+            throw new InvalidArgumentException('Notification must be a Laravel notification object.');
+        }
+
         $context ??= new CommunicationContextData;
         $idempotencyKey = $context->normalizedIdempotencyKey();
         $eventReference = $context->subjectType !== null || $context->subjectId !== null

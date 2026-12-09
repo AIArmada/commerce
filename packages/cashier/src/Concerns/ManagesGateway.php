@@ -14,7 +14,6 @@ use AIArmada\Cashier\Contracts\PaymentMethodContract;
 use AIArmada\Cashier\Contracts\SubscriptionBuilderContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Facades\Cashier;
-use Illuminate\Support\Collection;
 
 trait ManagesGateway
 {
@@ -137,16 +136,14 @@ trait ManagesGateway
     /**
      * Get all subscriptions across all gateways.
      *
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    public function allGatewaySubscriptions(): Collection
+    public function allGatewaySubscriptions(): array
     {
-        $subscriptions = collect();
+        $subscriptions = [];
 
         foreach (Cashier::supportedGateways() as $gateway) {
-            $subscriptions = $subscriptions->merge(
-                $this->gateway($gateway)->subscriptions($this)
-            );
+            $subscriptions = [...$subscriptions, ...$this->gateway($gateway)->subscriptions($this)];
         }
 
         return $subscriptions;
@@ -155,17 +152,22 @@ trait ManagesGateway
     /**
      * Get subscriptions for a specific gateway.
      *
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    public function gatewaySubscriptions(?string $gateway = null): Collection
+    public function gatewaySubscriptions(?string $gateway = null): array
     {
         return $this->gateway($gateway)->subscriptions($this);
     }
 
     public function gatewaySubscription(string $type, ?string $gateway = null): ?SubscriptionContract
     {
-        return $this->gatewaySubscriptions($gateway)
-            ->first(fn (SubscriptionContract $sub) => $sub->type() === $type);
+        foreach ($this->gatewaySubscriptions($gateway) as $subscription) {
+            if ($subscription->type() === $type) {
+                return $subscription;
+            }
+        }
+
+        return null;
     }
 
     public function subscribedViaGateway(string $type = 'default', ?string $price = null, ?string $gateway = null): bool
@@ -182,16 +184,14 @@ trait ManagesGateway
     /**
      * Get all payment methods across all gateways.
      *
-     * @return Collection<int, PaymentMethodContract>
+     * @return list<PaymentMethodContract>
      */
-    public function allGatewayPaymentMethods(): Collection
+    public function allGatewayPaymentMethods(): array
     {
-        $methods = collect();
+        $methods = [];
 
         foreach (Cashier::supportedGateways() as $gateway) {
-            $methods = $methods->merge(
-                $this->gateway($gateway)->paymentMethods($this)
-            );
+            $methods = [...$methods, ...$this->gateway($gateway)->paymentMethods($this)];
         }
 
         return $methods;
@@ -200,9 +200,9 @@ trait ManagesGateway
     /**
      * Get payment methods for a specific gateway.
      *
-     * @return Collection<int, PaymentMethodContract>
+     * @return list<PaymentMethodContract>
      */
-    public function gatewayPaymentMethods(?string $gateway = null, ?string $type = null): Collection
+    public function gatewayPaymentMethods(?string $gateway = null, ?string $type = null): array
     {
         return $this->gateway($gateway)->paymentMethods($this, $type);
     }
@@ -226,16 +226,14 @@ trait ManagesGateway
      * Get all invoices across all gateways.
      *
      * @param  array<string, mixed>  $parameters
-     * @return Collection<int, InvoiceContract>
+     * @return list<InvoiceContract>
      */
-    public function allGatewayInvoices(array $parameters = []): Collection
+    public function allGatewayInvoices(array $parameters = []): array
     {
-        $invoices = collect();
+        $invoices = [];
 
         foreach (Cashier::supportedGateways() as $gateway) {
-            $invoices = $invoices->merge(
-                $this->gateway($gateway)->invoices($this, $parameters)
-            );
+            $invoices = [...$invoices, ...$this->gateway($gateway)->invoices($this, $parameters)];
         }
 
         return $invoices;
@@ -245,9 +243,9 @@ trait ManagesGateway
      * Get invoices for a specific gateway.
      *
      * @param  array<string, mixed>  $parameters
-     * @return Collection<int, InvoiceContract>
+     * @return list<InvoiceContract>
      */
-    public function gatewayInvoices(?string $gateway = null, array $parameters = []): Collection
+    public function gatewayInvoices(?string $gateway = null, array $parameters = []): array
     {
         return $this->gateway($gateway)->invoices($this, $parameters);
     }

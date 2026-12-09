@@ -214,4 +214,46 @@ describe('Contracts', function (): void {
                 ->and($methods)->toContain('create');
         });
     });
+
+    describe('boundary types', function (): void {
+        it('exposes plain arrays and immutable dates without framework runtime types', function (): void {
+            $returnType = static function (string $contract, string $method): ?string {
+                $type = (new ReflectionMethod($contract, $method))->getReturnType();
+
+                return $type instanceof ReflectionNamedType ? $type->getName() : null;
+            };
+            $parameterType = static function (string $contract, string $method, int $position): ?string {
+                $type = (new ReflectionMethod($contract, $method))->getParameters()[$position]->getType();
+
+                return $type instanceof ReflectionNamedType ? $type->getName() : null;
+            };
+
+            expect($returnType(BillableContract::class, 'allGatewaySubscriptions'))->toBe('array')
+                ->and($returnType(BillableContract::class, 'gatewaySubscriptions'))->toBe('array')
+                ->and($returnType(BillableContract::class, 'allGatewayPaymentMethods'))->toBe('array')
+                ->and($returnType(BillableContract::class, 'gatewayPaymentMethods'))->toBe('array')
+                ->and($returnType(BillableContract::class, 'allGatewayInvoices'))->toBe('array')
+                ->and($returnType(BillableContract::class, 'gatewayInvoices'))->toBe('array')
+                ->and($returnType(BillableContract::class, 'allSubscriptions'))->toBe('array')
+                ->and($returnType(GatewayContract::class, 'subscriptions'))->toBe('array')
+                ->and($returnType(GatewayContract::class, 'paymentMethods'))->toBe('array')
+                ->and($returnType(GatewayContract::class, 'invoices'))->toBe('array')
+                ->and($parameterType(GatewayContract::class, 'handleWebhook', 1))->toBe('array')
+                ->and($parameterType(GatewayContract::class, 'verifyWebhookSignature', 1))->toBe('array')
+                ->and($returnType(InvoiceContract::class, 'date'))->toBe('Carbon\\CarbonImmutable')
+                ->and($returnType(InvoiceContract::class, 'dueDate'))->toBe('Carbon\\CarbonImmutable')
+                ->and($returnType(InvoiceContract::class, 'items'))->toBe('array')
+                ->and($returnType(SubscriptionContract::class, 'trialEndsAt'))->toBe('Carbon\\CarbonImmutable')
+                ->and($returnType(SubscriptionContract::class, 'endsAt'))->toBe('Carbon\\CarbonImmutable')
+                ->and($returnType(SubscriptionContract::class, 'currentPeriodStart'))->toBe('Carbon\\CarbonImmutable')
+                ->and($returnType(SubscriptionContract::class, 'currentPeriodEnd'))->toBe('Carbon\\CarbonImmutable')
+                ->and($returnType(SubscriptionContract::class, 'items'))->toBe('array')
+                ->and($parameterType(SubscriptionBuilderContract::class, 'trialUntil', 0))->toBe('Carbon\\CarbonImmutable')
+                ->and($parameterType(SubscriptionBuilderContract::class, 'anchorBillingCycleOn', 0))->toBe('Carbon\\CarbonImmutable')
+                ->and($returnType(SubscriptionBuilderContract::class, 'getTrialEnd'))->toBe('Carbon\\CarbonImmutable')
+                ->and((new ReflectionClass(InvoiceContract::class))->getInterfaceNames())->not->toContain('Illuminate\\Contracts\\Support\\Arrayable')
+                ->and((new ReflectionClass(PaymentContract::class))->getInterfaceNames())->not->toContain('Illuminate\\Contracts\\Support\\Jsonable')
+                ->and((new ReflectionClass(SubscriptionContract::class))->getInterfaceNames())->not->toContain('Illuminate\\Contracts\\Support\\Arrayable');
+        });
+    });
 });

@@ -62,15 +62,17 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return is_string($backTo) ? $backTo : null;
     }
 
-    public function getImpersonator(): ?Authenticatable
+    public function getImpersonator(): ?string
     {
         $id = $this->getImpersonatorId();
 
-        if ($id === null) {
+        if (! is_string($id) && ! is_int($id)) {
             return null;
         }
 
-        return $this->findUserById($id, $this->getImpersonatorGuardName());
+        $user = $this->findUserById($id, $this->getImpersonatorGuardName());
+
+        return $user === null ? null : (string) $user->getAuthIdentifier();
     }
 
     /**
@@ -78,13 +80,8 @@ final readonly class ImpersonateManager implements ImpersonationApi
      *
      * Authorization requires the current authenticated identity, an allowed
      * impersonator and target, and an accessible tenant scope.
-     *
-     * @param  Authenticatable  $from  The current user (impersonator)
-     * @param  Authenticatable  $to  The user to impersonate
-     * @param  string|null  $guardName  The guard to use for impersonation
-     * @param  string|null  $backTo  URL to redirect back to when leaving
      */
-    public function take(Authenticatable $from, Authenticatable $to, ?string $guardName = null, ?string $backTo = null): bool
+    public function take(string | int $fromId, string | int $toId, ?string $guardName = null, ?string $backTo = null): bool
     {
         if ($this->isImpersonating()) {
             return false;
@@ -99,24 +96,22 @@ final readonly class ImpersonateManager implements ImpersonationApi
 
         $authenticated = $this->app['auth']->guard($sourceGuardName)->user();
 
-        if ($authenticated === null || $authenticated::class !== $from::class
-            || (string) $authenticated->getAuthIdentifier() !== (string) $from->getAuthIdentifier()) {
+        if ($authenticated === null
+            || (string) $authenticated->getAuthIdentifier() !== (string) $fromId) {
             return false;
         }
 
         try {
             $this->getSessionGuard($sourceGuardName);
             $this->getSessionGuard($targetGuardName);
-            $target = $this->findUserById($to->getAuthIdentifier(), $targetGuardName);
+            $target = $this->findUserById($toId, $targetGuardName);
         } catch (Throwable $exception) {
             report($exception);
 
             return false;
         }
 
-        if ($target === null || $target::class !== $to::class
-            || (string) $target->getAuthIdentifier() !== (string) $to->getAuthIdentifier()
-            || ! $this->isAuthorized($authenticated, $target)) {
+        if ($target === null || ! $this->isAuthorized($authenticated, $target)) {
             return false;
         }
 
@@ -278,9 +273,12 @@ final readonly class ImpersonateManager implements ImpersonationApi
         }
     }
 
-    public function canAccessTarget(Authenticatable $target): bool
+    public function canAccessTarget(string | int $targetId): bool
     {
-        return ImpersonationScopeGuard::canAccessTarget($target);
+        $target = $this->findUserById($targetId, $this->getCurrentAuthGuardName())
+            ?? $this->findUserById($targetId);
+
+        return $target !== null && ImpersonationScopeGuard::canAccessTarget($target);
     }
 
     private function isAuthorized(Authenticatable $from, Authenticatable $to): bool

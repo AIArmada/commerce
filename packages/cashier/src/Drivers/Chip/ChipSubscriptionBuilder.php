@@ -12,9 +12,8 @@ use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use AIArmada\CashierChip\Billing\BillableModel;
 use AIArmada\CashierChip\Billing\SubscriptionBuilder;
-use Carbon\CarbonInterface;
+use Carbon\CarbonImmutable;
 use Closure;
-use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
@@ -67,7 +66,7 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    public function trialUntil(CarbonInterface $trialUntil): self
+    public function trialUntil(CarbonImmutable $trialUntil): self
     {
         $this->builder->trialUntil($trialUntil);
 
@@ -116,7 +115,7 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    public function anchorBillingCycleOn(DateTimeInterface | CarbonInterface $date): self
+    public function anchorBillingCycleOn(CarbonImmutable $date): self
     {
         $this->builder->anchorBillingCycleOn($date);
 
@@ -233,9 +232,11 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this->builder->getItems();
     }
 
-    public function getTrialEnd(): ?CarbonInterface
+    public function getTrialEnd(): ?CarbonImmutable
     {
-        return $this->builder->getTrialEnd();
+        $trialEnd = $this->builder->getTrialEnd();
+
+        return $trialEnd === null ? null : CarbonImmutable::createFromInterface($trialEnd);
     }
 
     /**

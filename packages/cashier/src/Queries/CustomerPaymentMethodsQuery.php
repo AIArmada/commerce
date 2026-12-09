@@ -54,7 +54,7 @@ final class CustomerPaymentMethodsQuery
         $this->assertActorCanViewBillable($actor ?? $user, $user);
         ActionGuard::assertBillableInScope($user);
 
-        return Cashier::gateway($gateway)->paymentMethods($user)
+        return collect(Cashier::gateway($gateway)->paymentMethods($user))
             ->filter(static fn (PaymentMethodContract $method): bool => $method->gateway() === $gateway && $method->id() !== '')
             ->values();
     }

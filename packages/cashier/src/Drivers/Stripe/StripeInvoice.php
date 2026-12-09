@@ -7,8 +7,7 @@ namespace AIArmada\Cashier\Drivers\Stripe;
 use AIArmada\Cashier\Contracts\InvoiceContract;
 use AIArmada\Cashier\Contracts\InvoiceLineItemContract;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use Carbon\Carbon;
-use Carbon\CarbonInterface;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Laravel\Cashier\Invoice;
 use Stripe\Invoice as StripeInvoiceObject;
@@ -38,16 +37,16 @@ class StripeInvoice implements InvoiceContract
         return $this->getStripeInvoice()->number;
     }
 
-    public function date(): CarbonInterface
+    public function date(): CarbonImmutable
     {
-        return Carbon::createFromTimestamp($this->getStripeInvoice()->created);
+        return CarbonImmutable::createFromTimestamp($this->getStripeInvoice()->created);
     }
 
-    public function dueDate(): ?CarbonInterface
+    public function dueDate(): ?CarbonImmutable
     {
         $dueDate = $this->getStripeInvoice()->due_date;
 
-        return $dueDate ? Carbon::createFromTimestamp($dueDate) : null;
+        return $dueDate ? CarbonImmutable::createFromTimestamp($dueDate) : null;
     }
 
     public function status(): string
@@ -105,9 +104,9 @@ class StripeInvoice implements InvoiceContract
     /**
      * Get the invoice line items.
      *
-     * @return Collection<int, InvoiceLineItemContract>
+     * @return list<InvoiceLineItemContract>
      */
-    public function items(): Collection
+    public function items(): array
     {
         $stripeInvoice = $this->getStripeInvoice();
 
@@ -118,7 +117,7 @@ class StripeInvoice implements InvoiceContract
             ->values();
 
         /** @var Collection<int, InvoiceLineItemContract> $items */
-        return $items;
+        return $items->all();
     }
 
     public function isPaid(): bool
@@ -197,7 +196,7 @@ class StripeInvoice implements InvoiceContract
         ];
     }
 
-    public function toJson($options = 0): string
+    public function toJson(int $options = 0): string
     {
         return json_encode($this->toArray(), $options | JSON_THROW_ON_ERROR);
     }

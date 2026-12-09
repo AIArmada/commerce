@@ -8,18 +8,23 @@ use AIArmada\Communications\Contracts\CommunicationManager;
 use AIArmada\Communications\Data\CommunicationContextData;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use PHPUnit\Framework\Assert;
 
 final class FakeCommunicationManager implements CommunicationManager
 {
-    /** @var array<int, array{notifiable: mixed, notification: Notification, context: CommunicationContextData|null, communicationId: string}> */
+    /** @var array<int, array{notifiable: mixed, notification: object, context: CommunicationContextData|null, communicationId: string}> */
     private array $sent = [];
 
     public function notify(
         mixed $notifiable,
-        Notification $notification,
+        object $notification,
         ?CommunicationContextData $context = null,
     ): string {
+        if (! $notification instanceof Notification) {
+            throw new InvalidArgumentException('Notification must be a Laravel notification object.');
+        }
+
         $communicationId = (string) Str::uuid();
 
         $this->sent[] = [
@@ -76,7 +81,7 @@ final class FakeCommunicationManager implements CommunicationManager
         $this->sent = [];
     }
 
-    /** @return array<int, array{notifiable: mixed, notification: Notification, context: CommunicationContextData|null, communicationId: string}> */
+    /** @return array<int, array{notifiable: mixed, notification: object, context: CommunicationContextData|null, communicationId: string}> */
     public function sentNotifications(): array
     {
         return $this->sent;

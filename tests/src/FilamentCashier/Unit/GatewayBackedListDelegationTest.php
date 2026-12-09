@@ -199,7 +199,7 @@ it('delegates unified invoice listing to the configured gateway client', functio
     Auth::guard()->setUser($user);
 
     $gateway = Mockery::mock(GatewayContract::class);
-    $gateway->shouldReceive('invoices')->with($user, ['limit' => 100])->andReturn(collect());
+    $gateway->shouldReceive('invoices')->with($user, ['limit' => 100])->andReturn([]);
 
     $manager = Mockery::mock(GatewayManager::class);
     $manager->shouldReceive('supportedGateways')->andReturn(['chip']);

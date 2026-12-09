@@ -139,14 +139,14 @@ class ChipBillableUser extends User implements BillableContract
         throw new RuntimeException('Not implemented for tests.');
     }
 
-    public function allGatewaySubscriptions(): Collection
+    public function allGatewaySubscriptions(): array
     {
-        return collect();
+        return [];
     }
 
-    public function gatewaySubscriptions(?string $gateway = null): Collection
+    public function gatewaySubscriptions(?string $gateway = null): array
     {
-        return collect();
+        return [];
     }
 
     public function gatewaySubscription(string $type, ?string $gateway = null): ?SubscriptionContract
@@ -159,12 +159,12 @@ class ChipBillableUser extends User implements BillableContract
         return false;
     }
 
-    public function allGatewayPaymentMethods(): Collection
+    public function allGatewayPaymentMethods(): array
     {
         return collect($this->nativeChipPaymentMethods());
     }
 
-    public function gatewayPaymentMethods(?string $gateway = null, ?string $type = null): Collection
+    public function gatewayPaymentMethods(?string $gateway = null, ?string $type = null): array
     {
         return $gateway === null || $gateway === 'chip' ? collect($this->nativeChipPaymentMethods()) : collect();
     }
@@ -179,12 +179,12 @@ class ChipBillableUser extends User implements BillableContract
         return null;
     }
 
-    public function allGatewayInvoices(array $parameters = []): Collection
+    public function allGatewayInvoices(array $parameters = []): array
     {
         return collect($this->nativeChipInvoices());
     }
 
-    public function gatewayInvoices(?string $gateway = null, array $parameters = []): Collection
+    public function gatewayInvoices(?string $gateway = null, array $parameters = []): array
     {
         return $gateway === null || $gateway === 'chip' ? collect($this->nativeChipInvoices()) : collect();
     }
@@ -194,9 +194,9 @@ class ChipBillableUser extends User implements BillableContract
         return null;
     }
 
-    public function allSubscriptions(): Collection
+    public function allSubscriptions(): array
     {
-        return collect();
+        return [];
     }
 
     public function findSubscription(string $type = 'default'): ?SubscriptionContract

@@ -34,9 +34,9 @@ it('applies the merged limit after the global invoice sort', function (): void {
     $chip = $invoice('in_new', CarbonImmutable::now());
 
     $stripeGateway = Mockery::mock(GatewayContract::class);
-    $stripeGateway->shouldReceive('invoices')->once()->andReturn(collect([$stripe]));
+    $stripeGateway->shouldReceive('invoices')->once()->andReturn([$stripe]);
     $chipGateway = Mockery::mock(GatewayContract::class);
-    $chipGateway->shouldReceive('invoices')->once()->andReturn(collect([$chip]));
+    $chipGateway->shouldReceive('invoices')->once()->andReturn([$chip]);
 
     $manager = app(GatewayManager::class);
     $manager->forgetDrivers();

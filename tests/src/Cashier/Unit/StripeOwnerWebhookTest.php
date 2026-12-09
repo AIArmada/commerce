@@ -17,7 +17,6 @@ use Laravel\Cashier\Http\Controllers\WebhookController;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
 use Stripe\HttpClient\CurlClient;
-use Symfony\Component\HttpFoundation\HeaderBag;
 
 uses(CashierTestCase::class);
 
@@ -91,7 +90,7 @@ it('allows a customer event whose object id belongs to the current owner', funct
 
     $result = OwnerContext::withOwner($owner, fn () => stripeOwnerGateway()->handleWebhook(
         $raw,
-        new HeaderBag(['Stripe-Signature' => [stripeOwnerSignature($raw, $secret)]]),
+        ['Stripe-Signature' => [stripeOwnerSignature($raw, $secret)]],
     ));
 
     expect($result)->toBe(['handled' => true]);

@@ -239,7 +239,7 @@ describe('ImpersonateController', function (): void {
 
         $manager = app(ImpersonateManager::class);
 
-        expect($manager->take($impersonator, $target, 'admin', '/admin'))->toBeTrue()
+        expect($manager->take($impersonator->getAuthIdentifier(), $target->getAuthIdentifier(), 'admin', '/admin'))->toBeTrue()
             ->and(session()->has('password_hash_admin'))->toBeTrue();
 
         session()->forget('password_hash_web');
@@ -266,7 +266,7 @@ describe('ImpersonateController', function (): void {
 
         $manager = app(ImpersonateManager::class);
 
-        expect($manager->take($impersonator, $target, 'missing-guard'))->toBeFalse()
+        expect($manager->take($impersonator->getAuthIdentifier(), $target->getAuthIdentifier(), 'missing-guard'))->toBeFalse()
             ->and($manager->isImpersonating())->toBeFalse()
             ->and(Auth::guard('web')->id())->toBe($impersonator->getAuthIdentifier())
             ->and(session()->has(ImpersonateManager::SESSION_IMPERSONATOR_GUARD))->toBeFalse()

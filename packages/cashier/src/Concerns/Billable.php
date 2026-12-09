@@ -9,7 +9,6 @@ use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Exceptions\Gateway\GatewayException;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -20,9 +19,9 @@ trait Billable
     /**
      * Get all subscriptions across all gateways.
      *
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    public function allSubscriptions(): Collection
+    public function allSubscriptions(): array
     {
         $subscriptions = collect();
 
@@ -42,7 +41,10 @@ trait Billable
             }
         }
 
-        return $subscriptions->sortByDesc(fn ($sub) => $sub->createdAt());
+        return $subscriptions
+            ->sortByDesc(fn ($sub) => $sub->createdAt())
+            ->values()
+            ->all();
     }
 
     public function findSubscription(string $type = 'default'): ?SubscriptionContract

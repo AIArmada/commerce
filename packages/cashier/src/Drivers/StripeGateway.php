@@ -424,9 +424,9 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * @return Collection<int, SubscriptionContract>
+     * @return list<SubscriptionContract>
      */
-    public function subscriptions(BillableContract $billable, ?int $limit = null): Collection
+    public function subscriptions(BillableContract $billable, ?int $limit = null): array
     {
         ActionGuard::assertBillableInScope($billable);
 
@@ -434,7 +434,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         $subscriptionsRelation = $this->nativeSubscriptionsRelation($billable, Subscription::class);
 
         if ($subscriptionsRelation === null) {
-            return collect();
+            return [];
         }
 
         $subscriptions = $subscriptionsRelation
@@ -445,19 +445,19 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             ->values();
 
         /** @var Collection<int, SubscriptionContract> $subscriptions */
-        return $subscriptions;
+        return $subscriptions->all();
     }
 
     /**
      * @param  bool|array<string, mixed>  $parameters  Either includePending bool or parameters array
-     * @return Collection<int, InvoiceContract>
+     * @return list<InvoiceContract>
      */
-    public function invoices(BillableContract $billable, bool | array $parameters = false): Collection
+    public function invoices(BillableContract $billable, bool | array $parameters = false): array
     {
         ActionGuard::assertBillableInScope($billable);
 
         if (! $this->nativeReadSupported($billable, 'invoices')) {
-            return collect();
+            return [];
         }
 
         $includePending = is_bool($parameters) ? $parameters : (bool) ($parameters['include_pending'] ?? false);
@@ -466,7 +466,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         unset($invoiceParameters['include_pending']);
         if (! $includePending) {
             if (isset($invoiceParameters['status']) && $invoiceParameters['status'] !== 'paid') {
-                return collect();
+                return [];
             }
 
             $invoiceParameters['status'] = 'paid';
@@ -515,25 +515,25 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         $invoices = $invoices->values();
 
         /** @var Collection<int, InvoiceContract> $invoices */
-        return $invoices;
+        return $invoices->all();
     }
 
     /**
      * @param  string|null  $type  Filter by payment method type (e.g., 'card')
-     * @return Collection<int, PaymentMethodContract>
+     * @return list<PaymentMethodContract>
      */
-    public function paymentMethods(BillableContract $billable, ?string $type = null): Collection
+    public function paymentMethods(BillableContract $billable, ?string $type = null): array
     {
         ActionGuard::assertBillableInScope($billable);
 
         if (! $this->nativeReadSupported($billable, 'payment_methods')) {
-            return collect();
+            return [];
         }
 
         $customerId = $this->canonicalStripeCustomerId($billable);
 
         if ($customerId === null) {
-            return collect();
+            return [];
         }
 
         $arguments = $type === null ? [] : [$type];
@@ -541,7 +541,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         $rawPaymentMethods = $this->callBillableMethod($billable, 'paymentMethods', $arguments);
 
         if (! is_iterable($rawPaymentMethods)) {
-            return collect();
+            return [];
         }
 
         /** @var iterable<int, mixed> $rawPaymentMethods */
@@ -552,7 +552,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             ->values();
 
         /** @var Collection<int, PaymentMethodContract> $paymentMethods */
-        return $paymentMethods;
+        return $paymentMethods->all();
     }
 
     public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract
@@ -622,9 +622,9 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * @param  array<string, mixed>|HeaderBag  $headers
+     * @param  array<string, mixed>  $headers
      */
-    public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool
+    public function verifyWebhookSignature(string $payload, array $headers): bool
     {
         $signature = WebhookHeaders::from($headers)->single('Stripe-Signature');
         $secret = $this->webhookSecret();
@@ -643,15 +643,15 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * @param  array<string, mixed>|HeaderBag  $headers
+     * @param  array<string, mixed>  $headers
      */
-    public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed
+    public function handleWebhook(string $payload, array $headers = []): mixed
     {
         return VerifiedWebhookHandler::handle(
             $this->name(),
             $payload,
             $headers,
-            fn (string $rawPayload, array | HeaderBag $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders),
+            fn (string $rawPayload, array $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders),
             fn (array $verifiedPayload) => $this->dispatchVerifiedWebhook($payload, $headers),
             function (array $verifiedPayload): void {
                 $this->assertWebhookEventAllowed($verifiedPayload);

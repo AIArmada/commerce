@@ -98,8 +98,10 @@ $subscription = $user->newGatewaySubscription('bundle', [
 ### Cross-Gateway Status Checks
 
 ```php
-$hasAnyValidSubscription = $user->allSubscriptions()
-    ->contains(fn ($subscription) => $subscription->valid());
+$hasAnyValidSubscription = array_any(
+    $user->allSubscriptions(),
+    fn ($subscription) => $subscription->valid(),
+);
 
 if ($user->subscribedOnAny('premium')) {
     // User has an active premium subscription on any installed gateway.
@@ -213,8 +215,10 @@ if (! $subscription) {
 }
 
 if ($subscription->hasPrice('price_addon')) {
-    $item = $subscription->items()
-        ->first(fn ($item) => $item->priceId() === 'price_addon');
+    $item = array_find(
+        $subscription->items(),
+        fn ($item) => $item->priceId() === 'price_addon',
+    );
 
     $item?->updateQuantity(3);
     $item?->incrementQuantity();

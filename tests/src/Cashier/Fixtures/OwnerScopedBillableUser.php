@@ -164,14 +164,14 @@ class OwnerScopedBillableUser extends Authenticatable implements BillableContrac
         throw new RuntimeException('Not implemented for tests.');
     }
 
-    public function allGatewaySubscriptions(): Collection
+    public function allGatewaySubscriptions(): array
     {
-        return collect();
+        return [];
     }
 
-    public function gatewaySubscriptions(?string $gateway = null): Collection
+    public function gatewaySubscriptions(?string $gateway = null): array
     {
-        return collect();
+        return [];
     }
 
     public function gatewaySubscription(string $type, ?string $gateway = null): ?SubscriptionContract
@@ -184,14 +184,14 @@ class OwnerScopedBillableUser extends Authenticatable implements BillableContrac
         return false;
     }
 
-    public function allGatewayPaymentMethods(): Collection
+    public function allGatewayPaymentMethods(): array
     {
-        return collect();
+        return [];
     }
 
-    public function gatewayPaymentMethods(?string $gateway = null, ?string $type = null): Collection
+    public function gatewayPaymentMethods(?string $gateway = null, ?string $type = null): array
     {
-        return collect();
+        return [];
     }
 
     public function defaultGatewayPaymentMethod(?string $gateway = null): ?PaymentMethodContract
@@ -204,14 +204,14 @@ class OwnerScopedBillableUser extends Authenticatable implements BillableContrac
         return null;
     }
 
-    public function allGatewayInvoices(array $parameters = []): Collection
+    public function allGatewayInvoices(array $parameters = []): array
     {
-        return collect();
+        return [];
     }
 
-    public function gatewayInvoices(?string $gateway = null, array $parameters = []): Collection
+    public function gatewayInvoices(?string $gateway = null, array $parameters = []): array
     {
-        return collect();
+        return [];
     }
 
     public function gatewayBillingPortalUrl(string $returnUrl, ?string $gateway = null, array $options = []): ?string
@@ -219,9 +219,9 @@ class OwnerScopedBillableUser extends Authenticatable implements BillableContrac
         return null;
     }
 
-    public function allSubscriptions(): Collection
+    public function allSubscriptions(): array
     {
-        return collect();
+        return [];
     }
 
     public function findSubscription(string $type = 'default'): ?SubscriptionContract

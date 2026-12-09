@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Contracts;
 
-use Carbon\CarbonInterface;
-use DateTimeInterface;
+use Carbon\CarbonImmutable;
 
 /**
  * Contract for subscription builders.
@@ -21,7 +20,7 @@ interface SubscriptionBuilderContract
 
     public function trialDays(int $trialDays): self;
 
-    public function trialUntil(CarbonInterface $trialUntil): self;
+    public function trialUntil(CarbonImmutable $trialUntil): self;
 
     public function skipTrial(): self;
 
@@ -35,7 +34,7 @@ interface SubscriptionBuilderContract
 
     public function daily(int $count = 1): self;
 
-    public function anchorBillingCycleOn(DateTimeInterface | CarbonInterface $date): self;
+    public function anchorBillingCycleOn(CarbonImmutable $date): self;
 
     /**
      * Set the coupon/promotion code.
@@ -86,7 +85,7 @@ interface SubscriptionBuilderContract
      */
     public function getItems(): array;
 
-    public function getTrialEnd(): ?CarbonInterface;
+    public function getTrialEnd(): ?CarbonImmutable;
 
     /**
      * Get the metadata.

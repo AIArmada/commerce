@@ -27,6 +27,9 @@ final readonly class SyncWebhook
 
         $gatewayName = ActionGuard::gatewayName($gateway);
 
-        return Cashier::gateway($gatewayName)->handleWebhook($rawPayload, $headers);
+        return Cashier::gateway($gatewayName)->handleWebhook(
+            $rawPayload,
+            $headers instanceof HeaderBag ? $headers->all() : $headers,
+        );
     }
 }

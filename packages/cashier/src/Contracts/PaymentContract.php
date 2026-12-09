@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Contracts;
 
-use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Contracts\Support\Jsonable;
-
 /**
  * Contract for payment representations.
  */
-interface PaymentContract extends Arrayable, Jsonable
+interface PaymentContract
 {
     public function id(): string;
 
@@ -66,4 +63,9 @@ interface PaymentContract extends Arrayable, Jsonable
     public function validate(): self;
 
     public function asGatewayPayment(): mixed;
+
+    /** @return array<string, mixed> */
+    public function toArray(): array;
+
+    public function toJson(int $options = 0): string;
 }
