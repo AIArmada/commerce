@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use AIArmada\Signals\Features\Reporting\Api\PruneRollups;
 use AIArmada\Signals\Support\ProjectionWindow;
 use AIArmada\Signals\Support\RetentionPolicy;
@@ -52,6 +53,10 @@ final readonly class PruneSignalTelemetry
                 'status' => 'discarded', 'payload' => null, 'failure_code' => 'consent_expired', 'processed_at' => $now,
             ]);
             $count = $consents->whereIn('id', $ids)->update(['status' => 'expired', 'token_hash' => null, 'purposes' => '[]', 'decided_at' => $now]);
+
+            if ($count > 0) {
+                app(InvalidatePropertyExports::class)->invalidate($locked->id);
+            }
 
             $stale = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('status', 'pending')->where('created_at', '<', $cutoff('events'));
             $staleIds = (clone $stale)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');

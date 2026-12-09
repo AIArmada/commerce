@@ -62,11 +62,11 @@ final class ReportDateRange
             ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id);
 
         if (filled($from)) {
-            $query->where($timestamp, '>=', CarbonImmutable::parse($from, $property->timezone)->startOfDay()->utc());
+            $query->whereRaw(new IdentifierExpression('%s >= timezone(?, ?::date::timestamp)', [$query->getModel()->qualifyColumn($timestamp)]), [$property->timezone, CarbonImmutable::parse($from)->toDateString()]);
         }
 
         if (filled($until)) {
-            $query->where($timestamp, '<', CarbonImmutable::parse($until, $property->timezone)->startOfDay()->addDay()->utc());
+            $query->whereRaw(new IdentifierExpression('%s < timezone(?, (?::date + 1)::timestamp)', [$query->getModel()->qualifyColumn($timestamp)]), [$property->timezone, CarbonImmutable::parse($until)->toDateString()]);
         }
 
         return $query;

@@ -6,11 +6,14 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessReportExports;
+use AIArmada\Signals\Features\Reporting\Actions\RequestReportExport;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -73,4 +76,23 @@ it('rejects persisted experience recording and resolved geographic exports', fun
     $query = new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, metric: 'sessions', dimensions: ['city']);
 
     expect(fn () => $query->assertExportable())->toThrow(InvalidArgumentException::class);
+});
+
+it('invalidates both pending and generated exports when subject data is erased', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Export privacy', 'slug' => 'export-privacy']);
+    $unrelated = TrackedProperty::query()->create(['name' => 'Other exports', 'slug' => 'other-exports']);
+    $user = User::query()->firstOrFail();
+    $consent = app(ManageSignalConsent::class);
+    $consent->grant($property->id, 'export-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $exports = app(RequestReportExport::class);
+    $query = new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id);
+    $ready = $exports->run($query, 'json', $user);
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+    $pending = $exports->run($query, 'csv', $user);
+    $other = $exports->run(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $unrelated->id), 'json', $user);
+
+    app(ManageSignalSubject::class)->delete($property->id, 'export-subject');
+
+    expect(SignalReportExport::query()->whereKey([$ready, $pending])->exists())->toBeFalse()
+        ->and(SignalReportExport::query()->whereKey($other)->exists())->toBeTrue();
 });
