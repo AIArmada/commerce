@@ -6,8 +6,10 @@ namespace AIArmada\Persons\Features\Titles\Queries;
 
 use AIArmada\Persons\Data\TitleAssignmentData;
 use AIArmada\Persons\Data\TitleData;
+use AIArmada\Persons\Data\TitleIssuerData;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
+use AIArmada\Persons\Features\Titles\Models\TitleIssuer;
 
 final readonly class TitleDataMapper
 {
@@ -22,6 +24,17 @@ final readonly class TitleDataMapper
             title: $assignment->relationLoaded('title') && $assignment->title
                 ? $this->fromTitle($assignment->title)
                 : null,
+        );
+    }
+
+    public function fromTitleIssuer(TitleIssuer $issuer): TitleIssuerData
+    {
+        return new TitleIssuerData(
+            id: $issuer->id,
+            issuer_name: $issuer->issuer_name,
+            issuer_type: $issuer->issuer_type->value,
+            institution_id: $issuer->institution_id,
+            country_id: $issuer->country_id,
         );
     }
 

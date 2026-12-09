@@ -6,6 +6,8 @@ namespace AIArmada\Persons\Features\Titles;
 
 use AIArmada\Persons\Features\Titles\Actions\DeletePersonTitles;
 use AIArmada\Persons\Features\Titles\Api\PersonTitlesCleaner;
+use AIArmada\Persons\Features\Titles\Api\TitlesApi;
+use AIArmada\Persons\Features\Titles\Queries\EloquentTitlesApi;
 use AIArmada\Persons\Features\Titles\Queries\FormatPersonTitleName;
 use AIArmada\Persons\Features\Titles\Queries\TitleRelationModelResolver;
 use AIArmada\Persons\Platform\FeatureModule as FeatureModuleContract;
@@ -20,6 +22,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(TitleRelationModel::class, TitleRelationModelResolver::class);
         $app->bind(PersonTitlesCleaner::class, DeletePersonTitles::class);
         $app->bind(PersonTitleFormatting::class, FormatPersonTitleName::class);
+        $app->bind(TitlesApi::class, EloquentTitlesApi::class);
     }
 
     public function boot(Application $app): void {}
