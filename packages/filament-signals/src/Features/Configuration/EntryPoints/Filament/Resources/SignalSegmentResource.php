@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Schemas\SignalSegmentForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Tables\SignalSegmentTable;
@@ -24,7 +25,7 @@ final class SignalSegmentResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(SegmentAdministration::class)->segmentModelClass();
+        return ModelClassGuard::assertModelClass(app(SegmentAdministration::class)->segmentModelClass());
     }
 
     protected static ?string $modelLabel = 'Audience segment';

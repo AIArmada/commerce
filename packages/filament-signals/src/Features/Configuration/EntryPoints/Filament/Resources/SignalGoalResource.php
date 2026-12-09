@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Schemas\SignalGoalForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Tables\SignalGoalTable;
@@ -25,7 +26,7 @@ final class SignalGoalResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(GoalAdministration::class)->goalModelClass();
+        return ModelClassGuard::assertModelClass(app(GoalAdministration::class)->goalModelClass());
     }
 
     protected static ?string $modelLabel = 'Goal';
@@ -47,7 +48,7 @@ final class SignalGoalResource extends Resource
         $query = OwnerUiScope::apply($modelClass::query(), includeGlobal: false);
 
         /** @var class-string<Model> $propertyClass */
-        $propertyClass = app(PropertyAdministration::class)->trackedPropertyModelClass();
+        $propertyClass = ModelClassGuard::assertModelClass(app(PropertyAdministration::class)->trackedPropertyModelClass());
         $property = OwnerUiScope::apply($propertyClass::query(), includeGlobal: false);
         $property->select($property->getModel()->qualifyColumn('name'))
             ->whereColumn($property->getModel()->qualifyColumn('id'), $query->getModel()->qualifyColumn('tracked_property_id'));

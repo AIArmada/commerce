@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Schemas\SignalInteractionRuleForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Tables\SignalInteractionRuleTable;
@@ -24,7 +25,7 @@ final class SignalInteractionRuleResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(InteractionRuleAdministration::class)->interactionRuleModelClass();
+        return ModelClassGuard::assertModelClass(app(InteractionRuleAdministration::class)->interactionRuleModelClass());
     }
 
     protected static ?string $modelLabel = 'Interaction Rule';

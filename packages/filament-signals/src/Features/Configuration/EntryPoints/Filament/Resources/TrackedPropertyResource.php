@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Schemas\TrackedPropertyForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Tables\TrackedPropertyTable;
@@ -24,7 +25,7 @@ final class TrackedPropertyResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(PropertyAdministration::class)->trackedPropertyModelClass();
+        return ModelClassGuard::assertModelClass(app(PropertyAdministration::class)->trackedPropertyModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-rss';

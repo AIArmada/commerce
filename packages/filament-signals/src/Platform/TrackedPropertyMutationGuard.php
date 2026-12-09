@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Platform;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -42,7 +43,7 @@ final class TrackedPropertyMutationGuard
 
         try {
             $this->referenceGuard->findOrFail(
-                $this->properties->trackedPropertyModelClass(),
+                ModelClassGuard::assertModelClass($this->properties->trackedPropertyModelClass()),
                 $trackedPropertyId,
                 includeGlobal: false,
                 message: 'Selected tracked property is not accessible.',

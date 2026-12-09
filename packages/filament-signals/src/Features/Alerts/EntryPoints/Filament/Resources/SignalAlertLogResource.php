@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Pages;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Schemas\SignalAlertLogForm;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Tables\SignalAlertLogTable;
@@ -25,7 +26,7 @@ final class SignalAlertLogResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(AlertLogAdministration::class)->alertLogModelClass();
+        return ModelClassGuard::assertModelClass(app(AlertLogAdministration::class)->alertLogModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-bell';
@@ -39,7 +40,7 @@ final class SignalAlertLogResource extends Resource
         $query = OwnerUiScope::apply($modelClass::query(), includeGlobal: false)->with('alertRule');
 
         /** @var class-string<Model> $propertyClass */
-        $propertyClass = app(PropertyAdministration::class)->trackedPropertyModelClass();
+        $propertyClass = ModelClassGuard::assertModelClass(app(PropertyAdministration::class)->trackedPropertyModelClass());
         $property = OwnerUiScope::apply($propertyClass::query(), includeGlobal: false);
         $property->select($property->getModel()->qualifyColumn('name'))
             ->whereColumn($property->getModel()->qualifyColumn('id'), $query->getModel()->qualifyColumn('tracked_property_id'));

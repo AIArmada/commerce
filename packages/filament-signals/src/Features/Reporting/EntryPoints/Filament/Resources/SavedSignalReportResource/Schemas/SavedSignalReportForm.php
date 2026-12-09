@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
@@ -39,7 +40,7 @@ final class SavedSignalReportForm
                         ->required()
                         ->maxLength(255)
                         ->alphaDash()
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, app(SavedReportAdministration::class)->savedReportModelClass())),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, ModelClassGuard::assertModelClass(app(SavedReportAdministration::class)->savedReportModelClass()))),
 
                     Forms\Components\Select::make('report_type')
                         ->options(SavedSignalReportDefinition::reportTypeOptions())
@@ -59,7 +60,7 @@ final class SavedSignalReportForm
                             titleAttribute: 'name',
                             modifyQueryUsing: static function (Builder $query): Builder {
                                 /** @var class-string<Model> $segmentClass */
-                                $segmentClass = app(SegmentAdministration::class)->segmentModelClass();
+                                $segmentClass = ModelClassGuard::assertModelClass(app(SegmentAdministration::class)->segmentModelClass());
 
                                 return $query->whereIn(
                                     'id',

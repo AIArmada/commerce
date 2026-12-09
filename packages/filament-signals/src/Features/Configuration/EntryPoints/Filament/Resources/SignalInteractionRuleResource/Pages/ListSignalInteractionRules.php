@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Pages;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource;
 use AIArmada\FilamentSignals\Features\Configuration\Persistence\ScanPreviewStore;
 use AIArmada\FilamentSignals\Features\Configuration\Queries\InteractionRuleScanner;
@@ -446,7 +447,7 @@ final class ListSignalInteractionRules extends ListRecords
         }
 
         $trackedProperty = app(SignalsModelReferenceGuard::class)->findOrFail(
-            app(PropertyAdministration::class)->trackedPropertyModelClass(),
+            ModelClassGuard::assertModelClass(app(PropertyAdministration::class)->trackedPropertyModelClass()),
             (string) $id,
             includeGlobal: false,
             message: 'The selected tracked property does not belong to the active owner.',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Schemas;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
 use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
@@ -38,7 +39,7 @@ final class SignalSegmentForm
                         ->placeholder('visitors-from-telegram')
                         ->helperText('Auto-filled from the name. You can edit it if you want a shorter internal key.')
                         ->alphaDash()
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, app(SegmentAdministration::class)->segmentModelClass())),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, ModelClassGuard::assertModelClass(app(SegmentAdministration::class)->segmentModelClass()))),
 
                     Forms\Components\Select::make('match_type')
                         ->options([

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
@@ -59,7 +60,7 @@ final class SignalInteractionRuleForm
                             titleAttribute: 'name',
                             modifyQueryUsing: static function (Builder $query): Builder {
                                 /** @var class-string<Model> $propertyClass */
-                                $propertyClass = app(PropertyAdministration::class)->trackedPropertyModelClass();
+                                $propertyClass = ModelClassGuard::assertModelClass(app(PropertyAdministration::class)->trackedPropertyModelClass());
 
                                 return $query->whereIn(
                                     'id',

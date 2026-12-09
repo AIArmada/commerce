@@ -156,7 +156,7 @@ final readonly class EloquentSnapshotsApi implements SnapshotsApi
             highValueCarts: (int) ($counts['high_value_carts'] ?? 0),
             checkoutsStarted24h: (int) ($counts['checkouts_started_24h'] ?? 0),
             abandoned24h: (int) ($counts['abandoned_24h'] ?? 0),
-            totalsByCurrency: $totalsByCurrency,
+            totalsByCurrency: array_values($totalsByCurrency),
             activeChart: $chart,
         );
     }

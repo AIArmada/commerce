@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Schemas;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
@@ -39,7 +40,7 @@ final class SignalGoalForm
                         ->placeholder('shared-link-produced-a-signup')
                         ->helperText('Auto-filled from the name. Edit it if you need a shorter internal key.')
                         ->alphaDash()
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, app(GoalAdministration::class)->goalModelClass())),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, ModelClassGuard::assertModelClass(app(GoalAdministration::class)->goalModelClass()))),
 
                     Forms\Components\Select::make('tracked_property_id')
                         ->label('Website or app')

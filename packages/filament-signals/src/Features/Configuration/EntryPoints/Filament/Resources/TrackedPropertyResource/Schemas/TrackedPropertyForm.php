@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Schemas;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use Filament\Forms;
@@ -30,7 +31,7 @@ final class TrackedPropertyForm
                         ->required()
                         ->maxLength(255)
                         ->alphaDash()
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, app(PropertyAdministration::class)->trackedPropertyModelClass())),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, ModelClassGuard::assertModelClass(app(PropertyAdministration::class)->trackedPropertyModelClass()))),
 
                     Forms\Components\TextInput::make('domain')
                         ->maxLength(255),

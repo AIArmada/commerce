@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\Support;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSignals\Platform\SignalsModelReferenceGuard;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
@@ -73,7 +74,7 @@ final class SavedSignalReportMutationGuard
 
         try {
             $this->referenceGuard->findOrFail(
-                app(PropertyAdministration::class)->trackedPropertyModelClass(),
+                ModelClassGuard::assertModelClass(app(PropertyAdministration::class)->trackedPropertyModelClass()),
                 $trackedPropertyId,
                 includeGlobal: false,
                 message: 'Selected tracked property is not accessible.',
@@ -95,7 +96,7 @@ final class SavedSignalReportMutationGuard
 
         try {
             $this->referenceGuard->findOrFail(
-                app(SegmentAdministration::class)->segmentModelClass(),
+                ModelClassGuard::assertModelClass(app(SegmentAdministration::class)->segmentModelClass()),
                 $signalSegmentId,
                 includeGlobal: false,
                 message: 'Selected segment is not accessible.',

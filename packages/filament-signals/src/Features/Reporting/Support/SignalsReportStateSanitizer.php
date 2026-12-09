@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\Support;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSignals\Platform\SignalsModelReferenceGuard;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use AIArmada\Signals\Features\Reporting\Api\SavedReportAdministration;
@@ -72,7 +73,7 @@ final class SignalsReportStateSanitizer
 
         try {
             $this->referenceGuard->findOrFail(
-                app(PropertyAdministration::class)->trackedPropertyModelClass(),
+                ModelClassGuard::assertModelClass(app(PropertyAdministration::class)->trackedPropertyModelClass()),
                 $trackedPropertyId,
                 includeGlobal: false,
             );
@@ -91,7 +92,7 @@ final class SignalsReportStateSanitizer
 
         try {
             $this->referenceGuard->findOrFail(
-                app(SegmentAdministration::class)->segmentModelClass(),
+                ModelClassGuard::assertModelClass(app(SegmentAdministration::class)->segmentModelClass()),
                 $signalSegmentId,
                 includeGlobal: false,
             );
@@ -110,7 +111,7 @@ final class SignalsReportStateSanitizer
 
         try {
             $savedReport = $this->referenceGuard->findOrFail(
-                app(SavedReportAdministration::class)->savedReportModelClass(),
+                ModelClassGuard::assertModelClass(app(SavedReportAdministration::class)->savedReportModelClass()),
                 $savedReportId,
                 includeGlobal: false,
             );

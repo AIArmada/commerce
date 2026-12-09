@@ -9,7 +9,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\AttributionLookup;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionHistoryReader;
 use AIArmada\Cart\Cart;
-use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 
 final class CartBridge
@@ -66,8 +66,7 @@ final class CartBridge
         $cartQuery = $cartResourceClass::getEloquentQuery()->where('identifier', $identifier);
 
         if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
-            $owner = OwnerContext::resolve();
-            $cartQuery->forOwner($owner, false);
+            $cartQuery = OwnerUiScope::apply($cartQuery, includeGlobal: false);
         }
 
         if ($instance) {

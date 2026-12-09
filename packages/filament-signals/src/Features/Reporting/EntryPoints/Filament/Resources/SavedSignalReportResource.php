@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Pages;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Schemas\SavedSignalReportForm;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Tables\SavedSignalReportTable;
@@ -25,7 +26,7 @@ final class SavedSignalReportResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(SavedReportAdministration::class)->savedReportModelClass();
+        return ModelClassGuard::assertModelClass(app(SavedReportAdministration::class)->savedReportModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-bookmark-square';
@@ -39,7 +40,7 @@ final class SavedSignalReportResource extends Resource
         $query = OwnerUiScope::apply($modelClass::query(), includeGlobal: false)->with('segment');
 
         /** @var class-string<Model> $propertyClass */
-        $propertyClass = app(PropertyAdministration::class)->trackedPropertyModelClass();
+        $propertyClass = ModelClassGuard::assertModelClass(app(PropertyAdministration::class)->trackedPropertyModelClass());
         $property = OwnerUiScope::apply($propertyClass::query(), includeGlobal: false);
         $property->select($property->getModel()->qualifyColumn('name'))
             ->whereColumn($property->getModel()->qualifyColumn('id'), $query->getModel()->qualifyColumn('tracked_property_id'));
