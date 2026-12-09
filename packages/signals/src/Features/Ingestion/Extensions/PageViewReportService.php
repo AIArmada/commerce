@@ -35,7 +35,7 @@ final class PageViewReportService implements ReportInterface
         ?CarbonImmutable $from = null,
         ?CarbonImmutable $until = null,
     ): Builder {
-        return $this->segmentReportFilter->applyToEventQuery(SignalEvent::query(), $signalSegmentId)
+        return $this->baseQuery($trackedPropertyId, $from?->toDateString(), $until?->toDateString(), $signalSegmentId)
             ->select('tracked_property_id')
             ->selectRaw('MIN(CAST(id AS text)) as id')
             ->selectRaw("COALESCE(path, '/') as page_path")
@@ -44,15 +44,6 @@ final class PageViewReportService implements ReportInterface
             ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as visitors')
             ->selectRaw('MIN(occurred_at) as first_seen_at')
             ->selectRaw('MAX(occurred_at) as last_seen_at')
-            ->where('event_category', 'page_view')
-            ->when(
-                filled($trackedPropertyId),
-                fn (Builder $query): Builder => $query->where('tracked_property_id', $trackedPropertyId)
-            )
-            ->when(
-                $from !== null || $until !== null,
-                fn (Builder $query): Builder => ReportDateRange::apply($query, 'occurred_at', $from?->toDateString(), $until?->toDateString())
-            )
             ->with('trackedProperty')
             ->groupBy('tracked_property_id')
             ->groupByRaw("COALESCE(path, '/')");
@@ -61,9 +52,9 @@ final class PageViewReportService implements ReportInterface
     /**
      * @return array{total_page_views: int, total_visitors: int, total_pages: int}
      */
-    public function summary(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null): array
+    public function summary(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null): array
     {
-        $row = $this->baseQuery($trackedPropertyId, $from, $until)
+        $row = $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
             ->toBase()
             ->selectRaw('COUNT(*) as total_page_views')
             ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as total_visitors')
@@ -80,9 +71,9 @@ final class PageViewReportService implements ReportInterface
     /**
      * @return Builder<SignalEvent>
      */
-    private function baseQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null): Builder
+    private function baseQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null): Builder
     {
-        return $this->segmentReportFilter->applyToEventQuery(SignalEvent::query(), null)
+        return $this->segmentReportFilter->applyToEventQuery(SignalEvent::query(), $signalSegmentId)
             ->where('event_category', 'page_view')
             ->when($trackedPropertyId !== null, fn (Builder $q): Builder => $q->where('tracked_property_id', $trackedPropertyId))
             ->when($from !== null || $until !== null, fn (Builder $q): Builder => ReportDateRange::apply($q, 'occurred_at', $from, $until));

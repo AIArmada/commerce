@@ -255,3 +255,28 @@ it('distinguishes visitor identifier kinds and property-local page paths', funct
         'total_pages' => 2,
     ]);
 });
+
+it('uses the same fail-closed segment scope in page rows and summaries', function (): void {
+    $property = TrackedProperty::query()->create([
+        'name' => 'Segment scoped pages',
+        'slug' => 'segment-scoped-pages',
+        'write_key' => 'segment-scoped-pages',
+    ]);
+    SignalEvent::query()->create([
+        'tracked_property_id' => $property->id,
+        'occurred_at' => CarbonImmutable::now(),
+        'event_name' => 'page_view',
+        'event_category' => 'page_view',
+        'path' => '/',
+    ]);
+
+    $missingSegment = '00000000-0000-7000-8000-000000000001';
+    $service = app(PageViewReportService::class);
+
+    expect($service->getTableQuery($missingSegment, $property->id)->get())->toBeEmpty()
+        ->and($service->summary($property->id, signalSegmentId: $missingSegment))->toBe([
+            'total_page_views' => 0,
+            'total_visitors' => 0,
+            'total_pages' => 0,
+        ]);
+});

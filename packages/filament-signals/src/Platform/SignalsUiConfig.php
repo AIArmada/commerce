@@ -15,9 +15,4 @@ final class SignalsUiConfig
     {
         return (string) config('filament-signals.resources.labels.monetary_value', 'Monetary Value');
     }
-
-    public static function averageOutcomeRateLabel(): string
-    {
-        return 'Average Outcome Rate';
-    }
 }

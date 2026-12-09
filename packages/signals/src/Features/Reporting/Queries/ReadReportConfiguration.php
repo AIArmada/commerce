@@ -27,9 +27,9 @@ final readonly class ReadReportConfiguration implements ReportConfiguration, Seg
         }
 
         $report = SavedSignalReport::query()->forOwner()
-            ->where('report_type', $type)->where('is_active', true)->whereKey($id)->first();
+            ->where('report_type', $type)->where('is_active', true)->whereKey($id)->firstOrFail();
 
-        return $report === null ? null : new SavedReportSnapshot(
+        return new SavedReportSnapshot(
             $report->tracked_property_id,
             $report->signal_segment_id,
             $report->normalizedFilters(),
