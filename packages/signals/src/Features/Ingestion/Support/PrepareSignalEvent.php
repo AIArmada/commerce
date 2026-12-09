@@ -22,6 +22,12 @@ final readonly class PrepareSignalEvent
      */
     public function prepare(TrackedProperty $trackedProperty, array $payload, bool $trusted): array
     {
+        $name = $payload['event_name'] ?? null;
+
+        if (! is_string($name) || SignalIdentifier::normalize($name) === null) {
+            throw new InvalidArgumentException('A valid event name is required.');
+        }
+
         $ingestionSource = $trusted
             ? SignalEvent::INGESTION_SOURCE_TRUSTED
             : SignalEvent::INGESTION_SOURCE_BROWSER;
@@ -85,9 +91,39 @@ final readonly class PrepareSignalEvent
             foreach (['source', 'medium', 'campaign', 'content', 'term', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'referrer'] as $field) {
                 unset($payload[$field]);
             }
+
+            if (is_array($payload['properties'] ?? null)) {
+                $payload['properties'] = self::stripMarketing($payload['properties']);
+            }
         }
 
         return $payload;
+    }
+
+    /** @param array<mixed> $values
+     * @return array<mixed>
+     */
+    private static function stripMarketing(array $values): array
+    {
+        $list = array_is_list($values);
+        $result = [];
+
+        foreach ($values as $key => $value) {
+            $normalized = is_string($key) ? mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', $key) ?? $key) : '';
+            if (in_array($normalized, ['source', 'medium', 'campaign', 'content', 'term', 'referrer', 'referrerurl', 'landingurl', 'affiliatecode', 'affiliateid', 'attributionid'], true)
+                || str_starts_with($normalized, 'utm')) {
+                continue;
+            }
+
+            $filtered = is_array($value) ? self::stripMarketing($value) : $value;
+            if ($filtered === []) {
+                continue;
+            }
+
+            $result[$key] = $filtered;
+        }
+
+        return $list ? array_values($result) : $result;
     }
 
     /** @param array<string, mixed> $payload */

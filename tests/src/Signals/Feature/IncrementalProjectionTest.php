@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
+use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadIngestionHealth;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
@@ -17,6 +19,7 @@ it('refreshes only newly accepted local days and UTC hours, including a session 
     $ingest = app(IngestSignalEvent::class);
     $base = ['event_name' => 'page_view', 'event_category' => 'page_view', 'session_identifier' => 'projection-session', 'session_started_at' => '2026-12-01T15:59:00Z', 'anonymous_id' => 'projection-visitor'];
     $ingest->handle($property, $base + ['idempotency_key' => 'projection-1', 'occurred_at' => '2026-12-01T15:59:00Z'], false);
+    expect(app(ReadIngestionHealth::class)->snapshot($property->id)['projections']['pending'])->toBe(1);
     $worker = app(ProcessSignalProjections::class);
 
     expect($worker->run())->toBe(['processed' => 1, 'days' => 1, 'hours' => 1])
@@ -30,4 +33,12 @@ it('refreshes only newly accepted local days and UTC hours, including a session 
         ->and(SignalDailyMetric::query()->where('date', '2026-12-02')->sole()->events)->toBe(1)
         ->and(SignalHourlyMetric::query()->sum('events'))->toBe(2)
         ->and(SignalHourlyMetric::query()->sum('sessions'))->toBe(1);
+
+    $activity = app(LiveActivityReportRead::class);
+    $first = $activity->page($property->id, limit: 1);
+    $second = $activity->page($property->id, after: $first['next'], limit: 1);
+    expect($first['items'])->toHaveCount(1)
+        ->and($second['items'])->toHaveCount(1)
+        ->and($first['items'][0]['id'])->not->toBe($second['items'][0]['id'])
+        ->and($second['next'])->toBeNull();
 });

@@ -11,6 +11,8 @@ use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\Cursor;
+use InvalidArgumentException;
 
 final class LiveActivityReportService implements LiveActivityReportRead, ReportInterface
 {
@@ -41,6 +43,24 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
         ];
     }
 
+    /** @return array{items: list<array<string, mixed>>, next: string|null} */
+    public function page(string $trackedPropertyId, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $after = null, int $limit = 100): array
+    {
+        $cursor = $after === null ? null : Cursor::fromEncoded($after);
+
+        if ($after !== null && $cursor === null) {
+            throw new InvalidArgumentException('Invalid Signals activity cursor.');
+        }
+
+        $query = $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId);
+        $page = $query->cursorPaginate(max(1, min(1000, $limit)), ['*'], 'cursor', $cursor);
+
+        return [
+            'items' => array_values(array_map(static fn (SignalEvent $event): array => $event->toArray(), $page->items())),
+            'next' => $page->nextCursor()?->encode(),
+        ];
+    }
+
     /**
      * @return Builder<SignalEvent>
      */
@@ -56,7 +76,7 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
      */
     private function baseQuery(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId): Builder
     {
-        return $this->segmentReportFilter->applyToEventQuery(SignalEvent::query(), $signalSegmentId)
+        return $this->segmentReportFilter->applyToEventQuery(SignalEvent::query()->forOwner(), $signalSegmentId)
             ->when(
                 filled($trackedPropertyId),
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $trackedPropertyId)

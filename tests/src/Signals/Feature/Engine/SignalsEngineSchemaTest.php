@@ -9,12 +9,15 @@ use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
+use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
+use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -26,6 +29,9 @@ function engineSignalsTables(): array
     return [
         (new TrackedProperty)->getTable(),
         (new SignalConsent)->getTable(),
+        (new SignalInbox)->getTable(),
+        (new SignalHourlyMetric)->getTable(),
+        (new SignalProjectionWork)->getTable(),
         (new SignalIdentity)->getTable(),
         (new SignalSession)->getTable(),
         (new SignalEvent)->getTable(),
@@ -75,6 +81,9 @@ it('keeps every signals index name within the engine identifier bound', function
     expect($match)->not->toBeNull()
         ->and($match['columns'] ?? [])->toEqualCanonicalizing(['tracked_property_id', 'ingestion_source', 'idempotency_key'])
         ->and($match['unique'] ?? false)->toBeTrue();
+
+    $types = collect(DB::select('SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?', [$table]))->pluck('indexdef')->implode(' ');
+    expect($types)->toContain('USING brin (created_at)')->toContain('USING gin (properties jsonb_path_ops)');
 
     $identityIndexes = collect(Schema::getIndexes((new SignalIdentity)->getTable()));
     $sessionIndexes = collect(Schema::getIndexes((new SignalSession)->getTable()));

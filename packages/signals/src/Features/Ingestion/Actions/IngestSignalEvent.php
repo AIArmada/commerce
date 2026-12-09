@@ -47,14 +47,11 @@ final readonly class IngestSignalEvent
             'sourceEventId' => $sourceEventId,
             'idempotencyKey' => $idempotencyKey,
             'occurredAt' => $occurredAt,
-            'properties' => $properties,
             'revenueMinor' => $revenueMinor,
             'refundedMinor' => $refundedMinor,
             'activeDuration' => $activeDuration,
             'currency' => $currency,
         ] = (new PrepareSignalEvent($this->propertyFilter))->prepare($trackedProperty, $payload, $trusted);
-
-        $propertyTypes = $this->propertyTypeInferrer->infer($properties);
 
         try {
             $event = $this->withTrackedPropertyOwner($trackedProperty, fn (): SignalEvent => RecordingTransaction::run(function () use (
@@ -64,8 +61,6 @@ final readonly class IngestSignalEvent
                 $sourceEventId,
                 $idempotencyKey,
                 $occurredAt,
-                $properties,
-                $propertyTypes,
                 $revenueMinor,
                 $refundedMinor,
                 $activeDuration,
@@ -87,6 +82,9 @@ final readonly class IngestSignalEvent
                 }
 
                 $payload = PrepareSignalEvent::restrict($payload, $grant);
+                $properties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
+                $properties = $properties === [] ? null : $properties;
+                $propertyTypes = $this->propertyTypeInferrer->infer($properties);
                 $marketing = $grant->allows('marketing', CarbonImmutable::now());
 
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt, $proof);
