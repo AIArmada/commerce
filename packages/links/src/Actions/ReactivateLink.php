@@ -14,10 +14,12 @@ final readonly class ReactivateLink
 {
     use AsAction;
 
+    public function __construct(private LockOwnedLink $lock) {}
+
     public function handle(Link $link): Link
     {
         [$resolved, $changed] = $link->getConnection()->transaction(function () use ($link): array {
-            $resolved = app(LockOwnedLink::class)->handle($link);
+            $resolved = $this->lock->handle($link);
 
             if ($resolved->deactivated_at === null) {
                 return [$resolved, false];

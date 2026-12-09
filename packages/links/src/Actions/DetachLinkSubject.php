@@ -15,10 +15,12 @@ final readonly class DetachLinkSubject
 {
     use AsAction;
 
+    public function __construct(private LockOwnedLink $lock) {}
+
     public function handle(Link $link, string $subjectType, string $subjectId): Link
     {
         $detached = $link->getConnection()->transaction(function () use ($link, $subjectType, $subjectId): Link {
-            $resolved = app(LockOwnedLink::class)->handle($link);
+            $resolved = $this->lock->handle($link);
 
             if ($subjectType === '' || $subjectId === '' || $resolved->subject_type !== $subjectType || $resolved->subject_id !== $subjectId) {
                 throw ValidationException::withMessages(['subject_id' => 'The tracked link does not belong to the expected subject.']);

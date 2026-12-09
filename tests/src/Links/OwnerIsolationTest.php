@@ -13,6 +13,7 @@ use AIArmada\Links\Actions\DeactivateLink;
 use AIArmada\Links\Actions\DeleteLink;
 use AIArmada\Links\Actions\DeleteLinkForSubject;
 use AIArmada\Links\Actions\DetachLinkSubject;
+use AIArmada\Links\Actions\ReactivateLink;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Actions\UpdateLink;
 use AIArmada\Links\Contracts\FallbackRedirectGateInterface;
@@ -20,6 +21,8 @@ use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Data\LinkGateContext;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
+use AIArmada\Links\Persistence\DeleteLockedLink;
+use AIArmada\Links\Persistence\LockOwnedLink;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
@@ -261,4 +264,50 @@ test('orphaned blocked links cannot invoke a consumer fallback', function (): vo
     $this->get('/go/' . $link->slug)->assertGone();
 
     expect(LinkClick::query()->withoutOwnerScope()->where('link_id', $link->id)->count())->toBe(0);
+});
+
+test('explicit link action dependencies recheck the current owner on every operation', function (): void {
+    $ownerA = User::factory()->create();
+    $ownerB = User::factory()->create();
+    $subjectId = (string) Str::uuid();
+    $link = OwnerContext::withOwner($ownerA, fn () => CreateLink::run([
+        'name' => 'Injected actions',
+        'destination_url' => 'https://merchant.example/injected',
+        'subject_type' => 'offer-link',
+        'subject_id' => $subjectId,
+    ]));
+
+    $lock = new LockOwnedLink;
+    $update = new UpdateLink($lock);
+    $deactivate = new DeactivateLink($lock);
+    $reactivate = new ReactivateLink($lock);
+    $detach = new DetachLinkSubject($lock);
+    $delete = new DeleteLinkForSubject(new DeleteLockedLink);
+
+    OwnerContext::withOwner($ownerA, function () use ($link, $deactivate): void {
+        $deactivate->handle($link);
+        expect($link->deactivated_at)->not->toBeNull();
+    });
+
+    OwnerContext::withOwner($ownerB, function () use ($link, $subjectId, $update, $deactivate, $reactivate, $detach, $delete): void {
+        expect(fn () => $update->handle($link, ['name' => 'Forged']))->toThrow(ModelNotFoundException::class)
+            ->and(fn () => $deactivate->handle($link))->toThrow(ModelNotFoundException::class)
+            ->and(fn () => $reactivate->handle($link))->toThrow(ModelNotFoundException::class)
+            ->and(fn () => $detach->handle($link, 'offer-link', $subjectId))->toThrow(ModelNotFoundException::class)
+            ->and($delete->handle((string) $link->getKey(), 'offer-link', $subjectId))->toBeTrue();
+    });
+
+    OwnerContext::withOwner($ownerA, function () use ($link, $subjectId, $update, $reactivate, $delete): void {
+        expect($link->fresh()->name)->toBe('Injected actions')
+            ->and($link->fresh()->deactivated_at)->not->toBeNull()
+            ->and($link->fresh()->subject_id)->toBe($subjectId);
+
+        $reactivate->handle($link);
+        $update->handle($link, ['name' => 'Updated']);
+
+        expect($link->fresh()->deactivated_at)->toBeNull()
+            ->and($link->fresh()->name)->toBe('Updated')
+            ->and($delete->handle((string) $link->getKey(), 'offer-link', $subjectId))->toBeTrue()
+            ->and(Link::query()->whereKey($link->getKey())->exists())->toBeFalse();
+    });
 });
