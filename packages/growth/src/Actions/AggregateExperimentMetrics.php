@@ -416,8 +416,6 @@ final class AggregateExperimentMetrics
                 DB::raw('NULL AS name'),
                 DB::raw('NULL AS position'),
             ])
-            // Oldest-first explicit window; Laravel parenthesizes UNION legs so
-            // the limit binds to this leg on every supported driver.
             ->orderBy($assignmentTable . '.assigned_at')
             ->orderBy($assignmentTable . '.id')
             ->limit($this->maxAssignmentRows() + 1);

@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Growth\Support;
 
-/**
- * Canonical anonymous subject keys.
- *
- * Assignment storage and attribution lookups must agree on the key shape:
- * short identifiers inline, long identifiers hashed. Centralizing the rule
- * keeps long anonymous identifiers attributable on both paths.
- */
 final class AnonymousSubjectKey
 {
     public const int MAX_LENGTH = 255;
