@@ -25,7 +25,8 @@ final readonly class SavePersonName
     {
         return $person->getConnection()->transaction(function () use ($person, $attributes): PersonName {
             $locked = $this->lockPerson($person);
-            $name = $locked->names()->make($this->attributes($attributes));
+            $name = new PersonName($this->attributes($attributes));
+            $name->person_id = $locked->getKey();
             $this->persist($locked, $name);
             $locked->unsetRelation('names');
             $this->personPersistence->execute($locked);
@@ -94,7 +95,7 @@ final readonly class SavePersonName
                 throw new RuntimeException('Person lock returned an invalid model.');
             }
 
-            $existing = $locked->names()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $existing = PersonName::query()->where('person_id', $locked->getKey())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             foreach (array_keys($seen) as $id) {
                 if (! $existing->has($id)) {
@@ -118,14 +119,15 @@ final readonly class SavePersonName
                     $name = $this->lockName($locked, $name);
                     $name->fill($this->attributes($attributes));
                 } else {
-                    $name = $locked->names()->make($this->attributes($attributes));
+                    $name = new PersonName($this->attributes($attributes));
+                    $name->person_id = $locked->getKey();
                 }
 
                 $this->persist($locked, $name);
             }
 
             foreach ($existing as $name) {
-                if (! isset($seen[$name->id]) && ! $this->lockName($locked, $name)->delete()) {
+                if (! isset($seen[$name->getKey()]) && ! $this->lockName($locked, $name)->delete()) {
                     throw new RuntimeException('Person name deletion was cancelled.');
                 }
             }
@@ -173,7 +175,11 @@ final readonly class SavePersonName
 
     private function lockName(Person $person, PersonName $name): PersonName
     {
-        $record = $person->names()->whereKey($name->getKey())->lockForUpdate()->first();
+        $record = PersonName::query()
+            ->where('person_id', $person->getKey())
+            ->whereKey($name->getKey())
+            ->lockForUpdate()
+            ->first();
 
         if ($record === null) {
             throw new AuthorizationException('The name does not belong to this person.');

@@ -7,9 +7,9 @@ namespace AIArmada\Persons\Features\Identity\Actions;
 use AIArmada\Persons\Features\Affiliations\Api\PersonAffiliationsCleaner;
 use AIArmada\Persons\Features\Credentials\Api\PersonCredentialsCleaner;
 use AIArmada\Persons\Features\Identity\Api\PersonDependentsCleaner;
-use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Features\Titles\Api\PersonTitlesCleaner;
 use AIArmada\Persons\Support\ModelResolver;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -32,7 +32,7 @@ final readonly class CleanupPersonDependents implements PersonDependentsCleaner
                 throw new InvalidArgumentException('Person cleanup requires the configured person morph type.');
             }
 
-            $person->names()->eachById(static function (PersonName $name): void {
+            $person->names()->eachById(static function (Model $name): void {
                 if (! $name->delete()) {
                     throw new RuntimeException('Person dependent deletion was cancelled.');
                 }

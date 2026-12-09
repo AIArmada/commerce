@@ -21,7 +21,7 @@ final readonly class AffiliationDataMapper
             id: $affiliation->id,
             affiliation_type: $affiliation->affiliation_type->value,
             institution_id: $affiliation->institution_id,
-            is_primary: $affiliation->is_primary,
+            is_primary: (bool) $affiliation->is_primary,
             roles: $roles,
         );
     }

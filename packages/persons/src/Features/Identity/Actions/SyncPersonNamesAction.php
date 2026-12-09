@@ -32,7 +32,11 @@ final readonly class SyncPersonNamesAction
             $this->guard->lockTarget($person, $person->names()->getRelated());
 
             if ($row->id !== null) {
-                $name = $person->names()->whereKey($row->id)->lockForUpdate()->firstOrFail();
+                $name = PersonName::query()
+                    ->where('person_id', $person->getKey())
+                    ->whereKey($row->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
                 return $this->writer->update($person, $name, $row->attributes());
             }
@@ -63,7 +67,7 @@ final readonly class SyncPersonNamesAction
             $count = 0;
 
             foreach (array_chunk($nameIds, 100) as $batch) {
-                foreach ($person->names()->whereKey($batch)->orderBy('id')->lockForUpdate()->get() as $name) {
+                foreach (PersonName::query()->where('person_id', $person->getKey())->whereKey($batch)->orderBy('id')->lockForUpdate()->get() as $name) {
                     $this->writer->delete($person, $name);
                     $count++;
                 }
