@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+
+uses(SignalsTestCase::class);
+
+it('runs bounded generic PostgreSQL analytics without mixing properties or numeric strings', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Explorer', 'slug' => 'explorer', 'timezone' => 'Asia/Kuala_Lumpur', 'currency' => 'MYR']);
+    $other = TrackedProperty::query()->create(['name' => 'Other explorer', 'slug' => 'other-explorer', 'currency' => 'USD']);
+
+    foreach ([$property, $other] as $target) {
+        foreach ([10, 20, '999'] as $duration) {
+            SignalEvent::query()->create([
+                'tracked_property_id' => $target->id,
+                'event_name' => 'custom.explorer',
+                'event_category' => 'engagement',
+                'occurred_at' => '2026-10-01T17:00:00Z',
+                'properties' => ['duration' => $duration],
+            ]);
+        }
+    }
+
+    $read = app(AnalyticsRead::class);
+    $query = new AnalyticsQuery('2026-10-02', '2026-10-02', propertyId: $property->id, eventNames: ['custom.explorer'], metric: 'median', field: 'properties.duration', dimensions: ['day']);
+    $result = $read->query($query);
+
+    expect($result['rows'][0]['dimensions'])->toBe(['day' => '2026-10-02'])
+        ->and((float) $result['rows'][0]['value'])->toBe(15.0)
+        ->and($result['truncated'])->toBeFalse()
+        ->and($result['currency'])->toBe('MYR');
+
+    $result = $read->query(new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['tracked_property_id'], limit: 1));
+    expect($result['rows'])->toHaveCount(1)
+        ->and($result['truncated'])->toBeTrue();
+});
+
+it('rejects arbitrary analytics expressions and ambiguous currency totals', function (): void {
+    expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['id; DROP TABLE signal_events']))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', metric: 'sum', field: 'revenue_minor'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new AnalyticsQuery('2026-02-30', '2026-10-02'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', metric: 'sum', field: 'properties.x)'))->toThrow(InvalidArgumentException::class);
+});
