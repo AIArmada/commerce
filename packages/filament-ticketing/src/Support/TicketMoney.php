@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTicketing\Support;
 
-/**
- * Display conversion for ticket prices, which core stores as integer
- * minor units. Parsing is strict: unparseable input returns null so it
- * can never silently become a zero price.
- */
 final class TicketMoney
 {
     public static function toDisplay(?int $minor): ?string

@@ -46,3 +46,7 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: none — the five canonical docs cover this package
+
+## Runtime and UI contracts
+
+- `SeatMapsRelationManager` is registered by a host with a `seatMaps` relationship (including the Filament Events configuration seam); resource and relation-manager forms and tables share the canonical definitions.

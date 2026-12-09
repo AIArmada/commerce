@@ -68,13 +68,6 @@ final class ContactMethodImporter extends Importer
             : null;
     }
 
-    /**
-     * Imports are insert-only: every row creates a new record. Re-running an
-     * import re-inserts rows instead of updating them (core unique backstops
-     * reject exact duplicates where they apply). Match-then-update is
-     * intentionally not implemented because contact methods have no natural
-     * unique key.
-     */
     public function resolveRecord(): ContactMethod
     {
         return new ContactMethod;

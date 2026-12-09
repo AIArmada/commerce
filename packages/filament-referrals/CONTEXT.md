@@ -48,3 +48,7 @@ keywords:
 - Widget: ReferralStatsWidget
 - Actions: core CreateReferralProgram, UpdateReferralProgram, TransitionReferralProgramStatus, RevokeReferralInvite, FulfillReferralReward, and ReverseReferralReward
 - Config: filament-referrals.php navigation group and sort positions
+
+## Runtime and UI contracts
+
+- Core attribute validation failures are attached to the editable field where possible; immutable status/owner failures fall back to the program name to remain visible.

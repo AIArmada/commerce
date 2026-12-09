@@ -56,3 +56,7 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: `05-pages-widgets.md`, `06-customization.md`, `07-actions-reference.md`, `08-testing.md`
+
+## Runtime and UI contracts
+
+- Offer money legs and links are read-only ledgers in the UI; conversion flows post legs and application flows issue links. Reversals require a reason; eligible pending/posted revenue may be adjusted. Link reconciliation checks exactly-once ledger posting.

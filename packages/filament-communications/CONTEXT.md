@@ -46,3 +46,7 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: none — the five canonical docs cover this package
+
+## Runtime and UI contracts
+
+- Channel/provider filter display options live in `CommunicationFilterOptions`; the domain currently persists those values as strings.

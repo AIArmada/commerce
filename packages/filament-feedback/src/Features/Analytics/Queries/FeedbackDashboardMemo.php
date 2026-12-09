@@ -9,12 +9,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Feedback\Features\Analytics\Queries\FeedbackAnalyticsQuery;
 
-/**
- * Request-scoped memo for the analytics dashboard payload.
- *
- * Bound as scoped so every widget on a dashboard render shares one
- * underlying dashboard() computation instead of recomputing per widget.
- */
 final class FeedbackDashboardMemo
 {
     /** @var array<string, array<string, mixed>> */

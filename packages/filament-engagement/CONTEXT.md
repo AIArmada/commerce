@@ -46,3 +46,7 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: none — the five canonical docs cover this package
+
+## Runtime and UI contracts
+
+- Bulk record processing reduces selected records to IDs and rereads bounded owner-scoped chunks; inaccessible or missing IDs fail closed rather than being silently skipped.

@@ -46,3 +46,7 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: none — the five canonical docs cover this package
+
+## Runtime and UI contracts
+
+- `FeedbackDashboardMemo` is request-scoped so dashboard widgets share one analytics calculation without cross-request state.

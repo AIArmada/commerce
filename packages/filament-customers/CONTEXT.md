@@ -48,3 +48,7 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: `05-widgets.md`
+
+## Runtime and UI contracts
+
+- Address validation is a read-only report, not a persistent status. `PrimaryEmailResolver` uses loaded contact methods, preserving normalized, valid email selection, primary-first ordering and lowest sort order.

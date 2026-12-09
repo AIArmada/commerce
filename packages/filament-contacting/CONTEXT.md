@@ -48,3 +48,7 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: none — the five canonical docs cover this package
+
+## Runtime and UI contracts
+
+- Contact method and social profile imports are insert-only, not match-and-update; core uniqueness rules reject applicable duplicates. Import creation respects read-only UI guards and registered authorization policies.
