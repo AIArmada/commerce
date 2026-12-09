@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Widgets;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Enums\PayoutStatus as PayoutStatusEnum;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
-use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use LogicException;
+use Stringable;
 
 final class PayoutQueueWidget extends BaseWidget
 {
@@ -39,14 +40,19 @@ final class PayoutQueueWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
-        $payout = new AffiliatePayout;
-        $conversion = new AffiliateConversion;
+        /** @var class-string<Model> $payoutClass */
+        $payoutClass = app(PayoutAdministration::class)->payoutModelClass();
+
+        /** @var class-string<Model> $conversionClass */
+        $conversionClass = app(ConversionAdministration::class)->conversionModelClass();
+        $payout = new $payoutClass;
+        $conversion = new $conversionClass;
 
         if ($payout->getConnection() !== $conversion->getConnection()) {
             throw new LogicException('Payout queue requires a shared database connection.');
         }
 
-        $count = AffiliateConversion::query()->forOwner(includeGlobal: true)
+        $count = OwnerUiScope::apply($conversionClass::query(), includeGlobal: true)
             ->whereColumn($conversion->qualifyColumn('affiliate_payout_id'), $payout->qualifyColumn('id'))
             ->selectRaw('COUNT(*)');
 
@@ -61,10 +67,10 @@ final class PayoutQueueWidget extends BaseWidget
 
         return $table
             ->query(
-                AffiliatePayout::query()
+                $payoutClass::query()
                     ->with('payee')
                     ->addSelect(['conversions_count' => $count])
-                    ->whereIn('status', [PendingPayout::value(), ProcessingPayout::value()])
+                    ->whereIn('status', [PayoutStatusEnum::Pending->value, PayoutStatusEnum::Processing->value])
                     ->whereHas('payee', static function ($query): void {
                         $query->whereCommercialPurpose();
                     })
@@ -83,13 +89,13 @@ final class PayoutQueueWidget extends BaseWidget
 
                 Tables\Columns\TextColumn::make('total_minor')
                     ->label('Amount')
-                    ->formatStateUsing(fn (AffiliatePayout $record): string => MoneyFormatter::formatMinor((int) $record->total_minor, $record->currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('total_minor'), (string) $record->getAttribute('currency')))
                     ->sortable(),
 
                 Tables\Columns\BadgeColumn::make('status')
                     ->colors([
-                        'warning' => PendingPayout::value(),
-                        'info' => ProcessingPayout::value(),
+                        'warning' => PayoutStatusEnum::Pending->value,
+                        'info' => PayoutStatusEnum::Processing->value,
                     ]),
 
                 Tables\Columns\TextColumn::make('conversions_count')
@@ -102,15 +108,11 @@ final class PayoutQueueWidget extends BaseWidget
                     ->color('success')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.update') ?? false)
-                    ->visible(fn (AffiliatePayout $record): bool => $record->status->equals(PendingPayout::class))
-                    ->action(function (AffiliatePayout $record): void {
+                    ->visible(fn (Model $record): bool => self::statusString($record->getAttribute('status')) === PayoutStatusEnum::Pending->value)
+                    ->action(function (Model $record): void {
                         Gate::authorize('update', $record);
 
-                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
-                    ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                    : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
-
-                        $result = app(PayoutAdministration::class)->process((string) $payout->getKey());
+                        $result = app(PayoutAdministration::class)->process((string) $record->getKey());
 
                         if ($result->success) {
                             Notification::make()
@@ -131,7 +133,7 @@ final class PayoutQueueWidget extends BaseWidget
 
                 Action::make('view')
                     ->icon('heroicon-o-eye')
-                    ->url(fn (AffiliatePayout $record): string => AffiliatePayoutResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Model $record): string => AffiliatePayoutResource::getUrl('view', ['record' => $record])),
             ])
             ->paginated(false)
             ->emptyStateHeading('No pending payouts')
@@ -141,13 +143,25 @@ final class PayoutQueueWidget extends BaseWidget
 
     protected function getTableHeading(): string
     {
-        $pendingCount = AffiliatePayout::query()
-            ->whereIn('status', [PendingPayout::value(), ProcessingPayout::value()])
+        /** @var class-string<Model> $payoutClass */
+        $payoutClass = app(PayoutAdministration::class)->payoutModelClass();
+
+        $pendingCount = $payoutClass::query()
+            ->whereIn('status', [PayoutStatusEnum::Pending->value, PayoutStatusEnum::Processing->value])
             ->whereHas('payee', static function ($query): void {
                 $query->whereCommercialPurpose();
             })
             ->count();
 
         return "Pending Payouts ({$pendingCount})";
+    }
+
+    private static function statusString(mixed $state): string
+    {
+        if ($state instanceof BackedEnum) {
+            return (string) $state->value;
+        }
+
+        return is_scalar($state) ? (string) $state : ($state instanceof Stringable ? (string) $state : '');
     }
 }

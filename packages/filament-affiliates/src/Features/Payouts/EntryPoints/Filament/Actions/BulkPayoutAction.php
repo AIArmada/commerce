@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Actions;
 
+use AIArmada\Affiliates\Enums\PayoutStatus as PayoutStatusEnum;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
-use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\AuthorizedPayoutSelection;
+use BackedEnum;
 use Filament\Actions\BulkAction;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Collection;
+use Stringable;
 
 final class BulkPayoutAction extends BulkAction
 {
@@ -33,7 +35,7 @@ final class BulkPayoutAction extends BulkAction
 
             foreach (app(AuthorizedPayoutSelection::class)->resolve($records) as $payout) {
 
-                if (! $payout->status->equals(PendingPayout::class)) {
+                if (self::statusString($payout->getAttribute('status')) !== PayoutStatusEnum::Pending->value) {
                     continue;
                 }
 
@@ -79,5 +81,14 @@ final class BulkPayoutAction extends BulkAction
     public static function getDefaultName(): string
     {
         return 'bulk_process_payouts';
+    }
+
+    private static function statusString(mixed $state): string
+    {
+        if ($state instanceof BackedEnum) {
+            return (string) $state->value;
+        }
+
+        return is_scalar($state) ? (string) $state : ($state instanceof Stringable ? (string) $state : '');
     }
 }

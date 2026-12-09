@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources;
 
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Pages\CreateAffiliatePayout;
@@ -28,22 +30,37 @@ use UnitEnum;
 
 final class AffiliatePayoutResource extends Resource
 {
-    protected static ?string $model = AffiliatePayout::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(PayoutAdministration::class)->payoutModelClass();
+    }
 
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliatePayout> $query */
         $query = parent::getEloquentQuery();
+
+        /** @var class-string<Model> $affiliateClass */
+        $affiliateClass = app(AffiliateAdministration::class)->affiliateModelClass();
+        $commercialPayee = static function (Builder $affiliateQuery): Builder {
+            $model = $affiliateQuery->getModel();
+
+            return method_exists($model, 'scopeWhereCommercialPurpose')
+                ? $model->scopeWhereCommercialPurpose($affiliateQuery)
+                : $affiliateQuery;
+        };
 
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             /** @var Builder<Model> $unscopedQuery */
             $unscopedQuery = $query;
 
-            return $unscopedQuery->whereHasMorph('payee', [Affiliate::class], static fn (Builder $affiliateQuery): Builder => $affiliateQuery->whereCommercialPurpose());
+            return $unscopedQuery->whereHasMorph('payee', [$affiliateClass], $commercialPayee);
         }
 
-        $scopedQuery = $query->forOwner()
-            ->whereHasMorph('payee', [Affiliate::class], static fn (Builder $affiliateQuery): Builder => $affiliateQuery->whereCommercialPurpose());
+        $scopedQuery = OwnerUiScope::apply($query, includeGlobal: false)
+            ->whereHasMorph('payee', [$affiliateClass], $commercialPayee);
 
         /** @var Builder<Model> $modelQuery */
         $modelQuery = $scopedQuery;
@@ -82,17 +99,9 @@ final class AffiliatePayoutResource extends Resource
                     Forms\Components\Select::make('affiliate_id')
                         ->label('Affiliate')
                         ->getSearchResultsUsing(static fn (string $search): array => CreateAffiliatePayout::affiliateOptions($search))
-                        ->getOptionLabelUsing(function ($value): ?string {
-                            $query = Affiliate::query()->whereCommercialPurpose();
-
-                            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
-                                $query->forOwner();
-                            }
-
-                            return is_string($value) || is_int($value)
-                                ? $query->whereKey($value)->first()?->name
-                                : null;
-                        })
+                        ->getOptionLabelUsing(fn ($value): ?string => is_string($value) || is_int($value)
+                            ? app(AffiliateReferenceReader::class)->commercialLabel((string) $value)
+                            : null)
                         ->searchable()
                         ->live()
                         ->afterStateUpdated(static function (Set $set): void {

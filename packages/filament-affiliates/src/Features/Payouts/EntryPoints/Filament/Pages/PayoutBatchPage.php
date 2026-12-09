@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Pages;
 
+use AIArmada\Affiliates\Enums\PayoutStatus as PayoutStatusEnum;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutMethodAdministration;
 use AIArmada\Affiliates\Features\Payouts\Api\ScheduledPayoutSweep;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
-use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
-use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\AuthorizedPayoutSelection;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
 use BackedEnum;
@@ -30,6 +26,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
@@ -131,25 +128,32 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
 
     public function table(Table $table): Table
     {
+        /** @var class-string<Model> $payoutClass */
+        $payoutClass = app(PayoutAdministration::class)->payoutModelClass();
+
+        /** @var class-string<Model> $methodClass */
+        $methodClass = app(PayoutMethodAdministration::class)->payoutMethodModelClass();
+
+        $query = $payoutClass::query()
+            ->where('status', PayoutStatusEnum::Pending->value)
+            ->whereHas('payee', static function ($query): void {
+                $query->whereCommercialPurpose();
+            })
+            ->with('payee')
+            ->latest();
+
+        $query->addSelect([
+            'payout_method_type' => $methodClass::query()
+                ->withoutGlobalScope('affiliate_owner')
+                ->select('type')
+                ->whereColumn('affiliate_id', $query->getModel()->qualifyColumn('payee_id'))
+                ->where('is_default', true)
+                ->orderBy('id')
+                ->limit(1),
+        ]);
+
         return $table
-            ->query(
-                AffiliatePayout::query()
-                    ->where('status', PendingPayout::value())
-                    ->whereHas('payee', static function ($query): void {
-                        $query->whereCommercialPurpose();
-                    })
-                    ->with('payee')
-                    ->addSelect([
-                        'payout_method_type' => AffiliatePayoutMethod::query()
-                            ->withoutGlobalScope('affiliate_owner')
-                            ->select('type')
-                            ->whereColumn('affiliate_id', (new AffiliatePayout)->qualifyColumn('payee_id'))
-                            ->where('is_default', true)
-                            ->orderBy('id')
-                            ->limit(1),
-                    ])
-                    ->latest()
-            )
+            ->query($query)
             ->columns([
                 Tables\Columns\TextColumn::make('payee.code')
                     ->label('Affiliate')
@@ -168,7 +172,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                 Tables\Columns\TextColumn::make('payout_method')
                     ->label('Method')
                     ->badge()
-                    ->getStateUsing(function (AffiliatePayout $record): string {
+                    ->getStateUsing(function (Model $record): string {
                         $method = $record->getAttribute('payout_method_type');
 
                         return is_string($method) && $method !== '' ? $method : '—';
@@ -181,7 +185,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('currency')
-                    ->options(fn () => AffiliatePayout::query()
+                    ->options(fn (): array => $payoutClass::query()
                         ->distinct()
                         ->pluck('currency', 'currency')
                         ->toArray()),
@@ -193,14 +197,10 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.payout', 'affiliates.payout.update']))
-                    ->action(function (AffiliatePayout $record): void {
+                    ->action(function (Model $record): void {
                         Gate::authorize('update', $record);
 
-                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
-                            ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
-
-                        $result = app(PayoutAdministration::class)->process((string) $payout->getKey());
+                        $result = app(PayoutAdministration::class)->process((string) $record->getKey());
 
                         if ($result->success) {
                             Notification::make()
@@ -228,16 +228,12 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                             ->label('Rejection Reason')
                             ->required(),
                     ])
-                    ->action(function (AffiliatePayout $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         Gate::authorize('update', $record);
 
-                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
-                            ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
-
                         app(PayoutAdministration::class)->updateStatus(
-                            (string) $payout->getKey(),
-                            FailedPayout::value(),
+                            (string) $record->getKey(),
+                            PayoutStatusEnum::Failed->value,
                             $data['reason'],
                             retainNote: true,
                         );
@@ -282,14 +278,17 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
 
     public function getViewData(): array
     {
-        $pendingByCurrency = AffiliatePayout::query()
-            ->where('status', PendingPayout::value())
+        /** @var class-string<Model> $payoutClass */
+        $payoutClass = app(PayoutAdministration::class)->payoutModelClass();
+
+        $pendingByCurrency = $payoutClass::query()
+            ->where('status', PayoutStatusEnum::Pending->value)
             ->selectRaw('currency, SUM(total_minor) as total, COUNT(*) as count')
             ->groupBy('currency')
             ->get();
 
         return [
-            'pendingCount' => (int) $pendingByCurrency->sum(fn (AffiliatePayout $row): int => (int) $row->getAttribute('count')),
+            'pendingCount' => (int) $pendingByCurrency->sum(fn (Model $row): int => (int) $row->getAttribute('count')),
             'pendingByCurrency' => $pendingByCurrency,
         ];
     }

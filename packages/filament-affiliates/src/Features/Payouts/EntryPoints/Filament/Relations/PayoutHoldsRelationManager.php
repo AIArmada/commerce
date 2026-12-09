@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Relations;
 
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutHoldAdministration;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutHold;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -27,17 +25,20 @@ final class PayoutHoldsRelationManager extends RelationManager
 
     protected static string $relationship = 'payoutHolds';
 
-    /** @return HasMany<AffiliatePayoutHold, Model> */
+    /** @return HasMany<Model, Model> */
     #[Unexposed]
     public function getRelationship(): HasMany
     {
-        return $this->getOwnerRecord()->hasMany(AffiliatePayoutHold::class, 'affiliate_id');
+        /** @var class-string<Model> $holdClass */
+        $holdClass = app(PayoutHoldAdministration::class)->payoutHoldModelClass();
+
+        return $this->getOwnerRecord()->hasMany($holdClass, 'affiliate_id');
     }
 
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord instanceof Affiliate && Gate::allows('view', $ownerRecord);
+        return Gate::allows('view', $ownerRecord);
     }
 
     public function table(Table $table): Table
@@ -76,10 +77,10 @@ final class PayoutHoldsRelationManager extends RelationManager
                 Action::make('releaseHold')
                     ->label('Release hold')
                     ->authorize(fn (): bool => Gate::allows('update', $this->getOwnerRecord()))
-                    ->visible(fn (AffiliatePayoutHold $record): bool => $record->released_at === null)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('released_at') === null)
                     ->requiresConfirmation()
                     ->schema([Textarea::make('notes')->rows(3)])
-                    ->action(function (AffiliatePayoutHold $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         Gate::authorize('update', $this->getOwnerRecord());
 
                         app(PayoutHoldAdministration::class)->release(

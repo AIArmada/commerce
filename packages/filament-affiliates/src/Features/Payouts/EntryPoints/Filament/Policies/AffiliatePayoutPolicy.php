@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Policies;
 
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
 class AffiliatePayoutPolicy
@@ -17,7 +16,7 @@ class AffiliatePayoutPolicy
             || $user->can('affiliates.payout.update');
     }
 
-    public function view(Authorizable $user, AffiliatePayout $payout): bool
+    public function view(Authorizable $user, mixed $payout): bool
     {
         return $user->can('affiliates.payout.view')
             || $user->can('affiliate.view')
@@ -30,12 +29,12 @@ class AffiliatePayoutPolicy
         return $user->can('affiliates.payout.create') || $user->can('affiliate.payout');
     }
 
-    public function update(Authorizable $user, AffiliatePayout $payout): bool
+    public function update(Authorizable $user, mixed $payout): bool
     {
         return $user->can('affiliates.payout.update') || $user->can('affiliate.payout');
     }
 
-    public function delete(Authorizable $user, AffiliatePayout $payout): bool
+    public function delete(Authorizable $user, mixed $payout): bool
     {
         return $user->can('affiliates.payout.delete');
     }
@@ -45,7 +44,7 @@ class AffiliatePayoutPolicy
         return $user->can('affiliates.payout.delete-any');
     }
 
-    public function forceDelete(Authorizable $user, AffiliatePayout $payout): bool
+    public function forceDelete(Authorizable $user, mixed $payout): bool
     {
         return $user->can('affiliates.payout.force-delete');
     }
@@ -55,7 +54,7 @@ class AffiliatePayoutPolicy
         return $user->can('affiliates.payout.force-delete-any');
     }
 
-    public function restore(Authorizable $user, AffiliatePayout $payout): bool
+    public function restore(Authorizable $user, mixed $payout): bool
     {
         return $user->can('affiliates.payout.restore');
     }
@@ -70,7 +69,7 @@ class AffiliatePayoutPolicy
         return $user->can('affiliates.payout.reorder');
     }
 
-    public function export(Authorizable $user, AffiliatePayout $payout): bool
+    public function export(Authorizable $user, mixed $payout): bool
     {
         return $user->can('affiliates.payout.export') || $user->can('affiliate.payout');
     }

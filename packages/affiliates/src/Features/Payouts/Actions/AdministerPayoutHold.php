@@ -15,6 +15,11 @@ final readonly class AdministerPayoutHold implements PayoutHoldAdministration
 {
     public function __construct(private AffiliateAccessGuard $affiliates) {}
 
+    public function payoutHoldModelClass(): string
+    {
+        return AffiliatePayoutHold::class;
+    }
+
     public function place(string $affiliateId, string $reason, ?string $notes = null, ?DateTimeImmutable $expiresAt = null, ?string $placedBy = null): string
     {
         $validated = validator([

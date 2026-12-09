@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Pages;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionSelection;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
@@ -52,7 +50,9 @@ final class CreateAffiliatePayout extends CreateRecord
         try {
             $payoutId = app(PayoutAdministration::class)->create((string) $affiliate->getKey(), $conversionIds, $attributes);
 
-            return AffiliatePayout::query()->findOrFail($payoutId);
+            $model = static::getResource()::getModel();
+
+            return $model::query()->findOrFail($payoutId);
         } catch (InvalidArgumentException | ModelNotFoundException $exception) {
             $field = str_contains($exception->getMessage(), 'cannot receive payouts')
                 ? 'payout_override_reason'
@@ -64,7 +64,7 @@ final class CreateAffiliatePayout extends CreateRecord
         }
     }
 
-    private function resolveAffiliate(mixed $affiliateId): Affiliate
+    private function resolveAffiliate(mixed $affiliateId): Model
     {
         if (! is_string($affiliateId) && ! is_int($affiliateId)) {
             throw ValidationException::withMessages([
@@ -72,28 +72,37 @@ final class CreateAffiliatePayout extends CreateRecord
             ]);
         }
 
+        /** @var class-string<Model> $affiliateClass */
+        $affiliateClass = app(AffiliateAdministration::class)->affiliateModelClass();
+
         try {
             $affiliate = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                 ? OwnerWriteGuard::findOrFailForOwner(
-                    Affiliate::class,
+                    $affiliateClass,
                     (string) $affiliateId,
                     includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
                     message: 'The selected affiliate is not accessible in the current owner scope.',
                 )
-                : Affiliate::query()->find((string) $affiliateId);
+                : $affiliateClass::query()->find((string) $affiliateId);
         } catch (AuthorizationException | InvalidArgumentException) {
             throw ValidationException::withMessages([
                 'data.affiliate_id' => 'The selected affiliate is not accessible in the current owner scope.',
             ]);
         }
 
-        if (! $affiliate instanceof Affiliate) {
+        if (! $affiliate instanceof Model) {
             throw ValidationException::withMessages([
                 'data.affiliate_id' => 'The selected affiliate is invalid.',
             ]);
         }
 
-        if (! $affiliate->isCommercialPurpose()) {
+        $profile = app(AffiliateProfileReader::class)->find(
+            (string) $affiliate->getKey(),
+            spl_object_id($affiliate->getConnection()),
+            includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
+        );
+
+        if ($profile === null || ! $profile->commercial) {
             throw ValidationException::withMessages([
                 'data.affiliate_id' => 'Only commercial-purpose affiliates can receive payouts.',
             ]);
@@ -131,37 +140,14 @@ final class CreateAffiliatePayout extends CreateRecord
     /**
      * @param  array<int, string>  $conversionIds
      */
-    private function assertConversionsBelongToAffiliate(array $conversionIds, Affiliate $affiliate): void
+    private function assertConversionsBelongToAffiliate(array $conversionIds, Model $affiliate): void
     {
-        $conversions = AffiliateConversion::query()
-            ->forOwner()
-            ->whereIn('id', $conversionIds)
-            ->get();
-
-        if ($conversions->count() !== count($conversionIds)) {
+        try {
+            app(PayoutConversionSelection::class)->assertManualSelection($conversionIds, (string) $affiliate->getKey());
+        } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([
-                'data.conversion_ids' => 'One or more selected conversions are not accessible in the current owner scope.',
+                'data.conversion_ids' => $exception->getMessage(),
             ]);
-        }
-
-        if ((int) $conversions->sum('commission_minor') <= 0) {
-            throw ValidationException::withMessages([
-                'data.conversion_ids' => 'Selected conversions must total a positive net commission.',
-            ]);
-        }
-
-        foreach ($conversions as $conversion) {
-            if ((string) $conversion->affiliate_id !== (string) $affiliate->getKey()) {
-                throw ValidationException::withMessages([
-                    'data.conversion_ids' => 'Every selected conversion must belong to the selected affiliate.',
-                ]);
-            }
-
-            if (! $conversion->status->equals(ApprovedConversion::class) || $conversion->affiliate_payout_id !== null) {
-                throw ValidationException::withMessages([
-                    'data.conversion_ids' => 'Every selected conversion must be approved and unlinked from another payout.',
-                ]);
-            }
         }
     }
 
@@ -175,63 +161,16 @@ final class CreateAffiliatePayout extends CreateRecord
             return [];
         }
 
-        $query = AffiliateConversion::query()
-            ->forOwner()
-            ->where('affiliate_id', (string) $affiliateId)
-            ->where('status', ApprovedConversion::value())
-            ->whereNull('affiliate_payout_id')
-            ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)));
-
-        if ($selectedIds !== null) {
-            $query->whereIn('id', $selectedIds);
-        } elseif (is_string($search) && mb_trim($search) !== '') {
-            $pattern = LikeSearch::contains($search);
-            $query->where(function ($nested) use ($pattern): void {
-                LikeSearch::whereLike($nested, 'external_reference', $pattern);
-                LikeSearch::orWhereLike($nested, 'source_ref', $pattern);
-            });
-        }
-
-        $conversions = $query
-            ->orderByDesc('occurred_at')
-            ->limit(50)
-            ->get();
-
-        $options = [];
-
-        foreach ($conversions as $conversion) {
-            $reference = $conversion->external_reference ?: $conversion->source_ref ?: (string) $conversion->getKey();
-            $currency = mb_strtoupper((string) $conversion->commission_currency);
-            $amount = MoneyFormatter::decimalFromMinor((int) $conversion->commission_minor, $currency);
-            if ($conversion->conversion_type === 'adjustment') {
-                $reference .= ' (adjustment)';
-            }
-
-            $options[(string) $conversion->getKey()] = sprintf('%s — %s %s', $reference, $amount, $currency);
-        }
-
-        return $options;
+        return app(PayoutConversionSelection::class)->manualOptions(
+            (string) $affiliateId,
+            $search,
+            $selectedIds === null ? null : array_map(static fn ($selectedId): string => (string) $selectedId, $selectedIds),
+        );
     }
 
     /** @return array<string, string> */
     public static function affiliateOptions(string $search): array
     {
-        $query = Affiliate::query()->whereCommercialPurpose();
-
-        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
-            $query->forOwner();
-        }
-
-        $pattern = LikeSearch::contains($search);
-
-        return $query
-            ->where(function ($nested) use ($pattern): void {
-                LikeSearch::whereLike($nested, 'name', $pattern);
-                LikeSearch::orWhereLike($nested, 'code', $pattern);
-            })
-            ->orderBy('name')
-            ->limit(50)
-            ->pluck('name', 'id')
-            ->toArray();
+        return app(AffiliateReferenceReader::class)->commercialOptions($search);
     }
 }

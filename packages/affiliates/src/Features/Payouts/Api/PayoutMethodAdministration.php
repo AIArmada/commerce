@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Payouts\Api;
 
 interface PayoutMethodAdministration
 {
+    public function payoutMethodModelClass(): string;
+
     /** @param array<string, mixed> $details */
     public function create(string $affiliateId, string $type, array $details, bool $default = false): string;
 

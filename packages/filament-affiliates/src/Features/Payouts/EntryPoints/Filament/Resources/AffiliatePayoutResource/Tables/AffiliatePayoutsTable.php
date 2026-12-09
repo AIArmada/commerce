@@ -4,18 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Tables;
 
+use AIArmada\Affiliates\Enums\PayoutStatus as PayoutStatusEnum;
 use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
-use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
-use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
-use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -23,7 +20,9 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Stringable;
 
 final class AffiliatePayoutsTable
 {
@@ -38,12 +37,12 @@ final class AffiliatePayoutsTable
                     ->searchable(),
                 TextColumn::make('status')
                     ->badge()
-                    ->color(fn (PayoutStatus | string $state): string => PayoutStatus::fromString($state)->color())
-                    ->formatStateUsing(fn (PayoutStatus | string $state): string => PayoutStatus::fromString($state)->label())
+                    ->color(fn (mixed $state): string => app(PayoutAdministration::class)->payoutStatusColor(self::statusString($state)))
+                    ->formatStateUsing(fn (mixed $state): string => app(PayoutAdministration::class)->payoutStatusLabel(self::statusString($state)))
                     ->sortable(),
                 TextColumn::make('total_minor')
                     ->label('Total')
-                    ->formatStateUsing(fn (AffiliatePayout $record): string => MoneyFormatter::formatMinor($record->total_minor, $record->currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('total_minor'), (string) $record->getAttribute('currency')))
                     ->badge()
                     ->color('primary')
                     ->sortable(),
@@ -57,21 +56,21 @@ final class AffiliatePayoutsTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('status')->options(PayoutStatus::options()),
+                SelectFilter::make('status')->options(app(PayoutAdministration::class)->payoutStatusOptions()),
             ])
             ->actions([
                 Action::make('view')
                     ->label('View')
                     ->icon(Heroicon::OutlinedEye)
-                    ->url(fn (AffiliatePayout $record): string => AffiliatePayoutResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Model $record): string => AffiliatePayoutResource::getUrl('view', ['record' => $record])),
                 Action::make('mark_paid')
                     ->label('Mark Completed')
                     ->icon(Heroicon::OutlinedCheck)
                     ->color('success')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.update') ?? false)
-                    ->visible(fn (AffiliatePayout $record): bool => $record->status->canTransitionTo(CompletedPayout::class))
-                    ->action(function (AffiliatePayout $record): void {
+                    ->visible(fn (Model $record): bool => app(PayoutAdministration::class)->payoutCanTransitionTo(self::statusString($record->getAttribute('status')), PayoutStatusEnum::Completed->value))
+                    ->action(function (Model $record): void {
                         self::markCompleted($record);
                     }),
                 Action::make('queue')
@@ -80,15 +79,11 @@ final class AffiliatePayoutsTable
                     ->color('warning')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.update') ?? false)
-                    ->visible(fn (AffiliatePayout $record): bool => $record->status->canTransitionTo(ProcessingPayout::class))
-                    ->action(function (AffiliatePayout $record): void {
+                    ->visible(fn (Model $record): bool => app(PayoutAdministration::class)->payoutCanTransitionTo(self::statusString($record->getAttribute('status')), PayoutStatusEnum::Processing->value))
+                    ->action(function (Model $record): void {
                         Gate::authorize('update', $record);
 
-                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
-                            ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
-
-                        app(PayoutAdministration::class)->updateStatus((string) $payout->getKey(), ProcessingPayout::value());
+                        app(PayoutAdministration::class)->updateStatus((string) $record->getKey(), PayoutStatusEnum::Processing->value);
                     }),
                 Action::make('fail')
                     ->label('Mark Failed')
@@ -96,27 +91,24 @@ final class AffiliatePayoutsTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.update') ?? false)
-                    ->visible(fn (AffiliatePayout $record): bool => $record->status->canTransitionTo(FailedPayout::class))
-                    ->action(function (AffiliatePayout $record): void {
+                    ->visible(fn (Model $record): bool => app(PayoutAdministration::class)->payoutCanTransitionTo(self::statusString($record->getAttribute('status')), PayoutStatusEnum::Failed->value))
+                    ->action(function (Model $record): void {
                         Gate::authorize('update', $record);
 
-                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
-                            ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
-
-                        app(PayoutAdministration::class)->updateStatus((string) $payout->getKey(), FailedPayout::value());
+                        app(PayoutAdministration::class)->updateStatus((string) $record->getKey(), PayoutStatusEnum::Failed->value);
                     }),
                 Action::make('export')
                     ->label('Export CSV')
                     ->icon(Heroicon::OutlinedArrowDownTray)
                     ->color('primary')
                     ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.export') ?? false)
-                    ->action(function (AffiliatePayout $record) {
+                    ->action(function (Model $record) {
                         Gate::authorize('export', $record);
 
+                        $payoutClass = AffiliatePayoutResource::getModel();
                         $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
-            ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
+                            ? OwnerWriteGuard::findOrFailForOwner($payoutClass, $record->getKey())
+                            : $payoutClass::query()->whereKey($record->getKey())->firstOrFail();
 
                         return app(PayoutExportService::class)->downloadCsv($payout);
                     }),
@@ -124,16 +116,12 @@ final class AffiliatePayoutsTable
             ->bulkActions([]);
     }
 
-    public static function markCompleted(AffiliatePayout $record): void
+    public static function markCompleted(Model $record): void
     {
         Gate::authorize('update', $record);
 
-        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
-            ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
-
         try {
-            app(PayoutAdministration::class)->updateStatus((string) $payout->getKey(), CompletedPayout::value());
+            app(PayoutAdministration::class)->updateStatus((string) $record->getKey(), PayoutStatusEnum::Completed->value);
         } catch (PayoutCompletionBlockedException $exception) {
             Notification::make()
                 ->danger()
@@ -141,5 +129,14 @@ final class AffiliatePayoutsTable
                 ->body($exception->getMessage())
                 ->send();
         }
+    }
+
+    public static function statusString(mixed $state): string
+    {
+        if ($state instanceof BackedEnum) {
+            return (string) $state->value;
+        }
+
+        return is_scalar($state) ? (string) $state : ($state instanceof Stringable ? (string) $state : '');
     }
 }

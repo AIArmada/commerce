@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\RelationManagers;
 
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutEventHistory;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Components\Attributes\Unexposed;
@@ -23,26 +22,25 @@ final class PayoutEventsRelationManager extends RelationManager
 
     protected static string $relationship = 'events';
 
-    /** @return HasMany<AffiliatePayoutEvent, Model> */
+    /** @return HasMany<Model, Model> */
     #[Unexposed]
     public function getRelationship(): HasMany
     {
-        return $this->getOwnerRecord()->hasMany(AffiliatePayoutEvent::class, 'affiliate_payout_id')->latest();
+        /** @var class-string<Model> $eventClass */
+        $eventClass = app(PayoutEventHistory::class)->payoutEventModelClass();
+
+        return $this->getOwnerRecord()->hasMany($eventClass, 'affiliate_payout_id')->latest();
     }
 
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        if (! $ownerRecord instanceof AffiliatePayout) {
-            return false;
-        }
-
         if (static::shouldSkipAuthorization()) {
             return true;
         }
 
         try {
-            return authorize('viewAny', AffiliatePayoutEvent::class, static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', app(PayoutEventHistory::class)->payoutEventModelClass(), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }

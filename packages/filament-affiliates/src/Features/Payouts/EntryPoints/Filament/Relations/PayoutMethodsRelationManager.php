@@ -6,9 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Rela
 
 use AIArmada\Affiliates\Contracts\PayoutProcessorRegistry;
 use AIArmada\Affiliates\Enums\PayoutMethodType;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutMethodAdministration;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use Filament\Actions\Action;
 use Filament\Forms\Components\KeyValue;
@@ -29,17 +27,20 @@ final class PayoutMethodsRelationManager extends RelationManager
 
     protected static string $relationship = 'payoutMethods';
 
-    /** @return HasMany<AffiliatePayoutMethod, Model> */
+    /** @return HasMany<Model, Model> */
     #[Unexposed]
     public function getRelationship(): HasMany
     {
-        return $this->getOwnerRecord()->hasMany(AffiliatePayoutMethod::class, 'affiliate_id');
+        /** @var class-string<Model> $methodClass */
+        $methodClass = app(PayoutMethodAdministration::class)->payoutMethodModelClass();
+
+        return $this->getOwnerRecord()->hasMany($methodClass, 'affiliate_id');
     }
 
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord instanceof Affiliate && Gate::allows('view', $ownerRecord);
+        return Gate::allows('view', $ownerRecord);
     }
 
     public function table(Table $table): Table
@@ -49,9 +50,16 @@ final class PayoutMethodsRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('type')->badge(),
                 TextColumn::make('label')
-                    ->state(fn (AffiliatePayoutMethod $record): string => $record->type === PayoutMethodType::PayPal
-                        ? (string) ($record->getMaskedDetails()['email'] ?? 'PayPal')
-                        : $record->label),
+                    ->state(function (Model $record): string {
+                        if ($record->getAttribute('type') !== PayoutMethodType::PayPal) {
+                            return (string) $record->getAttribute('label');
+                        }
+
+                        $maskedDetails = method_exists($record, 'getMaskedDetails') ? $record->getMaskedDetails() : [];
+                        $email = is_array($maskedDetails) ? ($maskedDetails['email'] ?? null) : null;
+
+                        return is_scalar($email) && (string) $email !== '' ? (string) $email : 'PayPal';
+                    }),
                 IconColumn::make('verified_at')->label('Verified')->boolean(),
                 IconColumn::make('is_default')->label('Default')->boolean(),
                 TextColumn::make('updated_at')->label('Updated')->dateTime()->sortable(),
@@ -70,31 +78,32 @@ final class PayoutMethodsRelationManager extends RelationManager
                 Action::make('replaceMethod')
                     ->label('Edit')
                     ->authorize(fn (): bool => Gate::allows('update', $this->getOwnerRecord()))
-                    ->fillForm(function (AffiliatePayoutMethod $record): array {
+                    ->fillForm(function (Model $record): array {
                         Gate::authorize('update', $this->getOwnerRecord());
+                        $type = $record->getAttribute('type');
 
-                        return ['type' => $record->type->value, 'details' => $record->details];
+                        return ['type' => $type instanceof PayoutMethodType ? $type->value : (string) $type, 'details' => $record->getAttribute('details')];
                     })
                     ->schema($this->methodFields())
-                    ->action(function (AffiliatePayoutMethod $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         Gate::authorize('update', $this->getOwnerRecord());
                         app(PayoutMethodAdministration::class)->replace((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), (string) $data['type'], $data['details']);
                     }),
                 Action::make('verifyMethod')
                     ->label('Verify')
                     ->authorize(fn (): bool => Gate::allows('update', $this->getOwnerRecord()))
-                    ->visible(fn (AffiliatePayoutMethod $record): bool => ! $record->isVerified())
+                    ->visible(fn (Model $record): bool => $record->getAttribute('verified_at') === null)
                     ->requiresConfirmation()
-                    ->action(function (AffiliatePayoutMethod $record): void {
+                    ->action(function (Model $record): void {
                         Gate::authorize('update', $this->getOwnerRecord());
                         app(PayoutMethodAdministration::class)->verify((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey());
                     }),
                 Action::make('selectDefault')
                     ->label('Set default')
                     ->authorize(fn (): bool => Gate::allows('update', $this->getOwnerRecord()))
-                    ->visible(fn (AffiliatePayoutMethod $record): bool => ! $record->is_default)
+                    ->visible(fn (Model $record): bool => ! $record->getAttribute('is_default'))
                     ->requiresConfirmation()
-                    ->action(function (AffiliatePayoutMethod $record): void {
+                    ->action(function (Model $record): void {
                         Gate::authorize('update', $this->getOwnerRecord());
                         app(PayoutMethodAdministration::class)->selectDefault((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey());
                     }),
@@ -103,7 +112,7 @@ final class PayoutMethodsRelationManager extends RelationManager
                     ->color('danger')
                     ->authorize(fn (): bool => Gate::allows('update', $this->getOwnerRecord()))
                     ->requiresConfirmation()
-                    ->action(function (AffiliatePayoutMethod $record): void {
+                    ->action(function (Model $record): void {
                         Gate::authorize('update', $this->getOwnerRecord());
                         app(PayoutMethodAdministration::class)->remove((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey());
                     }),

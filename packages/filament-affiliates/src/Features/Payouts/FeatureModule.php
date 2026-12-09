@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts;
 
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Policies\AffiliatePayoutPolicy;
+use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
 use AIArmada\FilamentAffiliates\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
@@ -20,6 +20,6 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
-        Gate::policy(AffiliatePayout::class, AffiliatePayoutPolicy::class);
+        Gate::policy(AffiliatePayoutResource::getModel(), AffiliatePayoutPolicy::class);
     }
 }

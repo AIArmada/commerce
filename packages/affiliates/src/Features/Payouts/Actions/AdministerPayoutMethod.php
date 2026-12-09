@@ -19,6 +19,11 @@ final readonly class AdministerPayoutMethod implements PayoutMethodAdministratio
 {
     public function __construct(private PayoutProcessorRegistry $processors, private AffiliateAccessGuard $affiliates) {}
 
+    public function payoutMethodModelClass(): string
+    {
+        return AffiliatePayoutMethod::class;
+    }
+
     public function create(string $affiliateId, string $type, array $details, bool $default = false): string
     {
         $type = PayoutMethodType::from($type);

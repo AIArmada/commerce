@@ -8,6 +8,17 @@ use AIArmada\Affiliates\Data\PayoutResult;
 
 interface PayoutAdministration
 {
+    public function payoutModelClass(): string;
+
+    /** @return array<string, string> */
+    public function payoutStatusOptions(): array;
+
+    public function payoutStatusColor(string $status): string;
+
+    public function payoutStatusLabel(string $status): string;
+
+    public function payoutCanTransitionTo(string $currentStatus, string $targetStatus): bool;
+
     /** @param array<int, string> $conversionIds
      * @param  array<string, mixed>  $attributes
      */

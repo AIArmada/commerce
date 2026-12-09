@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Relations;
 
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
@@ -27,26 +26,25 @@ final class PayoutsRelationManager extends RelationManager
 
     protected static string $relationship = 'payouts';
 
-    /** @return MorphMany<AffiliatePayout, Model> */
+    /** @return MorphMany<Model, Model> */
     #[Unexposed]
     public function getRelationship(): MorphMany
     {
-        return $this->getOwnerRecord()->morphMany(AffiliatePayout::class, 'payee');
+        /** @var class-string<Model> $payoutClass */
+        $payoutClass = app(PayoutAdministration::class)->payoutModelClass();
+
+        return $this->getOwnerRecord()->morphMany($payoutClass, 'payee');
     }
 
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        if (! $ownerRecord instanceof Affiliate) {
-            return false;
-        }
-
         if (static::shouldSkipAuthorization()) {
             return true;
         }
 
         try {
-            return authorize('viewAny', AffiliatePayout::class, static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', app(PayoutAdministration::class)->payoutModelClass(), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }
@@ -68,7 +66,7 @@ final class PayoutsRelationManager extends RelationManager
 
                 TextColumn::make('total_minor')
                     ->label('Amount')
-                    ->formatStateUsing(fn (AffiliatePayout $record): string => MoneyFormatter::formatMinor($record->total_minor, $record->currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('total_minor'), (string) $record->getAttribute('currency')))
                     ->badge()
                     ->color('success')
                     ->sortable(),
@@ -94,7 +92,7 @@ final class PayoutsRelationManager extends RelationManager
                 Action::make('view')
                     ->label('View')
                     ->icon(Heroicon::OutlinedEye)
-                    ->url(fn (AffiliatePayout $record): string => AffiliatePayoutResource::getUrl('view', ['record' => $record]))
+                    ->url(fn (Model $record): string => AffiliatePayoutResource::getUrl('view', ['record' => $record]))
                     ->openUrlInNewTab(),
             ])
             ->bulkActions([])

@@ -6,14 +6,17 @@ namespace AIArmada\FilamentAffiliates\Features\Payouts\Queries;
 
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionIntegrity;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutExportRow;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReconciliationQueries;
 use AIArmada\Affiliates\Features\Payouts\Api\SettlementPayoutRow;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentAffiliates\Contracts\PayoutPdfRenderer;
 use BackedEnum;
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Model;
 use League\Csv\Writer;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
@@ -22,11 +25,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class PayoutExportService
 {
-    public function downloadCsv(AffiliatePayout $payout): StreamedResponse
+    public function downloadCsv(Model $payout): StreamedResponse
     {
         $payout = $this->resolveOwnerScopedPayout($payout);
 
-        $filename = $this->sanitizeFilename($payout->reference, 'csv');
+        $reference = $payout->getAttribute('reference');
+        $filename = $this->sanitizeFilename(is_string($reference) ? $reference : null, 'csv');
 
         return response()->streamDownload(
             function () use ($payout): void {
@@ -72,12 +76,13 @@ final class PayoutExportService
         );
     }
 
-    public function downloadExcel(AffiliatePayout $payout): StreamedResponse
+    public function downloadExcel(Model $payout): StreamedResponse
     {
         $payout = $this->resolveOwnerScopedPayout($payout);
 
         $data = $this->buildExportData($payout);
-        $filename = $this->sanitizeFilename($payout->reference, 'xlsx');
+        $reference = $payout->getAttribute('reference');
+        $filename = $this->sanitizeFilename(is_string($reference) ? $reference : null, 'xlsx');
 
         return response()->streamDownload(
             function () use ($data): void {
@@ -97,12 +102,13 @@ final class PayoutExportService
         );
     }
 
-    public function downloadPdf(AffiliatePayout $payout): StreamedResponse
+    public function downloadPdf(Model $payout): StreamedResponse
     {
         $payout = $this->resolveOwnerScopedPayout($payout);
 
         $data = $this->buildExportData($payout);
-        $filename = $this->sanitizeFilename($payout->reference, 'pdf');
+        $reference = $payout->getAttribute('reference');
+        $filename = $this->sanitizeFilename(is_string($reference) ? $reference : null, 'pdf');
 
         $html = $this->buildPdfHtml($payout, $data);
         $bytes = app(PayoutPdfRenderer::class)->render($html);
@@ -114,16 +120,18 @@ final class PayoutExportService
         );
     }
 
-    private function resolveOwnerScopedPayout(AffiliatePayout $payout): AffiliatePayout
+    private function resolveOwnerScopedPayout(Model $payout): Model
     {
+        /** @var class-string<Model> $payoutClass */
+        $payoutClass = app(PayoutAdministration::class)->payoutModelClass();
+
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $payout->exists
-                ? AffiliatePayout::query()->whereKey($payout->getKey())->firstOrFail()
+                ? $payoutClass::query()->whereKey($payout->getKey())->firstOrFail()
                 : $payout;
         }
 
-        return AffiliatePayout::query()
-            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal())
+        return OwnerUiScope::apply($payoutClass::query(), includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal())
             ->whereKey($payout->getKey())
             ->firstOrFail();
     }
@@ -133,9 +141,17 @@ final class PayoutExportService
      *
      * @return iterable<int, PayoutExportRow>
      */
-    private function conversionRows(AffiliatePayout $payout): iterable
+    private function conversionRows(Model $payout): iterable
     {
-        return app(PayoutConversionIntegrity::class)->exportRows((string) $payout->getKey(), $payout->owner_type, $payout->owner_id, spl_object_id($payout->getConnection()));
+        $ownerType = $payout->getAttribute('owner_type');
+        $ownerId = $payout->getAttribute('owner_id');
+
+        return app(PayoutConversionIntegrity::class)->exportRows(
+            (string) $payout->getKey(),
+            is_string($ownerType) ? $ownerType : null,
+            is_scalar($ownerId) ? (string) $ownerId : null,
+            spl_object_id($payout->getConnection()),
+        );
     }
 
     /**
@@ -266,7 +282,7 @@ final class PayoutExportService
      *
      * @return array<int, array<string>>
      */
-    private function buildExportData(AffiliatePayout $payout): array
+    private function buildExportData(Model $payout): array
     {
         $data = [$this->getHeaders()];
 
@@ -282,19 +298,22 @@ final class PayoutExportService
      *
      * @param  array<int, array<string>>  $data
      */
-    private function buildPdfHtml(AffiliatePayout $payout, array $data): string
+    private function buildPdfHtml(Model $payout, array $data): string
     {
         $headers = array_shift($data);
         $rows = $data;
 
-        $totalCommissionMinor = (int) $payout->total_minor;
+        $totalCommissionMinor = (int) $payout->getAttribute('total_minor');
         $conversionCount = count($rows);
-        $currency = (string) ($payout->currency ?? 'MYR');
+        $currencyValue = $payout->getAttribute('currency');
+        $currency = is_string($currencyValue) && $currencyValue !== '' ? $currencyValue : 'MYR';
         $formattedTotalCommission = MoneyFormatter::formatMinor($totalCommissionMinor, $currency);
 
-        $reference = htmlspecialchars((string) $payout->reference, ENT_QUOTES, 'UTF-8');
+        $referenceValue = $payout->getAttribute('reference');
+        $reference = htmlspecialchars(is_string($referenceValue) ? $referenceValue : '', ENT_QUOTES, 'UTF-8');
         $status = htmlspecialchars($this->getStatusValue($payout), ENT_QUOTES, 'UTF-8');
-        $generated = htmlspecialchars($payout->created_at?->format('Y-m-d H:i:s') ?? '—', ENT_QUOTES, 'UTF-8');
+        $createdAt = $payout->getAttribute('created_at');
+        $generated = htmlspecialchars($createdAt instanceof DateTimeInterface ? $createdAt->format('Y-m-d H:i:s') : '—', ENT_QUOTES, 'UTF-8');
         $total = htmlspecialchars($formattedTotalCommission, ENT_QUOTES, 'UTF-8');
 
         $html = <<<HTML
@@ -353,9 +372,9 @@ HTML;
         return $html;
     }
 
-    private function getStatusValue(AffiliatePayout $payout): string
+    private function getStatusValue(Model $payout): string
     {
-        return $this->stringifyStatus($payout->status);
+        return $this->stringifyStatus($payout->getAttribute('status'));
     }
 
     private function stringifyStatus(mixed $status): string

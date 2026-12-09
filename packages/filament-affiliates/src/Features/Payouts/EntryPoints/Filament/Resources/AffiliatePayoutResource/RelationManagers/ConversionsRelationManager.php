@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\RelationManagers;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -25,26 +24,25 @@ final class ConversionsRelationManager extends RelationManager
 
     protected static string $relationship = 'conversions';
 
-    /** @return HasMany<AffiliateConversion, Model> */
+    /** @return HasMany<Model, Model> */
     #[Unexposed]
     public function getRelationship(): HasMany
     {
-        return $this->getOwnerRecord()->hasMany(AffiliateConversion::class, 'affiliate_payout_id');
+        /** @var class-string<Model> $conversionClass */
+        $conversionClass = app(ConversionAdministration::class)->conversionModelClass();
+
+        return $this->getOwnerRecord()->hasMany($conversionClass, 'affiliate_payout_id');
     }
 
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        if (! $ownerRecord instanceof AffiliatePayout) {
-            return false;
-        }
-
         if (static::shouldSkipAuthorization()) {
             return true;
         }
 
         try {
-            return authorize('viewAny', AffiliateConversion::class, static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', app(ConversionAdministration::class)->conversionModelClass(), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }
@@ -64,7 +62,7 @@ final class ConversionsRelationManager extends RelationManager
                     ->placeholder('—'),
                 TextColumn::make('commission_minor')
                     ->label('Commission')
-                    ->formatStateUsing(fn (AffiliateConversion $record): string => MoneyFormatter::formatMinor($record->commission_minor, $record->commission_currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('commission_minor'), (string) $record->getAttribute('commission_currency')))
                     ->badge()
                     ->color('success'),
                 TextColumn::make('status')

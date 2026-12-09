@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Payouts\Api;
 
 interface PayoutEventHistory
 {
+    public function payoutEventModelClass(): string;
+
     /** Integrity check for payout deletion, independent of event visibility. */
     public function hasEvents(string $payoutId): bool;
 

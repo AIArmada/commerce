@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Payouts\Actions;
 use AIArmada\Affiliates\Data\PayoutResult;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 
@@ -17,6 +18,35 @@ final readonly class AdministerPayout implements PayoutAdministration
         private ProcessAffiliatePayout $processPayout,
         private UpdatePayoutStatus $updatePayoutStatus,
     ) {}
+
+    public function payoutModelClass(): string
+    {
+        return AffiliatePayout::class;
+    }
+
+    /** @return array<string, string> */
+    public function payoutStatusOptions(): array
+    {
+        return PayoutStatus::options();
+    }
+
+    public function payoutStatusColor(string $status): string
+    {
+        return PayoutStatus::colorFor($status);
+    }
+
+    public function payoutStatusLabel(string $status): string
+    {
+        return PayoutStatus::labelFor($status);
+    }
+
+    public function payoutCanTransitionTo(string $currentStatus, string $targetStatus): bool
+    {
+        $current = PayoutStatus::fromString($currentStatus, new AffiliatePayout);
+        $target = PayoutStatus::resolveStateClassFor($targetStatus, new AffiliatePayout);
+
+        return $current->canTransitionTo($target);
+    }
 
     public function create(string $affiliateId, array $conversionIds, array $attributes = []): string
     {

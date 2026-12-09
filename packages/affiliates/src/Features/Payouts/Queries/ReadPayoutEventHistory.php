@@ -13,6 +13,11 @@ use LogicException;
 
 final class ReadPayoutEventHistory implements PayoutEventHistory
 {
+    public function payoutEventModelClass(): string
+    {
+        return AffiliatePayoutEvent::class;
+    }
+
     public function hasEvents(string $payoutId): bool
     {
         $this->assertSharedConnection();
