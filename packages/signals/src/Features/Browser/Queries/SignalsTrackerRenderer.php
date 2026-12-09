@@ -69,6 +69,7 @@ final class SignalsTrackerRenderer implements TrackerMarkup
             'data-consent-revision' => $revision,
             'data-batch-endpoint' => $this->signalUrl('collect/browser-batch'),
             'data-enable-engagement' => config('signals.integrations.browser.engagement.enabled', true) ? 'true' : 'false',
+            'data-enable-heatmaps' => config('signals.integrations.browser.heatmaps.enabled', false) && $this->consent->allows($trackedProperty->id, 'experience_recording') ? 'true' : 'false',
             'data-enable-performance' => config('signals.integrations.browser.performance.enabled', false) ? 'true' : 'false',
             'data-identify-endpoint' => $this->signalUrl('collect/identify'),
             'data-geo-endpoint' => $this->signalUrl('collect/geo'),

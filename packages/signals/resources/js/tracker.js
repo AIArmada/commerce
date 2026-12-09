@@ -737,6 +737,24 @@
     }, { passive: true });
   }
 
+  function installHeatmaps() {
+    if (script.dataset.enableHeatmaps !== 'true') return;
+    document.addEventListener('click', function (event) {
+      if (!enabled || !(event.target instanceof Element) || !event.isTrusted || event.button !== 0) return;
+      if (event.target.closest('form,input,textarea,select,option,[contenteditable],[data-signal-private]')) return;
+      var page = document.querySelector('[data-signals-heatmap-version]');
+      if (!page || !page.contains(event.target)) return;
+      var version = page.dataset.signalsHeatmapVersion;
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(version || '') || window.innerWidth <= 0 || window.innerHeight <= 0) return;
+      var x = Math.max(0, Math.min(9, Math.floor(event.clientX * 10 / window.innerWidth)));
+      var y = Math.max(0, Math.min(9, Math.floor(event.clientY * 10 / window.innerHeight)));
+      track(Object.assign(currentTrackingContext(), {
+        event_name: 'custom.engagement.heatmap_click', event_category: 'engagement',
+        properties: { heatmap_cell: y * 10 + x, viewport_class: window.innerWidth < 768 ? 'mobile' : 'desktop', page_version: version }
+      }));
+    }, true);
+  }
+
   function installPerformance() {
     if (script.dataset.enablePerformance !== 'true') return;
     var reported = new Set();
@@ -792,6 +810,7 @@
   sendPageView();
   installEngagement();
   installPerformance();
+  installHeatmaps();
   installInteractionTracking();
   installInlineAttributeTracking();
   setTimeout(captureGeolocation, 500);

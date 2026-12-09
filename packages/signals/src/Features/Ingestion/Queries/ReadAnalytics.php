@@ -91,6 +91,9 @@ final readonly class ReadAnalytics implements AnalyticsRead
             'medium' => 'medium',
             'campaign' => 'campaign',
             'currency' => 'currency',
+            'heatmap_cell' => "CASE WHEN event_name = 'custom.engagement.heatmap_click' THEN properties->>'heatmap_cell' END",
+            'viewport_class' => "CASE WHEN event_name = 'custom.engagement.heatmap_click' THEN properties->>'viewport_class' END",
+            'page_version' => "CASE WHEN event_name = 'custom.engagement.heatmap_click' THEN properties->>'page_version' END",
             default => throw new InvalidArgumentException('Unsupported analytics dimension.'),
         };
     }
