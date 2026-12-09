@@ -9,9 +9,6 @@ use AIArmada\Promotions\Models\Promotion;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
-/**
- * Contract for promotion services.
- */
 interface PromotionServiceInterface
 {
     /**
@@ -31,14 +28,8 @@ interface PromotionServiceInterface
      */
     public function getApplicablePromotionsAsOf(TargetingContext $context, CarbonImmutable $asOf): Collection;
 
-    /**
-     * Get the best applicable promotion for the given context.
-     */
     public function getBestPromotion(TargetingContext $context): ?Promotion;
 
-    /**
-     * Resolve an applicable code-based promotion for the given context.
-     */
     public function findApplicableCodePromotion(string $code, TargetingContext $context): ?Promotion;
 
     /**

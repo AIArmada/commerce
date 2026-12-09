@@ -12,15 +12,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Throwable;
 
-/**
- * Single source of truth for referral program attribute rules.
- *
- * Creation and update share this normalizer so an edit can never accept a
- * value creation would have refused (the create/edit drift that let an
- * operator store an invalid currency or an inverted window through the
- * admin edit page). It returns the full set of program attributes to
- * persist; owner assignment and status transitions stay with the callers.
- */
 final class ReferralProgramAttributeNormalizer
 {
     /**

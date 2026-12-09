@@ -34,6 +34,10 @@ keywords:
 - If admin UI changes too, audit `filament-promotions`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- `is_currently_active` is an Eloquent accessor for operator reporting: the enabled flag is on and the end date has not passed, ignoring redemption usage caps. Canonical activity evaluation still enforces caps.
+- Percentage discounts use integer half-up rounding consistent with vouchers; both fixed and percentage discounts clamp to the line price.
+- The promotion service evaluates automatic, best, code-based and stackable campaigns for the supplied context. Issued-voucher tracking detection is scoped to the request/job, not the worker process, so migrations are detected on subsequent scopes.
+
 ## Decide fast
 - Use when: Discount campaigns.
 - Skip when: Price lists — see pricing; coupons/wallets — see vouchers.

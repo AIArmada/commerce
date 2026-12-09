@@ -11,20 +11,6 @@ use AIArmada\Referrals\Support\ReferralProgramGuard;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Updates the mutable attributes of a referral program.
- *
- * The record is re-resolved through ReferralProgramGuard with a row lock
- * inside one transaction, so a concurrent status change or owner mismatch
- * cannot be raced. Status and owner tuples are immutable here: lifecycle
- * moves only through the matrix-checked status actions, and a program's
- * owner is fixed at creation.
- *
- * Attributes absent from the payload keep their stored values, so a partial
- * edit never re-derives the slug or silently resets the currency. The shared
- * normalizer applies exactly the creation rules, and already-frozen reward
- * rows are untouched — a qualified invite keeps the promise it was made.
- */
 final readonly class UpdateReferralProgram
 {
     use AsAction;

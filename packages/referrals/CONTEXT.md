@@ -39,6 +39,10 @@ keywords:
 - This package owns MGM attribution and reward intent. Affiliates owns commercial attribution and cash accounting; Rewards owns points ledgers; Vouchers owns voucher lifecycle.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Program updates re-resolve through the guard and lock the row in one transaction, preserving owner identity and matrix-checked status transitions. Absent attributes retain stored values; creation and update share normalization; previously frozen rewards remain unchanged.
+- Referral vouchers are redeemable once per member and once overall.
+- `ReferralProgramAttributeException` preserves the `InvalidArgumentException` contract and exposes only the offending attribute name (never its value) for field-level error presentation. The shared normalizer returns persistence attributes; owner assignment and status transitions remain with callers.
+
 ## Decide fast
 - Use when: an existing member invites a known contact and a host later reports a meaningful qualifying event.
 - Skip when: commercial partner attribution or commission accounting belongs in `affiliates`; a standalone points entitlement belongs in `rewards`; voucher issuance or redemption rules belong in `vouchers`.

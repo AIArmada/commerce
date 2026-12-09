@@ -7,15 +7,6 @@ namespace AIArmada\Referrals\Exceptions;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * A referral program attribute failed normalization.
- *
- * Extends InvalidArgumentException so the documented core contract — and
- * every caller that catches InvalidArgumentException — is unchanged. The
- * attribute name is carried alongside the message so a presentation adapter
- * can attach the failure to the offending form field instead of a generic
- * banner. Only the rejected attribute name travels; the value never does.
- */
 final class ReferralProgramAttributeException extends InvalidArgumentException
 {
     public function __construct(

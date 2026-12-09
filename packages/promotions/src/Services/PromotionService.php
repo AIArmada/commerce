@@ -22,9 +22,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Service for finding and applying automatic promotions.
- */
 final class PromotionService implements PromotionServiceInterface
 {
     public function __construct(
@@ -51,17 +48,11 @@ final class PromotionService implements PromotionServiceInterface
         return $this->applicablePromotions($context, $asOf);
     }
 
-    /**
-     * Get the best applicable promotion for the given context.
-     */
     public function getBestPromotion(TargetingContext $context): ?Promotion
     {
         return $this->getApplicablePromotions($context)->first();
     }
 
-    /**
-     * Resolve an applicable code-based promotion for the given context.
-     */
     public function findApplicableCodePromotion(string $code, TargetingContext $context): ?Promotion
     {
         $normalizedCode = mb_strtoupper(mb_trim($code));
@@ -140,9 +131,6 @@ final class PromotionService implements PromotionServiceInterface
         ];
     }
 
-    /**
-     * Check if a promotion matches the given context.
-     */
     private function matchesContext(Promotion $promotion, TargetingContext $context): bool
     {
         return $this->matchesContextAt($promotion, $context, null);

@@ -242,9 +242,6 @@ final class VouchersReferralFulfillment implements ReferralRewardFulfillment
         return is_object($status) && str_ends_with($status::class, '\\Expired');
     }
 
-    /**
-     * A referral voucher is redeemable once for the member and once overall.
-     */
     private function isSingleUse(Model $voucher): bool
     {
         return $voucher->getAttribute('usage_limit') === 1

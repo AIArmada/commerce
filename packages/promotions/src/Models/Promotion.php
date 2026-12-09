@@ -130,9 +130,6 @@ class Promotion extends PromotionDeletionModel implements Auditable
         return (string) config('promotions.database.tables.promotions', 'promotions');
     }
 
-    /**
-     * Products included in this promotion.
-     */
     public function products(): MorphToMany
     {
         $productClass = '\\AIArmada\\Products\\Models\\Product';
@@ -152,9 +149,6 @@ class Promotion extends PromotionDeletionModel implements Auditable
         )->using(PromotionTargetPivot::class);
     }
 
-    /**
-     * Categories included in this promotion.
-     */
     public function categories(): MorphToMany
     {
         $categoryClass = '\\AIArmada\\Products\\Models\\Category';
@@ -336,16 +330,6 @@ class Promotion extends PromotionDeletionModel implements Auditable
         return $this->isActiveAt(CarbonImmutable::now());
     }
 
-    /**
-     * Whether an operator would still call this promotion running: the stored
-     * flag is on and the end date has not passed. Unlike `isActive()` this
-     * ignores the usage limit, which is a redemption constraint rather than
-     * part of the promotion's lifecycle. Mirrors `scopeCurrentlyActive()`.
-     *
-     * Exposed as an accessor so Filament columns can read it as
-     * `is_currently_active`; Eloquent will not resolve a bare method through
-     * `data_get`.
-     */
     public function getIsCurrentlyActiveAttribute(): bool
     {
         if (! $this->is_active) {
@@ -376,22 +360,11 @@ class Promotion extends PromotionDeletionModel implements Auditable
         return true;
     }
 
-    /**
-     * Check if this is an automatic (no-code) promotion.
-     */
     public function isAutomatic(): bool
     {
         return $this->code === null;
     }
 
-    /**
-     * Calculate the discount amount for a given price.
-     *
-     * Percentage math stays in integers (half-up) so results match the
-     * voucher minor-unit rounding instead of drifting by a cent, and both
-     * branches clamp to the price so an over-100 value can never discount
-     * more than the line is worth.
-     */
     public function calculateDiscount(int $priceInCents): int
     {
         return match ($this->type) {
@@ -400,9 +373,6 @@ class Promotion extends PromotionDeletionModel implements Auditable
         };
     }
 
-    /**
-     * Increment the usage counter.
-     */
     public function incrementUsage(): self
     {
         if (! $this->tryIncrementUsage()) {
