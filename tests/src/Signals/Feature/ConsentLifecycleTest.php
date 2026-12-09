@@ -147,7 +147,6 @@ it('denies public collection without a grant and accepts only the live token', f
     expect($property->events()->count())->toBe(1);
 });
 
-
 it('rejects a queued browser revision after the host regrants consent', function (): void {
     $property = consentProperty('consent-browser-revision');
     $manage = app(ManageSignalConsent::class);
