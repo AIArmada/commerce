@@ -16,15 +16,6 @@ use AIArmada\Addressing\Drivers\GooglePlaces\GoogleMapsRemoteLookup;
 use AIArmada\Addressing\Drivers\GooglePlaces\GooglePlaceDetailsClient;
 use AIArmada\Addressing\Drivers\GooglePlaces\GooglePlacePhotoPreviewsClient;
 use AIArmada\Addressing\Drivers\OneMap\OneMapClient;
-use AIArmada\Addressing\Features\Geography\EntryPoints\Commands\ImportAddressAreasCommand;
-use AIArmada\Addressing\Features\Geography\EntryPoints\Commands\SeedCountryGeographiesCommand;
-use AIArmada\Addressing\Features\PostalCodes\EntryPoints\Commands\SeedPostalCodesCommand;
-use AIArmada\Addressing\Features\ReferenceIntegrity\EntryPoints\Commands\CompareAddressingReferenceExportsCommand;
-use AIArmada\Addressing\Features\ReferenceIntegrity\EntryPoints\Commands\DiffCldrSubdivisionsCommand;
-use AIArmada\Addressing\Features\ReferenceIntegrity\EntryPoints\Commands\DiffGoogleAddressReferenceCommand;
-use AIArmada\Addressing\Features\ReferenceIntegrity\EntryPoints\Commands\ExportAddressingReferencesCommand;
-use AIArmada\Addressing\Features\ResolutionGaps\EntryPoints\Commands\ExportResolutionGapAliasesCommand;
-use AIArmada\Addressing\Features\ResolutionGaps\EntryPoints\Commands\ReportResolutionGapsCommand;
 use AIArmada\Addressing\GooglePlaces\GoogleMapsUrlParser;
 use AIArmada\Addressing\Platform\ExtensionRegistry;
 use AIArmada\Addressing\Platform\FeatureCatalog;
@@ -43,18 +34,7 @@ final class AddressingServiceProvider extends PackageServiceProvider
             ->name('addressing')
             ->hasConfigFile()
             ->runsMigrations()
-            ->discoversMigrations()
-            ->hasCommands(
-                SeedCountryGeographiesCommand::class,
-                SeedPostalCodesCommand::class,
-                ImportAddressAreasCommand::class,
-                ReportResolutionGapsCommand::class,
-                ExportResolutionGapAliasesCommand::class,
-                DiffGoogleAddressReferenceCommand::class,
-                DiffCldrSubdivisionsCommand::class,
-                ExportAddressingReferencesCommand::class,
-                CompareAddressingReferenceExportsCommand::class,
-            );
+            ->discoversMigrations();
     }
 
     /** @var list<FeatureModule> */

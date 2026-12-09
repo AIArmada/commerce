@@ -51,6 +51,8 @@ use AIArmada\Addressing\Features\Geography\Api\AreaStateLookup;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Features\Geography\Api\PlaceGeographyResolver;
 use AIArmada\Addressing\Features\Geography\Api\ResolutionAliasMaintenance;
+use AIArmada\Addressing\Features\Geography\EntryPoints\Commands\ImportAddressAreasCommand;
+use AIArmada\Addressing\Features\Geography\EntryPoints\Commands\SeedCountryGeographiesCommand;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
@@ -63,6 +65,7 @@ use AIArmada\Addressing\Features\Geography\Support\GooglePlaceGeographyMatcher;
 use AIArmada\Addressing\Features\Geography\Support\GooglePlaceGeographyResolver;
 use AIArmada\Addressing\Features\Geography\Support\GooglePlaceResolutionGapLogger;
 use AIArmada\Addressing\Platform\FeatureModule as FeatureModuleContract;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
 
 final class FeatureModule implements FeatureModuleContract
@@ -105,5 +108,13 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(AddressAreaBoundaryWriter::class, SetAddressAreaBoundaryAction::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                ImportAddressAreasCommand::class,
+                SeedCountryGeographiesCommand::class,
+            ]);
+        });
+    }
 }

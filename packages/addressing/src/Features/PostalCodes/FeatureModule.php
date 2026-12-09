@@ -18,9 +18,11 @@ use AIArmada\Addressing\Features\PostalCodes\Actions\SavePostalCodeAction;
 use AIArmada\Addressing\Features\PostalCodes\Actions\SeedPostalCodesAction;
 use AIArmada\Addressing\Features\PostalCodes\Api\AreaCoverageMaintenance;
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalAreaLookup;
+use AIArmada\Addressing\Features\PostalCodes\EntryPoints\Commands\SeedPostalCodesCommand;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Addressing\Platform\FeatureModule as FeatureModuleContract;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
 
 final class FeatureModule implements FeatureModuleContract
@@ -38,5 +40,12 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(SingaporePostalCodeResolver::class, ResolveSingaporePostalCodesAction::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                SeedPostalCodesCommand::class,
+            ]);
+        });
+    }
 }
