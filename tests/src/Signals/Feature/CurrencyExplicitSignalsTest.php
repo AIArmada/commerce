@@ -112,7 +112,7 @@ it('adopts the property currency for zero-value foreign and missing currencies',
 
     $zeroForeign = $ingest->handle($property, [
         'event_name' => 'order.refunded',
-        'event_category' => 'conversion',
+        'event_category' => 'refund',
         'revenue_minor' => 0,
         'currency' => 'usd',
     ], trusted: true);
@@ -153,7 +153,7 @@ it('guards direct event writes and normalizes zero-revenue foreign currency', fu
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-10-17 11:00:00'),
         'event_name' => 'order.refunded',
-        'event_category' => 'conversion',
+        'event_category' => 'refund',
         'revenue_minor' => 0,
         'currency' => 'USD',
     ]);

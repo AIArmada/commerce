@@ -238,6 +238,11 @@ final class SignalOwnershipGuard
     {
         $propertyCurrency = SignalCurrency::code($property->currency);
         $eventCurrency = SignalCurrency::normalize($event->currency);
+        $refunded = (int) ($event->refunded_minor ?? 0);
+
+        if ($refunded < 0 || ($refunded > 0 && ($event->event_category !== 'refund' || (int) ($event->revenue_minor ?? 0) !== 0))) {
+            throw new InvalidArgumentException('Refund amounts require a refund event with zero gross revenue.');
+        }
 
         if ($eventCurrency === null || $eventCurrency === $propertyCurrency || ((int) $event->revenue_minor === 0 && (int) ($event->refunded_minor ?? 0) === 0)) {
             $event->currency = $propertyCurrency;

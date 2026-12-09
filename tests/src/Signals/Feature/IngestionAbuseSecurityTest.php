@@ -239,7 +239,7 @@ it('deduplicates separately signed trusted retries by idempotency key', function
     $payload = [
         'write_key' => 'trusted-idempotency-key',
         'event_name' => 'order.refunded',
-        'event_category' => 'conversion',
+        'event_category' => 'refund',
         'idempotency_key' => 'refund-2002',
         'transaction_id' => 'refund-txn-2002',
         'revenue_minor' => 0,

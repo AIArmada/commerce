@@ -71,7 +71,7 @@ function excludedCurrencyLegacyEvent(User $owner, Experiment $experiment, array 
         'owner_id' => (string) $owner->getKey(),
         'occurred_at' => $now,
         'event_name' => $eventName,
-        'event_category' => 'conversion',
+        'event_category' => $eventName === 'order.refunded' ? 'refund' : 'conversion',
         'ingestion_source' => SignalEvent::INGESTION_SOURCE_TRUSTED,
         'revenue_minor' => $eventName === 'order.refunded' ? 0 : $revenueMinor,
         'refunded_minor' => $eventName === 'order.refunded' ? $revenueMinor : 0,

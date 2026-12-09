@@ -17,6 +17,7 @@ use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
 use AIArmada\Signals\Support\SignalCurrency;
+use AIArmada\Signals\Support\SignalIdentifier;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Database\QueryException;
@@ -47,6 +48,10 @@ final readonly class IngestSignalEvent
 
         $revenueMinor = $trusted ? $this->normalizeRevenueMinor($payload['revenue_minor'] ?? 0) : 0;
         $refundedMinor = $trusted ? $this->normalizeRevenueMinor($payload['refunded_minor'] ?? 0) : 0;
+        if ($refundedMinor > 0 && (($payload['event_category'] ?? null) !== 'refund' || $revenueMinor !== 0)) {
+            throw new InvalidArgumentException('Refund amounts require a refund event with zero gross revenue.');
+        }
+
         $activeDuration = $this->normalizeActiveDuration($payload['active_duration_milliseconds'] ?? 0, $payload['session_identifier'] ?? null, $idempotencyKey);
         $propertyCurrency = SignalCurrency::code($trackedProperty->currency);
         $payloadCurrency = $trusted ? SignalCurrency::normalize($payload['currency'] ?? null) : null;
@@ -242,7 +247,7 @@ final readonly class IngestSignalEvent
             throw new InvalidArgumentException('Active duration must be an integer between 0 and 60000 milliseconds.');
         }
 
-        if ($value > 0 && (! is_string($sessionIdentifier) || mb_trim($sessionIdentifier) === '' || $idempotencyKey === null)) {
+        if ($value > 0 && (SignalIdentifier::normalize($sessionIdentifier) === null || SignalIdentifier::normalize($idempotencyKey) === null)) {
             throw new InvalidArgumentException('Active duration requires a session identifier and idempotency key.');
         }
 

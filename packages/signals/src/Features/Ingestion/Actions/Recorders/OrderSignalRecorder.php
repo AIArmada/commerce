@@ -110,7 +110,7 @@ final class OrderSignalRecorder
         return $this->support->ingest($trackedProperty, [
             'event_name' => $eventName,
             'event_category' => $eventKey === 'order.refunded'
-                ? (string) config('signals.integrations.orders.refund_event_category', 'conversion')
+                ? 'refund'
                 : (string) config('signals.integrations.orders.event_category', 'conversion'),
             'external_id' => $this->support->stringValue($this->support->modelAttribute($order, 'customer_id')),
             'anonymous_id' => $anonymousId,

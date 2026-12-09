@@ -8,6 +8,7 @@ use AIArmada\Signals\Data\TrustedSignalOutcomeData;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 final readonly class TrustedOutcomeController
 {
@@ -33,6 +34,10 @@ final readonly class TrustedOutcomeController
             'occurred_at' => ['nullable', 'date'],
             'properties' => ['nullable', 'array'],
         ]);
+        if ((int) ($payload['refunded_minor'] ?? 0) > 0 && ($payload['event_category'] !== 'refund' || (int) $payload['revenue_minor'] !== 0)) {
+            throw ValidationException::withMessages(['refunded_minor' => 'Refund amounts require a refund event with zero gross revenue.']);
+        }
+
         $data = TrustedSignalOutcomeData::fromPayload($payload);
         $trackedProperty = $this->requestValidator->resolveTrustedProperty($data->writeKey);
         $event = $this->ingestSignalEvent->handle($trackedProperty, $data->toEventPayload(), trusted: true);
