@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Schemas;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use BackedEnum;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Illuminate\Database\Eloquent\Model;
+use Stringable;
 
 final class AffiliateConversionInfolist
 {
@@ -53,10 +55,10 @@ final class AffiliateConversionInfolist
                 ->schema([
                     Grid::make(3)->schema([
                         TextEntry::make('affiliate_name')
-                            ->state(fn (AffiliateConversion $record): ?string => app(AffiliateReportingReader::class)->nameFor(
-                                $record->affiliate_id,
-                                $record->owner_type,
-                                $record->owner_id,
+                            ->state(fn (Model $record): ?string => app(AffiliateReportingReader::class)->nameFor(
+                                (string) $record->getAttribute('affiliate_id'),
+                                is_string($record->getAttribute('owner_type')) ? $record->getAttribute('owner_type') : null,
+                                is_string($record->getAttribute('owner_id')) ? $record->getAttribute('owner_id') : null,
                                 spl_object_id($record->getConnection()),
                             ))
                             ->label('Affiliate Name')
@@ -99,7 +101,7 @@ final class AffiliateConversionInfolist
                             ->label('Commission')
                             ->formatStateUsing(fn ($state, $record): string => MoneyFormatter::formatMinor((int) $state, $record->commission_currency ?? config('affiliates.currency.default', 'MYR')))
                             ->badge()
-                            ->color(fn (AffiliateConversion $record): string => $record->commission_minor < 0 ? 'danger' : 'success')
+                            ->color(fn (Model $record): string => (int) $record->getAttribute('commission_minor') < 0 ? 'danger' : 'success')
                             ->weight(FontWeight::Bold),
 
                         TextEntry::make('commission_currency')
@@ -113,8 +115,8 @@ final class AffiliateConversionInfolist
                         TextEntry::make('status')
                             ->label('Status')
                             ->badge()
-                            ->color(fn ($state): string => $state === null ? 'gray' : ConversionStatus::fromString($state)->color())
-                            ->formatStateUsing(fn ($state): string => $state === null ? '—' : ConversionStatus::fromString($state)->label()),
+                            ->color(fn ($state): string => $state === null ? 'gray' : app(ConversionAdministration::class)->conversionStatusColor(self::statusString($state)))
+                            ->formatStateUsing(fn ($state): string => $state === null ? '—' : app(ConversionAdministration::class)->conversionStatusLabel(self::statusString($state))),
 
                         TextEntry::make('occurred_at')
                             ->label('Occurred At')
@@ -142,5 +144,14 @@ final class AffiliateConversionInfolist
                 ])
                 ->collapsed(),
         ]);
+    }
+
+    private static function statusString(mixed $state): string
+    {
+        if ($state instanceof BackedEnum) {
+            return (string) $state->value;
+        }
+
+        return is_scalar($state) ? (string) $state : ($state instanceof Stringable ? (string) $state : '');
     }
 }

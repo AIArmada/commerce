@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Relations;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
-use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
-use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Enums\ConversionStatus as ConversionStatusEnum;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Support\Integrations\CartBridge;
 use AIArmada\Affiliates\Support\Integrations\VoucherBridge;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
@@ -35,26 +31,25 @@ final class ConversionsRelationManager extends RelationManager
 
     protected static string $relationship = 'conversions';
 
-    /** @return HasMany<AffiliateConversion, Model> */
+    /** @return HasMany<Model, Model> */
     #[Unexposed]
     public function getRelationship(): HasMany
     {
-        return $this->getOwnerRecord()->hasMany(AffiliateConversion::class, 'affiliate_id');
+        /** @var class-string<Model> $conversionClass */
+        $conversionClass = app(ConversionAdministration::class)->conversionModelClass();
+
+        return $this->getOwnerRecord()->hasMany($conversionClass, 'affiliate_id');
     }
 
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        if (! $ownerRecord instanceof Affiliate) {
-            return false;
-        }
-
         if (static::shouldSkipAuthorization()) {
             return true;
         }
 
         try {
-            return authorize('viewAny', AffiliateConversion::class, static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', app(ConversionAdministration::class)->conversionModelClass(), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }
@@ -94,16 +89,16 @@ final class ConversionsRelationManager extends RelationManager
 
                 TextColumn::make('commission_minor')
                     ->label('Commission')
-                    ->formatStateUsing(fn (AffiliateConversion $record): string => MoneyFormatter::formatMinor($record->commission_minor, $record->commission_currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('commission_minor'), (string) $record->getAttribute('commission_currency')))
                     ->badge()
-                    ->color(fn (AffiliateConversion $record): string => $record->commission_minor < 0 ? 'danger' : 'success')
+                    ->color(fn (Model $record): string => (int) $record->getAttribute('commission_minor') < 0 ? 'danger' : 'success')
                     ->sortable(),
 
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn (ConversionStatus | string $state): string => AffiliateConversionsTable::statusColor($state))
-                    ->formatStateUsing(fn (ConversionStatus | string $state): string => AffiliateConversionsTable::statusLabel($state))
+                    ->color(fn (mixed $state): string => AffiliateConversionsTable::statusColor($state))
+                    ->formatStateUsing(fn (mixed $state): string => AffiliateConversionsTable::statusLabel($state))
                     ->sortable(),
 
                 TextColumn::make('occurred_at')
@@ -115,47 +110,47 @@ final class ConversionsRelationManager extends RelationManager
                 Action::make('view')
                     ->label('View')
                     ->icon(Heroicon::OutlinedEye)
-                    ->url(fn (AffiliateConversion $record): string => AffiliateConversionResource::getUrl('view', ['record' => $record]))
+                    ->url(fn (Model $record): string => AffiliateConversionResource::getUrl('view', ['record' => $record]))
                     ->openUrlInNewTab(),
                 Action::make('cart')
                     ->label('Cart')
                     ->icon(Heroicon::OutlinedShoppingCart)
                     ->visible(fn () => app(CartBridge::class)->isAvailable())
-                    ->url(fn (AffiliateConversion $record): ?string => app(CartBridge::class)->resolveUrl(
-                        $record->subject_key,
-                        $record->subject_instance
+                    ->url(fn (Model $record): ?string => app(CartBridge::class)->resolveUrl(
+                        is_string($record->getAttribute('subject_key')) ? $record->getAttribute('subject_key') : null,
+                        is_string($record->getAttribute('subject_instance')) ? $record->getAttribute('subject_instance') : null
                     ))
                     ->openUrlInNewTab(),
                 Action::make('voucher')
                     ->label('Voucher')
                     ->icon(Heroicon::OutlinedTicket)
-                    ->visible(fn (AffiliateConversion $record): bool => $record->voucher_code !== null && app(VoucherBridge::class)->isAvailable())
-                    ->url(fn (AffiliateConversion $record): ?string => app(VoucherBridge::class)->resolveUrl($record->voucher_code))
+                    ->visible(fn (Model $record): bool => $record->getAttribute('voucher_code') !== null && app(VoucherBridge::class)->isAvailable())
+                    ->url(fn (Model $record): ?string => app(VoucherBridge::class)->resolveUrl(is_string($record->getAttribute('voucher_code')) ? $record->getAttribute('voucher_code') : null))
                     ->openUrlInNewTab(),
                 Action::make('approve')
                     ->label('Approve')
                     ->icon(Heroicon::OutlinedCheck)
                     ->color('success')
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(ApprovedConversion::class))
+                    ->visible(fn (Model $record): bool => $record->getAttribute('conversion_type') !== 'adjustment' && app(ConversionAdministration::class)->conversionCanTransitionTo(AffiliateConversionsTable::statusString($record->getAttribute('status')), ConversionStatusEnum::Approved->value))
                     ->requiresConfirmation()
-                    ->action(fn (AffiliateConversion $record): bool => AffiliateConversionsTable::updateStatus($record, ApprovedConversion::class)),
+                    ->action(fn (Model $record): bool => AffiliateConversionsTable::updateStatus($record, ConversionStatusEnum::Approved->value)),
                 Action::make('reject')
                     ->label('Reject')
                     ->icon(Heroicon::OutlinedXMark)
                     ->color('danger')
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(RejectedConversion::class))
+                    ->visible(fn (Model $record): bool => $record->getAttribute('conversion_type') !== 'adjustment' && app(ConversionAdministration::class)->conversionCanTransitionTo(AffiliateConversionsTable::statusString($record->getAttribute('status')), ConversionStatusEnum::Rejected->value))
                     ->requiresConfirmation()
-                    ->action(fn (AffiliateConversion $record): bool => AffiliateConversionsTable::updateStatus($record, RejectedConversion::class)),
+                    ->action(fn (Model $record): bool => AffiliateConversionsTable::updateStatus($record, ConversionStatusEnum::Rejected->value)),
                 Action::make('mark_paid')
                     ->label('Mark Paid')
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->color('primary')
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(PaidConversion::class))
+                    ->visible(fn (Model $record): bool => $record->getAttribute('conversion_type') !== 'adjustment' && app(ConversionAdministration::class)->conversionCanTransitionTo(AffiliateConversionsTable::statusString($record->getAttribute('status')), ConversionStatusEnum::Paid->value))
                     ->requiresConfirmation()
-                    ->action(fn (AffiliateConversion $record): bool => AffiliateConversionsTable::updateStatus($record, PaidConversion::class)),
+                    ->action(fn (Model $record): bool => AffiliateConversionsTable::updateStatus($record, ConversionStatusEnum::Paid->value)),
             ])
             ->emptyStateHeading('No conversions yet');
     }

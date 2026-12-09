@@ -4,25 +4,23 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Tables;
 
+use AIArmada\Affiliates\Enums\ConversionStatus as ConversionStatusEnum;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
-use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
-use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Support\Integrations\CartBridge;
 use AIArmada\Affiliates\Support\Integrations\VoucherBridge;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Stringable;
 
 final class AffiliateConversionsTable
 {
@@ -52,15 +50,15 @@ final class AffiliateConversionsTable
 
                 TextColumn::make('commission_minor')
                     ->label('Commission')
-                    ->formatStateUsing(fn (AffiliateConversion $record): string => MoneyFormatter::formatMinor($record->commission_minor, $record->commission_currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('commission_minor'), (string) $record->getAttribute('commission_currency')))
                     ->badge()
-                    ->color(fn (AffiliateConversion $record): string => $record->commission_minor < 0 ? 'danger' : 'success')
+                    ->color(fn (Model $record): string => (int) $record->getAttribute('commission_minor') < 0 ? 'danger' : 'success')
                     ->sortable(),
 
                 TextColumn::make('status')
                     ->badge()
-                    ->color(fn (ConversionStatus | string $state): string => self::statusColor($state))
-                    ->formatStateUsing(fn (ConversionStatus | string $state): string => self::statusLabel($state))
+                    ->color(fn (mixed $state): string => self::statusColor($state))
+                    ->formatStateUsing(fn (mixed $state): string => self::statusLabel($state))
                     ->sortable(),
 
                 TextColumn::make('origin')
@@ -84,58 +82,58 @@ final class AffiliateConversionsTable
             ])
             ->filters([
                 SelectFilter::make('status')
-                    ->options(ConversionStatus::options()),
+                    ->options(app(ConversionAdministration::class)->conversionStatusOptions()),
             ])
             ->actions([
                 Action::make('view')
                     ->label('View')
                     ->icon(Heroicon::OutlinedEye)
-                    ->url(fn (AffiliateConversion $record): string => AffiliateConversionResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Model $record): string => AffiliateConversionResource::getUrl('view', ['record' => $record])),
                 Action::make('cart')
                     ->label('Cart')
                     ->icon(Heroicon::OutlinedShoppingCart)
                     ->visible(fn () => app(CartBridge::class)->isAvailable())
-                    ->url(fn (AffiliateConversion $record): ?string => app(CartBridge::class)->resolveUrl(
-                        $record->subject_key,
-                        $record->subject_instance
+                    ->url(fn (Model $record): ?string => app(CartBridge::class)->resolveUrl(
+                        self::nullableString($record->getAttribute('subject_key')),
+                        self::nullableString($record->getAttribute('subject_instance'))
                     ))
                     ->openUrlInNewTab(),
                 Action::make('voucher')
                     ->label('Voucher')
                     ->icon(Heroicon::OutlinedTicket)
-                    ->visible(fn (AffiliateConversion $record): bool => $record->voucher_code !== null && app(VoucherBridge::class)->isAvailable())
-                    ->url(fn (AffiliateConversion $record): ?string => app(VoucherBridge::class)->resolveUrl($record->voucher_code))
+                    ->visible(fn (Model $record): bool => $record->getAttribute('voucher_code') !== null && app(VoucherBridge::class)->isAvailable())
+                    ->url(fn (Model $record): ?string => app(VoucherBridge::class)->resolveUrl(self::nullableString($record->getAttribute('voucher_code'))))
                     ->openUrlInNewTab(),
                 Action::make('approve')
                     ->label('Approve')
                     ->color('success')
                     ->icon(Heroicon::OutlinedCheck)
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(ApprovedConversion::class))
+                    ->visible(fn (Model $record): bool => $record->getAttribute('conversion_type') !== 'adjustment' && app(ConversionAdministration::class)->conversionCanTransitionTo(self::statusString($record->getAttribute('status')), ConversionStatusEnum::Approved->value))
                     ->requiresConfirmation()
-                    ->action(fn (AffiliateConversion $record): bool => self::updateStatus($record, ApprovedConversion::class)),
+                    ->action(fn (Model $record): bool => self::updateStatus($record, ConversionStatusEnum::Approved->value)),
                 Action::make('reject')
                     ->label('Reject')
                     ->color('danger')
                     ->icon(Heroicon::OutlinedXMark)
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(RejectedConversion::class))
+                    ->visible(fn (Model $record): bool => $record->getAttribute('conversion_type') !== 'adjustment' && app(ConversionAdministration::class)->conversionCanTransitionTo(self::statusString($record->getAttribute('status')), ConversionStatusEnum::Rejected->value))
                     ->requiresConfirmation()
-                    ->action(fn (AffiliateConversion $record): bool => self::updateStatus($record, RejectedConversion::class)),
+                    ->action(fn (Model $record): bool => self::updateStatus($record, ConversionStatusEnum::Rejected->value)),
                 Action::make('mark_paid')
                     ->label('Mark Paid')
                     ->color('primary')
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(PaidConversion::class))
+                    ->visible(fn (Model $record): bool => $record->getAttribute('conversion_type') !== 'adjustment' && app(ConversionAdministration::class)->conversionCanTransitionTo(self::statusString($record->getAttribute('status')), ConversionStatusEnum::Paid->value))
                     ->requiresConfirmation()
-                    ->action(fn (AffiliateConversion $record): bool => self::updateStatus($record, PaidConversion::class)),
+                    ->action(fn (Model $record): bool => self::updateStatus($record, ConversionStatusEnum::Paid->value)),
                 Action::make('reverse')
                     ->label('Reverse')
                     ->color('danger')
                     ->icon(Heroicon::OutlinedArrowUturnLeft)
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(ReversedConversion::class))
+                    ->visible(fn (Model $record): bool => $record->getAttribute('conversion_type') !== 'adjustment' && app(ConversionAdministration::class)->conversionCanTransitionTo(self::statusString($record->getAttribute('status')), ConversionStatusEnum::Reversed->value))
                     ->form([
                         TextInput::make('reason')
                             ->label('Reason')
@@ -143,37 +141,51 @@ final class AffiliateConversionsTable
                             ->maxLength(120)
                             ->placeholder('refund, chargeback, clawback…'),
                     ])
-                    ->action(function (AffiliateConversion $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         self::reverse($record, (string) $data['reason']);
                     }),
             ])
             ->bulkActions([]);
     }
 
-    public static function statusColor(ConversionStatus | string $state): string
+    public static function statusColor(mixed $state): string
     {
-        return ConversionStatus::fromString($state)->color();
+        return app(ConversionAdministration::class)->conversionStatusColor(self::statusString($state));
     }
 
-    public static function statusLabel(ConversionStatus | string $state): string
+    public static function statusLabel(mixed $state): string
     {
-        return ConversionStatus::fromString($state)->label();
+        return app(ConversionAdministration::class)->conversionStatusLabel(self::statusString($state));
     }
 
-    public static function reverse(AffiliateConversion $record, string $reason): void
+    public static function reverse(Model $record, string $reason): void
     {
         Gate::authorize('update', $record);
 
         app(ConversionAdministration::class)->reverse((string) $record->getKey(), $reason);
     }
 
-    public static function updateStatus(AffiliateConversion $record, ConversionStatus | string $status): bool
+    public static function updateStatus(Model $record, string $status): bool
     {
         Gate::authorize('update', $record);
 
         return app(ConversionAdministration::class)->transition(
             (string) $record->getKey(),
-            ConversionStatus::normalize($status),
+            $status,
         );
+    }
+
+    public static function statusString(mixed $state): string
+    {
+        if ($state instanceof BackedEnum) {
+            return (string) $state->value;
+        }
+
+        return is_scalar($state) ? (string) $state : ($state instanceof Stringable ? (string) $state : '');
+    }
+
+    private static function nullableString(mixed $value): ?string
+    {
+        return is_string($value) ? $value : null;
     }
 }

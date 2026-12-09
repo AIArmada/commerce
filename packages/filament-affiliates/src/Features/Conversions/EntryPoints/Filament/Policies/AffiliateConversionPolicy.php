@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Policies;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
 class AffiliateConversionPolicy
@@ -17,7 +16,7 @@ class AffiliateConversionPolicy
             || $user->can('affiliate.approve');
     }
 
-    public function view(Authorizable $user, AffiliateConversion $conversion): bool
+    public function view(Authorizable $user, mixed $conversion): bool
     {
         return $user->can('affiliate_conversion.view')
             || $user->can('affiliate.view')
@@ -25,7 +24,7 @@ class AffiliateConversionPolicy
             || $user->can('affiliate.approve');
     }
 
-    public function update(Authorizable $user, AffiliateConversion $conversion): bool
+    public function update(Authorizable $user, mixed $conversion): bool
     {
         return $user->can('affiliate_conversion.update') || $user->can('affiliate.approve');
     }

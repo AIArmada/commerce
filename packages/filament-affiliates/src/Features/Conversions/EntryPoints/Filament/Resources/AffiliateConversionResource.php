@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Pages\ListAffiliateConversions;
@@ -22,7 +22,13 @@ use UnitEnum;
 
 final class AffiliateConversionResource extends Resource
 {
-    protected static ?string $model = AffiliateConversion::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(ConversionAdministration::class)->conversionModelClass();
+    }
 
     public static function getEloquentQuery(): Builder
     {

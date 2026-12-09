@@ -6,11 +6,12 @@ namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\
 
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Support\BonusMonth;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use BackedEnum;
@@ -26,6 +27,7 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class PerformanceBonusesPage extends Page implements HasForms, HasTable
@@ -145,10 +147,12 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
 
     public function table(Table $table): Table
     {
+        /** @var class-string<Model> $conversionClass */
+        $conversionClass = app(ConversionAdministration::class)->conversionModelClass();
+
         return $table
             ->query(
-                AffiliateConversion::query()
-                    ->forOwner()
+                OwnerUiScope::apply($conversionClass::query(), includeGlobal: false)
                     ->whereNotNull('performance_bonus_key')
                     ->latest('occurred_at')
             )

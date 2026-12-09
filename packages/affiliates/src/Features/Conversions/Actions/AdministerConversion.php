@@ -21,6 +21,35 @@ final readonly class AdministerConversion implements ConversionAdministration
         private VoidAffiliateConversion $voider,
     ) {}
 
+    public function conversionModelClass(): string
+    {
+        return AffiliateConversion::class;
+    }
+
+    /** @return array<string, string> */
+    public function conversionStatusOptions(): array
+    {
+        return ConversionStatus::options();
+    }
+
+    public function conversionStatusColor(string $status): string
+    {
+        return ConversionStatus::colorFor($status);
+    }
+
+    public function conversionStatusLabel(string $status): string
+    {
+        return ConversionStatus::labelFor($status);
+    }
+
+    public function conversionCanTransitionTo(string $currentStatus, string $targetStatus): bool
+    {
+        $current = ConversionStatus::fromString($currentStatus, new AffiliateConversion);
+        $target = ConversionStatus::resolveStateClassFor($targetStatus, new AffiliateConversion);
+
+        return $current->canTransitionTo($target);
+    }
+
     public function transition(string $conversionId, string $status): bool
     {
         $status = Status::from($status);

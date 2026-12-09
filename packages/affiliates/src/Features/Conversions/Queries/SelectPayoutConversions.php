@@ -9,6 +9,8 @@ use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionSelection;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutSelectionRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Support\Str;
@@ -124,6 +126,74 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
         }
 
         return $amountMinor > 0 ? new PayoutAllocation($conversionIds, $amountMinor) : new PayoutAllocation([], 0);
+    }
+
+    /** @return array<string, string> */
+    public function manualOptions(string $affiliateId, ?string $search = null, ?array $selectedIds = null): array
+    {
+        $query = AffiliateConversion::query()
+            ->forOwner()
+            ->where('affiliate_id', $affiliateId)
+            ->where('status', ApprovedConversion::value())
+            ->whereNull('affiliate_payout_id')
+            ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)));
+
+        if ($selectedIds !== null) {
+            $query->whereIn('id', $selectedIds);
+        } elseif (is_string($search) && mb_trim($search) !== '') {
+            $pattern = LikeSearch::contains($search);
+            $query->where(function ($nested) use ($pattern): void {
+                LikeSearch::whereLike($nested, 'external_reference', $pattern);
+                LikeSearch::orWhereLike($nested, 'source_ref', $pattern);
+            });
+        }
+
+        $conversions = $query
+            ->orderByDesc('occurred_at')
+            ->limit(50)
+            ->get();
+
+        $options = [];
+
+        foreach ($conversions as $conversion) {
+            $reference = $conversion->external_reference ?: $conversion->source_ref ?: (string) $conversion->getKey();
+            $currency = mb_strtoupper((string) $conversion->commission_currency);
+            $amount = MoneyFormatter::decimalFromMinor((int) $conversion->commission_minor, $currency);
+            if ($conversion->conversion_type === 'adjustment') {
+                $reference .= ' (adjustment)';
+            }
+
+            $options[(string) $conversion->getKey()] = sprintf('%s — %s %s', $reference, $amount, $currency);
+        }
+
+        return $options;
+    }
+
+    /** @param list<string> $conversionIds */
+    public function assertManualSelection(array $conversionIds, string $affiliateId): void
+    {
+        $conversions = AffiliateConversion::query()
+            ->forOwner()
+            ->whereIn('id', $conversionIds)
+            ->get();
+
+        if ($conversions->count() !== count($conversionIds)) {
+            throw new InvalidArgumentException('One or more selected conversions are not accessible in the current owner scope.');
+        }
+
+        if ((int) $conversions->sum('commission_minor') <= 0) {
+            throw new InvalidArgumentException('Selected conversions must total a positive net commission.');
+        }
+
+        foreach ($conversions as $conversion) {
+            if ((string) $conversion->affiliate_id !== $affiliateId) {
+                throw new InvalidArgumentException('Every selected conversion must belong to the selected affiliate.');
+            }
+
+            if (! $conversion->status->equals(ApprovedConversion::class) || $conversion->affiliate_payout_id !== null) {
+                throw new InvalidArgumentException('Every selected conversion must be approved and unlinked from another payout.');
+            }
+        }
     }
 
     private function assertConnection(int $connectionIdentity, bool $requiresTransaction): void
