@@ -7,10 +7,7 @@ namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
-use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Contracts\Followable;
-use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Api\InteractionsApi;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\BulkRecordProcessor;
 use BackedEnum;
@@ -28,21 +25,31 @@ use UnitEnum;
 
 final class FollowResource extends Resource
 {
-    protected static ?string $model = Follow::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(InteractionsApi::class)->followModelClass();
+    }
 
     public static function canViewAny(): bool
     {
-        return FilamentPermission::hasAbility('follow.viewAny') && OwnerUiScope::canCreate(Follow::class) && parent::canViewAny();
+        return FilamentPermission::hasAbility('follow.viewAny') && OwnerUiScope::canCreate(static::getModel()) && parent::canViewAny();
     }
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof Follow && FilamentPermission::hasAbility('follow.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('follow.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
     }
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof Follow && FilamentPermission::hasAbility('follow.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('follow.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
     }
 
     public static function canCreate(): bool
@@ -104,77 +111,67 @@ final class FollowResource extends Resource
                     'blocked' => 'Blocked',
                 ]),
                 Tables\Filters\SelectFilter::make('follower_type')
-                    ->options(fn (): array => OwnerUiScope::apply(Follow::query(), includeGlobal: false)
-                        ->select('follower_type')
-                        ->distinct()
-                        ->orderBy('follower_type')
-                        ->pluck('follower_type', 'follower_type')
-                        ->all())
+                    ->options(fn (): array => app(InteractionsApi::class)->followFollowerTypeOptions())
                     ->label('Follower Type'),
                 Tables\Filters\SelectFilter::make('followable_type')
-                    ->options(fn (): array => OwnerUiScope::apply(Follow::query(), includeGlobal: false)
-                        ->select('followable_type')
-                        ->distinct()
-                        ->orderBy('followable_type')
-                        ->pluck('followable_type', 'followable_type')
-                        ->all())
+                    ->options(fn (): array => app(InteractionsApi::class)->followFollowableTypeOptions())
                     ->label('Followable Type'),
             ])
             ->actions([
                 Action::make('mute')
-                    ->authorize(fn (Follow $record): bool => static::canEdit($record))
-                    ->action(function (Follow $record): Follow {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->action(function (Model $record): Model {
                         $record = ActionRecordResolver::resolve($record);
+                        app(InteractionsApi::class)->muteFollowById((string) $record->getKey());
 
-                        return app(ManageInteractionsAction::class)->muteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
+                        return $record->refresh();
                     })
                     ->requiresConfirmation()
-                    ->visible(fn (Follow $record) => $record->isActive()),
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'active')),
                 Action::make('unmute')
-                    ->authorize(fn (Follow $record): bool => static::canEdit($record))
-                    ->action(function (Follow $record): Follow {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->action(function (Model $record): Model {
                         $record = ActionRecordResolver::resolve($record);
+                        app(InteractionsApi::class)->unmuteFollowById((string) $record->getKey());
 
-                        return app(ManageInteractionsAction::class)->unmuteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
+                        return $record->refresh();
                     })
                     ->requiresConfirmation()
-                    ->visible(fn (Follow $record) => $record->isMuted()),
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'muted')),
                 Action::make('unfollow')
-                    ->authorize(fn (Follow $record): bool => static::canEdit($record))
-                    ->action(function (Follow $record): void {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->action(function (Model $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->unfollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
+                        app(InteractionsApi::class)->unfollowById((string) $record->getKey());
                     })
                     ->requiresConfirmation()
-                    ->visible(fn (Follow $record) => $record->isActive()),
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'active')),
             ])
             ->bulkActions([
                 BulkAction::make('mute')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('follow.update') && OwnerUiScope::canCreate(Follow::class))
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('follow.update') && OwnerUiScope::canCreate(static::getModel()))
                     ->action(function ($records): void {
-                        BulkRecordProcessor::eachInChunks($records, Follow::class, function (Follow $record): void {
+                        BulkRecordProcessor::eachInChunks($records, static::getModel(), function (Model $record): void {
                             abort_unless(static::canEdit($record), 403);
 
-                            if (! $record->isActive()) {
+                            if (! static::hasStatus($record, 'active')) {
                                 return;
                             }
 
-                            app(ManageInteractionsAction::class)
-                                ->muteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
+                            app(InteractionsApi::class)->muteFollowById((string) $record->getKey());
                         });
                     }),
                 BulkAction::make('unfollow')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('follow.update') && OwnerUiScope::canCreate(Follow::class))
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('follow.update') && OwnerUiScope::canCreate(static::getModel()))
                     ->action(function ($records): void {
-                        BulkRecordProcessor::eachInChunks($records, Follow::class, function (Follow $record): void {
+                        BulkRecordProcessor::eachInChunks($records, static::getModel(), function (Model $record): void {
                             abort_unless(static::canEdit($record), 403);
 
-                            if (! $record->isActive()) {
+                            if (! static::hasStatus($record, 'active')) {
                                 return;
                             }
 
-                            app(ManageInteractionsAction::class)
-                                ->unfollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
+                            app(InteractionsApi::class)->unfollowById((string) $record->getKey());
                         });
                     }),
             ])
@@ -200,6 +197,13 @@ final class FollowResource extends Resource
                     ->visible(fn (?array $state): bool => ! empty($state)),
             ])->columns(2),
         ]);
+    }
+
+    private static function hasStatus(Model $record, string $status): bool
+    {
+        $value = $record->getAttribute('status');
+
+        return ($value instanceof BackedEnum ? $value->value : $value) === $status;
     }
 
     public static function getPages(): array

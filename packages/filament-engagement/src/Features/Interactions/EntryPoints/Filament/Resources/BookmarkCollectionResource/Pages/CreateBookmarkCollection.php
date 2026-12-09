@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources\BookmarkCollectionResource\Pages;
 
-use AIArmada\Engagement\Features\Interactions\Actions\CreateBookmarkCollectionAction;
-use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollection;
+use AIArmada\Engagement\Features\Interactions\Api\InteractionsApi;
 use AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources\BookmarkCollectionResource;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
 
 final class CreateBookmarkCollection extends CreateRecord
 {
     protected static string $resource = BookmarkCollectionResource::class;
 
-    protected function handleRecordCreation(array $data): BookmarkCollection
+    /** @param array<string, mixed> $data */
+    protected function handleRecordCreation(array $data): Model
     {
-        return app(CreateBookmarkCollectionAction::class)->execute($data);
+        $collection = app(InteractionsApi::class)->createBookmarkCollection($data);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($collection->id);
     }
 }

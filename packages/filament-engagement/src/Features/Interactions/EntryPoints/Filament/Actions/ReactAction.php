@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Actions;
 
-use AIArmada\Engagement\Contracts\Reactable;
-use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Engagement\Features\Interactions\Api\InteractionsApi;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\AuthenticatedUser;
 use Filament\Actions\Action;
@@ -26,8 +25,7 @@ final class ReactAction
             ->action(function (array $data, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
                 $actor = AuthenticatedUser::resolveActor();
-                $record = ActionRecordResolver::requireCapability($record, Reactable::class);
-                app(ManageInteractionsAction::class)->react($actor, $record, $data['reaction_type']);
+                app(InteractionsApi::class)->reactByIdentity($actor->getMorphClass(), (string) $actor->getKey(), $record->getMorphClass(), (string) $record->getKey(), $data['reaction_type']);
             });
     }
 }

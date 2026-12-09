@@ -7,10 +7,7 @@ namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
-use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Contracts\Respondable;
-use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Engagement\Features\Interactions\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Api\InteractionsApi;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -27,21 +24,31 @@ use UnitEnum;
 
 final class ResponseResource extends Resource
 {
-    protected static ?string $model = Response::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(InteractionsApi::class)->responseModelClass();
+    }
 
     public static function canViewAny(): bool
     {
-        return FilamentPermission::hasAbility('response.viewAny') && OwnerUiScope::canCreate(Response::class) && parent::canViewAny();
+        return FilamentPermission::hasAbility('response.viewAny') && OwnerUiScope::canCreate(static::getModel()) && parent::canViewAny();
     }
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof Response && FilamentPermission::hasAbility('response.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('response.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
     }
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof Response && FilamentPermission::hasAbility('response.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('response.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
     }
 
     public static function canCreate(): bool
@@ -115,24 +122,21 @@ final class ResponseResource extends Resource
             ])
             ->actions([
                 Action::make('cancel')
-                    ->authorize(fn (Response $record): bool => static::canEdit($record))
-                    ->visible(fn (Response $record): bool => $record->isActive())
-                    ->action(function (Response $record): void {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'active'))
+                    ->action(function (Model $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->cancelResponse(ActionRecordResolver::requireCapability($record->responder, CanInteract::class), ActionRecordResolver::requireCapability($record->respondable, Respondable::class));
+                        app(InteractionsApi::class)->cancelResponseById((string) $record->getKey());
                     })
                     ->requiresConfirmation(),
                 Action::make('restore')
-                    ->authorize(fn (Response $record): bool => static::canEdit($record))
-                    ->visible(fn (Response $record): bool => $record->isCancelled())
-                    ->action(function (Response $record): Response {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'cancelled'))
+                    ->action(function (Model $record): Model {
                         $record = ActionRecordResolver::resolve($record);
+                        app(InteractionsApi::class)->restoreResponseById((string) $record->getKey());
 
-                        return app(ManageInteractionsAction::class)->respond(ActionRecordResolver::requireCapability($record->responder, CanInteract::class), ActionRecordResolver::requireCapability($record->respondable, Respondable::class), $record->response_type, [
-                            'visibility' => $record->visibility,
-                            'source' => $record->source,
-                            'metadata' => $record->metadata,
-                        ]);
+                        return $record->refresh();
                     })
                     ->requiresConfirmation(),
             ]);
@@ -178,6 +182,13 @@ final class ResponseResource extends Resource
                     Forms\Components\DateTimePicker::make('changed_at'),
                 ]),
             ]);
+    }
+
+    private static function hasStatus(Model $record, string $status): bool
+    {
+        $value = $record->getAttribute('status');
+
+        return ($value instanceof BackedEnum ? $value->value : $value) === $status;
     }
 
     public static function getPages(): array

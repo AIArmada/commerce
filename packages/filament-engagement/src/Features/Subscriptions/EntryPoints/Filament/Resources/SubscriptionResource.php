@@ -7,10 +7,7 @@ namespace AIArmada\FilamentEngagement\Features\Subscriptions\EntryPoints\Filamen
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
-use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Contracts\Subscribable;
-use AIArmada\Engagement\Features\Subscriptions\Actions\ManageSubscriptionsAction;
-use AIArmada\Engagement\Features\Subscriptions\Models\Subscription;
+use AIArmada\Engagement\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -27,21 +24,31 @@ use UnitEnum;
 
 final class SubscriptionResource extends Resource
 {
-    protected static ?string $model = Subscription::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(SubscriptionsApi::class)->subscriptionModelClass();
+    }
 
     public static function canViewAny(): bool
     {
-        return FilamentPermission::hasAbility('subscription.viewAny') && OwnerUiScope::canCreate(Subscription::class) && parent::canViewAny();
+        return FilamentPermission::hasAbility('subscription.viewAny') && OwnerUiScope::canCreate(static::getModel()) && parent::canViewAny();
     }
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof Subscription && FilamentPermission::hasAbility('subscription.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('subscription.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
     }
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof Subscription && FilamentPermission::hasAbility('subscription.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('subscription.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
     }
 
     public static function canCreate(): bool
@@ -111,31 +118,28 @@ final class SubscriptionResource extends Resource
             ])
             ->actions([
                 Action::make('mute')
-                    ->authorize(fn (Subscription $record): bool => static::canEdit($record))
-                    ->action(function (Subscription $record): Subscription {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->action(function (Model $record): Model {
                         $record = ActionRecordResolver::resolve($record);
+                        app(SubscriptionsApi::class)->muteSubscriptionById((string) $record->getKey());
 
-                        return app(ManageSubscriptionsAction::class)->muteSubscription($record);
+                        return $record->refresh();
                     })
                     ->requiresConfirmation(),
                 Action::make('unmute')
-                    ->authorize(fn (Subscription $record): bool => static::canEdit($record))
-                    ->action(function (Subscription $record): Subscription {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->action(function (Model $record): Model {
                         $record = ActionRecordResolver::resolve($record);
+                        app(SubscriptionsApi::class)->unmuteSubscriptionById((string) $record->getKey());
 
-                        return app(ManageSubscriptionsAction::class)->unmuteSubscription($record);
+                        return $record->refresh();
                     })
                     ->requiresConfirmation(),
                 Action::make('unsubscribe')
-                    ->authorize(fn (Subscription $record): bool => static::canEdit($record))
-                    ->action(function (Subscription $record): void {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->action(function (Model $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageSubscriptionsAction::class)->unsubscribe(
-                            ActionRecordResolver::requireCapability($record->subscriber, CanInteract::class),
-                            $record->subscribable === null ? null : ActionRecordResolver::requireCapability($record->subscribable, Subscribable::class),
-                            $record->subscription_type,
-                            $record->criteria ?? [],
-                        );
+                        app(SubscriptionsApi::class)->unsubscribeById((string) $record->getKey());
                     })
                     ->requiresConfirmation(),
             ]);
@@ -160,7 +164,7 @@ final class SubscriptionResource extends Resource
                     Infolists\Components\TextEntry::make('unsubscribed_at')->dateTime(),
                 ]),
                 Section::make('Criteria')
-                    ->visible(fn (Subscription $record): bool => ! empty($record->criteria))
+                    ->visible(fn (Model $record): bool => ! empty($record->getAttribute('criteria')))
                     ->schema([
                         Infolists\Components\TextEntry::make('criteria')
                             ->formatStateUsing(fn (mixed $state): string => JsonDisplay::format($state))

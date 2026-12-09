@@ -7,10 +7,7 @@ namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
-use AIArmada\Engagement\Contracts\Bookmarkable;
-use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Api\InteractionsApi;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\BulkRecordProcessor;
 use BackedEnum;
@@ -28,21 +25,31 @@ use UnitEnum;
 
 final class BookmarkResource extends Resource
 {
-    protected static ?string $model = Bookmark::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(InteractionsApi::class)->bookmarkModelClass();
+    }
 
     public static function canViewAny(): bool
     {
-        return FilamentPermission::hasAbility('bookmark.viewAny') && OwnerUiScope::canCreate(Bookmark::class) && parent::canViewAny();
+        return FilamentPermission::hasAbility('bookmark.viewAny') && OwnerUiScope::canCreate(static::getModel()) && parent::canViewAny();
     }
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof Bookmark && FilamentPermission::hasAbility('bookmark.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('bookmark.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
     }
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof Bookmark && FilamentPermission::hasAbility('bookmark.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('bookmark.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
     }
 
     public static function canCreate(): bool
@@ -102,58 +109,44 @@ final class BookmarkResource extends Resource
                     'archived' => 'Archived',
                 ]),
                 Tables\Filters\SelectFilter::make('bookmarker_type')
-                    ->options(fn (): array => OwnerUiScope::apply(Bookmark::query(), includeGlobal: false)
-                        ->select('bookmarker_type')
-                        ->distinct()
-                        ->orderBy('bookmarker_type')
-                        ->pluck('bookmarker_type', 'bookmarker_type')
-                        ->all())
+                    ->options(fn (): array => app(InteractionsApi::class)->bookmarkBookmarkerTypeOptions())
                     ->label('Bookmarker Type'),
                 Tables\Filters\SelectFilter::make('bookmarkable_type')
-                    ->options(fn (): array => OwnerUiScope::apply(Bookmark::query(), includeGlobal: false)
-                        ->select('bookmarkable_type')
-                        ->distinct()
-                        ->orderBy('bookmarkable_type')
-                        ->pluck('bookmarkable_type', 'bookmarkable_type')
-                        ->all())
+                    ->options(fn (): array => app(InteractionsApi::class)->bookmarkBookmarkableTypeOptions())
                     ->label('Bookmarkable Type'),
             ])
             ->actions([
                 Action::make('remove')
-                    ->authorize(fn (Bookmark $record): bool => static::canEdit($record))
-                    ->action(function (Bookmark $record): void {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->action(function (Model $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->removeBookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), ActionRecordResolver::requireCapability($record->bookmarkable, Bookmarkable::class));
+                        app(InteractionsApi::class)->removeBookmarkById((string) $record->getKey());
                     })
                     ->requiresConfirmation()
-                    ->visible(fn (Bookmark $record) => $record->isActive()),
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'active')),
                 Action::make('restore')
-                    ->authorize(fn (Bookmark $record): bool => static::canEdit($record))
-                    ->action(function (Bookmark $record): Bookmark {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->action(function (Model $record): Model {
                         $record = ActionRecordResolver::resolve($record);
+                        app(InteractionsApi::class)->restoreBookmarkById((string) $record->getKey());
 
-                        return app(ManageInteractionsAction::class)->bookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), ActionRecordResolver::requireCapability($record->bookmarkable, Bookmarkable::class), [
-                            'notes' => $record->notes,
-                            'source' => $record->source,
-                            'metadata' => $record->metadata,
-                        ]);
+                        return $record->refresh();
                     })
                     ->requiresConfirmation()
-                    ->visible(fn (Bookmark $record) => $record->isRemoved()),
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'removed')),
             ])
             ->bulkActions([
                 BulkAction::make('remove')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('bookmark.update') && OwnerUiScope::canCreate(Bookmark::class))
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('bookmark.update') && OwnerUiScope::canCreate(static::getModel()))
                     ->action(function ($records): void {
-                        BulkRecordProcessor::eachInChunks($records, Bookmark::class, function (Bookmark $record): void {
+                        BulkRecordProcessor::eachInChunks($records, static::getModel(), function (Model $record): void {
                             abort_unless(static::canEdit($record), 403);
 
-                            if (! $record->isActive()) {
+                            if (! static::hasStatus($record, 'active')) {
                                 return;
                             }
 
-                            app(ManageInteractionsAction::class)
-                                ->removeBookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), ActionRecordResolver::requireCapability($record->bookmarkable, Bookmarkable::class));
+                            app(InteractionsApi::class)->removeBookmarkById((string) $record->getKey());
                         });
                     }),
             ])
@@ -180,6 +173,13 @@ final class BookmarkResource extends Resource
                     ->visible(fn (?array $state): bool => ! empty($state)),
             ])->columns(2),
         ]);
+    }
+
+    private static function hasStatus(Model $record, string $status): bool
+    {
+        $value = $record->getAttribute('status');
+
+        return ($value instanceof BackedEnum ? $value->value : $value) === $status;
     }
 
     public static function getPages(): array

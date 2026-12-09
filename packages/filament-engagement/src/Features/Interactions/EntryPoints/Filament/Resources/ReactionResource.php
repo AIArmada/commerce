@@ -7,10 +7,7 @@ namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
-use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Contracts\Reactable;
-use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Engagement\Features\Interactions\Models\Reaction;
+use AIArmada\Engagement\Features\Interactions\Api\InteractionsApi;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -27,21 +24,31 @@ use UnitEnum;
 
 final class ReactionResource extends Resource
 {
-    protected static ?string $model = Reaction::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(InteractionsApi::class)->reactionModelClass();
+    }
 
     public static function canViewAny(): bool
     {
-        return FilamentPermission::hasAbility('reaction.viewAny') && OwnerUiScope::canCreate(Reaction::class) && parent::canViewAny();
+        return FilamentPermission::hasAbility('reaction.viewAny') && OwnerUiScope::canCreate(static::getModel()) && parent::canViewAny();
     }
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof Reaction && FilamentPermission::hasAbility('reaction.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('reaction.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
     }
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof Reaction && FilamentPermission::hasAbility('reaction.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('reaction.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
     }
 
     public static function canCreate(): bool
@@ -108,23 +115,21 @@ final class ReactionResource extends Resource
             ])
             ->actions([
                 Action::make('remove')
-                    ->authorize(fn (Reaction $record): bool => static::canEdit($record))
-                    ->visible(fn (Reaction $record): bool => $record->isActive())
-                    ->action(function (Reaction $record): void {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'active'))
+                    ->action(function (Model $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->removeReaction(ActionRecordResolver::requireCapability($record->reactor, CanInteract::class), ActionRecordResolver::requireCapability($record->reactable, Reactable::class), $record->reaction_type);
+                        app(InteractionsApi::class)->removeReactionById((string) $record->getKey());
                     })
                     ->requiresConfirmation(),
                 Action::make('restore')
-                    ->authorize(fn (Reaction $record): bool => static::canEdit($record))
-                    ->visible(fn (Reaction $record): bool => $record->isRemoved())
-                    ->action(function (Reaction $record): Reaction {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'removed'))
+                    ->action(function (Model $record): Model {
                         $record = ActionRecordResolver::resolve($record);
+                        app(InteractionsApi::class)->restoreReactionById((string) $record->getKey());
 
-                        return app(ManageInteractionsAction::class)->react(ActionRecordResolver::requireCapability($record->reactor, CanInteract::class), ActionRecordResolver::requireCapability($record->reactable, Reactable::class), $record->reaction_type, [
-                            'source' => $record->source,
-                            'metadata' => $record->metadata,
-                        ]);
+                        return $record->refresh();
                     })
                     ->requiresConfirmation(),
             ]);
@@ -162,6 +167,13 @@ final class ReactionResource extends Resource
             Forms\Components\TextInput::make('status'),
             Forms\Components\DateTimePicker::make('reacted_at'),
         ]);
+    }
+
+    private static function hasStatus(Model $record, string $status): bool
+    {
+        $value = $record->getAttribute('status');
+
+        return ($value instanceof BackedEnum ? $value->value : $value) === $status;
     }
 
     public static function getPages(): array

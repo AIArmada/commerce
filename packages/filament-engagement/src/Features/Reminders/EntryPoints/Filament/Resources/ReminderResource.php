@@ -7,9 +7,7 @@ namespace AIArmada\FilamentEngagement\Features\Reminders\EntryPoints\Filament\Re
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
-use AIArmada\Engagement\Enums\ReminderStatus;
-use AIArmada\Engagement\Features\Reminders\Actions\ManageRemindersAction;
-use AIArmada\Engagement\Features\Reminders\Models\Reminder;
+use AIArmada\Engagement\Features\Reminders\Api\RemindersApi;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -26,21 +24,31 @@ use UnitEnum;
 
 final class ReminderResource extends Resource
 {
-    protected static ?string $model = Reminder::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RemindersApi::class)->reminderModelClass();
+    }
 
     public static function canViewAny(): bool
     {
-        return FilamentPermission::hasAbility('reminder.viewAny') && OwnerUiScope::canCreate(Reminder::class) && parent::canViewAny();
+        return FilamentPermission::hasAbility('reminder.viewAny') && OwnerUiScope::canCreate(static::getModel()) && parent::canViewAny();
     }
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof Reminder && FilamentPermission::hasAbility('reminder.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('reminder.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
     }
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof Reminder && FilamentPermission::hasAbility('reminder.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
+        $modelClass = static::getModel();
+
+        return $record instanceof $modelClass && FilamentPermission::hasAbility('reminder.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
     }
 
     public static function canCreate(): bool
@@ -116,24 +124,20 @@ final class ReminderResource extends Resource
             ])
             ->actions([
                 Action::make('cancel')
-                    ->authorize(fn (Reminder $record): bool => static::canEdit($record))
-                    ->visible(fn (Reminder $record): bool => in_array(
-                        $record->status,
-                        [ReminderStatus::Pending, ReminderStatus::Scheduled],
-                        true,
-                    ))
-                    ->action(function (Reminder $record): void {
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'pending') || self::hasStatus($record, 'scheduled'))
+                    ->action(function (Model $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageRemindersAction::class)->cancelRecord($record);
+                        app(RemindersApi::class)->cancelReminderById((string) $record->getKey());
                     })
                     ->requiresConfirmation(),
                 Action::make('mark sent')
-                    ->authorize(fn (Reminder $record): bool => static::canEdit($record))
+                    ->authorize(fn (Model $record): bool => self::canEdit($record))
                     ->label('Mark Sent')
-                    ->visible(fn (Reminder $record): bool => in_array($record->status, [ReminderStatus::Pending, ReminderStatus::Scheduled], true))
-                    ->action(function (Reminder $record): void {
+                    ->visible(fn (Model $record): bool => self::hasStatus($record, 'pending') || self::hasStatus($record, 'scheduled'))
+                    ->action(function (Model $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageRemindersAction::class)->markSent($record);
+                        app(RemindersApi::class)->markReminderSentById((string) $record->getKey());
                     })
                     ->requiresConfirmation(),
             ]);
@@ -181,6 +185,13 @@ final class ReminderResource extends Resource
                 Forms\Components\TextInput::make('channel'),
                 Forms\Components\DateTimePicker::make('remind_at'),
             ]);
+    }
+
+    private static function hasStatus(Model $record, string $status): bool
+    {
+        $value = $record->getAttribute('status');
+
+        return ($value instanceof BackedEnum ? $value->value : $value) === $status;
     }
 
     public static function getPages(): array

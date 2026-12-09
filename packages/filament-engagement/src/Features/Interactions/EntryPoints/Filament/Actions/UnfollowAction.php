@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Actions;
 
-use AIArmada\Engagement\Contracts\Followable;
-use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Engagement\Features\Interactions\Api\InteractionsApi;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\AuthenticatedUser;
 use Filament\Actions\Action;
@@ -22,8 +21,7 @@ final class UnfollowAction
             ->action(function ($livewire, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
                 $actor = AuthenticatedUser::resolveActor();
-                $record = ActionRecordResolver::requireCapability($record, Followable::class);
-                app(ManageInteractionsAction::class)->unfollow($actor, $record);
+                app(InteractionsApi::class)->unfollowByIdentity($actor->getMorphClass(), (string) $actor->getKey(), $record->getMorphClass(), (string) $record->getKey());
             });
     }
 }
