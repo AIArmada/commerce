@@ -11,11 +11,11 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class DispatchChipWebhookAction
+final readonly class DispatchChipWebhookAction
 {
     public function __construct(
-        private readonly WebhookEnricher $enricher,
-        private readonly WebhookRouter $router,
+        private WebhookEnricher $enricher,
+        private WebhookRouter $router,
     ) {}
 
     /** @param array<string, mixed> $payload */

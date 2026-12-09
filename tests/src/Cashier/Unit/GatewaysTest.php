@@ -8,9 +8,12 @@ use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Chip\Actions\DispatchChipWebhookAction;
 use AIArmada\Chip\Contracts\ChipCustomerDirectoryInterface;
+use AIArmada\Chip\Data\EnrichedWebhookPayload;
 use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\WebhookService;
+use AIArmada\Chip\Webhooks\WebhookEnricher;
+use AIArmada\Chip\Webhooks\WebhookRouter;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\ChiplessBillableUser;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
@@ -113,13 +116,14 @@ describe('Gateways', function (): void {
         it('delegates webhook handling to the CHIP dispatcher', function (): void {
             $payload = ['event_type' => 'purchase.paid', 'id' => 'purchase_test'];
             $raw = '{"event_type":"purchase.paid","id":"purchase_test"}';
-            $dispatcher = Mockery::mock(DispatchChipWebhookAction::class);
-            $dispatcher->shouldReceive('execute')
-                ->once()
-                ->with('purchase.paid', $payload)
-                ->andReturn(WebhookResult::handled());
+            config()->set('chip.owner.enabled', false);
+            $enriched = new EnrichedWebhookPayload('purchase.paid', $payload);
+            $enricher = Mockery::mock(WebhookEnricher::class);
+            $enricher->shouldReceive('enrich')->once()->with('purchase.paid', $payload)->andReturn($enriched);
+            $router = Mockery::mock(WebhookRouter::class);
+            $router->shouldReceive('route')->once()->with('purchase.paid', $enriched)->andReturn(WebhookResult::handled());
 
-            $this->app->instance(DispatchChipWebhookAction::class, $dispatcher);
+            $this->app->instance(DispatchChipWebhookAction::class, new DispatchChipWebhookAction($enricher, $router));
 
             $gateway = Mockery::mock(ChipGateway::class)->makePartial();
             $gateway->shouldReceive('verifyWebhookSignature')->once()->with($raw, [])->andReturnTrue();

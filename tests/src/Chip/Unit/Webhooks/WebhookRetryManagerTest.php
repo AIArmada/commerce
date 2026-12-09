@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Chip\Actions\DispatchChipWebhookAction;
+use AIArmada\Chip\Data\EnrichedWebhookPayload;
 use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
@@ -13,18 +14,11 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
-final class FakeDispatchAction extends DispatchChipWebhookAction
+final class FakeRetryWebhookRouter extends WebhookRouter
 {
     public ?WebhookResult $result = null;
 
-    public function __construct()
-    {
-        $enricher = app(WebhookEnricher::class);
-        $router = app(WebhookRouter::class);
-        parent::__construct($enricher, $router);
-    }
-
-    public function execute(string $event, array $payload, mixed $owner = null): WebhookResult
+    public function route(string $event, EnrichedWebhookPayload $payload): WebhookResult
     {
         return $this->result ?? WebhookResult::handled('OK');
     }
@@ -32,8 +26,12 @@ final class FakeDispatchAction extends DispatchChipWebhookAction
 
 describe('WebhookRetryManager', function (): void {
     beforeEach(function (): void {
-        $this->dispatchAction = new FakeDispatchAction;
-        $this->manager = new WebhookRetryManager($this->dispatchAction, app(WebhookRetries::class));
+        $enricher = Mockery::mock(WebhookEnricher::class);
+        $enricher->shouldReceive('enrich')->andReturnUsing(
+            fn (string $event, array $payload): EnrichedWebhookPayload => new EnrichedWebhookPayload($event, $payload),
+        );
+        $this->router = new FakeRetryWebhookRouter;
+        $this->manager = new WebhookRetryManager(new DispatchChipWebhookAction($enricher, $this->router), app(WebhookRetries::class));
     });
 
     describe('shouldRetry', function (): void {
@@ -142,7 +140,7 @@ describe('WebhookRetryManager', function (): void {
             config()->set('chip.owner.enabled', false);
             expect(OwnerContext::resolve())->not->toBeNull();
 
-            $this->dispatchAction->result = WebhookResult::handled('Success');
+            $this->router->result = WebhookResult::handled('Success');
 
             $webhook = Webhook::forceCreate([
                 'title' => 'Test Webhook',
@@ -172,7 +170,7 @@ describe('WebhookRetryManager', function (): void {
         });
 
         it('handles retry failure and updates last_error', function (): void {
-            $this->dispatchAction->result = WebhookResult::failed('Handler error');
+            $this->router->result = WebhookResult::failed('Handler error');
 
             $webhook = Webhook::forceCreate([
                 'title' => 'Test Webhook',
@@ -212,7 +210,7 @@ describe('WebhookRetryManager', function (): void {
             'callback' => 'https://example.com/webhook',
         ]);
 
-        $this->dispatchAction->result = WebhookResult::failed('Retry later');
+        $this->router->result = WebhookResult::failed('Retry later');
         expect($this->manager->retry($webhook)->isFailed())->toBeTrue();
         expect($this->manager->retry($webhook)->isSkipped())->toBeTrue();
         expect($webhook->refresh()->retry_count)->toBe(1);

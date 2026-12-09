@@ -16,8 +16,11 @@ use AIArmada\Cashier\Facades\Cashier;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\Cashier\Support\VerifiedWebhookHandler;
 use AIArmada\Chip\Actions\DispatchChipWebhookAction;
+use AIArmada\Chip\Data\EnrichedWebhookPayload;
 use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Services\WebhookService;
+use AIArmada\Chip\Webhooks\WebhookEnricher;
+use AIArmada\Chip\Webhooks\WebhookRouter;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -66,12 +69,14 @@ describe('Webhook signature enforcement', function (): void {
         $raw = '{"event_type":"purchase.paid","id":"purchase_signed"}';
         $verifiedPayload = ['event_type' => 'purchase.paid', 'id' => 'purchase_signed'];
 
-        $dispatcher = Mockery::mock(DispatchChipWebhookAction::class);
-        $dispatcher->shouldReceive('execute')
-            ->once()
-            ->with('purchase.paid', $verifiedPayload)
-            ->andReturn(WebhookResult::handled());
-        $this->app->instance(DispatchChipWebhookAction::class, $dispatcher);
+        config()->set('chip.owner.enabled', false);
+        $enriched = new EnrichedWebhookPayload('purchase.paid', $verifiedPayload);
+        $enricher = Mockery::mock(WebhookEnricher::class);
+        $enricher->shouldReceive('enrich')->once()->with('purchase.paid', $verifiedPayload)->andReturn($enriched);
+        $router = Mockery::mock(WebhookRouter::class);
+        $router->shouldReceive('route')->once()->with('purchase.paid', $enriched)->andReturn(WebhookResult::handled());
+
+        $this->app->instance(DispatchChipWebhookAction::class, new DispatchChipWebhookAction($enricher, $router));
 
         $gateway = Mockery::mock(ChipGateway::class)->makePartial();
         $gateway->shouldReceive('verifyWebhookSignature')->once()->with($raw, [])->andReturnTrue();
