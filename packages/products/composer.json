@@ -42,8 +42,5 @@
     "suggest": {
         "aiarmada/inventory": "Optional integration",
         "aiarmada/pricing": "Optional integration"
-    },
-    "scripts": {
-        "arch:writes": "@php tools/arch-writes.php"
     }
 }

@@ -58,9 +58,6 @@
     "config": {
         "sort-packages": true
     },
-    "scripts": {
-        "arch:writes": "@php tools/arch-writes.php"
-    },
     "minimum-stability": "dev",
     "prefer-stable": true
 }

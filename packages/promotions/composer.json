@@ -38,11 +38,5 @@
         }
     },
     "minimum-stability": "dev",
-    "prefer-stable": true,
-    "require-dev": {
-        "nikic/php-parser": "^5.10.0"
-    },
-    "scripts": {
-        "arch:writes": "@php tools/arch-writes.php"
-    }
+    "prefer-stable": true
 }

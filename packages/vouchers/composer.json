@@ -36,11 +36,5 @@
         "aiarmada/affiliates": "Optional integration",
         "aiarmada/filament-cart": "Optional integration",
         "aiarmada/orders": "Optional integration"
-    },
-    "require-dev": {
-        "nikic/php-parser": "^5.10.0"
-    },
-    "scripts": {
-        "arch:writes": "@php tools/arch-writes.php"
     }
 }

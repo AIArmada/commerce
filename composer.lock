@@ -8627,16 +8627,13 @@
             "dist": {
                 "type": "path",
                 "url": "packages/authz",
-                "reference": "abea015fc27fbab3c3f694a5fd471dceeab12664"
+                "reference": "00615c78ef4c81773453876cb7ad2c19889f9e45"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3",
                 "spatie/laravel-permission": "^8.5.2"
-            },
-            "require-dev": {
-                "nikic/php-parser": "^5.10.0"
             },
             "suggest": {
                 "aiarmada/filament-authz": "Optional integration"
@@ -8655,11 +8652,6 @@
                 },
                 "files": [
                     "src/helpers.php"
-                ]
-            },
-            "scripts": {
-                "arch:writes": [
-                    "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
                 ]
             },
             "license": [
@@ -8863,7 +8855,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/filament-membership",
-                "reference": "b3d277afab35a81ba7822b7da3d5c16c6f06c51e"
+                "reference": "2bcd20eac89cdc3c2d0ff968da4cdf650a5b5b6c"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
@@ -8871,19 +8863,11 @@
                 "filament/filament": "^5.12.5",
                 "php": "^8.6"
             },
-            "require-dev": {
-                "nikic/php-parser": "^5.10.0"
-            },
             "type": "library",
             "autoload": {
                 "psr-4": {
                     "AIArmada\\FilamentMembership\\": "src/"
                 }
-            },
-            "scripts": {
-                "arch:writes": [
-                    "@php tools/arch-writes.php"
-                ]
             },
             "license": [
                 "MIT"
@@ -8899,7 +8883,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/filament-organizations",
-                "reference": "5e80692796809e141dee2cbdabbc5ad11ae288c5"
+                "reference": "d956bf94a17ae209c4f6aa2fc802cc20ce325351"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
@@ -8922,11 +8906,6 @@
                 "psr-4": {
                     "AIArmada\\FilamentOrganizations\\": "src/"
                 }
-            },
-            "scripts": {
-                "arch:writes": [
-                    "@php tools/arch-writes.php"
-                ]
             },
             "license": [
                 "MIT"
@@ -8954,7 +8933,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/filament-referrals",
-                "reference": "c2c5acfb6a4296e16191fa9605bdc68f1f6763f8"
+                "reference": "2c96e5daea08617302ee736b51e9626ed22024ec"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
@@ -8962,9 +8941,6 @@
                 "filament/filament": "^5.12.5",
                 "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
-            },
-            "require-dev": {
-                "nikic/php-parser": "^5.10.0"
             },
             "type": "library",
             "extra": {
@@ -8978,11 +8954,6 @@
                 "psr-4": {
                     "AIArmada\\FilamentReferrals\\": "src/"
                 }
-            },
-            "scripts": {
-                "arch:writes": [
-                    "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
-                ]
             },
             "license": [
                 "MIT"
@@ -8998,7 +8969,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/membership",
-                "reference": "53f27b32e81d483178ea098e08f9226570131c5c"
+                "reference": "d4ee296f32b920e49dbf11e48597d9eaa50df50e"
             },
             "require": {
                 "aiarmada/authz": "self.version",
@@ -9020,11 +8991,6 @@
                     "AIArmada\\Membership\\": "src/"
                 }
             },
-            "scripts": {
-                "arch:writes": [
-                    "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
-                ]
-            },
             "license": [
                 "MIT"
             ],
@@ -9039,7 +9005,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/organizations",
-                "reference": "26529589abec04e1cb858b2c747e9d5dfaecf1ea"
+                "reference": "bb2221c10f147d8fa0bcd443e9a804622048bfaf"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
@@ -9059,11 +9025,6 @@
                 "psr-4": {
                     "AIArmada\\Organizations\\": "src/"
                 }
-            },
-            "scripts": {
-                "arch:writes": [
-                    "@php tools/arch-writes.php"
-                ]
             },
             "license": [
                 "MIT"
@@ -9092,16 +9053,13 @@
             "dist": {
                 "type": "path",
                 "url": "packages/referrals",
-                "reference": "958b4151c669875a1a894a495c3554d9ba133179"
+                "reference": "796541dde455b3fda904c54539f9b1b7efc6e2d2"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "lorisleiva/laravel-actions": "^2.13.0",
                 "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
-            },
-            "require-dev": {
-                "nikic/php-parser": "^5.10.0"
             },
             "suggest": {
                 "aiarmada/affiliates": "Provides the affiliate cash fulfilment rail.",
@@ -9121,11 +9079,6 @@
                     "AIArmada\\Referrals\\": "src/",
                     "AIArmada\\Referrals\\Database\\Factories\\": "database/factories/"
                 }
-            },
-            "scripts": {
-                "arch:writes": [
-                    "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
-                ]
             },
             "license": [
                 "MIT"

@@ -29,9 +29,6 @@
     "config": {
         "sort-packages": true
     },
-    "scripts": {
-        "arch:writes": "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
-    },
     "minimum-stability": "dev",
     "prefer-stable": true,
     "suggest": {

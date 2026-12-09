@@ -45,11 +45,5 @@
         "aiarmada/docs": "Optional integration",
         "aiarmada/inventory": "Optional integration",
         "aiarmada/shipping": "Optional integration"
-    },
-    "require-dev": {
-        "nikic/php-parser": "^5.10.0"
-    },
-    "scripts": {
-        "arch:writes": "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
     }
 }

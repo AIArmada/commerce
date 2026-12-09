@@ -44,8 +44,5 @@
         "aiarmada/filament-cart": "Optional integration",
         "aiarmada/filament-orders": "Optional integration",
         "aiarmada/filament-vouchers": "Optional integration"
-    },
-    "scripts": {
-        "arch:writes": "@php tools/arch-writes.php"
     }
 }

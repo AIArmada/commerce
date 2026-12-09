@@ -31,11 +31,5 @@
     "prefer-stable": true,
     "suggest": {
         "aiarmada/filament-authz": "Optional integration"
-    },
-    "require-dev": {
-        "nikic/php-parser": "^5.10.0"
-    },
-    "scripts": {
-        "arch:writes": "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
     }
 }

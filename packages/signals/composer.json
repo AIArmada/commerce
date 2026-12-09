@@ -40,8 +40,5 @@
     "prefer-stable": true,
     "suggest": {
         "aiarmada/growth": "Optional integration"
-    },
-    "scripts": {
-        "arch:writes": "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
     }
 }

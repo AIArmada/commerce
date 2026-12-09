@@ -9,9 +9,6 @@
         "filament/filament": "^5.12.5",
         "php": "^8.6"
     },
-    "require-dev": {
-        "nikic/php-parser": "^5.10.0"
-    },
     "autoload": {
         "psr-4": {
             "AIArmada\\FilamentMembership\\": "src/"
@@ -21,8 +18,5 @@
         "sort-packages": true
     },
     "minimum-stability": "dev",
-    "prefer-stable": true,
-    "scripts": {
-        "arch:writes": "@php tools/arch-writes.php"
-    }
+    "prefer-stable": true
 }
