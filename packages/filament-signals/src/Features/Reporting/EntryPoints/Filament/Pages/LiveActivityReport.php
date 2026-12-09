@@ -6,7 +6,6 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
@@ -14,6 +13,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class LiveActivityReport extends ReportPage implements HasTable
 {
@@ -56,7 +56,7 @@ final class LiveActivityReport extends ReportPage implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(SignalEvent::liveActivityRows(
+            ->query(app(LiveActivityReportRead::class)->tableQuery(
                 $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null,
                 $this->dateFrom,
                 $this->dateTo,
@@ -95,7 +95,11 @@ final class LiveActivityReport extends ReportPage implements HasTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('revenue_minor')
                     ->label($this->monetaryValueLabel())
-                    ->formatStateUsing(fn (mixed $state, SignalEvent $record): string => $this->formatMoney((int) $state, $record->currency))
+                    ->formatStateUsing(function (mixed $state, Model $record): string {
+                        $currency = $record->getAttribute('currency');
+
+                        return $this->formatMoney((int) $state, is_string($currency) ? $currency : null);
+                    })
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->visible(fn (): bool => (bool) config('signals.features.monetary.enabled', true)),
                 TextColumn::make('session.device_type')

@@ -4,34 +4,45 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource\Pages;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource\Schemas\SignalAlertRuleForm;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource\Tables\SignalAlertRuleTable;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Alerts\Api\AlertRuleAdministration;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class SignalAlertRuleResource extends Resource
 {
-    protected static ?string $model = SignalAlertRule::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(AlertRuleAdministration::class)->alertRuleModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-bell-alert';
 
     protected static ?string $recordTitleAttribute = 'name';
 
     /**
-     * @return Builder<SignalAlertRule>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        $query = SignalAlertRule::query()->forOwner();
+        $modelClass = static::getModel();
+        $query = OwnerUiScope::apply($modelClass::query(), includeGlobal: false);
 
-        $property = TrackedProperty::query()->forOwner();
+        /** @var class-string<Model> $propertyClass */
+        $propertyClass = app(PropertyAdministration::class)->trackedPropertyModelClass();
+        $property = OwnerUiScope::apply($propertyClass::query(), includeGlobal: false);
         $property->select($property->getModel()->qualifyColumn('name'))
             ->whereColumn($property->getModel()->qualifyColumn('id'), $query->getModel()->qualifyColumn('tracked_property_id'));
 

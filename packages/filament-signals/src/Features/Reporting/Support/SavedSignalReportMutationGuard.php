@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\Support;
 
 use AIArmada\FilamentSignals\Platform\SignalsModelReferenceGuard;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
-use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
+use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -54,20 +53,7 @@ final class SavedSignalReportMutationGuard
                 continue;
             }
 
-            $goal = SignalGoal::query()
-                ->forOwner()
-                ->where('slug', $goalSlug)
-                ->where('is_active', true)
-                ->when(
-                    $trackedPropertyId !== null,
-                    fn (Builder $query): Builder => $query->where(function (Builder $goalQuery) use ($trackedPropertyId): void {
-                        $goalQuery->where('tracked_property_id', $trackedPropertyId)
-                            ->orWhereNull('tracked_property_id');
-                    }),
-                )
-                ->first();
-
-            if ($goal instanceof SignalGoal) {
+            if (app(ReportConfiguration::class)->activeGoalExists($goalSlug, $trackedPropertyId)) {
                 continue;
             }
 
@@ -87,7 +73,7 @@ final class SavedSignalReportMutationGuard
 
         try {
             $this->referenceGuard->findOrFail(
-                TrackedProperty::class,
+                app(PropertyAdministration::class)->trackedPropertyModelClass(),
                 $trackedPropertyId,
                 includeGlobal: false,
                 message: 'Selected tracked property is not accessible.',
@@ -109,7 +95,7 @@ final class SavedSignalReportMutationGuard
 
         try {
             $this->referenceGuard->findOrFail(
-                SignalSegment::class,
+                app(SegmentAdministration::class)->segmentModelClass(),
                 $signalSegmentId,
                 includeGlobal: false,
                 message: 'Selected segment is not accessible.',

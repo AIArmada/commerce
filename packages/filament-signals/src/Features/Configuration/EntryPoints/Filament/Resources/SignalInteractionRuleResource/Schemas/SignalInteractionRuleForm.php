@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Schemas;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
@@ -56,10 +57,15 @@ final class SignalInteractionRuleForm
                         ->relationship(
                             name: 'trackedProperty',
                             titleAttribute: 'name',
-                            modifyQueryUsing: fn (Builder $query): Builder => $query->whereIn(
-                                'id',
-                                TrackedProperty::query()->forOwner()->select('id')
-                            ),
+                            modifyQueryUsing: static function (Builder $query): Builder {
+                                /** @var class-string<Model> $propertyClass */
+                                $propertyClass = app(PropertyAdministration::class)->trackedPropertyModelClass();
+
+                                return $query->whereIn(
+                                    'id',
+                                    OwnerUiScope::apply($propertyClass::query(), includeGlobal: false)->select('id')
+                                );
+                            },
                         )
                         ->helperText('Leave empty only if you want this rule to apply across all tracked properties in this owner scope.')
                         ->searchable()

@@ -7,7 +7,6 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSavedSignalReportState;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
@@ -21,6 +20,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Url;
 
 final class AcquisitionReport extends ReportPage implements HasTable
@@ -84,7 +84,7 @@ final class AcquisitionReport extends ReportPage implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(SignalEvent::acquisitionRows(
+            ->query(app(AcquisitionReportRead::class)->tableQuery(
                 $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null,
                 $this->dateFrom,
                 $this->dateTo,
@@ -106,12 +106,14 @@ final class AcquisitionReport extends ReportPage implements HasTable
                     ->badge(),
                 TextColumn::make('acquisition_campaign')
                     ->label('Campaign')
-                    ->searchable(query: fn (Builder $query, string $search): Builder => SignalEvent::applyAcquisitionCampaignSearch(
-                        $query,
-                        $search,
-                        $this->attributionModel !== '' ? $this->attributionModel : null,
-                        $this->savedReportId !== '' ? $this->savedReportId : null,
-                    )),
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $applySearch = app(AcquisitionReportRead::class)->campaignSearch(
+                            $this->attributionModel !== '' ? $this->attributionModel : null,
+                            $this->savedReportId !== '' ? $this->savedReportId : null,
+                        );
+
+                        return $applySearch($query, $search);
+                    }),
                 TextColumn::make('acquisition_content')
                     ->label('Content')
                     ->searchable(['content'])
@@ -136,7 +138,12 @@ final class AcquisitionReport extends ReportPage implements HasTable
                     ->sortable(),
                 TextColumn::make('revenue_minor')
                     ->label($this->monetaryValueLabel())
-                    ->formatStateUsing(fn (mixed $state, SignalEvent $record): string => $this->formatMoney((int) $state, $record->trackedProperty?->currency))
+                    ->formatStateUsing(function (mixed $state, Model $record): string {
+                        $property = $record->getRelationValue('trackedProperty');
+                        $currency = $property instanceof Model ? $property->getAttribute('currency') : null;
+
+                        return $this->formatMoney((int) $state, is_string($currency) ? $currency : null);
+                    })
                     ->sortable()
                     ->visible(fn (): bool => (bool) config('signals.features.monetary.enabled', true)),
                 TextColumn::make('last_seen_at')

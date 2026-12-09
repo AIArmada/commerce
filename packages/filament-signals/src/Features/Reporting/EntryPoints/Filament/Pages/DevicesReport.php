@@ -6,7 +6,6 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 
 use AIArmada\Signals\Features\Ingestion\Api\DevicesReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
-use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
@@ -80,12 +79,14 @@ final class DevicesReport extends ReportPage implements HasTable
         $propertyId = $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null;
         $excludeBots = ! $this->includeBots;
 
-        $query = match ($this->activeTab) {
-            'browser' => SignalSession::browserRows($propertyId, $this->dateFrom, $this->dateTo, $this->signalSegmentId !== '' ? $this->signalSegmentId : null, $excludeBots),
-            'os' => SignalSession::operatingSystemRows($propertyId, $this->dateFrom, $this->dateTo, $this->signalSegmentId !== '' ? $this->signalSegmentId : null, $excludeBots),
-            'brand_model' => SignalSession::brandModelRows($propertyId, $this->dateFrom, $this->dateTo, $this->signalSegmentId !== '' ? $this->signalSegmentId : null, $excludeBots),
-            default => SignalSession::deviceTypeRows($propertyId, $this->dateFrom, $this->dateTo, $this->signalSegmentId !== '' ? $this->signalSegmentId : null, $excludeBots),
-        };
+        $query = app(DevicesReportRead::class)->dimensionQuery(
+            $this->activeTab,
+            $propertyId,
+            $this->dateFrom,
+            $this->dateTo,
+            $this->signalSegmentId !== '' ? $this->signalSegmentId : null,
+            $excludeBots,
+        );
 
         $columns = match ($this->activeTab) {
             'browser' => [

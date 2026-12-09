@@ -7,7 +7,6 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource;
 use AIArmada\FilamentSignals\Platform\TrackedPropertyMutationGuard;
 use AIArmada\Signals\Features\Reporting\Api\GoalAdministration;
-use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,7 +18,9 @@ final class CreateSignalGoal extends CreateRecord
     {
         $id = app(GoalAdministration::class)->create($data);
 
-        return SignalGoal::query()->findOrFail($id);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($id);
     }
 
     /**

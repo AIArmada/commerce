@@ -6,7 +6,6 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource;
 use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
-use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,7 +17,9 @@ final class CreateSignalSegment extends CreateRecord
     {
         $id = app(SegmentAdministration::class)->create($data);
 
-        return SignalSegment::query()->findOrFail($id);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($id);
     }
 
     public function getTitle(): string

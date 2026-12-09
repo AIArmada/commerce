@@ -6,7 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
-use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
@@ -38,7 +38,7 @@ final class SignalSegmentForm
                         ->placeholder('visitors-from-telegram')
                         ->helperText('Auto-filled from the name. You can edit it if you want a shorter internal key.')
                         ->alphaDash()
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, SignalSegment::class)),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, app(SegmentAdministration::class)->segmentModelClass())),
 
                     Forms\Components\Select::make('match_type')
                         ->options([

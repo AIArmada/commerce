@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Platform;
 
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -12,7 +12,10 @@ use InvalidArgumentException;
 
 final class TrackedPropertyMutationGuard
 {
-    public function __construct(private readonly SignalsModelReferenceGuard $referenceGuard) {}
+    public function __construct(
+        private readonly SignalsModelReferenceGuard $referenceGuard,
+        private readonly PropertyAdministration $properties,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -39,7 +42,7 @@ final class TrackedPropertyMutationGuard
 
         try {
             $this->referenceGuard->findOrFail(
-                TrackedProperty::class,
+                $this->properties->trackedPropertyModelClass(),
                 $trackedPropertyId,
                 includeGlobal: false,
                 message: 'Selected tracked property is not accessible.',

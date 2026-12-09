@@ -4,32 +4,43 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Pages;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Schemas\SignalAlertLogForm;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Tables\SignalAlertLogTable;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Alerts\Api\AlertLogAdministration;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class SignalAlertLogResource extends Resource
 {
-    protected static ?string $model = SignalAlertLog::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(AlertLogAdministration::class)->alertLogModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-bell';
 
     /**
-     * @return Builder<SignalAlertLog>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        $query = SignalAlertLog::query()->forOwner()->with('alertRule');
+        $modelClass = static::getModel();
+        $query = OwnerUiScope::apply($modelClass::query(), includeGlobal: false)->with('alertRule');
 
-        $property = TrackedProperty::query()->forOwner();
+        /** @var class-string<Model> $propertyClass */
+        $propertyClass = app(PropertyAdministration::class)->trackedPropertyModelClass();
+        $property = OwnerUiScope::apply($propertyClass::query(), includeGlobal: false);
         $property->select($property->getModel()->qualifyColumn('name'))
             ->whereColumn($property->getModel()->qualifyColumn('id'), $query->getModel()->qualifyColumn('tracked_property_id'));
 

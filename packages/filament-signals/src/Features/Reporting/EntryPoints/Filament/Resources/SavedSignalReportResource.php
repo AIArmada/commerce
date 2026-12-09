@@ -4,32 +4,43 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Pages;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Schemas\SavedSignalReportForm;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Tables\SavedSignalReportTable;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
+use AIArmada\Signals\Features\Reporting\Api\SavedReportAdministration;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class SavedSignalReportResource extends Resource
 {
-    protected static ?string $model = SavedSignalReport::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(SavedReportAdministration::class)->savedReportModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-bookmark-square';
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    /** @return Builder<SavedSignalReport> */
+    /** @return Builder<Model> */
     public static function getEloquentQuery(): Builder
     {
-        $query = SavedSignalReport::query()->forOwner()->with('segment');
+        $modelClass = static::getModel();
+        $query = OwnerUiScope::apply($modelClass::query(), includeGlobal: false)->with('segment');
 
-        $property = TrackedProperty::query()->forOwner();
+        /** @var class-string<Model> $propertyClass */
+        $propertyClass = app(PropertyAdministration::class)->trackedPropertyModelClass();
+        $property = OwnerUiScope::apply($propertyClass::query(), includeGlobal: false);
         $property->select($property->getModel()->qualifyColumn('name'))
             ->whereColumn($property->getModel()->qualifyColumn('id'), $query->getModel()->qualifyColumn('tracked_property_id'));
 

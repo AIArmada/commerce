@@ -7,7 +7,6 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSavedSignalReportState;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
@@ -18,6 +17,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Url;
 
 final class ContentPerformanceReport extends ReportPage implements HasTable
@@ -77,7 +77,7 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(SignalEvent::contentPerformanceRows(
+            ->query(app(ContentPerformanceReportRead::class)->tableQuery(
                 $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null,
                 $this->dateFrom,
                 $this->dateTo,
@@ -101,7 +101,7 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
                     ->label('URL')
                     ->limit(60)
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->url(fn (SignalEvent $record): ?string => $this->safeReportUrl($record->content_url ?? null), shouldOpenInNewTab: true),
+                    ->url(fn (Model $record): ?string => $this->safeReportUrl($record->getAttribute('content_url')), shouldOpenInNewTab: true),
                 TextColumn::make('views')
                     ->numeric(decimalPlaces: 0)
                     ->sortable(),
@@ -114,7 +114,12 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
                     ->sortable(),
                 TextColumn::make('revenue_minor')
                     ->label($this->monetaryValueLabel())
-                    ->formatStateUsing(fn (mixed $state, SignalEvent $record): string => $this->formatMoney((int) $state, $record->trackedProperty?->currency))
+                    ->formatStateUsing(function (mixed $state, Model $record): string {
+                        $property = $record->getRelationValue('trackedProperty');
+                        $currency = $property instanceof Model ? $property->getAttribute('currency') : null;
+
+                        return $this->formatMoney((int) $state, is_string($currency) ? $currency : null);
+                    })
                     ->sortable()
                     ->visible(fn (): bool => (bool) config('signals.features.monetary.enabled', true)),
                 TextColumn::make('last_seen_at')

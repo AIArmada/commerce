@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Schemas\SignalSegmentForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Tables\SignalSegmentTable;
-use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class SignalSegmentResource extends Resource
 {
-    protected static ?string $model = SignalSegment::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(SegmentAdministration::class)->segmentModelClass();
+    }
 
     protected static ?string $modelLabel = 'Audience segment';
 
@@ -30,11 +38,13 @@ final class SignalSegmentResource extends Resource
     protected static ?string $recordTitleAttribute = 'name';
 
     /**
-     * @return Builder<SignalSegment>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        return SignalSegment::query()->forOwner();
+        $modelClass = static::getModel();
+
+        return OwnerUiScope::apply($modelClass::query(), includeGlobal: false);
     }
 
     public static function getNavigationGroup(): string | UnitEnum | null

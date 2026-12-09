@@ -9,10 +9,10 @@ use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policie
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies\SignalSegmentPolicy;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies\TrackedPropertyPolicy;
 use AIArmada\FilamentSignals\Platform\FeatureModule as FeatureModuleContract;
-use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
-use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use AIArmada\Signals\Features\Ingestion\Api\InteractionRuleAdministration;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
+use AIArmada\Signals\Features\Reporting\Api\GoalAdministration;
+use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
 
@@ -25,9 +25,9 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
-        Gate::policy(SignalGoal::class, SignalGoalPolicy::class);
-        Gate::policy(SignalSegment::class, SignalSegmentPolicy::class);
-        Gate::policy(TrackedProperty::class, TrackedPropertyPolicy::class);
-        Gate::policy(SignalInteractionRule::class, SignalInteractionRulePolicy::class);
+        Gate::policy($app->make(GoalAdministration::class)->goalModelClass(), SignalGoalPolicy::class);
+        Gate::policy($app->make(SegmentAdministration::class)->segmentModelClass(), SignalSegmentPolicy::class);
+        Gate::policy($app->make(PropertyAdministration::class)->trackedPropertyModelClass(), TrackedPropertyPolicy::class);
+        Gate::policy($app->make(InteractionRuleAdministration::class)->interactionRuleModelClass(), SignalInteractionRulePolicy::class);
     }
 }

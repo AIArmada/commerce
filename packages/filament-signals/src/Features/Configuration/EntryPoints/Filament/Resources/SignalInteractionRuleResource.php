@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Schemas\SignalInteractionRuleForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Tables\SignalInteractionRuleTable;
-use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
+use AIArmada\Signals\Features\Ingestion\Api\InteractionRuleAdministration;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class SignalInteractionRuleResource extends Resource
 {
-    protected static ?string $model = SignalInteractionRule::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(InteractionRuleAdministration::class)->interactionRuleModelClass();
+    }
 
     protected static ?string $modelLabel = 'Interaction Rule';
 
@@ -30,11 +38,13 @@ final class SignalInteractionRuleResource extends Resource
     protected static ?string $recordTitleAttribute = 'name';
 
     /**
-     * @return Builder<SignalInteractionRule>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        return SignalInteractionRule::query()->forOwner()->with('trackedProperty');
+        $modelClass = static::getModel();
+
+        return OwnerUiScope::apply($modelClass::query(), includeGlobal: false)->with('trackedProperty');
     }
 
     public static function getNavigationGroup(): string | UnitEnum | null

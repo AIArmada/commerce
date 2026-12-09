@@ -7,7 +7,6 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resou
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
 use AIArmada\FilamentSignals\Features\Reporting\Support\SavedSignalReportMutationGuard;
 use AIArmada\Signals\Features\Reporting\Api\SavedReportAdministration;
-use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,7 +18,9 @@ final class CreateSavedSignalReport extends CreateRecord
     {
         $id = app(SavedReportAdministration::class)->create($data);
 
-        return SavedSignalReport::query()->findOrFail($id);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($id);
     }
 
     /**

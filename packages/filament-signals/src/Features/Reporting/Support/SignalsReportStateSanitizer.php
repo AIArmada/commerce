@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\Support;
 
 use AIArmada\FilamentSignals\Platform\SignalsModelReferenceGuard;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
-use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
+use AIArmada\Signals\Features\Reporting\Api\SavedReportAdministration;
+use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
@@ -72,7 +72,7 @@ final class SignalsReportStateSanitizer
 
         try {
             $this->referenceGuard->findOrFail(
-                TrackedProperty::class,
+                app(PropertyAdministration::class)->trackedPropertyModelClass(),
                 $trackedPropertyId,
                 includeGlobal: false,
             );
@@ -91,7 +91,7 @@ final class SignalsReportStateSanitizer
 
         try {
             $this->referenceGuard->findOrFail(
-                SignalSegment::class,
+                app(SegmentAdministration::class)->segmentModelClass(),
                 $signalSegmentId,
                 includeGlobal: false,
             );
@@ -110,7 +110,7 @@ final class SignalsReportStateSanitizer
 
         try {
             $savedReport = $this->referenceGuard->findOrFail(
-                SavedSignalReport::class,
+                app(SavedReportAdministration::class)->savedReportModelClass(),
                 $savedReportId,
                 includeGlobal: false,
             );
@@ -118,7 +118,7 @@ final class SignalsReportStateSanitizer
             return '';
         }
 
-        if ($savedReport->report_type !== $reportType || ! $savedReport->is_active) {
+        if ($savedReport->getAttribute('report_type') !== $reportType || ! $savedReport->getAttribute('is_active')) {
             return '';
         }
 

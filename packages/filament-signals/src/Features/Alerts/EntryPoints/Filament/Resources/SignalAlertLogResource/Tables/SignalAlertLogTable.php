@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource;
 use AIArmada\Signals\Features\Alerts\Api\AlertLogAdministration;
 use AIArmada\Signals\Features\Alerts\Api\AlertReadState;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -16,6 +15,7 @@ use Filament\Tables;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
 use Throwable;
@@ -82,14 +82,14 @@ final class SignalAlertLogTable
                     ->label('Mark Read')
                     ->icon('heroicon-o-check')
                     ->authorize('update')
-                    ->visible(fn (SignalAlertLog $record): bool => $record->read_at === null)
-                    ->action(fn (SignalAlertLog $record) => app(AlertReadState::class)->set([$record->id], true)),
+                    ->visible(fn (Model $record): bool => $record->getAttribute('read_at') === null)
+                    ->action(fn (Model $record) => app(AlertReadState::class)->set([(string) $record->getKey()], true)),
                 Action::make('mark_unread')
                     ->label('Mark Unread')
                     ->icon('heroicon-o-arrow-uturn-left')
                     ->authorize('update')
-                    ->visible(fn (SignalAlertLog $record): bool => $record->read_at !== null)
-                    ->action(fn (SignalAlertLog $record) => app(AlertReadState::class)->set([$record->id], false)),
+                    ->visible(fn (Model $record): bool => $record->getAttribute('read_at') !== null)
+                    ->action(fn (Model $record) => app(AlertReadState::class)->set([(string) $record->getKey()], false)),
             ])
             ->bulkActions([
                 BulkActionGroup::make([

@@ -9,8 +9,8 @@ use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Policies\Signa
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Policies\SignalAlertRulePolicy;
 use AIArmada\FilamentSignals\Features\Alerts\Queries\AlertDashboardWidgetList;
 use AIArmada\FilamentSignals\Platform\FeatureModule as FeatureModuleContract;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
+use AIArmada\Signals\Features\Alerts\Api\AlertLogAdministration;
+use AIArmada\Signals\Features\Alerts\Api\AlertRuleAdministration;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
 
@@ -23,7 +23,7 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
-        Gate::policy(SignalAlertRule::class, SignalAlertRulePolicy::class);
-        Gate::policy(SignalAlertLog::class, SignalAlertLogPolicy::class);
+        Gate::policy($app->make(AlertRuleAdministration::class)->alertRuleModelClass(), SignalAlertRulePolicy::class);
+        Gate::policy($app->make(AlertLogAdministration::class)->alertLogModelClass(), SignalAlertLogPolicy::class);
     }
 }

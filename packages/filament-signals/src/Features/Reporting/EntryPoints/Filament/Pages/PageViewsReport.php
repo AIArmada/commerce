@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\Signals\Features\Ingestion\Api\PageViewReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -18,6 +18,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 final class PageViewsReport extends ReportPage implements HasTable
@@ -48,7 +49,7 @@ final class PageViewsReport extends ReportPage implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(SignalEvent::pageViewRows(
+            ->query(app(PageViewReportRead::class)->tableQuery(
                 $this->signalSegmentId !== '' ? $this->signalSegmentId : null,
                 $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null,
                 $this->parseFilterDate($this->dateFrom),
@@ -67,7 +68,7 @@ final class PageViewsReport extends ReportPage implements HasTable
                     ->label('URL')
                     ->limit(60)
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->url(fn (SignalEvent $record): ?string => $this->safeReportUrl($record->page_url ?? null), shouldOpenInNewTab: true),
+                    ->url(fn (Model $record): ?string => $this->safeReportUrl($record->getAttribute('page_url')), shouldOpenInNewTab: true),
                 TextColumn::make('views')
                     ->numeric(decimalPlaces: 0)
                     ->sortable(),
@@ -93,8 +94,9 @@ final class PageViewsReport extends ReportPage implements HasTable
                     ->options(app(SegmentOptions::class)->getSegmentOptions())
                     ->query(function (Builder $query, array $data): Builder {
                         $segmentId = is_string($data['value'] ?? null) ? $data['value'] : null;
+                        $applySegment = app(PageViewReportRead::class)->segmentFilter($segmentId);
 
-                        return SignalEvent::applyReportSegment($query, $segmentId);
+                        return $applySegment($query);
                     }),
                 Filter::make('occurred_at')
                     ->label('Date Range')

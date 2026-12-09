@@ -12,10 +12,7 @@ use InvalidArgumentException;
 final class SignalsModelReferenceGuard
 {
     /**
-     * @template TModel of Model
-     *
-     * @param  class-string<TModel>  $modelClass
-     * @return TModel
+     * @param  class-string<Model>  $modelClass
      */
     public function findOrFail(
         string $modelClass,
@@ -30,7 +27,7 @@ final class SignalsModelReferenceGuard
         $config = $modelClass::ownerScopeConfig();
 
         if ($config->enabled) {
-            /** @var TModel $model */
+            /** @var Model $model */
             $model = OwnerWriteGuard::findOrFailForOwner(
                 $modelClass,
                 $id,
@@ -41,7 +38,7 @@ final class SignalsModelReferenceGuard
             return $model;
         }
 
-        /** @var TModel|null $model */
+        /** @var Model|null $model */
         $model = $modelClass::query()->whereKey($id)->first();
 
         if ($model instanceof $modelClass) {

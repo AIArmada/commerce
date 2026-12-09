@@ -4,31 +4,41 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Schemas\TrackedPropertyForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Tables\TrackedPropertyTable;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class TrackedPropertyResource extends Resource
 {
-    protected static ?string $model = TrackedProperty::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(PropertyAdministration::class)->trackedPropertyModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-rss';
 
     protected static ?string $recordTitleAttribute = 'name';
 
     /**
-     * @return Builder<TrackedProperty>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        return TrackedProperty::query()->forOwner();
+        $modelClass = static::getModel();
+
+        return OwnerUiScope::apply($modelClass::query(), includeGlobal: false);
     }
 
     public static function getNavigationGroup(): string | UnitEnum | null

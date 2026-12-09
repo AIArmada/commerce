@@ -7,7 +7,6 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource;
 use AIArmada\FilamentSignals\Platform\TrackedPropertyMutationGuard;
 use AIArmada\Signals\Features\Ingestion\Api\InteractionRuleAdministration;
-use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,7 +18,9 @@ final class CreateSignalInteractionRule extends CreateRecord
     {
         $id = app(InteractionRuleAdministration::class)->create($data);
 
-        return SignalInteractionRule::query()->findOrFail($id);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($id);
     }
 
     public function getTitle(): string

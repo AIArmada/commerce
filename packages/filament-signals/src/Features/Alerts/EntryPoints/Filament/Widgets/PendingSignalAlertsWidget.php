@@ -7,13 +7,13 @@ namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Widgets;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource;
 use AIArmada\Signals\Features\Alerts\Api\AlertReadState;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use Filament\Actions;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
 final class PendingSignalAlertsWidget extends BaseWidget
 {
@@ -51,7 +51,11 @@ final class PendingSignalAlertsWidget extends BaseWidget
                     }),
                 Tables\Columns\TextColumn::make('title')
                     ->limit(40)
-                    ->tooltip(fn (SignalAlertLog $record): ?string => $record->message),
+                    ->tooltip(static function (Model $record): ?string {
+                        $message = $record->getAttribute('message');
+
+                        return is_string($message) ? $message : null;
+                    }),
                 Tables\Columns\TextColumn::make('tracked_property_name')
                     ->label('Property')
                     ->toggleable(),
@@ -64,7 +68,7 @@ final class PendingSignalAlertsWidget extends BaseWidget
                     ->label('Mark Read')
                     ->icon('heroicon-o-check')
                     ->authorize('update')
-                    ->action(fn (SignalAlertLog $record) => app(AlertReadState::class)->set([$record->id], true)),
+                    ->action(fn (Model $record) => app(AlertReadState::class)->set([(string) $record->getKey()], true)),
             ])
             ->bulkActions([
                 Actions\BulkAction::make('markAllRead')
@@ -80,7 +84,7 @@ final class PendingSignalAlertsWidget extends BaseWidget
     }
 
     /**
-     * @return Builder<SignalAlertLog>
+     * @return Builder<Model>
      */
     protected function getPendingAlertsQuery(): Builder
     {

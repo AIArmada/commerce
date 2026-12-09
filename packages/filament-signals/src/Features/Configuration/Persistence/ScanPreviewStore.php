@@ -6,7 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Configuration\Persistence;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
+use AIArmada\Signals\Features\Ingestion\Api\InteractionRuleAdministration;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Auth\AuthenticationException;
@@ -26,7 +26,7 @@ final readonly class ScanPreviewStore
         }
 
         OwnerCache::put(
-            OwnerUiScope::resolveOwner(SignalInteractionRule::class),
+            OwnerUiScope::resolveOwner(app(InteractionRuleAdministration::class)->interactionRuleModelClass()),
             $key,
             ['candidates' => $candidates, 'meta' => $meta],
             CarbonImmutable::now()->addMinutes(30),
@@ -42,7 +42,7 @@ final readonly class ScanPreviewStore
             return ['candidates' => [], 'meta' => []];
         }
 
-        $payload = OwnerCache::get(OwnerUiScope::resolveOwner(SignalInteractionRule::class), $key);
+        $payload = OwnerCache::get(OwnerUiScope::resolveOwner(app(InteractionRuleAdministration::class)->interactionRuleModelClass()), $key);
 
         if (! is_array($payload)) {
             return ['candidates' => [], 'meta' => []];
@@ -60,7 +60,7 @@ final readonly class ScanPreviewStore
         $key = $this->operatorKey();
 
         if ($key !== null) {
-            OwnerCache::forget(OwnerUiScope::resolveOwner(SignalInteractionRule::class), $key);
+            OwnerCache::forget(OwnerUiScope::resolveOwner(app(InteractionRuleAdministration::class)->interactionRuleModelClass()), $key);
         }
     }
 

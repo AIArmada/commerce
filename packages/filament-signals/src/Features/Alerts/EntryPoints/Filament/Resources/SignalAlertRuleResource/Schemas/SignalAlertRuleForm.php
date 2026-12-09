@@ -6,7 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resource
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
+use AIArmada\Signals\Features\Alerts\Api\AlertRuleAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
@@ -33,7 +33,7 @@ final class SignalAlertRuleForm
                         ->required()
                         ->maxLength(255)
                         ->alphaDash()
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, SignalAlertRule::class)),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, app(AlertRuleAdministration::class)->alertRuleModelClass())),
 
                     Forms\Components\Select::make('tracked_property_id')
                         ->label('Tracked Property')

@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Schemas;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
-use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
-use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
-use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use AIArmada\Signals\Features\Reporting\Api\SavedReportAdministration;
+use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalRouteCatalog;
 use Filament\Forms;
@@ -17,6 +18,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
@@ -37,7 +39,7 @@ final class SavedSignalReportForm
                         ->required()
                         ->maxLength(255)
                         ->alphaDash()
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, SavedSignalReport::class)),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, app(SavedReportAdministration::class)->savedReportModelClass())),
 
                     Forms\Components\Select::make('report_type')
                         ->options(SavedSignalReportDefinition::reportTypeOptions())
@@ -55,10 +57,15 @@ final class SavedSignalReportForm
                         ->relationship(
                             name: 'segment',
                             titleAttribute: 'name',
-                            modifyQueryUsing: fn (Builder $query): Builder => $query->whereIn(
-                                'id',
-                                SignalSegment::query()->forOwner()->select('id')
-                            ),
+                            modifyQueryUsing: static function (Builder $query): Builder {
+                                /** @var class-string<Model> $segmentClass */
+                                $segmentClass = app(SegmentAdministration::class)->segmentModelClass();
+
+                                return $query->whereIn(
+                                    'id',
+                                    OwnerUiScope::apply($segmentClass::query(), includeGlobal: false)->select('id')
+                                );
+                            },
                         )
                         ->searchable()
                         ->preload(),
@@ -142,19 +149,9 @@ final class SavedSignalReportForm
                                         ->options(function (Get $get): array {
                                             $trackedPropertyId = $get('../../tracked_property_id');
 
-                                            return SignalGoal::query()
-                                                ->forOwner()
-                                                ->where('is_active', true)
-                                                ->when(
-                                                    filled($trackedPropertyId),
-                                                    fn (Builder $query): Builder => $query->where(function (Builder $goalQuery) use ($trackedPropertyId): void {
-                                                        $goalQuery->where('tracked_property_id', $trackedPropertyId)
-                                                            ->orWhereNull('tracked_property_id');
-                                                    }),
-                                                )
-                                                ->orderBy('name')
-                                                ->pluck('name', 'slug')
-                                                ->all();
+                                            return app(ReportConfiguration::class)->goalOptions(
+                                                is_string($trackedPropertyId) && $trackedPropertyId !== '' ? $trackedPropertyId : null
+                                            );
                                         })
                                         ->searchable()
                                         ->preload()

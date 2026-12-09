@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Pages;
 
-use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource;
 use AIArmada\FilamentSignals\Features\Configuration\Persistence\ScanPreviewStore;
 use AIArmada\FilamentSignals\Features\Configuration\Queries\InteractionRuleScanner;
 use AIArmada\FilamentSignals\Platform\SignalsModelReferenceGuard;
 use AIArmada\Signals\Features\Ingestion\Api\InteractionRuleAdministration;
-use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
+use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use Filament\Actions;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Placeholder;
@@ -46,7 +45,7 @@ final class ListSignalInteractionRules extends ListRecords
                 ->label('Create from preview')
                 ->icon('heroicon-o-check-badge')
                 ->color('success')
-                ->authorize('create', SignalInteractionRule::class)
+                ->authorize('create', SignalInteractionRuleResource::getModel())
                 ->visible(fn (): bool => app(ScanPreviewStore::class)->get()['candidates'] !== [])
                 ->modalHeading('Create rules from scan preview')
                 ->modalDescription('Review detected candidates and choose which ones to turn into interaction rules.')
@@ -133,7 +132,7 @@ final class ListSignalInteractionRules extends ListRecords
             Actions\Action::make('scanPage')
                 ->label('Scan page')
                 ->icon('heroicon-o-magnifying-glass')
-                ->authorize('create', SignalInteractionRule::class)
+                ->authorize('create', SignalInteractionRuleResource::getModel())
                 ->modalHeading('Scan page and create draft rules')
                 ->modalDescription('We will scan the URL for interactive elements and create disabled draft rules for review.')
                 ->form([
@@ -141,18 +140,9 @@ final class ListSignalInteractionRules extends ListRecords
                         ->label('Website or app')
                         ->required()
                         ->searchable()
-                        ->getSearchResultsUsing(static function (string $search): array {
-                            $query = TrackedProperty::query()->forOwner();
-                            LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
-
-                            return $query
-                                ->orderBy('name')
-                                ->limit(50)
-                                ->pluck('name', 'id')
-                                ->all();
-                        })
+                        ->getSearchResultsUsing(static fn (string $search): array => app(TelemetryRead::class)->searchPropertyOptions($search))
                         ->getOptionLabelUsing(static fn (mixed $value): ?string => is_scalar($value)
-                            ? TrackedProperty::query()->forOwner()->whereKey($value)->value('name')
+                            ? app(TelemetryRead::class)->propertyLabel((string) $value)
                             : null),
                     Select::make('scan_source')
                         ->label('Scan source')
@@ -337,7 +327,7 @@ final class ListSignalInteractionRules extends ListRecords
                 ->label('Rescan route')
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
-                ->authorize('create', SignalInteractionRule::class)
+                ->authorize('create', SignalInteractionRuleResource::getModel())
                 ->modalHeading('Rescan local route source')
                 ->modalDescription('Quickly rescan Blade/Livewire sources for a route path and refresh the preview candidates.')
                 ->form([
@@ -345,18 +335,9 @@ final class ListSignalInteractionRules extends ListRecords
                         ->label('Website or app')
                         ->required()
                         ->searchable()
-                        ->getSearchResultsUsing(static function (string $search): array {
-                            $query = TrackedProperty::query()->forOwner();
-                            LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
-
-                            return $query
-                                ->orderBy('name')
-                                ->limit(50)
-                                ->pluck('name', 'id')
-                                ->all();
-                        })
+                        ->getSearchResultsUsing(static fn (string $search): array => app(TelemetryRead::class)->searchPropertyOptions($search))
                         ->getOptionLabelUsing(static fn (mixed $value): ?string => is_scalar($value)
-                            ? TrackedProperty::query()->forOwner()->whereKey($value)->value('name')
+                            ? app(TelemetryRead::class)->propertyLabel((string) $value)
                             : null),
                     TextInput::make('route_path')
                         ->label('Route path pattern')
@@ -465,7 +446,7 @@ final class ListSignalInteractionRules extends ListRecords
         }
 
         $trackedProperty = app(SignalsModelReferenceGuard::class)->findOrFail(
-            TrackedProperty::class,
+            app(PropertyAdministration::class)->trackedPropertyModelClass(),
             (string) $id,
             includeGlobal: false,
             message: 'The selected tracked property does not belong to the active owner.',

@@ -7,7 +7,6 @@ namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resource
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource;
 use AIArmada\FilamentSignals\Platform\TrackedPropertyMutationGuard;
 use AIArmada\Signals\Features\Alerts\Api\AlertRuleAdministration;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,7 +18,9 @@ final class CreateSignalAlertRule extends CreateRecord
     {
         $id = app(AlertRuleAdministration::class)->create($data);
 
-        return SignalAlertRule::query()->findOrFail($id);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($id);
     }
 
     /**

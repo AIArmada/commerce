@@ -6,7 +6,6 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -19,7 +18,9 @@ final class CreateTrackedProperty extends CreateRecord
     {
         $id = app(PropertyAdministration::class)->create($data);
 
-        return TrackedProperty::query()->findOrFail($id);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($id);
     }
 
     protected function mutateFormDataBeforeCreate(array $data): array
