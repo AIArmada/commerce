@@ -44,6 +44,8 @@ keywords:
 - If admin UI changes too, audit `filament-addressing`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Area search reports unfiltered misses as corpus telemetry; filter-scoped misses express narrowing intent and are not corpus gaps. The per-search-instance postal-code provider cache invalidates when the configured provider list changes; it does not cache resolved provider instances.
+
 ## Decide fast
 - Use when: Storing, validating, formatting, attaching, or importing addresses / geographic areas.
 - Skip when: Tenant/org identity — see organizations; contact points — see contacting.

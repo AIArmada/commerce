@@ -287,6 +287,17 @@ it('resolves full Argentine CPA codes through their base code', function (): voi
         ->toContain('Comuna 10')
         ->and(array_column($action->execute(query: 'Comuna 10', countryCode: 'AR', postalCode: 'C1406'), 'name'))
         ->toContain('Comuna 10');
+
+    config()->set('addressing.geography.providers', []);
+
+    expect($action->execute(query: 'Comuna 10', countryCode: 'AR', postalCode: 'C1406DOB'))->toBeEmpty()
+        ->and(array_column($action->execute(query: 'Comuna 10', countryCode: 'AR', postalCode: 'C1406'), 'name'))
+        ->toContain('Comuna 10');
+
+    config()->set('addressing.geography.providers', [ArgentinaGeographyProvider::class]);
+
+    expect(array_column($action->execute(query: 'Comuna 10', countryCode: 'AR', postalCode: 'C1406DOB'), 'name'))
+        ->toContain('Comuna 10');
 });
 
 it('respects the configured area subclass and its global scopes', function (): void {

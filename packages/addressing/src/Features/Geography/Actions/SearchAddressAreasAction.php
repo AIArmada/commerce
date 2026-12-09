@@ -5,26 +5,21 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAreaSearch;
-use AIArmada\Addressing\Contracts\CountryGeographyProvider;
-use AIArmada\Addressing\Contracts\CountryPostalCodeNormalizer;
 use AIArmada\Addressing\Contracts\ResolutionGapReporter;
 use AIArmada\Addressing\Data\AddressAreaMatchData;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Queries\PostalCodeLookupKeys;
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\LikeSearch;
-use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
-final class SearchAddressAreasAction implements AddressAreaSearch
+final readonly class SearchAddressAreasAction implements AddressAreaSearch
 {
-    /** @var array<string, ?class-string> */
-    private array $postalCodeNormalizers = [];
-
-    /** @var array<array-key, mixed>|null */
-    private ?array $configuredProviders = null;
-
-    public function __construct(private readonly Container $container) {}
+    public function __construct(
+        private PostalCodeLookupKeys $postalCodeLookupKeys,
+        private ResolutionGapReporter $resolutionGapReporter,
+    ) {}
 
     /**
      * @return list<AddressAreaMatchData>
@@ -76,7 +71,7 @@ final class SearchAddressAreasAction implements AddressAreaSearch
                         });
                 });
             })
-            ->when($postalCode !== null, fn (Builder $builder): Builder => $builder->whereHas('postalCodes', fn (Builder $codes): Builder => $codes->whereIn('code', $this->postalCodeLookupKeys($postalCode ?? '', $countryCode))))
+            ->when($postalCode !== null, fn (Builder $builder): Builder => $builder->whereHas('postalCodes', fn (Builder $codes): Builder => $codes->whereIn('code', $this->postalCodeLookupKeys->resolve($postalCode ?? '', $countryCode))))
             ->when($role !== null, fn (Builder $builder): Builder => $builder->whereHas('roles', fn (Builder $roles): Builder => $roles->where('role', $role)))
             ->where(function (Builder $builder) use ($containsPattern, $needle, $escapeClause): void {
                 if (mb_strlen($needle) < 3) {
@@ -120,9 +115,6 @@ final class SearchAddressAreasAction implements AddressAreaSearch
     }
 
     /**
-     * Record unfiltered misses as corpus telemetry. Filter-scoped searches
-     * carry their own narrowing intent, so misses there are not corpus gaps.
-     *
      * @param  Collection<int, AddressArea>  $results
      */
     private function logGapOnMiss(
@@ -155,62 +147,11 @@ final class SearchAddressAreasAction implements AddressAreaSearch
             return;
         }
 
-        $this->container->make(ResolutionGapReporter::class)->report(
+        $this->resolutionGapReporter->report(
             'search',
             $countryCode,
             $role ?? 'area',
             $query,
         );
-    }
-
-    /** @return list<string> */
-    private function postalCodeLookupKeys(string $postalCode, ?string $countryCode): array
-    {
-        $postalCode = mb_trim($postalCode);
-
-        if ($countryCode === null) {
-            return [$postalCode];
-        }
-
-        $countryCode = mb_strtoupper(mb_trim($countryCode));
-        $configured = config('addressing.geography.providers', []);
-
-        if ($this->configuredProviders !== $configured) {
-            $this->configuredProviders = is_array($configured) ? $configured : [];
-            $this->postalCodeNormalizers = [];
-        }
-
-        if (! array_key_exists($countryCode, $this->postalCodeNormalizers)) {
-            $this->postalCodeNormalizers[$countryCode] = $this->resolvePostalCodeNormalizer($countryCode);
-        }
-
-        $normalizer = $this->postalCodeNormalizers[$countryCode];
-
-        if ($normalizer === null) {
-            return [$postalCode];
-        }
-
-        return $this->container->make($normalizer)->postalCodeLookupKeys($postalCode);
-    }
-
-    /** @return ?class-string<CountryPostalCodeNormalizer> */
-    private function resolvePostalCodeNormalizer(string $countryCode): ?string
-    {
-        foreach (config('addressing.geography.providers', []) as $providerClass) {
-            if (! is_string($providerClass)) {
-                continue;
-            }
-
-            $provider = $this->container->make($providerClass);
-
-            if (! $provider instanceof CountryGeographyProvider
-                || mb_strtoupper(mb_trim($provider->countryCode())) !== $countryCode) {
-                continue;
-            }
-
-            return $provider instanceof CountryPostalCodeNormalizer ? $provider::class : null;
-        }
-
-        return null;
     }
 }
