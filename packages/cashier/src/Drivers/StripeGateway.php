@@ -51,12 +51,6 @@ use Stripe\Webhook;
 use Symfony\Component\HttpFoundation\HeaderBag;
 use Throwable;
 
-/**
- * Stripe payment gateway implementation.
- *
- * This gateway wraps Laravel Cashier for Stripe functionality,
- * providing a unified interface compatible with the multi-gateway system.
- */
 class StripeGateway extends AbstractGateway implements WebhookEventSource
 {
     public function name(): string
@@ -88,8 +82,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Create or get a customer on Stripe.
-     *
      * @param  array<string, mixed>  $options
      */
     public function createCustomer(BillableContract $billable, array $options = []): CustomerContract
@@ -102,8 +94,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Update customer on Stripe.
-     *
      * @param  array<string, mixed>  $options
      */
     public function updateCustomer(BillableContract $billable, array $options = []): CustomerContract
@@ -116,8 +106,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Sync customer information to Stripe.
-     *
      * @param  array<string, mixed>  $options
      */
     public function syncCustomer(BillableContract $billable, array $options = []): CustomerContract
@@ -130,8 +118,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Create a one-time charge.
-     *
      * @param  array<string, mixed>  $options
      */
     public function charge(BillableContract $billable, int $amount, #[SensitiveParameter] ?string $paymentMethod = null, array $options = []): PaymentContract
@@ -234,8 +220,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Refund a payment.
-     *
      * @param  int|null  $amount  Amount to refund in cents (null for full refund)
      */
     public function refund(string $paymentId, ?int $amount = null): mixed
@@ -404,12 +388,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         }
     }
 
-    /**
-     * Record an ownership denial so it is distinguishable from a 404.
-     *
-     * The null return contract is preserved; the distinction lives in the
-     * security log, not the return value.
-     */
     private function logCrossOwnerBlocked(string $resource, string $identifier): void
     {
         Log::warning('Cashier blocked a cross-owner gateway retrieval.', [
@@ -446,8 +424,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Get all subscriptions for a customer.
-     *
      * @return Collection<int, SubscriptionContract>
      */
     public function subscriptions(BillableContract $billable, ?int $limit = null): Collection
@@ -473,8 +449,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Get all invoices for a customer.
-     *
      * @param  bool|array<string, mixed>  $parameters  Either includePending bool or parameters array
      * @return Collection<int, InvoiceContract>
      */
@@ -545,8 +519,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Get all payment methods for a customer.
-     *
      * @param  string|null  $type  Filter by payment method type (e.g., 'card')
      * @return Collection<int, PaymentMethodContract>
      */
@@ -631,8 +603,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Create a setup intent for adding payment methods.
-     *
      * @param  array<string, mixed>  $options
      */
     public function createSetupIntent(BillableContract $billable, array $options = []): mixed
@@ -652,8 +622,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Verify a webhook signature.
-     *
      * @param  array<string, mixed>|HeaderBag  $headers
      */
     public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool
@@ -675,11 +643,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Handle a verified webhook request.
-     *
-     * The signature is verified against the raw request body before the
-     * Cashier webhook controller runs.
-     *
      * @param  array<string, mixed>|HeaderBag  $headers
      */
     public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed
@@ -696,9 +659,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         );
     }
 
-    /**
-     * Re-fetch a webhook event from the Stripe API and replay it.
-     */
     public function replayWebhookEvent(string $eventId): mixed
     {
         $payload = $this->fetchWebhookEvent($eventId);
@@ -796,8 +756,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Re-fetch a webhook event payload from the Stripe API.
-     *
      * @return array<string, mixed>
      */
     private function fetchWebhookEvent(string $eventId): array
@@ -846,8 +804,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Get the customer portal URL.
-     *
      * @param  array<string, mixed>  $options
      */
     public function customerPortalUrl(BillableContract $billable, string $returnUrl, array $options = []): string
@@ -863,8 +819,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Create a billing portal session.
-     *
      * @param  array<string, mixed>  $options
      */
     public function createBillingPortalSession(BillableContract $billable, string $returnUrl, array $options = []): mixed
@@ -887,8 +841,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * List all plans/prices.
-     *
      * @param  array<string, mixed>  $parameters
      */
     public function prices(array $parameters = []): Collection
@@ -901,8 +853,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * List all products.
-     *
      * @param  array<string, mixed>  $parameters
      */
     public function products(array $parameters = []): Collection

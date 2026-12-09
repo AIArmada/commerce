@@ -19,9 +19,6 @@ use AIArmada\Shipping\Data\TrackingStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-/**
- * Manual shipping driver for merchants who handle shipping outside the system.
- */
 class ManualShippingDriver implements ShippingDriverInterface
 {
     /**

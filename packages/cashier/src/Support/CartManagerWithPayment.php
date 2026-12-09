@@ -10,13 +10,6 @@ use AIArmada\Cashier\Checkout\CartCheckoutBuilder;
 use AIArmada\Cashier\GatewayManager;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Cart manager decorator that adds payment/checkout capabilities.
- *
- * This proxy extends the cart manager with checkout functionality:
- * - `checkout()` - Create a checkout builder for the current cart
- * - `checkoutWithGateway()` - Checkout using specific gateway
- */
 final class CartManagerWithPayment implements CartManagerInterface
 {
     private CartManagerInterface $cart;
@@ -27,8 +20,6 @@ final class CartManagerWithPayment implements CartManagerInterface
     }
 
     /**
-     * Forward any method calls to the underlying cart manager.
-     *
      * @param  array<mixed>  $arguments
      */
     public function __call(string $method, array $arguments): mixed
@@ -45,9 +36,6 @@ final class CartManagerWithPayment implements CartManagerInterface
         return new self($cart);
     }
 
-    /**
-     * Create a checkout builder for the current cart.
-     */
     public function checkout(?string $identifier = null, ?string $gateway = null): CartCheckoutBuilder
     {
         $cart = $this->cart->getCurrentCart();
@@ -66,9 +54,6 @@ final class CartManagerWithPayment implements CartManagerInterface
         return new CartCheckoutBuilder($cart, $gatewayInstance);
     }
 
-    /**
-     * Create a checkout builder with a specific gateway.
-     */
     public function checkoutWithGateway(string $gateway, ?string $identifier = null): CartCheckoutBuilder
     {
         return $this->checkout($identifier, $gateway);

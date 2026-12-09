@@ -52,12 +52,6 @@ use SensitiveParameter;
 use Symfony\Component\HttpFoundation\HeaderBag;
 use Throwable;
 
-/**
- * CHIP payment gateway implementation.
- *
- * This gateway wraps the cashier-chip package for CHIP functionality,
- * providing a unified interface compatible with the multi-gateway system.
- */
 class ChipGateway extends AbstractGateway
 {
     public function name(): string
@@ -151,8 +145,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Create or get a customer on CHIP.
-     *
      * @param  array<string, mixed>  $options
      */
     public function createCustomer(BillableContract $billable, array $options = []): CustomerContract
@@ -165,8 +157,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Update customer on CHIP.
-     *
      * @param  array<string, mixed>  $options
      */
     public function updateCustomer(BillableContract $billable, array $options = []): CustomerContract
@@ -179,8 +169,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Sync customer information to CHIP.
-     *
      * @param  array<string, mixed>  $options
      */
     public function syncCustomer(BillableContract $billable, array $options = []): CustomerContract
@@ -193,8 +181,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Create a one-time charge.
-     *
      * @param  array<string, mixed>  $options
      */
     public function charge(BillableContract $billable, int $amount, #[SensitiveParameter] ?string $paymentMethod = null, array $options = []): PaymentContract
@@ -213,8 +199,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Refund a payment.
-     *
      * @param  int|null  $amount  Amount to refund in cents (null for full refund)
      */
     public function refund(string $paymentId, ?int $amount = null): mixed
@@ -249,9 +233,6 @@ class ChipGateway extends AbstractGateway
         return new ChipCheckoutBuilder($this, $billable);
     }
 
-    /**
-     * Retrieve a checkout session (purchase).
-     */
     public function retrieveCheckout(string $sessionId): ?CheckoutContract
     {
         try {
@@ -278,10 +259,6 @@ class ChipGateway extends AbstractGateway
         }
     }
 
-    /**
-     * Retrieve a subscription.
-     * Note: CHIP doesn't have native subscriptions, so we look up locally.
-     */
     public function retrieveSubscription(string $subscriptionId): ?SubscriptionContract
     {
         if (! Str::isUuid($subscriptionId)) {
@@ -307,9 +284,6 @@ class ChipGateway extends AbstractGateway
         }
     }
 
-    /**
-     * Retrieve a payment (purchase).
-     */
     public function retrievePayment(string $paymentId): ?PaymentContract
     {
         try {
@@ -336,10 +310,6 @@ class ChipGateway extends AbstractGateway
         }
     }
 
-    /**
-     * Retrieve an invoice.
-     * Note: CHIP uses purchases for invoices.
-     */
     public function retrieveInvoice(string $invoiceId): ?InvoiceContract
     {
         try {
@@ -381,12 +351,6 @@ class ChipGateway extends AbstractGateway
         }
     }
 
-    /**
-     * Record an ownership denial so it is distinguishable from a 404.
-     *
-     * The null return contract is preserved; the distinction lives in the
-     * security log, not the return value.
-     */
     private function logCrossOwnerBlocked(string $resource, string $identifier): void
     {
         Log::warning('Cashier blocked a cross-owner gateway retrieval.', [
@@ -411,8 +375,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Get all subscriptions for a customer.
-     *
      * @return Collection<int, SubscriptionContract>
      */
     public function subscriptions(BillableContract $billable, ?int $limit = null): Collection
@@ -438,9 +400,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Get all invoices for a customer.
-     * Note: For CHIP, this returns purchase history.
-     *
      * @param  bool|array<string, mixed>  $parameters  Either includePending bool or parameters array
      * @return Collection<int, InvoiceContract>
      */
@@ -470,8 +429,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Get all payment methods (recurring tokens) for a customer.
-     *
      * @param  string|null  $type  Filter by payment method type (e.g., 'card')
      * @return Collection<int, PaymentMethodContract>
      */
@@ -535,8 +492,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Create a setup purchase for adding payment methods.
-     *
      * @param  array<string, mixed>  $options
      *
      * @throws InvalidArgumentException
@@ -555,13 +510,10 @@ class ChipGateway extends AbstractGateway
 
         $options['idempotency_key'] = mb_trim($idempotencyKey);
 
-        // CHIP uses a zero-amount purchase with skip_capture for setup
         return $this->callBillableMethod($billable, 'createSetupPurchase', [$options]);
     }
 
     /**
-     * Verify a webhook signature.
-     *
      * @param  array<string, mixed>|HeaderBag  $headers
      */
     public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool
@@ -588,11 +540,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Handle a verified webhook request.
-     *
-     * The signature is verified against the raw request body before the
-     * CHIP dispatcher runs.
-     *
      * @param  array<string, mixed>|HeaderBag  $headers
      */
     public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed
@@ -626,8 +573,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Get available payment methods.
-     *
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
@@ -753,11 +698,6 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Get the customer billing portal URL.
-     *
-     * CHIP doesn't provide a hosted billing portal like Stripe, so we return
-     * the route to our self-hosted billing panel.
-     *
      * @param  array<string, mixed>  $options
      */
     public function customerPortalUrl(BillableContract $billable, string $returnUrl, array $options = []): string
@@ -775,9 +715,6 @@ class ChipGateway extends AbstractGateway
         return $this->safeReturnUrl($returnUrl);
     }
 
-    /**
-     * Accept only relative URLs and same-host absolute URLs.
-     */
     private function safeReturnUrl(string $returnUrl): string
     {
         if (str_starts_with($returnUrl, '/') && ! str_starts_with($returnUrl, '//')) {

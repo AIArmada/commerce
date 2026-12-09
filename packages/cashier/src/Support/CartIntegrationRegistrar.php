@@ -15,18 +15,6 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Registers cart integration when aiarmada/cart is installed.
- *
- * Provides tight integration between cart and payment:
- * - Checkout orchestration (cart → payment → success/failure)
- * - Payment event handling (clear cart on success, release inventory on failure)
- * - Cart metadata preservation for payment context
- *
- * Octane safety: The extend() guard ($manager instanceof CartManagerWithPayment)
- * prevents re-wrapping on subsequent requests. Event listeners are registered
- * via config-gated closures and are safe for long-lived workers.
- */
 final class CartIntegrationRegistrar
 {
     public function __construct(
@@ -48,9 +36,6 @@ final class CartIntegrationRegistrar
         $this->extendCartManager();
     }
 
-    /**
-     * Register listeners for payment events that affect cart.
-     */
     private function registerPaymentListeners(): void
     {
         $this->events->listen(PaymentSucceeded::class, function (PaymentSucceeded $event): void {
@@ -64,9 +49,6 @@ final class CartIntegrationRegistrar
         }
     }
 
-    /**
-     * Extend the cart manager with checkout capabilities.
-     */
     private function extendCartManager(): void
     {
         if (! config('cashier.cart.register_checkout_macro', true)) {
@@ -88,9 +70,6 @@ final class CartIntegrationRegistrar
         });
     }
 
-    /**
-     * Handle successful payment - clear cart, commit inventory, fire events.
-     */
     private function handlePaymentSuccess(PaymentSucceeded $event): void
     {
         $cartId = CartPaymentMetadata::extractCartId($event);
@@ -127,9 +106,6 @@ final class CartIntegrationRegistrar
         });
     }
 
-    /**
-     * Handle payment failure - release inventory, notify, etc.
-     */
     private function handlePaymentFailure(PaymentFailed $event): void
     {
         $cartId = CartPaymentMetadata::extractCartId($event);
@@ -160,8 +136,6 @@ final class CartIntegrationRegistrar
     }
 
     /**
-     * Record affiliate conversion from cart.
-     *
      * @param  Cart  $cart
      */
     private function recordAffiliateConversion(object $cart, PaymentSucceeded $event): void

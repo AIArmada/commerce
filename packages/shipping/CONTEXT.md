@@ -53,3 +53,4 @@ keywords:
 
 ## Runtime contracts
 - `ShippingManager` is container-scoped: driver instances are cached only within the application/request scope to avoid rebuilding drivers without leaking them across Octane requests. Its default-driver override is also request-scoped.
+- The manual shipping driver supports merchants handling shipment execution outside the shipping system.
