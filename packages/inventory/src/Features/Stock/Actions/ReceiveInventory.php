@@ -19,12 +19,12 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class ReceiveInventory
+final readonly class ReceiveInventory
 {
     use AsAction;
 
     public function __construct(
-        private readonly InventoryLevelStore $levels,
+        private InventoryLevelStore $levels,
     ) {}
 
     public function handle(

@@ -26,25 +26,25 @@ use Illuminate\Database\Eloquent\Model;
  * The event-specific field mapping lives in source recorders. These methods
  * remain the stable integration surface used by optional package listeners.
  */
-final class CommerceSignalsRecorder
+final readonly class CommerceSignalsRecorder
 {
-    private readonly CheckoutSignalRecorder $checkout;
+    private CheckoutSignalRecorder $checkout;
 
-    private readonly OrderSignalRecorder $orders;
+    private OrderSignalRecorder $orders;
 
-    private readonly CartSignalRecorder $cart;
+    private CartSignalRecorder $cart;
 
-    private readonly FilamentCartSignalRecorder $filamentCart;
+    private FilamentCartSignalRecorder $filamentCart;
 
-    private readonly VoucherSignalRecorder $vouchers;
+    private VoucherSignalRecorder $vouchers;
 
-    private readonly AffiliateSignalRecorder $affiliates;
+    private AffiliateSignalRecorder $affiliates;
 
-    private readonly AffiliateNetworkSignalRecorder $affiliateNetwork;
+    private AffiliateNetworkSignalRecorder $affiliateNetwork;
 
-    private readonly LinkSignalRecorder $links;
+    private LinkSignalRecorder $links;
 
-    private readonly SignalRecorderSupport $support;
+    private SignalRecorderSupport $support;
 
     public function __construct(ResolveTrackedProperty $trackedPropertyResolver, IngestSignalEvent $ingestSignalEvent)
     {

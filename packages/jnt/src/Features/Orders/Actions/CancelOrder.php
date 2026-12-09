@@ -11,12 +11,12 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * Cancel a shipping order via JNT Express.
  */
-final class CancelOrder
+final readonly class CancelOrder
 {
     use AsAction;
 
     public function __construct(
-        private readonly JntExpressService $jntService,
+        private JntExpressService $jntService,
     ) {}
 
     /**

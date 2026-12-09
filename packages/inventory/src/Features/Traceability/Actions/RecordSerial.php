@@ -11,12 +11,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class RecordSerial
+final readonly class RecordSerial
 {
     use AsAction;
 
     public function __construct(
-        private readonly SerialService $serialService,
+        private SerialService $serialService,
     ) {}
 
     public function handle(

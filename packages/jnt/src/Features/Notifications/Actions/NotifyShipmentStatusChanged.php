@@ -23,10 +23,10 @@ use Throwable;
 use TypeError;
 use ValueError;
 
-final class NotifyShipmentStatusChanged
+final readonly class NotifyShipmentStatusChanged
 {
     public function __construct(
-        private readonly TrackingReader $trackingService
+        private TrackingReader $trackingService
     ) {}
 
     /**

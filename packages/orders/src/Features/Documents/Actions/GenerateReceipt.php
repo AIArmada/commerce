@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
  * The order number is used as the stable receipt number so that repeated
  * downloads describe the same payment rather than producing new identifiers.
  */
-final class GenerateReceipt
+final readonly class GenerateReceipt
 {
     use BuildsOrderDocs;
 

@@ -21,13 +21,13 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class ShipInventory implements ShipOrderStock
+final readonly class ShipInventory implements ShipOrderStock
 {
     use AsAction;
 
     public function __construct(
-        private readonly CheckLowInventory $thresholds,
-        private readonly InventoryLevelStore $levels,
+        private CheckLowInventory $thresholds,
+        private InventoryLevelStore $levels,
     ) {}
 
     public function shipOrderStock(string $type, string $id, string $locationId, int $quantity, string $orderId, string $orderNumber): void

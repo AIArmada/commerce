@@ -14,7 +14,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * Check and dispatch low inventory events.
  */
-final class CheckLowInventory
+final readonly class CheckLowInventory
 {
     use AsAction;
 

@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Generate PDF invoice for an order.
  */
-final class GenerateInvoice implements OrderInvoiceDownload
+final readonly class GenerateInvoice implements OrderInvoiceDownload
 {
     use BuildsOrderDocs;
 

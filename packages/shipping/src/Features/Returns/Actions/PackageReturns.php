@@ -33,11 +33,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-final class PackageReturns implements PackageReturnVerifier
+final readonly class PackageReturns implements PackageReturnVerifier
 {
     use AssertsOrderOwnerBoundary;
 
-    public function __construct(private readonly ReadReturnShipment $shipments) {}
+    public function __construct(private ReadReturnShipment $shipments) {}
 
     /** @return array<string, string> */
     public function shippedUnits(string $shipmentId): array

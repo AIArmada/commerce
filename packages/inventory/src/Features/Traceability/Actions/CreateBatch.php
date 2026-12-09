@@ -10,12 +10,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CreateBatch
+final readonly class CreateBatch
 {
     use AsAction;
 
     public function __construct(
-        private readonly BatchService $batchService,
+        private BatchService $batchService,
     ) {}
 
     public function handle(

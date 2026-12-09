@@ -10,12 +10,12 @@ use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
 use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CreateValuationSnapshot
+final readonly class CreateValuationSnapshot
 {
     use AsAction;
 
     public function __construct(
-        private readonly ValuationService $valuationService,
+        private ValuationService $valuationService,
     ) {}
 
     public function handle(

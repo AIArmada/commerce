@@ -16,7 +16,7 @@ use InvalidArgumentException;
 use ReflectionClass;
 use Throwable;
 
-final class ApplyPromotionalAdjustment
+final readonly class ApplyPromotionalAdjustment
 {
     /**
      * @param  array<string, mixed>  $context

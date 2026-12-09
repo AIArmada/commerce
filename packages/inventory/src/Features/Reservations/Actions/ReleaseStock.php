@@ -9,12 +9,12 @@ use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationServ
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class ReleaseStock
+final readonly class ReleaseStock
 {
     use AsAction;
 
     public function __construct(
-        private readonly InventoryAllocationService $allocationService,
+        private InventoryAllocationService $allocationService,
     ) {}
 
     public function handle(Model $model, string $cartId): int

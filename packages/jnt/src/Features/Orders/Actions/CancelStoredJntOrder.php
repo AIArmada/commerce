@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
-final class CancelStoredJntOrder implements CancelStoredOrder
+final readonly class CancelStoredJntOrder implements CancelStoredOrder
 {
     public function execute(string $orderId, string $reason): void
     {

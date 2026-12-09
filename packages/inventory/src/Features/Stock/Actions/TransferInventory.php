@@ -22,13 +22,13 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class TransferInventory
+final readonly class TransferInventory
 {
     use AsAction;
 
     public function __construct(
-        private readonly InventoryLevelStore $levels,
-        private readonly CheckLowInventory $thresholds,
+        private InventoryLevelStore $levels,
+        private CheckLowInventory $thresholds,
     ) {}
 
     public function handle(

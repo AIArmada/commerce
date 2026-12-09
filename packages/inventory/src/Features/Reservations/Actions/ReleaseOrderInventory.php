@@ -32,10 +32,10 @@ use RuntimeException;
  * 2. **After shipment**: If inventory was already deducted, create
  *    a return movement to restore stock.
  */
-final class ReleaseOrderInventory
+final readonly class ReleaseOrderInventory
 {
     public function __construct(
-        private readonly InventoryAllocationService $allocationService,
+        private InventoryAllocationService $allocationService,
     ) {}
 
     public function execute(InventoryReleaseRequired $event): void

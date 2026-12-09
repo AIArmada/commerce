@@ -41,13 +41,13 @@ use Throwable;
  * When the inventory package is installed, this handler will automatically
  * use FulfillmentLocationService to determine the best warehouse to ship from.
  */
-final class OrderFulfillmentHandler implements FulfillmentHandler
+final readonly class OrderFulfillmentHandler implements FulfillmentHandler
 {
     use AssertsOrderOwnerBoundary;
 
     public function __construct(
-        private readonly ShippingManager $shippingManager,
-        private readonly ShipmentService $shipmentService,
+        private ShippingManager $shippingManager,
+        private ShipmentService $shipmentService,
     ) {}
 
     /**
