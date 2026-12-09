@@ -108,10 +108,6 @@ final readonly class BulkTransferPassesAction
         });
     }
 
-    /**
-     * Each pass needs its own holder row: replicate a PassHolder template so
-     * sequential transfers never re-point (steal) a single persisted row.
-     */
     private function holderForPass(PassHolder | Model | null $newHolder): PassHolder | Model | null
     {
         if (! $newHolder instanceof PassHolder) {

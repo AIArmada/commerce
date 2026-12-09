@@ -37,6 +37,9 @@ keywords:
 - If admin UI changes too, audit `filament-engagement`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Counter lifecycle events apply synchronous incremental changes inside the originating write transaction. Direct model writes/imports bypass those events; `engagement:reconcile-counters` calls `recalculate()` to repair drift.
+- Reminder creation uses a nested PostgreSQL transaction (savepoint) to isolate the attempted insert.
+
 ## Decide fast
 - Use when: Social-style interactions on any entity.
 - Skip when: Surveys/testimonials — see feedback; analytics ingestion — see signals.

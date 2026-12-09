@@ -76,10 +76,6 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
         return (string) $this->transferLocked($pass, $holder, $input)->getKey();
     }
 
-    /**
-     * Execute the holder switch. The pass row must already be locked; the
-     * lock serializes concurrent transfers of the same pass.
-     */
     private function transferLocked(Pass $freshPass, PassHolder $newHolder, TransferInputData $input): PassHolder
     {
         $newHolder->pass_id = $freshPass->getKey();

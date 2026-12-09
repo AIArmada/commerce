@@ -24,10 +24,6 @@ final readonly class PropagateLedgerAdjustment
         return $this->ledger !== null;
     }
 
-    /**
-     * Caller holds the root lock and runs in its owner context and
-     * transaction. Never fulfill an adjustment as an independent sale.
-     */
     public function execute(NetworkConversionLeg $root, NetworkConversionLeg $adjustment): void
     {
         if ($this->ledger === null || $adjustment->fulfilled_at !== null) {

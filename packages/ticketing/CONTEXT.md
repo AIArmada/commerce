@@ -34,6 +34,9 @@ keywords:
 - If admin UI changes too, audit `filament-ticketing`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Bulk transfers replicate a PassHolder template per pass so sequential transfers cannot re-point the same persisted holder row. `PassTransferWriter` requires the pass row lock to serialize concurrent holder switches.
+- Holder allowlists match both morph alias and resolved model class; an empty allowlist leaves both paths open (opt-in).
+
 ## Decide fast
 - Use when: Ticket issuance or transfers.
 - Skip when: Seat maps — see seating; event schedule — see events.

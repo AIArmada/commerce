@@ -13,10 +13,6 @@ use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
-/**
- * Read-only relational projection for analytics. Forms owns all question writes.
- * Correlate the question to the answer's response form, even on dashboard reads.
- */
 final class AnswerQuestionFilter
 {
     /**

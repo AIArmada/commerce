@@ -36,6 +36,10 @@ keywords:
 - If admin UI changes too, audit `filament-feedback`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Invitation expiry is derived from `expires_at` even before the status sweep writes the expired status; use the effective status for reads.
+- Answer/question analytics are read-only projections; correlate each question with its response form. Forms owns question writes.
+- HTTP callers must bind the respondent to the authenticated user. `FeedbackModelReferenceGuard` verifies existence, owner scope and the optional allowed model classes, not authentication.
+
 ## Decide fast
 - Use when: Collecting or analyzing survey feedback.
 - Skip when: Social reactions — see engagement.

@@ -95,11 +95,6 @@ final class HolderAttributesValidator
         }
     }
 
-    /**
-     * Enforce the holder allowlist against both the morph alias and the
-     * resolved class name. An empty allowlist leaves both paths open,
-     * matching the documented opt-in convention.
-     */
     private static function assertTypeAllowed(string $morphClass, ?string $class): void
     {
         $allowedTypes = config('ticketing.holders.allowed_types', []);

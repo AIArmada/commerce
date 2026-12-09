@@ -115,7 +115,6 @@ final readonly class ManageRemindersAction implements WritesReminderRecords
             }
 
             try {
-                // A nested transaction provides a savepoint on PostgreSQL.
                 if (! $reminder->getConnection()->transaction(fn (): bool => $reminder->save())) {
                     throw new RuntimeException('Reminder creation was cancelled.');
                 }

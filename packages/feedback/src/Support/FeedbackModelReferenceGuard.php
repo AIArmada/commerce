@@ -11,12 +11,6 @@ use InvalidArgumentException;
 
 final class FeedbackModelReferenceGuard
 {
-    /**
-     * Resolve a respondent reference, enforcing the respondent allowlist when configured.
-     *
-     * HTTP callers must bind the respondent to the authenticated user; this guard only
-     * verifies existence, owner scope, and (optionally) the allowed model classes.
-     */
     public function resolveRespondent(?string $type, ?string $id): ?Model
     {
         if ($type === null && $id === null) {

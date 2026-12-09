@@ -352,13 +352,6 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
         }
     }
 
-    /**
-     * Apply one lifecycle transition to the cached counters without a full
-     * recount. Events fire inside the originating write transaction, so the
-     * adjustment stays synchronous with the write. Direct model writes and
-     * imports bypass these events; `recalculate()` (via
-     * `engagement:reconcile-counters`) remains the repair path for drift.
-     */
     private function adjustCounter(string $subjectType, string $subjectId, string $counterType, string $counterKey, int $delta): void
     {
         if ($delta === 0) {

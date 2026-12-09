@@ -46,6 +46,9 @@ keywords:
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 - Verify with `vendor/bin/dune architecture`, root PHPStan, scoped Pint, and the AffiliateNetwork Pest suite.
 
+- The network does not require `aiarmada/affiliates`: identity, conversion ledger and core program integrations resolve through network contracts with optional adapters. `AffiliatesNotInstalled` means the required adapter is unavailable.
+- Ledger adjustment propagation requires the caller to hold the root lock in its owner context and transaction; never fulfill an adjustment as an independent sale.
+
 ## Decide fast
 - Use when: Marketplace / multi-merchant offers, site verification, enrollment, network money legs, statements, or creator postbacks.
 - Skip when: Single-merchant attribution — see `affiliates`.
