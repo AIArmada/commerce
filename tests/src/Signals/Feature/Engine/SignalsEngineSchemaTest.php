@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertDelivery;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
@@ -24,6 +25,7 @@ function engineSignalsTables(): array
 {
     return [
         (new TrackedProperty)->getTable(),
+        (new SignalConsent)->getTable(),
         (new SignalIdentity)->getTable(),
         (new SignalSession)->getTable(),
         (new SignalEvent)->getTable(),

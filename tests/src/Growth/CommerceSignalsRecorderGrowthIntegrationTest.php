@@ -14,7 +14,7 @@ use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
-use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -61,8 +61,7 @@ function growthRecorderExperimentContext(User $owner, TrackedProperty $trackedPr
             'position' => 1,
         ]);
 
-        $identity = SignalIdentity::query()->create([
-            'tracked_property_id' => $trackedProperty->getKey(),
+        $identity = app(IdentifySignalIdentity::class)->handle($trackedProperty, [
             'external_id' => $customerId,
             'anonymous_id' => $cartId,
             'email' => 'growth-recorder-customer-' . Str::lower(Str::random(8)) . '@example.com',

@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Signals;
 
-use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
-use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
-use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\FixtureConsentTokenResolver;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\SignalsServiceProvider;
@@ -212,8 +213,13 @@ abstract class SignalsEngineTestCase extends Orchestra
         try {
             flock($lock, LOCK_EX);
             $eventsTable = (new SignalEvent)->getTable();
-            if (! Schema::connection($this->engineConnection)->hasTable($eventsTable)) {
-                $this->artisan('migrate', ['--database' => $this->engineConnection]);
+            if (! Schema::connection($this->engineConnection)->hasTable((new SignalConsent)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasColumn($eventsTable, 'consent_id')) {
+                $this->artisan('migrate:fresh', [
+                    '--database' => $this->engineConnection,
+                    '--path' => [__DIR__ . '/../../../packages/signals/database/migrations'],
+                    '--realpath' => true,
+                ])->assertSuccessful();
             }
             if (! Schema::connection($this->engineConnection)->hasTable('users')) {
                 Schema::connection($this->engineConnection)->create('users', function (Blueprint $table): void {

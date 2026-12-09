@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
 use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Support\Facades\DB;
@@ -165,6 +166,7 @@ it('recovers duplicate identity creation inside an outer transaction after a con
             ->insert([
                 'id' => (string) Str::uuid(),
                 'tracked_property_id' => $property->id,
+                'consent_id' => SignalConsent::query()->where('tracked_property_id', $property->id)->sole()->id,
                 'owner_type' => $property->owner_type,
                 'owner_id' => $property->owner_id,
                 'external_id' => $externalId,

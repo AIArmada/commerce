@@ -24,6 +24,7 @@ use AIArmada\Signals\Exceptions\CommerceSignalTransactionControlFailed;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use AIArmada\Signals\Features\Alerts\Queries\AlertEvaluator;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -592,7 +593,7 @@ it('rolls back recording-side writes and restores context when enrichment fails 
 it('refuses to swallow a failure after the connection is replaced mid-attempt', function (): void {
     $owner = User::query()->firstOrFail();
 
-    TrackedProperty::query()->create([
+    $property = TrackedProperty::query()->create([
         'name' => 'Disconnect Property',
         'slug' => 'disconnect-property',
         'type' => 'website',
@@ -600,6 +601,8 @@ it('refuses to swallow a failure after the connection is replaced mid-attempt', 
         'timezone' => 'UTC',
         'is_active' => true,
     ]);
+
+    app(ConsentTokenResolver::class)->resolve($property->id, []);
 
     $order = new Order;
     $order->forceFill([

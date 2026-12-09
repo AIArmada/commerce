@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Signals;
 
-use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
-use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
-use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\FixtureConsentTokenResolver;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\SignalsServiceProvider;
 use DateInterval;

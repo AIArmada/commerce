@@ -188,9 +188,9 @@ it('records an affiliate attributed signal for the matching owner property', fun
             'affiliate_code' => 'USTAZ-ALI',
             'subject_key' => 'event:ramadan-series',
             'subject_instance' => 'share-link',
-            'cookie_value' => 'cookie-share-001',
             'voucher_code' => 'DAKWAH10',
-        ]);
+        ])
+        ->and($event->properties)->not->toHaveKey('cookie_value');
 });
 
 it('records an affiliate conversion signal for the matching owner property', function (): void {

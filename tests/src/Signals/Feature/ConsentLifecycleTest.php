@@ -133,7 +133,6 @@ it('does not permit a second owner to export or withdraw another owners subject'
     });
 });
 
-
 it('denies public collection without a grant and accepts only the live token', function (): void {
     $property = consentProperty('consent-http');
     $payload = ['write_key' => $property->write_key, 'event_name' => 'custom.consent-http'];
