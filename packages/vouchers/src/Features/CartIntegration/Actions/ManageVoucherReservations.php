@@ -55,11 +55,6 @@ final readonly class ManageVoucherReservations implements VoucherReservations
     }
 
     /**
-     * Release a voucher reservation.
-     *
-     * With owner scoping enabled, an unscoped release clears the effective
-     * owner's reservation partition only.
-     *
      * @param  string|null  $sessionId  When provided, only releases that session's reservation
      */
     public function release(string $code, ?string $sessionId = null, ?string $voucherId = null): void

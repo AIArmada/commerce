@@ -13,17 +13,11 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Provides owner-scoped voucher query helpers.
- */
 trait QueriesVouchers
 {
     use NormalizesVoucherCodes;
 
     /**
-     * Build an owner-scoped voucher query. Only eligibility and remaining-use
-     * reads need the aggregate redemption count.
-     *
      * @return Builder<Voucher>
      */
     protected function voucherQuery(bool $withUsageCount = false): Builder

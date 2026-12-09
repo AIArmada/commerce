@@ -29,8 +29,6 @@ final readonly class CreateVoucher implements VoucherCreator
     public function __construct(private VoucherInputValidator $validator) {}
 
     /**
-     * Create a new voucher with the given data.
-     *
      * @param  array<string, mixed>  $data
      */
     public function handle(array $data): VoucherData

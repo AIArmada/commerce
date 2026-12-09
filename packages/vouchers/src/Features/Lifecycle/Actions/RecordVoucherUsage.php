@@ -34,8 +34,6 @@ final readonly class RecordVoucherUsage implements VoucherUsageRecorder
     use ResolvesVoucherAssignee;
 
     /**
-     * Record a voucher usage.
-     *
      * @param  array<string, mixed>|null  $metadata
      */
     public function handle(

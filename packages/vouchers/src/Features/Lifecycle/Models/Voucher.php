@@ -152,8 +152,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
     }
 
     /**
-     * Get the promotion that issued this voucher when the promotions package is installed.
-     *
      * @return BelongsTo<Model, $this>
      */
     public function promotion(): BelongsTo
@@ -175,8 +173,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
     }
 
     /**
-     * Scope to filter vouchers by affiliate.
-     *
      * @param  Builder<Voucher>  $query
      * @return Builder<Voucher>
      */
@@ -213,8 +209,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
     }
 
     /**
-     * Scope vouchers that are active and inside their wall-clock window.
-     *
      * @param  Builder<Voucher>  $query
      * @return Builder<Voucher>
      */
@@ -226,8 +220,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
     }
 
     /**
-     * Canonical SQL predicate for a live voucher and its query bindings.
-     *
      * @param  Builder<Voucher>  $query
      * @return array{sql: IdentifierExpression, bindings: list<mixed>}
      */
@@ -304,9 +296,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
     }
 
     /**
-     * Get the conversion rate (redeemed vs applied).
-     * Returns the percentage of applications that resulted in actual usage/redemption.
-     *
      * @return float|null Conversion rate as percentage (0-100), or null if never applied
      */
     public function getConversionRate(): ?float
@@ -324,8 +313,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
     }
 
     /**
-     * Get the number of times this voucher was applied but not redeemed.
-     *
      * @return int Number of abandoned applications
      */
     public function getAbandonedCount(): int
@@ -338,8 +325,6 @@ class Voucher extends VoucherDeletionModel implements Auditable
     }
 
     /**
-     * Get comprehensive statistics for this voucher.
-     *
      * @return array<string, mixed>
      */
     public function getStatistics(): array

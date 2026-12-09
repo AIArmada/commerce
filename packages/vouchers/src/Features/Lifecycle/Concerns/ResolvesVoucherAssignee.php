@@ -7,13 +7,6 @@ namespace AIArmada\Vouchers\Features\Lifecycle\Concerns;
 use AIArmada\Vouchers\Exceptions\InvalidVoucherException;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 
-/**
- * Resolves the generic recipient assignee marker.
- *
- * A voucher carrying `metadata['assignee'] = ['type' => morph-class,
- * 'id' => key]` is bound to that single recipient. An absent marker means
- * the voucher is unassigned; a present malformed marker fails closed.
- */
 trait ResolvesVoucherAssignee
 {
     /**

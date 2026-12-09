@@ -17,9 +17,6 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Add a voucher to the owner's wallet.
- */
 final readonly class AddVoucherToWallet implements WalletClaim
 {
     use AsAction;
@@ -27,8 +24,6 @@ final readonly class AddVoucherToWallet implements WalletClaim
     public function __construct(private VoucherCatalog $catalog) {}
 
     /**
-     * Add a voucher to the owner's wallet.
-     *
      * @param  array<string, mixed>|null  $metadata
      */
     public function handle(string $code, RecordReference $holder, ?array $metadata = null, ?string $voucherId = null): WalletClaimData

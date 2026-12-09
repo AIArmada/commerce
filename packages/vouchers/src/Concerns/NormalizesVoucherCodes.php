@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Vouchers\Concerns;
 
-/**
- * Provides voucher code normalization.
- */
 trait NormalizesVoucherCodes
 {
     protected function normalizeCode(string $code): string

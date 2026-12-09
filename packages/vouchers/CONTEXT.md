@@ -56,6 +56,10 @@ keywords:
 
 - Revocation and usage recording serialize on the same locked voucher row: revocation refuses an already-used voucher; a competing redemption after revocation sees the expired status and is rejected. Expiry remains idempotent for replay.
 
+- Voucher liveness is active status within its wall-clock window and below the usage limit; `livePredicate` supplies the canonical SQL predicate and bindings. Only eligibility and remaining-use reads need the aggregate redemption count. Promotion relations resolve when the optional promotions package is installed. Conversion rate is redeemed applications divided by total applications (0–100, null when never applied); abandoned applications are applied minus redeemed, bounded at zero.
+- A recipient assignment uses `metadata['assignee'] = ['type' => morph-class, 'id' => key]`; absence means unassigned, while a malformed present marker fails closed.
+- Reservation release with no session ID clears only the effective owner's partition when owner scoping is enabled; supplying a session ID releases only that reservation.
+
 ## Deletion atomicity
 - The Lifecycle deletion Action owns the transaction, owner/connection checks, parent lock and after-commit cache invalidation. Native Eloquent deletion and quiet deletion must keep the same model instance, veto semantics and dependent cleanup. The actual native mutation remains explicitly declared until it can be represented without compromising Dune ownership proof.
 
