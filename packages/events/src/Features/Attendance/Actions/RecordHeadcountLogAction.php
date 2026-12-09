@@ -15,11 +15,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
-final class RecordHeadcountLogAction
+final readonly class RecordHeadcountLogAction
 {
     public function __construct(
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly EnsureOpenDoorLifecycleAction $lifecycle,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private EnsureOpenDoorLifecycleAction $lifecycle,
     ) {}
 
     public function execute(

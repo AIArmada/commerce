@@ -15,11 +15,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final class CloneEventSessionAction
+final readonly class CloneEventSessionAction
 {
     public function __construct(
-        private readonly EventContentNormalizer $contentNormalizer,
-        private readonly CloneEventContentsAction $cloneContents,
+        private EventContentNormalizer $contentNormalizer,
+        private CloneEventContentsAction $cloneContents,
     ) {}
 
     /**

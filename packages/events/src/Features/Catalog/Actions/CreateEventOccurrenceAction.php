@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
-final class CreateEventOccurrenceAction
+final readonly class CreateEventOccurrenceAction
 {
     private const array PROTECTED_ATTRIBUTES = [
         'id',
@@ -42,7 +42,7 @@ final class CreateEventOccurrenceAction
     ];
 
     public function __construct(
-        private readonly EventContentNormalizer $contentNormalizer,
+        private EventContentNormalizer $contentNormalizer,
     ) {}
 
     /**

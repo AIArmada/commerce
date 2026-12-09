@@ -30,11 +30,11 @@ use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
-final class DefaultEventCheckInService implements EventCheckInService
+final readonly class DefaultEventCheckInService implements EventCheckInService
 {
     public function __construct(
-        private readonly RegistrationsApi $registrations,
-        private readonly LifecyclePolicy $lifecycle,
+        private RegistrationsApi $registrations,
+        private LifecyclePolicy $lifecycle,
     ) {}
 
     public function checkIn(array $data): AttendanceRecord

@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final class CloneEventAction
+final readonly class CloneEventAction
 {
     public function __construct(
-        private readonly EventContentNormalizer $contentNormalizer,
-        private readonly CloneEventOccurrenceAction $cloneOccurrence,
-        private readonly CloneEventContentsAction $cloneContents,
+        private EventContentNormalizer $contentNormalizer,
+        private CloneEventOccurrenceAction $cloneOccurrence,
+        private CloneEventContentsAction $cloneContents,
     ) {}
 
     /**

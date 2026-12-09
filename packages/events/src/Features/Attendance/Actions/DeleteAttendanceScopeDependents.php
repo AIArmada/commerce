@@ -11,7 +11,7 @@ use AIArmada\Events\Platform\ModelResolver;
 use InvalidArgumentException;
 use LogicException;
 
-final class DeleteAttendanceScopeDependents implements ParticipantAttendanceDeletion
+final readonly class DeleteAttendanceScopeDependents implements ParticipantAttendanceDeletion
 {
     public function deleteForScope(string $scopeType, string $scopeId, ?string $morphClass = null): void
     {

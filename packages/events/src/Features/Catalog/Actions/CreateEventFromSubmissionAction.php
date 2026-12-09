@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 
-final class CreateEventFromSubmissionAction
+final readonly class CreateEventFromSubmissionAction
 {
     public function handle(EventCreationData $data): string
     {

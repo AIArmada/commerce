@@ -16,11 +16,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
-final class RecordWalkInAction
+final readonly class RecordWalkInAction
 {
     public function __construct(
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly EnsureOpenDoorLifecycleAction $lifecycle,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private EnsureOpenDoorLifecycleAction $lifecycle,
     ) {}
 
     public function execute(

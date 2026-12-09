@@ -27,9 +27,9 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Throwable;
 
-final class CloneEventContentsAction
+final readonly class CloneEventContentsAction
 {
-    public function __construct(private readonly ExtensionRegistry $extensions) {}
+    public function __construct(private ExtensionRegistry $extensions) {}
 
     /**
      * @return array<string, class-string<Model>>
