@@ -179,10 +179,18 @@ it('counts every cohort member beyond twenty-five thousand identities', function
         [$property->id, $property->owner_type, $property->owner_id],
     );
 
+    DB::insert(
+        "INSERT INTO signal_events (id, tracked_property_id, signal_identity_id, owner_type, owner_id, occurred_at, event_name, event_category, revenue_minor, currency)
+         SELECT uuidv7(), tracked_property_id, id, owner_type, owner_id, TIMESTAMPTZ '2026-01-10 10:00:00+00', 'page_view', 'page_view', 0, ?
+         FROM signal_identities WHERE tracked_property_id = ?::uuid",
+        [$property->currency, $property->id],
+    );
+
     $summary = app(RetentionReportService::class)->summary($property->id, '2026-01-01', '2026-01-31');
 
     expect($summary['cohorts'])->toBe(1)
         ->and($summary['identities'])->toBe(25001)
+        ->and($summary['windows'][0]['eligible'])->toBe(25001)
         ->and($summary['windows'][0]['retained'])->toBe(25001)
-        ->and($summary['windows'][0]['avg_retention_rate'])->toBe(100.0);
+        ->and($summary['windows'][0]['retention_rate'])->toBe(100.0);
 });

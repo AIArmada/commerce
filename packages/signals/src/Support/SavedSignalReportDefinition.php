@@ -425,6 +425,58 @@ final class SavedSignalReportDefinition
         return $normalizedWindows !== [] ? $normalizedWindows : [7, 30];
     }
 
+    /** @return array<string, string> */
+    public static function retentionModeOptions(): array
+    {
+        return [
+            'rolling' => 'Rolling',
+            'exact_day' => 'Exact day',
+            'interval' => 'Interval',
+            'recurring' => 'Daily recurring',
+        ];
+    }
+
+    /** @param array<string, mixed>|array<int, array<string, mixed>>|null $settings */
+    public static function retentionMode(?array $settings): string
+    {
+        $mode = self::normalizeSettingsShape($settings)['retention_mode'] ?? 'rolling';
+
+        if (! is_string($mode) || ! array_key_exists($mode, self::retentionModeOptions())) {
+            throw new InvalidArgumentException('Invalid retention mode.');
+        }
+
+        return $mode;
+    }
+
+    /** @param array<string, mixed>|array<int, array<string, mixed>>|null $settings */
+    public static function retentionIntervalDays(?array $settings): int
+    {
+        $value = self::normalizeSettingsShape($settings)['retention_interval_days'] ?? 7;
+        $days = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 365]]);
+
+        if ($days === false) {
+            throw new InvalidArgumentException('Retention interval must contain between 1 and 365 days.');
+        }
+
+        return $days;
+    }
+
+    /** @param array<string, mixed>|array<int, array<string, mixed>>|null $settings */
+    public static function retentionReturnEventName(?array $settings): ?string
+    {
+        $value = self::normalizeSettingsShape($settings)['return_event_name'] ?? null;
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_string($value) || mb_strlen(mb_trim($value)) > 255) {
+            throw new InvalidArgumentException('Invalid retention return event name.');
+        }
+
+        return mb_trim($value) !== '' ? mb_trim($value) : null;
+    }
+
     /**
      * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
      * @return array<string, mixed>
@@ -583,14 +635,15 @@ final class SavedSignalReportDefinition
      */
     private static function normalizeRetentionSettings(array $settings): ?array
     {
-        $windows = self::normalizeRetentionWindowValues($settings['retention_windows'] ?? null);
-
-        if ($windows === []) {
-            return null;
-        }
+        $mode = self::retentionMode($settings);
+        $windows = self::retentionWindows($settings);
+        $returnEvent = self::retentionReturnEventName($settings);
 
         return [
+            'retention_mode' => $mode,
             'retention_windows' => $windows,
+            ...($mode === 'interval' ? ['retention_interval_days' => self::retentionIntervalDays($settings)] : []),
+            ...($returnEvent !== null ? ['return_event_name' => $returnEvent] : []),
         ];
     }
 
@@ -616,10 +669,10 @@ final class SavedSignalReportDefinition
                 continue;
             }
 
-            $days = (int) $rawDays;
+            $days = filter_var($rawDays, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3650]]);
 
-            if ($days <= 0) {
-                throw new InvalidArgumentException("Invalid saved report settings: retention window at index {$index} must be a positive integer.");
+            if ($days === false) {
+                throw new InvalidArgumentException("Invalid saved report settings: retention window at index {$index} must be an integer between 1 and 3650.");
             }
 
             $normalizedWindows[] = $days;

@@ -279,12 +279,31 @@ final class SavedSignalReportForm
 
                     Section::make('Retention Settings')
                         ->schema([
+                            Forms\Components\Select::make('settings.retention_mode')
+                                ->label('Retention Method')
+                                ->options(SavedSignalReportDefinition::retentionModeOptions())
+                                ->default('rolling')
+                                ->live()
+                                ->required(),
+                            Forms\Components\TextInput::make('settings.retention_interval_days')
+                                ->label('Interval Length (Days)')
+                                ->numeric()
+                                ->minValue(1)
+                                ->maxValue(365)
+                                ->default(7)
+                                ->visible(fn (Get $get): bool => $get('settings.retention_mode') === 'interval')
+                                ->required(),
+                            Forms\Components\TextInput::make('settings.return_event_name')
+                                ->label('Return Event (Optional)')
+                                ->maxLength(255)
+                                ->helperText('Leave empty to measure any recorded return activity.'),
                             Forms\Components\Repeater::make('settings.retention_windows')
                                 ->schema([
                                     Forms\Components\TextInput::make('days')
                                         ->label('Days')
                                         ->numeric()
                                         ->minValue(1)
+                                        ->maxValue(3650)
                                         ->required(),
                                 ])
                                 ->columnSpanFull()

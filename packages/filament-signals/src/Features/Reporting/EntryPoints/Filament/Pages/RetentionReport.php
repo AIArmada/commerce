@@ -33,7 +33,7 @@ final class RetentionReport extends ReportPage
     protected string $view = 'filament-signals::pages.retention-report';
 
     /**
-     * @var array{summary: array{cohorts:int,identities:int,windows:list<array{days:int,retained:int,avg_retention_rate:float}>}, rows: list<array{cohort_date:string,cohort_size:int,windows:list<array{days:int,retained:int,retention_rate:float}>}>}|null
+     * @var array{summary: array{cohorts:int,identities:int,mode:string,return_event_name:string|null,windows:list<array{days:int,eligible:int,retained:int,retention_rate:float|null}>}, rows: list<array{cohort_date:string,cohort_size:int,windows:list<array{days:int,eligible:int,retained:int,retention_rate:float|null}>}>}|null
      */
     private ?array $reportCache = null;
 
@@ -47,7 +47,7 @@ final class RetentionReport extends ReportPage
     }
 
     /**
-     * @return array{summary: array{cohorts:int,identities:int,windows:list<array{days:int,retained:int,avg_retention_rate:float}>}, rows: list<array{cohort_date:string,cohort_size:int,windows:list<array{days:int,retained:int,retention_rate:float}>}>}
+     * @return array{summary: array{cohorts:int,identities:int,mode:string,return_event_name:string|null,windows:list<array{days:int,eligible:int,retained:int,retention_rate:float|null}>}, rows: list<array{cohort_date:string,cohort_size:int,windows:list<array{days:int,eligible:int,retained:int,retention_rate:float|null}>}>}
      */
     private function report(): array
     {
@@ -84,7 +84,7 @@ final class RetentionReport extends ReportPage
     }
 
     /**
-     * @return array{cohorts:int,identities:int,windows:list<array{days:int,retained:int,avg_retention_rate:float}>}
+     * @return array{cohorts:int,identities:int,mode:string,return_event_name:string|null,windows:list<array{days:int,eligible:int,retained:int,retention_rate:float|null}>}
      */
     public function getSummary(): array
     {
@@ -92,7 +92,7 @@ final class RetentionReport extends ReportPage
     }
 
     /**
-     * @return list<array{cohort_date:string,cohort_size:int,windows:list<array{days:int,retained:int,retention_rate:float}>}>
+     * @return list<array{cohort_date:string,cohort_size:int,windows:list<array{days:int,eligible:int,retained:int,retention_rate:float|null}>}>
      */
     public function getRows(): array
     {
