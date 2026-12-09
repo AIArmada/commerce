@@ -10,7 +10,7 @@ use InvalidArgumentException;
 
 final readonly class AnalyticsQuery
 {
-    public const array METRICS = ['count', 'visitors', 'sessions', 'conversions', 'conversion_rate', 'event_ratio', 'distinct', 'sum', 'avg', 'min', 'max', 'median', 'percentile'];
+    public const array METRICS = ['count', 'visitors', 'sessions', 'conversions', 'conversion_rate', 'event_ratio', 'frequency', 'dau_wau', 'dau_mau', 'distinct', 'sum', 'avg', 'min', 'max', 'median', 'percentile'];
 
     public const array DIMENSIONS = ['day', 'event_name', 'event_category', 'tracked_property_id', 'path', 'source', 'medium', 'campaign', 'currency', 'heatmap_cell', 'scroll_depth', 'viewport_class', 'page_version', 'metric_name', 'metric_unit', 'client_platform', 'app_version', 'app_build', 'screen', 'network_type', 'interaction_key', 'error_kind', 'approximate_country', 'country_source', 'resolved_country', 'region', 'city', 'device_type', 'browser', 'os'];
 
@@ -84,6 +84,14 @@ final readonly class AnalyticsQuery
 
         if (array_intersect($dimensions, self::PRECISE_GEOGRAPHY) !== [] && ($propertyId === null || $segmentId !== null || $conditions !== [] || $eventNames !== [] || array_diff($dimensions, self::PRECISE_GEOGRAPHY) !== [] || ! in_array($metric, ['count', 'sessions', 'visitors'], true))) {
             throw new InvalidArgumentException('Resolved geography requires one property, only geographic dimensions, and count, sessions or visitors without additional filters.');
+        }
+
+        if (in_array($metric, ['dau_wau', 'dau_mau'], true)) {
+            $days = (int) (new DateTimeImmutable($from))->diff(new DateTimeImmutable($until))->days + 1;
+
+            if ($propertyId === null || $dimensions !== [] || $days !== ($metric === 'dau_wau' ? 7 : 30)) {
+                throw new InvalidArgumentException('Stickiness requires one property, no breakdown, and exactly seven (DAU/WAU) or 30 (DAU/MAU) calendar days.');
+            }
         }
 
         if ($metric === 'event_ratio' && (count($eventNames) !== 2 || count(array_unique($eventNames)) !== 2 || in_array('event_name', $dimensions, true) || in_array('event_category', $dimensions, true))) {

@@ -8,6 +8,7 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
@@ -172,4 +173,33 @@ it('separates approximate geography from consented resolved geography and suppre
 
     expect($read->query($resolved)['rows'])->toBe([])
         ->and(fn () => new AnalyticsQuery($date, $date, metric: 'distinct', field: 'city'))->toThrow(InvalidArgumentException::class);
+});
+
+it('calculates stickiness using distinct actors and the last property-local calendar day', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Stickiness', 'slug' => 'stickiness', 'timezone' => 'Asia/Kuala_Lumpur']);
+    $read = app(AnalyticsRead::class);
+    $first = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'first-sticky']);
+    $second = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'second-sticky']);
+
+    foreach ([
+        [$first->id, '2026-10-01T01:00:00Z'],
+        [$second->id, '2026-10-01T02:00:00Z'],
+        [$first->id, '2026-10-06T16:00:00Z'],
+        [$first->id, '2026-10-07T02:00:00Z'],
+        [$second->id, '2026-10-07T16:00:00Z'],
+    ] as [$actor, $time]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id, 'signal_identity_id' => $actor,
+            'event_name' => 'custom.active', 'event_category' => 'engagement', 'occurred_at' => $time,
+        ]);
+    }
+
+    $week = new AnalyticsQuery('2026-10-01', '2026-10-07', propertyId: $property->id, metric: 'dau_wau');
+    $month = new AnalyticsQuery('2026-09-08', '2026-10-07', propertyId: $property->id, metric: 'dau_mau');
+    $frequency = new AnalyticsQuery('2026-10-01', '2026-10-07', propertyId: $property->id, metric: 'frequency');
+
+    expect((float) $read->query($week)['rows'][0]['value'])->toBe(50.0)
+        ->and((float) $read->query($month)['rows'][0]['value'])->toBe(50.0)
+        ->and((float) $read->query($frequency)['rows'][0]['value'])->toBe(2.0)
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-06', propertyId: $property->id, metric: 'dau_wau'))->toThrow(InvalidArgumentException::class);
 });

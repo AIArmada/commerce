@@ -101,7 +101,7 @@ final class SignalSegmentReportFilter
     private function applyCohort(Builder $query, SegmentDefinition $segment): Builder
     {
         $outer = $query->getModel();
-        $now = CarbonImmutable::now();
+        $now = CarbonImmutable::now()->utc();
         $matching = $this->conditionQueryService->apply(
             SignalEvent::query()->forOwner()
                 ->where('occurred_at', '>=', $now->subDays($segment->lookbackDays)->toIso8601String())

@@ -76,7 +76,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
             $base->groupByRaw($index === 0 ? '1' : '2');
         }
 
-        [$expression, $bindings] = $this->metric($specification);
+        [$expression, $bindings] = $this->metric($specification, $property?->timezone);
         $base->selectRaw($expression . ' AS metric_value', $bindings);
 
         if ($heatmap) {
@@ -195,7 +195,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
     }
 
     /** @return array{literal-string, list<string|float>} */
-    private function metric(AnalyticsQuery $specification): array
+    private function metric(AnalyticsQuery $specification, ?string $timezone): array
     {
         return match ($specification->metric) {
             'count' => ['COUNT(*)', []],
@@ -204,6 +204,8 @@ final readonly class ReadAnalytics implements AnalyticsRead
             'conversions' => ["COUNT(*) FILTER (WHERE event_category = 'conversion')", []],
             'conversion_rate' => ['COALESCE(ROUND(100.0 * ' . ReportActor::CONVERTED_VISITORS . ' / NULLIF(COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')), 0), 2), 0)', []],
             'event_ratio' => ['ROUND(COUNT(*) FILTER (WHERE event_name = ?)::numeric / NULLIF(COUNT(*) FILTER (WHERE event_name = ?), 0), 6)', [$specification->eventNames[0] ?? '', $specification->eventNames[1] ?? '']],
+            'frequency' => ['ROUND(COUNT(*)::numeric / NULLIF(COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')), 0), 6)', []],
+            'dau_wau', 'dau_mau' => ['ROUND(100.0 * COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) FILTER (WHERE occurred_at >= timezone(?, ?::date::timestamp)) / NULLIF(COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')), 0), 2)', [$timezone ?? 'UTC', $specification->until]],
             'distinct' => ['COUNT(DISTINCT ' . $this->dimension($specification->field ?? '') . ')', []],
             default => $this->numericMetric($specification),
         };
