@@ -38,4 +38,33 @@ interface EnrollmentApi
 
     /** @return list<RecentApplication> */
     public function recentPendingApplications(int $limit = 5): array;
+
+    public function applicationModelClass(): string;
+
+    public function countPendingApplications(): int;
+
+    public function approveApplication(string $applicationId, ?string $reviewedBy = null): ApplicationRecord;
+
+    public function rejectApplication(string $applicationId, string $reason, ?string $reviewedBy = null): ApplicationRecord;
+
+    public function revokeApplication(string $applicationId, string $reason, ?string $reviewedBy = null): ApplicationRecord;
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    public function inviteAffiliateToOffer(
+        string $offerId,
+        ?string $affiliateId = null,
+        ?string $invitedBy = null,
+        ?CarbonImmutable $expiresAt = null,
+        bool $autoApprove = true,
+        array $metadata = [],
+    ): InvitationRecord;
+
+    public function revokeOfferInvitation(string $invitationId): InvitationRecord;
+
+    /** @param array<string, mixed> $data */
+    public function upsertOfferDeal(string $offerId, string $affiliateId, array $data): DealRateOverride;
+
+    public function revokeOfferDeal(string $dealId): DealRateOverride;
 }

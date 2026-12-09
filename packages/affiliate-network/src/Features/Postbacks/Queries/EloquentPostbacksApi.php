@@ -63,6 +63,11 @@ final class EloquentPostbacksApi implements PostbacksApi
         return $records;
     }
 
+    public function endpointModelClass(): string
+    {
+        return CreatorPostbackEndpoint::class;
+    }
+
     public function deliveryStatus(string $deliveryId): ?array
     {
         $delivery = CreatorPostbackDelivery::query()->whereKey($deliveryId)->first();

@@ -7,11 +7,22 @@ namespace AIArmada\AffiliateNetwork\Features\Enrollment\Queries;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApproveApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\DeleteOfferEnrollments;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\InviteAffiliateToOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RejectApplication;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeApplication;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferInvitation;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\UpsertOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\ApplicationRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\DealRateOverride;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\InvitationRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\RecentApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use Carbon\CarbonImmutable;
 
@@ -22,6 +33,13 @@ final class EloquentEnrollmentApi implements EnrollmentApi
         private readonly DeleteOfferEnrollments $deleteOfferEnrollments,
         private readonly CatalogApi $catalog,
         private readonly AffiliateIdentityResolver $identities,
+        private readonly ApproveApplication $approveApplication,
+        private readonly RejectApplication $rejectApplication,
+        private readonly RevokeApplication $revokeApplication,
+        private readonly InviteAffiliateToOffer $inviteAffiliateToOffer,
+        private readonly RevokeOfferInvitation $revokeOfferInvitation,
+        private readonly UpsertOfferDeal $upsertOfferDeal,
+        private readonly RevokeOfferDeal $revokeOfferDeal,
     ) {}
 
     public function isApprovedForOffer(string $offerId, string $affiliateId): bool
@@ -100,5 +118,69 @@ final class EloquentEnrollmentApi implements EnrollmentApi
         }
 
         return $result;
+    }
+
+    public function applicationModelClass(): string
+    {
+        return AffiliateOfferApplication::class;
+    }
+
+    public function countPendingApplications(): int
+    {
+        return AffiliateOfferApplication::query()->where('status', ApplicationStatus::Pending)->count();
+    }
+
+    public function approveApplication(string $applicationId, ?string $reviewedBy = null): ApplicationRecord
+    {
+        return $this->approveApplication->execute($this->application($applicationId), $reviewedBy)->toRecord();
+    }
+
+    public function rejectApplication(string $applicationId, string $reason, ?string $reviewedBy = null): ApplicationRecord
+    {
+        return $this->rejectApplication->execute($this->application($applicationId), $reason, $reviewedBy)->toRecord();
+    }
+
+    public function revokeApplication(string $applicationId, string $reason, ?string $reviewedBy = null): ApplicationRecord
+    {
+        return $this->revokeApplication->execute($this->application($applicationId), $reason, $reviewedBy)->toRecord();
+    }
+
+    public function inviteAffiliateToOffer(
+        string $offerId,
+        ?string $affiliateId = null,
+        ?string $invitedBy = null,
+        ?CarbonImmutable $expiresAt = null,
+        bool $autoApprove = true,
+        array $metadata = [],
+    ): InvitationRecord {
+        return $this->inviteAffiliateToOffer->execute($offerId, $affiliateId, $invitedBy, $expiresAt, $autoApprove, $metadata)->toRecord();
+    }
+
+    public function revokeOfferInvitation(string $invitationId): InvitationRecord
+    {
+        $invitation = AffiliateOfferInvitation::query()
+            ->withoutGlobalScope(ScopesByBelongsToOwner::class)
+            ->findOrFail($invitationId);
+
+        return $this->revokeOfferInvitation->execute($invitation)->toRecord();
+    }
+
+    public function upsertOfferDeal(string $offerId, string $affiliateId, array $data): DealRateOverride
+    {
+        return $this->upsertOfferDeal->execute($offerId, $affiliateId, $data)->toOverride();
+    }
+
+    public function revokeOfferDeal(string $dealId): DealRateOverride
+    {
+        $deal = AffiliateOfferDeal::query()
+            ->withoutGlobalScope(ScopesByBelongsToOwner::class)
+            ->findOrFail($dealId);
+
+        return $this->revokeOfferDeal->execute($deal)->toOverride();
+    }
+
+    private function application(string $applicationId): AffiliateOfferApplication
+    {
+        return AffiliateOfferApplication::query()->findOrFail($applicationId);
     }
 }

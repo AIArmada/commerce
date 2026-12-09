@@ -5,9 +5,17 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Queries;
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\CheckOfferCaps;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -17,6 +25,14 @@ final class EloquentLedgerApi implements LedgerApi
 {
     public function __construct(
         private readonly CheckOfferCaps $caps,
+        private readonly GenerateMerchantStatement $generateMerchantStatement,
+        private readonly IssueMerchantStatement $issueMerchantStatement,
+        private readonly MarkMerchantStatementPaid $markMerchantStatementPaid,
+        private readonly VoidMerchantStatement $voidMerchantStatement,
+        private readonly AdjustConversionLeg $adjustConversionLeg,
+        private readonly ReverseConversionLeg $reverseConversionLeg,
+        private readonly LockMaturedLegs $lockMaturedLegs,
+        private readonly LedgerReconciliationQuery $reconciliation,
     ) {}
 
     public function isOfferCapped(string $offerId, ?string $affiliateId = null, int $proposedPayoutMinor = 0): ?string
@@ -116,5 +132,74 @@ final class EloquentLedgerApi implements LedgerApi
     public function countIssuedStatementsUnscoped(): int
     {
         return MerchantStatement::withoutOwnerScope()->where('status', SettlementStatus::Issued)->count();
+    }
+
+    public function merchantStatementModelClass(): string
+    {
+        return MerchantStatement::class;
+    }
+
+    public function countPendingLegs(): int
+    {
+        return NetworkConversionLeg::query()->where('status', LegStatus::Pending)->whereNull('parent_leg_id')->count();
+    }
+
+    public function countIssuedStatements(): int
+    {
+        return MerchantStatement::query()->where('status', SettlementStatus::Issued)->count();
+    }
+
+    public function generateMerchantStatement(
+        string $siteId,
+        string $currency,
+        CarbonImmutable $periodStart,
+        CarbonImmutable $periodEnd,
+    ): MerchantStatementSummary {
+        return $this->generateMerchantStatement->execute($siteId, $currency, $periodStart, $periodEnd)->toSummary();
+    }
+
+    public function issueMerchantStatement(string $statementId): MerchantStatementSummary
+    {
+        return $this->issueMerchantStatement->execute($statementId)->toSummary();
+    }
+
+    public function markMerchantStatementPaid(string $statementId, ?string $paymentReference = null): MerchantStatementSummary
+    {
+        return $this->markMerchantStatementPaid->execute($statementId, $paymentReference)->toSummary();
+    }
+
+    public function voidMerchantStatement(string $statementId): MerchantStatementSummary
+    {
+        return $this->voidMerchantStatement->execute($statementId)->toSummary();
+    }
+
+    public function adjustConversionLeg(
+        string $legId,
+        string $adjustmentReference,
+        ?int $deltaRevenueMinor,
+        string $reason,
+        ?int $newRevenueMinor = null,
+    ): NetworkLegSnapshot {
+        return $this->adjustConversionLeg->execute($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor)->toSnapshot();
+    }
+
+    public function reverseConversionLeg(string $legId, string $reason): NetworkLegSnapshot
+    {
+        return $this->reverseConversionLeg->execute($legId, $reason)->toSnapshot();
+    }
+
+    public function lockMaturedLegs(?CarbonImmutable $asOf = null): void
+    {
+        $this->lockMaturedLegs->execute($asOf);
+    }
+
+    public function reconcileLink(string $linkId): array
+    {
+        return $this->reconciliation->reconcileLink($linkId);
+    }
+
+    public function reconcileOffer(string $offerId): array
+    {
+        return $this->reconciliation->reconcileOffer($offerId);
     }
 }

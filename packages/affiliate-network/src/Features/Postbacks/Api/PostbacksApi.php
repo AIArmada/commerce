@@ -28,4 +28,6 @@ interface PostbacksApi
      * @return array{id: string, status: PostbackDeliveryStatus, http_status: int|null, attempts: int}|null
      */
     public function deliveryStatus(string $deliveryId): ?array;
+
+    public function endpointModelClass(): string;
 }

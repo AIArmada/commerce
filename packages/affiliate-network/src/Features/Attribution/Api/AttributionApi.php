@@ -40,4 +40,18 @@ interface AttributionApi
 
     /** @return list<array{currency: string|null, revenue: int, clicks: int, conversions: int}> */
     public function networkLinkTotalsUnscoped(): array;
+
+    /**
+     * @param  array<string, mixed>|null  $metadata
+     */
+    public function assignOfferCoupon(
+        string $offerId,
+        string $affiliateId,
+        string $code,
+        ?CarbonImmutable $startsAt = null,
+        ?CarbonImmutable $endsAt = null,
+        ?array $metadata = null,
+    ): OfferCouponRecord;
+
+    public function revokeOfferCoupon(string $couponId): void;
 }

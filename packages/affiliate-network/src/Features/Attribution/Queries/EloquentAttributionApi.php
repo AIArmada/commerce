@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Attribution\Queries;
 
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\DeleteOfferLinks;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecountLinkCounters;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferCouponRecord;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
@@ -23,6 +25,8 @@ final class EloquentAttributionApi implements AttributionApi
         private readonly DeleteOfferLinks $deleteOfferLinks,
         private readonly RecordLinkCounters $recordLinkCounters,
         private readonly RecountLinkCounters $recountLinkCounters,
+        private readonly AssignOfferCoupon $assignOfferCoupon,
+        private readonly RevokeOfferCoupon $revokeOfferCoupon,
     ) {}
 
     public function findLinkByIdUnscoped(string $linkId): ?OfferLinkRecord
@@ -121,5 +125,21 @@ final class EloquentAttributionApi implements AttributionApi
                 'conversions' => (int) $row->conversions,
             ])
             ->all());
+    }
+
+    public function assignOfferCoupon(
+        string $offerId,
+        string $affiliateId,
+        string $code,
+        ?CarbonImmutable $startsAt = null,
+        ?CarbonImmutable $endsAt = null,
+        ?array $metadata = null,
+    ): OfferCouponRecord {
+        return $this->assignOfferCoupon->execute($offerId, $affiliateId, $code, $startsAt, $endsAt, $metadata)->toRecord();
+    }
+
+    public function revokeOfferCoupon(string $couponId): void
+    {
+        $this->revokeOfferCoupon->execute($couponId);
     }
 }
