@@ -40,10 +40,7 @@ class RewardFundingEntry extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.funding_entries', 'reward_funding_entries');
-    }
+    protected $table = 'reward_funding_entries';
 
     protected $fillable = [
         'program_id',

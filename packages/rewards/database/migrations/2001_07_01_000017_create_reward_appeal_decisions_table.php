@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.appeal_decisions', 'reward_appeal_decisions'), function (Blueprint $table): void {
+        Schema::create('reward_appeal_decisions', function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->foreignUuid('appeal_id')->index();

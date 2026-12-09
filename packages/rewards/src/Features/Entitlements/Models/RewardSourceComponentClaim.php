@@ -41,10 +41,7 @@ class RewardSourceComponentClaim extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.source_component_claims', 'reward_source_component_claims');
-    }
+    protected $table = 'reward_source_component_claims';
 
     protected $fillable = [
         'source_business_key',

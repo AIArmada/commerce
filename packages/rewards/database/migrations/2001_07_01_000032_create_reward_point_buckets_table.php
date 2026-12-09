@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.point_buckets', 'reward_point_buckets'), function (Blueprint $table): void {
+        Schema::create('reward_point_buckets', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('owner_scope', 64)->default('global');
             $table->string('recipient_type', 64);

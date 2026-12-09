@@ -45,10 +45,7 @@ class RewardPointMovement extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.point_movements', 'reward_point_movements');
-    }
+    protected $table = 'reward_point_movements';
 
     protected $fillable = [
         'lot_id',

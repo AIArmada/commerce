@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.benefit_stock_buckets', 'reward_benefit_stock_buckets'), function (Blueprint $table): void {
+        Schema::create('reward_benefit_stock_buckets', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('item_id')->unique();
             $table->bigInteger('reserved_units')->default(0);

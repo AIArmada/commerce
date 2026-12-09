@@ -54,10 +54,7 @@ class RewardAdjustment extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.adjustments', 'reward_adjustments');
-    }
+    protected $table = 'reward_adjustments';
 
     protected $fillable = [
         'award_id',

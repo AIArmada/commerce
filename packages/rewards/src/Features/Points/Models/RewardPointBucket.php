@@ -30,10 +30,7 @@ class RewardPointBucket extends Model
 {
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.point_buckets', 'reward_point_buckets');
-    }
+    protected $table = 'reward_point_buckets';
 
     protected $fillable = [
         'owner_scope',

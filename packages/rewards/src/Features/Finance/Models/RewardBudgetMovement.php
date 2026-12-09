@@ -44,10 +44,7 @@ class RewardBudgetMovement extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.budget_movements', 'reward_budget_movements');
-    }
+    protected $table = 'reward_budget_movements';
 
     protected $fillable = [
         'movement_key',

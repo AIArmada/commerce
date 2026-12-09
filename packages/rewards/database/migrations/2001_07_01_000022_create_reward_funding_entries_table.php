@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.funding_entries', 'reward_funding_entries'), function (Blueprint $table): void {
+        Schema::create('reward_funding_entries', function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->foreignUuid('program_id')->index();

@@ -36,10 +36,7 @@ class RewardSourceCoordinator extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.source_coordinators', 'reward_source_coordinators');
-    }
+    protected $table = 'reward_source_coordinators';
 
     protected $fillable = [
         'source_business_key',

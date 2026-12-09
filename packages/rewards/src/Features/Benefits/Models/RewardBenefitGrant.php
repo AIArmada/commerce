@@ -51,10 +51,7 @@ class RewardBenefitGrant extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.benefit_grants', 'reward_benefit_grants');
-    }
+    protected $table = 'reward_benefit_grants';
 
     protected $fillable = [
         'grant_key',

@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.budget_movements', 'reward_budget_movements'), function (Blueprint $table): void {
+        Schema::create('reward_budget_movements', function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->string('movement_key', 191)->unique();

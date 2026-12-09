@@ -40,10 +40,7 @@ class RewardBenefitStockMovement extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.benefit_stock_movements', 'reward_benefit_stock_movements');
-    }
+    protected $table = 'reward_benefit_stock_movements';
 
     protected $fillable = [
         'movement_key',

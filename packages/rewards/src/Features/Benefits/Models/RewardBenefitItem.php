@@ -42,10 +42,7 @@ class RewardBenefitItem extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.benefit_items', 'reward_benefit_items');
-    }
+    protected $table = 'reward_benefit_items';
 
     protected $fillable = [
         'program_id',

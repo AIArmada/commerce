@@ -38,10 +38,7 @@ class RewardPointReservationSubmission extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.point_reservation_submissions', 'reward_point_reservation_submissions');
-    }
+    protected $table = 'reward_point_reservation_submissions';
 
     /**
      * @var list<string>

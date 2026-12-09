@@ -66,10 +66,7 @@ class RewardPayoutRequest extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.payout_requests', 'reward_payout_requests');
-    }
+    protected $table = 'reward_payout_requests';
 
     protected $fillable = [
         'award_id',

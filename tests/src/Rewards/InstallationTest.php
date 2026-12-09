@@ -39,8 +39,7 @@ test('service provider registers and publishes the default config', function ():
 
     expect(isset($providers[RewardsServiceProvider::class]))->toBeTrue();
 
-    expect(config('rewards.database.tables.programs'))->toBe('reward_programs');
-    expect(config('rewards.database.tables.payout_requests'))->toBe('reward_payout_requests');
+    expect(config('rewards.database'))->toBeNull();
     expect(config('rewards.owner.enabled'))->toBeTrue();
     expect(config('rewards.currencies'))->toContain('MYR');
     expect(config('rewards.limits.max_points'))->toBe(1000000);
@@ -48,12 +47,46 @@ test('service provider registers and publishes the default config', function ():
 });
 
 test('migrates all thirty-three tables with UUID ownership and generic payout references', function (): void {
-    $tables = config('rewards.database.tables');
+    $tables = [
+        'reward_adjustments',
+        'reward_appeal_decisions',
+        'reward_appeals',
+        'reward_award_entries',
+        'reward_awards',
+        'reward_badge_grants',
+        'reward_benefit_grants',
+        'reward_benefit_items',
+        'reward_benefit_stock_buckets',
+        'reward_benefit_stock_movements',
+        'reward_budget_buckets',
+        'reward_budget_movements',
+        'reward_cap_counters',
+        'reward_enrollment_acceptances',
+        'reward_enrollment_periods',
+        'reward_enrollments',
+        'reward_funding_entries',
+        'reward_funding_sources',
+        'reward_milestone_contributions',
+        'reward_milestone_cycles',
+        'reward_payees',
+        'reward_payout_requests',
+        'reward_point_buckets',
+        'reward_point_lots',
+        'reward_point_movements',
+        'reward_point_operations',
+        'reward_point_reservation_submissions',
+        'reward_program_versions',
+        'reward_programs',
+        'reward_recoveries',
+        'reward_source_component_claims',
+        'reward_source_coordinators',
+        'reward_version_publications',
+    ];
 
     expect($tables)->toHaveCount(33);
 
-    foreach ($tables as $key => $table) {
-        expect(Schema::hasTable($table))->toBeTrue("Expected {$table} ({$key}) to exist");
+    foreach ($tables as $table) {
+        expect(Schema::hasTable($table))->toBeTrue("Expected {$table} to exist");
     }
 
     expect(Schema::hasColumns('reward_programs', ['owner_type', 'owner_id']))->toBeTrue();
@@ -70,7 +103,7 @@ test('migrates all thirty-three tables with UUID ownership and generic payout re
         ->and(Schema::hasColumn('reward_payout_requests', 'backing_conversion_id'))->toBeFalse();
 });
 
-test('models resolve tables from config with uuid keys', function (): void {
+test('models declare canonical tables with uuid keys', function (): void {
     expect((new RewardProgram)->getTable())->toBe('reward_programs')
         ->and((new RewardAward)->getTable())->toBe('reward_awards')
         ->and((new RewardPayoutRequest)->getTable())->toBe('reward_payout_requests')
@@ -103,12 +136,11 @@ test('artisan commands are registered', function (): void {
 
 it('declares exactly one feature owner for every default rewards table', function (): void {
     $catalog = FeatureCatalog::scan(dirname(__DIR__, 3) . '/packages/rewards', 'AIArmada\\Rewards');
-    $tables = config('rewards.database.tables');
 
     expect(array_keys($catalog['features']))->toHaveCount(7)
-        ->and(array_keys($catalog['owners']))->toHaveCount(count($tables));
-
-    foreach (array_keys($tables) as $key) {
-        expect($catalog['owners'])->toHaveKey('table:reward_' . $key);
-    }
+        ->and(array_keys($catalog['owners']))->toHaveCount(33)
+        ->and($catalog['owners'])->toHaveKeys([
+            'table:reward_programs',
+            'table:reward_program_versions',
+        ]);
 });

@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.enrollment_acceptances', 'reward_enrollment_acceptances'), function (Blueprint $table): void {
+        Schema::create('reward_enrollment_acceptances', function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->foreignUuid('enrollment_id')->index();

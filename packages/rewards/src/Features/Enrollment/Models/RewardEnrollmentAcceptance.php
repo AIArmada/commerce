@@ -38,10 +38,7 @@ class RewardEnrollmentAcceptance extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.enrollment_acceptances', 'reward_enrollment_acceptances');
-    }
+    protected $table = 'reward_enrollment_acceptances';
 
     protected $fillable = [
         'enrollment_id',

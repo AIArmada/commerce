@@ -46,10 +46,7 @@ class RewardPointOperation extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.point_operations', 'reward_point_operations');
-    }
+    protected $table = 'reward_point_operations';
 
     protected $fillable = [
         'kind',

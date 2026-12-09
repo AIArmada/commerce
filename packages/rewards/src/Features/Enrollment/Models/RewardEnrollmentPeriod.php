@@ -37,10 +37,7 @@ class RewardEnrollmentPeriod extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.enrollment_periods', 'reward_enrollment_periods');
-    }
+    protected $table = 'reward_enrollment_periods';
 
     protected $fillable = [
         'enrollment_id',

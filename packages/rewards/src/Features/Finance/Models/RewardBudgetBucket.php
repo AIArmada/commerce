@@ -28,10 +28,7 @@ class RewardBudgetBucket extends Model
 {
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.budget_buckets', 'reward_budget_buckets');
-    }
+    protected $table = 'reward_budget_buckets';
 
     protected $fillable = [
         'program_id',

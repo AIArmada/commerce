@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.badge_grants', 'reward_badge_grants'), function (Blueprint $table): void {
+        Schema::create('reward_badge_grants', function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->string('recipient_type', 64)->index();

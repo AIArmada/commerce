@@ -43,10 +43,7 @@ class RewardProgramVersion extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.program_versions', 'reward_program_versions');
-    }
+    protected $table = 'reward_program_versions';
 
     protected $fillable = [
         'program_id',

@@ -51,10 +51,7 @@ class RewardPointLot extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.point_lots', 'reward_point_lots');
-    }
+    protected $table = 'reward_point_lots';
 
     protected $fillable = [
         'owner_scope',

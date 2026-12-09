@@ -48,10 +48,7 @@ class RewardBadgeGrant extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.badge_grants', 'reward_badge_grants');
-    }
+    protected $table = 'reward_badge_grants';
 
     protected $fillable = [
         'recipient_type',

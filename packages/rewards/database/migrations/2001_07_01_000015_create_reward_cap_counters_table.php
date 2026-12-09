@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.cap_counters', 'reward_cap_counters'), function (Blueprint $table): void {
+        Schema::create('reward_cap_counters', function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->string('cap_key', 191);

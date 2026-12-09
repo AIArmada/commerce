@@ -42,10 +42,7 @@ class RewardMilestoneContribution extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.milestone_contributions', 'reward_milestone_contributions');
-    }
+    protected $table = 'reward_milestone_contributions';
 
     protected $fillable = [
         'cycle_id',

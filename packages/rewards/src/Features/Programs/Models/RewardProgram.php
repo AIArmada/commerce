@@ -60,10 +60,7 @@ class RewardProgram extends Model
 
     protected static string $ownerScopeConfigKey = 'rewards.owner';
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.programs', 'reward_programs');
-    }
+    protected $table = 'reward_programs';
 
     protected $fillable = [
         'family_key',

@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.source_coordinators', 'reward_source_coordinators'), function (Blueprint $table): void {
+        Schema::create('reward_source_coordinators', function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->string('source_business_key', 191);

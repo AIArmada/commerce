@@ -50,10 +50,7 @@ class RewardAppeal extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.appeals', 'reward_appeals');
-    }
+    protected $table = 'reward_appeals';
 
     protected $fillable = [
         'award_id',

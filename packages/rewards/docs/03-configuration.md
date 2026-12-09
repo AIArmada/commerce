@@ -8,16 +8,7 @@ All keys live in `config/rewards.php`. Every key is read by package code; there 
 
 ## Database
 
-```php
-'database' => [
-    'tables' => [
-        'programs' => env('REWARDS_TABLE_PROGRAMS', 'reward_programs'),
-        // ... one entry per table (30 tables)
-    ],
-],
-```
-
-Models resolve their table from `tables.*`; migrations create the configured names. All database JSON columns use PostgreSQL JSONB. Table defaults share a `$tablePrefix` local (`REWARDS_TABLE_PREFIX`, default `reward_`); it is not a config key.
+There is no `database.tables` config. Every Rewards model declares its fixed logical table name (for example `reward_programs`, `reward_awards`, `reward_payout_requests`), each feature manifest owns exactly those logical tables, and the base migrations create the same literal names. Deployment-wide physical prefixes belong to the database connection prefix, not package config. All database JSON columns use PostgreSQL JSONB.
 
 ## Ownership
 

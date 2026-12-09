@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.point_reservation_submissions', 'reward_point_reservation_submissions'), function (Blueprint $table): void {
+        Schema::create('reward_point_reservation_submissions', function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->string('reservation_key', 191)->unique();

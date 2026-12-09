@@ -38,10 +38,7 @@ class RewardAppealDecision extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.appeal_decisions', 'reward_appeal_decisions');
-    }
+    protected $table = 'reward_appeal_decisions';
 
     protected $fillable = [
         'appeal_id',

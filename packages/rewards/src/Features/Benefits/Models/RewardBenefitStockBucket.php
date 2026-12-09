@@ -26,10 +26,7 @@ class RewardBenefitStockBucket extends Model
 {
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.benefit_stock_buckets', 'reward_benefit_stock_buckets');
-    }
+    protected $table = 'reward_benefit_stock_buckets';
 
     protected $fillable = [
         'item_id',

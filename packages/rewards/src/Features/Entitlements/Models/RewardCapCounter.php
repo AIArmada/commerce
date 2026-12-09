@@ -34,10 +34,7 @@ class RewardCapCounter extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.cap_counters', 'reward_cap_counters');
-    }
+    protected $table = 'reward_cap_counters';
 
     protected $fillable = [
         'cap_key',

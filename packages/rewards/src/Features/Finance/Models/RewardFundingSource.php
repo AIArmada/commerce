@@ -47,10 +47,7 @@ class RewardFundingSource extends Model
 
     protected static string $ownerScopeConfigKey = 'rewards.owner';
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.funding_sources', 'reward_funding_sources');
-    }
+    protected $table = 'reward_funding_sources';
 
     protected $fillable = [
         'owner_type',

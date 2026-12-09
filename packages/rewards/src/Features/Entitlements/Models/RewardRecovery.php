@@ -49,10 +49,7 @@ class RewardRecovery extends Model
 
     use HasUuids;
 
-    public function getTable(): string
-    {
-        return config('rewards.database.tables.recoveries', 'reward_recoveries');
-    }
+    protected $table = 'reward_recoveries';
 
     protected $fillable = [
         'recovery_key',

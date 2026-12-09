@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('rewards.database.tables.milestone_contributions', 'reward_milestone_contributions'), function (Blueprint $table): void {
+        Schema::create('reward_milestone_contributions', function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
             $table->foreignUuid('cycle_id')->index();
