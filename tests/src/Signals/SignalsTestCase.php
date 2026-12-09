@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Signals;
 
+use AIArmada\Commerce\Tests\Support\FixtureConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -36,6 +38,7 @@ abstract class SignalsTestCase extends Orchestra
         ]);
 
         app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+        app()->singleton(ConsentTokenResolver::class, FixtureConsentTokenResolver::class);
     }
 
     protected function defineEnvironment($app): void

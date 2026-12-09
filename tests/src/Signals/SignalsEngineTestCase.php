@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Signals;
 
+use AIArmada\Commerce\Tests\Support\FixtureConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -94,11 +96,12 @@ abstract class SignalsEngineTestCase extends Orchestra
         ]);
         $this->engineOwner = $owner;
         app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+        app()->singleton(ConsentTokenResolver::class, FixtureConsentTokenResolver::class);
     }
 
     public function engineProperty(string $prefix): TrackedProperty
     {
-        return TrackedProperty::query()->create([
+        $property = TrackedProperty::query()->create([
             'name' => $prefix,
             'slug' => Str::slug($prefix) . '-pgsql-' . Str::lower(Str::random(8)),
             'type' => 'website',
@@ -106,6 +109,9 @@ abstract class SignalsEngineTestCase extends Orchestra
             'timezone' => 'UTC',
             'is_active' => true,
         ]);
+        app(ConsentTokenResolver::class)->resolve($property->id, []);
+
+        return $property;
     }
 
     /** @return array{version: string, isolation: string} */
