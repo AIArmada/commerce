@@ -2,20 +2,7 @@
 
 declare(strict_types=1);
 
-$tablePrefix = env('VOUCHERS_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', ''));
-
-$tables = [
-    'vouchers' => $tablePrefix . 'vouchers',
-    'voucher_usage' => $tablePrefix . 'voucher_usage',
-    'voucher_wallets' => $tablePrefix . 'voucher_wallets',
-];
-
 return [
-    'database' => [
-        'table_prefix' => $tablePrefix,
-        'tables' => $tables,
-    ],
-
     'default_currency' => 'MYR',
 
     'code' => [

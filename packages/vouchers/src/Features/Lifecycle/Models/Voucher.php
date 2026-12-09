@@ -110,6 +110,8 @@ final class Voucher extends Model implements Auditable
 
     private ?string $nativeDeletionTable = null;
 
+    protected $table = 'vouchers';
+
     protected $fillable = [
         'code',
         'name',
@@ -243,14 +245,6 @@ final class Voucher extends Model implements Auditable
         }
 
         $this->exists = false;
-    }
-
-    public function getTable(): string
-    {
-        $tables = config('vouchers.database.tables', []);
-        $prefix = config('vouchers.database.table_prefix', '');
-
-        return $tables['vouchers'] ?? $prefix . 'vouchers';
     }
 
     /**

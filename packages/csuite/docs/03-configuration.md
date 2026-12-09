@@ -85,17 +85,11 @@ Keys from `config/cart.php` (the file has further top-level keys such as `migrat
 
 ### Vouchers
 
+Voucher tables use canonical logical names (`vouchers`, `voucher_usage`, `voucher_wallets`). Physical prefixes are configured on the Laravel database connection.
+
 Keys from `config/vouchers.php` (the file also defines `stacking`, `validation`, `tracking`, `cache`, `redemption`, `reservation`, `checkout`, and `affiliates`):
 
 ```php
-'database' => [
-    'table_prefix' => env('VOUCHERS_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', '')),
-    'tables' => [
-        'vouchers' => 'vouchers',
-        'voucher_usage' => 'voucher_usage',
-        'voucher_wallets' => 'voucher_wallets',
-    ],
-],
 'code' => [
     'prefix' => env('VOUCHERS_CODE_PREFIX', ''),
     'length' => (int) env('VOUCHERS_CODE_LENGTH', 8),

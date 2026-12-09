@@ -10,12 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        /** @var array<string, string> $tables */
-        $tables = config('vouchers.database.tables', []);
-        $prefix = (string) config('vouchers.database.table_prefix', '');
-        $tableName = $tables['voucher_wallets'] ?? $prefix . 'voucher_wallets';
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('voucher_wallets', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('voucher_id');
             $table->nullableUuidMorphs('owner');

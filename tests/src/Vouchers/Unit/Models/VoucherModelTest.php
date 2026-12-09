@@ -268,15 +268,7 @@ describe('Voucher Model', function (): void {
         });
     });
 
-    describe('table configuration', function (): void {
-        it('gets table name from config', function (string $table): void {
-            config(['vouchers.database.tables.vouchers' => $table]);
-
-            $voucher = new Voucher;
-            expect($voucher->getTable())->toBe($table);
-        })->with([
-            'custom' => ['custom_vouchers'],
-            'another custom' => ['my_vouchers_table'],
-        ]);
+    it('uses the canonical logical table name', function (): void {
+        expect((new Voucher)->getTable())->toBe('vouchers');
     });
 });

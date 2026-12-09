@@ -59,7 +59,6 @@ config is a literal default and is changed in `config/vouchers.php` instead.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `VOUCHERS_TABLE_PREFIX` | `COMMERCE_TABLE_PREFIX` or `''` | Prefix for the three voucher tables |
 | `VOUCHERS_CODE_PREFIX` | `''` | Prefix for auto-generated voucher codes |
 | `VOUCHERS_CODE_LENGTH` | `8` | Random length of auto-generated codes |
 | `VOUCHERS_STACKING_MODE` | `sequential` | Stacking strategy |
@@ -71,7 +70,6 @@ Global commerce variables that also apply:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `COMMERCE_TABLE_PREFIX` | `''` | Fallback table prefix when `VOUCHERS_TABLE_PREFIX` is unset |
 | `COMMERCE_OWNER_RESOLVER` | `AIArmada\CommerceSupport\Support\NullOwnerResolver` | Owner resolver used when owner mode is enabled |
 
 ## Verification

@@ -52,6 +52,8 @@ final class VoucherUsage extends Model implements Auditable
 
     public $timestamps = false;
 
+    protected $table = 'voucher_usage';
+
     protected $fillable = [
         'voucher_id',
         'idempotency_key',
@@ -91,15 +93,6 @@ final class VoucherUsage extends Model implements Auditable
 
             return parent::save($options);
         });
-    }
-
-    public function getTable(): string
-    {
-        /** @var array<string, string> $tables */
-        $tables = config('vouchers.database.tables', []);
-        $prefix = (string) config('vouchers.database.table_prefix', '');
-
-        return $tables['voucher_usage'] ?? $prefix . 'voucher_usage';
     }
 
     /**

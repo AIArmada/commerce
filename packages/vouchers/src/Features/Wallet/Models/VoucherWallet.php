@@ -54,6 +54,8 @@ final class VoucherWallet extends Model implements Auditable
 
     private ?string $resolvedVoucherStateKey = null;
 
+    protected $table = 'voucher_wallets';
+
     protected $fillable = [
         'voucher_id',
         'holder_type',
@@ -90,15 +92,6 @@ final class VoucherWallet extends Model implements Auditable
 
             return parent::save($options);
         });
-    }
-
-    public function getTable(): string
-    {
-        /** @var array<string, string> $tables */
-        $tables = config('vouchers.database.tables', []);
-        $prefix = (string) config('vouchers.database.table_prefix', '');
-
-        return $tables['voucher_wallets'] ?? $prefix . 'voucher_wallets';
     }
 
     public function voucherSnapshot(): ?VoucherData

@@ -156,13 +156,13 @@ describe('Voucher deletion usage lifecycle', function (): void {
             'currency' => 'MYR',
             'used_at' => now(),
         ]);
-        $original = config('vouchers.database.tables.voucher_usage');
-        config()->set('vouchers.database.tables.voucher_usage', 'missing_voucher_usage_cleanup');
+        $schema = $voucher->getConnection()->getSchemaBuilder();
+        $schema->rename('voucher_usage', 'unavailable_voucher_usage');
 
         try {
             expect(fn () => app(VoucherDeletion::class)->handle($voucher->id))->toThrow(QueryException::class);
         } finally {
-            config()->set('vouchers.database.tables.voucher_usage', $original);
+            $schema->rename('unavailable_voucher_usage', 'voucher_usage');
         }
 
         expect(Voucher::query()->whereKey($voucher->id)->exists())->toBeTrue()

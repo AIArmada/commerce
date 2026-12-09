@@ -60,6 +60,9 @@ keywords:
 - A recipient assignment uses `metadata['assignee'] = ['type' => morph-class, 'id' => key]`; absence means unassigned, while a malformed present marker fails closed.
 - Reservation release with no session ID clears only the effective owner's partition when owner scoping is enabled; supplying a session ID releases only that reservation.
 
+## Database identity
+- Voucher, VoucherUsage and VoucherWallet own the fixed logical tables `vouchers`, `voucher_usage` and `voucher_wallets`. All model and migration access follows the Laravel connection prefix. PostgreSQL GIN indexes use schema builder index algorithms; no package-level table remapping or raw physical identifier interpolation.
+
 ## Deletion atomicity
 - Native Voucher deletion owns the same-model transaction around the actual Laravel parent lifecycle. DeleteVoucher owns the parent lock, owner/connection checks, exact row mutation, dependent cleanup and after-commit cache invalidation. Its native row operation requires a one-shot permit available only inside the model's protected deletion override; direct and bulk deletion cannot obtain it. Veto or failure rolls back the transaction, and dependent cleanup precedes the native deleted event.
 
@@ -71,7 +74,7 @@ keywords:
 ## Key surfaces
 - Models: Lifecycle owns `Features/Lifecycle/Models/{Voucher,VoucherUsage}`; Wallet owns `Features/Wallet/Models/VoucherWallet`.
 - Actions/Services: `Actions/AddVoucherToWallet`, `Actions/ApplyVoucherToCart`, `Actions/CreateVoucher`, `Actions/ExpireVoucher`, `Actions/RecordVoucherUsage`, `Actions/RemoveVoucherFromCart`, `Actions/UpdateVoucher`, `Actions/ValidateVoucherCode`
-- Config `vouchers.php`: `database`, `default_currency`, `code`, `stacking`, `validation`, `tracking`, `cache`, `owner`, `redemption`, `reservation`, `checkout`, `affiliates`
+- Config `vouchers.php`: `default_currency`, `code`, `stacking`, `validation`, `tracking`, `cache`, `owner`, `redemption`, `reservation`, `checkout`, `affiliates`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

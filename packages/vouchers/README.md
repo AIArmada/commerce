@@ -275,16 +275,7 @@ $stats = $voucher->getStatistics();
 
 ### Database Tables
 
-```php
-'database' => [
-    'table_prefix' => env('VOUCHERS_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', '')),
-    'tables' => [
-        'vouchers' => 'vouchers',
-        'voucher_usage' => 'voucher_usage',
-        'voucher_wallets' => 'voucher_wallets',
-    ],
-],
-```
+The package owns `vouchers`, `voucher_usage`, and `voucher_wallets` as fixed logical names. Configure physical prefixes on the Laravel database connection.
 
 ### Manual Redemption
 

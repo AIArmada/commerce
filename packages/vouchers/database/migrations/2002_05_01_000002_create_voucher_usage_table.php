@@ -4,19 +4,13 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        /** @var array<string, string> $tables */
-        $tables = config('vouchers.database.tables', []);
-        $prefix = (string) config('vouchers.database.table_prefix', '');
-        $tableName = $tables['voucher_usage'] ?? $prefix . 'voucher_usage';
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('voucher_usage', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('voucher_id');
             $table->string('idempotency_key', 64)->nullable();
@@ -34,9 +28,8 @@ return new class extends Migration
             $table->index('used_at');
             $table->index(['voucher_id', 'used_at']);
             $table->index(['voucher_id', 'redeemed_by_type', 'redeemed_by_id'], 'voucher_usage_per_user_index');
+            $table->index('metadata', 'voucher_usage_metadata_gin_index', 'gin');
+            $table->index('target_definition', 'voucher_usage_target_definition_gin_index', 'gin');
         });
-
-        DB::statement("CREATE INDEX voucher_usage_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
-        DB::statement("CREATE INDEX voucher_usage_target_definition_gin_index ON \"{$tableName}\" USING GIN (\"target_definition\")");
     }
 };

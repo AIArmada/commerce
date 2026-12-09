@@ -202,17 +202,7 @@ describe('VoucherUsage Model', function (): void {
         });
     });
 
-    describe('getTable method', function (): void {
-        it('returns table name from config', function (string $table): void {
-            config(['vouchers.database.tables.voucher_usage' => $table]);
-
-            $usage = new VoucherUsage;
-
-            expect($usage->getTable())->toBe($table);
-        })->with([
-            'custom' => ['custom_voucher_usages'],
-            'another custom' => ['my_usage_logs'],
-            'prefixed' => ['acme_voucher_usage'],
-        ]);
+    it('uses the canonical logical table name', function (): void {
+        expect((new VoucherUsage)->getTable())->toBe('voucher_usage');
     });
 });

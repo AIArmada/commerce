@@ -8,18 +8,9 @@ Configuration lives in `config/vouchers.php`.
 
 ## Database
 
-```php
-'database' => [
-    'table_prefix' => env('VOUCHERS_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', '')),
-    'tables' => [
-        'vouchers' => 'vouchers',
-        'voucher_usage' => 'voucher_usage',
-        'voucher_wallets' => 'voucher_wallets',
-    ],
-],
-```
+The package owns `vouchers`, `voucher_usage`, and `voucher_wallets` as fixed logical names. Configure physical prefixes on the Laravel database connection.
 
-Use `VOUCHERS_TABLE_PREFIX` when you need a package-specific prefix. All database JSON columns use PostgreSQL JSONB.
+All database JSON columns use PostgreSQL JSONB.
 
 ## Defaults
 
