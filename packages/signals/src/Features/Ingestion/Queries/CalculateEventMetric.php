@@ -178,7 +178,8 @@ final readonly class CalculateEventMetric implements EventMetricQuery
      */
     private function baseQuery(EventMetric $rule): Builder
     {
-        $from = CarbonImmutable::now()->subMinutes($rule->timeframeMinutes);
+        $until = $rule->until ?? CarbonImmutable::now();
+        $from = $until->subMinutes($rule->timeframeMinutes);
 
         return SignalEvent::query()
             ->forOwner()
@@ -194,7 +195,8 @@ final readonly class CalculateEventMetric implements EventMetricQuery
                 $this->eventCategories($rule) !== [],
                 fn (Builder $query): Builder => $query->whereIn('event_category', $this->eventCategories($rule)),
             )
-            ->whereBetween('occurred_at', [$from, CarbonImmutable::now()]);
+            ->where('occurred_at', '>=', $from)
+            ->where('occurred_at', '<', $until);
     }
 
     /**

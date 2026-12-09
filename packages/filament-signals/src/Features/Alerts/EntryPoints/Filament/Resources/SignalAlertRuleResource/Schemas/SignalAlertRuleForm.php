@@ -71,6 +71,27 @@ final class SignalAlertRuleForm
                         ->visible(fn (Get $get): bool => self::isGlobalRevenueRule($get))
                         ->required(fn (Get $get): bool => self::isGlobalRevenueRule($get)),
 
+                    Forms\Components\Select::make('event_filters.comparison_mode')
+                        ->label('Comparison')
+                        ->options([
+                            'threshold' => 'Current value',
+                            'absolute_change' => 'Absolute change from baseline',
+                            'percent_change' => 'Percent change from baseline',
+                            'z_score' => 'Standard deviations from baseline',
+                        ])
+                        ->default('threshold')
+                        ->live()
+                        ->required(),
+
+                    Forms\Components\TextInput::make('event_filters.baseline_windows')
+                        ->label('Previous windows')
+                        ->integer()
+                        ->minValue(fn (Get $get): int => $get('event_filters.comparison_mode') === 'z_score' ? 3 : 1)
+                        ->maxValue(24)
+                        ->default(6)
+                        ->visible(fn (Get $get): bool => $get('event_filters.comparison_mode') !== 'threshold')
+                        ->helperText('Each previous window has the same duration as the current window.'),
+
                     Forms\Components\Select::make('operator')
                         ->options([
                             '>' => 'Greater Than',
