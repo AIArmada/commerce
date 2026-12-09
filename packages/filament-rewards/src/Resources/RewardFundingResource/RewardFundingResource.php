@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardFundingResource;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardFundingResource\Pages\ListRewardFunding;
 use AIArmada\FilamentRewards\Resources\RewardFundingResource\Tables\RewardFundingTable;
@@ -34,7 +35,7 @@ class RewardFundingResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return app(RewardFinanceAdminApi::class)->fundingEntryModelClass();
+        return ModelClassGuard::assertModelClass(app(RewardFinanceAdminApi::class)->fundingEntryModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBanknotes;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardBenefitItemResource;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardBenefitItemResource\Pages\ListRewardBenefitItems;
 use AIArmada\FilamentRewards\Resources\RewardBenefitItemResource\Tables\RewardBenefitItemsTable;
@@ -34,7 +35,7 @@ class RewardBenefitItemResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return app(RewardBenefitAdminApi::class)->benefitItemModelClass();
+        return ModelClassGuard::assertModelClass(app(RewardBenefitAdminApi::class)->benefitItemModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedGift;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardAppealResource;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardAppealResource\Pages\ListRewardAppeals;
 use AIArmada\FilamentRewards\Resources\RewardAppealResource\Pages\ViewRewardAppeal;
@@ -37,7 +38,7 @@ class RewardAppealResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return app(RewardAwardAdminApi::class)->appealModelClass();
+        return ModelClassGuard::assertModelClass(app(RewardAwardAdminApi::class)->appealModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;

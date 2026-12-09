@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardRecoveryResource;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardRecoveryResource\Pages\ListRewardRecoveries;
 use AIArmada\FilamentRewards\Resources\RewardRecoveryResource\Tables\RewardRecoveriesTable;
@@ -34,7 +35,7 @@ class RewardRecoveryResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return app(RewardAwardAdminApi::class)->recoveryModelClass();
+        return ModelClassGuard::assertModelClass(app(RewardAwardAdminApi::class)->recoveryModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedScale;

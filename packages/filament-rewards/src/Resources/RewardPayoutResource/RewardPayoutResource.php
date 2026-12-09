@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardPayoutResource;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardPayoutResource\Pages\ListRewardPayouts;
 use AIArmada\FilamentRewards\Resources\RewardPayoutResource\Tables\RewardPayoutsTable;
@@ -34,7 +35,7 @@ class RewardPayoutResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return app(RewardFinanceAdminApi::class)->payoutRequestModelClass();
+        return ModelClassGuard::assertModelClass(app(RewardFinanceAdminApi::class)->payoutRequestModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCurrencyDollar;

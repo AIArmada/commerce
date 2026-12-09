@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardAwardResource;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardAwardResource\Pages\ListRewardAwards;
 use AIArmada\FilamentRewards\Resources\RewardAwardResource\Pages\ViewRewardAward;
@@ -37,7 +38,7 @@ class RewardAwardResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return app(RewardAwardAdminApi::class)->awardModelClass();
+        return ModelClassGuard::assertModelClass(app(RewardAwardAdminApi::class)->awardModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCheckBadge;

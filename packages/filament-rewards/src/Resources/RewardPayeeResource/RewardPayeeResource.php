@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardPayeeResource;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -37,7 +38,7 @@ class RewardPayeeResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return app(RewardFinanceAdminApi::class)->payeeModelClass();
+        return ModelClassGuard::assertModelClass(app(RewardFinanceAdminApi::class)->payeeModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedIdentification;
