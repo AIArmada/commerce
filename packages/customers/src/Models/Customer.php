@@ -100,6 +100,8 @@ class Customer extends Model implements Auditable, HasMedia
 
     protected static string $ownerScopeConfigKey = 'customers.owner';
 
+    protected $table = 'customers';
+
     protected $fillable = [
         'first_name',
         'last_name',
@@ -139,14 +141,6 @@ class Customer extends Model implements Auditable, HasMedia
         'created' => CustomerCreated::class,
         'updated' => CustomerUpdated::class,
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('customers.database.tables', []);
-        $prefix = config('customers.database.table_prefix', 'customer_');
-
-        return $tables['customers'] ?? $prefix . 'customers';
-    }
 
     public static function normalizeEmail(mixed $email): ?string
     {

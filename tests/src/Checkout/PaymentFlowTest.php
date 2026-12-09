@@ -727,8 +727,6 @@ describe('CreateOrderStep', function (): void {
     });
 
     it('passes customer type and finalized pricing data to the order service', function (): void {
-        config()->set('customers.database.tables.customers', 'customers');
-
         $customer = Customer::create([
             'first_name' => 'Priced',
             'last_name' => 'Customer',

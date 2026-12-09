@@ -57,6 +57,8 @@ class Segment extends Model implements Auditable
 
     protected static string $ownerScopeConfigKey = 'customers.owner';
 
+    protected $table = 'customer_segments';
+
     protected $fillable = [
         'name',
         'slug',
@@ -111,14 +113,6 @@ class Segment extends Model implements Auditable
         return SegmentFactory::new();
     }
 
-    public function getTable(): string
-    {
-        $tables = config('customers.database.tables', []);
-        $prefix = config('customers.database.table_prefix', 'customer_');
-
-        return $tables['segments'] ?? $prefix . 'segments';
-    }
-
     /**
      * Get the customers in this segment.
      *
@@ -126,12 +120,9 @@ class Segment extends Model implements Auditable
      */
     public function customers(): BelongsToMany
     {
-        $tables = config('customers.database.tables', []);
-        $prefix = config('customers.database.table_prefix', 'customer_');
-
         return $this->belongsToMany(
             Customer::class,
-            $tables['segment_customer'] ?? $prefix . 'segment_customer',
+            'customer_segment_customer',
             'segment_id',
             'customer_id'
         )->withTimestamps();

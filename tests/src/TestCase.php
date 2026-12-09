@@ -373,7 +373,6 @@ abstract class TestCase extends Orchestra
         $app['config']->set('docs.database.tables.docs', 'docs');
         // Spatie data config — not merged by provider when config is cached
         $app['config']->set('data.validation_strategy', ValidationStrategy::OnlyRequests->value);
-        $app['config']->set('customers.database.tables.customers', 'customers');
         $app['config']->set('ticketing.defaults.pass_no_prefix', 'PASS-');
         $app['config']->set('ticketing.database.tables.passes', 'ticket_passes');
         $app['config']->set('ticketing.database.tables.pass_holders', 'ticket_pass_holders');

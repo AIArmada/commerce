@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('customers.database.tables.notes', 'customer_notes'), function (Blueprint $table): void {
+        Schema::create('customer_notes', function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');

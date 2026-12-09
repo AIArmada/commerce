@@ -40,6 +40,8 @@ keywords:
 
 - Segmentation supports rule-driven automatic membership and explicit manual assignments. `customers:rebuild-segments` rebuilds all automatic segments; `--segment=uuid` targets a single segment. Count matching customers without hydrating models. `CustomerSegmentChanged` reports membership changes.
 
+- Customer identity, notes, segments, groups and membership pivots use manifest-owned fixed logical tables. Configure physical prefixes only on the Laravel database connection.
+
 ## Decide fast
 - Use when: Customer records, commercial identity linkage, reusable saved addresses, or segmentation.
 - Skip when: Shared person identity (titles/credentials) — see persons; tenant identity — see organizations.
@@ -48,7 +50,7 @@ keywords:
 ## Key surfaces
 - Models: `Customer`, `CustomerGroup`, `CustomerNote`, `Features/Segmentation/Models/Segment` (address records come from `addressing.Address`)
 - Actions/Services: `Features/Segmentation/Actions/AssignCustomerToSegment`, `Features/Identity/Actions/CreateCustomer`, `Features/Identity/Actions/LinkCustomerToPerson`, `Features/Identity/Actions/MergeCustomers`, `Features/Segmentation/Actions/RebuildAllSegments`, `Features/Segmentation/Actions/RemoveCustomerFromSegment`, `Features/Identity/Actions/SetDefaultCustomerAddress`, `Features/Identity/Actions/UpdateCustomerProfile`, `Features/Identity/Services/CustomerResolver`, `Features/Segmentation/Services/SegmentationService`, `Features/Identity/Support/CustomerProfileNormalizer`, `Features/Identity/Actions/SaveCustomerDetails`, `Features/Segmentation/Actions/SaveSegment`, `Features/Segmentation/Actions/ManageCustomerGroupMembership`, `Features/Identity/Services/CustomersPaymentSubjectDriver`
-- Config `customers.php`: `database` (`table_prefix`, and 6 `tables.*` keys: `customers`, `segments`, `segment_customer`, `groups`, `group_members`, `notes`), `features` (`owner.enabled`, `owner.include_global`, `owner.auto_assign_on_create`, `segments.auto_assign`), `integrations.user_model`
+- Config `customers.php`: `owner`, `features.segments.auto_assign`, `integrations.user_model`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

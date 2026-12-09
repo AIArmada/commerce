@@ -49,6 +49,8 @@ class CustomerGroup extends Model implements Auditable
 
     protected static string $ownerScopeConfigKey = 'customers.owner';
 
+    protected $table = 'customer_groups';
+
     protected $fillable = [
         'name',
         'description',
@@ -80,14 +82,6 @@ class CustomerGroup extends Model implements Auditable
         'requires_approval' => true,
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('customers.database.tables', []);
-        $prefix = config('customers.database.table_prefix', 'customer_');
-
-        return $tables['groups'] ?? $prefix . 'groups';
-    }
-
     /**
      * Get the group members.
      *
@@ -97,7 +91,7 @@ class CustomerGroup extends Model implements Auditable
     {
         return $this->belongsToMany(
             Customer::class,
-            config('customers.database.tables.group_members', 'customer_group_members'),
+            'customer_group_members',
             'group_id',
             'customer_id'
         )->withPivot(['role', 'joined_at'])->withTimestamps();

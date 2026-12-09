@@ -10,21 +10,7 @@ The customers package configuration is located in `config/customers.php`.
 
 ### Tables
 
-Configure custom table names:
-
-```php
-'database' => [
-    'table_prefix' => 'customer_',
-    'tables' => [
-        'customers' => 'customers',
-        'segments' => 'customer_segments',
-        'segment_customer' => 'customer_segment_customer',
-        'groups' => 'customer_groups',
-        'group_members' => 'customer_group_members',
-        'notes' => 'customer_notes',
-    ],
-],
-```
+Customers owns the six canonical logical tables `customers`, `customer_segments`, `customer_segment_customer`, `customer_groups`, `customer_group_members` and `customer_notes`. Configure physical prefixes on the Laravel database connection.
 
 ### JSON Column Type
 
@@ -114,19 +100,16 @@ $autoAssignSegments = config('customers.features.segments.auto_assign'); // true
 
 // Check if owner mode is enabled
 $ownerEnabled = \AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled; // true
-
-// Get table name
-$tableName = config('customers.database.tables.customers'); // 'customers'
 ```
 
-### Dynamic Table Resolution
+### Logical table identity
 
-Models automatically resolve table names from config:
+Models declare their canonical logical table names:
 
 ```php
 use AIArmada\Customers\Models\Customer;
 
-$table = (new Customer)->getTable(); // Uses config value
+$table = (new Customer)->getTable(); // customers
 ```
 
 ## Performance Optimization

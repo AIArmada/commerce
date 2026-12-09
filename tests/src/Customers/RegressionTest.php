@@ -663,7 +663,7 @@ describe('slug conflict handling', function (): void {
     it('surfaces a validation exception when a concurrent insert wins the slug race', function (): void {
         $owner = CustomersTestOwner::query()->create(['name' => 'Owner']);
         $slug = 'race-slug-' . uniqid();
-        $table = config('customers.database.tables.segments', 'customer_segments');
+        $table = 'customer_segments';
         $armed = true;
 
         Segment::saving(function (Segment $segment) use (&$armed, $owner, $slug, $table): void {
@@ -1024,4 +1024,20 @@ it('assigns and removes members using persisted owner tuples rather than partial
     app(RemoveCustomerFromSegment::class)->execute($customer, $segment);
 
     expect($customer->segments()->whereKey($segment->getKey())->exists())->toBeFalse();
+});
+
+it('uses canonical customer and segmentation table identities', function (): void {
+    $customer = new \AIArmada\Customers\Models\Customer;
+    $note = new \AIArmada\Customers\Features\Identity\Models\CustomerNote;
+    $segment = new \AIArmada\Customers\Features\Segmentation\Models\Segment;
+    $group = new \AIArmada\Customers\Features\Segmentation\Models\CustomerGroup;
+
+    expect($customer->getTable())->toBe('customers')
+        ->and($note->getTable())->toBe('customer_notes')
+        ->and($segment->getTable())->toBe('customer_segments')
+        ->and($group->getTable())->toBe('customer_groups')
+        ->and($customer->segments()->getTable())->toBe('customer_segment_customer')
+        ->and($customer->groups()->getTable())->toBe('customer_group_members')
+        ->and($segment->customers()->getTable())->toBe('customer_segment_customer')
+        ->and($group->customers()->getTable())->toBe('customer_group_members');
 });

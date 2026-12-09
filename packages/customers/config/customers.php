@@ -4,19 +4,6 @@ declare(strict_types=1);
 
 return [
 
-    'database' => [
-        'table_prefix' => 'customer_',
-        'tables' => [
-            'customers' => 'customers',
-            'segments' => 'customer_segments',
-            'segment_customer' => 'customer_segment_customer',
-            'groups' => 'customer_groups',
-            'group_members' => 'customer_group_members',
-            'notes' => 'customer_notes',
-        ],
-
-    ],
-
     'owner' => [
         'enabled' => env('CUSTOMERS_OWNER_ENABLED'),
         'include_global' => env('CUSTOMERS_OWNER_INCLUDE_GLOBAL'),

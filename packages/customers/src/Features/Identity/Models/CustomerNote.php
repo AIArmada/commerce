@@ -39,6 +39,8 @@ class CustomerNote extends Model
 
     protected static string $ownerScopeConfigKey = 'customers.owner';
 
+    protected $table = 'customer_notes';
+
     protected $fillable = [
         'customer_id',
         'created_by',
@@ -64,14 +66,6 @@ class CustomerNote extends Model
         'is_internal' => true,
         'is_pinned' => false,
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('customers.database.tables', []);
-        $prefix = config('customers.database.table_prefix', 'customer_');
-
-        return $tables['notes'] ?? $prefix . 'notes';
-    }
 
     /**
      * Get the customer this note belongs to.

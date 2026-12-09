@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('customers.database.tables.group_members', 'customer_group_members'), function (Blueprint $table): void {
+        Schema::create('customer_group_members', function (Blueprint $table): void {
             $table->foreignUuid('group_id');
             $table->foreignUuid('customer_id');
 

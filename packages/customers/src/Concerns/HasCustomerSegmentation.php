@@ -21,12 +21,9 @@ trait HasCustomerSegmentation
      */
     public function segments(): BelongsToMany
     {
-        $tables = config('customers.database.tables', []);
-        $prefix = config('customers.database.table_prefix', 'customer_');
-
         return $this->belongsToMany(
             app(SegmentationRelationModels::class)->segment(),
-            $tables['segment_customer'] ?? $prefix . 'segment_customer',
+            'customer_segment_customer',
             'customer_id',
             'segment_id',
         )->withTimestamps();
@@ -39,12 +36,9 @@ trait HasCustomerSegmentation
      */
     public function groups(): BelongsToMany
     {
-        $tables = config('customers.database.tables', []);
-        $prefix = config('customers.database.table_prefix', 'customer_');
-
         return $this->belongsToMany(
             app(SegmentationRelationModels::class)->group(),
-            $tables['group_members'] ?? $prefix . 'group_members',
+            'customer_group_members',
             'customer_id',
             'group_id',
         )->withPivot(['role', 'joined_at'])->withTimestamps();

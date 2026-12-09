@@ -91,7 +91,7 @@ final readonly class RebuildAllSegments
             }
 
             $connection = $segment->getConnection();
-            $pivotTable = config('customers.database.tables.segment_customer', 'customer_segment_customer');
+            $pivotTable = 'customer_segment_customer';
             $matchingQuery = $segment->matchingCustomersQuery()->select('id');
             $total = (clone $matchingQuery)->count();
             $now = CarbonImmutable::now();
