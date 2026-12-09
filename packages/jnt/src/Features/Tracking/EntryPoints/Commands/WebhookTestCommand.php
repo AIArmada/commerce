@@ -9,12 +9,6 @@ use AIArmada\Jnt\Features\Tracking\Support\WebhookService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 
-/**
- * CLI-only diagnostic: posts a signed sample payload to a webhook URL.
- *
- * Never expose this over HTTP; the target URL is operator input and the
- * signed payload must stay inside trusted environments.
- */
 class WebhookTestCommand extends JntCommand
 {
     protected $signature = 'jnt:webhook:test {--url= : Webhook URL to test}';

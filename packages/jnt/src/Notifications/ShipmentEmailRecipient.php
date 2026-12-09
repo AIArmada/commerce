@@ -6,12 +6,6 @@ namespace AIArmada\Jnt\Notifications;
 
 use Illuminate\Notifications\RoutesNotifications;
 
-/**
- * Mail recipient resolved from an order metadata email address.
- *
- * A named class (rather than an anonymous one) so queued shipment
- * notifications can serialize their notifiable.
- */
 final class ShipmentEmailRecipient
 {
     use RoutesNotifications;

@@ -163,9 +163,6 @@ final class JntTrackingEvent extends Model
         return $tables['tracking_events'] ?? $prefix . 'tracking_events';
     }
 
-    /**
-     * Check if this event represents a delivery.
-     */
     public function isDelivered(): bool
     {
         $scanType = ScanTypeCode::tryFrom($this->scan_type_code ?? '');
@@ -173,9 +170,6 @@ final class JntTrackingEvent extends Model
         return $scanType === ScanTypeCode::PARCEL_SIGNED;
     }
 
-    /**
-     * Check if this event represents a pickup/collection.
-     */
     public function isCollected(): bool
     {
         $scanType = ScanTypeCode::tryFrom($this->scan_type_code ?? '');
@@ -183,9 +177,6 @@ final class JntTrackingEvent extends Model
         return $scanType === ScanTypeCode::PARCEL_PICKUP;
     }
 
-    /**
-     * Check if this event represents a problem.
-     */
     public function hasProblem(): bool
     {
         return $this->problem_type !== null;
@@ -195,10 +186,6 @@ final class JntTrackingEvent extends Model
 
     private ?string $normalizedStatusMemoKey = null;
 
-    /**
-     * Get the normalized tracking status (memoized per instance so repeated
-     * icon/color/label resolutions in tables cost one mapping).
-     */
     public function getNormalizedStatus(): TrackingStatus
     {
         $key = implode("\0", [
@@ -227,9 +214,6 @@ final class JntTrackingEvent extends Model
         return $status;
     }
 
-    /**
-     * Get the location string.
-     */
     public function getLocation(): string
     {
         $parts = array_filter([

@@ -6,12 +6,6 @@ namespace AIArmada\Jnt\Exceptions;
 
 use Throwable;
 
-/**
- * Exception thrown when J&T API operations fail.
- *
- * This exception includes additional context about the API call,
- * such as the endpoint, error code, and raw API response.
- */
 final class JntApiException extends JntException
 {
     public function __construct(
@@ -25,9 +19,6 @@ final class JntApiException extends JntException
         parent::__construct($message, $errorCode, $apiResponse, $code, $previous);
     }
 
-    /**
-     * Create exception for failed order creation.
-     */
     public static function orderCreationFailed(string $reason, mixed $response = null): self
     {
         return new self(
@@ -38,9 +29,6 @@ final class JntApiException extends JntException
         );
     }
 
-    /**
-     * Create exception for failed order cancellation.
-     */
     public static function orderCancellationFailed(string $orderId, string $reason, mixed $response = null): self
     {
         return new self(
@@ -51,9 +39,6 @@ final class JntApiException extends JntException
         );
     }
 
-    /**
-     * Create exception for failed tracking query.
-     */
     public static function trackingFailed(string $orderId, mixed $response = null): self
     {
         return new self(
@@ -64,9 +49,6 @@ final class JntApiException extends JntException
         );
     }
 
-    /**
-     * Create exception for failed order query.
-     */
     public static function orderQueryFailed(string $orderId, mixed $response = null): self
     {
         return new self(
@@ -77,9 +59,6 @@ final class JntApiException extends JntException
         );
     }
 
-    /**
-     * Create exception for failed waybill printing.
-     */
     public static function printFailed(string $orderId, string $reason, mixed $response = null): self
     {
         return new self(
@@ -90,9 +69,6 @@ final class JntApiException extends JntException
         );
     }
 
-    /**
-     * Create exception for invalid API response format.
-     */
     public static function invalidApiResponse(string $endpoint, mixed $response): self
     {
         return new self(
@@ -103,9 +79,6 @@ final class JntApiException extends JntException
         );
     }
 
-    /**
-     * Create exception for API rate limiting.
-     */
     public static function rateLimitExceeded(string $endpoint, mixed $response = null): self
     {
         return new self(
@@ -116,9 +89,6 @@ final class JntApiException extends JntException
         );
     }
 
-    /**
-     * Create exception for API authentication failure.
-     */
     public static function authenticationFailed(string $reason, mixed $response = null): self
     {
         return new self(

@@ -34,11 +34,6 @@ use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * J&T Express shipping driver implementation.
- *
- * Integrates J&T Express with the unified shipping abstraction layer.
- */
 class JntShippingDriver implements ShippingDriverInterface
 {
     public function __construct(
@@ -286,7 +281,6 @@ class JntShippingDriver implements ShippingDriverInterface
 
     public function validateAddress(AddressData $address): AddressValidationResult
     {
-        // JNT doesn't provide address validation API
         return new AddressValidationResult(
             valid: true,
             warnings: ['Address validation not available for J&T Express.'],
@@ -298,9 +292,6 @@ class JntShippingDriver implements ShippingDriverInterface
         return in_array(mb_strtoupper($destination->country), ['MY', 'MYS'], true);
     }
 
-    /**
-     * Convert shipping address data to JNT format.
-     */
     protected function convertToJntAddress(AddressData $address, string $type): JntAddressData
     {
         return new JntAddressData(
@@ -331,9 +322,6 @@ class JntShippingDriver implements ShippingDriverInterface
         }, $items);
     }
 
-    /**
-     * Create package info from shipment data.
-     */
     protected function createPackageInfo(ShipmentData $data): PackageInfoData
     {
         return new PackageInfoData(
@@ -344,9 +332,6 @@ class JntShippingDriver implements ShippingDriverInterface
         );
     }
 
-    /**
-     * Map JNT tracking status to normalized shipping status.
-     */
     protected function mapJntStatusToNormalized(JntTrackingStatus $jntStatus): TrackingStatus
     {
         return match ($jntStatus) {

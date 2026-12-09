@@ -8,9 +8,6 @@ use AIArmada\Jnt\Enums\CancellationReason;
 use AIArmada\Jnt\Services\JntExpressService;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Cancel a shipping order via JNT Express.
- */
 final readonly class CancelOrder
 {
     use AsAction;

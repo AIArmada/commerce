@@ -426,7 +426,7 @@ class OrderBuilder
     protected function buildValidationRules(): array
     {
         $rules = [
-            'order_id' => ['required', 'string', 'max:50'], // API limit: txlogisticId max 50 chars
+            'order_id' => ['required', 'string', 'max:50'],
             'sender' => ['required'],
             'receiver' => ['required'],
             'items' => ['required', 'array', 'min:1'],
@@ -472,7 +472,7 @@ class OrderBuilder
         }
 
         if ($this->remark !== null) {
-            $rules['remark'] = ['string', 'max:300']; // API limit: max 300 chars
+            $rules['remark'] = ['string', 'max:300'];
         }
 
         if ($this->insuranceValueMinor !== null) {

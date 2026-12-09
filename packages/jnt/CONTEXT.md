@@ -35,6 +35,16 @@ keywords:
 - If admin UI changes too, audit `filament-jnt`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+## Carrier, webhook and money contracts
+- J&T API limits are validation boundaries: order id (`txlogisticId`) max 50 chars, remark max 300 chars, dimensions 0.01–999.99 cm, weight 1–999,999 g (0.01–999.99 kg), phone numeric 10–15 digits, Malaysian postcode exactly 5 digits. Monetary values range MYR 0.01–999,999.99, represented as 1–99,999,999 integer sen. `JntShippingCalculator` is the single cart integration path; monetary values remain integer minor units from configuration through the generated quote.
+- J&T provides no address-validation API; the shipping driver does not offer address validation.
+- J&T API results are success (1) or client errors (0, `145003xxx`, `999xxx`); there are no explicit server error codes, so server-error checks always return false. Error categories are authentication, validation, data and business logic.
+- Webhooks: only `bizContent` is signed by J&T — discard all unsigned fields before processing. The signature is `base64(md5(content + private key))` (MD5 then Base64, via an overridden signature computation); verify before processing. Webhook and API-sync ingestion hash the same stable tracking-event identity tuple, so either path dedupes rows written by the other through the `event_hash` unique index. Tracking webhooks dispatch the canonical typed event for both known and unknown orders.
+- The webhook test command is a CLI-only diagnostic posting a signed sample payload to an operator-supplied URL; never expose it over HTTP — signed payloads stay inside trusted environments.
+- Spatie webhook config resolves by route name: keep `jnt.webhooks.status` as the route name. Spatie's shipped default config (`process_webhook_job = ''`) hard-fails at boot, so invalid entries are filtered defensively. Credential-bearing services resolve fresh on every `make()` so Octane workers and per-owner credential switching never reuse stale config.
+- Owner tuples inherited from a parent order are assigned inside `creating` listeners, after `HasOwner` validates preset keys; `InheritedOwnerGuard` re-verifies inherited tuples against the ambient owner context so a child cannot silently persist into another owner's scope when auto-assign is disabled.
+- `JntStatusMapper` implements both the shipping `StatusMapperInterface` and the carrier strategy seam for carrier-agnostic status normalization. Shipment notifications use a named mail recipient class (not an anonymous one) so queued notifications can serialize their notifiable.
+
 ## Decide fast
 - Use when: J&T shipping execution.
 - Skip when: Carrier-agnostic abstraction — see shipping.

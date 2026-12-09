@@ -8,14 +8,8 @@ use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfil
 use AIArmada\Jnt\Features\Tracking\Support\WebhookPayload;
 use Illuminate\Http\Request;
 
-/**
- * Profile for determining if J&T webhooks should be processed.
- */
 class JntWebhookProfile extends CommerceWebhookProfile
 {
-    /**
-     * Determine if the request should be processed.
-     */
     public function shouldProcess(Request $request): bool
     {
         $bizContent = $request->input('bizContent');

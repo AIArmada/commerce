@@ -41,9 +41,6 @@ class JntExpressService
         protected ?TrackingPollCache $pollCache = null,
     ) {}
 
-    /**
-     * Option 1: Builder Pattern (for complex orders)
-     */
     public function createOrderBuilder(): OrderBuilder
     {
         return new OrderBuilder($this->getCustomerCode(), $this->getPassword());
@@ -593,9 +590,6 @@ class JntExpressService
         ];
     }
 
-    /**
-     * Lazy load the HTTP client only when needed
-     */
     /**
      * @param  array<string, mixed>  $response
      * @return array<string, mixed>

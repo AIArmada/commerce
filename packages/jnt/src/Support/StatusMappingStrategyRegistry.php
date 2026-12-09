@@ -7,12 +7,6 @@ namespace AIArmada\Jnt\Support;
 use AIArmada\Jnt\Contracts\StatusMappingStrategyInterface;
 use InvalidArgumentException;
 
-/**
- * Registry for carrier status mapping strategies.
- *
- * Carriers register their own strategies, allowing the system
- * to resolve tracking statuses in a carrier-agnostic way.
- */
 final class StatusMappingStrategyRegistry
 {
     /**

@@ -8,15 +8,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use InvalidArgumentException;
 
-/**
- * Verifies owner tuples inherited from a parent order against the ambient
- * owner context.
- *
- * `HasOwner` validates preset owner keys before `creating` listeners run,
- * but inherited tuples are assigned inside those listeners — after the
- * framework check. Without this, an ambient owner plus disabled auto-assign
- * could silently persist a child into another owner's scope.
- */
 final class InheritedOwnerGuard
 {
     public static function assertMatchesContext(?string $ownerType, string | int | null $ownerId, string $model): void

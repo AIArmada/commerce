@@ -7,9 +7,6 @@ namespace AIArmada\Jnt\Features\Waybills\Actions;
 use AIArmada\Jnt\Services\JntExpressService;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Print a waybill via JNT Express.
- */
 final readonly class PrintWaybill
 {
     use AsAction;

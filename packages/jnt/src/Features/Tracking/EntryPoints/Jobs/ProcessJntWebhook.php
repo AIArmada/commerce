@@ -11,11 +11,6 @@ use Illuminate\Support\Str;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Throwable;
 
-/**
- * Process J&T Express webhook events.
- *
- * This job handles incoming J&T tracking updates and dispatches events.
- */
 class ProcessJntWebhook extends CommerceWebhookProcessor
 {
     public int $tries = 1;

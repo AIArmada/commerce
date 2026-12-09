@@ -166,17 +166,11 @@ final class JntOrder extends Model implements Auditable
         return $this->hasMany(JntOrderParcel::class, 'order_id');
     }
 
-    /**
-     * Check if the order has been delivered.
-     */
     public function isDelivered(): bool
     {
         return $this->delivered_at !== null;
     }
 
-    /**
-     * Check if the order has any problems.
-     */
     public function hasProblem(): bool
     {
         return $this->problem_at !== null;
@@ -217,10 +211,6 @@ final class JntOrder extends Model implements Auditable
 
     private ?string $normalizedStatusMemoKey = null;
 
-    /**
-     * Get the normalized tracking status (memoized per instance so repeated
-     * icon/color/label resolutions in tables cost one mapping).
-     */
     public function getNormalizedStatus(): TrackingStatus
     {
         $key = implode("\0", [(string) $this->last_status_code, (string) $this->last_status]);
@@ -244,9 +234,6 @@ final class JntOrder extends Model implements Auditable
         return $status;
     }
 
-    /**
-     * Boot the model and register cascade delete handlers.
-     */
     protected static function booted(): void
     {
         self::deleting(function (JntOrder $order): void {

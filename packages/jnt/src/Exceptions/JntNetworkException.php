@@ -6,12 +6,6 @@ namespace AIArmada\Jnt\Exceptions;
 
 use Throwable;
 
-/**
- * Exception thrown when network/connection errors occur.
- *
- * This exception handles HTTP-level errors such as timeouts,
- * connection failures, and server errors.
- */
 final class JntNetworkException extends JntException
 {
     public function __construct(
@@ -24,9 +18,6 @@ final class JntNetworkException extends JntException
         parent::__construct($message, null, null, $code, $previous);
     }
 
-    /**
-     * Create exception for connection failure.
-     */
     public static function connectionFailed(string $endpoint, Throwable $previous): self
     {
         return new self(
@@ -36,9 +27,6 @@ final class JntNetworkException extends JntException
         );
     }
 
-    /**
-     * Create exception for request timeout.
-     */
     public static function timeout(string $endpoint, int $seconds): self
     {
         return new self(
@@ -47,9 +35,6 @@ final class JntNetworkException extends JntException
         );
     }
 
-    /**
-     * Create exception for server error (5xx).
-     */
     public static function serverError(string $endpoint, int $httpStatus, mixed $response = null): self
     {
         return new self(
@@ -59,9 +44,6 @@ final class JntNetworkException extends JntException
         );
     }
 
-    /**
-     * Create exception for client error (4xx).
-     */
     public static function clientError(string $endpoint, int $httpStatus, mixed $response = null): self
     {
         return new self(
@@ -71,9 +53,6 @@ final class JntNetworkException extends JntException
         );
     }
 
-    /**
-     * Create exception for DNS resolution failure.
-     */
     public static function dnsResolutionFailed(string $host): self
     {
         return new self(
@@ -82,9 +61,6 @@ final class JntNetworkException extends JntException
         );
     }
 
-    /**
-     * Create exception for SSL/TLS errors.
-     */
     public static function sslError(string $endpoint, string $reason): self
     {
         return new self(
@@ -93,9 +69,6 @@ final class JntNetworkException extends JntException
         );
     }
 
-    /**
-     * Create exception for proxy errors.
-     */
     public static function proxyError(string $endpoint, string $reason): self
     {
         return new self(
@@ -104,9 +77,6 @@ final class JntNetworkException extends JntException
         );
     }
 
-    /**
-     * Create exception for too many redirects.
-     */
     public static function tooManyRedirects(string $endpoint, int $count): self
     {
         return new self(

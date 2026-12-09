@@ -22,9 +22,6 @@ final readonly class JntTrackingService implements ReadTrackingStatus, TrackingR
         private JntStatusMapper $statusMapper,
     ) {}
 
-    /**
-     * Get the normalized tracking status for a tracking detail
-     */
     public function getNormalizedStatus(TrackingDetailData $detail): TrackingStatus
     {
         return $this->statusMapper->resolve(
@@ -35,9 +32,6 @@ final readonly class JntTrackingService implements ReadTrackingStatus, TrackingR
         );
     }
 
-    /**
-     * Get the current normalized status from tracking data
-     */
     public function getCurrentStatus(TrackingData $trackingData): TrackingStatus
     {
         if (count($trackingData->details) === 0) {
@@ -116,9 +110,6 @@ final readonly class JntTrackingService implements ReadTrackingStatus, TrackingR
         }
     }
 
-    /**
-     * Format location from tracking detail
-     */
     private function formatLocation(TrackingDetailData $detail): ?string
     {
         $parts = array_filter([

@@ -47,18 +47,8 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Spatie\WebhookClient\WebhookClientServiceProvider;
 
-/**
- * J&T Express Service Provider
- *
- * Bootstraps the J&T Express package for Laravel integration using Spatie's package tools.
- * Handles service registration, configuration publishing, command registration,
- * webhook setup, and configuration validation.
- */
 class JntServiceProvider extends PackageServiceProvider
 {
-    /**
-     * Configure the package.
-     */
     public function configurePackage(Package $package): void
     {
         $package
@@ -76,9 +66,6 @@ class JntServiceProvider extends PackageServiceProvider
             ]);
     }
 
-    /**
-     * Register package services.
-     */
     public function registeringPackage(): void
     {
         $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
@@ -111,9 +98,6 @@ class JntServiceProvider extends PackageServiceProvider
         $this->app->register(WebhookClientServiceProvider::class);
     }
 
-    /**
-     * Bootstrap package services.
-     */
     public function bootingPackage(): void
     {
         foreach (array_keys(FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__)['features']) as $name) {
@@ -157,11 +141,6 @@ class JntServiceProvider extends PackageServiceProvider
             return;
         }
 
-        /**
-         * Spatie binds the active WebhookConfig by reading the current route name.
-         * We keep the route name `jnt.webhooks.status`, so the Spatie webhook config
-         * entry must use that name to resolve correctly.
-         */
         $configName = 'jnt.webhooks.status';
 
         $configs = config('webhook-client.configs', []);
@@ -170,9 +149,6 @@ class JntServiceProvider extends PackageServiceProvider
             $configs = [];
         }
 
-        // Spatie ships an invalid default config (`process_webhook_job` = '') which will
-        // hard-fail when the WebhookClient service provider boots. Filter out invalid
-        // configs defensively.
         $configs = array_values(array_filter($configs, static function (mixed $existingConfig): bool {
             if (! is_array($existingConfig)) {
                 return false;
@@ -208,13 +184,8 @@ class JntServiceProvider extends PackageServiceProvider
         ]);
     }
 
-    /**
-     * Register package services in the container.
-     */
     protected function registerServices(): void
     {
-        // Credential-bearing services resolve fresh on every make() so Octane
-        // workers and per-owner credential switching never reuse stale config.
         $this->app->bind(CarrierTransportFactory::class, HttpCarrierTransportFactory::class);
         $this->app->bind(JntExpressService::class, function (Application $app): JntExpressService {
             $config = $app->make('config')->get('jnt');
@@ -256,9 +227,6 @@ class JntServiceProvider extends PackageServiceProvider
         $this->app->bind(WaybillWriter::class, LocalWaybillWriter::class);
     }
 
-    /**
-     * Register Cart/Shipping optional integrations.
-     */
     protected function registerOptionalIntegrations(): void
     {
         if (class_exists('AIArmada\\Cart\\CartManager')) {
@@ -294,9 +262,6 @@ class JntServiceProvider extends PackageServiceProvider
             ->register(JntShippingCalculator::class);
     }
 
-    /**
-     * Register JNT as a shipping driver if shipping package is available.
-     */
     protected function registerShippingDriver(): void
     {
         if (! class_exists(ShippingManager::class)) {
@@ -309,9 +274,6 @@ class JntServiceProvider extends PackageServiceProvider
         $shippingManager->extend('jnt', fn (Application $app): JntShippingDriver => $app->make(JntShippingDriver::class));
     }
 
-    /**
-     * Register event listeners for status change notifications.
-     */
     protected function registerEventListeners(): void
     {
         if (! config('jnt.notifications.enabled', true)) {

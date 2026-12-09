@@ -7,13 +7,6 @@ namespace AIArmada\Jnt\Support;
 use AIArmada\Jnt\Data\TypeTransformer;
 use InvalidArgumentException;
 
-/**
- * Field Name Converter
- *
- * Converts developer-friendly field names to J&T Express API format.
- * This converter ensures consistency across all package operations by mapping
- * clean, intuitive property names to J&T's specific API field requirements.
- */
 class FieldNameConverter
 {
     /**

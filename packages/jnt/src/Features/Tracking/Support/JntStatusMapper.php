@@ -10,13 +10,6 @@ use AIArmada\Jnt\Enums\ScanTypeCode;
 use AIArmada\Shipping\Contracts\StatusMapperInterface;
 use AIArmada\Shipping\Data\TrackingStatus as NormalizedTrackingStatus;
 
-/**
- * Maps J&T Express scan type codes to normalized tracking statuses.
- *
- * Implements both StatusMapperInterface (shipping package) and
- * StatusMappingStrategyInterface (carrier-strategy seam) for
- * carrier-agnostic tracking status normalization.
- */
 class JntStatusMapper implements StatusMapperInterface, StatusMappingStrategyInterface
 {
     public function getCarrierCode(): string
@@ -24,11 +17,6 @@ class JntStatusMapper implements StatusMapperInterface, StatusMappingStrategyInt
         return 'jnt';
     }
 
-    /**
-     * Map carrier-specific event code to normalized status.
-     *
-     * Required by StatusMapperInterface.
-     */
     public function map(string $carrierEventCode): NormalizedTrackingStatus
     {
         $scanType = ScanTypeCode::tryFrom($carrierEventCode);
@@ -40,9 +28,6 @@ class JntStatusMapper implements StatusMapperInterface, StatusMappingStrategyInt
         return $this->mapScanTypeToNormalized($scanType);
     }
 
-    /**
-     * Map ScanTypeCode enum to TrackingStatus.
-     */
     public function fromScanType(ScanTypeCode $scanType): TrackingStatus
     {
         return match ($scanType) {
@@ -78,9 +63,6 @@ class JntStatusMapper implements StatusMapperInterface, StatusMappingStrategyInt
         };
     }
 
-    /**
-     * Map scan type code string to TrackingStatus.
-     */
     public function fromCode(string $scanTypeCode): TrackingStatus
     {
         $scanType = ScanTypeCode::tryFrom($scanTypeCode);
@@ -149,9 +131,6 @@ class JntStatusMapper implements StatusMapperInterface, StatusMappingStrategyInt
         };
     }
 
-    /**
-     * Get the best TrackingStatus from multiple possible inputs.
-     */
     public function resolve(?string $scanTypeCode = null, ?string $statusDescription = null): TrackingStatus
     {
         if ($scanTypeCode !== null) {
@@ -169,9 +148,6 @@ class JntStatusMapper implements StatusMapperInterface, StatusMappingStrategyInt
         return TrackingStatus::Pending;
     }
 
-    /**
-     * Map ScanTypeCode to normalized shipping package TrackingStatus.
-     */
     protected function mapScanTypeToNormalized(ScanTypeCode $scanType): NormalizedTrackingStatus
     {
         return match ($scanType) {

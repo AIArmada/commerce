@@ -8,9 +8,6 @@ use AIArmada\Jnt\Data\TrackingData;
 use AIArmada\Jnt\Services\JntExpressService;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Track a parcel via JNT Express.
- */
 final readonly class TrackParcel
 {
     use AsAction;
@@ -19,9 +16,6 @@ final readonly class TrackParcel
         private JntExpressService $jntService,
     ) {}
 
-    /**
-     * Track a parcel by order ID or tracking number.
-     */
     public function handle(?string $orderId = null, ?string $trackingNumber = null): TrackingData
     {
         return $this->jntService->trackParcel($orderId, $trackingNumber);

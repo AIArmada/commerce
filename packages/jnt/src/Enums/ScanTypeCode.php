@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Enums;
 
-/**
- * Scan type codes representing different tracking statuses
- *
- * Based on official J&T Express API documentation
- */
 enum ScanTypeCode: string
 {
     case PICKED_UP_FROM_CARGO = '400';
@@ -38,17 +33,11 @@ enum ScanTypeCode: string
     case CROSSBORDER_DISPOSE = '305';
     case COLLECTED_ALT = '306';
 
-    /**
-     * Create from string value with validation
-     */
     public static function fromValue(string $value): ?self
     {
         return self::tryFrom($value);
     }
 
-    /**
-     * Get human-readable description of the scan type
-     */
     public function getDescription(): string
     {
         return match ($this) {
@@ -77,41 +66,26 @@ enum ScanTypeCode: string
         };
     }
 
-    /**
-     * Check if this scan type represents a terminal/final state
-     */
     public function isTerminalState(): bool
     {
         return in_array($this->value, ['200', '201', '300', '301', '302', '303', '304', '305', '306'], true);
     }
 
-    /**
-     * Check if this scan type represents successful delivery
-     */
     public function isSuccessfulDelivery(): bool
     {
         return $this === self::PARCEL_SIGNED;
     }
 
-    /**
-     * Check if this scan type represents a problem
-     */
     public function isProblem(): bool
     {
         return $this === self::PROBLEMATIC_SCANNING || $this->isTerminalState();
     }
 
-    /**
-     * Check if this scan type is related to returns
-     */
     public function isReturn(): bool
     {
         return $this === self::RETURN_SCAN || $this === self::RETURN_SIGN;
     }
 
-    /**
-     * Check if this scan type is related to customs
-     */
     public function isCustoms(): bool
     {
         return in_array($this, [
@@ -121,9 +95,6 @@ enum ScanTypeCode: string
         ], true);
     }
 
-    /**
-     * Get the category of this scan type
-     */
     public function getCategory(): string
     {
         return match (true) {

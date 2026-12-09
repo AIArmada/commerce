@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Enums;
 
-/**
- * J&T Express API Error Codes
- *
- * Comprehensive error code mapping from official J&T Express API documentation.
- * Error codes are categorized into: Authentication, Validation, Data, and Business Logic.
- */
 enum ErrorCode: int
 {
     case SUCCESS = 1;
@@ -100,9 +94,6 @@ enum ErrorCode: int
         ];
     }
 
-    /**
-     * Get human-readable error message
-     */
     public function getMessage(): string
     {
         return match ($this) {
@@ -127,9 +118,6 @@ enum ErrorCode: int
         };
     }
 
-    /**
-     * Get detailed description for troubleshooting
-     */
     public function getDescription(): string
     {
         return match ($this) {
@@ -154,9 +142,6 @@ enum ErrorCode: int
         };
     }
 
-    /**
-     * Check if error is retryable (transient error)
-     */
     public function isRetryable(): bool
     {
         return match ($this) {
@@ -167,9 +152,6 @@ enum ErrorCode: int
         };
     }
 
-    /**
-     * Check if error is a client error (4xx equivalent)
-     */
     public function isClientError(): bool
     {
         return match ($this) {
@@ -190,20 +172,11 @@ enum ErrorCode: int
         };
     }
 
-    /**
-     * Check if error is a server error (5xx equivalent)
-     *
-     * Currently, J&T API does not return explicit server errors.
-     * All errors are either success (1) or client errors (0, 145003xxx, 999xxx).
-     */
     public function isServerError(): bool
     {
-        return false; // J&T API does not have explicit server error codes
+        return false;
     }
 
-    /**
-     * Get error category
-     */
     public function getCategory(): string
     {
         return match ($this) {
@@ -225,17 +198,11 @@ enum ErrorCode: int
         };
     }
 
-    /**
-     * Check if this is a success code
-     */
     public function isSuccess(): bool
     {
         return $this === self::SUCCESS;
     }
 
-    /**
-     * Check if this is a failure code
-     */
     public function isFailure(): bool
     {
         return $this !== self::SUCCESS;

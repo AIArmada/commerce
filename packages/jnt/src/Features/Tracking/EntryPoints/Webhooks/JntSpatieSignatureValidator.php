@@ -65,7 +65,6 @@ final class JntSpatieSignatureValidator extends CommerceSignatureValidator
 
     protected function getHashAlgorithm(): string
     {
-        // Not used because computeSignature is overridden for J&T MD5 + Base64 signing.
         return 'md5';
     }
 }

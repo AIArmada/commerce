@@ -119,25 +119,16 @@ final class JntWebhookLog extends Model
         return 'webhook_calls';
     }
 
-    /**
-     * Check if the webhook has been processed.
-     */
     public function isProcessed(): bool
     {
         return $this->processing_status === self::STATUS_PROCESSED;
     }
 
-    /**
-     * Check if the webhook processing failed.
-     */
     public function isFailed(): bool
     {
         return $this->processing_status === self::STATUS_FAILED;
     }
 
-    /**
-     * Check if the webhook is pending processing.
-     */
     public function isPending(): bool
     {
         return $this->processing_status === self::STATUS_PENDING;

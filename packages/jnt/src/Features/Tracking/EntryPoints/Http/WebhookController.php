@@ -16,17 +16,8 @@ use Spatie\WebhookClient\WebhookProcessor;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
-/**
- * Controller for handling J&T Express webhook requests.
- *
- * This controller processes incoming webhook notifications from J&T Express
- * regarding tracking status updates.
- */
 class WebhookController
 {
-    /**
-     * Create a new webhook controller instance.
-     */
     public function __construct(
         protected WebhookService $webhookService
     ) {}
@@ -48,7 +39,6 @@ class WebhookController
 
             $request->query->replace([]);
             $content = $request->input('bizContent');
-            // Only bizContent is signed by J&T; discard all unsigned fields.
             $request->replace(['bizContent' => $content]);
             $maxBytes = max(1, (int) config('jnt.webhooks.max_biz_content_bytes', 1048576));
 

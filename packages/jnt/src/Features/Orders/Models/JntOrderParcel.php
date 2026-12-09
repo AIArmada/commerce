@@ -108,9 +108,6 @@ final class JntOrderParcel extends Model implements Auditable
         return $this->belongsTo(JntOrder::class, 'order_id');
     }
 
-    /**
-     * Get the volume (length * width * height) in cubic centimeters.
-     */
     public function getVolume(): ?float
     {
         if ($this->length === null || $this->width === null || $this->height === null) {

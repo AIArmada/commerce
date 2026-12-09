@@ -32,9 +32,6 @@ final class OrderProblemNotification extends Notification implements ShouldQueue
             : ['mail'];
     }
 
-    /**
-     * Get the mail representation of the notification.
-     */
     public function toMail(object $notifiable): MailMessage
     {
         $message = (new MailMessage)

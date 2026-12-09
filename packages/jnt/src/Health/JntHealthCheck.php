@@ -10,21 +10,12 @@ use AIArmada\Jnt\Exceptions\JntConfigurationException;
 use Spatie\Health\Checks\Result;
 use Throwable;
 
-/**
- * Health check for J&T Express API.
- */
 class JntHealthCheck extends CommerceHealthCheck
 {
     public ?string $name = 'J&T Express API';
 
-    /**
-     * Timeout in seconds.
-     */
     protected int $timeout = 15;
 
-    /**
-     * Set the timeout.
-     */
     public function timeout(int $seconds): self
     {
         $this->timeout = $seconds;
@@ -32,9 +23,6 @@ class JntHealthCheck extends CommerceHealthCheck
         return $this;
     }
 
-    /**
-     * Perform the health check.
-     */
     protected function performCheck(): Result
     {
         $apiAccount = (string) config('jnt.api_account', '');

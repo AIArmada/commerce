@@ -110,17 +110,11 @@ final class JntOrderItem extends Model implements Auditable
         return $this->belongsTo(JntOrder::class, 'order_id');
     }
 
-    /**
-     * Get the weight in kilograms.
-     */
     public function getWeightInKilograms(): float
     {
         return $this->weight_grams / 1000;
     }
 
-    /**
-     * Get the total price for this item.
-     */
     public function getTotalPriceMinor(): int
     {
         return $this->unit_price_minor * $this->quantity;

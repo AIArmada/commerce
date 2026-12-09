@@ -143,9 +143,6 @@ final readonly class ProcessTrackingWebhook
         };
     }
 
-    /**
-     * Dispatch the canonical typed tracking event for both known and unknown orders.
-     */
     private function dispatchTrackingEvent(TrackingData $trackingData): void
     {
         TrackingUpdatedEvent::dispatch($trackingData);

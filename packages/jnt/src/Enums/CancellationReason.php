@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Enums;
 
-/**
- * J&T Express Order Cancellation Reasons
- *
- * Predefined cancellation reasons for order cancellation.
- * These provide standardized reasons that help with tracking and analytics.
- */
 enum CancellationReason: string
 {
     case CUSTOMER_REQUEST = 'customer_request';
@@ -100,9 +94,6 @@ enum CancellationReason: string
         return self::tryFrom(mb_strtolower($reason));
     }
 
-    /**
-     * Get human-readable description
-     */
     public function getDescription(): string
     {
         return match ($this) {
@@ -128,11 +119,6 @@ enum CancellationReason: string
         };
     }
 
-    /**
-     * Check if cancellation requires customer contact
-     *
-     * Some cancellation reasons should trigger customer notification or contact.
-     */
     public function requiresCustomerContact(): bool
     {
         return match ($this) {
@@ -148,11 +134,6 @@ enum CancellationReason: string
         };
     }
 
-    /**
-     * Check if cancellation is merchant's responsibility
-     *
-     * Determines if the merchant should take action to prevent future occurrences.
-     */
     public function isMerchantResponsibility(): bool
     {
         return match ($this) {
@@ -165,9 +146,6 @@ enum CancellationReason: string
         };
     }
 
-    /**
-     * Check if cancellation is customer's responsibility
-     */
     public function isCustomerResponsibility(): bool
     {
         return match ($this) {
@@ -180,9 +158,6 @@ enum CancellationReason: string
         };
     }
 
-    /**
-     * Check if cancellation is due to delivery issues
-     */
     public function isDeliveryIssue(): bool
     {
         return match ($this) {
@@ -193,9 +168,6 @@ enum CancellationReason: string
         };
     }
 
-    /**
-     * Check if cancellation is due to payment issues
-     */
     public function isPaymentIssue(): bool
     {
         return match ($this) {
@@ -205,9 +177,6 @@ enum CancellationReason: string
         };
     }
 
-    /**
-     * Get category of cancellation reason
-     */
     public function getCategory(): string
     {
         return match ($this) {

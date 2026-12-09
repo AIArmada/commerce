@@ -29,9 +29,6 @@ final readonly class NotifyShipmentStatusChanged
         private TrackingReader $trackingService
     ) {}
 
-    /**
-     * Handle the event.
-     */
     public function execute(JntOrderStatusChanged $event): void
     {
         if (! config('jnt.notifications.enabled', true) || $event->currentStatus === TrackingStatus::Pending) {
@@ -77,9 +74,6 @@ final readonly class NotifyShipmentStatusChanged
         });
     }
 
-    /**
-     * Resolve the notifiable entity from the order.
-     */
     private function resolveNotifiable(NotificationOrder $order, ?object $owner): ?object
     {
 
@@ -107,9 +101,6 @@ final readonly class NotifyShipmentStatusChanged
         return new ShipmentEmailRecipient($email);
     }
 
-    /**
-     * Create the appropriate notification based on status change.
-     */
     private function createNotification(JntOrderStatusChanged $event, NotificationOrder $order): OrderShippedNotification | OrderDeliveredNotification | OrderProblemNotification | null
     {
         $trackingData = $this->getTrackingData($order);
@@ -143,9 +134,6 @@ final readonly class NotifyShipmentStatusChanged
         };
     }
 
-    /**
-     * Get tracking data for the order.
-     */
     private function getTrackingData(NotificationOrder $order): ?TrackingData
     {
         try {
@@ -169,9 +157,6 @@ final readonly class NotifyShipmentStatusChanged
         }
     }
 
-    /**
-     * Get estimated delivery date for the order.
-     */
     private function getEstimatedDelivery(): string
     {
         $days = config('jnt.shipping.default_estimated_days', 3);

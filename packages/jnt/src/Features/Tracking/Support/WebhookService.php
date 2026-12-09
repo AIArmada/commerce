@@ -14,13 +14,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
-/**
- * Service for handling J&T Express webhooks.
- *
- * Provides signature verification, webhook parsing, and response generation
- * for J&T Express webhook payloads. All webhook requests must be verified
- * before processing to ensure they originate from J&T Express.
- */
 class WebhookService
 {
     /**
@@ -73,7 +66,6 @@ class WebhookService
             throw JntConfigurationException::missingPrivateKey();
         }
 
-        // J&T's signature algorithm: base64(md5(content + key))
         return base64_encode(md5($bizContent . $this->privateKey, true));
     }
 

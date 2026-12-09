@@ -35,9 +35,6 @@ final readonly class SyncOrderTracking
         private ReadTrackingStatus $trackingStatus,
     ) {}
 
-    /**
-     * Sync tracking events to the database for a JntOrder
-     */
     public function syncOrderTracking(JntOrder $order): JntOrder
     {
         if (JntOrder::ownerScopeConfig()->enabled) {

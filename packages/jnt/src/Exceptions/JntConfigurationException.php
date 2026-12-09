@@ -6,12 +6,6 @@ namespace AIArmada\Jnt\Exceptions;
 
 use Throwable;
 
-/**
- * Exception thrown when J&T package configuration is invalid or missing.
- *
- * This exception helps identify configuration issues during setup
- * or runtime operations.
- */
 final class JntConfigurationException extends JntException
 {
     public function __construct(
@@ -23,9 +17,6 @@ final class JntConfigurationException extends JntException
         parent::__construct($message, null, null, $code, $previous);
     }
 
-    /**
-     * Create exception for missing private key.
-     */
     public static function missingPrivateKey(): self
     {
         return new self(
@@ -34,9 +25,6 @@ final class JntConfigurationException extends JntException
         );
     }
 
-    /**
-     * Create exception for invalid private key format.
-     */
     public static function invalidPrivateKey(): self
     {
         return new self(
@@ -45,9 +33,6 @@ final class JntConfigurationException extends JntException
         );
     }
 
-    /**
-     * Create exception for missing public key.
-     */
     public static function missingPublicKey(): self
     {
         return new self(
@@ -56,9 +41,6 @@ final class JntConfigurationException extends JntException
         );
     }
 
-    /**
-     * Create exception for invalid public key format.
-     */
     public static function invalidPublicKey(): self
     {
         return new self(
@@ -67,9 +49,6 @@ final class JntConfigurationException extends JntException
         );
     }
 
-    /**
-     * Create exception for missing API account.
-     */
     public static function missingApiAccount(): self
     {
         return new self(
@@ -94,9 +73,6 @@ final class JntConfigurationException extends JntException
         );
     }
 
-    /**
-     * Create exception for missing webhook URL.
-     */
     public static function missingWebhookUrl(): self
     {
         return new self(
@@ -105,9 +81,6 @@ final class JntConfigurationException extends JntException
         );
     }
 
-    /**
-     * Create exception for invalid configuration value.
-     */
     public static function invalidValue(string $configKey, string $reason): self
     {
         return new self(
@@ -116,9 +89,6 @@ final class JntConfigurationException extends JntException
         );
     }
 
-    /**
-     * Create exception for missing configuration key.
-     */
     public static function missingKey(string $configKey): self
     {
         return new self(
@@ -127,9 +97,6 @@ final class JntConfigurationException extends JntException
         );
     }
 
-    /**
-     * Create exception for invalid environment.
-     */
     public static function invalidEnvironment(string $environment): self
     {
         return new self(

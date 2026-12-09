@@ -11,9 +11,6 @@ use AIArmada\Jnt\Data\PackageInfoData;
 use AIArmada\Jnt\Services\JntExpressService;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Create a shipping order via JNT Express.
- */
 final readonly class CreateOrder
 {
     use AsAction;

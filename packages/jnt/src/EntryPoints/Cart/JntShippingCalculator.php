@@ -17,12 +17,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-/**
- * Calculates J&T Express shipping rates and exposes them as cart conditions.
- *
- * This is the single cart integration path for J&T. Monetary values remain
- * integer minor units from configuration through the generated quote.
- */
 final class JntShippingCalculator implements ConditionProviderInterface
 {
     private const string CONDITION_TYPE = 'shipping';
@@ -62,9 +56,6 @@ final class JntShippingCalculator implements ConditionProviderInterface
         ];
     }
 
-    /**
-     * Get total weight of all cart items in grams.
-     */
     public function getCartWeight(Cart $cart): int
     {
         $totalWeight = 0;
@@ -180,9 +171,6 @@ final class JntShippingCalculator implements ConditionProviderInterface
         return self::PRIORITY;
     }
 
-    /**
-     * Get the origin (sender) address from configuration.
-     */
     private function getOriginAddress(): ?AddressData
     {
         $origin = config('jnt.shipping.origin');

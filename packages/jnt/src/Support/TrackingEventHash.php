@@ -7,13 +7,6 @@ namespace AIArmada\Jnt\Support;
 use Carbon\CarbonImmutable;
 use Throwable;
 
-/**
- * Canonical identity hash for tracking events.
- *
- * Both ingestion paths (carrier webhooks and API syncs) hash the same
- * stable identity tuple so either path dedupes rows written by the other
- * through the `event_hash` unique index.
- */
 final class TrackingEventHash
 {
     public static function forIdentity(
