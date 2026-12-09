@@ -161,3 +161,24 @@ it('rejects a queued browser revision after the host regrants consent', function
     $this->postJson('/api/signals/collect/browser-event', $payload + ['consent_revision' => hash('sha256', 'signals-browser-revision:' . hash('sha256', $new))])->assertAccepted();
     expect($property->events()->count())->toBe(1);
 });
+
+it('removes previously collected identity linkage and attribution when consent is narrowed', function (): void {
+    $property = consentProperty('consent-downgrade');
+    $manage = app(ManageSignalConsent::class);
+    $token = $manage->grant($property->id, 'subject', ['analytics', 'identity_linkage', 'marketing'], CarbonImmutable::now()->addDay());
+    $ingest = app(IngestSignalEvent::class);
+    $payload = ['event_name' => 'custom.downgrade', 'external_id' => 'customer-1', 'anonymous_id' => 'visitor-1', 'session_identifier' => 'session-1', 'utm_source' => 'campaign', 'email' => 'private@example.test'];
+    $before = $ingest->handle($property, $payload + ['consent_token' => $token], true);
+    expect($before->source)->toBe('campaign')
+        ->and($property->identities()->firstOrFail()->external_id)->toBe('customer-1');
+
+    $new = $manage->grant($property->id, 'subject', ['analytics'], CarbonImmutable::now()->addDay());
+    expect($before->fresh()->source)->toBeNull()
+        ->and($property->identities()->firstOrFail()->email)->toBeNull()
+        ->and($property->identities()->firstOrFail()->external_id)->toBeNull()
+        ->and($property->sessions()->firstOrFail()->utm_source)->toBeNull();
+
+    $after = $ingest->handle($property, $payload + ['consent_token' => $new], true);
+    expect($after->source)->toBeNull()
+        ->and($property->identities()->firstOrFail()->external_id)->toBeNull();
+});

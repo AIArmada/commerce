@@ -7,13 +7,15 @@
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\DetachDeletedTelemetry",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent"
     ],
     "table:signal_identities": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\IdentifySignalIdentity",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent"
     ],
     "table:signal_sessions": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ResolveSession",

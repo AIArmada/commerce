@@ -466,7 +466,8 @@ it('serves a lightweight tracker script', function (): void {
         ->and($response->getContent())->toContain('/collect/pageview')
         ->and($response->getContent())->toContain('URLSearchParams')
         ->and($response->getContent())->toContain("utm_source: marketing ? params.get('utm_source') : null")
-        ->and($response->getContent())->toContain('data-write-key');
+        ->and($response->getContent())->toContain('script.dataset.writeKey')
+        ->and($response->getContent())->toContain('data.consent_revision = consentRevision');
 });
 
 it('uses the configured tracker filename when deriving the pageview endpoint', function (): void {

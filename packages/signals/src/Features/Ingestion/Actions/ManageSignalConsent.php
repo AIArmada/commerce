@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
@@ -75,7 +77,28 @@ final readonly class ManageSignalConsent
                 ->where('subject_hash', $hash)
                 ->lockForUpdate()->first() ?? new SignalConsent;
 
-            if ($consent->exists && ($status !== 'granted' || array_diff($consent->purposes, $purposes) !== [])) {
+            if ($consent->exists && ! in_array('identity_linkage', $purposes, true)) {
+                SignalIdentity::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
+                    ->where('consent_id', $consent->id)->update([
+                        'external_id' => null, 'email' => null, 'traits' => null,
+                        'auth_user_type' => null, 'auth_user_id' => null,
+                    ]);
+            }
+
+            if ($consent->exists && ! in_array('marketing', $purposes, true)) {
+                SignalSession::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
+                    ->where('consent_id', $consent->id)->update([
+                        'referrer' => null, 'utm_source' => null, 'utm_medium' => null,
+                        'utm_campaign' => null, 'utm_content' => null, 'utm_term' => null,
+                    ]);
+                SignalEvent::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
+                    ->where('consent_id', $consent->id)->update([
+                        'referrer' => null, 'source' => null, 'medium' => null,
+                        'campaign' => null, 'content' => null, 'term' => null,
+                    ]);
+            }
+
+            if ($consent->exists && ! in_array('precise_location', $purposes, true)) {
                 SignalSession::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
                     ->where('consent_id', $consent->id)->update([
                         'latitude' => null, 'longitude' => null, 'accuracy_meters' => null,
