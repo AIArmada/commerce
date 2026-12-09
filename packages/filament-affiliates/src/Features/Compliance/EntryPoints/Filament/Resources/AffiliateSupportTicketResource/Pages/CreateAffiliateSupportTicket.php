@@ -6,7 +6,6 @@ namespace AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\R
 
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Support\Api\SupportTicketApi;
-use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateSupportTicketResource;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -48,13 +47,16 @@ final class CreateAffiliateSupportTicket extends CreateRecord
             status: (string) $data['status'],
         );
 
-        return AffiliateSupportTicket::query()->findOrFail($id);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($id);
     }
 
     private function resolveOwnedAffiliateId(string $affiliateId): string
     {
         try {
-            app(AffiliateAccessGuard::class)->assertCanWrite($affiliateId, spl_object_id((new AffiliateSupportTicket)->getConnection()));
+            $model = AffiliateSupportTicketResource::getModel();
+            app(AffiliateAccessGuard::class)->assertCanWrite($affiliateId, spl_object_id((new $model)->getConnection()));
 
             return $affiliateId;
         } catch (AuthorizationException | InvalidArgumentException | RuntimeException) {

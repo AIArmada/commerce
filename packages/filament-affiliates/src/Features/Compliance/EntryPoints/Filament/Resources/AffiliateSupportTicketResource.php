@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources;
 
-use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
+use AIArmada\Affiliates\Features\Support\Api\SupportTicketApi;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateSupportTicketResource\Pages\CreateAffiliateSupportTicket;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateSupportTicketResource\Pages\EditAffiliateSupportTicket;
@@ -32,7 +32,13 @@ use UnitEnum;
 
 final class AffiliateSupportTicketResource extends Resource
 {
-    protected static ?string $model = AffiliateSupportTicket::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(SupportTicketApi::class)->supportTicketModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources;
 
 use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentApi;
-use AIArmada\Affiliates\Features\Tax\Models\AffiliateTaxDocument;
+use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentStatus;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateTaxDocumentResource\Pages\ListAffiliateTaxDocuments;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateTaxDocumentResource\Pages\ViewAffiliateTaxDocument;
@@ -26,7 +26,13 @@ use UnitEnum;
 
 final class AffiliateTaxDocumentResource extends Resource
 {
-    protected static ?string $model = AffiliateTaxDocument::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TaxDocumentApi::class)->taxDocumentModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -120,14 +126,14 @@ final class AffiliateTaxDocumentResource extends Resource
                     ->label('Mark Sent')
                     ->icon('heroicon-o-paper-airplane')
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->visible(fn (AffiliateTaxDocument $record): bool => $record->isGenerated())
-                    ->action(fn (AffiliateTaxDocument $record) => app(TaxDocumentApi::class)->markSent((string) $record->getKey())),
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === TaxDocumentStatus::Generated)
+                    ->action(fn (Model $record) => app(TaxDocumentApi::class)->markSent((string) $record->getKey())),
                 Action::make('regenerate')
                     ->label('Regenerate')
                     ->icon('heroicon-o-arrow-path')
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->visible(fn (AffiliateTaxDocument $record): bool => ! $record->isSent())
-                    ->action(fn (AffiliateTaxDocument $record) => app(TaxDocumentApi::class)->regenerate((string) $record->getKey())),
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') !== TaxDocumentStatus::Sent)
+                    ->action(fn (Model $record) => app(TaxDocumentApi::class)->regenerate((string) $record->getKey())),
             ]);
     }
 

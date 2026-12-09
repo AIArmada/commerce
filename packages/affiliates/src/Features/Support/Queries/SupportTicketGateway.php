@@ -8,10 +8,22 @@ use AIArmada\Affiliates\Features\Support\Actions\OpenSupportTicket;
 use AIArmada\Affiliates\Features\Support\Actions\ReplyToSupportTicket;
 use AIArmada\Affiliates\Features\Support\Actions\UpdateSupportTicket;
 use AIArmada\Affiliates\Features\Support\Api\SupportTicketApi;
+use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportMessage;
+use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
 
 final readonly class SupportTicketGateway implements SupportTicketApi
 {
     public function __construct(private OpenSupportTicket $openTicket, private ReplyToSupportTicket $reply, private UpdateSupportTicket $updateTicket, private SupportTicketQuery $query) {}
+
+    public function supportTicketModelClass(): string
+    {
+        return AffiliateSupportTicket::class;
+    }
+
+    public function supportMessageModelClass(): string
+    {
+        return AffiliateSupportMessage::class;
+    }
 
     public function open(string $affiliateId, string $subject, string $category, string $priority, ?string $message = null, string $status = 'open'): string
     {

@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateSupportTicketResource\RelationManagers;
 
 use AIArmada\Affiliates\Features\Support\Api\SupportTicketApi;
-use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportMessage;
-use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Textarea;
@@ -15,6 +13,8 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 
 final class MessagesRelationManager extends RelationManager
@@ -53,21 +53,32 @@ final class MessagesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->using(function (array $data): AffiliateSupportMessage {
+                    ->using(function (array $data): Model {
                         $ticket = $this->getOwnerRecord();
                         $staffId = auth()->id();
 
-                        if (! $ticket instanceof AffiliateSupportTicket || $staffId === null) {
+                        if ($staffId === null) {
                             throw new AuthorizationException;
                         }
 
                         Gate::authorize('update', $ticket);
                         $messageId = app(SupportTicketApi::class)->replyAsStaff((string) $ticket->getKey(), (string) $staffId, (string) $data['message']);
 
-                        return AffiliateSupportMessage::query()->findOrFail($messageId);
+                        return $this->relatedRecord($messageId);
                     }),
             ])
             ->actions([])
             ->bulkActions([]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 }

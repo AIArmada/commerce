@@ -6,6 +6,10 @@ namespace AIArmada\Affiliates\Features\Support\Api;
 
 interface SupportTicketApi
 {
+    public function supportTicketModelClass(): string;
+
+    public function supportMessageModelClass(): string;
+
     public function open(string $affiliateId, string $subject, string $category, string $priority, ?string $message = null, string $status = 'open'): string;
 
     public function replyAsAffiliate(string $affiliateId, string $ticketId, string $message): bool;

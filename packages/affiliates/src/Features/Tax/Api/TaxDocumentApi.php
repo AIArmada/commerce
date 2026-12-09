@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Tax\Api;
 
 interface TaxDocumentApi
 {
+    public function taxDocumentModelClass(): string;
+
     public function generateForAffiliate(string $affiliateId, int $year): ?TaxDocumentRecord;
 
     /** @return list<TaxDocumentRecord> */

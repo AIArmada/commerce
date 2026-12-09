@@ -16,6 +16,11 @@ final readonly class TaxDocumentGateway implements TaxDocumentApi
 {
     public function __construct(private AnnualPayoutReader $payouts, private TaxDocumentQuery $documents, private GenerateTaxDocument $generate, private MarkTaxDocumentSent $markSent) {}
 
+    public function taxDocumentModelClass(): string
+    {
+        return AffiliateTaxDocument::class;
+    }
+
     public function generateForAffiliate(string $affiliateId, int $year): ?TaxDocumentRecord
     {
         return $this->generate->execute($affiliateId, $year);
