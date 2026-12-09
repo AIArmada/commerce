@@ -7,8 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         $tableName = (string) config('signals.database.tables.events', 'signal_events');
@@ -54,7 +53,7 @@ return new class extends Migration
 
         $grammar = DB::connection()->getQueryGrammar();
         $table = $grammar->wrapTable($tableName);
-        $suffix = substr(hash('sha256', $tableName), 0, 12);
+        $suffix = mb_substr(hash('sha256', $tableName), 0, 12);
         DB::statement('CREATE INDEX ' . $grammar->wrap('signals_event_received_brin_' . $suffix) . ' ON ' . $table . ' USING BRIN (created_at)');
         DB::statement('CREATE INDEX ' . $grammar->wrap('signals_event_properties_gin_' . $suffix) . ' ON ' . $table . ' USING GIN (properties jsonb_path_ops)');
     }
