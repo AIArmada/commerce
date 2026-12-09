@@ -40,8 +40,14 @@ final readonly class DomainLifecycleSignalRecorder
                 return null;
             }
 
-            $ownerType = $ownerSource->getAttribute('owner_type');
-            $ownerId = $ownerSource->getAttribute('owner_id');
+            $attributes = $ownerSource->getAttributes();
+
+            if (! array_key_exists('owner_type', $attributes) || ! array_key_exists('owner_id', $attributes)) {
+                return null;
+            }
+
+            $ownerType = $attributes['owner_type'];
+            $ownerId = $attributes['owner_id'];
             $id = $this->support->stringValue($subject->getKey());
             $at = $this->support->requiredModelTimestamp($subject, [$timestamp]);
         } elseif ($kind === 'payment') {
