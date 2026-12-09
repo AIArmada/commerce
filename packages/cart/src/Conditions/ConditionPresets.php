@@ -10,24 +10,6 @@ use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Services\BuiltInRulesFactory;
 
-/**
- * Pre-built condition presets for common cart scenarios.
- *
- * These presets provide ready-to-use CartCondition instances without
- * needing to understand the complex builder/targeting system.
- *
- * @example
- * ```php
- * // Simple usage - free shipping over RM100
- * $cart->condition(ConditionPresets::freeShippingOver(10000));
- *
- * // Percentage discount with minimum cart value
- * $cart->condition(ConditionPresets::percentageDiscountWithMinimum(10, 5000));
- *
- * // Time-limited sale
- * $cart->condition(ConditionPresets::flashSaleDiscount(20, '2024-01-01', '2024-01-02'));
- * ```
- */
 final class ConditionPresets
 {
     /** @var RulesFactoryInterface<Cart, CartItem>|null */

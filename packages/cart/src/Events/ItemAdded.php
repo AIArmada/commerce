@@ -13,26 +13,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when an item is added to the cart.
- *
- * This event is dispatched whenever a new item is added to the cart or when
- * an existing item's quantity is increased.
- *
- * @example
- * ```php
- * ItemAdded::dispatch($item, $cart);
- *
- * // Listen for item additions
- * Event::listen(ItemAdded::class, function (ItemAdded $event) {
- *     logger('Item added to cart', [
- *         'item_id' => $event->item->id,
- *         'quantity' => $event->item->quantity,
- *         'cart_identifier' => $event->cart->getIdentifier(),
- *     ]);
- * });
- * ```
- */
 final class ItemAdded implements CartEventInterface
 {
     use Dispatchable;
@@ -68,9 +48,6 @@ final class ItemAdded implements CartEventInterface
         return $this->cart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cart->getId();

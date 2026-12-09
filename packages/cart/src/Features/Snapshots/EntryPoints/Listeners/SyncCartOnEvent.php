@@ -17,20 +17,6 @@ use AIArmada\Cart\Events\ItemUpdated;
 use AIArmada\Cart\Runtime\CartOwnerIdentity;
 use AIArmada\Cart\Runtime\CartSnapshotSyncInterface;
 
-/**
- * Unified listener that syncs normalized cart snapshot whenever cart state changes.
- *
- * This listener handles all cart events that require database synchronization:
- * - Cart lifecycle: CartCreated, CartCleared (sync empty state), CartDestroyed (delete normalized)
- * - Item operations: ItemAdded, ItemUpdated, ItemRemoved
- * - Cart conditions: CartConditionAdded, CartConditionRemoved
- * - Item conditions: ItemConditionAdded, ItemConditionRemoved
- *
- * Strategy:
- * - CartDestroyed: Cart deleted → delete normalized cart (source is gone)
- * - All other events (including CartCleared): Cart exists → sync normalized cart (mirror the state)
- *   - CartCleared means cart exists with empty state → normalized cart should reflect this truth
- */
 final class SyncCartOnEvent
 {
     public function __construct(private CartSnapshotSyncInterface $syncManager) {}

@@ -12,14 +12,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event dispatched when metadata is added to the cart
- *
- * This event is fired whenever metadata is stored in the cart,
- * useful for tracking custom data changes and triggering related logic.
- *
- * @since 2.0.0
- */
 final class MetadataAdded implements CartEventInterface
 {
     use Dispatchable;
@@ -57,9 +49,6 @@ final class MetadataAdded implements CartEventInterface
         return $this->cart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cart->getId();

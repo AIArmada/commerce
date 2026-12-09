@@ -12,22 +12,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when a new cart is created.
- *
- * This event is dispatched whenever a cart instance is created for the first time,
- * typically when a user first interacts with the shopping cart functionality.
- *
- * @example
- * ```php
- * CartCreated::dispatch($cart);
- *
- * // Listen for cart creation
- * Event::listen(CartCreated::class, function (CartCreated $event) {
- *     logger('New cart created', ['session_id' => $event->cart->getSessionId()]);
- * });
- * ```
- */
 final class CartCreated implements CartEventInterface
 {
     use Dispatchable;
@@ -61,9 +45,6 @@ final class CartCreated implements CartEventInterface
         return $this->cart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cart->getId();

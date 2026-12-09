@@ -7,29 +7,17 @@ namespace AIArmada\Cart\Events\Concerns;
 use DateTimeImmutable;
 use Illuminate\Support\Str;
 
-/**
- * Trait providing common functionality for cart events implementing CartEventInterface.
- *
- * Use this trait in cart event classes to satisfy the CartEventInterface contract
- * with sensible defaults and common implementation patterns.
- */
 trait HasCartEventData
 {
     private string $eventId;
 
     private DateTimeImmutable $occurredAt;
 
-    /**
-     * Get a unique identifier for this event occurrence.
-     */
     public function getEventId(): string
     {
         return $this->eventId ?? (string) Str::uuid();
     }
 
-    /**
-     * Get the timestamp when the event occurred.
-     */
     public function getOccurredAt(): DateTimeImmutable
     {
         return $this->occurredAt ?? new DateTimeImmutable;
@@ -68,9 +56,6 @@ trait HasCartEventData
     /** @return array<string, mixed> */
     abstract public function toArray(): array;
 
-    /**
-     * Initialize event data. Call this in the event constructor.
-     */
     protected function initializeEventData(): void
     {
         $this->eventId = (string) Str::uuid();

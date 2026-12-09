@@ -8,14 +8,6 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Testing\Fakes\EventFake;
 
-/**
- * Trait for safely dispatching cart events.
- *
- * This trait provides transactional-aware event dispatching. When a database
- * transaction is active, events are queued and dispatched only after the
- * transaction commits successfully. This prevents event listeners from seeing
- * inconsistent state if a transaction is rolled back.
- */
 trait DispatchesEvents
 {
     /**

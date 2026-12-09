@@ -38,12 +38,6 @@ final class SyncNormalizedCartJob implements OwnerScopedJob, ShouldBeUnique, Sho
         );
     }
 
-    /**
-     * Coalesce the per-mutation dispatches: at most one pending sync per cart.
-     *
-     * The job re-resolves the cart fresh at execution time, so a coalesced job
-     * always syncs the latest state and can never stale-overwrite a snapshot.
-     */
     public function uniqueId(): string
     {
         return implode('|', [

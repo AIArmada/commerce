@@ -6,10 +6,6 @@ namespace AIArmada\Cart\Conditions;
 
 final class ItemConditionApplication
 {
-    /**
-     * Allocate remainder minor units to the earliest units. Disjoint ranges
-     * partition the exact line subtotal without floating-point arithmetic.
-     */
     public static function subtotalForQuantity(int $subtotal, int $totalQuantity, int $selectedQuantity, int $offset = 0): int
     {
         if ($totalQuantity <= 0 || $selectedQuantity <= 0 || $offset >= $totalQuantity) {

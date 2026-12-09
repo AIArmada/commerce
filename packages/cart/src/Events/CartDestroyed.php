@@ -11,26 +11,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when a cart is completely destroyed and removed from storage.
- *
- * This event is dispatched when a cart is permanently deleted from storage.
- * Unlike CartCleared which empties the cart but keeps the structure,
- * CartDestroyed indicates the cart entity itself has been removed.
- *
- * @example
- * ```php
- * CartDestroyed::dispatch($identifier, $instance, $cartId, $owner_type, $owner_id);
- *
- * // Listen for cart destruction
- * Event::listen(CartDestroyed::class, function (CartDestroyed $event) {
- *     logger('Cart destroyed', [
- *         'identifier' => $event->identifier,
- *         'instance' => $event->instance
- *     ]);
- * });
- * ```
- */
 final class CartDestroyed implements CartEventInterface
 {
     use Dispatchable;
@@ -72,9 +52,6 @@ final class CartDestroyed implements CartEventInterface
         return $this->instance;
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cartId;

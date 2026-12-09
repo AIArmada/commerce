@@ -38,9 +38,6 @@ final class CartConflictException extends CartException
         $this->conflictedData = $conflictedData;
     }
 
-    /**
-     * Get the cart instance that caused the conflict
-     */
     public function getConflictedCart(): ?Cart
     {
         return $this->conflictedCart;
@@ -56,33 +53,21 @@ final class CartConflictException extends CartException
         return $this->conflictedData;
     }
 
-    /**
-     * Get the version that was attempted
-     */
     public function getAttemptedVersion(): int
     {
         return $this->attemptedVersion;
     }
 
-    /**
-     * Get the current version in storage
-     */
     public function getCurrentVersion(): int
     {
         return $this->currentVersion;
     }
 
-    /**
-     * Get version difference
-     */
     public function getVersionDifference(): int
     {
         return $this->currentVersion - $this->attemptedVersion;
     }
 
-    /**
-     * Check if this is a minor conflict (1 version behind)
-     */
     public function isMinorConflict(): bool
     {
         return $this->getVersionDifference() === 1;

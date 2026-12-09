@@ -13,15 +13,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event dispatched when a condition is removed from the cart level
- *
- * This event is fired whenever a condition (discount, tax, fee, etc.)
- * is removed from the entire cart. Useful for tracking promotional code removals,
- * analytics, and triggering related business logic.
- *
- * @since 2.0.0
- */
 final class CartConditionRemoved implements CartEventInterface
 {
     use Dispatchable;
@@ -59,9 +50,6 @@ final class CartConditionRemoved implements CartEventInterface
         return $this->cart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cart->getId();

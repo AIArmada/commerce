@@ -9,19 +9,8 @@ use Illuminate\Session\SessionManager;
 use RuntimeException;
 use Throwable;
 
-/**
- * Resolves cart identifiers with one rule set shared by the cart manager and
- * the migration helpers: explicit scalar user keys are preserved byte-for-byte,
- * authenticated users are never truncated or replaced by a guest session, and
- * missing identifiers fail clearly instead of silently degrading to another
- * identity.
- */
 final class CartIdentifierResolver
 {
-    /**
-     * Resolve the ambient cart identifier: explicit custom identifier, then the
-     * authenticated user ID, then the session ID. Throws when none is available.
-     */
     public function resolve(?string $customIdentifier = null): string
     {
         if ($customIdentifier !== null) {
@@ -45,10 +34,6 @@ final class CartIdentifierResolver
         );
     }
 
-    /**
-     * Resolve the authenticated user ID as a string without numeric coercion.
-     * Throws when the guard is authenticated but exposes no usable ID.
-     */
     public function resolveAuthenticatedUserId(): ?string
     {
         if (! $this->isAuthenticated()) {
@@ -66,9 +51,6 @@ final class CartIdentifierResolver
         return $identifier;
     }
 
-    /**
-     * Resolve the current session ID, or null when no session is available.
-     */
     public function resolveSessionId(): ?string
     {
         try {
@@ -91,9 +73,6 @@ final class CartIdentifierResolver
         }
     }
 
-    /**
-     * Guard ID as a string, or null when the guard exposes no scalar key.
-     */
     private function guardId(): ?string
     {
         try {

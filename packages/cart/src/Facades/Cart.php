@@ -91,9 +91,6 @@ final class Cart extends Facade
         return $instance->$method(...$args);
     }
 
-    /**
-     * Get the registered name of the component.
-     */
     protected static function getFacadeAccessor(): string
     {
         return 'cart';

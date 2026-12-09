@@ -26,9 +26,6 @@ trait AttributeTrait
         );
     }
 
-    /**
-     * Add an attribute
-     */
     public function addAttribute(string $key, mixed $value): static
     {
         $attributes = $this->attributes->toArray();
@@ -37,9 +34,6 @@ trait AttributeTrait
         return $this->setAttributes($attributes);
     }
 
-    /**
-     * Remove an attribute
-     */
     public function removeAttribute(string $key): static
     {
         $attributes = $this->attributes->toArray();
@@ -48,25 +42,16 @@ trait AttributeTrait
         return $this->setAttributes($attributes);
     }
 
-    /**
-     * Get attribute value
-     */
     public function getAttribute(string $key, mixed $default = null): mixed
     {
         return $this->attributes->get($key, $default);
     }
 
-    /**
-     * Check if attribute exists
-     */
     public function hasAttribute(string $key): bool
     {
         return $this->attributes->has($key);
     }
 
-    /**
-     * Set item name
-     */
     public function setName(string $name): static
     {
         $name = mb_trim($name);
@@ -85,9 +70,6 @@ trait AttributeTrait
         );
     }
 
-    /**
-     * Set item price (value will be converted to integer cents).
-     */
     public function setPrice(float | int | string $price): static
     {
         $normalizedPrice = $this->normalizeToInt($price);

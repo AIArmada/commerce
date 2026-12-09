@@ -13,15 +13,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event dispatched when a condition is added to a specific cart item
- *
- * This event is fired whenever a new condition (discount, tax, fee, etc.)
- * is added to a specific item in the cart. Useful for tracking item-level
- * promotions, analytics, and triggering related business logic.
- *
- * @since 2.0.0
- */
 final class ItemConditionAdded implements CartEventInterface
 {
     use Dispatchable;
@@ -59,9 +50,6 @@ final class ItemConditionAdded implements CartEventInterface
         return $this->cart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cart->getId();

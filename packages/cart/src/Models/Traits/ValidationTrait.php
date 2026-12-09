@@ -11,9 +11,6 @@ use JsonException;
 
 trait ValidationTrait
 {
-    /**
-     * Validate cart item properties
-     */
     private function validateCartItem(): void
     {
         $limits = CartLimits::fromConfig();

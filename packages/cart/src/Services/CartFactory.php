@@ -25,12 +25,6 @@ final class CartFactory
         private readonly ?ConditionPipelineFactory $pipelineFactory = null,
     ) {}
 
-    /**
-     * Clone the factory with a different storage while keeping every collaborator.
-     *
-     * Used by the ambient cart manager to build one cart per owner partition
-     * without losing the registered condition providers and handlers.
-     */
     public function withStorage(StorageInterface $storage): self
     {
         return new self(

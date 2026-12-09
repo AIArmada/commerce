@@ -7,40 +7,6 @@ namespace AIArmada\Cart\Services;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Models\CartItem;
 
-/**
- * Convenience presets for common rule definitions.
- *
- * Delegates to BuiltInRulesFactory as the canonical rule source.
- *
- * @see BuiltInRulesFactory
- */
-
-/**
- * Pre-built rule presets for common cart validation scenarios.
- *
- * These presets provide ready-to-use rule closures without needing
- * to understand the BuiltInRulesFactory or rule creation details.
- *
- * Rules are returned as arrays of callables that can be passed directly
- * to CartCondition or used with dynamic conditions.
- *
- * @example
- * ```php
- * // Create condition with minimum cart value rule
- * $cart->registerDynamicCondition(
- *     condition: ConditionPresets::percentageDiscount(10),
- *     ruleFactoryKey: null,
- *     metadata: [],
- *     rules: RulePresets::minimumCartValue(5000)
- * );
- *
- * // Combine multiple rules
- * $rules = array_merge(
- *     RulePresets::minimumCartValue(5000),
- *     RulePresets::requireWeekend()
- * );
- * ```
- */
 final class RulePresets
 {
     private static ?BuiltInRulesFactory $factory = null;

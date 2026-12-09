@@ -6,9 +6,6 @@ namespace AIArmada\Cart\Models\Traits;
 
 trait SerializationTrait
 {
-    /**
-     * Convert to string representation
-     */
     public function __toString(): string
     {
         return sprintf(
@@ -20,13 +17,6 @@ trait SerializationTrait
         );
     }
 
-    /**
-     * Convert to array
-     *
-     * Note: Subtotal is intentionally NOT included here because it's a calculated value
-     * that should be computed on-the-fly, not stored in the database.
-     * Use getSubtotal() method to get the calculated subtotal when needed.
-     */
     public function toArray(): array
     {
         return [
@@ -40,9 +30,6 @@ trait SerializationTrait
         ];
     }
 
-    /**
-     * Convert to JSON
-     */
     public function toJson($options = 0): string
     {
         $json = json_encode($this->jsonSerialize(), $options);

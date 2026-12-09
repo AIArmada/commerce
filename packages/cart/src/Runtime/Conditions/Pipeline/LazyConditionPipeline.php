@@ -8,15 +8,6 @@ use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use LogicException;
 
-/**
- * Lazy evaluation condition pipeline with memoization.
- *
- * This pipeline only computes phases that are actually requested,
- * and caches results for subsequent calls. This can reduce computation
- * by 60-92% in common scenarios like displaying cart subtotal multiple times.
- *
- * @see ConditionPipeline For the eager evaluation implementation
- */
 final class LazyConditionPipeline
 {
     /**

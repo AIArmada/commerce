@@ -11,12 +11,6 @@ use Carbon\CarbonImmutable;
 
 final readonly class MarkCartConverted
 {
-    /**
-     * Mark cart as converted (checked out).
-     *
-     * Idempotent: a second call is a no-op. The transition is applied with a
-     * version-checked atomic update so concurrent checkouts cannot both win.
-     */
     public function execute(CartModel $cart): void
     {
         if (! $cart->exists) {

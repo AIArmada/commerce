@@ -13,26 +13,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when an item is removed from the cart.
- *
- * This event is dispatched whenever an item is completely removed from the cart
- * or when an item's quantity is reduced to zero.
- *
- * @example
- * ```php
- * ItemRemoved::dispatch($item, $cart);
- *
- * // Listen for item removals
- * Event::listen(ItemRemoved::class, function (ItemRemoved $event) {
- *     logger('Item removed from cart', [
- *         'item_id' => $event->item->id,
- *         'quantity' => $event->item->quantity,
- *         'cart_identifier' => $event->cart->getIdentifier(),
- *     ]);
- * });
- * ```
- */
 final class ItemRemoved implements CartEventInterface
 {
     use Dispatchable;
@@ -68,9 +48,6 @@ final class ItemRemoved implements CartEventInterface
         return $this->cart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cart->getId();

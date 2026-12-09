@@ -12,27 +12,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when two carts are merged together.
- *
- * This event is dispatched during cart migration, typically when a guest cart
- * is merged with a user's existing cart upon authentication.
- *
- * @example
- * ```php
- * CartMerged::dispatch($targetCart, $sourceCart, $mergedItems, 'add_quantities', true);
- *
- * // Listen for cart merges
- * Event::listen(CartMerged::class, function (CartMerged $event) {
- *     logger('Carts merged', [
- *         'target_identifier' => $event->targetCart->getIdentifier(),
- *         'source_identifier' => $event->sourceCart->getIdentifier(),
- *         'items_merged' => $event->totalItemsMerged,
- *         'had_conflicts' => $event->hadConflicts,
- *     ]);
- * });
- * ```
- */
 final class CartMerged implements CartEventInterface
 {
     use Dispatchable;
@@ -78,9 +57,6 @@ final class CartMerged implements CartEventInterface
         return $this->targetCart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->targetCart->getId();

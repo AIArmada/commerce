@@ -13,26 +13,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when an item in the cart is updated.
- *
- * This event is dispatched whenever an existing item's properties (such as quantity,
- * price, or attributes) are modified without removing or adding the item.
- *
- * @example
- * ```php
- * ItemUpdated::dispatch($item, $cart);
- *
- * // Listen for item updates
- * Event::listen(ItemUpdated::class, function (ItemUpdated $event) {
- *     logger('Item updated in cart', [
- *         'item_id' => $event->item->id,
- *         'quantity' => $event->item->quantity,
- *         'cart_identifier' => $event->cart->getIdentifier(),
- *     ]);
- * });
- * ```
- */
 final class ItemUpdated implements CartEventInterface
 {
     use Dispatchable;
@@ -68,9 +48,6 @@ final class ItemUpdated implements CartEventInterface
         return $this->cart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cart->getId();

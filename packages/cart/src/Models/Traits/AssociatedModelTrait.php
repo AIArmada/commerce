@@ -6,9 +6,6 @@ namespace AIArmada\Cart\Models\Traits;
 
 trait AssociatedModelTrait
 {
-    /**
-     * Check if item is associated with a model
-     */
     public function isAssociatedWith(string $modelClass): bool
     {
         if (is_string($this->associatedModel)) {
@@ -21,9 +18,6 @@ trait AssociatedModelTrait
         return false;
     }
 
-    /**
-     * Get associated model instance
-     */
     public function getAssociatedModel(): object | string | null
     {
         return $this->associatedModel;

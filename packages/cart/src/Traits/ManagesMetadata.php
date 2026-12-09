@@ -11,9 +11,6 @@ use AIArmada\Cart\Events\MetadataRemoved;
 
 trait ManagesMetadata
 {
-    /**
-     * Store metadata for the cart
-     */
     public function setMetadata(string $key, mixed $value): static
     {
         $this->storage->putMetadata($this->getIdentifier(), $this->instance(), $key, $value);
@@ -23,9 +20,6 @@ trait ManagesMetadata
         return $this;
     }
 
-    /**
-     * Retrieve metadata from the cart
-     */
     public function getMetadata(string $key, mixed $default = null): mixed
     {
         return $this->storage->getMetadata($this->getIdentifier(), $this->instance(), $key) ?? $default;
@@ -41,17 +35,11 @@ trait ManagesMetadata
         return $this->storage->getAllMetadata($this->getIdentifier(), $this->instance());
     }
 
-    /**
-     * Check if metadata key exists
-     */
     public function hasMetadata(string $key): bool
     {
         return $this->storage->getMetadata($this->getIdentifier(), $this->instance(), $key) !== null;
     }
 
-    /**
-     * Remove metadata by setting it to null
-     */
     public function removeMetadata(string $key): static
     {
         $this->storage->putMetadata($this->getIdentifier(), $this->instance(), $key, null);
@@ -79,9 +67,6 @@ trait ManagesMetadata
         return $this;
     }
 
-    /**
-     * Clear all metadata from the cart
-     */
     public function clearMetadata(): static
     {
         $this->storage->clearMetadata($this->getIdentifier(), $this->instance());

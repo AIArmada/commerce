@@ -32,11 +32,6 @@ class CartMigrationService
         $this->identifierResolver = $identifierResolver ?? app(CartIdentifierResolver::class);
     }
 
-    /**
-     * Resolve an identifier from an explicit scalar user key, an explicit guest
-     * session, or the shared current-context resolution. UUID keys are preserved
-     * byte-for-byte; empty values never silently fall through to another identity.
-     */
     public function getIdentifier(string | int | null $userId = null, ?string $sessionId = null): string
     {
         if ($userId !== null && (string) $userId !== '') {

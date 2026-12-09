@@ -9,13 +9,6 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use InvalidArgumentException;
 
-/**
- * Cart-specific money presentation and decimal-to-minor-unit conversion.
- *
- * Cart values are always stored and calculated as integer minor units. This
- * class is the single boundary for cart currency defaults, formatting, and
- * conversion of human-entered decimal values.
- */
 final class CartMoney
 {
     public static function currency(?string $currency = null): string

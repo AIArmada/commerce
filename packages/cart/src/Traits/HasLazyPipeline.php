@@ -8,21 +8,12 @@ use AIArmada\Cart\Runtime\Conditions\Pipeline\ConditionPipelineContext;
 use AIArmada\Cart\Runtime\Conditions\Pipeline\ConditionPipelineResult;
 use AIArmada\Cart\Runtime\Conditions\Pipeline\LazyConditionPipeline;
 
-/**
- * Provides lazy evaluation and memoization for condition pipeline calculations.
- *
- * This trait optimizes cart total calculations by caching results and only
- * recomputing when the cart state changes (items added/removed, conditions changed).
- */
 trait HasLazyPipeline
 {
     private ?LazyConditionPipeline $lazyPipeline = null;
 
     private bool $lazyPipelineEnabled = true;
 
-    /**
-     * Enable or disable lazy pipeline evaluation.
-     */
     public function withLazyPipeline(bool $enabled = true): static
     {
         $this->lazyPipelineEnabled = $enabled;
@@ -34,27 +25,16 @@ trait HasLazyPipeline
         return $this;
     }
 
-    /**
-     * Disable lazy pipeline (use standard evaluation).
-     */
     public function withoutLazyPipeline(): static
     {
         return $this->withLazyPipeline(false);
     }
 
-    /**
-     * Check if lazy pipeline is enabled.
-     */
     public function isLazyPipelineEnabled(): bool
     {
         return $this->lazyPipelineEnabled && config('cart.performance.lazy_pipeline', true);
     }
 
-    /**
-     * Invalidate the lazy pipeline cache.
-     *
-     * Call this when cart state changes (items, conditions, etc.)
-     */
     public function invalidatePipelineCache(): void
     {
         if ($this->lazyPipeline !== null) {
@@ -82,11 +62,6 @@ trait HasLazyPipeline
         return $this->lazyPipeline->getCacheStats();
     }
 
-    /**
-     * Get or create lazy pipeline instance.
-     *
-     * This ensures dynamic conditions are evaluated before building the pipeline context.
-     */
     protected function getLazyPipeline(): LazyConditionPipeline
     {
         if ($this->lazyPipeline === null || ! $this->lazyPipeline->isCached()) {
@@ -104,9 +79,6 @@ trait HasLazyPipeline
         return $this->lazyPipeline;
     }
 
-    /**
-     * Evaluate pipeline with lazy caching if enabled.
-     */
     protected function evaluatePipelineWithCaching(): ConditionPipelineResult
     {
         if (! $this->isLazyPipelineEnabled()) {
@@ -116,9 +88,6 @@ trait HasLazyPipeline
         return $this->getLazyPipeline()->getFullResult();
     }
 
-    /**
-     * Get subtotal using lazy pipeline if enabled.
-     */
     protected function getSubtotalWithLazyPipeline(): int
     {
         if (! $this->isLazyPipelineEnabled()) {
@@ -130,9 +99,6 @@ trait HasLazyPipeline
         return $this->getLazyPipeline()->getSubtotal();
     }
 
-    /**
-     * Get total using lazy pipeline if enabled.
-     */
     protected function getTotalWithLazyPipeline(): int
     {
         if (! $this->isLazyPipelineEnabled()) {

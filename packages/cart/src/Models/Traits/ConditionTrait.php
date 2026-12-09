@@ -10,9 +10,6 @@ use Illuminate\Support\Collection;
 
 trait ConditionTrait
 {
-    /**
-     * Add condition to item
-     */
     public function addCondition(CartCondition $condition): static
     {
         $conditions = $this->conditions->toArray();
@@ -29,9 +26,6 @@ trait ConditionTrait
         );
     }
 
-    /**
-     * Remove condition from item
-     */
     public function removeCondition(string $name): static
     {
         $conditions = $this->conditions->toArray();
@@ -48,9 +42,6 @@ trait ConditionTrait
         );
     }
 
-    /**
-     * Clear all conditions
-     */
     public function clearConditions(): static
     {
         return new static(
@@ -64,41 +55,26 @@ trait ConditionTrait
         );
     }
 
-    /**
-     * Check if item has specific condition
-     */
     public function hasCondition(string $name): bool
     {
         return $this->conditions->has($name);
     }
 
-    /**
-     * Check if item has any conditions
-     */
     public function hasConditions(): bool
     {
         return $this->conditions->isNotEmpty();
     }
 
-    /**
-     * Get condition by name
-     */
     public function getCondition(string $name): ?CartCondition
     {
         return $this->conditions->get($name);
     }
 
-    /**
-     * Get all conditions
-     */
     public function getConditions(): CartConditionCollection
     {
         return $this->conditions;
     }
 
-    /**
-     * Normalize conditions to CartConditionCollection
-     */
     /**
      * @param  array<string, CartCondition|array<string, mixed>>|Collection  $conditions
      */

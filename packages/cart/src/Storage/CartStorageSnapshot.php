@@ -4,14 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Storage;
 
-/**
- * Complete cart content read together with the revision it was read at.
- *
- * This is the single coherent read boundary for cart read/modify/write
- * cycles. The revision returned with the content must be passed back to the
- * replacing write so a stale replacement is rejected instead of silently
- * overwriting a concurrent mutation.
- */
 final readonly class CartStorageSnapshot
 {
     /**

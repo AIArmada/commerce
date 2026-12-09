@@ -11,9 +11,6 @@ use Illuminate\Contracts\Container\Container;
 
 final class HandleUserLogin
 {
-    /**
-     * Maximum guest-cart instances migrated on a single login.
-     */
     private const MAX_LOGIN_INSTANCES = 25;
 
     public function __construct(

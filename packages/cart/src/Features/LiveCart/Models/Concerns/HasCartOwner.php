@@ -12,13 +12,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
 use InvalidArgumentException;
 
-/**
- * Standard owner scoping for cart models.
- *
- * - Uses commerce-support HasOwner columns: owner_type / owner_id
- * - When cart.owner.enabled=true, scopeForOwner() resolves owner via OwnerContext
- * - When enabled and no owner context exists, reads and writes are blocked (fail-fast)
- */
 trait HasCartOwner
 {
     use HasOwner {

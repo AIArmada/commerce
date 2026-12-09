@@ -12,14 +12,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event dispatched when multiple metadata entries are added to the cart in batch
- *
- * This event is fired whenever multiple metadata entries are stored at once,
- * useful for tracking bulk data changes and triggering related logic.
- *
- * @since 2.0.0
- */
 final class MetadataBatchAdded implements CartEventInterface
 {
     use Dispatchable;
@@ -52,9 +44,6 @@ final class MetadataBatchAdded implements CartEventInterface
         return $this->cart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cart->getId();

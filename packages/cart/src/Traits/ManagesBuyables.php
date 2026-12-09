@@ -23,14 +23,6 @@ use AIArmada\CommerceSupport\Support\PurchaseContext;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Adds canonical catalog buyables to the cart with accumulated validation.
- *
- * Cart itself never depends on a catalog package. A buyable supplies its own
- * identity, currency, quantity rules, stock, and normalized shipping/tax
- * attributes. An optional {@see BuyablePriceResolver} supplies the same
- * pricing policy used by checkout.
- */
 trait ManagesBuyables
 {
     /**

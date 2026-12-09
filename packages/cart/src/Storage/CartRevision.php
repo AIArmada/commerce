@@ -6,17 +6,6 @@ namespace AIArmada\Cart\Storage;
 
 use InvalidArgumentException;
 
-/**
- * Identifies the exact stored cart revision a replacement was computed from.
- *
- * A revision pairs the cart row UUID with its optimistic-locking version.
- * Because the row UUID is part of the expectation, a snapshot taken before a
- * cart was deleted and recreated can never overwrite the replacement row.
- *
- * {@see CartRevision::none()} means "no row expected": the write is a
- * creation and conflicts when a cart already exists for the
- * identifier/instance pair.
- */
 final readonly class CartRevision
 {
     private function __construct(
@@ -32,9 +21,6 @@ final readonly class CartRevision
         }
     }
 
-    /**
-     * Revision expectation for a cart that does not exist yet (creation).
-     */
     public static function none(): self
     {
         return new self(null, null);
@@ -50,9 +36,6 @@ final readonly class CartRevision
         return new self($snapshot->id, $snapshot->version);
     }
 
-    /**
-     * Whether the write expects to create a brand new cart row.
-     */
     public function isCreation(): bool
     {
         return $this->cartId === null;

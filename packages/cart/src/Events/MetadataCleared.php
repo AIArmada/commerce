@@ -12,14 +12,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event dispatched when all metadata is cleared from the cart
- *
- * This event is fired whenever all metadata is deleted from the cart,
- * useful for tracking bulk metadata changes and cleanup operations.
- *
- * @since 2.0.0
- */
 final class MetadataCleared implements CartEventInterface
 {
     use Dispatchable;
@@ -53,9 +45,6 @@ final class MetadataCleared implements CartEventInterface
         return $this->cart->instance();
     }
 
-    /**
-     * Get the cart ID (UUID) if available.
-     */
     public function getCartId(): ?string
     {
         return $this->cart->getId();

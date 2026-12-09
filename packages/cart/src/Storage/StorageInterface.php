@@ -9,12 +9,6 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Core cart storage operations interface.
- *
- * This interface defines the essential storage operations required for cart functionality.
- * Implementations must provide basic CRUD operations for items, conditions, and metadata.
- */
 interface StorageInterface
 {
     /**
@@ -294,11 +288,6 @@ interface StorageInterface
      */
     public function swapIdentifier(string $oldIdentifier, string $newIdentifier, string $instance): bool;
 
-    /**
-     * Backend backing key identifying the shared storage backend this instance
-     * uses. Two instances can participate in one atomic transfer only when
-     * their backing keys match.
-     */
     public function backingKey(): string;
 
     /**
@@ -386,9 +375,6 @@ interface StorageInterface
      */
     public function clearAllIfUnchanged(string $identifier, string $instance, CartRevision $expectedRevision): bool;
 
-    /**
-     * Clear all carts from storage.
-     */
     public function flush(): void;
 
     /**

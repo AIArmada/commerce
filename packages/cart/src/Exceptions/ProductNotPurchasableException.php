@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Exceptions;
 
-/**
- * Exception thrown when a product cannot be added to the cart.
- */
 final class ProductNotPurchasableException extends CartException
 {
     public function __construct(
@@ -30,9 +27,6 @@ final class ProductNotPurchasableException extends CartException
         parent::__construct($message);
     }
 
-    /**
-     * Create exception for out of stock product.
-     */
     public static function outOfStock(string $productId, string $productName, int $requested, int $available): self
     {
         return new self(
@@ -44,9 +38,6 @@ final class ProductNotPurchasableException extends CartException
         );
     }
 
-    /**
-     * Create exception for inactive product.
-     */
     public static function inactive(string $productId, string $productName): self
     {
         return new self(
@@ -56,9 +47,6 @@ final class ProductNotPurchasableException extends CartException
         );
     }
 
-    /**
-     * Create exception for minimum quantity not met.
-     */
     public static function minimumNotMet(string $productId, string $productName, int $requested, int $minimum): self
     {
         return new self(
@@ -69,9 +57,6 @@ final class ProductNotPurchasableException extends CartException
         );
     }
 
-    /**
-     * Create exception for maximum quantity exceeded.
-     */
     public static function maximumExceeded(string $productId, string $productName, int $requested, int $maximum): self
     {
         return new self(
@@ -82,9 +67,6 @@ final class ProductNotPurchasableException extends CartException
         );
     }
 
-    /**
-     * Create exception for invalid quantity increment.
-     */
     public static function invalidIncrement(string $productId, string $productName, int $requested, int $increment): self
     {
         return new self(
