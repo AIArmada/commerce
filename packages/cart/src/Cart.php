@@ -98,20 +98,11 @@ final class Cart implements CheckoutableInterface
         }
     }
 
-    /**
-     * Get the cart identifier.
-     */
     public function getIdentifier(): string
     {
         return $this->identifier;
     }
 
-    /**
-     * Set the cart identifier.
-     *
-     * This creates a new cart instance with the specified identifier.
-     * Useful for switching between different user/session carts at runtime.
-     */
     public function setIdentifier(string $identifier): static
     {
         if ($this->identifier === $identifier) {
@@ -146,39 +137,21 @@ final class Cart implements CheckoutableInterface
         );
     }
 
-    /**
-     * Exact subtotal over the yielded line items, including rounding remainders.
-     */
     public function getCheckoutSubtotal(): Money
     {
         return $this->checkoutMoney($this->checkoutSubtotalMinor());
     }
 
-    /**
-     * Net cart-level price reduction. Non-negative by construction; net
-     * surcharges surface on the tax term instead.
-     */
     public function getCheckoutDiscount(): Money
     {
         return $this->checkoutMoney(max(0, $this->checkoutSubtotalMinor() - $this->checkoutTotalMinor()));
     }
 
-    /**
-     * Net cart-level surcharge above the line-item subtotal, plus any
-     * attribute-declared line taxes the gateway applies on top of the
-     * condition-adjusted total. The cart prices adjustments through
-     * conditions, so the first term is the positive part of the net
-     * adjustment rather than a separately computed tax figure.
-     */
     public function getCheckoutTax(): Money
     {
         return $this->checkoutMoney(max(0, $this->checkoutTotalMinor() - $this->checkoutSubtotalMinor()) + $this->checkoutAttributeTaxMinor());
     }
 
-    /**
-     * Condition-adjusted total plus attribute-declared line taxes, matching
-     * what the gateway charges for the yielded line items.
-     */
     public function getCheckoutTotal(): Money
     {
         return $this->checkoutMoney($this->checkoutTotalMinor() + $this->checkoutAttributeTaxMinor());
@@ -235,12 +208,6 @@ final class Cart implements CheckoutableInterface
         return max(0, (int) $this->total()->getAmount());
     }
 
-    /**
-     * Attribute-declared line taxes the gateway applies. Uses each checkout
-     * line's gateway-facing rate, so lines with a tax condition (already
-     * baked into the price and reported as 0.0) contribute nothing. The
-     * declared rate is mirrored verbatim per line, half-up.
-     */
     private function checkoutAttributeTaxMinor(): int
     {
         $minor = 0;
@@ -284,17 +251,11 @@ final class Cart implements CheckoutableInterface
         return $this->eventsEnabled;
     }
 
-    /**
-     * Get stored cart conditions without syncing providers.
-     */
     public function getStoredConditions(): CartConditionCollection
     {
         return $this->getConditionsFromStorage();
     }
 
-    /**
-     * Sync registered condition providers with stored cart conditions.
-     */
     public function syncConditionProviders(): void
     {
         $registry = $this->getConditionProviderRegistry();

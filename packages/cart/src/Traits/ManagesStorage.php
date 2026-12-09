@@ -25,10 +25,6 @@ use Illuminate\Database\Eloquent\Model;
 
 trait ManagesStorage
 {
-    /**
-     * Maximum number of times a domain mutation is recomputed against fresh
-     * content after losing a revision race before the conflict is surfaced.
-     */
     private const MAX_MUTATION_ATTEMPTS = 3;
 
     /**
@@ -40,9 +36,6 @@ trait ManagesStorage
      */
     private array $associatedModelCache = [];
 
-    /**
-     * Get all cart items (with dynamic condition evaluation)
-     */
     public function getItems(): CartCollection
     {
         $this->evaluateDynamicConditionsIfDirty();
@@ -50,36 +43,21 @@ trait ManagesStorage
         return $this->getItemsFromStorage();
     }
 
-    /**
-     * Get items directly from storage (no dynamic condition evaluation)
-     *
-     * Used internally to avoid infinite recursion when evaluating
-     * dynamic conditions that need access to item data.
-     */
     protected function getItemsFromStorage(): CartCollection
     {
         return $this->hydrateItems($this->storage->getItems($this->getIdentifier(), $this->instance()));
     }
 
-    /**
-     * Read the complete cart content together with the revision it was read at.
-     */
     public function storageSnapshot(): ?CartStorageSnapshot
     {
         return $this->storage->getSnapshot($this->getIdentifier(), $this->instance());
     }
 
-    /**
-     * Hydrate items from one coherent storage snapshot without another live read.
-     */
     public function itemsFromStorageSnapshot(CartStorageSnapshot $snapshot): CartCollection
     {
         return $this->hydrateItems($snapshot->items);
     }
 
-    /**
-     * Hydrate conditions from one coherent storage snapshot without another live read.
-     */
     public function conditionsFromStorageSnapshot(CartStorageSnapshot $snapshot): CartConditionCollection
     {
         return $this->hydrateConditions($snapshot->conditions);
@@ -236,9 +214,6 @@ trait ManagesStorage
         }
     }
 
-    /**
-     * Check if cart is empty
-     */
     public function isEmpty(): bool
     {
         return $this->getItems()->isEmpty();
@@ -290,9 +265,6 @@ trait ManagesStorage
         return $this->content();
     }
 
-    /**
-     * Restore associated model from array format
-     */
     private function restoreAssociatedModel(mixed $associatedData): object | string | null
     {
         if (is_string($associatedData)) {

@@ -51,9 +51,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         $this->validateCondition();
     }
 
-    /**
-     * String representation
-     */
     public function __toString(): string
     {
         return sprintf(
@@ -93,33 +90,21 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         );
     }
 
-    /**
-     * Get condition name
-     */
     public function getName(): string
     {
         return $this->name;
     }
 
-    /**
-     * Get condition type
-     */
     public function getType(): string
     {
         return $this->type;
     }
 
-    /**
-     * Get condition target
-     */
     public function getTargetDefinition(): ConditionTarget
     {
         return $this->target;
     }
 
-    /**
-     * Get condition value
-     */
     public function getValue(): string | int
     {
         return $this->value;
@@ -135,25 +120,16 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return $this->attributes;
     }
 
-    /**
-     * Get specific attribute
-     */
     public function getAttribute(string $key, mixed $default = null): mixed
     {
         return $this->attributes[$key] ?? $default;
     }
 
-    /**
-     * Check if attribute exists
-     */
     public function hasAttribute(string $key): bool
     {
         return array_key_exists($key, $this->attributes);
     }
 
-    /**
-     * Get condition order
-     */
     public function getOrder(): int
     {
         return $this->order;
@@ -199,17 +175,11 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return max(0, $result);
     }
 
-    /**
-     * Get calculated value for display (adjustment amount).
-     */
     public function getCalculatedValue(int $baseValue): int
     {
         return $this->apply($baseValue) - $baseValue;
     }
 
-    /**
-     * Check if condition is a discount
-     */
     public function isDiscount(): bool
     {
         $operator = $this->getOperator();
@@ -225,9 +195,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return false;
     }
 
-    /**
-     * Check if condition is a charge/fee
-     */
     public function isCharge(): bool
     {
         $operator = $this->getOperator();
@@ -243,9 +210,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return false;
     }
 
-    /**
-     * Check if condition is percentage-based
-     */
     public function isPercentage(): bool
     {
         return $this->getOperator() === '%';
@@ -277,9 +241,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         );
     }
 
-    /**
-     * Check if this is a dynamic condition
-     */
     public function isDynamic(): bool
     {
         return $this->rules !== null && ! empty($this->rules);
@@ -295,9 +256,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return $this->rules;
     }
 
-    /**
-     * Evaluate if the condition should apply based on its rules
-     */
     public function shouldApply(Cart $cart, ?CartItem $item = null): bool
     {
         if (! $this->isDynamic()) {
@@ -317,9 +275,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return true;
     }
 
-    /**
-     * Create a copy of this condition without rules (for static application)
-     */
     public function withoutRules(): static
     {
         if (! $this->isDynamic()) {
@@ -353,9 +308,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return $this->staticConditionCache;
     }
 
-    /**
-     * Get the PercentageRate for this condition (cached).
-     */
     public function getPercentageRate(): PercentageRate
     {
         if ($this->percentageRate === null) {
@@ -419,12 +371,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return $this->toArray();
     }
 
-    /**
-     * Normalize value to string or int.
-     *
-     * Float values (non-percentage) are converted to int cents.
-     * String values (percentages or with operators) are kept as strings.
-     */
     private function normalizeValue(string | int | float $value): string | int
     {
         if (is_string($value)) {
@@ -451,9 +397,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return $value;
     }
 
-    /**
-     * Validate condition data
-     */
     private function validateCondition(): void
     {
         if (empty(mb_trim($this->name))) {
@@ -484,9 +427,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         }
     }
 
-    /**
-     * Get the operator from value
-     */
     private function getOperator(): string
     {
         $value = (string) $this->value;
@@ -504,13 +444,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         };
     }
 
-    /**
-     * Parse the fixed value (non-percentage) in cents.
-     *
-     * String values with decimals (like '15.50') are treated as dollar amounts
-     * and converted to cents. Integer string values (like '1500') are treated
-     * as already being in cents.
-     */
     private function parseFixedValue(): int
     {
         $value = (string) $this->value;
@@ -541,9 +474,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return (int) $numericPart;
     }
 
-    /**
-     * Parse a multiplier/divisor value (not money, just a numeric factor).
-     */
     private function parseMultiplier(): float
     {
         $value = (string) $this->value;
@@ -561,9 +491,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return abs((float) $numericPart);
     }
 
-    /**
-     * Get the rounding mode from config.
-     */
     private function getRoundingMode(): string
     {
         if (function_exists('config')) {
@@ -573,17 +500,11 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return 'half_up';
     }
 
-    /**
-     * Apply percentage using integer arithmetic via PercentageRate.
-     */
     private function applyPercentage(int $amountCents, string $roundingMode): int
     {
         return $this->getPercentageRate()->apply($amountCents, $roundingMode);
     }
 
-    /**
-     * Apply multiplier with rounding.
-     */
     private function applyMultiplier(int $amountCents, string $roundingMode): int
     {
         $multiplier = $this->parseMultiplier();
@@ -597,9 +518,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         };
     }
 
-    /**
-     * Apply division with rounding.
-     */
     private function applyDivision(int $amountCents, string $roundingMode): int
     {
         $divisor = $this->parseMultiplier();

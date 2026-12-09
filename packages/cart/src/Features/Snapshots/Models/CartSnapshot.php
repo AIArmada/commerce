@@ -50,11 +50,6 @@ use Throwable;
  */
 class CartSnapshot extends Model
 {
-    /**
-     * This model cannot use cascade deletes because there is a dedicated cart sync manager
-     * that handles the synchronization and cleanup of cart items and conditions.
-     * Cascade handling is managed at the application level through the sync manager.
-     */
 
     /** @use HasFactory<CartSnapshotFactory> */
     use HasFactory;
@@ -292,17 +287,11 @@ class CartSnapshot extends Model
         return CartMoney::formatMinor($amount, $this->currency);
     }
 
-    /**
-     * Check if cart is abandoned.
-     */
     public function isAbandoned(): bool
     {
         return $this->checkout_abandoned_at !== null;
     }
 
-    /**
-     * Check if cart is in checkout process.
-     */
     public function isInCheckout(): bool
     {
         return $this->checkout_started_at !== null && $this->checkout_abandoned_at === null;

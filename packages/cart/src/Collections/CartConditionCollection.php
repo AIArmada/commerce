@@ -32,41 +32,26 @@ final class CartConditionCollection extends Collection
         return $collection;
     }
 
-    /**
-     * Add a condition to the collection
-     */
     public function addCondition(CartCondition $condition): static
     {
         return $this->put($condition->getName(), $condition);
     }
 
-    /**
-     * Remove a condition from the collection
-     */
     public function removeCondition(string $name): static
     {
         return $this->forget($name);
     }
 
-    /**
-     * Get condition by name
-     */
     public function getCondition(string $name): ?CartCondition
     {
         return $this->get($name);
     }
 
-    /**
-     * Check if condition exists
-     */
     public function hasCondition(string $name): bool
     {
         return $this->has($name);
     }
 
-    /**
-     * Filter conditions by type
-     */
     public function byType(string $type): static
     {
         return $this->filter(fn (CartCondition $condition) => $condition->getType() === $type);
@@ -85,9 +70,6 @@ final class CartConditionCollection extends Collection
         return $this->filter(fn (CartCondition $condition) => $condition->getTargetDefinition()->toDsl() === $dsl);
     }
 
-    /**
-     * Filter conditions by scope
-     */
     public function byScope(ConditionScope | string $scope): static
     {
         $scope = $scope instanceof ConditionScope ? $scope : ConditionScope::fromString((string) $scope);
@@ -95,9 +77,6 @@ final class CartConditionCollection extends Collection
         return $this->filter(fn (CartCondition $condition) => $condition->getTargetDefinition()->scope === $scope);
     }
 
-    /**
-     * Filter conditions by phase
-     */
     public function byPhase(ConditionPhase | string $phase): static
     {
         $phase = $phase instanceof ConditionPhase ? $phase : ConditionPhase::fromString((string) $phase);
@@ -105,9 +84,6 @@ final class CartConditionCollection extends Collection
         return $this->filter(fn (CartCondition $condition) => $condition->getTargetDefinition()->phase === $phase);
     }
 
-    /**
-     * Filter conditions by application strategy
-     */
     public function byApplication(ConditionApplication | string $application): static
     {
         $application = $application instanceof ConditionApplication
@@ -119,49 +95,31 @@ final class CartConditionCollection extends Collection
         );
     }
 
-    /**
-     * Filter conditions by value
-     */
     public function byValue(string | float $value): static
     {
         return $this->filter(fn (CartCondition $condition) => $condition->getValue() === $value);
     }
 
-    /**
-     * Get only discount conditions
-     */
     public function discounts(): static
     {
         return $this->filter(fn (CartCondition $condition) => $condition->isDiscount());
     }
 
-    /**
-     * Get only charge/fee conditions
-     */
     public function charges(): static
     {
         return $this->filter(fn (CartCondition $condition) => $condition->isCharge());
     }
 
-    /**
-     * Get only percentage-based conditions
-     */
     public function percentages(): static
     {
         return $this->filter(fn (CartCondition $condition) => $condition->isPercentage());
     }
 
-    /**
-     * Sort conditions by order
-     */
     public function sortByOrder(): static
     {
         return $this->sortBy(fn (CartCondition $condition) => $condition->getOrder());
     }
 
-    /**
-     * Apply all conditions to a value (in cents)
-     */
     public function applyAll(int $amountCents): Money
     {
         $result = $this->sortByOrder()->reduce(
@@ -176,17 +134,11 @@ final class CartConditionCollection extends Collection
         );
     }
 
-    /**
-     * Get total discount amount (in cents)
-     */
     public function getTotalDiscount(int $baseValueCents): int
     {
         return (int) $this->discounts()->sum(fn (CartCondition $condition) => abs($condition->getCalculatedValue($baseValueCents)));
     }
 
-    /**
-     * Get total charges amount (in cents)
-     */
     public function getTotalCharges(int $baseValueCents): int
     {
         return (int) $this->charges()->sum(fn (CartCondition $condition) => $condition->getCalculatedValue($baseValueCents));
@@ -266,25 +218,16 @@ final class CartConditionCollection extends Collection
         return $this->groupBy(fn (CartCondition $condition) => $condition->getTargetDefinition()->phase->value);
     }
 
-    /**
-     * Check if collection has any discount conditions
-     */
     public function hasDiscounts(): bool
     {
         return $this->contains(fn (CartCondition $condition) => $condition->isDiscount());
     }
 
-    /**
-     * Check if collection has any charge conditions
-     */
     public function hasCharges(): bool
     {
         return $this->contains(fn (CartCondition $condition) => $condition->isCharge());
     }
 
-    /**
-     * Get conditions with specific attribute
-     */
     public function withAttribute(string $key, mixed $value = null): static
     {
         return $this->filter(function (CartCondition $condition) use ($key, $value) {
@@ -296,17 +239,11 @@ final class CartConditionCollection extends Collection
         });
     }
 
-    /**
-     * Find condition by attribute
-     */
     public function findByAttribute(string $key, mixed $value): ?CartCondition
     {
         return $this->first(fn (CartCondition $condition) => $condition->getAttribute($key) === $value);
     }
 
-    /**
-     * Remove conditions by type
-     */
     public function removeByType(string $type): static
     {
         return $this->reject(fn (CartCondition $condition) => $condition->getType() === $type);

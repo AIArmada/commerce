@@ -20,10 +20,6 @@ use RuntimeException;
 
 final class MigrateGuestCartToUserAction
 {
-    /**
-     * Maximum number of times the whole migration re-runs against fresh
-     * snapshots after losing a revision race before surfacing the conflict.
-     */
     private const MAX_MERGE_ATTEMPTS = 3;
 
     private ?CartMergeStrategyInterface $mergeStrategy = null;
@@ -51,9 +47,6 @@ final class MigrateGuestCartToUserAction
         throw new RuntimeException('Cart storage is not available');
     }
 
-    /**
-     * Resolve storage without owner scope for reading guest items.
-     */
     private function resolveGlobalStorage(): StorageInterface
     {
         $storage = $this->resolveStorage();
