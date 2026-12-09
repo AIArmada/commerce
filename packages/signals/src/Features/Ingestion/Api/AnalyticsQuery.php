@@ -12,7 +12,7 @@ final readonly class AnalyticsQuery
 {
     public const array METRICS = ['count', 'visitors', 'sessions', 'conversions', 'conversion_rate', 'event_ratio', 'distinct', 'sum', 'avg', 'min', 'max', 'median', 'percentile'];
 
-    public const array DIMENSIONS = ['day', 'event_name', 'event_category', 'tracked_property_id', 'path', 'source', 'medium', 'campaign', 'currency', 'heatmap_cell', 'viewport_class', 'page_version'];
+    public const array DIMENSIONS = ['day', 'event_name', 'event_category', 'tracked_property_id', 'path', 'source', 'medium', 'campaign', 'currency', 'heatmap_cell', 'scroll_depth', 'viewport_class', 'page_version', 'metric_name', 'metric_unit', 'client_platform', 'app_version', 'app_build', 'screen'];
 
     public const array NUMERIC_FIELDS = ['active_duration_milliseconds', 'revenue_minor', 'refunded_minor', 'net_revenue_minor'];
 
@@ -76,7 +76,8 @@ final readonly class AnalyticsQuery
             }
         }
 
-        if (in_array('heatmap_cell', $dimensions, true)) {
+        if (in_array('heatmap_cell', $dimensions, true) || in_array('scroll_depth', $dimensions, true)) {
+            $scroll = in_array('scroll_depth', $dimensions, true);
             $required = ['path', 'properties.viewport_class', 'properties.page_version'];
 
             foreach ($conditions as $condition) {
@@ -85,8 +86,8 @@ final readonly class AnalyticsQuery
                 }
             }
 
-            if ($propertyId === null || $metric !== 'count' || $eventNames !== ['custom.engagement.heatmap_click'] || $dimensions !== ['heatmap_cell'] || $required !== []) {
-                throw new InvalidArgumentException('Heatmaps require one property, click counts, and exact path, viewport and page-version filters.');
+            if ($propertyId === null || $segmentId !== null || $metric !== ($scroll ? 'sessions' : 'count') || $eventNames !== [$scroll ? 'custom.engagement.heatmap_scroll' : 'custom.engagement.heatmap_click'] || $dimensions !== [$scroll ? 'scroll_depth' : 'heatmap_cell'] || $required !== []) {
+                throw new InvalidArgumentException('Heatmaps require one property, the corresponding event and metric, exact path, viewport and page-version filters, and no segment.');
             }
         }
 

@@ -22,6 +22,8 @@
   var activeContext = null;
   var activeSince = null;
   var scrollDepth = 0;
+  var heatmapDepth = 0;
+  var finalizePerformance = function () {};
   var identifyEndpoint = script.dataset.identifyEndpoint || null;
   var geoEndpoint = script.dataset.geoEndpoint || null;
   var externalId = script.dataset.externalId || null;
@@ -85,6 +87,7 @@
   }
 
   __SIGNALS_TRANSPORT__
+  __SIGNALS_PERFORMANCE__
 
   transport = createSignalsTransport({
     writeKey: writeKey,
@@ -201,6 +204,7 @@
     flushActive();
     lastUrl = window.location.origin + window.location.pathname;
     scrollDepth = 0;
+    heatmapDepth = 0;
     var event = payload();
     activeContext = currentTrackingContext();
     activeSince = document.visibilityState === 'visible' ? performance.now() : null;
@@ -710,11 +714,6 @@
     window.setInterval(function () {
       if (document.visibilityState === 'visible') flushActive();
     }, 15000);
-    document.addEventListener('visibilitychange', function () {
-      flushActive();
-      activeSince = document.visibilityState === 'visible' ? performance.now() : null;
-      if (document.visibilityState !== 'visible') transport.flush();
-    });
     var scrollScheduled = false;
     window.addEventListener('scroll', function () {
       if (scrollScheduled || !enabled) return;
@@ -739,6 +738,31 @@
 
   function installHeatmaps() {
     if (script.dataset.enableHeatmaps !== 'true') return;
+    var scrollScheduled = false;
+    window.addEventListener('scroll', function () {
+      if (!enabled || scrollScheduled) return;
+      scrollScheduled = true;
+      window.requestAnimationFrame(function () {
+        scrollScheduled = false;
+        if (!enabled) return;
+        var page = document.querySelector('[data-signals-heatmap-version]');
+        if (!page || page.closest('[data-signal-private]')) return;
+        var version = page.dataset.signalsHeatmapVersion;
+        if (!/^[A-Za-z0-9._-]{1,64}$/.test(version || '')) return;
+        var bounds = page.getBoundingClientRect();
+        if (bounds.height <= window.innerHeight) return;
+        var depth = Math.max(0, Math.min(100, Math.floor((window.innerHeight - bounds.top) / bounds.height * 100)));
+        [25, 50, 75, 100].forEach(function (threshold) {
+          if (threshold > heatmapDepth && depth >= threshold) {
+            heatmapDepth = threshold;
+            track(Object.assign(currentTrackingContext(), {
+              event_name: 'custom.engagement.heatmap_scroll', event_category: 'engagement',
+              properties: { depth_percent: threshold, viewport_class: window.innerWidth < 768 ? 'mobile' : 'desktop', page_version: version }
+            }));
+          }
+        });
+      });
+    }, { passive: true });
     document.addEventListener('click', function (event) {
       if (!enabled || !(event.target instanceof Element) || !event.isTrusted || event.button !== 0) return;
       if (event.target.closest('form,input,textarea,select,option,[contenteditable],[data-signal-private]')) return;
@@ -756,28 +780,65 @@
   }
 
   function installPerformance() {
-    if (script.dataset.enablePerformance !== 'true') return;
+    if (script.dataset.enablePerformance !== 'true' || typeof performance === 'undefined') return;
     var reported = new Set();
+    var context = currentTrackingContext();
+    var metrics = createSignalsPerformance();
+    var observers = [];
+    var finished = false;
+
     function measure(name, value) {
       if (!enabled || reported.has(name) || !Number.isFinite(value) || value < 0 || value > 600000) return;
       reported.add(name);
-      track(Object.assign(currentTrackingContext(), {
+      track(Object.assign({}, context, {
+        occurred_at: new Date().toISOString(),
         event_name: 'custom.performance.metric', event_category: 'performance',
-        properties: { metric_name: name, metric_value: Math.round(value) }
+        properties: { metric_name: name, metric_value: Math.round(value), metric_unit: name === 'CLS' ? 'cls_milli' : 'ms' }
       }));
     }
     var navigation = performance.getEntriesByType('navigation')[0];
-    if (navigation) measure('TTFB', navigation.responseStart - navigation.startTime);
-    if (typeof PerformanceObserver === 'function') {
-      try {
-        var observer = new PerformanceObserver(function (list) {
-          list.getEntries().forEach(function (entry) {
-            if (entry.name === 'first-contentful-paint') measure('FCP', entry.startTime);
-          });
-        });
-        observer.observe({ type: 'paint', buffered: true });
-      } catch (error) {}
+    function navigationMetrics() {
+      if (!navigation) return;
+      if (navigation.responseStart > 0) measure('TTFB', navigation.responseStart - navigation.startTime);
+      if (navigation.domContentLoadedEventEnd > 0) measure('DOM_CONTENT_LOADED', navigation.domContentLoadedEventEnd - navigation.startTime);
+      if (navigation.loadEventEnd > 0) measure('LOAD', navigation.loadEventEnd - navigation.startTime);
     }
+    navigationMetrics();
+    window.addEventListener('load', function () { setTimeout(navigationMetrics, 0); }, { once: true });
+    if (typeof PerformanceObserver === 'function') {
+      ['paint', 'largest-contentful-paint', 'layout-shift', 'event'].forEach(function (type) {
+        function read(entries) {
+          if (!enabled || finished) return;
+          if (type === 'paint') {
+            entries.forEach(function (entry) {
+              if (entry.name === 'first-contentful-paint') measure('FCP', entry.startTime);
+            });
+          } else {
+            metrics.observe(type, entries);
+          }
+        }
+        try {
+          var observer = new PerformanceObserver(function (list) { read(list.getEntries()); });
+          var options = { type: type, buffered: true };
+          if (type === 'event') options.durationThreshold = 16;
+          observer.observe(options);
+          observers.push({ observer: observer, read: read });
+        } catch (error) {}
+      });
+    }
+    finalizePerformance = function () {
+      if (finished) return;
+      observers.forEach(function (entry) {
+        entry.read(entry.observer.takeRecords());
+        entry.observer.disconnect();
+      });
+      finished = true;
+      if (!enabled) return;
+      navigationMetrics();
+      var values = metrics.snapshot(performance.interactionCount);
+      Object.keys(values).forEach(function (name) { measure(name, values[name]); });
+    };
+    window.addEventListener('signals:consent-withdrawn', finalizePerformance, { once: true });
     var errors = 0;
     ['error', 'unhandledrejection'].forEach(function (kind) {
       window.addEventListener(kind, function () {
@@ -791,7 +852,19 @@
     });
   }
 
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') {
+      finalizePerformance();
+      flushActive();
+      activeSince = null;
+      transport.flush();
+    } else if (activeContext && activeSince === null) {
+      activeSince = performance.now();
+    }
+  });
+
   window.addEventListener('pagehide', function () {
+    finalizePerformance();
     flushActive();
     activeSince = null;
     transport.flush();

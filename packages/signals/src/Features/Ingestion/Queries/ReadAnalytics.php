@@ -48,7 +48,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
         [$expression, $bindings] = $this->metric($specification);
         $base->selectRaw($expression . ' AS metric_value', $bindings);
 
-        if (in_array('heatmap_cell', $specification->dimensions, true)) {
+        if (in_array('heatmap_cell', $specification->dimensions, true) || in_array('scroll_depth', $specification->dimensions, true)) {
             $base->whereNotNull('signal_identity_id')->havingRaw('COUNT(DISTINCT signal_identity_id) >= 5');
         }
 
@@ -96,8 +96,15 @@ final readonly class ReadAnalytics implements AnalyticsRead
             'campaign' => 'campaign',
             'currency' => 'currency',
             'heatmap_cell' => "CASE WHEN event_name = 'custom.engagement.heatmap_click' THEN properties->>'heatmap_cell' END",
-            'viewport_class' => "CASE WHEN event_name = 'custom.engagement.heatmap_click' THEN properties->>'viewport_class' END",
-            'page_version' => "CASE WHEN event_name = 'custom.engagement.heatmap_click' THEN properties->>'page_version' END",
+            'scroll_depth' => "CASE WHEN event_name = 'custom.engagement.heatmap_scroll' THEN properties->>'depth_percent' END",
+            'viewport_class' => "properties->>'viewport_class'",
+            'page_version' => "properties->>'page_version'",
+            'metric_name' => "properties->>'metric_name'",
+            'metric_unit' => "properties->>'metric_unit'",
+            'client_platform' => "properties->>'client_platform'",
+            'app_version' => "properties->>'app_version'",
+            'app_build' => "properties->>'app_build'",
+            'screen' => "properties->>'screen'",
             default => throw new InvalidArgumentException('Unsupported analytics dimension.'),
         };
     }

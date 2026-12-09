@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createSignalsTransport as create } from '../../packages/signals/resources/js/transport.js';
+import { createSignalsPerformance } from '../../packages/signals/resources/js/performance.js';
 
 const source = readFileSync(new URL('../../packages/signals/resources/js/transport.js', import.meta.url), 'utf8');
+const performanceSource = readFileSync(new URL('../../packages/signals/resources/js/performance.js', import.meta.url), 'utf8');
 const tracker = readFileSync(new URL('../../packages/signals/resources/js/tracker.js', import.meta.url), 'utf8');
 
 test('retains the same event key through an ambiguous failure and partial receipt response', async () => {
@@ -50,7 +52,7 @@ test('drops expired events and stops accepting after consent withdrawal', async 
 });
 
 test('composed browser asset is valid JavaScript', () => {
-    const composed = tracker.replace('__SIGNALS_TRANSPORT__', source.replace('export function createSignalsTransport', 'function createSignalsTransport')).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
+    const composed = tracker.replace('__SIGNALS_TRANSPORT__', source.replace('export function createSignalsTransport', 'function createSignalsTransport')).replace('__SIGNALS_PERFORMANCE__', performanceSource.replace('export function createSignalsPerformance', 'function createSignalsPerformance')).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
     assert.doesNotThrow(() => new Function(composed));
 });
 
@@ -71,4 +73,15 @@ test('restores unacknowledged mobile events without storing consent credentials'
     assert.deepEqual(snapshot, []);
     restored.clear();
     assert.deepEqual(snapshot, []);
+});
+
+test('calculates bounded navigation vitals without retaining DOM entries', () => {
+    const metric = createSignalsPerformance();
+    metric.observe('largest-contentful-paint', [{startTime: 100}, {startTime: 230}]);
+    metric.observe('layout-shift', [{startTime: 10, value: .1}, {startTime: 800, value: .2}, {startTime: 1800, value: .15}, {startTime: 1900, value: .8, hadRecentInput: true}]);
+    metric.observe('event', [{interactionId: 1, duration: 200}, {interactionId: 1, duration: 190}, {interactionId: 2, duration: 120}]);
+    assert.equal(metric.snapshot(100).LCP, 230);
+    assert.equal(Math.round(metric.snapshot(100).CLS), 300);
+    assert.equal(metric.snapshot(50).INP, 120);
+    assert.equal(metric.snapshot(undefined).INP, undefined);
 });

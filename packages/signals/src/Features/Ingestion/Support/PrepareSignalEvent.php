@@ -67,17 +67,20 @@ final readonly class PrepareSignalEvent
         $properties = $this->propertyFilter->filter($rawProperties, $trusted);
         $this->catalog->assertPayload($name, $ingestionSource, $properties ?? []);
 
-        if ($name === 'custom.engagement.heatmap_click') {
-            $cell = $properties['heatmap_cell'] ?? null;
+        if (in_array($name, ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll'], true)) {
+            $scroll = $name === 'custom.engagement.heatmap_scroll';
+            $field = $scroll ? 'depth_percent' : 'heatmap_cell';
+            $cell = $properties[$field] ?? null;
             $viewport = $properties['viewport_class'] ?? null;
             $version = $properties['page_version'] ?? null;
 
-            if (! is_int($cell) || $cell < 0 || $cell > 99 || ! in_array($viewport, ['mobile', 'desktop'], true) || ! is_string($version) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $version) !== 1) {
+            if (! is_int($cell) || ($scroll ? ! in_array($cell, [25, 50, 75, 100], true) : ($cell < 0 || $cell > 99)) || ! in_array($viewport, ['mobile', 'desktop'], true) || ! is_string($version) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $version) !== 1) {
                 throw new InvalidArgumentException('Invalid aggregate heatmap cell.');
             }
 
-            $properties = ['heatmap_cell' => $cell, 'viewport_class' => $viewport, 'page_version' => $version];
+            $properties = [$field => $cell, 'viewport_class' => $viewport, 'page_version' => $version];
         }
+
         $payload['path'] = $this->propertyFilter->safePath($payload['path'] ?? null);
         $payload['url'] = $this->propertyFilter->safeUrl($payload['url'] ?? null);
         $payload['referrer'] = $this->propertyFilter->safeUrl($payload['referrer'] ?? null);
@@ -103,7 +106,7 @@ final readonly class PrepareSignalEvent
     {
         $now = CarbonImmutable::now();
 
-        if (($payload['event_name'] ?? null) === 'custom.engagement.heatmap_click' && (! config('signals.integrations.browser.heatmaps.enabled', false) || ! $grant->allows('experience_recording', $now))) {
+        if (in_array($payload['event_name'] ?? null, ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll'], true) && (! config('signals.integrations.browser.heatmaps.enabled', false) || ! $grant->allows('experience_recording', $now))) {
             throw new SignalConsentDenied;
         }
 
