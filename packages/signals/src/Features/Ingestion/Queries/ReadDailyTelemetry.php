@@ -34,7 +34,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
 
     public function forHour(CarbonImmutable $hour, string $propertyId): DailyTelemetry
     {
-        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->firstOrFail();
+        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->sharedLock()->firstOrFail();
 
         if (! ProjectionWindow::isOpen($hour->utc()->startOfHour(), $property->raw_pruned_before)) {
             throw new SignalRetentionExpired;
